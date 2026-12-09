@@ -17,7 +17,14 @@ interface ParsedRequirementDiagram {
   relationships: RequirementRelationship[];
 }
 
-const REQUIREMENT_OPEN_RE = /^\s*(requirement|element)\s+(.+?)\s*\{\s*$/;
+/**
+ * The opening line of a declaration block. mermaid's requirement grammar has
+ * six requirement keywords — plain `requirement` plus five typed variants
+ * that only change the rendered stereotype — and `element`. Its lexer is
+ * case-insensitive, so this is too. Captures [1]=keyword, [2]=raw name.
+ */
+const REQUIREMENT_OPEN_RE =
+  /^\s*(requirement|functionalRequirement|interfaceRequirement|performanceRequirement|physicalRequirement|designConstraint|element)\s+(.+?)\s*\{\s*$/i;
 const REQUIREMENT_ID_RE = /^\s*id\s*:\s*(.+?)\s*$/;
 
 function normalizeRequirementName(raw: string): string {
@@ -84,7 +91,8 @@ function parseRequirementDiagram(lines: string[]): ParsedRequirementDiagram {
 
     const opening = REQUIREMENT_OPEN_RE.exec(line);
     if (opening !== null) {
-      const kind = opening[1] as RequirementDefinition['kind'];
+      const kind: RequirementDefinition['kind'] =
+        opening[1].toLowerCase() === 'element' ? 'element' : 'requirement';
       const name = normalizeRequirementName(opening[2]);
       definitions.push({ kind, line: bodyLine, name });
       openBlock = kind;

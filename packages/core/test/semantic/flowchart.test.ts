@@ -343,3 +343,42 @@ describe('no-orphan-nodes rule', () => {
     expect(only(b, 'no-orphan-nodes', rules)).toEqual([]);
   });
 });
+
+// #218: a `click` callback's argument list is parenthesized, but declares no
+// node.
+describe('statements that reference nodes without declaring them', () => {
+  const NODE_RULES = [
+    'duplicate-ids',
+    'no-duplicate-node-declarations',
+    'no-empty-labels',
+    'no-orphan-nodes',
+  ] as const;
+  const everyNodeRule: ResolvedRules = {
+    ...RULE_DEFAULTS,
+    'no-orphan-nodes': 'warn',
+  };
+  const nodeFindings = (body: string) =>
+    NODE_RULES.flatMap((rule) => only(block(body), rule, everyNodeRule));
+
+  it.each([
+    ['the issue body', 'click C call callback() "Tooltip"'],
+    ['a bare call', 'click C call callback()'],
+    ['call arguments', 'click C call callback("x", 2)'],
+    ['a second call with other arguments', 'click A call callback("y")'],
+    ['a callback with a tooltip', 'click C callback "(tip)"'],
+    ['an href', 'click C href "https://example.com/(x)" "Tip" _blank'],
+  ])('ignores %s', (_name, statement) => {
+    expect(
+      nodeFindings(
+        `flowchart LR\n  A --> C\n  ${statement}\n  click A call callback("z")`,
+      ),
+    ).toEqual([]);
+  });
+
+  it('still scans a node whose id merely starts with a statement keyword', () => {
+    const b = block('flowchart LR\n  clickable[] --> styled[x]');
+    expect(only(b, 'no-empty-labels').map((w) => w.message)).toEqual([
+      'node `clickable` has an empty label and will render as a blank shape.',
+    ]);
+  });
+});
