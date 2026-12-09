@@ -35,11 +35,16 @@ jobs:
       # pnpm version comes from the "packageManager" field in package.json.
       - uses: pnpm/action-setup@v6
 
+      # No `cache: 'pnpm'` here. A package.json change that doesn't bump the
+      # version (a dependency range bump, say) still triggers this workflow;
+      # the version is already published, so every install step is skipped,
+      # the pnpm store is never created, and setup-node's post-run cache save
+      # fails the job on the missing path. Releases are rare enough that a
+      # cold install costs little.
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
-          cache: 'pnpm'
 
       - name: Inspect release state
         id: release-state
