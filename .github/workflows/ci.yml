@@ -95,10 +95,56 @@ jobs:
       - name: Test (jest adapter)
         run: pnpm --filter @mermaid-lint/jest test
 
+  # Windows leg. The matrix above proves the Node range; this proves the other
+  # axis — path separators, drive letters, and a shell that does not expand
+  # globs — none of which an Ubuntu runner can exercise. It is where the
+  # `win32`-only tests actually run instead of being skipped. One Node version
+  # is enough: what differs here is the OS, so it pins the same LTS the other
+  # single-version jobs do rather than tripling the slowest runner.
+  test-windows:
+    name: test (windows, node-24)
+    runs-on: windows-latest
+    # Windows runners install and build noticeably slower than Ubuntu; still
+    # bounded, for the same hung-vitest reason as the matrix legs.
+    timeout-minutes: 15
+    steps:
+      # Git for Windows checks text files out as CRLF by default. The fixtures
+      # are committed as LF and several assertions count columns and compare
+      # whole messages, so check out what is in the repository.
+      - name: Check out with LF line endings
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+
+      # pnpm version comes from the "packageManager" field in package.json.
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Build
+        run: pnpm -r build
+
+      - name: Test (vitest — core, cli, vitest adapter)
+        run: pnpm test --reporter=verbose
+
+      # The package's own `test` script sets NODE_OPTIONS inline, which is POSIX
+      # shell syntax; set it through the step instead and call jest directly.
+      - name: Test (jest adapter)
+        run: pnpm --filter @mermaid-lint/jest exec jest
+        env:
+          NODE_OPTIONS: --experimental-vm-modules
+
   # Aggregate gate. The branch ruleset requires a single "test" status check;
-  # this job provides that stable context and passes only if the quality gate
-  # and every Node matrix leg succeeded. `needs.<job>.result` is "success" only
-  # when all of a matrix job's legs pass, so one check covers the whole matrix.
+  # this job provides that stable context and passes only if the quality gate,
+  # every Node matrix leg, and the Windows leg succeeded. `needs.<job>.result`
+  # is "success" only when all of a matrix job's legs pass, so one check covers
+  # the whole matrix.
   # if: always() ensures it runs (and can fail) even when a dependency fails,
   # instead of being skipped.
   test:
@@ -106,17 +152,19 @@ jobs:
     runs-on: ubuntu-latest
     # Just evaluates upstream results; seconds in practice.
     timeout-minutes: 5
-    needs: [quality, test-matrix]
+    needs: [quality, test-matrix, test-windows]
     if: always()
     steps:
-      - name: Require quality and all Node legs to pass
+      - name: Require quality, all Node legs, and Windows to pass
         env:
           QUALITY_RESULT: ${{ needs.quality.result }}
           TEST_MATRIX_RESULT: ${{ needs.test-matrix.result }}
+          TEST_WINDOWS_RESULT: ${{ needs.test-windows.result }}
         run: |
-          echo "quality:     $QUALITY_RESULT"
-          echo "test-matrix: $TEST_MATRIX_RESULT"
-          [ "$QUALITY_RESULT" = "success" ] && [ "$TEST_MATRIX_RESULT" = "success" ]
+          echo "quality:      $QUALITY_RESULT"
+          echo "test-matrix:  $TEST_MATRIX_RESULT"
+          echo "test-windows: $TEST_WINDOWS_RESULT"
+          [ "$QUALITY_RESULT" = "success" ] && [ "$TEST_MATRIX_RESULT" = "success" ] && [ "$TEST_WINDOWS_RESULT" = "success" ]
 
   e2e:
     # Real VS Code Extension Host test for mermaid-lint-vscode. Runs the
