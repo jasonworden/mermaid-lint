@@ -194,7 +194,12 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
   indentation...` (matched at the very start of the message, since a treeView
   body is a list of filenames and `Line 12:` is plausible content);
   usecase-beta closes every failure with `at line 3, column 3 [25,26)` (matched
-  at the very end, since the text before it echoes the author's tokens); and
+  at the very end, since the text before it echoes the author's tokens; its
+  declaration-conflict checks cite twice, `...; previous declaration at line 2,
+  ...`, and both are mapped, with the first taken as the position). Only its
+  post-parse checks reach `message` that way — its Chevrotain parser and lexer
+  failures (`Error parsing usecase diagram: ...`) are translated like any other
+  token-carrying family; and
   eventmodeling's `Duplicate event modeling frame ID "1" on line 3` is matched
   whole. A module citing a line in any other wording is still neither mapped
   nor guaranteed to agree with `ValidationError.line`. `raw` is

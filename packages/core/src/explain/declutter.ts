@@ -1,6 +1,6 @@
 import { locateHeader } from '../header.js';
 import type { ExplainInput, Explanation } from './rules.js';
-import { humanizeToken, summarizeExpected } from './tokens.js';
+import { humanizeToken, summarizeExpected, tokenPhrasesFor } from './tokens.js';
 
 /** No signature survived: the position is all we honestly have. */
 const NOTHING_KNOWN = 'unexpected input';
@@ -38,14 +38,18 @@ function headerKeyword(body: string): string | undefined {
  * lexer error carries neither, and a Langium sequence error can carry one
  * without the other.
  */
-function fromSignature(expected: string[], got: string | undefined): string {
-  const wanted = summarizeExpected(expected);
+function fromSignature(
+  expected: string[],
+  got: string | undefined,
+  phrases: Record<string, string>,
+): string {
+  const wanted = summarizeExpected(expected, undefined, phrases);
   if (wanted.length === 0)
     return got === undefined
       ? NOTHING_KNOWN
-      : `unexpected ${humanizeToken(got)}`;
+      : `unexpected ${humanizeToken(got, phrases)}`;
   if (got === undefined) return `expected ${wanted}`;
-  return `expected ${wanted}, found ${humanizeToken(got)}`;
+  return `expected ${wanted}, found ${humanizeToken(got, phrases)}`;
 }
 
 /**
@@ -93,5 +97,7 @@ export function declutter(input: ExplainInput): Explanation {
 
   if (family === 'jison-lexical') return { message: LEXICAL };
 
-  return { message: fromSignature(expected, got) };
+  return {
+    message: fromSignature(expected, got, tokenPhrasesFor(input.type)),
+  };
 }

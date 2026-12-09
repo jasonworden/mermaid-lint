@@ -2,14 +2,14 @@ import { extractEdges } from '../../edges.js';
 import {
   NODE_DECL_RE,
   extractLabel,
-  isFlowchartOrGraph,
   mayDeclareNodes,
+  usesFlowchartSyntax,
 } from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
 
 export const duplicateIds: Rule = {
   id: 'duplicate-ids',
-  appliesTo: isFlowchartOrGraph,
+  appliesTo: usesFlowchartSyntax,
   evaluate: ({ lines, fileLine }) => {
     const seen = new Map<string, { label: string; line: number }>();
     const findings: RuleFinding[] = [];
@@ -44,7 +44,7 @@ export const duplicateIds: Rule = {
 
 export const noDuplicateNodeDeclarations: Rule = {
   id: 'no-duplicate-node-declarations',
-  appliesTo: isFlowchartOrGraph,
+  appliesTo: usesFlowchartSyntax,
   evaluate: ({ lines, fileLine }) => {
     const seen = new Map<string, { label: string; line: number }>();
     const findings: RuleFinding[] = [];
@@ -79,7 +79,7 @@ export const noDuplicateNodeDeclarations: Rule = {
 
 export const noDuplicateEdges: Rule = {
   id: 'no-duplicate-edges',
-  appliesTo: isFlowchartOrGraph,
+  appliesTo: usesFlowchartSyntax,
   evaluate: ({ lines, fileLine }) => {
     const edges = extractEdges(lines);
     const seen = new Map<string, number>(); // key -> firstLine
@@ -104,7 +104,7 @@ export const noDuplicateEdges: Rule = {
 
 export const noSelfLoop: Rule = {
   id: 'no-self-loop',
-  appliesTo: isFlowchartOrGraph,
+  appliesTo: usesFlowchartSyntax,
   evaluate: ({ lines }) => {
     const edges = extractEdges(lines);
     const findings: RuleFinding[] = [];
@@ -124,7 +124,7 @@ export const noSelfLoop: Rule = {
 
 export const noEmptyLabels: Rule = {
   id: 'no-empty-labels',
-  appliesTo: isFlowchartOrGraph,
+  appliesTo: usesFlowchartSyntax,
   evaluate: ({ lines }) => {
     const findings: RuleFinding[] = [];
 
@@ -155,10 +155,19 @@ export const noEmptyLabels: Rule = {
 // any explicit edge) will appear as an orphan here even though it is not truly
 // isolated in the rendered output. This is why `no-orphan-nodes` defaults to
 // `off` — users must explicitly opt in.
+/**
+ * An agentflow `flow id["Title"] … end` header. It declares a container, not a
+ * node, so it is never an orphan — but it does share the node id namespace, so
+ * the duplicate-id rules still read it.
+ */
+const AGENTFLOW_CONTAINER_RE = /^\s*flow\s/;
+
 export const noOrphanNodes: Rule = {
   id: 'no-orphan-nodes',
-  appliesTo: isFlowchartOrGraph,
-  evaluate: ({ lines }) => {
+  appliesTo: usesFlowchartSyntax,
+  evaluate: ({ block, lines }) => {
+    const isAgentflow =
+      block.type === 'agentflow' || block.type === 'agentflow-beta';
     const edges = extractEdges(lines);
     const referenced = new Set<string>();
     for (const e of edges) {
@@ -171,6 +180,7 @@ export const noOrphanNodes: Rule = {
     for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
       const line = lines[lineIdx];
       if (!mayDeclareNodes(line)) continue;
+      if (isAgentflow && AGENTFLOW_CONTAINER_RE.test(line)) continue;
 
       NODE_DECL_RE.lastIndex = 0;
       for (;;) {

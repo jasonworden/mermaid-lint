@@ -189,13 +189,20 @@ const MODULE_SOURCE = String.raw`^([^\S\n]*Line )(\d+)(?=:)`;
 /**
  * usecase-beta (mermaid 12) closes every failure it raises — lexer, parser and
  * its own post-parse checks alike — with `at line N, column M [start,end)`.
+ * Its declaration-conflict checks cite twice, current then previous:
+ * `ID 'User' has conflicting labels at line 3, column 9 [39,43); previous
+ * declaration at line 2, column 9 [21,25)`, either citation optionally
+ * followed by ` (label "…")` when the id was generated from a quoted label.
  *
  * Anchored to the very end of the message (no `m`), which is the mirror of
  * `MODULE_SOURCE`'s reasoning: the text before it echoes the author's tokens
- * (`but found --> 'json Session@' <--`), so only the citation that *ends* the
- * message is mermaid's own. The lookahead keeps the column and the character
- * span out of the match; the span indexes the preprocessed text and has no
- * body-relative equivalent, so it is left as mermaid wrote it.
+ * (`but found --> 'json Session@' <--`), so only the citations that *end* the
+ * message are mermaid's own. The lookahead accepts the end of the message, or
+ * the `; previous declaration` clause and then the end, so the one-match read
+ * takes the *current* citation — the defect's own position — and the
+ * rewrite-all form maps both. The lookahead keeps the column and the
+ * character span out of the match; the span indexes the preprocessed text and
+ * has no body-relative equivalent, so it is left as mermaid wrote it.
  *
  * The pattern is keyed on the message alone, not on the diagram type, because
  * `mapParserMessageLines` is handed nothing else. So another module's sentence
@@ -203,7 +210,8 @@ const MODULE_SOURCE = String.raw`^([^\S\n]*Line )(\d+)(?=:)`;
  * span and all — a participant named `x at line 3, column 4 [1,2`, say. That
  * is the whole of the exposure, and it is not one a real diagram reaches.
  */
-const TRAILING_SOURCE = String.raw`( at line )(\d+)(?=, column \d+ \[\d+,\d+\)$)`;
+const USECASE_SPAN = String.raw`, column \d+ \[\d+,\d+\)(?: \(label "[^"\n]*"\))?`;
+const TRAILING_SOURCE = String.raw`( at line )(\d+)(?=${USECASE_SPAN}(?:; previous declaration at line \d+${USECASE_SPAN})?$)`;
 
 /**
  * eventmodeling's duplicate-frame check (mermaid 12.1) names the repeat's line

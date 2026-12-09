@@ -268,6 +268,25 @@ describe('line citations in messages', () => {
     expect(found[0].message).toContain('first on line 9');
   });
 
+  it('cites the file line for a railroad duplicate rule', async () => {
+    const text = [
+      '# Grammar',
+      '',
+      '```mermaid',
+      'railroad-ebnf-beta',
+      '  a = "x" ;',
+      '  b = "y" ;',
+      '  a = "z" ;',
+      '```',
+    ].join('\n');
+    const diags = await lintMarkdown('grammar.md', text);
+    const found = diags.filter((d) => d.ruleId === 'railroad-duplicate-rule');
+    expect(found).toHaveLength(1);
+    // The repeat is on file line 7; the first `a` on file line 5.
+    expect(found[0].line).toBe(7);
+    expect(found[0].message).toContain('first on line 5');
+  });
+
   it('cites the same line as a standalone `.mmd`, where body is file', async () => {
     const text = ['pie', '  "A" : 40', '  "B" : 20', '  "A" : 10'].join('\n');
     const [block] = extractMermaidBlocks('lines.mmd', text);
@@ -818,7 +837,28 @@ describe('parser prose cites file lines, not body lines', () => {
     expect(d.line).toBe(6);
     expect(d.column).toBe(3);
     expect(d.raw).toContain(' at line 6, column 3 [');
-    expect(d.message).toContain(' at line 6, column 3 [');
+    // The parser's wording is translated, and the translation cites no line.
+    expect(d.message).toBe('expected the end of the diagram, found `@`');
+  });
+
+  it('maps both citations in a usecase-beta declaration conflict', async () => {
+    const md = [
+      '# Title',
+      '',
+      '```mermaid',
+      'usecase-beta',
+      '  actor User("A")',
+      '  actor User("B")',
+      '```',
+    ].join('\n');
+    const d = await syntaxDiag('usecase.md', md);
+    // The repeat (body line 3) is the defect, not the first declaration.
+    expect(d.line).toBe(6);
+    expect(d.column).toBe(9);
+    // A post-parse check's own prose passes through, both citations mapped.
+    expect(d.message).toBe(
+      "ID 'User' has conflicting labels at line 6, column 9 [39,43); previous declaration at line 5, column 9 [21,25)",
+    );
   });
 
   it('maps the eventmodeling duplicate-frame citation to a file line', async () => {

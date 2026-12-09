@@ -1276,3 +1276,133 @@ describe('mermaid behavior contracts', () => {
     expect((await validateWithMermaidJS(`eventmodeling${tail}`)).ok).toBe(true);
   }, 20_000);
 });
+
+// #216–#219: the shapes the semantic scanners added for these issues assume.
+describe('mermaid behavior behind the #216–#219 scanners', () => {
+  it('declares requirements with every typed keyword, in any case', async () => {
+    for (const keyword of [
+      'functionalRequirement',
+      'interfaceRequirement',
+      'performanceRequirement',
+      'physicalRequirement',
+      'designConstraint',
+      'FUNCTIONALREQUIREMENT',
+      'Element',
+    ]) {
+      const body =
+        keyword === 'Element'
+          ? 'requirementDiagram\n  Element b {\n    type: t\n  }'
+          : `requirementDiagram\n  ${keyword} b {\n    id: 1\n    text: t\n    risk: high\n    verifymethod: test\n  }`;
+      expect((await validateWithMermaidJS(body)).ok, keyword).toBe(true);
+    }
+  }, 20_000);
+
+  it('declares no node from a click call, and takes no parens in a style', async () => {
+    const body =
+      'flowchart LR\n  A --> C\n  click C call callback() "Tooltip"\n  click A call callback("x", 2)\n  click C href "https://example.com/(x)" "Tip" _blank';
+    const db = await probeDb<{ getVertices(): Map<string, unknown> }>(body);
+    expect([...db.getVertices().keys()]).toEqual(['A', 'C']);
+    for (const statement of [
+      'style C fill:rgb(1,2,3)',
+      'classDef hot fill:rgba(255,0,0,0.5)',
+      'linkStyle 0 stroke:rgb(0,0,0)',
+    ]) {
+      expect(
+        (await validateWithMermaidJS(`flowchart LR\n  A --> C\n  ${statement}`))
+          .ok,
+        statement,
+      ).toBe(false);
+    }
+  });
+
+  interface ProbeFlowDb {
+    getVertices(): Map<string, { id: string; text: string }>;
+    getSubGraphs(): { id: string; nodes: string[] }[];
+  }
+  const vertices = (db: ProbeFlowDb) =>
+    [...db.getVertices().values()].map((v) => `${v.id}=${v.text}`);
+
+  it('keeps the last label for a redeclared swimlane-beta node', async () => {
+    const db = await probeDb<ProbeFlowDb>(
+      'swimlane-beta\n  subgraph L1\n    a[Alpha]\n  end\n  subgraph L2\n    a[Other] --> b\n  end',
+    );
+    expect(vertices(db)).toEqual(['a=Other', 'b=b']);
+  });
+
+  it('keeps the last label for a redeclared agentflow node or connector', async () => {
+    const node = await probeDb<ProbeFlowDb>(
+      'agentflow\n  a["Alpha"] --> b["Beta"]\n  a["Other"] --> b',
+    );
+    expect(vertices(node)).toEqual(['a=Other', 'b=Beta']);
+    const connector = await probeDb<ProbeFlowDb>(
+      'agentflow\n  connector gh["GitHub"]\n  gh["Other"] --> b["B"]',
+    );
+    expect(vertices(connector)).toEqual(['gh=Other', 'b=B']);
+  });
+
+  it('lets an agentflow flow and a node share an id', async () => {
+    const db = await probeDb<ProbeFlowDb>(
+      'agentflow\n  flow x["Team"]\n    a["A"]\n  end\n  x["Node"] --> a',
+    );
+    expect(vertices(db)).toEqual(['a=A', 'x=Node']);
+    expect(db.getSubGraphs().map((g) => g.id)).toEqual(['x']);
+  });
+
+  it('places an agentflow node declared in two flows in the first only', async () => {
+    const db = await probeDb<ProbeFlowDb>(
+      'agentflow\n  flow f1["F1"]\n    x["X"]\n  end\n  flow f2["F2"]\n    x["X"]\n  end',
+    );
+    expect(db.getSubGraphs().map((g) => `${g.id}:${g.nodes}`)).toEqual([
+      'f1:x',
+      'f2:',
+    ]);
+  });
+
+  const railroadRules = async (body: string) =>
+    (await probeDb<{ getRules(): { name: string }[] }>(body))
+      .getRules()
+      .map((r) => r.name);
+
+  it('keeps every definition of a railroad rule, in every notation', async () => {
+    expect(
+      await railroadRules('railroad-ebnf-beta\n  a = "x" ;\n  a ::= "y" ;'),
+    ).toEqual(['a', 'a']);
+    expect(
+      await railroadRules('railroad-abnf-beta\n  a = "x" ;\n  a = "y" ;'),
+    ).toEqual(['a', 'a']);
+    expect(
+      await railroadRules('railroad-peg-beta\n  A <- "x" ;\n  A <- "y" ;'),
+    ).toEqual(['A', 'A']);
+    expect(
+      await railroadRules(
+        'railroad-beta\n  a = terminal("x") ;\n  a = terminal("y") ;',
+      ),
+    ).toEqual(['a', 'a']);
+  });
+
+  it('tells railroad rule names apart by case', async () => {
+    expect(
+      await railroadRules('railroad-ebnf-beta\n  Expr = "x" ;\n  expr = "y" ;'),
+    ).toEqual(['Expr', 'expr']);
+  });
+
+  it('ends a railroad rule only at a `;` outside strings and comments', async () => {
+    expect(
+      await railroadRules(
+        'railroad-ebnf-beta\n  (* a = "z" ; *)\n  a = "b;c" , \';\' ;\n  b =\n    "x"\n  | "y" ; c = "z" ;',
+      ),
+    ).toEqual(['a', 'b', 'c']);
+    expect(
+      await railroadRules('railroad-peg-beta\n  # A <- "z" ;\n  A <- "x" ;'),
+    ).toEqual(['A']);
+  });
+
+  it('rejects the ABNF incremental `=/` and a railroad rule with no `;`', async () => {
+    for (const body of [
+      'railroad-abnf-beta\n  a = "x" ;\n  a =/ "y" ;',
+      'railroad-ebnf-beta\n  a = "x"\n  b = "y"',
+    ]) {
+      expect((await validateWithMermaidJS(body)).ok, body).toBe(false);
+    }
+  });
+});

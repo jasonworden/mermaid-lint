@@ -76,4 +76,69 @@ describe('parseRawError', () => {
       got: undefined,
     });
   });
+
+  // usecase-beta (mermaid 12) parses with Chevrotain directly. Raws verbatim
+  // from a probe against the bundled mermaid.
+  describe('usecase-beta (Chevrotain)', () => {
+    it('reads the single-token form', () => {
+      const raw =
+        "Error parsing usecase diagram: Expecting token of type --> END <-- but found --> '}' <-- at line 4, column 3 [45,46)";
+      expect(parseRawError(raw)).toEqual({
+        family: 'chevrotain',
+        expected: ['END'],
+        got: '}',
+      });
+    });
+
+    it('keeps only the first token of each alternative in the sequence form', () => {
+      const raw =
+        "Error parsing usecase diagram: Expecting: one of these possible Token sequences:\n  1. [CLASS]\n  2. [IDENTIFIER, METADATA_START, NEWLINE]\n  3. [IDENTIFIER, METADATA_START, IDENTIFIER]\n  4. [PLAIN_STRING, METADATA_START, NEWLINE]\nbut found: 'x' at line 3, column 3 [30,31)";
+      expect(parseRawError(raw)).toEqual({
+        family: 'chevrotain',
+        expected: ['CLASS', 'IDENTIFIER', 'PLAIN_STRING'],
+        got: 'x',
+      });
+    });
+
+    it('names a line break and the end of input as tokens', () => {
+      const newline =
+        "Error parsing usecase diagram: Expecting token of type --> RPAREN <-- but found --> '\n' <-- at line 2, column 18 [30,31)";
+      expect(parseRawError(newline).got).toBe('NEWLINE');
+      const eof =
+        "Error parsing usecase diagram: Expecting token of type --> END <-- but found --> '' <-- at line 3, column 1 [43,43)";
+      expect(parseRawError(eof).got).toBe('EOF');
+    });
+
+    it('reads redundant input as an expected end of input', () => {
+      const raw =
+        'Error parsing usecase diagram: Redundant input, expecting EOF but found: @ at line 3, column 3 [25,26)';
+      expect(parseRawError(raw)).toEqual({
+        family: 'chevrotain',
+        expected: ['EOF'],
+        got: '@',
+      });
+    });
+
+    it('reads a lexer error as an unexpected character', () => {
+      const raw =
+        'Error lexing usecase diagram: unexpected character: ->"<- at offset: 33, skipped 1 characters. at line 3, column 11 [33,34)';
+      expect(parseRawError(raw)).toEqual({
+        family: 'chevrotain',
+        expected: [],
+        got: '"',
+      });
+    });
+
+    it('leaves an unrecognized Chevrotain message to the module family', () => {
+      const raw =
+        "Error parsing usecase diagram: Expecting: expecting at least one iteration which starts with one of these possible Token sequences::\n  <[IDENTIFIER]>\nbut found: 'x' at line 2, column 3 [1,2)";
+      expect(parseRawError(raw).family).toBe('module');
+    });
+
+    it('leaves the post-parse checks, which carry no prefix, to the module family', () => {
+      const raw =
+        "ID 'User' has conflicting labels at line 3, column 9 [39,43); previous declaration at line 2, column 9 [21,25)";
+      expect(parseRawError(raw).family).toBe('module');
+    });
+  });
 });

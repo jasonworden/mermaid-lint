@@ -3,6 +3,7 @@ export type ErrorFamily =
   | 'jison-parse'
   | 'jison-lexical'
   | 'langium'
+  | 'chevrotain'
   | 'no-diagram-type'
   | 'module';
 
@@ -32,6 +33,83 @@ const LANGIUM_ONE_RE = /Expecting token of type '([^']*)' but found `([^`]*)`/;
 const LANGIUM_SEQ_RE = /\[([^\]]*)\]/g;
 const LANGIUM_FOUND_RE = /but found: '([^']*)'/;
 
+/**
+ * usecase-beta (mermaid 12) parses with Chevrotain directly rather than through
+ * Langium, so its failures carry neither prefix above. mermaid wraps each one
+ * as `Error parsing|lexing <type> diagram: <chevrotain message> at line N,
+ * column M [start,end)`; group 1 is Chevrotain's own message.
+ */
+const CHEVROTAIN_RE =
+  /^Error (?:parsing|lexing) [\w-]+ diagram: (.*) at line \d+, column \d+ \[\d+,\d+\)$/s;
+/**
+ * `Expecting token of type --> END <-- but found --> '}' <--`. The arrows are
+ * spelled `-{2}>` and `<-{2}`: a literal `-->` in a regex trips CodeQL's
+ * HTML-comment filter check, though nothing here is HTML.
+ */
+const CHEVROTAIN_ONE_RE =
+  /^Expecting token of type -{2}> (\S+) <-{2} but found -{2}> '(.*)' <-{2}$/s;
+/** Each numbered alternative, e.g. `  12. [IDENTIFIER, METADATA_START, NEWLINE]`. */
+const CHEVROTAIN_ALT_RE = /^\s*\d+\. \[([^\]]*)\]/gm;
+const CHEVROTAIN_SEQ_RE =
+  /^Expecting: one of these possible Token sequences:\n.*\nbut found: '(.*)'$/s;
+const CHEVROTAIN_REDUNDANT_RE =
+  /^Redundant input, expecting EOF but found: (.*)$/s;
+const CHEVROTAIN_LEXER_RE = /^unexpected character: ->(.*?)<- at offset: /s;
+
+/**
+ * Chevrotain reports what it found as source text, and the two invisible
+ * cases as text nobody can read: a line break, or nothing at all past the end
+ * of the input. Name them with the tokens {@link humanizeToken} already
+ * phrases for every other family.
+ */
+function chevrotainFound(text: string): string {
+  if (text === '') return 'EOF';
+  if (/^[\r\n]+$/.test(text)) return 'NEWLINE';
+  return text;
+}
+
+/**
+ * Read a Chevrotain message. Only a sequence's *first* token is what the
+ * parser wanted at this point — `[IDENTIFIER, METADATA_START, NEWLINE]` is a
+ * lookahead path, and its later tokens say nothing about the failing position.
+ * A shape not recognized here falls back to `module`, mermaid's text verbatim,
+ * rather than a sentence built from a signature that was never read.
+ */
+function parseChevrotain(message: string): ParsedParserError {
+  const one = CHEVROTAIN_ONE_RE.exec(message);
+  if (one)
+    return {
+      family: 'chevrotain',
+      expected: [one[1]],
+      got: chevrotainFound(one[2]),
+    };
+
+  const seq = CHEVROTAIN_SEQ_RE.exec(message);
+  if (seq) {
+    const firsts = [...message.matchAll(CHEVROTAIN_ALT_RE)].map((m) =>
+      m[1].split(',')[0].trim(),
+    );
+    return {
+      family: 'chevrotain',
+      expected: [...new Set(firsts)].filter(Boolean),
+      got: chevrotainFound(seq[1]),
+    };
+  }
+
+  const redundant = CHEVROTAIN_REDUNDANT_RE.exec(message);
+  if (redundant)
+    return {
+      family: 'chevrotain',
+      expected: ['EOF'],
+      got: chevrotainFound(redundant[1]),
+    };
+
+  const lexer = CHEVROTAIN_LEXER_RE.exec(message);
+  if (lexer) return { family: 'chevrotain', expected: [], got: lexer[1] };
+
+  return { family: 'module', expected: [], got: undefined };
+}
+
 function quotedTokens(text: string): string[] {
   return [...text.matchAll(QUOTED_RE)].map((m) => m[1]);
 }
@@ -59,6 +137,9 @@ export function parseRawError(raw: string): ParsedParserError {
       got: found?.[1],
     };
   }
+
+  const chevrotain = CHEVROTAIN_RE.exec(raw);
+  if (chevrotain) return parseChevrotain(chevrotain[1]);
 
   const jison = JISON_EXPECT_RE.exec(raw);
   if (jison)
