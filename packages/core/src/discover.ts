@@ -113,6 +113,8 @@ function discoverAll(root: string, allowed: Set<string>): string[] {
     .filter((e) => e.isFile() && hasExt(e.name, allowed))
     .map((e) => join(e.parentPath ?? e.path, e.name))
     .filter((p) => {
+      // `join` yields `\` on Windows, where splitting on `/` alone returns the
+      // whole path as one part and lets both directories through.
       const parts = p.split(/[/\\]/);
       return !parts.includes('node_modules') && !parts.includes('.git');
     });
