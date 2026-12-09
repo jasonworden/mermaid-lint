@@ -823,6 +823,67 @@ describe('validateBlock: shapes merman accepts that mermaid rejects', () => {
     }
   });
 
+  // mermaid's flowchart and requirement lexers have no token for a
+  // parenthesis inside a styling or `class` statement, so a CSS function such
+  // as `rgb(...)` is a parse error there. merman accepts it.
+  it.each([
+    ['a style', 'style B fill:rgb(1,2,3)'],
+    ['a classDef', 'classDef hot fill:rgba(255,0,0,0.5)'],
+    ['a linkStyle', 'linkStyle 0 stroke:rgb(0,0,0)'],
+    ['a style with a stray closing paren', 'style B fill:x)'],
+    ['a class name', 'class B ho(t)'],
+  ])('rejects a parenthesis in %s', async (_name, line) => {
+    for (const header of ['flowchart', 'graph', 'flowchart-elk']) {
+      const result = await validateBlock(
+        makeBlock(`${header} LR\n  A --> B\n  ${line}`),
+      );
+      expect(result.ok, header).toBe(false);
+      expect(result).toHaveProperty('error.message');
+    }
+  });
+
+  it('rejects a parenthesis in a swimlane style', async () => {
+    const result = await validateBlock(
+      makeBlock('swimlane-beta LR\n  A --> B\n  style B fill:rgb(1,2,3)'),
+    );
+    expect(result.ok).toBe(false);
+  });
+
+  it.each([
+    ['a style', 'style r fill:rgb(1,2,3)'],
+    ['a classDef', 'classDef hot fill:rgba(255,0,0,0.5)'],
+  ])(
+    'rejects a parenthesis in a requirementDiagram %s',
+    async (_name, line) => {
+      const result = await validateBlock(
+        makeBlock(
+          `requirementDiagram\n  requirement r {\n    id: 1\n  }\n  ${line}`,
+        ),
+      );
+      expect(result.ok).toBe(false);
+    },
+  );
+
+  // The state grammar reads a style value to the end of the line, so the same
+  // value is valid there.
+  it('still accepts a parenthesis in a stateDiagram classDef', async () => {
+    const result = await validateBlock(
+      makeBlock('stateDiagram-v2\n  A --> B\n  classDef hot fill:rgb(1,2,3)'),
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it.each([
+    ['a click callback with arguments', 'click B call cb(1,2)'],
+    ['a click URL with parentheses', 'click B "https://x.test/a(b)"'],
+    ['a parenthesized node label', 'C["rgb(1,2,3)"]'],
+  ])('still accepts %s in a flowchart', async (_name, line) => {
+    const result = await validateBlock(
+      makeBlock(`flowchart LR\n  A --> B\n  ${line}`),
+    );
+    expect(result.ok).toBe(true);
+  });
+
   it('rejects a styling statement with no styles that follows a `;`', async () => {
     const result = await validateBlock(
       makeBlock('flowchart LR\n  A --> B;classDef hot'),
