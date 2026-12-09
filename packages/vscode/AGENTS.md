@@ -56,6 +56,12 @@ off-by-one; there is a test guarding it.
     pins `--user-data-dir` to a short `os.tmpdir()` path to avoid this.
   - **Linux/CI gotcha:** Electron needs a display. CI runs the suite under
     `xvfb-run` (see the `e2e` job in `.github/workflows/ci.yml`).
+  - **Which VS Code:** latest stable by default. `VSCODE_TEST_VERSION=min`
+    runs the oldest release `engines.vscode` admits (CI runs both), and the
+    suite asserts the host's bundled Node satisfies `engines.node`. Raise
+    `engines.vscode` (and pin `@types/vscode` to the same minor, so `tsc`
+    rejects newer APIs) whenever `engines.node` moves past what that release
+    bundles.
   - `@vscode/test-electron` downloads a full VS Code build into `.vscode-test/`
     (~800MB) — gitignored, and ignored by biome.
 

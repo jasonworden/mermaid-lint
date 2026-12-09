@@ -19,7 +19,34 @@ function waitForDiagnostics(uri, predicate, timeoutMs) {
   });
 }
 
+// "22.15.1" → [22, 15, 1]; compares as a tuple.
+const parseVersion = (v) =>
+  v
+    .replace(/^[^\d]*/, '')
+    .split('.')
+    .map(Number);
+const atLeast = (have, floor) => {
+  for (let i = 0; i < 3; i++) {
+    if (have[i] !== floor[i]) return have[i] > floor[i];
+  }
+  return true;
+};
+
 test('mermaid-lint-vscode (real VS Code host)', async (t) => {
+  // The extension runs on the Node VS Code bundles, not the user's. engines.vscode
+  // is chosen so that Node satisfies engines.node (what core and mermaid need);
+  // run against the declared minimum (VSCODE_TEST_VERSION=min) this proves it.
+  await t.test('extension host Node satisfies engines.node', (t) => {
+    const { engines } = require(
+      path.join(__dirname, '..', '..', 'package.json'),
+    );
+    const floor = parseVersion(engines.node);
+    t.ok(
+      atLeast(parseVersion(process.versions.node), floor),
+      `VS Code ${vscode.version} host Node ${process.versions.node} >= ${floor.join('.')}`,
+    );
+  });
+
   await t.test(
     'flags an invalid .mmd file with an Error diagnostic',
     async (t) => {

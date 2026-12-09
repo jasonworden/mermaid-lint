@@ -131,7 +131,9 @@ pnpm --filter mermaid-lint-vscode package
 ```
 
 `scripts/package-vsix.sh` stages a clean directory, rewrites the
-`@mermaid-lint/core: workspace:*` dependency to the published version, runs a
+`@mermaid-lint/core: workspace:*` dependency to the published version (by
+default the one in `packages/core/package.json` — the core this checkout was
+tested against, not the extension's own version), runs a
 flat `npm install --omit=dev` (pnpm's symlinked `node_modules` can't be packaged
 by `vsce`), then `vsce package`. Override the core version for a test build with
 `--core-version <ver>`.
