@@ -16,7 +16,7 @@ permissions:
 jobs:
   # Version-independent quality gates. These don't depend on the Node runtime,
   # so they run once on the latest LTS rather than once per matrix entry. See
-  # AGENTS.md ("Node version policy") for why single-version jobs pin Node 24.
+  # AGENTS.md for why single-version jobs pin the latest LTS (Node 26).
   quality:
     runs-on: ubuntu-latest
     # Real runtime is ~1 min; this bound just fails a hung/stuck job fast
@@ -30,7 +30,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: '26'
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -102,7 +102,7 @@ jobs:
   # is enough: what differs here is the OS, so it pins the same LTS the other
   # single-version jobs do rather than tripling the slowest runner.
   test-windows:
-    name: test (windows, node-24)
+    name: test (windows, node-26)
     runs-on: windows-latest
     # Windows runners install and build noticeably slower than Ubuntu; still
     # bounded, for the same hung-vitest reason as the matrix legs.
@@ -121,7 +121,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: '26'
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -183,7 +183,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: '26'
           cache: 'pnpm'
 
       - name: Install dependencies
