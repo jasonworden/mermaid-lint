@@ -11,8 +11,8 @@ it (no version is hardcoded in the workflow), so local and CI stay in lockstep.
 | **pnpm** | `10.34.3` | `packageManager` in `package.json` |
 | **Node** | `>=22` (CI runs `24`) | `engines.node`; `.github/workflows/ci.yml` |
 | **TypeScript** | `5.9.x` (`^5.0.0`) | root `devDependencies` |
-| **Vitest** | `4.1.x` (`^4.1.9`) | root `devDependencies` |
-| **Vite** | `6.4.x` (`^6.4.3`) | root `devDependencies` |
+| **Vitest** | `5.1.x` (`^5.1.2`) | root `devDependencies` |
+| **Vite** | `8.4.x` (`^8.4.2`) | root `devDependencies` |
 | **Biome** (lint + format) | `1.9.4` (`^1.9.4`) | root `devDependencies` |
 | **husky** | `9.1.x` | root `devDependencies` (pre-commit → `lint-staged`) |
 | **lint-staged** | `17.0.x` | runs `biome check --write` on staged JS/TS |
