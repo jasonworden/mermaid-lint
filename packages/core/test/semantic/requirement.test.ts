@@ -80,4 +80,49 @@ describe('requirement diagram rules', () => {
     };
     expect(only(b, 'requirement-undefined-reference', rules)).toEqual([]);
   });
+
+  // #216: mermaid declares requirements with five typed keywords besides
+  // `requirement`, and its lexer ignores case.
+  const TYPED_KEYWORDS = [
+    'functionalRequirement',
+    'interfaceRequirement',
+    'performanceRequirement',
+    'physicalRequirement',
+    'designConstraint',
+    'FunctionalRequirement',
+    'REQUIREMENT',
+  ];
+
+  it.each(TYPED_KEYWORDS)(
+    'treats a `%s` block as a declaration for relationship endpoints',
+    (keyword) => {
+      const b = requirementBlock(
+        `requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: high\n    verifymethod: test\n  }\n  ${keyword} b {\n    id: 2\n    text: t\n    risk: high\n    verifymethod: test\n  }\n  a - contains -> b`,
+      );
+      expect(only(b, 'requirement-undefined-reference')).toEqual([]);
+    },
+  );
+
+  it.each(TYPED_KEYWORDS)(
+    'catches duplicate names and ids declared with `%s`',
+    (keyword) => {
+      const b = requirementBlock(
+        `requirementDiagram\n  requirement dup {\n    id: REQ-1\n    text: t\n    risk: high\n    verifymethod: test\n  }\n  ${keyword} dup {\n    id: REQ-1\n    text: t\n    risk: high\n    verifymethod: test\n  }`,
+      );
+      const names = only(b, 'requirement-duplicate-name');
+      expect(names).toHaveLength(1);
+      expect(names[0].line).toBe(8);
+      const ids = only(b, 'requirement-duplicate-id');
+      expect(ids).toHaveLength(1);
+      expect(ids[0].line).toBe(9);
+    },
+  );
+
+  it('does not read an element `type:` field as a requirement id', () => {
+    const b = requirementBlock(
+      'requirementDiagram\n  Element e1 {\n    type: system\n  }\n  element e2 {\n    type: system\n  }\n  e1 - traces -> e2',
+    );
+    expect(only(b, 'requirement-duplicate-id')).toEqual([]);
+    expect(only(b, 'requirement-undefined-reference')).toEqual([]);
+  });
 });
