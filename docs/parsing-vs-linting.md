@@ -90,9 +90,12 @@ Two layers, two meanings:
    `agentflow`. Where the gap has one recognizable shape, only that shape
    defects and the type keeps its fast path: a flowchart direction outside
    `TB TD BT RL LR v ^ < >`, a `subgraph` title whose `[` is never closed, a
-   `classDef`/`style`/`linkStyle` with no styles or a dangling comma, a `click`
-   whose string never closes, an `erDiagram` style line ending in whitespace,
-   and a header line that appears twice.
+   header line that appears twice, and a `classDef`/`style`/`linkStyle`/`class`/
+   `click` statement in anything but its plain form (too few arguments, a stray
+   quote, a misplaced `;`). One gap is neither: merman trims each line before
+   reading it and most of mermaid's grammars do not, so a line ending in a
+   space, a tab or a comma is a parse error in a dozen of them and valid to
+   merman. Any diagram with such a line goes to mermaid.js, whatever its type.
 
    That check is a floor, not a proof — it cannot cover a gap nobody has hit
    yet. The backstop is `parity.test.ts`, which asserts the *pipeline* rejects

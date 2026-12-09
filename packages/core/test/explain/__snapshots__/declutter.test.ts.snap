@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`golden output over the invalid parity fixtures > translates all 31 invalid fixtures 1`] = `
+exports[`golden output over the invalid parity fixtures > translates all 41 invalid fixtures 1`] = `
 {
   "agentflow-unclosed-label.mmd": {
     "explanation": {
@@ -20,6 +20,12 @@ exports[`golden output over the invalid parity fixtures > translates all 31 inva
       "message": "expected the end of the diagram, found \`end\`",
     },
     "family": "jison-parse",
+  },
+  "c4-title-semicolon.mmd": {
+    "explanation": {
+      "message": "unrecognized text",
+    },
+    "family": "jison-lexical",
   },
   "class-bad-relationship.mmd": {
     "explanation": {
@@ -64,9 +70,27 @@ exports[`golden output over the invalid parity fixtures > translates all 31 inva
     },
     "family": "jison-parse",
   },
+  "flowchart-class-junk-after.mmd": {
+    "explanation": {
+      "message": "expected \`;\`, \`&\`, \`:\`, \`v\`, \`default\`, or 9 more, found a space",
+    },
+    "family": "jison-parse",
+  },
+  "flowchart-class-space-before-semicolon.mmd": {
+    "explanation": {
+      "message": "expected \`;\`, \`&\`, \`:\`, \`v\`, \`default\`, or 9 more, found a space",
+    },
+    "family": "jison-parse",
+  },
   "flowchart-classdef-no-styles.mmd": {
     "explanation": {
       "message": "expected \`&\`, \`:\`, \`v\`, \`default\`, \`,\`, or 7 more, found the end of the line",
+    },
+    "family": "jison-parse",
+  },
+  "flowchart-click-bare.mmd": {
+    "explanation": {
+      "message": "expected \`&\`, \`:\`, \`v\`, \`,\`, \`#\`, or 9 more, found the end of the line",
     },
     "family": "jison-parse",
   },
@@ -100,6 +124,12 @@ exports[`golden output over the invalid parity fixtures > translates all 31 inva
     },
     "family": "jison-parse",
   },
+  "flowchart-subgraph-trailing-comma.mmd": {
+    "explanation": {
+      "message": "expected \`;\`, \`subgraph\`, \`[\`, \`end\`, \`&\`, or 20 more, found \`,\`",
+    },
+    "family": "jison-parse",
+  },
   "flowchart-unclosed-label.mmd": {
     "explanation": {
       "message": "expected \`]\`, \`)))\`, \`)\`, \`])\`, \`]]\`, or 9 more, found the end of the line",
@@ -113,6 +143,12 @@ exports[`golden output over the invalid parity fixtures > translates all 31 inva
     },
     "family": "jison-parse",
   },
+  "kanban-punctuated-header.mmd": {
+    "explanation": {
+      "message": "unrecognized text",
+    },
+    "family": "jison-lexical",
+  },
   "kanban-unrecognized-text.mmd": {
     "explanation": {
       "message": "unrecognized text",
@@ -125,11 +161,29 @@ exports[`golden output over the invalid parity fixtures > translates all 31 inva
     },
     "family": "jison-parse",
   },
+  "quadrant-classdef-no-styles.mmd": {
+    "explanation": {
+      "message": "expected \`v\`, \`-\`, \`default\`, \`,\`, \`:\`, or 8 more, found the end of the line",
+    },
+    "family": "jison-parse",
+  },
   "radar-unclosed-curve.mmd": {
     "explanation": {
       "message": "expected \`ID\`, found \`2\`",
     },
     "family": "langium",
+  },
+  "requirement-class-semicolon.mmd": {
+    "explanation": {
+      "message": "expected \`,\`, the end of the line, the end of the diagram, \`acc_title\`, \`acc_descr\`, or 17 more, found \`SEMICOLON\`",
+    },
+    "family": "jison-parse",
+  },
+  "requirement-trailing-comma.mmd": {
+    "explanation": {
+      "message": "expected the end of the line, found \`,\`",
+    },
+    "family": "jison-parse",
   },
   "sequence-bad-arrow.mmd": {
     "explanation": {
@@ -146,6 +200,12 @@ exports[`golden output over the invalid parity fixtures > translates all 31 inva
   "state-bad-syntax.mmd": {
     "explanation": {
       "message": "expected \`note\`, the end of the line, \`HIDE_EMPTY\`, \`scale\`, \`COMPOSIT_STATE\`, or 19 more, found \`{\`",
+    },
+    "family": "jison-parse",
+  },
+  "state-class-bare.mmd": {
+    "explanation": {
+      "message": "expected \`CLASSENTITY_IDS\`, found the end of the line",
     },
     "family": "jison-parse",
   },

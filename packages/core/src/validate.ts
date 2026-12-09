@@ -685,67 +685,95 @@ const FLOWCHART_FAMILY: ReadonlySet<string> = new Set([
   'swimlane-beta',
 ]);
 
-/** A `classDef`, `style` or `linkStyle` statement and its target, at a line start. */
-const STYLE_STATEMENT_RE = /^\s*(?:classDef|style|linkStyle)\s+\S+/;
-/** The same keywords opening a statement after a `;` on a shared line. */
+/** A styling statement opening a new statement after a `;` on a shared line. */
 const STYLE_AFTER_SEMI_RE = /;\s*(?:classDef|style|linkStyle)\b/;
-const CLICK_STATEMENT_RE = /(?:^|;)\s*click\b/;
 
 /**
- * Whether a flowchart-grammar body carries a styling or `click` statement in a
- * shape merman accepts and mermaid does not.
+ * Whether any line ends in a space, a tab or a comma.
  *
- * merman reads these statements leniently. All of the following pass it and
- * are parse errors in mermaid:
+ * merman trims a line before it reads it; most of mermaid's grammars do not.
+ * A trailing space after `requirement test_req {`, after a `subgraph one[Title]`
+ * or after `autonumber`, a trailing tab on a quadrant point, a trailing comma
+ * on a requirement attribute or a `subgraph` line — each is a parse error in
+ * mermaid that merman reports as valid, and a whitespace-only line is one too
+ * in the indentation-sensitive grammars (treemap, ishikawa). The affected
+ * types and lines are too many and too scattered to list (the probe found them
+ * in a dozen grammars), so this is checked for every type and every line.
  *
- * - a statement with a target and no styles — `classDef hot`, `style A`,
- *   `linkStyle default` — with or without a closing `;`;
- * - a style list left open by a trailing comma — `style A fill:#f00,`;
- * - a `click` whose tooltip or URL string is never closed.
+ * What that costs is the fast path for a *valid* diagram carrying such a line.
+ * Measured on mermaid's own doc examples and this repo's diagrams: none of 576
+ * had trailing whitespace, and three ended a line of a multi-line JSON or
+ * constructor argument list in a comma.
  *
- * A styling statement sharing a line with the statement before it
- * (`A --> B;classDef hot`) is not taken apart: the line is handed to mermaid
- * as it is. That costs a valid diagram written that way its fast path, and
- * nothing else.
+ * A line ending in `\r` is judged without it: mermaid normalizes line endings
+ * before it parses. Closing `;`s are looked past as well — `id: 1,;` and
+ * `subgraph one[Title] ;` are the same two defects with a terminator after
+ * them, and merman accepts those too.
  */
-function hasLooseFlowchartStatement(lines: string[]): boolean {
-  for (const line of lines) {
-    if (STYLE_AFTER_SEMI_RE.test(line)) return true;
-
-    const statement = STYLE_STATEMENT_RE.exec(line);
-    if (statement) {
-      let styles = line.slice(statement[0].length).trim();
-      if (styles.endsWith(';')) styles = styles.slice(0, -1).trimEnd();
-      if (styles.length === 0 || styles.endsWith(',')) return true;
-    }
-
-    if (CLICK_STATEMENT_RE.test(line) && line.split('"').length % 2 === 0)
-      return true;
+function hasTrailingBlankOrComma(lines: string[]): boolean {
+  for (const raw of lines) {
+    let end = raw.endsWith('\r') ? raw.length - 1 : raw.length;
+    while (end > 0 && raw[end - 1] === ';') end--;
+    const last = raw[end - 1];
+    if (last === ' ' || last === '\t' || last === ',') return true;
   }
   return false;
 }
 
-/** An `erDiagram` `style` or `classDef` statement. */
-const ER_STYLE_STATEMENT_RE = /^\s*(?:style|classDef)\b/;
-
-/** Whitespace closing a line, with or without a `;` after it. */
-const ER_STYLE_TRAILER_RE = /\s;?$/;
+/** A styling or `click` statement at a line start: keyword, then the rest. */
+const STATEMENT_RE = /^\s*(classDef|style|linkStyle|class|click)\b(.*)$/;
 
 /**
- * Whether an `erDiagram` styling statement ends in whitespace mermaid's ER
- * grammar will not take.
+ * Whether a body carries a styling or `click` statement in a shape merman
+ * accepts and mermaid does not.
  *
- * mermaid's ER lexer has no rule for whitespace after the last style value, so
- * `style CUSTOMER fill:#f9f ` — one trailing space — is a parse error there,
- * and so is `style CUSTOMER fill:#f9f ;`. merman trims and accepts both. A
- * `;` hard against the value is fine, and a line ending in `\r` is not this
- * shape at all: mermaid normalizes line endings before it parses.
+ * These statements exist in a dozen grammars and merman reads them leniently
+ * in all of them. Every one of the following passes merman and is a parse
+ * error in mermaid:
+ *
+ * - a statement with too little after the keyword — a bare `click` or
+ *   `classDef`, `classDef hot`, `style A`, `linkStyle default`;
+ * - junk after the statement — `class a hot "x`, `style A fill:#f96 "x`;
+ * - a `click` whose tooltip or URL string is never closed, or one closed
+ *   with a `;`;
+ * - a `;` anywhere but hard against the end of the statement —
+ *   `class a hot ;`, `classDef hot fill:#f96;;`, `class a hot;x` — and any
+ *   `;` at all in a `requirementDiagram`, whose grammar has none.
+ *
+ * So a statement line is trusted only in the one shape known to be safe: the
+ * keyword, at least two arguments, no quote outside a `click`, and at most one
+ * closing `;`. Anything else goes to mermaid. A line that merely starts with
+ * one of these words — a gantt task called `class design`, a participant named
+ * `style` — is read the same way, and at worst costs that diagram its fast
+ * path.
+ *
+ * `class` is a declaration keyword in class diagrams, which never reach this
+ * check: the whole type is in `MERMAN_UNTRUSTED_TYPES`.
  */
-function hasErStyleTrailer(lines: string[]): boolean {
+function hasLooseStatement(lines: string[], type: string): boolean {
   for (const raw of lines) {
-    const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
-    if (ER_STYLE_STATEMENT_RE.test(line) && ER_STYLE_TRAILER_RE.test(line))
-      return true;
+    const statement = STATEMENT_RE.exec(
+      raw.endsWith('\r') ? raw.slice(0, -1) : raw,
+    );
+    if (!statement) continue;
+    const keyword = statement[1];
+    let rest = statement[2].trim();
+
+    const semi = rest.indexOf(';');
+    if (semi !== -1) {
+      if (
+        type === 'requirementDiagram' ||
+        keyword === 'click' ||
+        semi !== rest.length - 1 ||
+        /\s;$/.test(rest)
+      )
+        return true;
+      rest = rest.slice(0, -1);
+    }
+
+    if (rest.split(/\s+/).filter(Boolean).length < 2) return true;
+    const quotes = rest.split('"').length - 1;
+    if (keyword === 'click' ? quotes % 2 === 1 : quotes > 0) return true;
   }
   return false;
 }
@@ -770,8 +798,16 @@ function mermanVerdictIsTrustworthy(body: string): boolean {
 
   if (MERMAN_UNTRUSTED_TYPES.has(type)) return false;
 
+  // Punctuation fused to the header keyword — `kanban;`, `timeline,` — hides
+  // the type from every lookup here, the untrusted list included. mermaid
+  // detects the type by prefix and then parses (or rejects) the rest itself.
+  if (type.includes(';') || type.includes(',')) return false;
+
   const lines = body.split('\n');
   const header = locateHeader(lines);
+
+  if (hasTrailingBlankOrComma(lines)) return false;
+  if (hasLooseStatement(lines, type)) return false;
 
   // A second header line is a parse error in mermaid, and merman accepts it for
   // some types (treeView-beta; timeline under 0.9). Checked for every type
@@ -789,10 +825,14 @@ function mermanVerdictIsTrustworthy(body: string): boolean {
       return false;
     }
     if (hasUnclosedSubgraphTitle(lines)) return false;
-    if (hasLooseFlowchartStatement(lines)) return false;
+    // `A --> B;classDef hot` — a styling statement sharing a line with the
+    // statement before it is not taken apart; mermaid gets the line as it is.
+    if (lines.some((line) => STYLE_AFTER_SEMI_RE.test(line))) return false;
   }
 
-  if (type === 'erDiagram' && hasErStyleTrailer(lines)) return false;
+  // mermaid's C4 lexer has no rule for a `;` closing a line (`title Bank;`).
+  if (type.startsWith('C4') && lines.some((line) => /;\r?$/.test(line)))
+    return false;
 
   return true;
 }

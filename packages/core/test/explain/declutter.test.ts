@@ -287,9 +287,9 @@ describe('golden output over the invalid parity fixtures', () => {
     return out;
   }
 
-  it('translates all 31 invalid fixtures', async () => {
+  it('translates all 41 invalid fixtures', async () => {
     const translated = await translateFixtures();
-    expect(Object.keys(translated).length).toBe(31);
+    expect(Object.keys(translated).length).toBe(41);
     expect(translated).toMatchSnapshot();
   }, 60000);
 

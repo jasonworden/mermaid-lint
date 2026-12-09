@@ -106,7 +106,7 @@ startup cost was replaced by WASM initialization for valid diagrams.
 ## Accuracy Checks
 
 Parser parity is enforced in CI. The test set includes more than 30 valid and
-more than 30 invalid diagrams across major Mermaid diagram types. CI fails if
+more than 40 invalid diagrams across major Mermaid diagram types. CI fails if
 the pipeline reports any of the invalid ones as clean, which is what happens
 when merman accepts a diagram that mermaid.js rejects and nothing double-checks
 it.
@@ -122,8 +122,10 @@ pnpm probe:parity
 It builds a corpus from the parity fixtures and every Mermaid block in tracked
 Markdown, plus mutations of each that usually break it: a line missing its last
 character, a dropped closing bracket, the body cut in half, a repeated header,
-and junk lines such as `@@@@` or `-->` inserted at the end and in the middle.
-mermaid.js decides which bodies are really broken. The probe reports how many
+junk lines such as `@@@@` or `-->` inserted at the end and in the middle, a
+space, tab, `;` or `,` appended to a line, a whitespace-only line, and styling
+or `click` statements cut short. mermaid.js decides which bodies are really
+broken. The probe reports how many
 broken bodies the full pipeline reports as clean (which must be 0; the script
 exits 1 otherwise), how many valid ones merman needlessly rejects, and which
 broken bodies raw merman accepts, by diagram type. Pass
@@ -131,9 +133,12 @@ broken bodies raw merman accepts, by diagram type. Pass
 repo, and `--json <file>` for per-body verdicts; see the header of
 `scripts/parity-probe.mjs`.
 
-On the merman 0.12.2 pin with mermaid 12.4.1, the corpus is 2,803 bodies, 2,316
+On the merman 0.12.2 pin with mermaid 12.4.1, the corpus is 5,324 bodies, 3,786
 of them broken. The pipeline reports none of them as clean, and merman rejects
-33 valid bodies, which then take the slow path.
+45 valid bodies, which then take the slow path. Raw merman accepts 824 of the
+broken ones, most of them through a trailing character it trims and mermaid
+does not; the guard in `validate.ts` is what stands between that number and
+the 0.
 
 Rerun it after a mermaid bump as well as a merman one. The two parsers track
 upstream syntax on separate schedules, so either can move the other's false

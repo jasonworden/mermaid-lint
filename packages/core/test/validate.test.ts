@@ -831,9 +831,8 @@ describe('validateBlock: shapes merman accepts that mermaid rejects', () => {
     expect(result.ok).toBe(true);
   });
 
-  // mermaid's ER lexer has no rule for whitespace after the last style value.
-  // The trailing-whitespace bodies are spelled out here because a fixture file
-  // would lose the space to the first editor that trims on save.
+  // mermaid's ER lexer has no rule for whitespace after the last style value,
+  // nor for a `;` that does not sit hard against it.
   it.each([
     ['a trailing space', 'style CUSTOMER fill:#f9f '],
     ['a trailing tab', 'style CUSTOMER fill:#f9f\t'],
@@ -859,6 +858,125 @@ describe('validateBlock: shapes merman accepts that mermaid rejects', () => {
       expect(result.ok).toBe(true);
     },
   );
+});
+
+describe('validateBlock: trailing characters merman trims and mermaid rejects', () => {
+  // merman trims a line before reading it. Most of mermaid's grammars do not,
+  // so a stray space, tab or comma at the end of a line is a parse error there
+  // and a clean bill of health from merman. The bodies are spelled out here
+  // because a fixture file loses trailing whitespace to the first editor that
+  // trims on save.
+  it.each([
+    [
+      'a space after a requirement `{`',
+      'requirementDiagram\n  requirement r { \n    id: 1\n    text: t\n    risk: high\n    verifymethod: test\n  }',
+    ],
+    [
+      'a space after a subgraph title',
+      'flowchart LR\n  subgraph one[Title] \n    A --> B\n  end',
+    ],
+    ['a space after autonumber', 'sequenceDiagram\n  autonumber \n  A->>B: hi'],
+    [
+      'a tab after a quadrant point',
+      'quadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  Task A: [0.3, 0.6]\t',
+    ],
+    [
+      'a space after a treeView header',
+      'treeView-beta \n  "root"\n    "child"',
+    ],
+    ['a space after a sankey header', 'sankey-beta \nA,B,10'],
+    [
+      'a whitespace-only line in a treemap',
+      'treemap-beta\n"Root"\n  "A": 5\n    \n  "B": 10',
+    ],
+    [
+      'a comma after a requirement attribute',
+      'requirementDiagram\n  requirement r {\n    id: 1,\n    text: t\n    risk: high\n    verifymethod: test\n  }',
+    ],
+    [
+      'a comma after a subgraph id',
+      'flowchart LR\n  subgraph Client,\n    UI[Web app]\n  end',
+    ],
+  ])('rejects %s', async (_name, body) => {
+    const result = await validateBlock(makeBlock(body));
+    expect(result.ok).toBe(false);
+    expect(result).toHaveProperty('error.message');
+  });
+
+  // The same check sends these to mermaid.js too, which accepts them: the
+  // verdict is unchanged and only the path is slower.
+  it.each([
+    [
+      'a trailing space mermaid tolerates',
+      'flowchart LR\n  A --> B \n  B --> C',
+    ],
+    ['an indented blank line', 'flowchart LR\n  A --> B\n  \n  B --> C'],
+    ['CRLF line endings', 'flowchart LR\r\n  A --> B\r\n  B --> C\r\n'],
+  ])('still accepts %s', async (_name, body) => {
+    const result = await validateBlock(makeBlock(body));
+    expect(result.ok).toBe(true);
+  });
+});
+
+describe('validateBlock: styling and click statements merman reads loosely', () => {
+  // `classDef`, `style`, `linkStyle`, `class` and `click` exist in a dozen
+  // grammars, and merman accepts malformed ones in all of them.
+  it.each([
+    ['a bare click', 'flowchart LR\n  A --> B\n  click'],
+    [
+      'a bare class in a state diagram',
+      'stateDiagram-v2\n  [*] --> A\n  class',
+    ],
+    [
+      'a classDef with no styles in a quadrant chart',
+      'quadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.3, 0.6]\n  classDef c1',
+    ],
+    [
+      'junk after a class statement',
+      'flowchart LR\n  A --> B\n  classDef hot fill:#f96\n  class A hot "x',
+    ],
+    [
+      'a space before the closing `;`',
+      'flowchart LR\n  A --> B\n  classDef hot fill:#f96\n  class A hot ;',
+    ],
+    [
+      'a click closed with `;`',
+      'flowchart LR\n  A --> B\n  click A "https://x.test" "Open" ;',
+    ],
+    [
+      'a `;` in a requirement diagram statement',
+      'requirementDiagram\n  requirement r {\n    id: 1\n    text: t\n    risk: high\n    verifymethod: test\n  }\n  classDef important fill:#f96\n  class r important;',
+    ],
+    [
+      'a `;` closing a C4 title',
+      'C4Context\n  title System Context;\n  Person(a, "A")',
+    ],
+    [
+      'punctuation fused to the header of an untrusted type',
+      'kanban;\n  Todo\n    id1[Task]\n  @@@@',
+    ],
+  ])('rejects %s', async (_name, body) => {
+    const result = await validateBlock(makeBlock(body));
+    expect(result.ok).toBe(false);
+  });
+
+  it.each([
+    [
+      'statements closed with a single `;`',
+      'flowchart LR\n  A --> B\n  classDef hot fill:#f96;\n  class A hot;',
+    ],
+    [
+      'a state diagram classDef closed with `;`',
+      'stateDiagram-v2\n  [*] --> A\n  classDef movement font-style:italic;\n  class A movement',
+    ],
+    [
+      'a participant that happens to be called `style`',
+      'sequenceDiagram\n  style->>Bob: hi',
+    ],
+  ])('still accepts %s', async (_name, body) => {
+    const result = await validateBlock(makeBlock(body));
+    expect(result.ok).toBe(true);
+  });
 });
 
 describe('mapParserMessageLines', () => {
