@@ -622,8 +622,10 @@ export async function validateWithMermaidJS(
  * - `kanban` — accepts some malformed bodies (it does catch others, e.g. an
  *   unterminated `@{` metadata block).
  * - `eventmodeling` — accepted anything at all under 0.7. 0.12 rejects the
- *   bodies that put it here; the entry stays until that is shown to hold
- *   beyond the fixtures.
+ *   bodies that put it here, and a wider probe against mermaid 12 (557 broken
+ *   bodies mutated from upstream's own examples) found no false accept. The
+ *   entry is kept all the same: dropping it buys speed for one rare type, and
+ *   a miss costs a broken diagram reported clean.
  *
  * Listing a type costs it the fast path entirely, so a gap that has one
  * recognizable shape is checked for by shape instead — see
