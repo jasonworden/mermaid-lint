@@ -157,8 +157,13 @@ function parseArgs(argv: string[]): Args {
 function expandGlobs(paths: string[]): string[] {
   return paths.flatMap((p) => {
     if (!/[*?{[]/.test(p)) return [p];
+    // cmd and PowerShell do not expand globs, so on Windows a pattern arrives
+    // with the separators the user typed — and fast-glob reads `\` as an
+    // escape, never a separator, so `docs\*.md` would match nothing. Only on
+    // win32: elsewhere `\` is a legal filename character and a real escape.
+    const pattern = process.platform === 'win32' ? p.replaceAll('\\', '/') : p;
     try {
-      return fg.sync(p, { dot: false, onlyFiles: true });
+      return fg.sync(pattern, { dot: false, onlyFiles: true });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       process.stderr.write(
