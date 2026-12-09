@@ -305,7 +305,8 @@ describe('golden output over the invalid parity fixtures', () => {
     const translated = await translateFixtures();
     for (const [file, { family, explanation }] of Object.entries(translated)) {
       // Module messages are mermaid's own prose, passed through untouched by
-      // contract — treeView's "Line 2:" among them (issue #190, out of scope).
+      // contract — treeView's "Line 2:" among them, which is mapped as a
+      // citation rather than removed (issue #190).
       if (family === 'module') continue;
       expect(explanation.message, file).not.toMatch(/\bline\s*\d/i);
     }
