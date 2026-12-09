@@ -107,6 +107,30 @@ the pipeline reports any of the invalid ones as clean, which is what happens
 when merman accepts a diagram that mermaid.js rejects and nothing double-checks
 it.
 
+That fixture set is small. Before changing the pinned merman version, run the
+wider differential probe:
+
+```bash
+pnpm -r build
+pnpm probe:parity
+```
+
+It builds a corpus from the parity fixtures and every Mermaid block in tracked
+Markdown, plus mutations of each that usually break it: a line missing its last
+character, a dropped closing bracket, the body cut in half, a repeated header,
+and junk lines such as `@@@@` or `-->` inserted at the end and in the middle.
+mermaid.js decides which bodies are really broken. The probe reports how many
+broken bodies the full pipeline reports as clean (which must be 0; the script
+exits 1 otherwise), how many valid ones merman needlessly rejects, and which
+broken bodies raw merman accepts, by diagram type. Pass
+`--merman <package-dir>` to compare other merman releases installed outside the
+repo, and `--json <file>` for per-body verdicts; see the header of
+`scripts/parity-probe.mjs`.
+
+On the merman 0.12.2 pin, the corpus is 2,319 bodies, 1,856 of them broken. The
+pipeline reports none of them as clean, and merman rejects 33 valid bodies, which
+then take the slow path.
+
 ## Reproduce
 
 Build first (`pnpm -r build`); both scripts time the built CLI.

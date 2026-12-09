@@ -126,7 +126,8 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
   `@mermanjs/web-analysis/wasm` file and imports the wasm-bindgen glue sitting
   beside it, which is a file layout rather than an API. Treat a version bump as
   a change to review, not a refresh: keep the pin exact, and before trusting a
-  new version diff its verdicts against mermaid.js on broken input, because a
+  new version diff its verdicts against mermaid.js on broken input
+  (`pnpm probe:parity --merman <dir>`, see [docs/performance.md](docs/performance.md)), because a
   new parser can accept things the old one rejected (0.12 did, across class
   diagrams — see `MERMAN_UNTRUSTED_TYPES` in `validate.ts`). If
   upstream adds analysis to a Node package, switch to it and drop this.
