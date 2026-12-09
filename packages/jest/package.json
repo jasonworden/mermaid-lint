@@ -3,6 +3,11 @@
   "version": "0.53.2",
   "type": "module",
   "description": "Jest adapter for mermaid-lint",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jasonworden/mermaid-lint.git",
+    "directory": "packages/jest"
+  },
   "exports": {
     ".": {
       "import": "./dist/index.js",

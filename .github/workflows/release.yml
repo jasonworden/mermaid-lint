@@ -14,8 +14,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  id-token: write
+  contents: write # push the release tag, create the GitHub Release
+  id-token: write # mint the OIDC token npm trusted publishing exchanges
 
 concurrency:
   group: npm-release
@@ -126,6 +126,21 @@ jobs:
           echo "Resolve the partial publish manually before rerunning release.yml." >&2
           exit 1
 
+      # Trusted publishing is implemented by the npm CLI, which `pnpm publish`
+      # shells out to. An older npm skips the OIDC exchange without a word and
+      # the publish then fails as an unexplained auth error, so fail here with
+      # the real reason instead.
+      - name: Check npm supports trusted publishing
+        if: steps.release-state.outputs.publish_state == 'unpublished'
+        run: |
+          required="11.5.1"
+          actual="$(npm --version)"
+          if [[ "$(printf '%s\n%s\n' "${required}" "${actual}" | sort -V | head -n 1)" != "${required}" ]]; then
+            echo "npm ${actual} is too old for trusted publishing; need >= ${required}." >&2
+            exit 1
+          fi
+          echo "npm ${actual} supports trusted publishing (>= ${required})."
+
       - name: Install dependencies
         if: steps.release-state.outputs.publish_state == 'unpublished'
         run: pnpm install
@@ -152,10 +167,18 @@ jobs:
           pnpm --filter @mermaid-lint/core docs
           node scripts/check-docs-cloudflare-safe.mjs packages/core/docs
 
+      # No token: this authenticates by npm trusted publishing. pnpm packs each
+      # package (rewriting `workspace:*` to the real version) and hands the
+      # tarball to `npm publish`, which trades this job's GitHub OIDC token for
+      # a short-lived, single-package publish credential and attaches
+      # provenance. That only works while every package has a trusted publisher
+      # on npmjs.com naming this repository and `release.yml`, with direct
+      # `npm publish` allowed - see packages/vscode/PUBLISHING.md. A failed
+      # exchange is silent: npm carries on unauthenticated and the publish
+      # fails with a plain auth error (E404, exactly like an expired token, or
+      # ENEEDAUTH).
       - name: Publish public npm packages
         if: steps.release-state.outputs.publish_state == 'unpublished'
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: pnpm -r publish --access public --no-git-checks
 
       - name: Create and push release tag

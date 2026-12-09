@@ -3,6 +3,11 @@
   "version": "0.53.2",
   "type": "module",
   "description": "textlint rule for Mermaid diagram validation",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jasonworden/mermaid-lint.git",
+    "directory": "packages/textlint"
+  },
   "exports": {
     ".": {
       "import": "./dist/index.js",

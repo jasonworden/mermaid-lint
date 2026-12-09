@@ -3,6 +3,11 @@
   "version": "0.53.2",
   "type": "module",
   "description": "markdownlint async custom rule for Mermaid diagram validation",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jasonworden/mermaid-lint.git",
+    "directory": "packages/markdownlint"
+  },
   "exports": {
     ".": {
       "import": "./dist/index.js",

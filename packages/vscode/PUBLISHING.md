@@ -27,7 +27,9 @@ constraint is: **publish `@mermaid-lint/core` to npm before building the
 The monorepo publishes `@mermaid-lint/*` from [`.github/workflows/release.yml`](../../.github/workflows/release.yml)
 when a commit on `main` bumps the shared package version. The workflow uses npm
 trusted publishing (GitHub Actions OIDC), then creates the matching git tag and
-a GitHub Release with GitHub-generated notes.
+a GitHub Release with GitHub-generated notes. There is no npm token: see
+[How the workflow authenticates](#how-the-workflow-authenticates-trusted-publishing)
+for what has to be set up on npmjs.com.
 
 Bump the lockstep package version(s), merge to `main`, then wait for the
 workflow to finish:
@@ -51,6 +53,70 @@ If publish succeeded but tag / GitHub Release creation failed, rerun
 packages are already published, skips the re-publish, then backfills the
 missing tag and/or GitHub Release. If the workflow reports a **partial publish**
 state, stop and repair that release manually before rerunning it.
+
+### How the workflow authenticates (trusted publishing)
+
+`release.yml` holds no npm credential. `pnpm -r publish` packs each package
+(rewriting `workspace:*` to the real version) and hands the tarball to
+`npm publish`; the npm CLI trades the job's GitHub OIDC token for a short-lived
+credential scoped to that one package, and attaches a provenance attestation.
+pnpm 10 does none of the OIDC work itself, so the runner's **npm** must be
+11.5.1 or newer (and Node 22.14 or newer) — the workflow checks this before it
+installs anything. See npm's [trusted publishers](https://docs.npmjs.com/trusted-publishers)
+documentation.
+
+Three things have to hold for a publish to succeed, and npm checks none of them
+until a publish is attempted:
+
+1. **Each package has its own trusted publisher on npmjs.com.** It is configured
+   per package, not per scope or organization. For all seven
+   (`@mermaid-lint/core`, `cli`, `jest`, `markdownlint`, `remark`, `textlint`,
+   `vitest`), under *Package → Settings → Trusted publishing → GitHub Actions*:
+
+   | Field | Value |
+   |---|---|
+   | Organization or user | `jasonworden` |
+   | Repository | `mermaid-lint` |
+   | Workflow filename | `release.yml` |
+   | Environment name | *(leave empty)* |
+   | Allowed actions | allow **`npm publish`** |
+
+   Every field is case-sensitive, and the filename is the bare name, not a
+   path. *Allowed actions* matters: a new trusted publisher permits only
+   `npm stage publish` unless direct `npm publish` is allowed too, and this
+   workflow publishes directly. With npm 11.15 or newer the same thing can be
+   done from a terminal, once per package (it asks for 2FA):
+
+   ```bash
+   npm trust github @mermaid-lint/core --file release.yml --repo jasonworden/mermaid-lint --allow-publish
+   ```
+
+2. **Each published `package.json` has a `repository.url` naming this
+   repository** (`git+https://github.com/jasonworden/mermaid-lint.git`). npm
+   compares it with the repository in the OIDC token. `pnpm test` fails if a
+   public package is missing it.
+3. **The workflow keeps `id-token: write`, its filename, and a GitHub-hosted
+   runner.** Renaming `release.yml`, or moving the publish step into a
+   different workflow file, breaks the match in step 1 — a trusted publisher
+   cannot be edited, only deleted and recreated.
+
+> **A new trusted publisher expires after 2 days unless a publish uses it.**
+> Create them shortly before a release, not long in advance. An expired one has
+> to be deleted and recreated.
+
+**Adding an eighth package:** trusted publishers can only be attached to a
+package that already exists on npm, so the first version has to be published
+by hand (`pnpm publish` from the package directory, with 2FA). After that, add
+its trusted publisher and add it to the three package lists in `release.yml`.
+
+**When authentication fails**, npm does not say so. The OIDC exchange fails
+silently and the publish goes out unauthenticated, ending in
+`E404 … could not be found or you do not have permission to access it` (the
+same message an expired token produced) or `ENEEDAUTH`. Check the three points
+above, starting with a typo or a missing *allow `npm publish`* on the package
+that failed. Packages publish in dependency order, `core` first: a failure on
+`core` leaves nothing published and the workflow can simply be rerun, while a
+failure on a later package leaves a partial publish to repair by hand.
 
 ---
 
@@ -144,6 +210,7 @@ Confirm: <https://open-vsx.org/extension/mermaid-lint/mermaid-lint-vscode>
 ## Quick checklist for a normal release
 
 - [ ] Bump versions (npm libs via the shared package manifests; extension via `package.json`).
+- [ ] Check every `@mermaid-lint/*` package still lists its trusted publisher on npmjs.com (step 1).
 - [ ] Bump the shared `@mermaid-lint/*` version and merge it to `main`.
 - [ ] Wait for `release.yml` to publish npm, create `vX.Y.Z`, and create the GitHub Release.
 - [ ] `pnpm --filter mermaid-lint-vscode package` (step 2).
