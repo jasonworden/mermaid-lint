@@ -94,65 +94,6 @@ describe('eventmodeling-undefined-frame rule', () => {
   });
 });
 
-describe('eventmodeling-duplicate-frame-id rule', () => {
-  it('flags an id declared by two frames, naming the first line', () => {
-    const b = em('  tf 1 ui Screen', '  tf 1 ui Other');
-    const findings = only(b, 'eventmodeling-duplicate-frame-id');
-    expect(findings).toHaveLength(1);
-    expect(findings[0].severity).toBe('warn');
-    // Reported on the later row, naming the first — same convention as
-    // `wardley-duplicate-component`.
-    expect(findings[0].line).toBe(3);
-    expect(findings[0].message).toContain('`1`');
-    expect(findings[0].message).toContain('first on line 2');
-  });
-
-  it('flags a `tf` and an `rf` sharing an id', () => {
-    const b = em('  tf 1 ui Screen', '  rf 1 evt ItHappened');
-    const findings = only(b, 'eventmodeling-duplicate-frame-id');
-    expect(findings).toHaveLength(1);
-    expect(findings[0].line).toBe(3);
-    expect(findings[0].message).toContain('first on line 2');
-  });
-
-  it('reports every repeat after the first, each naming the first line', () => {
-    const b = em('  tf 1 ui A', '  tf 1 ui B', '  tf 1 ui C');
-    const findings = only(b, 'eventmodeling-duplicate-frame-id');
-    expect(findings.map((f) => f.line)).toEqual([3, 4]);
-    for (const finding of findings) {
-      expect(finding.message).toContain('first on line 2');
-    }
-  });
-
-  // Measured against mermaid 11.15.0: this body renders both boxes and TWO
-  // relation `<path>`s. Mermaid neither drops the second declaration nor
-  // resolves the `->>` first-wins, so the message must not say it does.
-  it('says mermaid renders every duplicate and draws an arrow per match', () => {
-    const b = em('  tf 1 ui A', '  tf 1 ui B', '  tf 2 cmd C ->> 1');
-    const findings = only(b, 'eventmodeling-duplicate-frame-id');
-    expect(findings).toHaveLength(1);
-    expect(findings[0].message).toContain('renders them all');
-    expect(findings[0].message).toContain('duplicate arrow per matching frame');
-  });
-
-  // The false-positive direction of the same defect: only one frame really
-  // declares `2` here, and mermaid 11.15.0 accepts the body. A `tf 2` read out
-  // of the payload would invent a duplicate on a valid diagram.
-  it('does not count a frame statement inside a data payload as a declaration', () => {
-    const b = em('  tf 1 ui A "tf 2 cmd B"', '  tf 2 evt C');
-    expect(only(b, 'eventmodeling-duplicate-frame-id')).toEqual([]);
-  });
-
-  it('stays silent when every frame id is distinct', () => {
-    const b = em(
-      '  tf 1 ui Screen',
-      '  tf 2 cmd DoIt ->> 1',
-      '  rf 3 evt ItHappened ->> 2',
-    );
-    expect(only(b, 'eventmodeling-duplicate-frame-id')).toEqual([]);
-  });
-});
-
 describe('eventmodeling-invalid-flow rule', () => {
   it('flags an event sourced from a ui frame', () => {
     const b = em('  tf 1 ui Screen', '  tf 2 evt ItHappened ->> 1');
@@ -226,10 +167,10 @@ describe('eventmodeling-invalid-flow rule', () => {
 
   // The regression guard for first-wins resolution. `1` is declared twice; the
   // first match (`ui`) is a legal source for a `cmd`, the second (`evt`) is
-  // not, and mermaid dispatches a relation for BOTH — so the illegal one is
-  // genuinely drawn. An implementation that stopped at the first matching
-  // frame would report nothing here and this test is the only thing that says
-  // so. Do not weaken it to "the first frame wins".
+  // not. mermaid 12.1 rejects the repeated id outright, so this body no longer
+  // parses — but the rule still runs on it, and an implementation that stopped
+  // at the first matching frame would say nothing about the `evt` one. Do not
+  // weaken it to "the first frame wins".
   it('reports an illegal source hidden behind a legal duplicate of the same id', () => {
     const b = em('  tf 1 ui A', '  tf 1 evt B', '  tf 2 cmd C ->> 1');
     const findings = only(b, 'eventmodeling-invalid-flow');
@@ -238,8 +179,6 @@ describe('eventmodeling-invalid-flow rule', () => {
     // The `evt` frame is the one named, not the legal `ui` one.
     expect(findings[0].message).toContain('(evt/event)');
     expect(findings[0].message).not.toContain('(ui)');
-    // And the message explains why the legal duplicate does not excuse it.
-    expect(findings[0].message).toContain('declared more than once');
   });
 
   it('stays silent when every frame sharing the id is a legal source', () => {

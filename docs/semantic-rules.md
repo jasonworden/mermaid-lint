@@ -104,7 +104,6 @@ differ — reword both together.
 | `wardley-mixed-coordinate-scale` | `warn` | A `wardley-beta` mixing 0-1 decimal and 0-100 percentage coordinates; Mermaid reads each value independently, so one of them is misplaced | wardley-beta |
 | `wardley-duplicate-component` | `warn` | A `wardley-beta` component or anchor name declared more than once; Mermaid merges them into one node and the last coordinates win | wardley-beta |
 | `eventmodeling-undefined-frame` | `error` | An `eventmodeling` `->>` naming a frame id that no frame declares; Mermaid drops the relation silently and the arrow never renders | eventmodeling |
-| `eventmodeling-duplicate-frame-id` | `warn` | Two `eventmodeling` `tf`/`rf` frames sharing an id; Mermaid renders both and draws a duplicate arrow per matching frame | eventmodeling |
 | `eventmodeling-invalid-flow` | `warn` | An `eventmodeling` frame sourced from a type Mermaid's own validator forbids; the validator ships but never runs, so nothing else reports it | eventmodeling |
 | `kanban-duplicate-column` | `warn` | A `kanban` column whose id is already taken; against another column Mermaid also hands every card under either one to both, so cards render many times over and in the wrong column | kanban |
 | `kanban-duplicate-task-id` | `warn` | A `kanban` card whose id is already taken by another card or a column; both render, but the document ends up with two elements carrying one DOM id | kanban |
@@ -122,7 +121,7 @@ differ — reword both together.
 | `ishikawa-empty-category` | `warn` | An `ishikawa-beta` category with no causes; its bone draws at a fifth of full length with nothing attached | ishikawa-beta |
 | `ishikawa-deep-nesting` | `off` | An `ishikawa-beta` node nested beyond five levels deep. Off by default because deep nesting is a matter of taste | ishikawa-beta |
 | `ishikawa-duplicate-sibling` | `warn` | Two `ishikawa-beta` nodes with identical text under one parent; the same cause renders twice | ishikawa-beta |
-| `frontmatter-must-be-first` | `error` | A `%%` comment or blank line before the YAML frontmatter; Mermaid parses it but the diagram fails to render | all |
+| `frontmatter-must-be-first` | `error` | A `%%` comment or blank line before the YAML frontmatter; the diagram fails to render, and not every Mermaid parser rejects it | all |
 | `suppression-unknown-rule` | `warn` | A suppression directive naming a rule id that does not exist; the directive silently suppresses nothing | all |
 | `suppression-unused` | `warn` | A well-formed suppression directive that suppressed no finding; usually a stale directive left behind after a fix | all |
 | `suppression-malformed` | `warn` | A suppression directive with no reason, no rule ids, an `enable` closing nothing, or `mermaid` named at line scope | all |

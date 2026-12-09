@@ -1,0 +1,10 @@
+usecase-beta
+direction LR
+actor Customer("Customer")
+actor Support
+systemBoundary "Order system"
+  Checkout("Place order")
+  Refund("Request refund")
+end
+Customer --> Checkout
+Support --> Refund

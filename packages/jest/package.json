@@ -17,7 +17,7 @@
   "types": "./dist/index.d.ts",
   "files": ["dist", "index.ts"],
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12.0"
   },
   "scripts": {
     "build": "tsc",

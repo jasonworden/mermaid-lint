@@ -1,7 +1,20 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`golden output over the invalid parity fixtures > translates all 23 invalid fixtures 1`] = `
+exports[`golden output over the invalid parity fixtures > translates all 31 invalid fixtures 1`] = `
 {
+  "agentflow-unclosed-label.mmd": {
+    "explanation": {
+      "message": "node label opened with \`[\` was never closed",
+      "suggestion": "  a["A"] --> b["B"]",
+    },
+    "family": "jison-parse",
+  },
+  "agentflow-unrecognized-text.mmd": {
+    "explanation": {
+      "message": "expected \`;\`, \`end\`, \`&\`, \`:\`, \`v\`, or 28 more, found a link ID",
+    },
+    "family": "jison-parse",
+  },
   "block-doubled-end.mmd": {
     "explanation": {
       "message": "expected the end of the diagram, found \`end\`",
@@ -26,6 +39,12 @@ exports[`golden output over the invalid parity fixtures > translates all 23 inva
     },
     "family": "jison-lexical",
   },
+  "er-style-space-before-semicolon.mmd": {
+    "explanation": {
+      "message": "unrecognized text",
+    },
+    "family": "jison-lexical",
+  },
   "eventmodeling-stray-token.mmd": {
     "explanation": {
       "message": "unexpected input",
@@ -45,15 +64,39 @@ exports[`golden output over the invalid parity fixtures > translates all 23 inva
     },
     "family": "jison-parse",
   },
+  "flowchart-classdef-no-styles.mmd": {
+    "explanation": {
+      "message": "expected \`&\`, \`:\`, \`v\`, \`default\`, \`,\`, or 7 more, found the end of the line",
+    },
+    "family": "jison-parse",
+  },
+  "flowchart-click-unterminated-string.mmd": {
+    "explanation": {
+      "message": "expected \`;\`, the end of the line, the end of the diagram, or a space, found the end of the line",
+    },
+    "family": "jison-parse",
+  },
   "flowchart-invalid-direction.mmd": {
     "explanation": {
       "message": "\`ZZZZ\` is not a valid flowchart direction",
     },
     "family": "jison-lexical",
   },
+  "flowchart-linkstyle-no-styles.mmd": {
+    "explanation": {
+      "message": "expected a space, found the end of the line",
+    },
+    "family": "jison-parse",
+  },
   "flowchart-missing-target.mmd": {
     "explanation": {
       "message": "expected \`&\`, \`:\`, \`|\`, \`v\`, \`default\`, or 8 more, found the end of the diagram",
+    },
+    "family": "jison-parse",
+  },
+  "flowchart-style-trailing-comma.mmd": {
+    "explanation": {
+      "message": "expected \`:\`, \`#\`, a number, a node name, \`STYLE\`, or 3 more, found the end of the line",
     },
     "family": "jison-parse",
   },
@@ -102,7 +145,13 @@ exports[`golden output over the invalid parity fixtures > translates all 23 inva
   },
   "state-bad-syntax.mmd": {
     "explanation": {
-      "message": "expected \`note\`, a space, the end of the line, \`HIDE_EMPTY\`, \`scale\`, or 19 more, found \`{\`",
+      "message": "expected \`note\`, the end of the line, \`HIDE_EMPTY\`, \`scale\`, \`COMPOSIT_STATE\`, or 19 more, found \`{\`",
+    },
+    "family": "jison-parse",
+  },
+  "swimlane-unclosed-subgraph-title.mmd": {
+    "explanation": {
+      "message": "expected \`]\`, \`)))\`, \`)\`, \`])\`, \`]]\`, or 9 more, found \`[\`",
     },
     "family": "jison-parse",
   },

@@ -112,7 +112,8 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
   subdirectory, follow the nearest guide before this root one; `packages/vscode/AGENTS.md`
   is especially important for extension work.
 - **Keep published packages on the declared runtime floor.** Code in published
-  packages must stay compatible with `package.json` `engines.node` (`>=22`); CI's
+  packages must stay compatible with `package.json` `engines.node` (`>=22.12.0`,
+  the floor mermaid 12 itself declares); CI's
   `test` matrix (Node 22/24/26) fails the lower legs if you use a newer API.
   Single-version jobs (`quality`, the Windows test job, `e2e`, and the `docs` and
   `release` workflows) pin the latest LTS (Node 26); move them all together when
@@ -129,7 +130,10 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
   new version diff its verdicts against mermaid.js on broken input
   (`pnpm probe:parity --merman <dir>`, see [docs/performance.md](docs/performance.md)), because a
   new parser can accept things the old one rejected (0.12 did, across class
-  diagrams — see `MERMAN_UNTRUSTED_TYPES` in `validate.ts`). If
+  diagrams — see `MERMAN_UNTRUSTED_TYPES` in `validate.ts`). The same goes for
+  a mermaid bump: merman tracks upstream syntax on its own schedule, so it can
+  already accept a type or construct the pinned mermaid rejects, and the other
+  way round. If
   upstream adds analysis to a Node package, switch to it and drop this.
 - **Every published package needs a `README.md`.** npm shows "no README data"
   for any package without one, and a README only reaches npm on the *next*
@@ -184,12 +188,16 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
   `ValidationError.line`. The one exception is mermaid's, not ours: a
   diagram-*module* failure (raised after parsing already succeeded) passes
   mermaid's own prose through byte for byte, so for that family `message` is
-  `raw` and is mapped exactly as `raw` is. treeView-beta is the one module
-  found citing a line — `Line 2: Unexpected indentation...` — and
-  `mapParserMessageLines` recognizes that shape only at the very start of the
-  message, since a treeView body is a list of filenames and `Line 12:` is
-  plausible content. A module citing a line in any other wording is still
-  neither mapped nor guaranteed to agree with `ValidationError.line`. `raw` is
+  `raw` and is mapped exactly as `raw` is. Three modules are known to cite a
+  line, each in its own wording, and `mapParserMessageLines` recognizes each
+  only where that module puts it: treeView-beta opens with `Line 2: Unexpected
+  indentation...` (matched at the very start of the message, since a treeView
+  body is a list of filenames and `Line 12:` is plausible content);
+  usecase-beta closes every failure with `at line 3, column 3 [25,26)` (matched
+  at the very end, since the text before it echoes the author's tokens); and
+  eventmodeling's `Duplicate event modeling frame ID "1" on line 3` is matched
+  whole. A module citing a line in any other wording is still neither mapped
+  nor guaranteed to agree with `ValidationError.line`. `raw` is
   what inherited `message`'s old mapping duty: it is mermaid's original text
   with every citation `mapParserMessageLines` recognizes rewritten into body
   coordinates (and, one hop further out, `markdown-adapter.ts` maps those into
@@ -207,8 +215,9 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
   `err.result` is what rescues the Langium-based types (pie, packet, gitGraph,
   architecture, treemap,
   eventmodeling), which throw with no `hash` at all. Some cases still
-  resolve to nothing — radar-beta prints a literal `on line ?` — and those fall
-  back to the block opener. When touching this, check both a bad-token defect
+  resolve to nothing — radar-beta prints a literal `on line ?`, its
+  end-of-input token carrying `-1` for a position (`NaN` before Chevrotain 13)
+  — and those fall back to the last consumed token, then to the block opener. When touching this, check both a bad-token defect
   and an unclosed-delimiter one: the signals disagree in opposite directions
   between the two.
 - **mermaid counts lines in a *preprocessed* copy, so map through
@@ -219,7 +228,11 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
   in both the position and the message prose, indexes the survivors. `preprocess.ts`
   replicates those deletions to map back; `validate.ts` applies it so
   `ValidationError` stays wholly body-relative and the adapters' body→file step
-  remains the only other hop. This matters here more than most projects because
+  remains the only other hop. Since mermaid 12 the deletions depend on the
+  diagram type: a diagram that sets `preserveCommentsWhenParsing` (eventmodeling
+  and agentflow, as of 12.4.1) is parsed with its `%%` comments and leading
+  blank lines still in place, so only frontmatter and directives shift its
+  numbers. `PRESERVES_COMMENTS` in `preprocess.ts` lists them. This matters here more than most projects because
   our own suppression directives are `%%` comments. `validate.test.ts` carries a
   drift guard that asks mermaid for the shift rather than hardcoding it — if
   upstream changes what it strips, that test fails rather than the numbers

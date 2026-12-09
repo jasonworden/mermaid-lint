@@ -96,7 +96,7 @@ export type ValidationResult =
   | { ok: true; warnings: SemanticWarning[] }
   | { ok: false; error: ValidationError; warnings: SemanticWarning[] };
 
-// Mermaid v11 calls DOMPurify.sanitize during parse for some diagram types.
+// mermaid calls DOMPurify.sanitize during parse for some diagram types.
 // DOMPurify requires a DOM window at module-evaluation time, so we bootstrap
 // jsdom lazily before the first mermaid import via a dynamic import chain.
 let _mermaidPromise: Promise<unknown> | null = null;
@@ -186,13 +186,41 @@ const LANGIUM_SOURCE = String.raw`(${CITATION})(\d+)(?=, column )`;
  */
 const MODULE_SOURCE = String.raw`^([^\S\n]*Line )(\d+)(?=:)`;
 
-/** All three citation families, in read-one and rewrite-all forms. Group 1 = head, 2 = digits. */
+/**
+ * usecase-beta (mermaid 12) closes every failure it raises — lexer, parser and
+ * its own post-parse checks alike — with `at line N, column M [start,end)`.
+ *
+ * Anchored to the very end of the message (no `m`), which is the mirror of
+ * `MODULE_SOURCE`'s reasoning: the text before it echoes the author's tokens
+ * (`but found --> 'json Session@' <--`), so only the citation that *ends* the
+ * message is mermaid's own. The lookahead keeps the column and the character
+ * span out of the match; the span indexes the preprocessed text and has no
+ * body-relative equivalent, so it is left as mermaid wrote it.
+ */
+const TRAILING_SOURCE = String.raw`( at line )(\d+)(?=, column \d+ \[\d+,\d+\)$)`;
+
+/**
+ * eventmodeling's duplicate-frame check (mermaid 12.1) names the repeat's line
+ * at the end of its one sentence: `Duplicate event modeling frame ID "1" on
+ * line 3`. Matched whole, start to end, because `on line N` alone is far too
+ * ordinary a phrase to recognize anywhere else.
+ */
+const EVENTMODELING_DUPLICATE_SOURCE = String.raw`^(Duplicate event modeling frame ID "[^"\n]*" on line )(\d+)$`;
+
+/** Every citation family, in read-one and rewrite-all forms. Group 1 = head, 2 = digits. */
 const JISON_RE = new RegExp(JISON_SOURCE, 'm');
 const JISON_RE_ALL = new RegExp(JISON_SOURCE, 'gm');
 const LANGIUM_RE = new RegExp(LANGIUM_SOURCE);
 const LANGIUM_RE_ALL = new RegExp(LANGIUM_SOURCE, 'g');
 const MODULE_RE = new RegExp(MODULE_SOURCE);
 const MODULE_RE_ALL = new RegExp(MODULE_SOURCE, 'g');
+const TRAILING_RE = new RegExp(TRAILING_SOURCE);
+const TRAILING_RE_ALL = new RegExp(TRAILING_SOURCE, 'g');
+const EVENTMODELING_DUPLICATE_RE = new RegExp(EVENTMODELING_DUPLICATE_SOURCE);
+const EVENTMODELING_DUPLICATE_RE_ALL = new RegExp(
+  EVENTMODELING_DUPLICATE_SOURCE,
+  'g',
+);
 
 /** Langium follows the line with a column; jison stops at the line. */
 const PARSER_COL_RE = /^, column (\d+)/;
@@ -202,6 +230,9 @@ function citationRe(message: string, all: boolean): RegExp {
   if (message.startsWith(LANGIUM_PREFIX))
     return all ? LANGIUM_RE_ALL : LANGIUM_RE;
   if (MODULE_RE.test(message)) return all ? MODULE_RE_ALL : MODULE_RE;
+  if (TRAILING_RE.test(message)) return all ? TRAILING_RE_ALL : TRAILING_RE;
+  if (EVENTMODELING_DUPLICATE_RE.test(message))
+    return all ? EVENTMODELING_DUPLICATE_RE_ALL : EVENTMODELING_DUPLICATE_RE;
   return all ? JISON_RE_ALL : JISON_RE;
 }
 
@@ -218,9 +249,16 @@ interface CitedPosition {
   col?: number;
 }
 
-/** Narrow to a usable 1-indexed coordinate, rejecting `null`/`undefined`/`NaN`. */
-function coord(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isInteger(value)
+/**
+ * Narrow to a usable coordinate, 1-indexed unless `min` says otherwise.
+ *
+ * Rejects `null`, `undefined` and `NaN`, and anything below `min`: Chevrotain
+ * 13 (mermaid 12) positions its end-of-input sentinel at `-1` where Chevrotain
+ * 11 used `NaN`, and a "position" of line -1 is no more a position than `NaN`
+ * was.
+ */
+function coord(value: unknown, min = 1): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value >= min
     ? value
     : undefined;
 }
@@ -236,9 +274,10 @@ function coord(value: unknown): number | undefined {
  * directly; parser errors carry the offending token.
  *
  * When input runs out mid-construct the offending token is Chevrotain's
- * end-of-input sentinel, whose `startLine`/`startColumn` are `NaN` — which is
- * what makes mermaid print a literal `on line ?, column ?` with no number for
- * the prose fallback to read either. The error still names the last token it
+ * end-of-input sentinel, whose `startLine`/`startColumn` are not positions at
+ * all (`-1` under Chevrotain 13, `NaN` before it; `coord` refuses both) — which
+ * is what makes mermaid print a literal `on line ?, column ?` with no number
+ * for the prose fallback to read either. The error still names the last token it
  * *did* consume, and that one is positioned, so an unterminated construct is
  * blamed on the last real line rather than on the block opener. This mirrors
  * what the jison branch already does for `subgraph`/`loop` with no `end`.
@@ -350,7 +389,7 @@ function jisonPosition(
   if (last !== undefined && last !== first && token.trim().length > 0)
     return { line: last };
 
-  const col = coord(loc?.first_column);
+  const col = coord(loc?.first_column, 0);
   return { line: first, col: col === undefined ? undefined : col + 1 };
 }
 
@@ -571,6 +610,9 @@ export async function validateWithMermaidJS(
  * *zero* diagnostics rather than a late one — a correctness bug, not a latency
  * one. See #153. As of merman 0.12:
  *
+ * - `agentflow` / `agentflow-beta` — new in mermaid 12, and merman already
+ *   parses it, loosely: a stray `@@@@` or `}` line, an unterminated string and
+ *   an unclosed `[` are all accepted.
  * - `classDiagram` / `classDiagram-v2` — a line of stray punctuation (`@@@@`,
  *   `A ; B`, `Foo$`) is skipped rather than rejected, almost anywhere in the
  *   body. This is new in 0.10; 0.7 was strict here. Both spellings are listed
@@ -595,6 +637,8 @@ export async function validateWithMermaidJS(
  * regression into a CI failure instead of silence — see `parity.test.ts`.
  */
 const MERMAN_UNTRUSTED_TYPES = new Set([
+  'agentflow',
+  'agentflow-beta',
   'block',
   'block-beta',
   'classDiagram',
@@ -617,6 +661,83 @@ function hasUnclosedSubgraphTitle(lines: string[]): boolean {
     const opens = unquoted.split('[').length - 1;
     const closes = unquoted.split(']').length - 1;
     if (opens !== closes) return true;
+  }
+  return false;
+}
+
+/**
+ * Types parsed by mermaid's flowchart grammar, which is where merman is loose
+ * in the ways the checks below look for. `flowchart-elk` and `swimlane-beta`
+ * are the same grammar under another header, and leak the same shapes.
+ */
+const FLOWCHART_FAMILY: ReadonlySet<string> = new Set([
+  'flowchart',
+  'flowchart-elk',
+  'graph',
+  'swimlane-beta',
+]);
+
+/** A `classDef`, `style` or `linkStyle` statement and its target, at a line start. */
+const STYLE_STATEMENT_RE = /^\s*(?:classDef|style|linkStyle)\s+\S+/;
+/** The same keywords opening a statement after a `;` on a shared line. */
+const STYLE_AFTER_SEMI_RE = /;\s*(?:classDef|style|linkStyle)\b/;
+const CLICK_STATEMENT_RE = /(?:^|;)\s*click\b/;
+
+/**
+ * Whether a flowchart-grammar body carries a styling or `click` statement in a
+ * shape merman accepts and mermaid does not.
+ *
+ * merman reads these statements leniently. All of the following pass it and
+ * are parse errors in mermaid:
+ *
+ * - a statement with a target and no styles — `classDef hot`, `style A`,
+ *   `linkStyle default` — with or without a closing `;`;
+ * - a style list left open by a trailing comma — `style A fill:#f00,`;
+ * - a `click` whose tooltip or URL string is never closed.
+ *
+ * A styling statement sharing a line with the statement before it
+ * (`A --> B;classDef hot`) is not taken apart: the line is handed to mermaid
+ * as it is. That costs a valid diagram written that way its fast path, and
+ * nothing else.
+ */
+function hasLooseFlowchartStatement(lines: string[]): boolean {
+  for (const line of lines) {
+    if (STYLE_AFTER_SEMI_RE.test(line)) return true;
+
+    const statement = STYLE_STATEMENT_RE.exec(line);
+    if (statement) {
+      let styles = line.slice(statement[0].length).trim();
+      if (styles.endsWith(';')) styles = styles.slice(0, -1).trimEnd();
+      if (styles.length === 0 || styles.endsWith(',')) return true;
+    }
+
+    if (CLICK_STATEMENT_RE.test(line) && line.split('"').length % 2 === 0)
+      return true;
+  }
+  return false;
+}
+
+/** An `erDiagram` `style` or `classDef` statement. */
+const ER_STYLE_STATEMENT_RE = /^\s*(?:style|classDef)\b/;
+
+/** Whitespace closing a line, with or without a `;` after it. */
+const ER_STYLE_TRAILER_RE = /\s;?$/;
+
+/**
+ * Whether an `erDiagram` styling statement ends in whitespace mermaid's ER
+ * grammar will not take.
+ *
+ * mermaid's ER lexer has no rule for whitespace after the last style value, so
+ * `style CUSTOMER fill:#f9f ` — one trailing space — is a parse error there,
+ * and so is `style CUSTOMER fill:#f9f ;`. merman trims and accepts both. A
+ * `;` hard against the value is fine, and a line ending in `\r` is not this
+ * shape at all: mermaid normalizes line endings before it parses.
+ */
+function hasErStyleTrailer(lines: string[]): boolean {
+  for (const raw of lines) {
+    const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
+    if (ER_STYLE_STATEMENT_RE.test(line) && ER_STYLE_TRAILER_RE.test(line))
+      return true;
   }
   return false;
 }
@@ -652,7 +773,7 @@ function mermanVerdictIsTrustworthy(body: string): boolean {
     if (lines[i].trim().split(/\s+/)[0] === type) return false;
   }
 
-  if (type === 'flowchart' || type === 'graph') {
+  if (FLOWCHART_FAMILY.has(type)) {
     // Omitting the direction entirely is valid, so only a present-and-unknown
     // token defects. Anything past the direction is the grammar's problem.
     const [, direction] = header.text.split(/\s+/);
@@ -660,9 +781,34 @@ function mermanVerdictIsTrustworthy(body: string): boolean {
       return false;
     }
     if (hasUnclosedSubgraphTitle(lines)) return false;
+    if (hasLooseFlowchartStatement(lines)) return false;
   }
 
+  if (type === 'erDiagram' && hasErStyleTrailer(lines)) return false;
+
   return true;
+}
+
+/**
+ * Drop a semantic finding that says what the syntax error beside it already
+ * says.
+ *
+ * One case today. mermaid 12 rejects a frontmatter block with anything above it
+ * in every jison grammar, on the `---` line — exactly where
+ * `frontmatter-must-be-first` anchors its finding — and the explain layer
+ * translates that failure into the rule's own sentence. Reporting both prints
+ * one defect twice at one position. The Langium grammars still accept such a
+ * body, and there the rule's finding is the only report, so it is kept.
+ */
+function withoutRestatements(
+  body: string,
+  error: ValidationError,
+  warnings: SemanticWarning[],
+): SemanticWarning[] {
+  if (detectDiagramType(body) !== '---') return warnings;
+  const header = locateHeader(body.split('\n'));
+  if (header.line === 1 || error.line !== header.line) return warnings;
+  return warnings.filter((w) => w.rule !== 'frontmatter-must-be-first');
 }
 
 /**
@@ -722,7 +868,11 @@ export async function validateBlock(
   // If mermaid.js accepts it, trust mermaid.js (merman may be stricter on edge cases).
   const mermaidResult = await runMermaidValidation(body);
   if (!mermaidResult.ok) {
-    return { ok: false, error: mermaidResult.error, warnings };
+    return {
+      ok: false,
+      error: mermaidResult.error,
+      warnings: withoutRestatements(body, mermaidResult.error, warnings),
+    };
   }
   return { ok: true, warnings };
 }

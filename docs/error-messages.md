@@ -104,6 +104,7 @@ These are the Tier 1 rules shipped today, in the order they run
 
 | Rule | Confirms | Example message |
 |---|---|---|
+| `frontmatter-not-first` | a YAML frontmatter block has a comment or blank line above it, and the parser choked on its `---` | `` YAML frontmatter must open the diagram, but a `%%` comment precedes it — move the comment below the closing `---` `` |
 | `unknown-diagram-type` | the header's first word isn't a registered diagram-type keyword | `` unknown diagram type `flowchrt`; did you mean `flowchart`? `` |
 | `flowchart-bad-direction` | the flowchart header's direction token isn't one of `TB TD BT RL LR v ^ < >` | `` `td` is not a valid flowchart direction; did you mean `TD`? `` |
 | `sequence-note-missing-colon` | a `Note over/left of/right of ...` line has no colon before its text | `` `Note` is missing a colon before its text `` |

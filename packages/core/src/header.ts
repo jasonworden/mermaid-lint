@@ -55,3 +55,30 @@ export function locateHeader(lines: string[]): { line: number; text: string } {
   }
   return { line: 1, text: '' };
 }
+
+/**
+ * Why a misplaced frontmatter block is misplaced, and what to do about it.
+ *
+ * `headerLine` is the 1-indexed line of the `---` that {@link locateHeader}
+ * returned as the header, which is what a frontmatter block looks like once
+ * something precedes it. The two remedies differ in kind, so they are worth
+ * telling apart: a comment should be moved (it carries information), blank
+ * lines deleted.
+ *
+ * Shared by the `frontmatter-must-be-first` rule and the parse-error
+ * translation of the same defect, so the two cannot describe it differently.
+ */
+export function describeMisplacedFrontmatter(
+  lines: string[],
+  headerLine: number,
+): { cause: string; remedy: string } {
+  return lines.slice(0, headerLine - 1).some((l) => l.trim().startsWith('%%'))
+    ? {
+        cause: 'a `%%` comment precedes it',
+        remedy: 'move the comment below the closing `---`',
+      }
+    : {
+        cause: 'a blank line precedes it',
+        remedy: 'delete the blank lines above it',
+      };
+}

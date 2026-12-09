@@ -115,8 +115,33 @@ describe('blockToDiagnostics', () => {
   });
 
   // https://github.com/jasonworden/mermaid-lint/issues/123 — the diagram
-  // parses, so before this rule the whole document came back clean.
+  // parses, so before this rule the whole document came back clean. Still true
+  // under mermaid 12 for the Langium grammars, pie among them.
   it('reports frontmatter-must-be-first as an error diagnostic', async () => {
+    const text = [
+      '# Doc',
+      '',
+      '```mermaid',
+      '%% a note',
+      '---',
+      'title: T',
+      '---',
+      'pie',
+      '  "A" : 40',
+      '```',
+    ].join('\n');
+    const diags = await lintMarkdown('doc.md', text);
+    expect(diags).toHaveLength(1);
+    expect(diags[0].ruleId).toBe('frontmatter-must-be-first');
+    expect(diags[0].severity).toBe('error');
+    // Body line 2 (the `---`) → opener(3) + 2 = 5.
+    expect(diags[0].line).toBe(5);
+  });
+
+  // mermaid 12 parses a body once, so every jison grammar rejects the stray
+  // `---` itself. The rule's finding would restate that syntax error at the
+  // same position, so only the syntax error is reported — in the rule's words.
+  it('reports misplaced frontmatter once when the parser rejects it too', async () => {
     const text = [
       '# Doc',
       '',
@@ -130,11 +155,13 @@ describe('blockToDiagnostics', () => {
       '```',
     ].join('\n');
     const diags = await lintMarkdown('doc.md', text);
-    const found = diags.filter((d) => d.ruleId === 'frontmatter-must-be-first');
-    expect(found).toHaveLength(1);
-    expect(found[0].severity).toBe('error');
-    // Body line 2 (the `---`) → opener(3) + 2 = 5.
-    expect(found[0].line).toBe(5);
+    expect(diags).toHaveLength(1);
+    expect(diags[0].ruleId).toBe('mermaid');
+    expect(diags[0].severity).toBe('error');
+    expect(diags[0].line).toBe(5);
+    expect(diags[0].message).toBe(
+      'YAML frontmatter must open the diagram, but a `%%` comment precedes it — move the comment below the closing `---`',
+    );
   });
 
   it('reports nothing when the frontmatter opens the diagram', async () => {
@@ -164,8 +191,8 @@ describe('blockToDiagnostics', () => {
       '---',
       'title: T',
       '---',
-      'flowchart LR',
-      '  A --> B',
+      'pie',
+      '  "A" : 40',
       '```',
     ];
     const text = [
@@ -461,10 +488,6 @@ const CITING_RULES: ReadonlyArray<readonly [string, string]> = [
   [
     'wardley-duplicate-component',
     'wardley-beta\n  component User [0.9, 0.5]\n  component User [0.3, 0.2]',
-  ],
-  [
-    'eventmodeling-duplicate-frame-id',
-    'eventmodeling\n  tf 1 ui A\n  tf 1 ui B',
   ],
   ['sankey-duplicate-link', 'sankey-beta\nA,B,5\nA,B,3'],
   ['duplicate-ids', 'flowchart LR\n  A[Start] --> B\n  A[Begin] --> C'],
@@ -778,6 +801,42 @@ describe('parser prose cites file lines, not body lines', () => {
     expect(d.raw).not.toContain('Line 4:');
     expect(d.message).toContain('Line 7: Empty node');
     expect(d.message).not.toContain('Line 4:');
+  });
+
+  it('maps usecase-beta trailing citations to file lines', async () => {
+    const md = [
+      '# Title',
+      '',
+      '```mermaid',
+      'usecase-beta',
+      '  actor A',
+      '  @@@@',
+      '```',
+    ].join('\n');
+    const d = await syntaxDiag('usecase.md', md);
+    // Fence opener is on file line 3; defect is on body line 3 -> file line 6.
+    expect(d.line).toBe(6);
+    expect(d.column).toBe(3);
+    expect(d.raw).toContain(' at line 6, column 3 [');
+    expect(d.message).toContain(' at line 6, column 3 [');
+  });
+
+  it('maps the eventmodeling duplicate-frame citation to a file line', async () => {
+    const md = [
+      '# Title',
+      '',
+      '```mermaid',
+      'eventmodeling',
+      '  %% the first screen',
+      '  tf 1 ui A',
+      '  tf 1 ui B',
+      '```',
+    ].join('\n');
+    const d = await syntaxDiag('em.md', md);
+    // Fence opener is on file line 3; the repeat is on body line 4 -> file line 7.
+    expect(d.line).toBe(7);
+    expect(d.message).toBe('Duplicate event modeling frame ID "1" on line 7');
+    expect(d.raw).toBe(d.message);
   });
 
   it('carries no raw or suggestion on a structural defect', async () => {

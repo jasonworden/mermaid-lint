@@ -129,4 +129,35 @@ describe('parsedLineToBodyLine', () => {
     // A body of only comments has no parsed lines to map onto.
     expect(map('%% a\n%% b', 1)).toBe(1);
   });
+
+  // mermaid 12 parses eventmodeling and agentflow from the text *before*
+  // `cleanupComments` (`preserveCommentsWhenParsing`), so their line numbers
+  // already count comment lines and leading blanks. Frontmatter and directives
+  // are still removed first.
+  describe('types mermaid parses with comments in place', () => {
+    it.each(['eventmodeling', 'agentflow', 'agentflow-beta'])(
+      'keeps %s comment lines in the count',
+      (header) => {
+        const body = `%% note\n${header}\n%% another\n  x\n  y`;
+        expect(map(body, 2)).toBe(2);
+        expect(map(body, 5)).toBe(5);
+      },
+    );
+
+    it('keeps leading blank lines in the count', () => {
+      expect(map('\n\neventmodeling\n  tf 1 ui A', 4)).toBe(4);
+    });
+
+    it('still skips frontmatter, and the blank lines it takes with it', () => {
+      const body = '---\ntitle: T\n---\n\n%% note\neventmodeling\n  tf 1 ui A';
+      // Parsed copy: `%% note`, `eventmodeling`, `  tf 1 ui A`.
+      expect(map(body, 1)).toBe(5);
+      expect(map(body, 3)).toBe(7);
+    });
+
+    it('still blanks a directive without removing its line', () => {
+      const body = '%%{init: {}}%%\neventmodeling\n  tf 1 ui A';
+      expect(map(body, 3)).toBe(3);
+    });
+  });
 });

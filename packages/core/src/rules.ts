@@ -112,7 +112,6 @@ export type RuleId =
   | 'wardley-mixed-coordinate-scale'
   | 'wardley-duplicate-component'
   | 'eventmodeling-undefined-frame'
-  | 'eventmodeling-duplicate-frame-id'
   | 'eventmodeling-invalid-flow'
   | 'kanban-duplicate-column'
   | 'kanban-duplicate-task-id'
@@ -196,10 +195,13 @@ export type RuleDocsScope =
  * @internal
  */
 export type ReadmeDiagramKeyword =
+  | 'agentflow'
+  | 'agentflow-beta'
   | 'architecture-beta'
   | 'block-beta'
   | 'C4Context'
   | 'classDiagram'
+  | 'cynefin-beta'
   | 'erDiagram'
   | 'eventmodeling'
   | 'flowchart'
@@ -214,13 +216,19 @@ export type ReadmeDiagramKeyword =
   | 'pie'
   | 'quadrantChart'
   | 'radar-beta'
+  | 'railroad-abnf-beta'
+  | 'railroad-beta'
+  | 'railroad-ebnf-beta'
+  | 'railroad-peg-beta'
   | 'requirementDiagram'
   | 'sankey-beta'
   | 'sequenceDiagram'
   | 'stateDiagram-v2'
+  | 'swimlane-beta'
   | 'timeline'
   | 'treemap-beta'
   | 'treeView-beta'
+  | 'usecase-beta'
   | 'venn-beta'
   | 'wardley-beta'
   | 'xychart-beta';
@@ -431,11 +439,10 @@ export interface RuleMetadata {
  * above: it is unambiguously wrong and renders nothing, the same class of
  * certainty as `frontmatter-must-be-first`.
  *
- * `eventmodeling-duplicate-frame-id` (`warn`) catches two frames sharing an
- * id. `tf` and `rf` declare into one shared id namespace, so a mixed pair
- * collides just as two `tf`s would. Mermaid renders every frame with the id
- * and matches a later `->> <id>` against all of them, drawing a duplicate
- * arrow per matching frame instead of the single one intended.
+ * Two frames sharing an id had a rule of their own
+ * (`eventmodeling-duplicate-frame-id`) until mermaid 12.1 made the repeat a
+ * parse error; a rule that can only fire beside the syntax error that already
+ * names the defect is noise, so it was removed.
  *
  * `eventmodeling-invalid-flow` (`warn`) catches a frame sourced from a type
  * mermaid's own `EventModelingValidator` forbids: `cmd`/`command` may only be
@@ -665,6 +672,14 @@ export const RULE_METADATA = {
       'ishikawa-beta',
       'wardley-beta',
       'treeView-beta',
+      'swimlane-beta',
+      'railroad-beta',
+      'railroad-ebnf-beta',
+      'railroad-abnf-beta',
+      'railroad-peg-beta',
+      'cynefin-beta',
+      'usecase-beta',
+      'agentflow-beta',
     ],
   },
   'xychart-missing-x-axis': {
@@ -1181,13 +1196,6 @@ export const RULE_METADATA = {
     docsScope: 'eventmodeling',
     readmeDiagramKeywords: ['eventmodeling'],
   },
-  'eventmodeling-duplicate-frame-id': {
-    defaultSeverity: 'warn',
-    description:
-      'Two `eventmodeling` `tf`/`rf` frames sharing an id; Mermaid renders both and draws a duplicate arrow per matching frame',
-    docsScope: 'eventmodeling',
-    readmeDiagramKeywords: ['eventmodeling'],
-  },
   'eventmodeling-invalid-flow': {
     defaultSeverity: 'warn',
     description:
@@ -1313,7 +1321,7 @@ export const RULE_METADATA = {
   'frontmatter-must-be-first': {
     defaultSeverity: 'error',
     description:
-      'A `%%` comment or blank line before the YAML frontmatter; Mermaid parses it but the diagram fails to render',
+      'A `%%` comment or blank line before the YAML frontmatter; the diagram fails to render, and not every Mermaid parser rejects it',
     docsScope: 'all',
     readmeDiagramKeywords: [],
   },

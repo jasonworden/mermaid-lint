@@ -6,7 +6,8 @@
  * a named, more abstract phrase (e.g. `a node name`). That distinction
  * drives the truncation ranking in {@link summarizeExpected}: concrete
  * literals are more actionable for a diagram author than abstract classes,
- * so they survive truncation first.
+ * so they survive truncation first. Whitespace is the exception and ranks
+ * last of all — see {@link WHITESPACE_TOKENS}.
  *
  * Tokens not listed here are never guessed at — {@link humanizeToken} falls
  * back to the raw token name, backticked, so we never invent meaning for a
@@ -49,6 +50,7 @@ const TOKEN_PHRASES: Record<string, string> = {
   CYLINDEREND: '`)]`',
   DIAMOND_STOP: '`}`',
   DOUBLECIRCLEEND: '`)))`',
+  SHAPE_DATA: '`@{`',
   TAGSTART: '`<`',
   TAGEND: '`>`',
   TRAPEND: '`\\]`',
@@ -75,8 +77,22 @@ const TOKEN_PHRASES: Record<string, string> = {
   participant: '`participant`',
 };
 
-/** Truncation priority: concrete literals first, then named phrases, then unmapped fallbacks. */
-type Rank = 0 | 1 | 2;
+/**
+ * Tokens that only say "whitespace may go here".
+ *
+ * True, and never what the author needs to hear: nobody fixes a diagram by
+ * adding a space where the parser stopped. mermaid 12 lists `SPACE` among the
+ * tokens that may follow a flowchart node, which pushed `an arrow` — the one
+ * useful entry — out of the five that survive truncation. Ranked below even
+ * the unmapped fallbacks so it is shown only when nothing else is left.
+ */
+const WHITESPACE_TOKENS: ReadonlySet<string> = new Set(['SPACE']);
+
+/**
+ * Truncation priority: concrete literals first, then named phrases, then
+ * unmapped fallbacks, then whitespace.
+ */
+type Rank = 0 | 1 | 2 | 3;
 
 interface Classified {
   phrase: string;
@@ -85,8 +101,10 @@ interface Classified {
 
 function classify(token: string): Classified {
   const mapped = TOKEN_PHRASES[token];
-  if (mapped !== undefined)
+  if (mapped !== undefined) {
+    if (WHITESPACE_TOKENS.has(token)) return { phrase: mapped, rank: 3 };
     return { phrase: mapped, rank: mapped.startsWith('`') ? 0 : 1 };
+  }
   // Unmapped: pass the raw token through as a literal rather than inventing meaning.
   return { phrase: `\`${token}\``, rank: 2 };
 }

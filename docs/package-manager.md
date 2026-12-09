@@ -9,7 +9,7 @@ it (no version is hardcoded in the workflow), so local and CI stay in lockstep.
 | Tool | Version | Where it's pinned |
 |---|---|---|
 | **pnpm** | `10.34.3` | `packageManager` in `package.json` |
-| **Node** | `>=22` (CI runs `26`) | `engines.node`; `.nvmrc`; `.github/workflows/ci.yml` |
+| **Node** | `>=22.12.0` (CI runs `26`) | `engines.node`; `.nvmrc`; `.github/workflows/ci.yml` |
 | **TypeScript** | `5.9.x` (`^5.0.0`) | root `devDependencies` |
 | **Vitest** | `5.1.x` (`^5.1.2`) | root `devDependencies` |
 | **Vite** | `8.4.x` (`^8.4.2`) | root `devDependencies` |

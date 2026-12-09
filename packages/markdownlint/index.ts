@@ -320,8 +320,6 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
     'Mermaid: a Wardley component or anchor name is declared twice',
   'eventmodeling-undefined-frame':
     'Mermaid: an event modeling frame is sourced from an undeclared frame id',
-  'eventmodeling-duplicate-frame-id':
-    'Mermaid: an event modeling frame id is declared twice',
   'eventmodeling-invalid-flow':
     'Mermaid: an event modeling frame is sourced from a type it may not receive from',
   'kanban-duplicate-column':

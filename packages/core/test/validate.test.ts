@@ -237,6 +237,54 @@ describe('syntax error position', () => {
       expect(bare).toBe(3);
       expect(await lineOf(withComment)).toBe((bare as number) + 1);
     });
+
+    // The same question for the types mermaid 12 parses with their comments
+    // left in (`preserveCommentsWhenParsing` — see `PRESERVES_COMMENTS` in
+    // preprocess.ts). Each body ends with its one defect, so the answer is the
+    // last line whatever sits above it. If mermaid opts another type in, or
+    // one of these out, the matching case is off by the comments it carries.
+    it.each([
+      ['eventmodeling', 'eventmodeling\n  tf 1 ui A\n  tf 2 cmd B @@@'],
+      ['agentflow', 'agentflow TB\n  a["A"] --> b["B"]\n  @@@@'],
+    ])(
+      'counts comment lines for %s, which mermaid leaves in',
+      async (_t, body) => {
+        const [header, ...rest] = body.split('\n');
+        for (const variant of [
+          body,
+          `%% note\n${body}`,
+          `${header}\n%% note\n${rest.join('\n')}`,
+          `\n\n${body}`,
+          `---\ntitle: T\n---\n%% note\n${body}`,
+          `%%{init: {"theme":"dark"}}%%\n${body}`,
+        ]) {
+          expect(await lineOf(variant), JSON.stringify(variant)).toBe(
+            variant.split('\n').length,
+          );
+        }
+      },
+    );
+
+    it.each([
+      ['usecase-beta', 'usecase-beta\n  actor A\n  @@@@'],
+      ['swimlane-beta', 'swimlane-beta LR\n  a[A] --> b[B]\n  @@@@'],
+      ['cynefin-beta', 'cynefin-beta\n  complex\n    "A"\n  @@@@'],
+    ])(
+      'strips comment lines for %s like every other type',
+      async (_t, body) => {
+        const [header, ...rest] = body.split('\n');
+        for (const variant of [
+          body,
+          `%% note\n${body}`,
+          `${header}\n%% note\n${rest.join('\n')}`,
+          `---\ntitle: T\n---\n%% note\n${body}`,
+        ]) {
+          expect(await lineOf(variant), JSON.stringify(variant)).toBe(
+            variant.split('\n').length,
+          );
+        }
+      },
+    );
   });
 
   // jison takes `first_column` from where the *previous* token ended, so it
@@ -397,6 +445,46 @@ describe('syntax error position', () => {
       expect(result.error.line).toBe(3);
       expect(result.error.raw).toContain('Line 3: Unexpected indentation');
     });
+
+    // usecase-beta (mermaid 12) ends every failure with `at line N, column M
+    // [start,end)`. The citation gives the column bisection never could.
+    it('reads the line and column usecase-beta cites at the end of its message', async () => {
+      const result = await validateWithMermaidJS(
+        'usecase-beta\n  actor A\n  usecase "open',
+      );
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.error.line).toBe(3);
+      expect(result.error.col).toBe(11);
+      expect(result.error.raw).toContain(' at line 3, column 11 [');
+    });
+
+    it('maps usecase-beta citations across preprocessed comments and frontmatter', async () => {
+      const body =
+        '---\ntitle: T\n---\n%% note\nusecase-beta\n  actor A\n  @@@@';
+      const result = await validateWithMermaidJS(body);
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      // mermaid counted three lines: the frontmatter and the comment are gone.
+      expect(result.error.line).toBe(7);
+      expect(result.error.raw).toContain(' at line 7, column 3 [');
+      expect(result.error.message).toBe(result.error.raw);
+    });
+
+    // eventmodeling's duplicate-frame check (mermaid 12.1) cites the repeat in
+    // the text it parsed: comments kept, frontmatter gone.
+    it('maps the line in an eventmodeling duplicate-frame error', async () => {
+      const body =
+        '---\ntitle: T\n---\n%% note\neventmodeling\n  tf 1 ui A\n  %% and\n  tf 1 ui B';
+      const result = await validateWithMermaidJS(body);
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.error.line).toBe(8);
+      expect(result.error.raw).toBe(
+        'Duplicate event modeling frame ID "1" on line 8',
+      );
+      expect(result.error.message).toBe(result.error.raw);
+    });
   });
 
   it('reports no position when mermaid locates none', async () => {
@@ -503,6 +591,24 @@ describe('validateBlock: types merman accepts without parsing', () => {
   // merman returns MERMAN_OK for these bodies, so the fast path would return
   // early and mermaid.js — the authoritative parser — would never see them.
   // See #153.
+  it.each(['agentflow', 'agentflow-beta'])(
+    'rejects an %s body with a stray token',
+    async (header) => {
+      const result = await validateBlock(
+        makeBlock(`${header} TB\n  a["A"] --> b["B"]\n  @@@@`),
+      );
+      expect(result.ok).toBe(false);
+      expect(result).toHaveProperty('error.message');
+    },
+  );
+
+  it('still accepts a valid agentflow diagram', async () => {
+    const result = await validateBlock(
+      makeBlock('agentflow TB\n  a["A"] --> b["B"]'),
+    );
+    expect(result.ok).toBe(true);
+  });
+
   it('rejects an eventmodeling body with a stray token', async () => {
     const result = await validateBlock(
       makeBlock('eventmodeling\n  tf 1 ui A\n  @@@@'),
@@ -672,6 +778,87 @@ describe('validateBlock: shapes merman accepts that mermaid rejects', () => {
     );
     expect(result.ok).toBe(true);
   });
+
+  // `flowchart-elk` and `swimlane-beta` are mermaid's flowchart grammar under
+  // another header, and merman is loose with them in the same places.
+  it.each(['flowchart-elk', 'swimlane-beta'])(
+    'rejects a %s subgraph title that never closes its bracket',
+    async (header) => {
+      const result = await validateBlock(
+        makeBlock(`${header} LR\n  subgraph one [Group A\n    a[A]\n  end`),
+      );
+      expect(result.ok).toBe(false);
+    },
+  );
+
+  // merman reads styling and `click` statements leniently. Each of these is a
+  // parse error in mermaid that merman reports as valid.
+  it.each([
+    ['a classDef with no styles', 'classDef hot'],
+    ['a classDef closed before any style', 'classDef hot;'],
+    ['a style with no styles', 'style A'],
+    ['a linkStyle with no styles', 'linkStyle default'],
+    ['a style list left open by a comma', 'style A fill:#f96,'],
+    ['a click with an unterminated tooltip', 'click A "https://x.test" "Open'],
+    ['a click with an unterminated URL', 'click A href "https://x.test'],
+  ])('rejects %s', async (_name, line) => {
+    for (const header of ['flowchart', 'graph', 'flowchart-elk']) {
+      const result = await validateBlock(
+        makeBlock(`${header} LR\n  A --> B\n  ${line}`),
+      );
+      expect(result.ok, header).toBe(false);
+    }
+  });
+
+  it('rejects a styling statement with no styles that follows a `;`', async () => {
+    const result = await validateBlock(
+      makeBlock('flowchart LR\n  A --> B;classDef hot'),
+    );
+    expect(result.ok).toBe(false);
+  });
+
+  it.each([
+    ['a classDef', 'classDef hot fill:#f96,stroke:#333'],
+    ['a classDef closed with `;`', 'classDef hot fill:#f96;'],
+    ['a style', 'style A fill:#f96'],
+    ['a linkStyle', 'linkStyle 0 stroke:#f96'],
+    ['a click with a tooltip', 'click A "https://x.test" "Open this"'],
+    ['a click callback', 'click A callback "Tooltip"'],
+  ])('still accepts %s', async (_name, line) => {
+    const result = await validateBlock(
+      makeBlock(`flowchart LR\n  A --> B\n  ${line}`),
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  // mermaid's ER lexer has no rule for whitespace after the last style value.
+  // The trailing-whitespace bodies are spelled out here because a fixture file
+  // would lose the space to the first editor that trims on save.
+  it.each([
+    ['a trailing space', 'style CUSTOMER fill:#f9f '],
+    ['a trailing tab', 'style CUSTOMER fill:#f9f\t'],
+    ['a space before the closing `;`', 'style CUSTOMER fill:#f9f ;'],
+    ['a trailing space on a classDef', 'classDef hot fill:#f9f '],
+  ])('rejects an erDiagram style statement with %s', async (_name, line) => {
+    const result = await validateBlock(
+      makeBlock(`erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  ${line}`),
+    );
+    expect(result.ok).toBe(false);
+  });
+
+  it.each([
+    ['no trailer', 'style CUSTOMER fill:#f9f,stroke:#333'],
+    ['a `;` hard against the value', 'style CUSTOMER fill:#f9f;'],
+    ['a CRLF line ending', 'style CUSTOMER fill:#f9f\r'],
+  ])(
+    'still accepts an erDiagram style statement with %s',
+    async (_name, line) => {
+      const result = await validateBlock(
+        makeBlock(`erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  ${line}`),
+      );
+      expect(result.ok).toBe(true);
+    },
+  );
 });
 
 describe('mapParserMessageLines', () => {
@@ -717,5 +904,35 @@ describe('mapParserMessageLines', () => {
     expect(mapParserMessageLines(msg, (n) => n + 7)).toBe(
       '\nLine 2: Unexpected indentation',
     );
+  });
+
+  it('maps the trailing citation usecase-beta ends its errors with', () => {
+    const msg =
+      'Error parsing usecase diagram: Redundant input, expecting EOF but found: @ at line 3, column 3 [25,26)';
+    expect(mapParserMessageLines(msg, (n) => n + 7)).toBe(
+      'Error parsing usecase diagram: Redundant input, expecting EOF but found: @ at line 10, column 3 [25,26)',
+    );
+  });
+
+  it('maps only the citation that ends a usecase-beta message', () => {
+    // The text before it echoes the author's own tokens, and a use case may
+    // well be named "at line 2, column 9 [1,2)".
+    const msg =
+      "Error parsing usecase diagram: Expecting token of type --> END <-- but found --> 'x at line 2, column 9 [1,2) y' <-- at line 5, column 1 [40,41)";
+    expect(mapParserMessageLines(msg, (n) => n + 10)).toBe(
+      "Error parsing usecase diagram: Expecting token of type --> END <-- but found --> 'x at line 2, column 9 [1,2) y' <-- at line 15, column 1 [40,41)",
+    );
+  });
+
+  it('maps the line in an eventmodeling duplicate-frame error', () => {
+    const msg = 'Duplicate event modeling frame ID "1" on line 3';
+    expect(mapParserMessageLines(msg, (n) => n + 4)).toBe(
+      'Duplicate event modeling frame ID "1" on line 7',
+    );
+  });
+
+  it('does not rewrite `on line N` in any other module sentence', () => {
+    const msg = 'Something else went wrong on line 3';
+    expect(mapParserMessageLines(msg, (n) => n + 4)).toBe(msg);
   });
 });

@@ -6,15 +6,21 @@ what that guarantee is backed by.
 
 ## Supported versions
 
-Every published package declares a runtime floor of **Node.js ≥22** via
-`engines.node` (`">=22"`). Within that range:
+Every published package declares a runtime floor of **Node.js ≥22.12** via
+`engines.node` (`">=22.12.0"`). Within that range:
 
 | Node line | Status |
 |---|---|
 | 20 and older | **Not supported** — below the floor; install will warn or fail |
-| 22 | Supported — minimum version |
+| 22.0 – 22.11 | **Not supported** — below the floor; install will warn or fail |
+| 22.12 and newer 22.x | Supported — minimum version |
 | 24 | Supported |
 | 26 | Supported — **recommended** (current LTS) |
+
+The floor sits at 22.12 rather than 22.0 because that is what the bundled
+mermaid declares: `@mermaid-lint/core` depends on mermaid 12, whose own
+`engines.node` is `>=22.12.0`. A package cannot honestly promise a wider range
+than its dependencies do, so the two are kept equal.
 
 "Supported" means the packages are **actively tested** on that Node version (see
 [How this is verified](#how-this-is-verified) below), so you can rely on them
@@ -30,8 +36,8 @@ time:
   (unless you set `engine-strict=true` in your `.npmrc`).
 - **pnpm** and **Yarn** fail the install by default on a version mismatch.
 
-So on Node 20 you'll see a warning (npm) or a hard error (pnpm/Yarn). On Node 22
-or newer, install proceeds normally.
+So on Node 20, or on a Node 22 older than 22.12, you'll see a warning (npm) or a
+hard error (pnpm/Yarn). On Node 22.12 or newer, install proceeds normally.
 
 ## How this is verified
 
@@ -40,7 +46,8 @@ so CI runs the **full test suite on every supported Node version**. The
 [`test` job in `.github/workflows/ci.yml`](../.github/workflows/ci.yml) is a
 matrix across Node **22, 24, and 26**; a change that relies on an API newer
 than the Node 22 floor fails the lower legs instead of shipping. That's the
-backing behind the "supported" column above.
+backing behind the "supported" column above. The `22` leg runs the newest 22.x
+release, so it exercises the supported end of that line, not 22.12 itself.
 
 The matrix runs on Linux. A separate job runs the same suite on **Windows**
 with the current LTS (Node 26), which covers what the operating system changes
