@@ -19,9 +19,10 @@ default to `error`, because none leaves a judgment call to the reader:
 
 ## Rule Reference
 
-Descriptions below match `mermaid-lint explain <rule-id>`. `RULE_METADATA` in
-`packages/core/src/rules.ts` supplies them. The
-`packages/core/test/rule-docs.test.ts` test verifies synchronization.
+The **Flags** column is the text `mermaid-lint explain <rule-id>` prints. Its
+source is `RULE_METADATA` in `packages/core/src/rules.ts`, and
+`packages/core/test/rule-docs.test.ts` fails when a cell and its entry there
+differ — reword both together.
 
 | Rule | Default | Flags | Scope |
 |---|---|---|---|

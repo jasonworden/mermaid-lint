@@ -432,12 +432,21 @@ function printExplainUsage(out: NodeJS.WritableStream = process.stderr): void {
 `);
 }
 
+/**
+ * Rule descriptions are written for a Markdown table, so code is in backticks.
+ * On a color terminal the color carries that distinction and the backticks are
+ * noise. Without color they are the only thing separating code from prose —
+ * "so `a/` repeats `a`" does not survive losing them — so they stay.
+ */
 function formatRuleDescription(desc: string): string {
-  return desc.replace(/`([^`]+)`/g, (_match, code) => chalk.cyan(code));
+  if (chalk.level === 0) return desc;
+  return desc.replace(/`([^`]+)`/g, (_match, code: string) => chalk.cyan(code));
 }
 
 function runExplain(args: string[]): number {
-  if (args.length === 1 && (args[0] === '--help' || args[0] === '-h')) {
+  // Anywhere in the list, as the top-level parser treats it: `explain
+  // no-self-loop --help` is a request for help, not a stray argument.
+  if (args.includes('--help') || args.includes('-h')) {
     printExplainUsage(process.stdout);
     return 0;
   }

@@ -6,8 +6,12 @@ import { describe, expect, it } from 'vitest';
 
 const BIN = resolve(import.meta.dirname, '../dist/cli.js');
 
-function run(args: string[], cwd: string) {
-  return spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: 'utf8' });
+function run(args: string[], cwd: string, env?: Record<string, string>) {
+  return spawnSync(process.execPath, [BIN, ...args], {
+    cwd,
+    encoding: 'utf8',
+    env: env ? { ...process.env, ...env } : process.env,
+  });
 }
 
 function runWithStdin(args: string[], cwd: string, stdinContent: string) {
@@ -82,11 +86,23 @@ describe('mermaid-lint CLI', () => {
       );
     });
 
-    it('renders inline code spans without literal markdown backticks', () => {
-      const r = run(['explain', 'no-self-loop'], '.');
+    it('renders inline code spans as color, without the markdown backticks', () => {
+      const r = run(['explain', 'no-self-loop'], '.', { FORCE_COLOR: '1' });
       expect(r.status).toBe(0);
-      expect(r.stdout).toContain('A --> A');
-      expect(r.stdout).not.toContain('`A --> A`');
+      expect(r.stdout).toContain('\u001b[36mA --> A\u001b[39m');
+      expect(r.stdout).not.toContain('`');
+    });
+
+    it('keeps the backticks when color is unavailable', () => {
+      // Without color they are all that separates code from prose: "so `a/`
+      // repeats `a`" is unreadable once they are gone.
+      const r = run(['explain', 'treeview-duplicate-sibling'], '.', {
+        NO_COLOR: '1',
+        FORCE_COLOR: '0',
+      });
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain('so `a/` repeats `a`');
+      expect(r.stdout).not.toContain('\u001b[');
     });
 
     for (const helpFlag of ['--help', '-h']) {
@@ -107,12 +123,12 @@ describe('mermaid-lint CLI', () => {
     });
 
     for (const helpFlag of ['--help', '-h']) {
-      it(`rejects ${helpFlag} when it follows a rule id`, () => {
+      it(`prints explain usage for ${helpFlag} after a rule id`, () => {
+        // Same as the top-level parser, where a help flag wins wherever it sits.
         const r = run(['explain', 'no-self-loop', helpFlag], '.');
-        expect(r.status).toBe(2);
-        expect(r.stderr).toContain(`error: unexpected argument "${helpFlag}"`);
-        expect(r.stderr).toContain('Usage: mermaid-lint explain <rule-id>');
-        expect(r.stdout).toBe('');
+        expect(r.status).toBe(0);
+        expect(r.stdout).toContain('Usage: mermaid-lint explain <rule-id>');
+        expect(r.stderr).toBe('');
       });
     }
 
