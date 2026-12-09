@@ -12,7 +12,7 @@ npx mermaid-lint --format json --all
 
 ```json
 {
-  "version": "0.54.1",
+  "version": "0.55.0",
   "files": [
     {
       "path": "docs/api.md",
