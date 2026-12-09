@@ -196,6 +196,12 @@ const MODULE_SOURCE = String.raw`^([^\S\n]*Line )(\d+)(?=:)`;
  * message is mermaid's own. The lookahead keeps the column and the character
  * span out of the match; the span indexes the preprocessed text and has no
  * body-relative equivalent, so it is left as mermaid wrote it.
+ *
+ * The pattern is keyed on the message alone, not on the diagram type, because
+ * `mapParserMessageLines` is handed nothing else. So another module's sentence
+ * would match too if it ended in author text spelling out this exact form,
+ * span and all — a participant named `x at line 3, column 4 [1,2`, say. That
+ * is the whole of the exposure, and it is not one a real diagram reaches.
  */
 const TRAILING_SOURCE = String.raw`( at line )(\d+)(?=, column \d+ \[\d+,\d+\)$)`;
 
