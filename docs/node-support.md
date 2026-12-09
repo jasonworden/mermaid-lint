@@ -42,6 +42,11 @@ matrix across Node **22, 24, and 26**; a change that relies on an API newer
 than the Node 22 floor fails the lower legs instead of shipping. That's the
 backing behind the "supported" column above.
 
+The matrix runs on Linux. A separate job runs the same suite on **Windows**
+with the current LTS (Node 24), which covers what the operating system changes
+rather than what the Node version does: backslash path separators, and shells
+that hand glob patterns to the CLI unexpanded.
+
 ## When the supported range changes
 
 The minimum Node version is part of the packages' public contract, so **raising

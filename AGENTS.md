@@ -74,10 +74,13 @@ read like a semantic regression. This matters most in a long-lived checkout that
 advances by `git pull` between installs. To bypass it deliberately (a patched
 `node_modules`, say), pass `--no-verify-deps-before-run`.
 
-CI (`.github/workflows/ci.yml`) has three jobs: a run-once `quality` job (lint →
+CI (`.github/workflows/ci.yml`) has four jobs: a run-once `quality` job (lint →
 build → typedoc API-docs + Cloudflare safety check), a `test` job across a Node
-matrix (22/24/26), and a single-Node VS Code e2e job — see
-[docs/node-support.md](docs/node-support.md) for why it's split this way. Run
+matrix (22/24/26), a single-Node `windows-latest` test job, and a single-Node
+VS Code e2e job — see [docs/node-support.md](docs/node-support.md) for why it's
+split this way. The Windows job is the only place `win32`-gated tests run, so a
+change to path handling, glob expansion, or discovery is not verified until it
+is green there. Run
 these locally before pushing. **Lint/format is [Biome](https://biomejs.dev), not
 ESLint** — and run the repo's pinned binaries rather than `npx`; see
 [docs/package-manager.md](docs/package-manager.md).
