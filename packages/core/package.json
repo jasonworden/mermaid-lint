@@ -1,6 +1,6 @@
 {
   "name": "@mermaid-lint/core",
-  "version": "0.53.2",
+  "version": "0.53.3",
   "type": "module",
   "description": "Core extraction, validation, and discovery utilities for mermaid-lint",
   "repository": {
@@ -24,7 +24,7 @@
     "docs": "typedoc"
   },
   "dependencies": {
-    "@mermanjs/web": "^0.7.0",
+    "@mermanjs/web-analysis": "0.12.2",
     "dompurify": "^3.5.0",
     "jsdom": "^26.1.0",
     "lilconfig": "^3.0.0",

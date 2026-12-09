@@ -82,11 +82,15 @@ Two layers, two meanings:
    a diagram that cannot render is reported as clean. That is why the fast path
    asks a second question before trusting a `valid` verdict — see
    `mermanVerdictIsTrustworthy` in
-   [`validate.ts`](../packages/core/src/validate.ts). Two cases are known
-   ([#153](https://github.com/jasonworden/mermaid-lint/issues/153)): merman
-   accepts *any* `eventmodeling` body and some malformed `kanban` ones, and it
-   accepts any flowchart direction token where mermaid's grammar takes only
-   `TB TD BT RL LR v ^ < >`. Those bodies skip the fast path.
+   [`validate.ts`](../packages/core/src/validate.ts). The gaps are of two
+   kinds ([#153](https://github.com/jasonworden/mermaid-lint/issues/153)).
+   Where merman is loose across a whole diagram type, the type never takes the
+   fast path: class diagrams (a line of stray punctuation is skipped rather
+   than rejected), `block`, `mindmap`, `kanban`, and `eventmodeling`. Where the
+   gap has one recognizable shape, only that shape defects and the type keeps
+   its fast path: a flowchart direction outside `TB TD BT RL LR v ^ < >`, a
+   `subgraph` title whose `[` is never closed, and a header line that appears
+   twice.
 
    That check is a floor, not a proof — it cannot cover a gap nobody has hit
    yet. The backstop is `parity.test.ts`, which asserts the *pipeline* rejects
