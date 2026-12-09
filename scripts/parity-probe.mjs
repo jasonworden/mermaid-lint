@@ -187,6 +187,12 @@ function mutations(name, body) {
       copy[i] += trailer;
       out.push([`${name}~L${i}+${JSON.stringify(trailer)}`, copy.join('\n')]);
     }
+    // A hex color rewritten as a CSS function, which some grammars cannot lex.
+    if (/#[0-9a-fA-F]{3,8}\b/.test(trimmed[i])) {
+      const copy = [...trimmed];
+      copy[i] = copy[i].replace(/#[0-9a-fA-F]{3,8}\b/, 'rgb(1,2,3)');
+      out.push([`${name}~L${i}:rgb`, copy.join('\n')]);
+    }
   }
   return out;
 }

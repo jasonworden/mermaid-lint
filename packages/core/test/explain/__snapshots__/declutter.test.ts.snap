@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`golden output over the invalid parity fixtures > translates all 41 invalid fixtures 1`] = `
+exports[`golden output over the invalid parity fixtures > translates all 45 invalid fixtures 1`] = `
 {
   "agentflow-unclosed-label.mmd": {
     "explanation": {
@@ -82,6 +82,12 @@ exports[`golden output over the invalid parity fixtures > translates all 41 inva
     },
     "family": "jison-parse",
   },
+  "flowchart-classdef-css-function.mmd": {
+    "explanation": {
+      "message": "expected \`;\`, \`:\`, \`,\`, \`#\`, the end of the line, or 7 more, found \`(\`",
+    },
+    "family": "jison-parse",
+  },
   "flowchart-classdef-no-styles.mmd": {
     "explanation": {
       "message": "expected \`&\`, \`:\`, \`v\`, \`default\`, \`,\`, or 7 more, found the end of the line",
@@ -106,6 +112,12 @@ exports[`golden output over the invalid parity fixtures > translates all 41 inva
     },
     "family": "jison-lexical",
   },
+  "flowchart-linkstyle-css-function.mmd": {
+    "explanation": {
+      "message": "expected \`;\`, \`:\`, \`,\`, \`#\`, the end of the line, or 7 more, found \`(\`",
+    },
+    "family": "jison-parse",
+  },
   "flowchart-linkstyle-no-styles.mmd": {
     "explanation": {
       "message": "expected a space, found the end of the line",
@@ -115,6 +127,12 @@ exports[`golden output over the invalid parity fixtures > translates all 41 inva
   "flowchart-missing-target.mmd": {
     "explanation": {
       "message": "expected \`&\`, \`:\`, \`|\`, \`v\`, \`default\`, or 8 more, found the end of the diagram",
+    },
+    "family": "jison-parse",
+  },
+  "flowchart-style-css-function.mmd": {
+    "explanation": {
+      "message": "expected \`;\`, \`:\`, \`,\`, \`#\`, the end of the line, or 7 more, found \`(\`",
     },
     "family": "jison-parse",
   },
@@ -178,6 +196,12 @@ exports[`golden output over the invalid parity fixtures > translates all 41 inva
       "message": "expected \`,\`, the end of the line, the end of the diagram, \`acc_title\`, \`acc_descr\`, or 17 more, found \`SEMICOLON\`",
     },
     "family": "jison-parse",
+  },
+  "requirement-style-css-function.mmd": {
+    "explanation": {
+      "message": "unrecognized text",
+    },
+    "family": "jison-lexical",
   },
   "requirement-trailing-comma.mmd": {
     "explanation": {

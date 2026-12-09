@@ -697,6 +697,36 @@ const FLOWCHART_FAMILY: ReadonlySet<string> = new Set([
 const STYLE_AFTER_SEMI_RE = /;\s*(?:classDef|style|linkStyle)\b/;
 
 /**
+ * Types whose grammar has no token for a parenthesis inside a styling or
+ * `class` statement: the flowchart family and `requirementDiagram`.
+ */
+const PARENLESS_STYLING_TYPES: ReadonlySet<string> = new Set([
+  ...FLOWCHART_FAMILY,
+  'requirementDiagram',
+]);
+
+/**
+ * A styling or `class` statement with a parenthesis anywhere after the
+ * keyword. `click` is left out: a callback takes its arguments in parentheses.
+ */
+const PAREN_IN_STYLING_RE = /^\s*(?:classDef|style|linkStyle|class)\b.*[()]/;
+
+/**
+ * Whether a styling or `class` statement carries a parenthesis.
+ *
+ * A CSS function value — `style C fill:rgb(1,2,3)`,
+ * `classDef hot fill:rgba(255,0,0,0.5)`, `linkStyle 0 stroke:hsl(...)` — is a
+ * parse error in the flowchart and requirement grammars, which lex a style
+ * value as words, colons, commas and `#`s and nothing else. merman accepts it.
+ * So does mermaid's state grammar, which reads a style value to the end of the
+ * line; that is why this is checked only for {@link PARENLESS_STYLING_TYPES}.
+ * A stray `(` or `)` in the id or class name is rejected the same way.
+ */
+function hasParenInStyling(lines: string[]): boolean {
+  return lines.some((line) => PAREN_IN_STYLING_RE.test(line));
+}
+
+/**
  * Whether any line ends in a space, a tab or a comma.
  *
  * merman trims a line before it reads it; most of mermaid's grammars do not.
@@ -837,6 +867,9 @@ function mermanVerdictIsTrustworthy(body: string): boolean {
     // statement before it is not taken apart; mermaid gets the line as it is.
     if (lines.some((line) => STYLE_AFTER_SEMI_RE.test(line))) return false;
   }
+
+  if (PARENLESS_STYLING_TYPES.has(type) && hasParenInStyling(lines))
+    return false;
 
   // mermaid's C4 lexer has no rule for a `;` closing a line (`title Bank;`).
   if (type.startsWith('C4') && lines.some((line) => /;\r?$/.test(line)))
