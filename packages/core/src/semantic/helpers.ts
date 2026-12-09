@@ -9,6 +9,28 @@ export const NODE_DECL_RE =
 // Mermaid flowchart direction tokens that may follow `flowchart`/`graph`.
 export const DIRECTION_RE = /^(?:flowchart|graph)\s+(?:TB|TD|BT|RL|LR)\b/;
 
+/**
+ * Flowchart statements that name nodes without declaring one, so their
+ * bracketed text is never a node shape: `click C call callback()` passes the
+ * callback's argument list in parentheses, which read as a node `callback`
+ * with an empty label (#218). `style`, `classDef`, `linkStyle` and `class`
+ * never declare a node either, and are skipped for the same reason
+ * `extractEdges` skips them; mermaid rejects a parenthesized value such as
+ * `fill:rgb(1,2,3)` in them, so they cannot reach this scan on a diagram that
+ * renders.
+ */
+const NON_DECLARING_STATEMENT_RE =
+  /^(?:click|style|classDef|linkStyle|class)(?:\s|$)/;
+
+/**
+ * True when a flowchart line may declare nodes, so {@link NODE_DECL_RE} should
+ * scan it. False for `%%` comments and for {@link NON_DECLARING_STATEMENT_RE}.
+ */
+export function mayDeclareNodes(line: string): boolean {
+  const trimmed = line.trimStart();
+  return !trimmed.startsWith('%%') && !NON_DECLARING_STATEMENT_RE.test(trimmed);
+}
+
 export function extractLabel(m: RegExpExecArray): string {
   for (let i = 2; i < m.length; i++) {
     if (m[i] !== undefined) return m[i].trim();

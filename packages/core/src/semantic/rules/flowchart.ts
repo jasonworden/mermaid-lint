@@ -1,5 +1,10 @@
 import { extractEdges } from '../../edges.js';
-import { NODE_DECL_RE, extractLabel, isFlowchartOrGraph } from '../helpers.js';
+import {
+  NODE_DECL_RE,
+  extractLabel,
+  isFlowchartOrGraph,
+  mayDeclareNodes,
+} from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
 
 export const duplicateIds: Rule = {
@@ -11,7 +16,7 @@ export const duplicateIds: Rule = {
 
     for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
       const line = lines[lineIdx];
-      if (line.trimStart().startsWith('%%')) continue;
+      if (!mayDeclareNodes(line)) continue;
 
       NODE_DECL_RE.lastIndex = 0;
       for (;;) {
@@ -46,7 +51,7 @@ export const noDuplicateNodeDeclarations: Rule = {
 
     for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
       const line = lines[lineIdx];
-      if (line.trimStart().startsWith('%%')) continue;
+      if (!mayDeclareNodes(line)) continue;
 
       NODE_DECL_RE.lastIndex = 0;
       for (;;) {
@@ -125,7 +130,7 @@ export const noEmptyLabels: Rule = {
 
     for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
       const line = lines[lineIdx];
-      if (line.trimStart().startsWith('%%')) continue;
+      if (!mayDeclareNodes(line)) continue;
 
       NODE_DECL_RE.lastIndex = 0;
       for (;;) {
@@ -165,7 +170,7 @@ export const noOrphanNodes: Rule = {
     const declared = new Map<string, number>(); // id -> first declaration line
     for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
       const line = lines[lineIdx];
-      if (line.trimStart().startsWith('%%')) continue;
+      if (!mayDeclareNodes(line)) continue;
 
       NODE_DECL_RE.lastIndex = 0;
       for (;;) {
