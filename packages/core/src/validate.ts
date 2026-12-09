@@ -34,7 +34,7 @@ export interface ValidationError {
    * mermaid's own prose through byte for byte, because that prose is written
    * for humans already and every transformation available would make it worse.
    * A module is free to cite a line inside that sentence, and treeView-beta
-   * does — `Line 2: Unexpected indentation...`. {@link citationRe} recognizes
+   * does — `Line 2: Unexpected indentation...`. `citationRe` recognizes
    * this module citation form so its line participates in position extraction
    * and body mapping, matching {@link ValidationError.line}. For that family
    * {@link ValidationError.raw} is byte-identical to this field, so a caller

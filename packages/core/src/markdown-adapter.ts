@@ -39,10 +39,11 @@ export interface Diagnostic {
   /**
    * Human-readable message (no rule-id prefix; see `ruleId`).
    *
-   * For translated syntax errors this names the defect and contains no line
-   * citation. For module-raised errors that pass mermaid's own prose through
-   * verbatim (e.g. treeView-beta), citations matching `citationRe` are mapped
-   * into document coordinates.
+   * For a translated syntax error this is `ValidationError.message` verbatim:
+   * it names the defect and cites no line, so there is nothing to map. For a
+   * module-raised error, where that field is mermaid's own prose passed
+   * through untouched, this equals `raw` — the same sentence with
+   * its citations mapped into document coordinates (treeView-beta's `Line N:`).
    */
   message: string;
   /**
@@ -312,23 +313,26 @@ async function blockDiagnostics(
     (!suppressible || !index.isSuppressed(SYNTAX_RULE_ID, result.error.line))
   ) {
     const { error } = result;
+    // The one field that still carries mermaid's citations, and so the only
+    // one mapped: the parser counts in body lines, the diagnostic is read in
+    // file lines.
+    const raw =
+      error.raw === undefined
+        ? undefined
+        : mapParserMessageLines(error.raw, (bodyLine) =>
+            bodyLineToFileLine(block, bodyLine),
+          );
     diagnostics.push({
       line: toAbsLine(block, error.line),
       column: error.col ?? 1,
-      // Translated errors are citation-free; module errors passing through
-      // mermaid's prose verbatim have citations mapped to document coordinates.
-      message: mapParserMessageLines(error.message, (bodyLine) =>
-        bodyLineToFileLine(block, bodyLine),
-      ),
-      // The one field that still carries mermaid's citations, and so the only
-      // one mapped: the parser counts in body lines, the diagnostic is read in
-      // file lines.
-      raw:
-        error.raw === undefined
-          ? undefined
-          : mapParserMessageLines(error.raw, (bodyLine) =>
-              bodyLineToFileLine(block, bodyLine),
-            ),
+      // Translated text is ours and citation-free, so it crosses the body→file
+      // hop untouched and is never run through the citation patterns. When the
+      // message *is* mermaid's prose — a module error, passed through byte for
+      // byte — it takes the mapped copy, so the sentence and the position
+      // beside it name the same line.
+      message:
+        raw !== undefined && error.message === error.raw ? raw : error.message,
+      raw,
       // Never mapped. It quotes the author's own line, where a number is text
       // they typed rather than a citation — see `ValidationError.suggestion`.
       suggestion: error.suggestion,

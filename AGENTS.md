@@ -153,9 +153,13 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
   (see `docs/error-messages.md`) — it names the defect and cites no line of its
   own, because the position is already carried structurally in
   `ValidationError.line`. The one exception is mermaid's, not ours: a
-  diagram-*module* failure (raised after parsing already succeeded, e.g.
-  treeView-beta's "Unexpected indentation") passes mermaid's own prose through
-  byte for byte, and that prose can still word its own citation — one that is
+  diagram-*module* failure (raised after parsing already succeeded) passes
+  mermaid's own prose through byte for byte, so for that family `message` is
+  `raw` and is mapped exactly as `raw` is. treeView-beta is the one module
+  found citing a line — `Line 2: Unexpected indentation...` — and
+  `mapParserMessageLines` recognizes that shape only at the very start of the
+  message, since a treeView body is a list of filenames and `Line 12:` is
+  plausible content. A module citing a line in any other wording is still
   neither mapped nor guaranteed to agree with `ValidationError.line`. `raw` is
   what inherited `message`'s old mapping duty: it is mermaid's original text
   with every citation `mapParserMessageLines` recognizes rewritten into body
