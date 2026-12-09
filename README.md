@@ -9,7 +9,7 @@ Validate Mermaid diagrams embedded in Markdown files. Uses the official `mermaid
 [![CI](https://github.com/jasonworden/mermaid-lint/actions/workflows/ci.yml/badge.svg)](https://github.com/jasonworden/mermaid-lint/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-⚡ **Fast by default** — a Rust/WASM parser validates the happy path in ~0.1 ms/diagram; the heavyweight pure-JS `mermaid.parse()` path loads only when a diagram actually errors. [See the benchmarks](docs/performance.md)
+⚡ **Fast by default** — a Rust/WASM parser validates the happy path in ~0.1 ms/diagram; the heavyweight pure-JS `mermaid.parse()` path loads only when a diagram errors, or is of a type the fast parser under-checks (class and mindmap diagrams, and a few rarer ones). [See the benchmarks](docs/performance.md)
 
 Catches real syntax errors as you type — here the [VS Code extension](packages/vscode) flagging an unterminated edge label in a `.mmd` file:
 
@@ -437,7 +437,7 @@ flowchart LR
 
 - **Discovery:** `git ls-files -- '*.md' '*.mdx' '*.markdown' '*.mmd'` by default; `--all` falls back to recursive filesystem scan. Add extensions with `--ext crv,foo` or `extensions: ['crv']` in config to discover other fenced-Markdown file types (e.g. [Carve](https://github.com/markup-carve/carve) `.crv`). Files you name explicitly are always linted, whatever their extension.
 - **Extraction:** Parses CommonMark fenced `mermaid` blocks — backtick (` ```mermaid ` ) and tilde (`~~~mermaid`) markers, variable-length fences (4+ chars, so a body can contain ` ``` `), CRLF, indentation, info-strings, and unclosed fences. Restrict recognized markers with the [`fences`](#configuration) config option. Only `.mmd` files are treated as a single whole-file diagram — every other extension uses fenced-block extraction
-- **Validation:** Primary pass via [`@mermanjs/web-analysis`](https://github.com/Latias94/merman) WASM (Rust, ~3.7–4.4× faster). On any error, falls back to `mermaid.parse()` via jsdom for precise line/col locations and authoritative verdict
+- **Validation:** Primary pass via [`@mermanjs/web-analysis`](https://github.com/Latias94/merman) WASM (Rust; 3.4–4.0× faster than parsing everything with mermaid.js when it was introduced). On any error, falls back to `mermaid.parse()` via jsdom for precise line/col locations and authoritative verdict. Class, block, mindmap, kanban, and eventmodeling diagrams always take that path, because merman accepts malformed bodies of those types
 - **Error messages:** where the defect matches a recognized shape (a missing sequence-message colon, a single-dash flowchart arrow, an unclosed node shape, …), the reported message names it directly instead of echoing mermaid's grammar-token wording, and includes a corrected-line suggestion when the fix is mechanical. mermaid's original message is still available via `--format json`'s `error.raw`. See [docs/error-messages.md](docs/error-messages.md).
 
 ## Semantic rules
@@ -578,8 +578,9 @@ without any per-type wiring.
 ## Performance
 
 The Rust/WASM fast path avoids the fixed mermaid.js + jsdom startup cost for
-valid diagrams, while mermaid.js remains the authoritative fallback for parser
-errors and precise line/column diagnostics.
+valid diagrams of most types, while mermaid.js remains the authoritative
+fallback for parser errors, for precise line/column diagnostics, and for the
+types the fast path under-checks (class and mindmap diagrams among them).
 
 See [docs/performance.md](docs/performance.md) for benchmarks, parser-accuracy
 checks, and reproduction steps.
