@@ -3,6 +3,11 @@
   "version": "0.53.2",
   "type": "module",
   "description": "Core extraction, validation, and discovery utilities for mermaid-lint",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jasonworden/mermaid-lint.git",
+    "directory": "packages/core"
+  },
   "exports": {
     ".": {
       "import": "./dist/index.js",

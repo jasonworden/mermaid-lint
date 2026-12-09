@@ -92,9 +92,22 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
 - **Commits:** Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`…).
 - **Versioning:** the `@mermaid-lint/*` packages move in **lockstep**; bump them
   together (minor for features, patch for fixes). `mermaid-lint-vscode` versions
-  on its own track. CI publishes on a `v*` tag. When you bump the version, also
-  update the `--format json` `version` assertions in
-  `packages/cli/test/cli.test.ts` (they hard-code the current version).
+  on its own track. `.github/workflows/release.yml` publishes when a version
+  bump lands on `main`, then creates the `v*` tag and GitHub Release itself.
+  When you bump the version, also update the `--format json` `version`
+  assertions in `packages/cli/test/cli.test.ts` (they hard-code the current
+  version).
+- **Releases authenticate by npm trusted publishing (OIDC); there is no
+  `NPM_TOKEN`.** npm matches the publish against a trusted publisher configured
+  on npmjs.com for *each* package, keyed on this repository and the workflow
+  filename `release.yml`. So: don't rename that file or move the publish step
+  to another workflow, keep `id-token: write`, and don't reintroduce a token.
+  Every published package needs a `repository` field pointing at this repo —
+  npm rejects the publish without it, and `pnpm test` checks for it. A new
+  published package also needs its own trusted publisher, which only a
+  maintainer can create. Setup, the 2-day expiry on unused configurations, and
+  failure symptoms are in
+  [packages/vscode/PUBLISHING.md](packages/vscode/PUBLISHING.md#how-the-workflow-authenticates-trusted-publishing).
 - **Read the closest `AGENTS.md` first.** When editing inside a package or
   subdirectory, follow the nearest guide before this root one; `packages/vscode/AGENTS.md`
   is especially important for extension work.

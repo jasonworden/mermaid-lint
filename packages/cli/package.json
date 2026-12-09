@@ -3,6 +3,11 @@
   "version": "0.53.2",
   "type": "module",
   "description": "Validate Mermaid diagrams in Markdown files",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jasonworden/mermaid-lint.git",
+    "directory": "packages/cli"
+  },
   "bin": {
     "mermaid-lint": "./dist/cli.js"
   },

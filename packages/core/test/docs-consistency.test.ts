@@ -8,6 +8,7 @@ type PackageJson = {
   name: string;
   version?: string;
   private?: boolean;
+  repository?: { type?: string; url?: string; directory?: string };
   packageManager?: string;
   engines?: Record<string, string>;
   dependencies?: Record<string, string>;
@@ -276,6 +277,26 @@ describe('docs consistency', () => {
     ).toBe(1);
   });
 
+  // npm trusted publishing checks the published manifest's `repository.url`
+  // against the repository in the workflow's OIDC token, and provenance does
+  // the same. A package without it cannot be published from release.yml.
+  it('points every public @mermaid-lint package at this repository', () => {
+    const publicPackages = packages.filter(
+      (pkg) =>
+        pkg.manifest.name.startsWith('@mermaid-lint/') &&
+        pkg.manifest.private !== true,
+    );
+
+    expect(publicPackages.length).toBeGreaterThan(0);
+    for (const pkg of publicPackages) {
+      expect(pkg.manifest.repository, pkg.manifestPath).toEqual({
+        type: 'git',
+        url: 'git+https://github.com/jasonworden/mermaid-lint.git',
+        directory: pkg.dir,
+      });
+    }
+  });
+
   it('uses workspace:* for internal @mermaid-lint dependencies', () => {
     const dependencyFields = [
       'dependencies',
@@ -381,6 +402,9 @@ describe('docs consistency', () => {
     expect(release).toContain(
       'pnpm -r publish --access public --no-git-checks',
     );
+    // Trusted publishing (OIDC) only: a long-lived npm token must not come back.
+    expect(release).not.toContain('NPM_TOKEN');
+    expect(release).not.toContain('NODE_AUTH_TOKEN');
     expect(release).toContain('gh release create');
     expect(release).toContain('--generate-notes');
 
@@ -388,6 +412,7 @@ describe('docs consistency', () => {
     expect(runbook).toContain('GitHub Release');
     expect(runbook).toContain('generated notes');
     expect(runbook).toContain('release.yml');
+    expect(runbook).toContain('trusted publisher');
 
     expect(vscodeAgents).toContain('version bump');
     expect(vscodeAgents).toContain('release workflow');
