@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { extractMermaidBlocks } from '../../src/extract.js';
+import { ALL_RULE_IDS, type ResolvedRules } from '../../src/rules.js';
+import { checkSemantics } from '../../src/semantic/index.js';
 import { block } from './helpers.js';
 import { only } from './helpers.js';
 
@@ -156,4 +158,83 @@ describe('accDescr block scanning', () => {
       expect(performance.now() - start).toBeLessThan(500);
     },
   );
+});
+
+// #217: mermaid strips frontmatter before parsing, so YAML that happens to
+// look like diagram syntax must never reach a rule. Each body pairs a header
+// with frontmatter built to trip a line scanner: a `config:` key reads as a
+// timeline period with an empty event, `A[ ]` as an empty flowchart node,
+// `x - y -> z` as a requirement or wardley link. Every rule is switched on, and
+// the findings must match the same body without frontmatter, shifted by its
+// length.
+describe('frontmatter is never read as diagram content', () => {
+  const FRONTMATTER = [
+    '---',
+    'config:',
+    '  theme: base',
+    '  flowchart:',
+    '    curve: basis',
+    'title: A --> B',
+    'a: b :',
+    'x - y -> z',
+    'A[ ] --> B[]',
+    'click C call callback()',
+    '---',
+  ];
+  const TYPES = [
+    'C4Context',
+    'architecture-beta',
+    'block-beta',
+    'classDiagram',
+    'erDiagram',
+    'eventmodeling',
+    'flowchart',
+    'graph',
+    'gantt',
+    'gitGraph',
+    'ishikawa-beta',
+    'journey',
+    'kanban',
+    'mindmap',
+    'packet-beta',
+    'pie',
+    'quadrantChart',
+    'radar-beta',
+    'requirementDiagram',
+    'sankey-beta',
+    'sequenceDiagram',
+    'stateDiagram-v2',
+    'timeline',
+    'treeView-beta',
+    'treemap-beta',
+    'venn-beta',
+    'wardley-beta',
+    'xychart-beta',
+  ];
+  const everyRule = Object.fromEntries(
+    ALL_RULE_IDS.map((id) => [id, 'warn']),
+  ) as ResolvedRules;
+  const findings = (body: string, type: string, offset: number) =>
+    checkSemantics(block(body, type), everyRule)
+      .map((w) => `${w.rule}@${(w.line ?? 0) - offset}`)
+      .sort();
+
+  it.each(TYPES)('%s', (type) => {
+    const header = `${type}\n`;
+    expect(
+      findings(
+        `${FRONTMATTER.join('\n')}\n${header}`,
+        type,
+        FRONTMATTER.length,
+      ),
+    ).toEqual(findings(header, type, 0));
+  });
+
+  it('still flags the timeline in the issue body once, on its own lines', () => {
+    const b = block(
+      '---\nconfig:\n  theme: base\n---\ntimeline\n  title History\n  2002 : LinkedIn\n  2004 :',
+      'timeline',
+    );
+    expect(only(b, 'timeline-empty-event').map((w) => w.line)).toEqual([8]);
+  });
 });

@@ -1,5 +1,5 @@
 import { type Block, bodyLineToFileLine } from '../extract.js';
-import { locateHeader } from '../header.js';
+import { locateFrontmatter, locateHeader } from '../header.js';
 import {
   type EmittedSeverity,
   RULE_DEFAULTS,
@@ -39,6 +39,28 @@ export interface SemanticWarning {
 }
 
 /**
+ * Replace a leading frontmatter block with blank lines, keeping the line count
+ * so every body line number a rule reports is unchanged.
+ *
+ * mermaid strips frontmatter before parsing, so no rule should ever read it as
+ * diagram content — yet most rules scan the whole body line by line, and YAML
+ * looks enough like diagram syntax to trip them: `config:` is a timeline
+ * period with an empty event (#217), `A[]` an empty flowchart node, `x - y -> z`
+ * a requirement relationship. Blanking it here covers every rule at once.
+ * Blank lines are already skipped everywhere, and {@link locateHeader} still
+ * finds the same header line.
+ *
+ * Only a block {@link locateFrontmatter} accepts is blanked. A misplaced or
+ * unterminated one is not frontmatter to mermaid either, and
+ * `frontmatter-must-be-first` needs to see it.
+ */
+function blankFrontmatter(lines: string[]): string[] {
+  const frontmatter = locateFrontmatter(lines);
+  if (frontmatter === null) return lines;
+  return lines.map((line, i) => (i <= frontmatter.end ? '' : line));
+}
+
+/**
  * Run every semantic rule over a parsed {@link Block} and return all findings.
  * Each rule decides its own applicability (by diagram type), reads its severity
  * from `rules` (skipping when `off`), and honors suppression directives via the
@@ -57,9 +79,10 @@ export function checkSemantics(
   rules: ResolvedRules = RULE_DEFAULTS,
   index?: SuppressionIndex,
 ): SemanticWarning[] {
-  const lines = block.body.split('\n');
+  const rawLines = block.body.split('\n');
   const suppression =
-    index ?? buildSuppressionIndex(lines, block.fileDirectives);
+    index ?? buildSuppressionIndex(rawLines, block.fileDirectives);
+  const lines = blankFrontmatter(rawLines);
   const header = locateHeader(lines);
   const ctx: RuleContext = {
     block,
