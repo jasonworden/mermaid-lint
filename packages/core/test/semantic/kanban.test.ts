@@ -18,7 +18,7 @@ describe('kanban-duplicate-column rule', () => {
     );
     const findings = only(b, 'kanban-duplicate-column');
     // Reported on the later column, naming the first — the convention
-    // `wardley-duplicate-component` and `eventmodeling-duplicate-frame-id` set.
+    // `wardley-duplicate-component` set.
     expect(findings.map((f) => f.line)).toEqual([4, 6]);
     for (const finding of findings) {
       expect(finding.severity).toBe('warn');

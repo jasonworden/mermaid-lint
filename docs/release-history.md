@@ -21,6 +21,7 @@ timeline TD
   v0.23 : adapter parity rollup: per-rule config + host autofix coverage across the Markdown integrations
   v0.35 : expanded semantic coverage (journey, timeline, C4Context, experimental diagrams) + docs consistency guards
   v0.41 : Node.js floor raised to 22 (Node 20 dropped)
+  v0.54 : mermaid 12 (use case + agentflow diagrams) + Node.js floor raised to 22.12
 ```
 
 The `v0.9` milestone refers to the `remark` plugin surface in the

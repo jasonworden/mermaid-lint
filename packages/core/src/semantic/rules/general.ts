@@ -1,12 +1,21 @@
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { describeMisplacedFrontmatter } from '../../header.js';
 import { DIRECTION_RE, isFlowchartOrGraph, isGantt } from '../helpers.js';
 import { stripHeaderColon } from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
 
 /**
  * Mermaid only honors frontmatter that opens the body, so anything before it —
- * a `%%` comment or even a blank line — silently disables the block.
+ * a `%%` comment or even a blank line — disables the block.
+ *
+ * Whether the parser notices depends on the grammar. Through mermaid 11 none
+ * did: `mermaid.parse` preprocessed twice and recovered, so only the render
+ * failed. mermaid 12 parses once, and every jison grammar now rejects the
+ * stray `---`; the Langium ones (pie, gitGraph, packet, architecture, radar,
+ * eventmodeling, wardley) still accept it and still fail to render. So this
+ * rule remains the only report for those, and `validateBlock` drops its
+ * finding where the parser has already reported the same defect.
  *
  * `appliesTo` is a type check rather than a scan. Since #132 taught
  * `locateHeader` to skip a leading, terminated frontmatter block, a well-formed
@@ -32,20 +41,11 @@ export const frontmatterMustBeFirst: Rule = {
     // error. Reporting it here would say the same thing twice.
     if (headerLine === 1) return [];
 
-    // The two remedies differ in kind, so they are worth distinguishing: a
-    // comment should be moved (it carries information), blank lines deleted.
-    const [cause, remedy] = lines
-      .slice(0, headerLine - 1)
-      .some((l) => l.trim().startsWith('%%'))
-      ? [
-          'a `%%` comment precedes it',
-          'move the comment below the closing `---`',
-        ]
-      : ['a blank line precedes it', 'delete the blank lines above it'];
+    const { cause, remedy } = describeMisplacedFrontmatter(lines, headerLine);
 
     return [
       {
-        message: `YAML frontmatter must open the diagram, but ${cause}. Mermaid only strips frontmatter at the very start of a body, so this parses but fails to render — ${remedy}.`,
+        message: `YAML frontmatter must open the diagram, but ${cause}. Mermaid only strips frontmatter at the very start of a body, so the diagram fails to render — ${remedy}.`,
         line: headerLine,
       },
     ];

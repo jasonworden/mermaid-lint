@@ -1,6 +1,6 @@
 {
   "name": "@mermaid-lint/markdownlint",
-  "version": "0.53.3",
+  "version": "0.54.0",
   "type": "module",
   "description": "markdownlint async custom rule for Mermaid diagram validation",
   "repository": {
@@ -17,7 +17,7 @@
   "types": "./dist/index.d.ts",
   "files": ["dist", "index.ts"],
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12.0"
   },
   "scripts": {
     "build": "tsc"

@@ -187,9 +187,9 @@ function execOutsideEventModelingData(raw: string): RegExpExecArray | null {
  * phantom `2` breaks both eventmodeling rules that read ids, in the same two
  * directions as an unmasked comment opener. It satisfies a `->> 2` that mermaid
  * itself drops, so `eventmodeling-undefined-frame` says nothing about a missing
- * arrow (a false negative on an `error` rule); and it collides with a real
- * frame `2` declared elsewhere, so `eventmodeling-duplicate-frame-id` reports a
- * duplicate on a body that has only one (a false positive).
+ * arrow (a false negative on an `error` rule); and it stands in for a real
+ * frame `2` of another type, so `eventmodeling-invalid-flow` judges a `->> 2`
+ * against a frame that does not exist (a false positive).
  *
  * Spaces rather than a slice because cutting the span out would join the text
  * on either side of it into one token: mermaid lexes `Screen"a"Login` as two
@@ -472,50 +472,15 @@ export const eventmodelingUndefinedFrame: Rule = {
   },
 };
 
-// `tf` and `rf` declare into one shared id namespace — `tf 1` followed by
-// `rf 1` parses — so a mixed pair collides just as two `tf`s would, and the
-// rule keys on the id alone rather than on the id and kind together.
+// A `->>` is checked against every frame carrying the id rather than against
+// the first one. Two frames sharing an id is a parse error as of mermaid 12.1
+// (`Duplicate event modeling frame ID`), so on a diagram that parses there is
+// exactly one; the group is kept because a rule still runs on a body the parser
+// went on to reject, and reading only the first frame there would report on a
+// frame the author may not have meant.
 //
-// Mermaid neither drops the second declaration nor picks one to resolve
-// against: it renders every frame with the id, and dispatches one relation per
-// frame whose name matches a `->>`. So `tf 1 ui A` / `tf 1 ui B` / `tf 2 cmd C
-// ->> 1` draws two boxes and two arrows where one of each was meant (render
-// probe, mermaid 11.15.0: two relation `<path>`s against one for the
-// distinct-id control).
-export const eventmodelingDuplicateFrameId: Rule = {
-  id: 'eventmodeling-duplicate-frame-id',
-  appliesTo: isEventModeling,
-  evaluate: ({ lines, headerLine, fileLine }) => {
-    const { frames } = parseEventModeling(lines, headerLine);
-    // `parseEventModeling` walks the body front to back, so the frames arrive
-    // in source order and the first one seen for an id is the first declared.
-    const seen = new Map<string, number>();
-    const findings: RuleFinding[] = [];
-
-    for (const frame of frames) {
-      const first = seen.get(frame.id);
-      if (first === undefined) {
-        seen.set(frame.id, frame.line);
-        continue;
-      }
-      findings.push({
-        message: `eventmodeling frame id \`${frame.id}\` is declared by more than one \`tf\` or \`rf\` frame (first on line ${fileLine(first)}); Mermaid renders them all and matches a later \`->> ${frame.id}\` against every one of them, drawing a duplicate arrow per matching frame instead of the single one intended.`,
-        line: frame.line,
-      });
-    }
-
-    return findings;
-  },
-};
-
-// A `->>` resolves against *every* frame carrying the id, not against one of
-// them, so the flow check runs over all of them: mermaid dispatches one
-// relation per matching frame, and a first-wins check would miss a violation
-// that is genuinely drawn. `tf 1 ui A` / `tf 1 evt B` / `tf 2 cmd C ->> 1`
-// draws two relations, and the second is the illegal `cmd` ← `evt` one.
-//
-// The finding is still one per reference rather than one per matching frame:
-// the author wrote a single arrow, and three findings for it would be noise.
+// The finding is one per reference rather than one per matching frame: the
+// author wrote a single arrow, and three findings for it would be noise.
 //
 // Nothing here claims the bad relation renders. An `rf` frame's `->>` draws no
 // relation at all — `decidePositionRelation` bails on a reset frame, measured
@@ -563,16 +528,8 @@ export const eventmodelingInvalidFlow: Rule = {
       const legal = allowed
         .map((type) => EVENTMODELING_TYPE_LABELS[type])
         .join(' or ');
-      // Only the illegal types are named above, so a duplicated id needs the
-      // extra sentence to explain why a legal frame of the same id does not
-      // make the finding wrong.
-      const ambiguity =
-        matches.length > 1
-          ? ` Frame id \`${ref.sourceId}\` is declared more than once and Mermaid matches all of them, so this source is reached regardless of the others.`
-          : '';
-
       findings.push({
-        message: `eventmodeling frame \`${ref.frameId}\` (${target}) is sourced from frame \`${ref.sourceId}\` (${sources}), but ${target} may only be sourced from ${legal}; Mermaid ships a validator that forbids this flow, but never runs it, so nothing reports it.${ambiguity}`,
+        message: `eventmodeling frame \`${ref.frameId}\` (${target}) is sourced from frame \`${ref.sourceId}\` (${sources}), but ${target} may only be sourced from ${legal}; Mermaid ships a validator that forbids this flow, but never runs it, so nothing reports it.`,
         line: ref.line,
       });
     }

@@ -17,7 +17,6 @@ import {
   erStandaloneEntity,
 } from './rules/er.js';
 import {
-  eventmodelingDuplicateFrameId,
   eventmodelingInvalidFlow,
   eventmodelingUndefinedFrame,
 } from './rules/eventmodeling.js';
@@ -221,7 +220,6 @@ export const RULES: Rule[] = [
   wardleyMixedCoordinateScale,
   wardleyDuplicateComponent,
   eventmodelingUndefinedFrame,
-  eventmodelingDuplicateFrameId,
   eventmodelingInvalidFlow,
   kanbanDuplicateColumn,
   kanbanDuplicateTaskId,

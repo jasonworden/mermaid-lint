@@ -77,6 +77,15 @@ const JUNK = [
   '12 34 ^^',
 ];
 
+const TRAILERS = [
+  ['space', ' '],
+  ['tab', '\t'],
+  ['semi', ';'],
+  ['comma', ','],
+];
+
+const STATEMENT_RE = /^\s*(classDef|style|linkStyle|click|class)\b/;
+
 function seeds() {
   const out = [];
   for (const sub of ['valid', 'invalid']) {
@@ -139,6 +148,45 @@ function mutations(name, body) {
     const copy = [...trimmed];
     copy.splice(mid, 0, (copy[mid]?.match(/^\s*/)?.[0] ?? '') + junk);
     out.push([`${name}~mid:${junk}`, `${copy.join('\n')}\n`]);
+  }
+  // Trailers. merman trims a line before reading it and most of mermaid's
+  // grammars do not, so a stray character at the end of a line is where the
+  // two disagree most. Up to fourteen non-blank lines, header included.
+  const nonBlank = trimmed
+    .map((l, i) => (l.trim() ? i : -1))
+    .filter((i) => i >= 0)
+    .slice(0, 14);
+  for (const i of nonBlank) {
+    for (const [tag, trailer] of TRAILERS) {
+      const copy = [...trimmed];
+      copy[i] += trailer;
+      out.push([`${name}~L${i}+${tag}`, copy.join('\n')]);
+    }
+  }
+  // A whitespace-only line, which the indentation-sensitive grammars reject.
+  for (const [tag, blank] of [
+    ['spaces', '    '],
+    ['tab', '\t'],
+  ]) {
+    const copy = [...trimmed];
+    copy.splice(mid, 0, blank);
+    out.push([`${name}~blank:${tag}`, copy.join('\n')]);
+  }
+  // Styling and click statements cut short, or followed by something.
+  for (const i of nonBlank) {
+    if (!STATEMENT_RE.test(trimmed[i])) continue;
+    const lead = trimmed[i].match(/^\s*/)[0];
+    const words = trimmed[i].trim().split(/\s+/);
+    for (let k = 1; k < words.length; k++) {
+      const copy = [...trimmed];
+      copy[i] = lead + words.slice(0, k).join(' ');
+      out.push([`${name}~L${i}:w${k}`, copy.join('\n')]);
+    }
+    for (const trailer of [' ;', ', ', ' "x', ';x']) {
+      const copy = [...trimmed];
+      copy[i] += trailer;
+      out.push([`${name}~L${i}+${JSON.stringify(trailer)}`, copy.join('\n')]);
+    }
   }
   return out;
 }

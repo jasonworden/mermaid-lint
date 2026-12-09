@@ -86,11 +86,16 @@ Two layers, two meanings:
    kinds ([#153](https://github.com/jasonworden/mermaid-lint/issues/153)).
    Where merman is loose across a whole diagram type, the type never takes the
    fast path: class diagrams (a line of stray punctuation is skipped rather
-   than rejected), `block`, `mindmap`, `kanban`, and `eventmodeling`. Where the
-   gap has one recognizable shape, only that shape defects and the type keeps
-   its fast path: a flowchart direction outside `TB TD BT RL LR v ^ < >`, a
-   `subgraph` title whose `[` is never closed, and a header line that appears
-   twice.
+   than rejected), `block`, `mindmap`, `kanban`, `eventmodeling`, and
+   `agentflow`. Where the gap has one recognizable shape, only that shape
+   defects and the type keeps its fast path: a flowchart direction outside
+   `TB TD BT RL LR v ^ < >`, a `subgraph` title whose `[` is never closed, a
+   header line that appears twice, and a `classDef`/`style`/`linkStyle`/`class`/
+   `click` statement in anything but its plain form (too few arguments, a stray
+   quote, a misplaced `;`). One gap is neither: merman trims each line before
+   reading it and most of mermaid's grammars do not, so a line ending in a
+   space, a tab or a comma is a parse error in a dozen of them and valid to
+   merman. Any diagram with such a line goes to mermaid.js, whatever its type.
 
    That check is a floor, not a proof — it cannot cover a gap nobody has hit
    yet. The backstop is `parity.test.ts`, which asserts the *pipeline* rejects
@@ -147,9 +152,11 @@ showing up in tooling architecture.
 - **Errors vs. warnings mirror compile-vs-lint.** In `mermaid-lint`, syntax =
   error (won't render), semantics = warning (renders, but suspect). The split
   is a default, not a law: a semantic rule may be `error` when the finding is
-  unambiguous. `frontmatter-must-be-first` is the sharpest case — the parser
-  accepts the diagram, but it will not render at all, so the only layer that
-  can catch it is the semantic one.
+  unambiguous. `frontmatter-must-be-first` is the sharpest case — for several
+  diagram types the parser accepts the diagram, but it will not render at all,
+  so the only layer that can catch it is the semantic one. (mermaid 12 moved
+  most types the other way: their parsers now reject it, and the rule steps
+  aside for the syntax error.)
 - **Async parsing is the architectural pivot.** Whether a linter can host
   `mermaid-lint` comes down to whether its rule model can await the parse — the
   same reason `textlint` works and `ESLint` (today) cannot.

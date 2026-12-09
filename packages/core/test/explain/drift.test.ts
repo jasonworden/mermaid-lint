@@ -20,6 +20,11 @@ import { validateWithMermaidJS } from '../../src/validate.js';
  * below fails — loudly, in CI, naming exactly which rule broke.
  */
 const TRIGGERS: [id: string, body: string, expectFragment: string][] = [
+  [
+    'frontmatter-not-first',
+    '%% note\n---\ntitle: T\n---\nflowchart LR\n  A --> B',
+    'YAML frontmatter must open the diagram',
+  ],
   ['unknown-diagram-type', 'flowchat LR\n  A --> B', 'unknown diagram type'],
   [
     'flowchart-bad-direction',

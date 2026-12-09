@@ -39,7 +39,7 @@ The exit code is non-zero on failure, so it drops straight into CI or a pre-comm
 
 mermaid-lint gives you actual Mermaid validation anywhere you write diagrams:
 
-- 💥 Catches Mermaid **syntax errors** across all **27 diagram types**
+- 💥 Catches Mermaid **syntax errors** across all **32 diagram types**
 - 📍 Reports the precise **line and column** of the error
 - 🧠 Adds opt-in **semantic** warnings like duplicate node IDs
 - 🔧 **Auto-fixes** mechanical issues with `--fix`
@@ -85,7 +85,7 @@ For a selective project arc instead of a full changelog, see
 
 ### Beyond JavaScript projects
 
-mermaid-lint only requires Node.js ≥22 and runs via `npx`, so it works in any
+mermaid-lint only requires Node.js ≥22.12 and runs via `npx`, so it works in any
 project regardless of language. See [docs/ci-and-precommit.md](docs/ci-and-precommit.md)
 for Python/Go/Rust recipes, pre-commit hooks (`pre-commit`, husky + lint-staged),
 and CI usage.
@@ -437,7 +437,7 @@ flowchart LR
 
 - **Discovery:** `git ls-files -- '*.md' '*.mdx' '*.markdown' '*.mmd'` by default; `--all` falls back to recursive filesystem scan. Add extensions with `--ext crv,foo` or `extensions: ['crv']` in config to discover other fenced-Markdown file types (e.g. [Carve](https://github.com/markup-carve/carve) `.crv`). Files you name explicitly are always linted, whatever their extension.
 - **Extraction:** Parses CommonMark fenced `mermaid` blocks — backtick (` ```mermaid ` ) and tilde (`~~~mermaid`) markers, variable-length fences (4+ chars, so a body can contain ` ``` `), CRLF, indentation, info-strings, and unclosed fences. Restrict recognized markers with the [`fences`](#configuration) config option. Only `.mmd` files are treated as a single whole-file diagram — every other extension uses fenced-block extraction
-- **Validation:** Primary pass via [`@mermanjs/web-analysis`](https://github.com/Latias94/merman) WASM (Rust; 3.4–4.0× faster than parsing everything with mermaid.js when it was introduced). On any error, falls back to `mermaid.parse()` via jsdom for precise line/col locations and authoritative verdict. Class, block, mindmap, kanban, and eventmodeling diagrams always take that path, because merman accepts malformed bodies of those types
+- **Validation:** Primary pass via [`@mermanjs/web-analysis`](https://github.com/Latias94/merman) WASM (Rust; 3.4–4.0× faster than parsing everything with mermaid.js when it was introduced). On any error, falls back to `mermaid.parse()` via jsdom for precise line/col locations and authoritative verdict. Class, block, mindmap, kanban, eventmodeling, and agentflow diagrams always take that path, because merman accepts malformed bodies of those types
 - **Error messages:** where the defect matches a recognized shape (a missing sequence-message colon, a single-dash flowchart arrow, an unclosed node shape, …), the reported message names it directly instead of echoing mermaid's grammar-token wording, and includes a corrected-line suggestion when the fix is mechanical. mermaid's original message is still available via `--format json`'s `error.raw`. See [docs/error-messages.md](docs/error-messages.md).
 
 ## Semantic rules
@@ -469,8 +469,8 @@ flowchart LR
 `<rules>` is a space- or comma-separated list of rule ids, or `all`.
 
 **Directives must sit below any YAML frontmatter.** Mermaid only recognizes
-frontmatter at the very start of a diagram, so a comment above it silently
-breaks rendering:
+frontmatter at the very start of a diagram, so a comment above it breaks
+rendering:
 
 ```
 ---
@@ -481,11 +481,16 @@ flowchart LR
   A[Start] --> B[End]
 ```
 
-The `frontmatter-must-be-first` rule catches this placement mistake for you.
-Note that it cannot be suppressed with a `%%` directive above the frontmatter —
-that comment is itself the thing that breaks rendering. Use a file-scope
-`<!-- mermaid-lint-disable-file frontmatter-must-be-first: reason -->`, which
-sits outside the diagram body.
+mermaid-lint reports this placement mistake either way, but how depends on the
+diagram type. For most types — flowcharts, sequence, class, state and ER
+diagrams among them — mermaid's own parser rejects the misplaced block, so it
+is a syntax error. A few types (`pie`, `gitGraph`, `packet-beta`,
+`architecture-beta`, `radar-beta`, `eventmodeling`, `wardley-beta`) still parse
+and then fail to render; there the `frontmatter-must-be-first` rule is what
+catches it. Neither can be suppressed with a `%%` directive above the
+frontmatter — that comment is itself the thing that breaks rendering. Use a
+file-scope `<!-- mermaid-lint-disable-file frontmatter-must-be-first: reason -->`
+(or `mermaid`, for the syntax error), which sits outside the diagram body.
 
 `all` covers semantic rules only, and never the three suppression meta-rules
 below — `suppression-unknown-rule`, `suppression-unused`, and
@@ -526,7 +531,7 @@ Disable everything for a run with `--no-semantic`.
 
 ## Diagram types
 
-mermaid-lint validates all 27 Mermaid diagram types using the official `mermaid.parse()` API. Some alternative linters (e.g. [`maid`](https://github.com/egoist/maid)) only validate 5 types and silently pass all input for the other 22 (gantt, erDiagram, journey, mindmap, gitGraph, etc.). Every type in the table below is actively validated — none are pass-through.
+mermaid-lint validates all 32 Mermaid diagram types using the official `mermaid.parse()` API. Some alternative linters (e.g. [`maid`](https://github.com/egoist/maid)) only validate 5 types and silently pass all input for the other 27 (gantt, erDiagram, journey, mindmap, gitGraph, etc.). Every type in the table below is actively validated — none are pass-through.
 
 Syntax validation is inherited from the bundled parser, so newly released
 diagram types work as soon as the mermaid dependency carries them. Semantic
@@ -555,22 +560,28 @@ measure of how much analysis a given type gets beyond "does it parse".
 | Packet | `packet-beta` | ✅ | `no-experimental`, `packet-no-fields`, `packet-empty-labels` | Experimental |
 | Architecture | `architecture-beta` | ✅ | `no-experimental`, `architecture-no-elements`, `architecture-no-edges`, `architecture-duplicate-edge` | Experimental |
 | Kanban | `kanban` | ✅ | `kanban-duplicate-column`, `kanban-duplicate-task-id`, `kanban-empty-column`, `kanban-no-columns` | Columns and cards share one id namespace |
-| Event modeling | `eventmodeling` | ✅ | `eventmodeling-undefined-frame`, `eventmodeling-duplicate-frame-id`, `eventmodeling-invalid-flow` | |
+| Event modeling | `eventmodeling` | ✅ | `eventmodeling-undefined-frame`, `eventmodeling-invalid-flow` | |
 | Radar | `radar-beta` | ✅ | `no-experimental`, `radar-no-curves`, `radar-curve-length-mismatch`, `radar-duplicate-axis` | Experimental |
 | Treemap | `treemap-beta` | ✅ | `no-experimental`, `treemap-zero-value`, `treemap-no-leaves`, `treemap-duplicate-sibling`, `treemap-branch-with-value` | Experimental |
 | Venn | `venn-beta` | ✅ | `no-experimental`, `venn-duplicate-set`, `venn-non-positive-size`, `venn-single-set`, `venn-self-union`, `venn-no-sets`, `venn-duplicate-union` | Experimental; `set`/`union` declarations are never deduplicated |
 | Ishikawa | `ishikawa-beta` | ✅ | `no-experimental`, `ishikawa-no-causes`, `ishikawa-empty-category`, `ishikawa-deep-nesting`, `ishikawa-duplicate-sibling` | Experimental; one problem node, and every later line nests under it |
-| Wardley map | `wardley-beta` | ✅ | `no-experimental`, `wardley-undefined-component`, `wardley-orphan-component`, `wardley-no-components`, `wardley-mixed-coordinate-scale`, `wardley-duplicate-component` | Experimental; not covered by the Rust fast path — always falls back to mermaid.js |
+| Wardley map | `wardley-beta` | ✅ | `no-experimental`, `wardley-undefined-component`, `wardley-orphan-component`, `wardley-no-components`, `wardley-mixed-coordinate-scale`, `wardley-duplicate-component` | Experimental |
 | Tree view | `treeView-beta` | ✅ | `no-experimental`, `treeview-no-nodes`, `treeview-duplicate-sibling` | Experimental; indented or `├──` box-drawing form, node labels quoted or bare (bare needs mermaid ≥ 11.16) |
-| ZenUML | `zenuml` | ❌ | - | Requires separate [`@mermaid-js/mermaid-zenuml`](https://github.com/mermaid-js/zenuml-core) package; not bundled in mermaid v11 |
+| Swimlane | `swimlane-beta` | ✅ | `no-experimental` | Experimental; flowchart syntax with each `subgraph` drawn as a lane |
+| Railroad | `railroad-beta` / `railroad-ebnf-beta` / `railroad-abnf-beta` / `railroad-peg-beta` | ✅ | `no-experimental` | Experimental; EBNF, ABNF and PEG notations each have a keyword, and the bare one takes mermaid's own constructor form |
+| Cynefin | `cynefin-beta` | ✅ | `no-experimental` | Experimental |
+| Use case | `usecase-beta` | ✅ | `no-experimental` | Experimental; needs mermaid ≥ 12.0 |
+| Agentflow | `agentflow` / `agentflow-beta` | ✅ | `no-experimental` | Needs mermaid ≥ 12.0 (the bare keyword ≥ 12.4); not trusted to the Rust fast path — always checked by mermaid.js. `no-experimental` flags the `-beta` spelling only |
+| ZenUML | `zenuml` | ❌ | - | Requires separate [`@mermaid-js/mermaid-zenuml`](https://github.com/mermaid-js/zenuml-core) package; not bundled in mermaid |
 
-The last eight rows need mermaid 11.15.0, so `@mermaid-lint/core` pins that
-version exactly rather than accepting a range. Five of them — `venn-beta`,
-`ishikawa-beta`, `wardley-beta`, `treeView-beta`, and `eventmodeling` — do not
-exist in earlier 11.x releases, where mermaid rejects them with "No diagram
-type detected". Under a floating range a consumer could resolve an older
-mermaid and see valid diagrams reported as errors, so the pin is what makes the
-table above a guarantee instead of an observation.
+The table is only true of one mermaid release, so `@mermaid-lint/core` pins
+mermaid exactly (12.4.1) rather than accepting a range. The newest rows are the
+reason: `usecase-beta` and `agentflow` arrived in mermaid 12, `swimlane-beta`,
+`railroad-beta` and `cynefin-beta` in 11.16, and `venn-beta`, `ishikawa-beta`,
+`wardley-beta`, `treeView-beta` and `eventmodeling` in 11.15. An older mermaid
+rejects each of those with "No diagram type detected". Under a floating range a
+consumer could resolve one and see valid diagrams reported as errors, so the
+pin is what makes the table above a guarantee instead of an observation.
 
 `no-experimental` picks up every `*-beta` type automatically, so those warn
 without any per-type wiring.

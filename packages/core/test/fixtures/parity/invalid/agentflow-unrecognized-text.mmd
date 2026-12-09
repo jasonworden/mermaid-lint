@@ -1,0 +1,7 @@
+agentflow TB
+  flow reviewer["Review Agent"]
+    changes["Gather changes"]@{ shape: input }
+    analyse["Analyse diff"]@{ shape: task }
+    changes --> analyse
+  end
+  @@@@

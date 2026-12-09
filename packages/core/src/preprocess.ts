@@ -1,4 +1,5 @@
 import { locateFrontmatter } from './header.js';
+import { detectDiagramType } from './type-detect.js';
 
 /**
  * A `%%` comment line, as mermaid's `cleanupComments` matches it:
@@ -12,6 +13,31 @@ const COMMENT_RE = /^[^\S\n]*%%(?!\{)[^\n]+/;
 const DIRECTIVE_OPEN_RE = /%%\{/;
 const DIRECTIVE_CLOSE_RE = /\}%%/;
 
+/**
+ * Diagram types mermaid parses with their `%%` comments still in place.
+ *
+ * mermaid 12 added `DiagramDB.preserveCommentsWhenParsing`: a diagram that sets
+ * it is handed `withComments` — the text after the frontmatter and directive
+ * passes, before `cleanupComments` — so the positions it reports count the
+ * author's comment lines. Two diagrams set it as of 12.4.1, eventmodeling and
+ * agentflow, and every signal they raise (Langium's `result`, jison's `loc`,
+ * and eventmodeling's own `Duplicate ... on line N` prose) indexes that text.
+ *
+ * Keyed on the header keyword as written, like every other type check here.
+ * A type missing from this set is mapped as if its comments were stripped,
+ * which over-shifts every line below a comment by one — the drift guards in
+ * `validate.test.ts` ask mermaid for both shifts so a new opt-in surfaces
+ * there.
+ *
+ * One upstream escape hatch is not modeled: past `maxTextSize` mermaid falls
+ * back to the comment-stripped text for these types, with a logged warning.
+ */
+const PRESERVES_COMMENTS: ReadonlySet<string> = new Set([
+  'agentflow',
+  'agentflow-beta',
+  'eventmodeling',
+]);
+
 /** One line of mermaid's preprocessed text, and the body line it came from. */
 interface ParsedLine {
   text: string;
@@ -22,8 +48,8 @@ interface ParsedLine {
 /**
  * Rebuild the text mermaid's parser actually sees, keeping each line's origin.
  *
- * `preprocessDiagram` runs four passes in this order, and the order is what
- * makes the result non-obvious:
+ * `preprocessDiagram` runs up to four passes in this order, and the order is
+ * what makes the result non-obvious:
  *
  * 1. **Frontmatter** — `frontMatterRegex` consumes the block *and* its trailing
  *    newlines, so those lines are gone outright.
@@ -35,6 +61,10 @@ interface ParsedLine {
  *    comment takes the blank lines directly above it with it.
  * 4. **`trimStart`** — whatever blank lines are left at the very top go too,
  *    which is the only reason a *leading* directive seems to vanish entirely.
+ *
+ * Passes 3 and 4 are one function upstream (`cleanupComments`), and the types
+ * in {@link PRESERVES_COMMENTS} skip it whole: their comments stay, and so do
+ * their leading blank lines.
  *
  * Simulating the passes beats classifying lines: the same construct is deleted
  * or merely blanked depending on where it sits.
@@ -51,9 +81,12 @@ function parsedLines(body: string): ParsedLine[] {
 
   const frontmatter = locateFrontmatter(lines.map((l) => l.text));
   if (frontmatter) {
-    lines = lines.filter(
-      (_, i) => i < frontmatter.start || i > frontmatter.end,
-    );
+    // The regex's closing `\s*[\n\r]+` runs on through every whitespace-only
+    // line below the block, so those go with it. `trimStart` would take them
+    // anyway for most types; the comment-preserving ones never reach it.
+    let end = frontmatter.end;
+    while (end + 1 < lines.length && lines[end + 1].text.trim() === '') end++;
+    lines = lines.filter((_, i) => i < frontmatter.start || i > end);
   }
 
   const afterDirectives: ParsedLine[] = [];
@@ -79,6 +112,8 @@ function parsedLines(body: string): ParsedLine[] {
     i = close;
   }
   lines = afterDirectives;
+
+  if (PRESERVES_COMMENTS.has(detectDiagramType(body))) return lines;
 
   const afterComments: ParsedLine[] = [];
   for (const line of lines) {
@@ -107,7 +142,8 @@ function parsedLines(body: string): ParsedLine[] {
  * only what survived — a body carrying frontmatter, a `%%{init}%%` directive or
  * a `%%` comment is cited short by however many lines went away. That bites
  * this project in particular, because its own suppression directives are `%%`
- * comments.
+ * comments. Which lines go away depends on the diagram type — see
+ * {@link PRESERVES_COMMENTS}.
  *
  * @param body - The raw diagram body, exactly as handed to mermaid.
  * @param parsedLine - A 1-indexed line in mermaid's preprocessed text.

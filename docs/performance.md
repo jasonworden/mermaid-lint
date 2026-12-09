@@ -14,7 +14,7 @@ it.
 
 ## Benchmarks
 
-Measured on v0.53.3, Apple M5 Pro (64 GB), Node.js 26. Each figure is the wall
+Measured on v0.54.0 (mermaid 12.4.1), Apple M5 Pro (64 GB), Node.js 26. Each figure is the wall
 time of one CLI run over one Markdown file.
 
 ### By diagram count
@@ -24,14 +24,14 @@ duplicate-ID conflicts, and all are syntactically valid. Values are total
 milliseconds with milliseconds per diagram in parentheses, the median of three
 runs.
 
-| Diagrams | mermaid-lint v0.53.3 |
+| Diagrams | mermaid-lint v0.54.0 |
 |---|---|
-| 10 | 107 ms (10.7 ms/d) |
-| 50 | 120 ms (2.4 ms/d) |
-| 200 | 125 ms (0.6 ms/d) |
-| 1000 | 254 ms (0.25 ms/d) |
-| 10000 | 1454 ms (0.15 ms/d) |
-| 100000 | 13481 ms (0.13 ms/d) |
+| 10 | 94 ms (9.4 ms/d) |
+| 50 | 115 ms (2.3 ms/d) |
+| 200 | 119 ms (0.6 ms/d) |
+| 1000 | 238 ms (0.24 ms/d) |
+| 10000 | 1450 ms (0.15 ms/d) |
+| 100000 | 13196 ms (0.13 ms/d) |
 
 The fixed cost is about 100 ms of process startup and WASM initialization,
 followed by about 0.13 ms per diagram on the happy path.
@@ -43,29 +43,33 @@ median of nine runs.
 
 | Type | 10 diagrams | 1,000 diagrams |
 |---|---|---|
-| `flowchart` | 95 ms | 233 ms |
-| `sequenceDiagram` | 72 ms | 202 ms |
-| `stateDiagram-v2` | 72 ms | 217 ms |
-| `erDiagram` | 71 ms | 204 ms |
-| `gantt` | 71 ms | 118 ms |
-| `pie` | 68 ms | 111 ms |
-| `treeView-beta` | 69 ms | 118 ms |
-| `classDiagram` | 338 ms | 3714 ms |
-| `mindmap` | 308 ms | 1220 ms |
-| Mixed, no class diagrams | 88 ms | 223 ms |
-| Mixed, one class diagram in ten | 302 ms | 791 ms |
+| `flowchart` | 93 ms | 234 ms |
+| `sequenceDiagram` | 73 ms | 202 ms |
+| `stateDiagram-v2` | 72 ms | 220 ms |
+| `erDiagram` | 71 ms | 207 ms |
+| `gantt` | 73 ms | 120 ms |
+| `pie` | 69 ms | 113 ms |
+| `treeView-beta` | 70 ms | 119 ms |
+| `classDiagram` | 347 ms | 4788 ms |
+| `mindmap` | 306 ms | 1677 ms |
+| Mixed, no class diagrams | 80 ms | 220 ms |
+| Mixed, one class diagram in ten | 302 ms | 912 ms |
 
 The mix is flowchart, sequence, state, ER, and pie diagrams, plus either gantt
 or class.
 
 Class and mindmap diagrams stand apart because they never take the fast path.
-merman accepts malformed bodies of those types, and of `block`, `kanban`, and
-`eventmodeling`, so a "valid" from it would report a broken diagram as clean;
-mermaid.js is always consulted instead (see
+merman accepts malformed bodies of those types, and of `block`, `kanban`,
+`eventmodeling`, and `agentflow`, so a "valid" from it would report a broken
+diagram as clean; mermaid.js is always consulted instead (see
 [parsing-vs-linting.md](parsing-vs-linting.md)). A file containing any one such
-diagram pays mermaid.js startup, about 240 ms here, plus roughly 3.5 ms per
-class diagram or 1 ms per mindmap. That is why two class diagrams in a
+diagram pays mermaid.js startup, about 240 ms here, plus roughly 4.5 ms per
+class diagram or 1.4 ms per mindmap. That is why two class diagrams in a
 twenty-diagram file cost about as much as ten of them alone.
+
+Those two per-diagram costs are mermaid's own, and mermaid 12 raised them: on
+mermaid 11.16 (v0.53.3) the same benchmark measured about 3.5 ms per class
+diagram and 1 ms per mindmap. Startup and every fast-path row were unchanged.
 
 For files with parse errors, both runtimes load as well. That path is slower by
 design because mermaid.js provides the canonical parser verdict and error
@@ -101,8 +105,8 @@ startup cost was replaced by WASM initialization for valid diagrams.
 
 ## Accuracy Checks
 
-Parser parity is enforced in CI. The test set includes more than 25 valid and
-more than 20 invalid diagrams across major Mermaid diagram types. CI fails if
+Parser parity is enforced in CI. The test set includes more than 30 valid and
+more than 40 invalid diagrams across major Mermaid diagram types. CI fails if
 the pipeline reports any of the invalid ones as clean, which is what happens
 when merman accepts a diagram that mermaid.js rejects and nothing double-checks
 it.
@@ -118,8 +122,10 @@ pnpm probe:parity
 It builds a corpus from the parity fixtures and every Mermaid block in tracked
 Markdown, plus mutations of each that usually break it: a line missing its last
 character, a dropped closing bracket, the body cut in half, a repeated header,
-and junk lines such as `@@@@` or `-->` inserted at the end and in the middle.
-mermaid.js decides which bodies are really broken. The probe reports how many
+junk lines such as `@@@@` or `-->` inserted at the end and in the middle, a
+space, tab, `;` or `,` appended to a line, a whitespace-only line, and styling
+or `click` statements cut short. mermaid.js decides which bodies are really
+broken. The probe reports how many
 broken bodies the full pipeline reports as clean (which must be 0; the script
 exits 1 otherwise), how many valid ones merman needlessly rejects, and which
 broken bodies raw merman accepts, by diagram type. Pass
@@ -127,9 +133,17 @@ broken bodies raw merman accepts, by diagram type. Pass
 repo, and `--json <file>` for per-body verdicts; see the header of
 `scripts/parity-probe.mjs`.
 
-On the merman 0.12.2 pin, the corpus is 2,319 bodies, 1,856 of them broken. The
-pipeline reports none of them as clean, and merman rejects 33 valid bodies, which
-then take the slow path.
+On the merman 0.12.2 pin with mermaid 12.4.1, the corpus is 5,324 bodies, 3,786
+of them broken. The pipeline reports none of them as clean, and merman rejects
+45 valid bodies, which then take the slow path. Raw merman accepts 824 of the
+broken ones, most of them through a trailing character it trims and mermaid
+does not; the guard in `validate.ts` is what stands between that number and
+the 0.
+
+Rerun it after a mermaid bump as well as a merman one. The two parsers track
+upstream syntax on separate schedules, so either can move the other's false
+accepts: mermaid 12 made valid three constructs merman already accepted, and
+began rejecting others merman still lets through.
 
 ## Reproduce
 

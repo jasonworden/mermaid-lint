@@ -39,6 +39,17 @@ const DIAGRAMS: Record<string, string> = {
   'ishikawa-beta': 'ishikawa-beta\n  Problem\n    Cause A\n      Sub cause',
   'wardley-beta': 'wardley-beta\n  title Map\n  component User [0.9, 0.5]',
   'treeView-beta': 'treeView-beta\n  "root"\n    "child"',
+  'swimlane-beta':
+    'swimlane-beta LR\n  subgraph sales [Sales]\n    lead[Qualify]\n  end',
+  'railroad-beta':
+    'railroad-beta\n  digit = choice(terminal("0"), terminal("1")) ;',
+  'railroad-ebnf-beta': 'railroad-ebnf-beta\n  digit = "0" | "1" ;',
+  'railroad-abnf-beta': 'railroad-abnf-beta\n  digit = "0" / "1" ;',
+  'railroad-peg-beta': 'railroad-peg-beta\n  digit <- "0" / "1" ;',
+  'cynefin-beta': 'cynefin-beta\n  complex\n    "Investigate root cause"',
+  'usecase-beta': 'usecase-beta\n  actor Customer\n  Customer --> Checkout',
+  agentflow: 'agentflow TB\n  a["A"] --> b["B"]',
+  'agentflow-beta': 'agentflow-beta TB\n  a["A"] --> b["B"]',
 };
 
 const DIRECTIVE = '%% mermaid-lint-disable-next-line duplicate-ids: probe';
@@ -153,7 +164,7 @@ async function ishikawaTree(body: string): Promise<string[]> {
 
 describe('mermaid behavior contracts', () => {
   it('parses every diagram type the README claims support for', async () => {
-    // The README's "27 diagram types" table is only true as long as the
+    // The README's "32 diagram types" table is only true as long as the
     // bundled mermaid still recognizes each keyword. Pinned here so a mermaid
     // bump that drops or renames a type fails CI instead of quietly making the
     // docs wrong.
@@ -329,20 +340,70 @@ describe('mermaid behavior contracts', () => {
     expect(detectDiagramType('flowchart LR\n  A --> B')).toBe('flowchart');
   });
 
-  it('accepts content before frontmatter, which is why parse alone cannot catch #123', async () => {
-    // mermaid.parse preprocesses twice and recovers; render preprocesses once
-    // and fails, so parse is strictly more permissive here — see
-    // https://github.com/jasonworden/mermaid-lint/issues/123. We can only
-    // assert the parse half: render needs CSSOM that jsdom does not provide.
-    // The point of pinning it is that these stay `true`. If a mermaid bump
-    // makes either reject, parse has become strict enough to catch #123 on its
-    // own and the planned frontmatter-must-be-first rule can be reconsidered.
-    const body = '---\ntitle: My Diagram\n---\nflowchart LR\n  A --> B';
-    expect((await validateWithMermaidJS(body)).ok).toBe(true);
-    expect((await validateWithMermaidJS(`%% note\n${body}`)).ok).toBe(true);
-    // A bare blank line is enough — which is why frontmatter-must-be-first
-    // fires on anything preceding the block, not just non-empty lines.
-    expect((await validateWithMermaidJS(`\n${body}`)).ok).toBe(true);
+  it('rejects content before frontmatter in jison grammars only, which is why #123 still needs a rule', async () => {
+    // Through mermaid 11, `mermaid.parse` preprocessed twice and recovered
+    // where render preprocessed once and failed, so parse accepted every one
+    // of these — see https://github.com/jasonworden/mermaid-lint/issues/123.
+    // mermaid 12 parses the once-preprocessed text, and what happens next
+    // depends on the grammar: a jison one is handed the stray `---` and rejects
+    // it, a Langium one still accepts the body. We can only assert the parse
+    // half: render needs CSSOM that jsdom does not provide.
+    //
+    // Both halves are pinned. If a bump makes the Langium types reject too,
+    // parse catches #123 everywhere and frontmatter-must-be-first can go; if
+    // the jison types go back to accepting, `withoutRestatements` in
+    // validate.ts and the `frontmatter-not-first` translation have nothing
+    // left to act on.
+    const frontmatter = '---\ntitle: My Diagram\n---\n';
+    const ok = async (body: string) => (await validateWithMermaidJS(body)).ok;
+
+    for (const type of [
+      'flowchart',
+      'sequenceDiagram',
+      'classDiagram',
+      'stateDiagram-v2',
+      'erDiagram',
+      'gantt',
+      'mindmap',
+    ]) {
+      const body = `${frontmatter}${DIAGRAMS[type]}`;
+      expect(await ok(body), type).toBe(true);
+      expect(await ok(`%% note\n${body}`), type).toBe(false);
+      // A bare blank line is enough — which is why frontmatter-must-be-first
+      // fires on anything preceding the block, not just non-empty lines.
+      expect(await ok(`\n${body}`), type).toBe(false);
+    }
+
+    for (const type of [
+      'pie',
+      'gitGraph',
+      'packet-beta',
+      'architecture-beta',
+      'radar-beta',
+      'eventmodeling',
+      'wardley-beta',
+    ]) {
+      const body = `${frontmatter}${DIAGRAMS[type]}`;
+      expect(await ok(`%% note\n${body}`), type).toBe(true);
+      expect(await ok(`\n${body}`), type).toBe(true);
+    }
+  }, 20_000);
+
+  it('blames the stray `---` when it rejects content before frontmatter', async () => {
+    // `frontmatter-not-first` only translates a failure on the `---` line, and
+    // `withoutRestatements` only drops the rule's finding there. Every jison
+    // grammar probed blames that line; this pins a few.
+    for (const type of ['flowchart', 'sequenceDiagram', 'erDiagram', 'gantt']) {
+      const result = await validateWithMermaidJS(
+        `%% note\n---\ntitle: T\n---\n${DIAGRAMS[type]}`,
+      );
+      expect(result.ok, type).toBe(false);
+      if (result.ok) continue;
+      expect(result.error.line, type).toBe(2);
+      expect(result.error.message, type).toContain(
+        'YAML frontmatter must open the diagram',
+      );
+    }
   }, 20_000);
 
   it('still rejects unterminated frontmatter, which frontmatter-must-be-first defers to', async () => {
@@ -477,27 +538,17 @@ describe('mermaid behavior contracts', () => {
     ).toBe(false);
   }, 20_000);
 
-  it('accepts eventmodeling defects the three new rules exist to catch', async () => {
-    // eventmodeling parses through langium but runs neither validation nor
-    // cross-reference linking at parse time, so all three of these are accepted
-    // rather than reported. What the renderer then does with each differs, and
-    // only the first is a plain no-op: it omits the arrow; it renders *both*
-    // frames sharing an id and draws one arrow per frame the `->>` matches; and
-    // it leaves the disallowed flow unchecked. If a mermaid bump starts
-    // rejecting any of these, the matching rule
-    // (eventmodeling-undefined-frame / -duplicate-frame-id / -invalid-flow)
-    // becomes redundant and this is where that surfaces.
+  it('accepts the eventmodeling defects the two rules exist to catch', async () => {
+    // eventmodeling parses through langium but runs neither its validator nor
+    // cross-reference linking at parse time, so both of these are accepted
+    // rather than reported. The renderer omits the arrow for the first and
+    // leaves the disallowed flow of the second unchecked. If a mermaid bump
+    // starts rejecting either, the matching rule (eventmodeling-undefined-frame
+    // / -invalid-flow) becomes redundant and this is where that surfaces.
     expect(
       (
         await validateWithMermaidJS(
           'eventmodeling\n  tf 1 ui Screen\n  tf 2 cmd DoIt ->> 99',
-        )
-      ).ok,
-    ).toBe(true);
-    expect(
-      (
-        await validateWithMermaidJS(
-          'eventmodeling\n  tf 1 ui Screen\n  tf 1 cmd DoIt',
         )
       ).ok,
     ).toBe(true);
@@ -509,6 +560,29 @@ describe('mermaid behavior contracts', () => {
           'eventmodeling\n  tf 1 ui Screen\n  tf 2 evt ItHappened ->> 1',
         )
       ).ok,
+    ).toBe(true);
+  }, 20_000);
+
+  it('rejects a repeated eventmodeling frame id, which is why there is no duplicate-frame rule', async () => {
+    // That is exactly how the third rule went: mermaid 12.1 added a check that
+    // rejects two frames sharing an id before rendering, `tf` and `rf` alike,
+    // so `eventmodeling-duplicate-frame-id` could only fire beside this error
+    // and was removed. Ids are compared as written — `1` and `01` differ.
+    for (const body of [
+      'eventmodeling\n  tf 1 ui Screen\n  tf 1 cmd DoIt',
+      'eventmodeling\n  tf 1 ui Screen\n  rf 1 evt ItHappened',
+    ]) {
+      const result = await validateWithMermaidJS(body);
+      expect(result.ok).toBe(false);
+      if (result.ok) continue;
+      expect(result.error.message).toBe(
+        'Duplicate event modeling frame ID "1" on line 3',
+      );
+      expect(result.error.line).toBe(3);
+    }
+    expect(
+      (await validateWithMermaidJS('eventmodeling\n  tf 1 ui A\n  tf 01 ui B'))
+        .ok,
     ).toBe(true);
   }, 20_000);
 

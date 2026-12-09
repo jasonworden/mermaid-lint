@@ -1,6 +1,10 @@
 import { FLOWCHART_DIRECTIONS } from '../directions.js';
 import { SEQ_MISSING_COLON_RE } from '../fix.js';
-import { locateFrontmatter, locateHeader } from '../header.js';
+import {
+  describeMisplacedFrontmatter,
+  locateFrontmatter,
+  locateHeader,
+} from '../header.js';
 import { KNOWN_DIAGRAM_TYPES, nearestDiagramType } from './diagram-types.js';
 import type { ParsedParserError } from './parse-raw.js';
 import {
@@ -233,7 +237,11 @@ function nearestDirection(word: string): string | undefined {
  * Tier 1 translations, in priority order: the first rule that both matches and
  * confirms wins.
  *
- * Order is load-bearing twice. `sequence-note-missing-colon` precedes
+ * `frontmatter-not-first` leads because it keys on the body rather than on a
+ * token signature, so it must not lose to a rule whose signature a stray
+ * `---` happens to satisfy.
+ *
+ * Order is load-bearing twice more. `sequence-note-missing-colon` precedes
  * `sequence-missing-colon` because both key on the same signature and the Note
  * form is narrower. `flowchart-mismatched-shape` precedes
  * `flowchart-unclosed-shape` because a line closed by the wrong delimiter also
@@ -246,6 +254,34 @@ function nearestDirection(word: string): string | undefined {
  * @internal
  */
 export const EXPLAIN_RULES: readonly ExplainRule[] = [
+  {
+    id: 'frontmatter-not-first',
+    // `'---'` as a diagram type means exactly "frontmatter present but
+    // misplaced or unterminated" — see `detectDiagramType`. The signature is
+    // deliberately not consulted: mermaid 12 hands the stray block to whichever
+    // grammar the real header selects, and each one trips over `---` in its
+    // own words (`found an arrow`, `` found `IDENTIFYING` ``, a lexical error).
+    matches: (input) => input.type === '---',
+    confirm(_sourceLine, input) {
+      const header = headerOf(input.body);
+      // Line 1 is the unterminated case: nothing precedes the `---`, and
+      // mermaid already says so in plain words.
+      if (header === undefined || header.line === 1) return undefined;
+      // Every grammar that rejects the block blames the `---` itself. A
+      // failure anywhere else is some other defect further down, and the
+      // frontmatter is a bystander.
+      if (input.line !== header.line) return undefined;
+
+      const { cause, remedy } = describeMisplacedFrontmatter(
+        input.body.split('\n'),
+        header.line,
+      );
+      return {
+        message: `YAML frontmatter must open the diagram, but ${cause} — ${remedy}`,
+      };
+    },
+  },
+
   {
     id: 'unknown-diagram-type',
     matches: (input) => input.parsed.family === 'no-diagram-type',

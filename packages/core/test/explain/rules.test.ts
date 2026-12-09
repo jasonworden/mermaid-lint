@@ -56,7 +56,7 @@ const NOTE_COLON_RAW =
   "Parse error on line 3:\n...  Note over A hello\n----------------------^\nExpecting ',', 'TXT', got 'NEWLINE'";
 
 const LINK_EXPECTED =
-  "'SEMI', 'NEWLINE', 'EOF', 'AMP', 'START_LINK', 'LINK', 'LINK_ID'";
+  "'SEMI', 'NEWLINE', 'SPACE', 'EOF', 'SHAPE_DATA', 'AMP', 'START_LINK', 'LINK', 'LINK_ID'";
 
 const SINGLE_DASH_RAW = `Parse error on line 2:\nflowchart LR  A -> B\n----------------^\nExpecting ${LINK_EXPECTED}, got 'MINUS'`;
 
@@ -89,6 +89,73 @@ const LABEL_BLOCK_RAW = `Parse error on line 3:\n...graph one"] --> B  ?!@#$\n--
 
 const SEQ_LOOP_RAW =
   "Parse error on line 3:\n...->>Bob: hi  loop x\n---------------------^\nExpecting 'SPACE', 'NEWLINE', 'INVALID', 'create', 'box', 'end', 'autonumber', 'activate', 'deactivate', 'title', 'legacy_title', 'acc_title', 'acc_descr', 'acc_descr_multiline_value', 'loop', 'rect', 'opt', 'alt', 'par', 'par_over', 'critical', 'break', 'participant', 'participant_actor', 'destroy', 'note', 'links', 'link', 'properties', 'details', 'ACTOR', got '1'";
+
+// mermaid 12 parses a body once, so a frontmatter block with anything above it
+// reaches the grammar the real header selects — here flowchart, which lexes the
+// `---` as a link. Line 2 is the `---`, after `parsedLineToBodyLine`.
+const MISPLACED_FRONTMATTER_RAW =
+  "Parse error on line 2:\n---title: T---flow\n^\nExpecting 'NEWLINE', 'SPACE', 'GRAPH', got 'LINK'";
+
+const MISPLACED_BODY = '%% note\n---\ntitle: T\n---\nflowchart LR\n  A --> B';
+
+describe('frontmatter-not-first', () => {
+  it('names the comment above the frontmatter and where to move it', () => {
+    const got = explain(MISPLACED_FRONTMATTER_RAW, MISPLACED_BODY, 2);
+    expect(got?.id).toBe('frontmatter-not-first');
+    expect(got?.message).toBe(
+      'YAML frontmatter must open the diagram, but a `%%` comment precedes it — move the comment below the closing `---`',
+    );
+    expect(got?.suggestion).toBeUndefined();
+  });
+
+  it('tells a blank line apart from a comment', () => {
+    const got = explain(
+      MISPLACED_FRONTMATTER_RAW,
+      '\n---\ntitle: T\n---\nflowchart LR\n  A --> B',
+      2,
+    );
+    expect(got?.message).toContain('a blank line precedes it');
+    expect(got?.message).toContain('delete the blank lines above it');
+  });
+
+  // Every jison grammar words this failure differently, which is why the rule
+  // reads the body and not the token signature.
+  it('fires whatever the grammar said about the stray `---`', () => {
+    const got = explain(
+      'Lexical error on line 2. Unrecognized text.\n---title: T---C4Cont\n^',
+      '%% note\n---\ntitle: T\n---\nC4Context\n  Person(a, "A")',
+      2,
+    );
+    expect(got?.id).toBe('frontmatter-not-first');
+  });
+
+  // Nothing precedes the `---`: this is unterminated frontmatter, and mermaid
+  // says so itself ("Diagrams beginning with --- are not valid").
+  it('declines when the `---` is the first line (near-miss)', () => {
+    const body = '---\ntitle: T\nflowchart LR\n  A --> B';
+    expectSignatureFires(
+      'frontmatter-not-first',
+      MISPLACED_FRONTMATTER_RAW,
+      body,
+      1,
+    );
+    expect(explain(MISPLACED_FRONTMATTER_RAW, body, 1)).toBeUndefined();
+  });
+
+  // The frontmatter is misplaced, but the parser tripped somewhere else — this
+  // rule has nothing to say about that line.
+  it('declines when mermaid blamed a different line (near-miss)', () => {
+    expectSignatureFires(
+      'frontmatter-not-first',
+      MISPLACED_FRONTMATTER_RAW,
+      MISPLACED_BODY,
+      6,
+    );
+    expect(explain(MISPLACED_FRONTMATTER_RAW, MISPLACED_BODY, 6)?.id).not.toBe(
+      'frontmatter-not-first',
+    );
+  });
+});
 
 describe('sequence-missing-colon', () => {
   it('fires and rebuilds the corrected line', () => {
@@ -451,6 +518,7 @@ const EVERY_RULE_FIRING: Record<
   string,
   [raw: string, body: string, line?: number]
 > = {
+  'frontmatter-not-first': [MISPLACED_FRONTMATTER_RAW, MISPLACED_BODY, 2],
   'unknown-diagram-type': [
     'No diagram type detected matching given configuration for text: flowchat LR\n  A --> B',
     'flowchat LR\n  A --> B',
