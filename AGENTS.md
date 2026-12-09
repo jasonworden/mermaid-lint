@@ -119,6 +119,17 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
   the next LTS lands, along with `.nvmrc`, and add newer Node lines to the matrix
   as they ship. The consumer-facing support statement lives in
   [docs/node-support.md](docs/node-support.md) — keep it in sync.
+- **merman is pinned to an exact version, and loaded around its public entry.**
+  Every `@mermanjs/web*` release after 0.7 refuses to initialize outside a
+  browser, and upstream's Node packages (`@mermanjs/node`, `@mermanjs/node-wasm`)
+  only render — neither exposes `validate`. So `merman.ts` resolves the exported
+  `@mermanjs/web-analysis/wasm` file and imports the wasm-bindgen glue sitting
+  beside it, which is a file layout rather than an API. Treat a version bump as
+  a change to review, not a refresh: keep the pin exact, and before trusting a
+  new version diff its verdicts against mermaid.js on broken input, because a
+  new parser can accept things the old one rejected (0.12 did, across class
+  diagrams — see `MERMAN_UNTRUSTED_TYPES` in `validate.ts`). If
+  upstream adds analysis to a Node package, switch to it and drop this.
 - **Every published package needs a `README.md`.** npm shows "no README data"
   for any package without one, and a README only reaches npm on the *next*
   publish — so a README added after a version shipped won't appear until the

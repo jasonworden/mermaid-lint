@@ -1,6 +1,6 @@
 {
   "name": "@mermaid-lint/remark",
-  "version": "0.53.2",
+  "version": "0.53.3",
   "type": "module",
   "description": "remark-lint plugin for Mermaid diagram validation",
   "repository": {

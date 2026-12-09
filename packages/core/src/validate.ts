@@ -566,12 +566,26 @@ export async function validateWithMermaidJS(
  * Diagram types whose `MERMAN_OK` verdict is not trustworthy, so the fast path
  * must not act on it.
  *
- * merman reports these as valid without truly parsing the body: `eventmodeling`
- * accepts anything at all, and `kanban` accepts some malformed bodies (it does
- * catch others, e.g. an unterminated `@{` metadata block). Taking the fast path
- * on that verdict skips mermaid.js entirely, so a broken diagram yields *zero*
- * diagnostics rather than a late one — a correctness bug, not a latency one.
- * See #153.
+ * merman reports these as valid without truly parsing the body. Taking the fast
+ * path on that verdict skips mermaid.js entirely, so a broken diagram yields
+ * *zero* diagnostics rather than a late one — a correctness bug, not a latency
+ * one. See #153. As of merman 0.12:
+ *
+ * - `classDiagram` / `classDiagram-v2` — a line of stray punctuation (`@@@@`,
+ *   `A ; B`, `Foo$`) is skipped rather than rejected, almost anywhere in the
+ *   body. This is new in 0.10; 0.7 was strict here. Both spellings are listed
+ *   because the type is read off the header token as written.
+ * - `block` / `block-beta` — accepts an unterminated string and a doubled `end`.
+ * - `mindmap` — accepts a node of unbalanced shape delimiters (`))((`).
+ * - `kanban` — accepts some malformed bodies (it does catch others, e.g. an
+ *   unterminated `@{` metadata block).
+ * - `eventmodeling` — accepted anything at all under 0.7. 0.12 rejects the
+ *   bodies that put it here; the entry stays until that is shown to hold
+ *   beyond the fixtures.
+ *
+ * Listing a type costs it the fast path entirely, so a gap that has one
+ * recognizable shape is checked for by shape instead — see
+ * `mermanVerdictIsTrustworthy`.
  *
  * A merman false *negative* needs no such list: rejecting a valid diagram only
  * costs the fallback, which then overrules it. Only false positives escape.
@@ -580,7 +594,32 @@ export async function validateWithMermaidJS(
  * than a guarantee. The invalid parity fixtures are what turn the next such
  * regression into a CI failure instead of silence — see `parity.test.ts`.
  */
-const MERMAN_UNTRUSTED_TYPES = new Set(['eventmodeling', 'kanban']);
+const MERMAN_UNTRUSTED_TYPES = new Set([
+  'block',
+  'block-beta',
+  'classDiagram',
+  'classDiagram-v2',
+  'eventmodeling',
+  'kanban',
+  'mindmap',
+]);
+
+/**
+ * Whether a `subgraph` line opens a `[title` it never closes.
+ *
+ * merman accepts `subgraph one[Group A` and mermaid does not. Quoted text is
+ * dropped first so a bracket inside a quoted title is not counted.
+ */
+function hasUnclosedSubgraphTitle(lines: string[]): boolean {
+  for (const line of lines) {
+    if (!/^\s*subgraph\b/.test(line)) continue;
+    const unquoted = line.replace(/"[^"]*"/g, '');
+    const opens = unquoted.split('[').length - 1;
+    const closes = unquoted.split(']').length - 1;
+    if (opens !== closes) return true;
+  }
+  return false;
+}
 
 /**
  * Decide whether merman's `valid` verdict is strong enough to skip mermaid.js.
@@ -602,13 +641,25 @@ function mermanVerdictIsTrustworthy(body: string): boolean {
 
   if (MERMAN_UNTRUSTED_TYPES.has(type)) return false;
 
+  const lines = body.split('\n');
+  const header = locateHeader(lines);
+
+  // A second header line is a parse error in mermaid, and merman accepts it for
+  // some types (treeView-beta; timeline under 0.9). Checked for every type
+  // because a false hit — a node that happens to be named after its diagram
+  // type — only costs the fallback.
+  for (let i = header.line; i < lines.length; i++) {
+    if (lines[i].trim().split(/\s+/)[0] === type) return false;
+  }
+
   if (type === 'flowchart' || type === 'graph') {
     // Omitting the direction entirely is valid, so only a present-and-unknown
     // token defects. Anything past the direction is the grammar's problem.
-    const [, direction] = locateHeader(body.split('\n')).text.split(/\s+/);
+    const [, direction] = header.text.split(/\s+/);
     if (direction !== undefined && !FLOWCHART_DIRECTIONS.has(direction)) {
       return false;
     }
+    if (hasUnclosedSubgraphTitle(lines)) return false;
   }
 
   return true;

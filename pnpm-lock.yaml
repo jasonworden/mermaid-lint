@@ -59,9 +59,9 @@ importers:
 
   packages/core:
     dependencies:
-      '@mermanjs/web':
-        specifier: ^0.7.0
-        version: 0.7.0
+      '@mermanjs/web-analysis':
+        specifier: 0.12.2
+        version: 0.12.2
       dompurify:
         specifier: ^3.5.0
         version: 3.5.1
@@ -800,8 +800,8 @@ packages:
   '@mermaid-js/parser@1.2.0':
     resolution: {integrity: sha512-oYPyv8A4As1yH5Bx+04iQEQxXuIQDe0GKCNSRgao6z8AM9jixXIfP0vsppRLvGf+nKIOb9/LdpWA4YuJiVvESA==}
 
-  '@mermanjs/web@0.7.0':
-    resolution: {integrity: sha512-wZv2jvxBRnK+SxMo+9oKA1fFkHTfVCi2+IhLtYd1hRwxrEaFoRnt05teaM9m+NdUESOUxQJaZ/63lIU4XfwUcw==}
+  '@mermanjs/web-analysis@0.12.2':
+    resolution: {integrity: sha512-n8EkSDfbVgK3NSv8DRyXIWn4wLl5ACSuFjaL2BKcDWJPrbUiM+uLu/kC9QxxOYb3AXuoo+84v6QfdxxefArZGg==}
 
   '@modelcontextprotocol/core@2.5.0':
     resolution: {integrity: sha512-rnEcZtyZm/TLb0jmeeHpq4vRGFqUWjwx/6Jrlp3Bd41xAIDD6V27h8E+551bI6NjRIBybN74dUA5rWdKlKeD4A==}
@@ -4957,7 +4957,7 @@ snapshots:
     dependencies:
       '@chevrotain/types': 11.1.2
 
-  '@mermanjs/web@0.7.0': {}
+  '@mermanjs/web-analysis@0.12.2': {}
 
   '@modelcontextprotocol/core@2.5.0':
     dependencies:

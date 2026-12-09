@@ -525,6 +525,54 @@ describe('validateBlock: types merman accepts without parsing', () => {
     expect(result).toHaveProperty('error.message');
   });
 
+  // merman 0.12 skips the unrecognized line instead of failing on it.
+  it.each(['classDiagram', 'classDiagram-v2'])(
+    'rejects a %s body with a line of unrecognized text',
+    async (header) => {
+      const result = await validateBlock(
+        makeBlock(`${header}\n  Animal <|-- Duck\n  @@@@`),
+      );
+      expect(result.ok).toBe(false);
+      expect(result).toHaveProperty('error.message');
+    },
+  );
+
+  it.each(['block', 'block-beta'])(
+    'rejects a %s body with a doubled end',
+    async (header) => {
+      const result = await validateBlock(
+        makeBlock(`${header}\n  a b\n  end end`),
+      );
+      expect(result.ok).toBe(false);
+      expect(result).toHaveProperty('error.message');
+    },
+  );
+
+  it('rejects a mindmap node of unbalanced shape delimiters', async () => {
+    const result = await validateBlock(
+      makeBlock('mindmap\n  root\n    A\n    ))(('),
+    );
+    expect(result.ok).toBe(false);
+    expect(result).toHaveProperty('error.message');
+  });
+
+  it('still accepts a valid class diagram', async () => {
+    const result = await validateBlock(
+      makeBlock('classDiagram\n  Animal <|-- Duck'),
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it('still accepts a valid block diagram', async () => {
+    const result = await validateBlock(makeBlock('block-beta\n  a b'));
+    expect(result.ok).toBe(true);
+  });
+
+  it('still accepts a valid mindmap', async () => {
+    const result = await validateBlock(makeBlock('mindmap\n  root\n    A'));
+    expect(result.ok).toBe(true);
+  });
+
   it('still accepts a valid eventmodeling diagram', async () => {
     const result = await validateBlock(
       makeBlock('eventmodeling\n  tf 1 ui Screen'),
@@ -574,6 +622,54 @@ describe('validateBlock: flowchart directions merman does not check', () => {
 
   it('still accepts a flowchart with no direction', async () => {
     const result = await validateBlock(makeBlock('flowchart\n  A --> B'));
+    expect(result.ok).toBe(true);
+  });
+});
+
+describe('validateBlock: shapes merman accepts that mermaid rejects', () => {
+  // These types parse properly in merman apart from one recognizable shape, so
+  // the shape is checked for and the type keeps its fast path.
+  it('rejects a treeView body that repeats its header', async () => {
+    const result = await validateBlock(
+      makeBlock('treeView-beta\ntreeView-beta\nsrc/\n├── index.ts'),
+    );
+    expect(result.ok).toBe(false);
+    expect(result).toHaveProperty('error.message');
+  });
+
+  it('still accepts a valid treeView diagram', async () => {
+    const result = await validateBlock(
+      makeBlock('treeView-beta\nsrc/\n├── index.ts'),
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it.each(['flowchart', 'graph'])(
+    'rejects a %s subgraph title that never closes its bracket',
+    async (header) => {
+      const result = await validateBlock(
+        makeBlock(`${header} TD\n  subgraph one[Group A\n    A --> B\n  end`),
+      );
+      expect(result.ok).toBe(false);
+      expect(result).toHaveProperty('error.message');
+    },
+  );
+
+  it('rejects a subgraph title that closes its quote but not its bracket', async () => {
+    const result = await validateBlock(
+      makeBlock('flowchart TD\n  subgraph one["T"\n    A --> B\n  end'),
+    );
+    expect(result.ok).toBe(false);
+  });
+
+  it.each([
+    ['a bracketed title', 'subgraph one [Title]'],
+    ['a quoted title containing brackets', 'subgraph "My [x] title"'],
+    ['no title', 'subgraph one'],
+  ])('still accepts a subgraph with %s', async (_name, line) => {
+    const result = await validateBlock(
+      makeBlock(`flowchart TD\n  ${line}\n    A --> B\n  end`),
+    );
     expect(result.ok).toBe(true);
   });
 });

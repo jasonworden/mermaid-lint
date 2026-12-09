@@ -2,7 +2,7 @@
 
 mermaid-lint uses a two-tier parser:
 
-- `@mermanjs/web` (Rust/WASM) handles the fast path.
+- `@mermanjs/web-analysis` (Rust/WASM) handles the fast path.
 - `mermaid.parse()` loads only when the fast path reports an error, so
   mermaid.js remains the authoritative fallback for final verdicts and precise
   line/column diagnostics.
@@ -31,6 +31,15 @@ diagram on the happy path.
 
 For files with parse errors, both runtimes load. That path is slower by design
 because mermaid.js provides the canonical parser verdict and error locations.
+
+The same is true of a valid diagram whose type merman is known to under-check.
+Class, block, mindmap, kanban, and eventmodeling diagrams always go to
+mermaid.js, because merman accepts malformed bodies of those types and a wrong
+"valid" would be reported as clean (see
+[parsing-vs-linting.md](parsing-vs-linting.md)). A file containing one of them
+pays mermaid.js startup (about 240 ms on the machine above) plus a few
+milliseconds per such diagram: 1,000 class diagrams take about 4 s where 1,000
+flowcharts take about 0.25 s.
 
 A narrow subset of that path costs more still. Some failures are not parse
 errors at all — a diagram module's own post-parse checks, such as mindmap's

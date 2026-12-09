@@ -1,7 +1,13 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`golden output over the invalid parity fixtures > translates all 18 invalid fixtures 1`] = `
+exports[`golden output over the invalid parity fixtures > translates all 23 invalid fixtures 1`] = `
 {
+  "block-doubled-end.mmd": {
+    "explanation": {
+      "message": "expected the end of the diagram, found \`end\`",
+    },
+    "family": "jison-parse",
+  },
   "class-bad-relationship.mmd": {
     "explanation": {
       "message": "expected \`[\`, \`{\`, \`}\`, the end of the line, the end of the diagram, or 13 more, found a generic type",
@@ -13,6 +19,12 @@ exports[`golden output over the invalid parity fixtures > translates all 18 inva
       "message": "expected \`}\` or a class member, found an unclosed block",
     },
     "family": "jison-parse",
+  },
+  "class-unrecognized-text.mmd": {
+    "explanation": {
+      "message": "unrecognized text",
+    },
+    "family": "jison-lexical",
   },
   "eventmodeling-stray-token.mmd": {
     "explanation": {
@@ -51,11 +63,24 @@ exports[`golden output over the invalid parity fixtures > translates all 18 inva
     },
     "family": "jison-parse",
   },
+  "flowchart-unclosed-subgraph-title.mmd": {
+    "explanation": {
+      "message": "node label opened with \`[\` was never closed",
+      "suggestion": "  subgraph cluster1[Group A]",
+    },
+    "family": "jison-parse",
+  },
   "kanban-unrecognized-text.mmd": {
     "explanation": {
       "message": "unrecognized text",
     },
     "family": "jison-lexical",
+  },
+  "mindmap-unbalanced-shape.mmd": {
+    "explanation": {
+      "message": "expected \`NODE_DESCR\`, found \`NODE_DEND\`",
+    },
+    "family": "jison-parse",
   },
   "radar-unclosed-curve.mmd": {
     "explanation": {
@@ -92,6 +117,12 @@ exports[`golden output over the invalid parity fixtures > translates all 18 inva
       "message": "Line 2: Unexpected indentation without box-drawing characters. In box-drawing format, use ├── or └── prefixes for indented nodes.",
     },
     "family": "module",
+  },
+  "treeview-repeated-header.mmd": {
+    "explanation": {
+      "message": "expected the end of the diagram, found \`treeView-beta\`",
+    },
+    "family": "langium",
   },
   "unknown-diagram-type.mmd": {
     "explanation": {

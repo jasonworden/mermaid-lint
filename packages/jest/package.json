@@ -1,6 +1,6 @@
 {
   "name": "@mermaid-lint/jest",
-  "version": "0.53.2",
+  "version": "0.53.3",
   "type": "module",
   "description": "Jest adapter for mermaid-lint",
   "repository": {

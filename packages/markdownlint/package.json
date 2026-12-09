@@ -1,6 +1,6 @@
 {
   "name": "@mermaid-lint/markdownlint",
-  "version": "0.53.2",
+  "version": "0.53.3",
   "type": "module",
   "description": "markdownlint async custom rule for Mermaid diagram validation",
   "repository": {
