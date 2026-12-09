@@ -114,9 +114,10 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
 - **Keep published packages on the declared runtime floor.** Code in published
   packages must stay compatible with `package.json` `engines.node` (`>=22`); CI's
   `test` matrix (Node 22/24/26) fails the lower legs if you use a newer API.
-  Single-version jobs (`quality`, `e2e`) pin the latest LTS (Node 24); bump to
-  the next LTS (26) when it lands, and add newer Node lines to the matrix as they
-  ship. The consumer-facing support statement lives in
+  Single-version jobs (`quality`, the Windows test job, `e2e`, and the `docs` and
+  `release` workflows) pin the latest LTS (Node 26); move them all together when
+  the next LTS lands, along with `.nvmrc`, and add newer Node lines to the matrix
+  as they ship. The consumer-facing support statement lives in
   [docs/node-support.md](docs/node-support.md) — keep it in sync.
 - **Every published package needs a `README.md`.** npm shows "no README data"
   for any package without one, and a README only reaches npm on the *next*
