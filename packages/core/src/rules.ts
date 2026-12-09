@@ -133,7 +133,8 @@ export type RuleId =
   | 'suppression-unknown-rule'
   | 'suppression-unused'
   | 'suppression-malformed'
-  | 'click-target-not-found';
+  | 'click-target-not-found'
+  | 'railroad-duplicate-rule';
 
 /**
  * User-facing `rules` configuration: a partial map of rule id to desired
@@ -167,6 +168,7 @@ export type RuleDocsScope =
   | 'eventmodeling'
   | 'flowchart / graph'
   | 'flowchart / graph / gantt'
+  | 'flowchart / graph / swimlane-beta / agentflow'
   | 'gantt'
   | 'gitGraph'
   | 'graph'
@@ -178,6 +180,7 @@ export type RuleDocsScope =
   | 'pie'
   | 'quadrantChart'
   | 'radar-beta'
+  | 'railroad-*'
   | 'requirementDiagram'
   | 'sankey-beta'
   | 'sequenceDiagram'
@@ -638,8 +641,14 @@ export const RULE_METADATA = {
     defaultSeverity: 'error',
     description:
       'Same node id declared twice with conflicting labels; Mermaid silently drops one',
-    docsScope: 'flowchart / graph',
-    readmeDiagramKeywords: ['flowchart', 'graph'],
+    docsScope: 'flowchart / graph / swimlane-beta / agentflow',
+    readmeDiagramKeywords: [
+      'flowchart',
+      'graph',
+      'swimlane-beta',
+      'agentflow',
+      'agentflow-beta',
+    ],
   },
   'prefer-flowchart': {
     defaultSeverity: 'warn',
@@ -825,35 +834,65 @@ export const RULE_METADATA = {
     defaultSeverity: 'warn',
     description:
       'The same edge defined more than once; renders stacked, usually a copy-paste mistake',
-    docsScope: 'flowchart / graph',
-    readmeDiagramKeywords: ['flowchart', 'graph'],
+    docsScope: 'flowchart / graph / swimlane-beta / agentflow',
+    readmeDiagramKeywords: [
+      'flowchart',
+      'graph',
+      'swimlane-beta',
+      'agentflow',
+      'agentflow-beta',
+    ],
   },
   'no-self-loop': {
     defaultSeverity: 'warn',
     description:
       'A node with an edge to itself (`A --> A`); almost always unintentional',
-    docsScope: 'flowchart / graph',
-    readmeDiagramKeywords: ['flowchart', 'graph'],
+    docsScope: 'flowchart / graph / swimlane-beta / agentflow',
+    readmeDiagramKeywords: [
+      'flowchart',
+      'graph',
+      'swimlane-beta',
+      'agentflow',
+      'agentflow-beta',
+    ],
   },
   'no-empty-labels': {
     defaultSeverity: 'warn',
     description: 'A node with an empty label (`A[ ]`); renders a blank shape',
-    docsScope: 'flowchart / graph',
-    readmeDiagramKeywords: ['flowchart', 'graph'],
+    docsScope: 'flowchart / graph / swimlane-beta / agentflow',
+    readmeDiagramKeywords: [
+      'flowchart',
+      'graph',
+      'swimlane-beta',
+      'agentflow',
+      'agentflow-beta',
+    ],
   },
   'no-orphan-nodes': {
     defaultSeverity: 'off',
     description:
       'A node declared but never connected by an edge. Off by default because it can false-positive on subgraph-only members',
-    docsScope: 'flowchart / graph',
-    readmeDiagramKeywords: ['flowchart', 'graph'],
+    docsScope: 'flowchart / graph / swimlane-beta / agentflow',
+    readmeDiagramKeywords: [
+      'flowchart',
+      'graph',
+      'swimlane-beta',
+      'agentflow',
+      'agentflow-beta',
+    ],
   },
   'no-duplicate-node-declarations': {
     defaultSeverity: 'warn',
     description:
       'The same node id declared more than once with the same label; usually copy-paste noise',
-    docsScope: 'flowchart / graph',
-    readmeDiagramKeywords: ['flowchart', 'graph'],
+    docsScope: 'flowchart / graph / swimlane-beta / agentflow',
+    readmeDiagramKeywords: [
+      'flowchart',
+      'graph',
+      'swimlane-beta',
+      'agentflow',
+      'agentflow-beta',
+    ],
   },
   'no-activate-without-deactivate': {
     defaultSeverity: 'warn',
@@ -1355,6 +1394,18 @@ export const RULE_METADATA = {
       'A `click` statement whose target is a local relative file path that does not exist relative to the containing file',
     docsScope: 'flowchart / graph / gantt',
     readmeDiagramKeywords: ['flowchart', 'graph', 'gantt'],
+  },
+  'railroad-duplicate-rule': {
+    defaultSeverity: 'warn',
+    description:
+      'A railroad grammar rule defined more than once; each definition renders as its own diagram instead of merging',
+    docsScope: 'railroad-*',
+    readmeDiagramKeywords: [
+      'railroad-beta',
+      'railroad-ebnf-beta',
+      'railroad-abnf-beta',
+      'railroad-peg-beta',
+    ],
   },
 } satisfies Record<RuleId, RuleMetadata>;
 

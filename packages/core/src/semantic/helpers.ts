@@ -42,6 +42,27 @@ export function isFlowchartOrGraph(block: Block): boolean {
   return block.type === 'flowchart' || block.type === 'graph';
 }
 
+/**
+ * Diagram types written in flowchart's node-and-edge syntax, which the
+ * flowchart node and edge rules read. `swimlane-beta` is flowchart outright —
+ * mermaid builds it from flowchart's own parser and DB, and only swaps the
+ * layout. `agentflow` has a grammar of its own, but declares nodes as
+ * `id["label"]`, links them with flowchart's arrows, and keeps the last label
+ * when an id is declared twice, as flowchart does. Its `flow` containers share
+ * that id namespace, so a `flow id["…"]` header counts as a declaration.
+ *
+ * The header rules (`prefer-flowchart`, `require-direction`) stay on
+ * {@link isFlowchartOrGraph}: they are about the `flowchart` keyword itself.
+ */
+export function usesFlowchartSyntax(block: Block): boolean {
+  return (
+    isFlowchartOrGraph(block) ||
+    block.type === 'swimlane-beta' ||
+    block.type === 'agentflow' ||
+    block.type === 'agentflow-beta'
+  );
+}
+
 export function isGantt(block: Block): boolean {
   return block.type === 'gantt';
 }

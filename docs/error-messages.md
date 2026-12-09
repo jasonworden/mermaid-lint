@@ -80,6 +80,15 @@ across the terminal), and drops two things from mermaid's original wording:
 Tier 2 never returns a `suggestion` — it has confirmed nothing about what the
 author meant, so it has nothing safe to propose.
 
+Three token-carrying families reach Tier 2: jison (most diagram types),
+Langium (`Parsing failed: ...`), and Chevrotain, which usecase-beta uses
+directly (`Error parsing usecase diagram: ...`). Each is read into the same
+expected/found signature. Token names are phrased from one shared table, except
+where a grammar reuses a name another grammar means differently: usecase-beta's
+`ACTOR` is the `actor` keyword, not a participant name, so that type layers its
+own vocabulary on top. For example, `actor User extra` reads as
+``expected an arrow, found `extra` `` instead of nine arrow token names.
+
 One family is passed through unchanged rather than decluttered: errors a
 diagram *module* raises after parsing already succeeded (mindmap's "only one
 root", gitGraph's "branch which is not yet created", and similar). That prose

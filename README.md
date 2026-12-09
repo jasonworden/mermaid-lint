@@ -567,11 +567,11 @@ measure of how much analysis a given type gets beyond "does it parse".
 | Ishikawa | `ishikawa-beta` | ✅ | `no-experimental`, `ishikawa-no-causes`, `ishikawa-empty-category`, `ishikawa-deep-nesting`, `ishikawa-duplicate-sibling` | Experimental; one problem node, and every later line nests under it |
 | Wardley map | `wardley-beta` | ✅ | `no-experimental`, `wardley-undefined-component`, `wardley-orphan-component`, `wardley-no-components`, `wardley-mixed-coordinate-scale`, `wardley-duplicate-component` | Experimental |
 | Tree view | `treeView-beta` | ✅ | `no-experimental`, `treeview-no-nodes`, `treeview-duplicate-sibling` | Experimental; indented or `├──` box-drawing form, node labels quoted or bare (bare needs mermaid ≥ 11.16) |
-| Swimlane | `swimlane-beta` | ✅ | `no-experimental` | Experimental; flowchart syntax with each `subgraph` drawn as a lane |
-| Railroad | `railroad-beta` / `railroad-ebnf-beta` / `railroad-abnf-beta` / `railroad-peg-beta` | ✅ | `no-experimental` | Experimental; EBNF, ABNF and PEG notations each have a keyword, and the bare one takes mermaid's own constructor form |
+| Swimlane | `swimlane-beta` | ✅ | `duplicate-ids`, `no-experimental`, `no-duplicate-edges`, `no-self-loop`, `no-empty-labels`, `no-orphan-nodes`, `no-duplicate-node-declarations` | Experimental; flowchart syntax with each `subgraph` drawn as a lane, so the flowchart node and edge rules apply |
+| Railroad | `railroad-beta` / `railroad-ebnf-beta` / `railroad-abnf-beta` / `railroad-peg-beta` | ✅ | `no-experimental`, `railroad-duplicate-rule` | Experimental; EBNF, ABNF and PEG notations each have a keyword, and the bare one takes mermaid's own constructor form |
 | Cynefin | `cynefin-beta` | ✅ | `no-experimental` | Experimental |
 | Use case | `usecase-beta` | ✅ | `no-experimental` | Experimental; needs mermaid ≥ 12.0 |
-| Agentflow | `agentflow` / `agentflow-beta` | ✅ | `no-experimental` | Needs mermaid ≥ 12.0 (the bare keyword ≥ 12.4); not trusted to the Rust fast path — always checked by mermaid.js. `no-experimental` flags the `-beta` spelling only |
+| Agentflow | `agentflow` / `agentflow-beta` | ✅ | `duplicate-ids`, `no-experimental`, `no-duplicate-edges`, `no-self-loop`, `no-empty-labels`, `no-orphan-nodes`, `no-duplicate-node-declarations` | Needs mermaid ≥ 12.0 (the bare keyword ≥ 12.4); not trusted to the Rust fast path — always checked by mermaid.js. Declares nodes and edges in flowchart syntax, so the flowchart node and edge rules apply, with a `flow` container sharing the node id namespace. `no-experimental` flags the `-beta` spelling only |
 | ZenUML | `zenuml` | ❌ | - | Requires separate [`@mermaid-js/mermaid-zenuml`](https://github.com/mermaid-js/zenuml-core) package; not bundled in mermaid |
 
 The table is only true of one mermaid release, so `@mermaid-lint/core` pins

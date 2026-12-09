@@ -468,7 +468,20 @@ describe('syntax error position', () => {
       // mermaid counted three lines: the frontmatter and the comment are gone.
       expect(result.error.line).toBe(7);
       expect(result.error.raw).toContain(' at line 7, column 3 [');
+    });
+
+    it('locates a usecase-beta conflict at the repeat, not the first declaration', async () => {
+      const result = await validateWithMermaidJS(
+        '---\ntitle: T\n---\nusecase-beta\n  "Reset password"\n  Reset_password("Other")',
+      );
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.error.line).toBe(6);
+      expect(result.error.col).toBe(3);
       expect(result.error.message).toBe(result.error.raw);
+      expect(result.error.raw).toBe(
+        'Generated ID \'Reset_password\' collides with another declaration at line 6, column 3 [34,48); previous declaration at line 5, column 4 [16,30) (label "Reset password")',
+      );
     });
 
     // eventmodeling's duplicate-frame check (mermaid 12.1) cites the repeat in
@@ -1039,6 +1052,22 @@ describe('mapParserMessageLines', () => {
       "Error parsing usecase diagram: Expecting token of type --> END <-- but found --> 'x at line 2, column 9 [1,2) y' <-- at line 5, column 1 [40,41)";
     expect(mapParserMessageLines(msg, (n) => n + 10)).toBe(
       "Error parsing usecase diagram: Expecting token of type --> END <-- but found --> 'x at line 2, column 9 [1,2) y' <-- at line 15, column 1 [40,41)",
+    );
+  });
+
+  it('maps both citations in a usecase-beta declaration conflict', () => {
+    const msg =
+      "ID 'User' has conflicting labels at line 3, column 9 [39,43); previous declaration at line 2, column 9 [21,25)";
+    expect(mapParserMessageLines(msg, (n) => n + 4)).toBe(
+      "ID 'User' has conflicting labels at line 7, column 9 [39,43); previous declaration at line 6, column 9 [21,25)",
+    );
+  });
+
+  it('maps a usecase-beta conflict whose ids were generated from labels', () => {
+    const msg =
+      'Generated ID \'A_b\' collides with another declaration at line 3, column 3 [1,2) (label "A b"); previous declaration at line 2, column 4 [3,4) (label "A-b")';
+    expect(mapParserMessageLines(msg, (n) => n + 4)).toBe(
+      'Generated ID \'A_b\' collides with another declaration at line 7, column 3 [1,2) (label "A b"); previous declaration at line 6, column 4 [3,4) (label "A-b")',
     );
   });
 

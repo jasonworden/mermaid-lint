@@ -382,3 +382,79 @@ describe('statements that reference nodes without declaring them', () => {
     ]);
   });
 });
+
+// #219: swimlane-beta is flowchart outright, and agentflow writes nodes and
+// edges in flowchart syntax; both keep a redeclared node's last label.
+describe('flowchart node and edge rules on swimlane-beta and agentflow', () => {
+  it('flags a swimlane-beta node relabelled in another lane', () => {
+    const b = block(
+      'swimlane-beta\n  subgraph L1\n    a[Alpha]\n  end\n  subgraph L2\n    a[Other] --> b\n  end',
+      'swimlane-beta',
+    );
+    const warnings = only(b, 'duplicate-ids');
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0].line).toBe(6);
+  });
+
+  it.each(['agentflow', 'agentflow-beta'])(
+    'flags a relabelled node in %s',
+    (type) => {
+      const b = block(
+        `${type}\n  a["Alpha"] --> b["Beta"]\n  a["Other"] --> b`,
+        type,
+      );
+      expect(only(b, 'duplicate-ids').map((w) => w.line)).toEqual([3]);
+    },
+  );
+
+  it('flags an agentflow node that reuses a flow container id', () => {
+    const b = block(
+      'agentflow\n  flow x["Team"]\n    a["A"]\n  end\n  x["Node"] --> a',
+      'agentflow',
+    );
+    expect(only(b, 'duplicate-ids').map((w) => w.line)).toEqual([5]);
+  });
+
+  it('flags an agentflow node declared in two flows', () => {
+    const b = block(
+      'agentflow\n  flow f1["F1"]\n    x["X"]\n  end\n  flow f2["F2"]\n    x["X"]\n  end',
+      'agentflow',
+    );
+    expect(
+      only(b, 'no-duplicate-node-declarations').map((w) => w.line),
+    ).toEqual([6]);
+  });
+
+  it('flags duplicate edges and self-loops in both types', () => {
+    for (const type of ['swimlane-beta', 'agentflow']) {
+      const b = block(`${type}\n  a --> b\n  a --> b\n  c --> c`, type);
+      expect(
+        only(b, 'no-duplicate-edges').map((w) => w.line),
+        type,
+      ).toEqual([3]);
+      expect(
+        only(b, 'no-self-loop').map((w) => w.line),
+        type,
+      ).toEqual([4]);
+    }
+  });
+
+  it('does not count an agentflow flow container as an orphan node', () => {
+    const b = block(
+      'agentflow\n  flow f1["F1"]\n    x["X"] --> y["Y"]\n  end',
+      'agentflow',
+    );
+    const rules: ResolvedRules = {
+      ...RULE_DEFAULTS,
+      'no-orphan-nodes': 'warn',
+    };
+    expect(only(b, 'no-orphan-nodes', rules)).toEqual([]);
+  });
+
+  it('keeps the header rules to flowchart and graph', () => {
+    for (const type of ['swimlane-beta', 'agentflow']) {
+      const b = block(`${type}\n  a --> b`, type);
+      expect(only(b, 'require-direction'), type).toEqual([]);
+    }
+  });
+});

@@ -260,6 +260,85 @@ describe('explainParseError orchestration', () => {
   });
 });
 
+// usecase-beta (mermaid 12) reports through Chevrotain rather than jison or
+// Langium, in its own token vocabulary (#219). Run end to end against the
+// bundled mermaid, so a reworded Chevrotain message or a renamed token fails
+// here instead of quietly reverting to mermaid's own text.
+describe('Tier 2 declutter: usecase-beta', () => {
+  it.each([
+    [
+      'an unclosed system boundary',
+      'usecase-beta\n  systemBoundary S\n    A("x")\n  }',
+      'expected `end`, found `}`',
+    ],
+    [
+      'a boundary that runs off the end',
+      'usecase-beta\n  systemBoundary S\n    A("x")',
+      'expected `end`, found the end of the diagram',
+    ],
+    [
+      'text after a complete statement',
+      'usecase-beta\n  actor User extra',
+      'expected an arrow, found `extra`',
+    ],
+    [
+      'an unclosed label',
+      'usecase-beta\n  Login("Sign in"',
+      'expected `)`, found the end of the line',
+    ],
+    [
+      'a bad direction',
+      'usecase-beta\n  direction XY',
+      'expected `TD`, `TB`, `BT`, `LR`, or `RL`, found `XY`',
+    ],
+    [
+      'an actor with no name',
+      'usecase-beta\n  actor',
+      'expected an identifier, a quoted string, or a Markdown string, found the end of the line',
+    ],
+    [
+      'a second statement on one line',
+      'usecase-beta\n  actor A; actor B',
+      'expected the end of the line or the end of the diagram, found `;`',
+    ],
+    [
+      'redundant input',
+      'usecase-beta\n  actor A\n  @@@@',
+      'expected the end of the diagram, found `@`',
+    ],
+    [
+      'an unclosed string',
+      'usecase-beta\n  actor A\n  usecase "open',
+      'unexpected `"`',
+    ],
+  ])('translates %s', async (_name, body, message) => {
+    const result = await validateWithMermaidJS(body);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.message).toBe(message);
+    expect(result.error.raw).toMatch(/^Error (?:parsing|lexing) usecase/);
+  });
+
+  it('keeps the shared vocabulary for every other type', () => {
+    // `ACTOR` is the `actor` keyword to usecase-beta, a participant elsewhere.
+    const raw =
+      "Parse error on line 2:\n...\n---^\nExpecting 'ACTOR', got 'NEWLINE'";
+    expect(explain(raw, 'sequenceDiagram\n  participant').message).toBe(
+      'expected a participant name, found the end of the line',
+    );
+  });
+
+  it('passes a post-parse check through untouched', async () => {
+    const result = await validateWithMermaidJS(
+      'usecase-beta\n  actor User("A")\n  actor User("B")',
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.message).toBe(result.error.raw);
+    expect(result.error.message).toMatch(/^ID 'User' has conflicting labels/);
+  });
+});
+
 describe('golden output over the invalid parity fixtures', () => {
   async function translateFixtures() {
     const files = (await readdir(INVALID_DIR))

@@ -82,6 +82,7 @@ import {
   radarDuplicateAxis,
   radarNoCurves,
 } from './rules/radar.js';
+import { railroadDuplicateRule } from './rules/railroad.js';
 import {
   requirementDuplicateId,
   requirementDuplicateName,
@@ -238,4 +239,5 @@ export const RULES: Rule[] = [
   ishikawaDeepNesting,
   ishikawaDuplicateSibling,
   clickTargetNotFound,
+  railroadDuplicateRule,
 ];
