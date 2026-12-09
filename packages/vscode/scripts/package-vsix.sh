@@ -13,8 +13,10 @@
 # Usage:
 #   scripts/package-vsix.sh [--core-version <ver>] [--out <dir>]
 #
-#   --core-version <ver>  @mermaid-lint/core version to depend on (default: this
-#                         package's own version). Must exist on npm.
+#   --core-version <ver>  @mermaid-lint/core version to depend on (default: the
+#                         workspace core's version, packages/core/package.json —
+#                         NOT this extension's own, which is on a separate
+#                         track). Must exist on npm.
 #   --out <dir>           Directory to write the .vsix into (default: package root).
 #
 # Publishing the produced .vsix is a separate manual step (needs a Marketplace
@@ -32,7 +34,7 @@ msg_err() { echo "ERROR: $*" >&2; }
 die() { msg_err "$*"; exit 1; }
 
 usage() {
-  sed -n '3,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '3,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 cleanup() {
@@ -97,7 +99,9 @@ main() {
   local version
   version="$(node -p "require('${PKG_DIR}/package.json').version")"
   if [[ -z "${CORE_VERSION}" ]]; then
-    CORE_VERSION="${version}"
+    # The extension versions on its own track, so its version says nothing
+    # about core's. Pack the core this checkout was built and tested against.
+    CORE_VERSION="$(node -p "require('${PKG_DIR}/../core/package.json').version")"
   fi
 
   msg_info "Packaging mermaid-lint-vscode@${version} (core ^${CORE_VERSION})"

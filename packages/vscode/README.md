@@ -17,6 +17,9 @@ the same engine behind the `mermaid-lint` CLI, so the editor matches CI.
   or search _Mermaid Lint_ in the extensions panel.
 - **CLI** — `code --install-extension mermaid-lint.mermaid-lint-vscode`
 
+Requires VS Code 1.101 or newer (or an editor built on it): the extension runs
+on the Node.js its host bundles, and needs Node.js 22.12+.
+
 ## Screenshots
 
 Invalid block in a Markdown file — red squiggle + Problems-panel entry:

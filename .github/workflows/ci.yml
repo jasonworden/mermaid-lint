@@ -171,10 +171,18 @@ jobs:
     # @vscode/test-electron suite headlessly under xvfb (Electron needs a
     # display); xvfb is preinstalled on ubuntu-latest runners. The extension
     # host bundles its own Electron/Node, so this stays on a single Node.
+    # It runs twice: against the latest stable VS Code, and against the oldest
+    # release engines.vscode admits ("min"), whose bundled Node is the one that
+    # has to satisfy engines.node.
+    name: e2e (vscode-${{ matrix.vscode }})
     runs-on: ubuntu-latest
     # Electron-under-xvfb is the slowest job and can wedge on a stuck display or
     # extension host; give it more headroom than the others but still cap it.
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        vscode: ['stable', 'min']
     steps:
       - uses: actions/checkout@v7
 
@@ -194,3 +202,5 @@ jobs:
 
       - name: VS Code extension e2e (@vscode/test-electron)
         run: xvfb-run -a pnpm --filter mermaid-lint-vscode test:e2e
+        env:
+          VSCODE_TEST_VERSION: ${{ matrix.vscode }}

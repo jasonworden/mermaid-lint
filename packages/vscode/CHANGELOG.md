@@ -7,7 +7,14 @@
   flagged `suppression-unused`, the same as a stale body-scope `%%` directive
   already was. Previously a file-scope suppression could outlive the problem
   it was added for with no warning.
-- Raised the minimum supported Node.js version to 22 (from 20).
+- Requires VS Code 1.101 or newer (was 1.85). The extension runs on the
+  Node.js that VS Code bundles, and the bundled mermaid needs Node.js 22.12+;
+  1.101 is the first release whose extension host runs Node.js 22.
+- Ships `@mermaid-lint/core` 0.54.0 (mermaid 12.4.1): adds the diagram types
+  released since 0.13.0 — `usecase-beta`, `agentflow`, venn, ishikawa,
+  wardley, treeView, eventmodeling, swimlane, railroad, and cynefin — and
+  closes several cases where the fast parser accepted diagrams mermaid
+  rejects.
 
 ## 0.13.0
 
