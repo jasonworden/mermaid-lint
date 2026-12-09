@@ -15,6 +15,7 @@
     "lint": "biome check .",
     "bench": "node scripts/bench-semantic.mjs",
     "bench:types": "node scripts/bench-types.mjs",
+    "probe:parity": "node scripts/parity-probe.mjs",
     "prepare": "husky"
   },
   "lint-staged": {
