@@ -22,6 +22,7 @@ timeline TD
   v0.35 : expanded semantic coverage (journey, timeline, C4Context, experimental diagrams) + docs consistency guards
   v0.41 : Node.js floor raised to 22 (Node 20 dropped)
   v0.54 : mermaid 12 (use case + agentflow diagrams) + Node.js floor raised to 22.12
+  v0.57 : SARIF output, --changed / --since, --cache, published pre-commit hooks
 ```
 
 The `v0.9` milestone refers to the `remark` plugin surface in the
