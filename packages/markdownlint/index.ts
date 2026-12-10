@@ -356,6 +356,9 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
     'Mermaid: a click target is a local relative path that does not exist',
   'railroad-duplicate-rule':
     'Mermaid: a railroad grammar rule is defined more than once',
+  'require-acc-title': 'Mermaid: a diagram has no accTitle for screen readers',
+  'low-contrast-style':
+    'Mermaid: a classDef or style sets fill and color with too little contrast',
 };
 
 /**

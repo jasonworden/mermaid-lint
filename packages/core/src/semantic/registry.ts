@@ -1,3 +1,4 @@
+import { lowContrastStyle, requireAccTitle } from './rules/accessibility.js';
 import {
   architectureDuplicateEdge,
   architectureNoEdges,
@@ -240,4 +241,6 @@ export const RULES: Rule[] = [
   ishikawaDuplicateSibling,
   clickTargetNotFound,
   railroadDuplicateRule,
+  requireAccTitle,
+  lowContrastStyle,
 ];
