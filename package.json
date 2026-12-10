@@ -17,6 +17,7 @@
     "bench:types": "node scripts/bench-types.mjs",
     "probe:parity": "node scripts/parity-probe.mjs",
     "probe:mermaid13": "node scripts/mermaid13-probe.mjs",
+    "bench:mermaid13": "node scripts/mermaid13-bench.mjs",
     "prepare": "husky || true"
   },
   "lint-staged": {

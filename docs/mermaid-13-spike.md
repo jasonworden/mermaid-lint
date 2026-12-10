@@ -111,9 +111,52 @@ ourselves.
 
 ## Speed
 
-Over all 6,265 bodies, with both parsers warm: 11.6 s for 12, 0.66 s for 13.
-12's figure includes the position work in `validate.ts` (the fallback chain and
-bisection), which is part of what it costs us today.
+13 is faster than what ships today on every input measured. "What ships" is
+`validateBlock`: merman first, then mermaid 12 when merman rejects a body or
+its verdict is not trusted. The 13 backend is one parser with no fallback.
+
+Warm, semantic rules off on both sides, median of 5 passes (Apple M5 Pro,
+Node 26.5):
+
+| Input | Bodies | Existing pipeline | mermaid 13 | Speed-up |
+|---|---|---|---|---|
+| Real valid diagrams (unmutated) | 583 | 460 ms (0.79 ms each) | 20 ms (0.03 ms each) | 23× |
+| All valid, mutations included | 2,166 | 3,656 ms (1.69 ms each) | 44 ms (0.02 ms each) | 83× |
+| Broken | 4,086 | 6,332 ms (1.55 ms each) | 77 ms (0.02 ms each) | 82× |
+
+Cold start, a fresh process importing a backend and validating one flowchart,
+median of 7:
+
+| | Time |
+|---|---|
+| Existing pipeline, fast path only (merman) | 35 ms |
+| Existing pipeline, first fallback (mermaid 12 and jsdom) | 225 ms |
+| mermaid 13 | 35 ms |
+
+Why the gap is that large:
+
+- **The fast path is taken less often than its name suggests.** merman
+  accepted all 583 real valid diagrams, but 137 of them still went to mermaid
+  12, because their type is on the untrusted list or a shape check fired
+  (`classDiagram` 42, `block` 30, `mindmap` 18, `agentflow` 13,
+  `eventmodeling` 12). With mutations included, 1,237 of 2,166 valid bodies
+  fell back.
+- **Every broken diagram pays for mermaid 12**, at about 1.4 ms each including
+  the position work in `validate.ts`.
+- **Parser against parser, 13 also wins**: 0.02 to 0.03 ms per valid body,
+  against about 0.09 ms for merman and 2.1 to 2.5 ms for mermaid 12.
+
+How far this carries to a real repository:
+
+- This corpus overstates the fallback rate. Upstream's docs cover every
+  diagram type about evenly, and a repository of flowcharts and sequence
+  diagrams takes the fast path almost every time. There the gain is roughly
+  0.09 ms to 0.03 ms per diagram, which nobody will notice.
+- The gains a user would notice are the 225 ms mermaid 12 load, paid once per
+  process by the first diagram that falls back, and files with many class,
+  block or mindmap diagrams.
+- CLI wall time end to end was not measured. Process start and file discovery
+  are in it and are the same for both.
 
 ## What the backend did not need
 
@@ -159,3 +202,9 @@ pnpm probe:mermaid13 --docs /tmp/mermaid/packages/mermaid/src/docs/syntax \
 `--json` writes every body with both verdicts, both positions and both
 messages. `--examples <n>` sets how many disagreements are printed per diagram
 type (3 by default).
+
+The timings come from a second script over the same corpus:
+
+```sh
+pnpm bench:mermaid13 --docs /tmp/mermaid/packages/mermaid/src/docs/syntax
+```

@@ -26,10 +26,10 @@
 //     --docs /tmp/mermaid/packages/mermaid/src/docs/syntax
 //
 // Always exits 0: this measures a difference, it does not gate on one.
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { buildCorpus } from './lib/probe-corpus.mjs';
+import { buildProbeCorpus } from './lib/probe-corpus.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CORE_DIST = join(ROOT, 'packages/core/dist');
@@ -57,49 +57,7 @@ const { validateWithMermaid13 } = await import(
   pathToFileURL(join(CORE_DIST, 'src/validate13.js')).href
 );
 
-// Upstream's docs fence their examples as `mermaid-example` (rendered beside
-// its source) or `mermaid`. A fence longer than three backticks is a Markdown
-// sample showing how to embed a diagram, not a diagram, so it is skipped.
-const DOC_OPEN_RE = /^(\s*)```(?:mermaid-example|mermaid)\s*$/;
-
-function docSeeds(dir) {
-  const out = [];
-  for (const file of readdirSync(dir)
-    .filter((f) => f.endsWith('.md'))
-    .sort()) {
-    const lines = readFileSync(join(dir, file), 'utf8').split('\n');
-    let n = 0;
-    for (let i = 0; i < lines.length; i++) {
-      const open = DOC_OPEN_RE.exec(lines[i]);
-      if (!open) continue;
-      const close = lines.findIndex(
-        (l, j) => j > i && l.trim() === '```' && l.startsWith(open[1]),
-      );
-      if (close < 0) break;
-      const body = lines
-        .slice(i + 1, close)
-        .map((l) => (l.startsWith(open[1]) ? l.slice(open[1].length) : l))
-        .join('\n');
-      if (body.trim()) out.push([`docs/${file}#${n++}`, `${body}\n`]);
-      i = close;
-    }
-  }
-  return out;
-}
-
-const corpus = buildCorpus(ROOT, core).map(([name, body]) => [
-  name,
-  body,
-  'corpus',
-]);
-const seen = new Set(corpus.map(([, body]) => body));
-for (const dir of docsDirs) {
-  for (const [name, body] of docSeeds(dir)) {
-    if (seen.has(body)) continue;
-    seen.add(body);
-    corpus.push([name, body, 'docs']);
-  }
-}
+const corpus = buildProbeCorpus(ROOT, core, docsDirs);
 
 const tally = (obj, key) => {
   obj[key] = (obj[key] ?? 0) + 1;

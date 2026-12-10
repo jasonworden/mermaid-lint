@@ -1,4 +1,5 @@
-// The probe corpus shared by parity-probe.mjs and mermaid13-probe.mjs.
+// The probe corpus shared by parity-probe.mjs, mermaid13-probe.mjs and
+// mermaid13-bench.mjs.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -158,6 +159,57 @@ export function buildCorpus(root, core) {
   for (const [name, body] of seeds(root, core)) {
     add(name, body);
     for (const [n, b] of mutations(name, body)) add(n, b);
+  }
+  return corpus;
+}
+
+// Upstream's docs fence their examples as `mermaid-example` (rendered beside
+// its source) or `mermaid`. A fence longer than three backticks is a Markdown
+// sample showing how to embed a diagram, not a diagram, so it is skipped.
+const DOC_OPEN_RE = /^(\s*)```(?:mermaid-example|mermaid)\s*$/;
+
+function docSeeds(dir) {
+  const out = [];
+  for (const file of readdirSync(dir)
+    .filter((f) => f.endsWith('.md'))
+    .sort()) {
+    const lines = readFileSync(join(dir, file), 'utf8').split('\n');
+    let n = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const open = DOC_OPEN_RE.exec(lines[i]);
+      if (!open) continue;
+      const close = lines.findIndex(
+        (l, j) => j > i && l.trim() === '```' && l.startsWith(open[1]),
+      );
+      if (close < 0) break;
+      const body = lines
+        .slice(i + 1, close)
+        .map((l) => (l.startsWith(open[1]) ? l.slice(open[1].length) : l))
+        .join('\n');
+      if (body.trim()) out.push([`docs/${file}#${n++}`, `${body}\n`]);
+      i = close;
+    }
+  }
+  return out;
+}
+
+/**
+ * The parity corpus plus every example under `docsDirs`, unmutated, as
+ * `[name, body, source]` with `source` either `'corpus'` or `'docs'`.
+ */
+export function buildProbeCorpus(root, core, docsDirs = []) {
+  const corpus = buildCorpus(root, core).map(([name, body]) => [
+    name,
+    body,
+    'corpus',
+  ]);
+  const seen = new Set(corpus.map(([, body]) => body));
+  for (const dir of docsDirs) {
+    for (const [name, body] of docSeeds(dir)) {
+      if (seen.has(body)) continue;
+      seen.add(body);
+      corpus.push([name, body, 'docs']);
+    }
   }
   return corpus;
 }
