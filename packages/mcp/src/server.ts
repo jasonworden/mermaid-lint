@@ -1,5 +1,13 @@
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { readFileSync, realpathSync } from 'node:fs';
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from 'node:path';
 import {
   JavaScriptConfigError,
   findConfig,
@@ -38,6 +46,25 @@ const diagnosticSchema = z.object({
 });
 
 /**
+ * A directory with its symlinks resolved, as far as it exists: the part that
+ * is not on disk yet is kept as written.
+ */
+function realDirectory(dir: string): string {
+  try {
+    return realpathSync(dir);
+  } catch {
+    const parent = dirname(dir);
+    return parent === dir ? dir : join(realDirectory(parent), basename(dir));
+  }
+}
+
+/** Whether `dir` is `root` or lies beneath it, once symlinks are resolved. */
+function isWithin(root: string, dir: string): boolean {
+  const rel = relative(realDirectory(root), realDirectory(dir));
+  return !(rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel));
+}
+
+/**
  * Options for {@link createServer}.
  *
  * @public
@@ -58,6 +85,10 @@ export interface ServerOptions {
    * decided to run code from. While `false`, a call in a project whose config
    * is JavaScript fails with a tool error rather than ignoring the config.
    * The `mermaid-lint-mcp` bin sets it with `--allow-js-config`.
+   *
+   * It covers the project the server runs in, and no more: a call whose
+   * `path` lies outside `cwd` never runs a JavaScript config, whatever this
+   * is set to, because the caller chooses `path` and the user did not.
    */
   allowJsConfig?: boolean;
 }
@@ -95,7 +126,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
           .min(1)
           .optional()
           .describe(
-            "The file the text is from or will be written to, absolute or relative to the directory the server was started in. The project config is looked up from this file's directory, and the extension decides how the text is read: `.mmd` is one whole diagram, anything else is Markdown, where only fenced ```mermaid blocks are checked. The file is not read and need not exist. Without it, the config is looked up from the server's directory and the text is Markdown if it contains a fenced ```mermaid block.",
+            "The file the text is from or will be written to, absolute or relative to the directory the server was started in. The project config is looked up from this file's directory, and the extension decides how the text is read: `.mmd` is one whole diagram, anything else is Markdown, where only fenced ```mermaid blocks are checked. The file is not read and need not exist. A JavaScript config is never run for a path outside the server's directory. Without it, the config is looked up from the server's directory and the text is Markdown if it contains a fenced ```mermaid block.",
           ),
         strict: z
           .boolean()
@@ -147,19 +178,28 @@ export function createServer(options: ServerOptions = {}): McpServer {
     async ({ diagram, path, strict }) => {
       // The file is only a place: where its package's config would be found
       // and what kind of file it is. It is never opened, and may lie outside
-      // the directory the server was started in — the search only ever reads
-      // config files, and a JavaScript one stays refused wherever it is.
+      // the directory the server was started in.
+      const cwd = options.cwd ?? process.cwd();
       const searchFrom =
-        path === undefined
-          ? options.cwd
-          : dirname(resolve(options.cwd ?? process.cwd(), path));
+        path === undefined ? options.cwd : dirname(resolve(cwd, path));
+      // `--allow-js-config` is the user trusting the project the server was
+      // started in. `path` is chosen by the caller, possibly on the word of
+      // text it read, so it must not stretch that trust to any directory on
+      // disk: outside the server's directory a JavaScript config is refused
+      // as if the flag were not set.
+      const outside = searchFrom !== undefined && !isWithin(cwd, searchFrom);
       // A config that cannot be read or used fails the call, as it fails the
       // CLI (exit 2): falling back to the defaults would hand back a verdict
       // the project's own lint run does not agree with. The SDK reports a
       // throw from here as a tool error carrying the message.
       const found = await findConfig(searchFrom, {
-        javascript: options.allowJsConfig === true,
+        javascript: options.allowJsConfig === true && !outside,
       }).catch((err: unknown) => {
+        if (err instanceof JavaScriptConfigError && options.allowJsConfig) {
+          throw new Error(
+            `config error: ${err.path} is a JavaScript config, and \`path\` is outside the directory the server was started in. --allow-js-config only covers configs reached from inside that directory. Ask the user to start the server in that project, or to use a JSON config there.`,
+          );
+        }
         if (err instanceof JavaScriptConfigError) {
           throw new Error(
             `config error: ${err.path} is a JavaScript config, which this server does not run unless it is started with --allow-js-config. Ask the user to add that flag to the server's arguments in their MCP client config if they trust this project, or to use a JSON config.`,
