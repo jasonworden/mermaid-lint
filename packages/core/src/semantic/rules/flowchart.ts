@@ -1,8 +1,7 @@
 import { extractEdges } from '../../edges.js';
 import {
-  NODE_DECL_RE,
-  extractLabel,
   mayDeclareNodes,
+  nodeDeclarations,
   usesFlowchartSyntax,
 } from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
@@ -18,12 +17,7 @@ export const duplicateIds: Rule = {
       const line = lines[lineIdx];
       if (!mayDeclareNodes(line)) continue;
 
-      NODE_DECL_RE.lastIndex = 0;
-      for (;;) {
-        const m = NODE_DECL_RE.exec(line);
-        if (m === null) break;
-        const id = m[1];
-        const label = extractLabel(m);
+      for (const { id, label } of nodeDeclarations(line)) {
         const bodyLine = lineIdx + 1;
 
         const prior = seen.get(id);
@@ -53,12 +47,7 @@ export const noDuplicateNodeDeclarations: Rule = {
       const line = lines[lineIdx];
       if (!mayDeclareNodes(line)) continue;
 
-      NODE_DECL_RE.lastIndex = 0;
-      for (;;) {
-        const m = NODE_DECL_RE.exec(line);
-        if (m === null) break;
-        const id = m[1];
-        const label = extractLabel(m);
+      for (const { id, label } of nodeDeclarations(line)) {
         const bodyLine = lineIdx + 1;
 
         const prior = seen.get(id);
@@ -132,12 +121,7 @@ export const noEmptyLabels: Rule = {
       const line = lines[lineIdx];
       if (!mayDeclareNodes(line)) continue;
 
-      NODE_DECL_RE.lastIndex = 0;
-      for (;;) {
-        const m = NODE_DECL_RE.exec(line);
-        if (m === null) break;
-        const id = m[1];
-        const label = extractLabel(m);
+      for (const { id, label } of nodeDeclarations(line)) {
         if (label === '') {
           findings.push({
             message: `node \`${id}\` has an empty label and will render as a blank shape.`,
@@ -182,11 +166,7 @@ export const noOrphanNodes: Rule = {
       if (!mayDeclareNodes(line)) continue;
       if (isAgentflow && AGENTFLOW_CONTAINER_RE.test(line)) continue;
 
-      NODE_DECL_RE.lastIndex = 0;
-      for (;;) {
-        const m = NODE_DECL_RE.exec(line);
-        if (m === null) break;
-        const id = m[1];
+      for (const { id } of nodeDeclarations(line)) {
         if (!declared.has(id)) {
           declared.set(id, lineIdx + 1);
         }
