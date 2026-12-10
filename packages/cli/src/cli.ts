@@ -34,25 +34,27 @@ const { version } = createRequire(import.meta.url)('../package.json') as {
   version: string;
 };
 
+/**
+ * The `--format json` report. A finding is spelled as core's `Diagnostic`
+ * spells it (`ruleId`, `column`, `'warning'`), the names every adapter and the
+ * MCP tool use. Documented in docs/json-output.md.
+ */
 interface DiagramResult {
   line: number;
-  col: number;
+  column: number;
   type: string;
   ok: boolean;
   error?: {
     message: string;
     line?: number;
-    col?: number;
+    column?: number;
     raw?: string;
     suggestion?: string;
     fixable?: boolean;
   };
-  warnings: Array<{
-    rule: string;
-    message: string;
-    line?: number;
-    severity: 'warn' | 'error';
-  }>;
+  warnings: Array<
+    Pick<Diagnostic, 'ruleId' | 'message' | 'line' | 'column' | 'severity'>
+  >;
 }
 
 interface FileResult {
@@ -280,10 +282,11 @@ async function runJsonMode(
       fileCache,
     );
     const toWarning = (d: Diagnostic) => ({
-      rule: d.ruleId,
+      ruleId: d.ruleId,
       message: d.message,
       line: d.line,
-      severity: d.severity === 'error' ? ('error' as const) : ('warn' as const),
+      column: d.column,
+      severity: d.severity,
     });
     for (const block of blocks) {
       const { diagnostics } = block;
@@ -298,7 +301,7 @@ async function runJsonMode(
       }
       const dr: DiagramResult = {
         line: block.line,
-        col: block.col,
+        column: block.col,
         type: block.type,
         ok: !syntaxDiag,
         warnings: warningDiags.map(toWarning),
@@ -308,7 +311,7 @@ async function runJsonMode(
         dr.error = {
           message: syntaxDiag.message,
           line: syntaxDiag.line,
-          col: syntaxDiag.column,
+          column: syntaxDiag.column,
           raw: syntaxDiag.raw,
           suggestion: syntaxDiag.suggestion,
           fixable: syntaxDiag.fixable,
@@ -345,7 +348,7 @@ async function runJsonMode(
         diagrams: [
           {
             line: 0,
-            col: 0,
+            column: 0,
             type: 'unknown',
             ok: false,
             error: { message: `cannot read file: ${msg}` },
