@@ -75,6 +75,27 @@ export interface ValidateResult {
 }
 
 /**
+ * The path that decides how `text` is read: `path` when the call gave one,
+ * else `diagram.md` when the text holds a fenced `mermaid` block and
+ * `diagram.mmd` (one whole diagram) when it does not. Only the extension
+ * matters to core. Shared by every tool that reads a diagram, so they agree
+ * on what the text is.
+ *
+ * @internal
+ */
+export function documentPath(text: string, path?: string): string {
+  // Without a path, whether the text is Markdown is a fact about the text, so
+  // it is decided with every fence marker. The config's `fences` then decides
+  // which blocks are linted, as it does for a Markdown file the CLI scans.
+  return (
+    path ??
+    (extractMermaidBlocks('diagram.md', text).length > 0
+      ? 'diagram.md'
+      : 'diagram.mmd')
+  );
+}
+
+/**
  * Validate Mermaid source through core's shared lint path — the one the CLI
  * and every other adapter use — so the verdict and each diagnostic match what
  * `mermaid-lint` reports for the same text.
@@ -103,14 +124,7 @@ export async function validateMermaid(
 ): Promise<ValidateResult> {
   const { diagram } = input;
   const strict = input.strict ?? config.strict ?? false;
-  // Without a path, whether the text is Markdown is a fact about the text, so
-  // it is decided with every fence marker. The config's `fences` then decides
-  // which blocks are linted, as it does for a Markdown file the CLI scans.
-  const path =
-    input.path ??
-    (extractMermaidBlocks('diagram.md', diagram).length > 0
-      ? 'diagram.md'
-      : 'diagram.mmd');
+  const path = documentPath(diagram, input.path);
   const { blocks, document } = await lintDocument(
     path,
     diagram,

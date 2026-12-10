@@ -1,20 +1,10 @@
-import { readFileSync, realpathSync } from 'node:fs';
-import {
-  basename,
-  dirname,
-  isAbsolute,
-  join,
-  relative,
-  resolve,
-  sep,
-} from 'node:path';
-import {
-  JavaScriptConfigError,
-  findConfig,
-  validateConfig,
-} from '@mermaid-lint/core';
+import { readFileSync } from 'node:fs';
+import { getEngineVersions } from '@mermaid-lint/core';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { loadProjectConfig } from './config.js';
+import { explainRules } from './explain.js';
+import { fixMermaid } from './fix.js';
 import { validateMermaid } from './validate.js';
 
 const { version } = JSON.parse(
@@ -46,23 +36,12 @@ const diagnosticSchema = z.object({
 });
 
 /**
- * A directory with its symlinks resolved, as far as it exists: the part that
- * is not on disk yet is kept as written.
+ * Sent to the client at initialization. Clients differ in whether they show
+ * server instructions to the model, so the tool's own description still says
+ * everything needed to use it; this is the nudge to call it at all.
  */
-function realDirectory(dir: string): string {
-  try {
-    return realpathSync(dir);
-  } catch {
-    const parent = dirname(dir);
-    return parent === dir ? dir : join(realDirectory(parent), basename(dir));
-  }
-}
-
-/** Whether `dir` is `root` or lies beneath it, once symlinks are resolved. */
-function isWithin(root: string, dir: string): boolean {
-  const rel = relative(realDirectory(root), realDirectory(dir));
-  return !(rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel));
-}
+const INSTRUCTIONS =
+  "Use validate_mermaid to check Mermaid diagrams. Call it on every Mermaid diagram you write or edit, whether in a Markdown file, a .mmd file, or a reply, before you show or save it, and pass `path` when the diagram belongs in a file so the project's own config applies. Mermaid syntax is easy to get wrong in ways that only show when the diagram fails to render. When the result is not `ok`, fix what it reports and call it again until it is; fix_mermaid applies the fixes marked `fixable`.";
 
 /**
  * Options for {@link createServer}.
@@ -94,8 +73,10 @@ export interface ServerOptions {
 }
 
 /**
- * Build an MCP server exposing the `validate_mermaid` tool. Connect it to a
- * transport to serve it; the `mermaid-lint-mcp` bin does so over stdio.
+ * Build an MCP server exposing the `validate_mermaid`, `fix_mermaid` and
+ * `explain_rule` tools, with instructions telling the client when to call
+ * them. Connect it to a transport to serve it; the `mermaid-lint-mcp` bin
+ * does so over stdio.
  *
  * Each call looks the project's config up again, so an edit to it applies to
  * the next call without a restart (but see core's `findConfig` for JavaScript
@@ -107,7 +88,10 @@ export interface ServerOptions {
  * @public
  */
 export function createServer(options: ServerOptions = {}): McpServer {
-  const server = new McpServer({ name: '@mermaid-lint/mcp', version });
+  const server = new McpServer(
+    { name: '@mermaid-lint/mcp', version },
+    { instructions: INSTRUCTIONS },
+  );
 
   server.registerTool(
     'validate_mermaid',
@@ -162,6 +146,19 @@ export function createServer(options: ServerOptions = {}): McpServer {
             }),
           )
           .describe('Each diagram that was checked, in order.'),
+        engine: z
+          .object({
+            core: z.string().describe('`@mermaid-lint/core`.'),
+            mermaid: z
+              .string()
+              .describe('mermaid.js, the authority on syntax.'),
+            merman: z
+              .string()
+              .describe('`@mermanjs/web-analysis`, the WASM fast path.'),
+          })
+          .describe(
+            'Versions of the code that produced this verdict. Two results agree only if these match; include them when reporting a wrong verdict.',
+          ),
         config: z
           .string()
           .optional()
@@ -176,55 +173,152 @@ export function createServer(options: ServerOptions = {}): McpServer {
       },
     },
     async ({ diagram, path, strict }) => {
-      // The file is only a place: where its package's config would be found
-      // and what kind of file it is. It is never opened, and may lie outside
-      // the directory the server was started in.
-      const cwd = options.cwd ?? process.cwd();
-      // Symlinks are resolved before the search, so it walks up through the
-      // directories the file really lives in. A walk up the path as written
-      // could pass through directories the check below never saw.
-      const searchFrom =
-        path === undefined
-          ? options.cwd
-          : realDirectory(dirname(resolve(cwd, path)));
-      // `--allow-js-config` is the user trusting the project the server was
-      // started in. `path` is chosen by the caller, possibly on the word of
-      // text it read, so it must not stretch that trust to any directory on
-      // disk: outside the server's directory a JavaScript config is refused
-      // as if the flag were not set.
-      const outside = searchFrom !== undefined && !isWithin(cwd, searchFrom);
-      // A config that cannot be read or used fails the call, as it fails the
-      // CLI (exit 2): falling back to the defaults would hand back a verdict
-      // the project's own lint run does not agree with. The SDK reports a
-      // throw from here as a tool error carrying the message.
-      const found = await findConfig(searchFrom, {
-        javascript: options.allowJsConfig === true && !outside,
-      }).catch((err: unknown) => {
-        if (err instanceof JavaScriptConfigError && options.allowJsConfig) {
-          throw new Error(
-            `config error: ${err.path} is a JavaScript config, and \`path\` is outside the directory the server was started in. --allow-js-config only covers configs reached from inside that directory. Ask the user to start the server in that project, or to use a JSON config there.`,
-          );
-        }
-        if (err instanceof JavaScriptConfigError) {
-          throw new Error(
-            `config error: ${err.path} is a JavaScript config, which this server does not run unless it is started with --allow-js-config. Ask the user to add that flag to the server's arguments in their MCP client config if they trust this project, or to use a JSON config.`,
-          );
-        }
-        throw new Error(
-          `config error: ${err instanceof Error ? err.message : String(err)}`,
-        );
-      });
-      const problem = found && validateConfig(found.config);
-      if (found && problem !== undefined) {
-        throw new Error(`config error: ${problem} (${found.path})`);
-      }
+      const found = await loadProjectConfig(path, options);
       const result = {
         ...(await validateMermaid({ diagram, path, strict }, found?.config)),
+        engine: getEngineVersions(),
         ...(found && { config: found.path }),
       };
       return {
         content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
         structuredContent: result,
+      };
+    },
+  );
+
+  // Fixing is its own tool, never an option of `validate_mermaid`, so that a
+  // verdict always describes exactly the text it was handed.
+  server.registerTool(
+    'fix_mermaid',
+    {
+      title: 'Fix Mermaid',
+      description:
+        "Apply mermaid-lint's autofixer to Mermaid diagram source and return the corrected text. Makes exactly the fixes `mermaid-lint --fix` makes, under the project's `fences` config: flowchart `->` arrows become `-->`, sequence messages missing a colon get one, and an unclosed fence is closed. Use it when `validate_mermaid` reports an error with `fixable: true`. Nothing is written: save `fixed` yourself. Returns `fixed` (the whole corrected text), `changed`, `changes` (each line rewritten or added), and `validation`, the `validate_mermaid` verdict on `fixed`; errors it cannot fix are still reported there, so fix those by hand.",
+      inputSchema: {
+        diagram: z
+          .string()
+          .describe(
+            'Mermaid source: a bare diagram, or Markdown containing fenced ```mermaid blocks.',
+          ),
+        path: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            'The file the text is from or will be written to, as for validate_mermaid: it picks the project config and whether the text is one `.mmd` diagram or Markdown. The file is neither read nor written.',
+          ),
+        strict: z
+          .boolean()
+          .optional()
+          .describe(
+            "Treat warnings as failures in `validation`. Defaults to the project config's `strict`, else false. It changes no fix.",
+          ),
+      },
+      outputSchema: {
+        fixed: z
+          .string()
+          .describe(
+            'The whole corrected text; the input unchanged when there was nothing to fix.',
+          ),
+        changed: z
+          .boolean()
+          .describe('Whether `fixed` differs from the input.'),
+        changes: z
+          .array(
+            z.object({
+              line: z.number().describe('1-indexed line of `fixed`.'),
+              before: z
+                .string()
+                .optional()
+                .describe(
+                  'The input line it replaced; absent for an added line, such as a closing fence.',
+                ),
+              after: z.string().describe('The line as it is in `fixed`.'),
+            }),
+          )
+          .describe('Each line that was rewritten or added, in order.'),
+        validation: z
+          .object({
+            ok: z.boolean(),
+            errors: z.array(diagnosticSchema),
+            warnings: z.array(diagnosticSchema),
+            diagramCount: z.number(),
+            diagrams: z.array(z.object({ type: z.string(), line: z.number() })),
+          })
+          .describe(
+            'What validate_mermaid returns for `fixed`, with lines of `fixed`.',
+          ),
+        config: z
+          .string()
+          .optional()
+          .describe(
+            'Path of the mermaid-lint config that was applied. Absent when the built-in defaults were used.',
+          ),
+      },
+      annotations: {
+        // It returns text and writes nothing.
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async ({ diagram, path, strict }) => {
+      const found = await loadProjectConfig(path, options);
+      const result = {
+        ...(await fixMermaid({ diagram, path, strict }, found?.config)),
+        ...(found && { config: found.path }),
+      };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+        structuredContent: result,
+      };
+    },
+  );
+
+  server.registerTool(
+    'explain_rule',
+    {
+      title: 'Explain Mermaid lint rule',
+      description:
+        "Explain a mermaid-lint semantic rule: its default severity, the diagram types it checks, and what it catches and why. The same data as `mermaid-lint explain <rule-id>`. Pass the `ruleId` from a `validate_mermaid` diagnostic, or omit it to list every rule. It describes the rule's defaults, not the project config: `validate_mermaid` reports the severity that applies.",
+      inputSchema: {
+        ruleId: z
+          .string()
+          .optional()
+          .describe(
+            'A rule id, such as "no-self-loop" or "duplicate-ids". Omit it to list every rule. An unknown id fails the call with a message listing the valid ids.',
+          ),
+      },
+      outputSchema: {
+        rules: z
+          .array(
+            z.object({
+              ruleId: z.string(),
+              defaultSeverity: z
+                .enum(['off', 'warn', 'error'])
+                .describe('The severity when no config changes it.'),
+              docsScope: z
+                .string()
+                .describe('The diagram types the rule checks.'),
+              description: z
+                .string()
+                .describe('What the rule catches, and why, in one line.'),
+            }),
+          )
+          .describe('The rule asked for, or every rule when none was given.'),
+      },
+      annotations: {
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async ({ ruleId }) => {
+      // The SDK reports a throw from here (an unknown id) as a tool error.
+      const result = explainRules(ruleId);
+      return {
+        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+        structuredContent: { ...result },
       };
     },
   );
