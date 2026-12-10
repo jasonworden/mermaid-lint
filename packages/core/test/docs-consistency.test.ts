@@ -10,6 +10,7 @@ type PackageJson = {
   private?: boolean;
   repository?: { type?: string; url?: string; directory?: string };
   packageManager?: string;
+  scripts?: Record<string, string>;
   engines?: Record<string, string>;
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
@@ -345,6 +346,37 @@ describe('docs consistency', () => {
       'Expected docs/json-output.md to include a JSON version example',
     ).toBeGreaterThan(0);
     expect(versions).toEqual(versions.map(() => cliPackage.version));
+  });
+
+  // pre-commit installs the repo root, which has no bin, so each hook pulls
+  // the published CLI in through additional_dependencies. That pin, and the
+  // versions shown in docs/ci-and-precommit.md, move with the lockstep version.
+  it('keeps the pre-commit hook pins in sync with the CLI package version', () => {
+    const cliPackage = readJson<PackageJson>('packages/cli/package.json');
+    const hooks = readRepoFile('.pre-commit-hooks.yaml');
+    const docs = readRepoFile('docs/ci-and-precommit.md');
+
+    const hookIds = [...hooks.matchAll(/^- id:\s*(\S+)/gm)].map((m) => m[1]);
+    expect(hookIds).toEqual(['mermaid-lint', 'mermaid-lint-strict']);
+
+    const pins = [
+      ...`${hooks}\n${docs}`.matchAll(/'@mermaid-lint\/cli@([^']+)'/g),
+    ].map((match) => match[1]);
+    // One per hook, plus the local-hook fallback in the docs.
+    expect(pins.length).toBe(hookIds.length + 1);
+    expect(pins).toEqual(pins.map(() => cliPackage.version));
+
+    const revs = [...`${hooks}\n${docs}`.matchAll(/rev:\s*v(\S+)/g)].map(
+      (match) => match[1],
+    );
+    expect(revs.length).toBeGreaterThan(0);
+    expect(revs).toEqual(revs.map(() => cliPackage.version));
+  });
+
+  // pre-commit 4.7+ installs the hook repo as an npm git dependency, which runs
+  // the root `prepare` script without the root's dev dependencies installed.
+  it('keeps the root prepare script tolerant of a missing husky', () => {
+    expect(rootPackageJson.scripts?.prepare).toBe('husky || true');
   });
 
   it('documents the current JSON warning fields', () => {

@@ -32,7 +32,32 @@ The JSON schema is documented in [docs/json-output.md](json-output.md).
 
 ## Pre-commit hook (any language)
 
-Using [`pre-commit`](https://pre-commit.com):
+Using [`pre-commit`](https://pre-commit.com) 4.7.0 or later, point at this
+repository and pin a release tag:
+
+```yaml
+# .pre-commit-config.yaml
+repos:
+  - repo: https://github.com/jasonworden/mermaid-lint
+    rev: v0.56.0
+    hooks:
+      - id: mermaid-lint
+```
+
+`pre-commit autoupdate` moves `rev:` to the latest release. Each tag's hook
+runs the `@mermaid-lint/cli` version released with it.
+
+| Hook id | Runs | Fails on |
+|---|---|---|
+| `mermaid-lint` | `mermaid-lint` | parse errors and error-severity rules |
+| `mermaid-lint-strict` | `mermaid-lint --strict` | the above, plus warnings |
+
+Both hooks check `.md`, `.mdx`, `.markdown`, and `.mmd` files. Extra CLI flags
+go in `args:` (for example `args: [--no-semantic]`).
+
+pre-commit releases before 4.7.0 can't install the hook: they run a plain
+`npm install` in the root of this repository, which is a pnpm workspace. On an
+older pre-commit, use a local hook instead, and pin the version yourself:
 
 ```yaml
 # .pre-commit-config.yaml
@@ -42,9 +67,9 @@ repos:
       - id: mermaid-lint
         name: Validate Mermaid diagrams
         language: node
-        entry: npx mermaid-lint
-        types: [markdown]
-        pass_filenames: true
+        entry: mermaid-lint
+        additional_dependencies: ['@mermaid-lint/cli@0.56.0']
+        files: \.(md|mdx|markdown|mmd)$
 ```
 
 ## Pre-commit hook (Node.js / JavaScript projects)

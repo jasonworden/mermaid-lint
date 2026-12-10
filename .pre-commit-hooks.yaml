@@ -1,0 +1,31 @@
+# Hooks for https://pre-commit.com. Users pin a release tag:
+#
+#   - repo: https://github.com/jasonworden/mermaid-lint
+#     rev: v0.56.0
+#     hooks:
+#       - id: mermaid-lint
+#
+# pre-commit installs this repo's root, a private pnpm workspace with no bin, so
+# the command comes from the published CLI in additional_dependencies. Its
+# version moves in lockstep with the @mermaid-lint/* packages; the docs
+# consistency test fails if it drifts.
+#
+# pre-commit 4.7.0 is the first release that installs a node hook repo with
+# `npm install git+file://...`. Earlier releases run a bare `npm install` in the
+# repo root, which can't resolve the root's pnpm `catalog:` dev dependencies.
+- id: mermaid-lint
+  name: mermaid-lint
+  description: Validate Mermaid diagrams in Markdown and .mmd files.
+  language: node
+  entry: mermaid-lint
+  additional_dependencies: ['@mermaid-lint/cli@0.56.0']
+  files: \.(md|mdx|markdown|mmd)$
+  minimum_pre_commit_version: '4.7.0'
+- id: mermaid-lint-strict
+  name: mermaid-lint (strict)
+  description: Validate Mermaid diagrams and also fail on semantic warnings.
+  language: node
+  entry: mermaid-lint --strict
+  additional_dependencies: ['@mermaid-lint/cli@0.56.0']
+  files: \.(md|mdx|markdown|mmd)$
+  minimum_pre_commit_version: '4.7.0'
