@@ -3,8 +3,8 @@
 The first step of [#229](https://github.com/jasonworden/mermaid-lint/issues/229):
 a validation backend on mermaid 13, compared with mermaid 12 on verdicts and
 positions. Nothing here ships. `validateWithMermaid13` is not exported from
-`@mermaid-lint/core`, `validateBlock` does not call it, and mermaid 13 is a
-dev-only dependency.
+`@mermaid-lint/core`, `validateBlock` calls it only under a spike-only
+environment switch, and mermaid 13 is a dev-only dependency.
 
 Measured on `mermaid@13.0.0-beta.5` against the pinned `mermaid@12.4.1`,
 Node 26.

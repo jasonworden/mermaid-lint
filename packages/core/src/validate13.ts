@@ -1,6 +1,7 @@
 // SPIKE (#229): a validation backend on mermaid 13, for comparison only.
 //
-// Not exported from the package entry and not wired into `validateBlock`.
+// Not exported from the package entry. `validateBlock` calls it only when
+// MERMAID_LINT_SPIKE_BACKEND=13 is set, which is a switch for this spike.
 // mermaid 13 is installed as the dev-only alias `mermaid-13`, so a published
 // build cannot load it; `scripts/mermaid13-probe.mjs` and the tests are the
 // only callers. See docs/mermaid-13-spike.md for what the comparison found.
