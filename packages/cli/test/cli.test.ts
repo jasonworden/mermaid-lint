@@ -1780,17 +1780,34 @@ describe('mermaid-lint CLI', () => {
 
     it('never reads or writes the lint cache', () => {
       const dir = doctorFixture();
-      const before = run(['doctor', '--all', '--format', 'json'], dir);
-      // A cache that would change the counts if doctor replayed it.
-      writeFileSync(
-        join(dir, '.mermaidlintcache'),
-        JSON.stringify({ schema: 2, key: 'any', files: {} }),
-      );
-      const after = run(['doctor', '--all', '--format', 'json'], dir);
-      expect(after.stdout).toBe(before.stdout);
-      expect(
-        JSON.parse(readFileSync(join(dir, '.mermaidlintcache'), 'utf8')),
-      ).toEqual({ schema: 2, key: 'any', files: {} });
+      const pristine = doctorFixture();
+      const cachePath = join(dir, '.mermaidlintcache');
+
+      // Build a real cache with the lint CLI, then tamper the stored entries
+      // (keeping each file's hash and the cache key valid) so a replay would
+      // change what doctor reports.
+      run(['--all', '--cache'], dir);
+      const cache = JSON.parse(readFileSync(cachePath, 'utf8'));
+      for (const file of Object.values<{
+        blocks: { type: string; diagnostics: { ruleId: string }[] }[];
+      }>(cache.files)) {
+        for (const block of file.blocks) {
+          block.type = 'tamperedType';
+          for (const d of block.diagnostics) d.ruleId = 'tampered-rule';
+        }
+      }
+      writeFileSync(cachePath, JSON.stringify(cache));
+
+      // Precondition: the lint run does replay the tampered cache.
+      const replay = run(['--all', '--cache'], dir);
+      expect(replay.stdout).toContain('tampered-rule');
+
+      const tamperedBytes = readFileSync(cachePath);
+      const r = run(['doctor', '--all', '--format', 'json'], dir);
+      const expected = run(['doctor', '--all', '--format', 'json'], pristine);
+      expect(r.stdout).toBe(expected.stdout);
+      expect(r.stdout).not.toContain('tampered');
+      expect(readFileSync(cachePath).equals(tamperedBytes)).toBe(true);
     });
 
     it('--format badge prints a shields endpoint', () => {

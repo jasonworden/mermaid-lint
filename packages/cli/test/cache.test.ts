@@ -46,7 +46,7 @@ const RESULT: CachedFile = {
       column: 1,
       message: 'suppression directive suppressed nothing',
       ruleId: 'suppression-unused',
-      severity: 'warn',
+      severity: 'warning',
     },
   ],
   fileSuppressions: { total: 1, byRule: { 'duplicate-ids': 1 } },
