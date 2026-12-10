@@ -102,6 +102,19 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
   [docs/ci-and-precommit.md](docs/ci-and-precommit.md). pre-commit installs
   this repo's root as an npm git dependency, so keep the root `prepare` script
   as `husky || true`: npm runs it there without the dev dependencies.
+- **A stack of PRs (`gh stack`) that will merge together bumps the version
+  once, on its top PR.** The lower PRs leave every version line and pin alone,
+  so the stack is one release and its branches do not all conflict on the same
+  lines. Use the highest bump any PR in the stack needs. Give a lower PR its
+  own bump only when the stack will not merge in one go: a breaking change
+  that should be a release of its own, or a PR meant to ship well before the
+  rest. In that case merge bottom-up and wait for each release to publish
+  before merging the next PR. A PR in a stack cannot be merged with
+  `gh pr merge`; use `gh stack merge <pr-number>`, which merges everything up
+  to and including that PR. After a lower PR is squash-merged, the PR above
+  it is retargeted to `main` and shows conflicts with the squashed copy of
+  work it already contains: merge `main` into it and check that its diff
+  against `main` is only its own change.
 - **Releases authenticate by npm trusted publishing (OIDC); there is no
   `NPM_TOKEN`.** npm matches the publish against a trusted publisher configured
   on npmjs.com for *each* package, keyed on this repository and the workflow
