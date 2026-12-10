@@ -95,6 +95,13 @@ npm install @mermaid-lint/core
 | --- | --- | --- |
 | `detectDiagramType` | `(body) => string` | Detect a diagram's type keyword (e.g. `'flowchart'`), or `'unknown'`. |
 
+### Engine versions
+
+| Symbol | Signature | Description |
+| --- | --- | --- |
+| `getEngineVersions` | `() => EngineVersions` | The installed core, mermaid, and merman versions, resolved from core's own dependencies — for keying caches of lint results (the CLI's `--cache` uses it). |
+| `EngineVersions` | `interface` | `{ core, mermaid, merman }`. |
+
 ### Config
 
 | Symbol | Signature | Description |

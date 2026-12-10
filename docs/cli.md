@@ -31,6 +31,7 @@ npx mermaid-lint --strict               # treat semantic warnings as errors
 npx mermaid-lint --no-semantic          # skip semantic checks
 npx mermaid-lint --fix                  # autofix mechanical issues
 npx mermaid-lint --fix "docs/**/*.md"   # autofix only matching files
+npx mermaid-lint --cache                # skip files unchanged since the last --cache run
 npx mermaid-lint explain no-self-loop   # print a rule's default severity, scope, and rationale
 ```
 
@@ -111,6 +112,39 @@ for an upload workflow.
 - Close unclosed Markdown code fences when the CLI owns the file rewrite.
 
 Semantic findings are reported but never auto-changed.
+
+## Caching
+
+`--cache` skips files whose contents have not changed since the last `--cache`
+run and replays their stored results, so repeated local runs only re-lint what
+you edited. Output and exit codes are identical to an uncached run.
+
+```bash
+npx mermaid-lint --cache
+npx mermaid-lint --cache --cache-location .cache/mermaidlint
+```
+
+- The cache lives in `.mermaidlintcache` in the current directory, or wherever
+  `--cache-location <path>` points (the directory must exist). Add it to your
+  `.gitignore`:
+
+  ```gitignore
+  .mermaidlintcache
+  ```
+
+- Each file is keyed on its path, relative to the cache file, and a SHA-256
+  hash of its contents.
+- The whole cache is discarded when anything else that decides results
+  changes: the mermaid-lint version, the installed mermaid and merman versions,
+  the Node.js version, or the resolved rules and `fences` (from config,
+  `--no-semantic`, or `semantic: false`). `--strict`, `--quiet`, and `--format`
+  only change how results are shown, so they share one cache.
+- Entries for files not linted in a run are kept; entries for files that no
+  longer exist are dropped.
+- `--fix` runs and stdin (`-`) never read or write the cache.
+- A missing, corrupt, or outdated cache file is ignored and rewritten. If the
+  cache cannot be written, text output warns on stderr and the run's result is
+  unaffected.
 
 ## Non-JavaScript Projects
 
