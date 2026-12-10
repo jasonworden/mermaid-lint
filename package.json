@@ -16,7 +16,7 @@
     "bench": "node scripts/bench-semantic.mjs",
     "bench:types": "node scripts/bench-types.mjs",
     "probe:parity": "node scripts/parity-probe.mjs",
-    "prepare": "husky"
+    "prepare": "husky || true"
   },
   "lint-staged": {
     "*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,json,jsonc}": "biome check --write"

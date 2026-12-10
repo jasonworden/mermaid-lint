@@ -96,7 +96,11 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
   bump lands on `main`, then creates the `v*` tag and GitHub Release itself.
   When you bump the version, also update the `--format json` `version`
   assertions in `packages/cli/test/cli.test.ts` (they hard-code the current
-  version).
+  version), the `@mermaid-lint/cli@x.y.z` pins in `.pre-commit-hooks.yaml`,
+  and the pins and `rev: vx.y.z` in
+  [docs/ci-and-precommit.md](docs/ci-and-precommit.md). pre-commit installs
+  this repo's root as an npm git dependency, so keep the root `prepare` script
+  as `husky || true`: npm runs it there without the dev dependencies.
 - **Releases authenticate by npm trusted publishing (OIDC); there is no
   `NPM_TOKEN`.** npm matches the publish against a trusted publisher configured
   on npmjs.com for *each* package, keyed on this repository and the workflow
