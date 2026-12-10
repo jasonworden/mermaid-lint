@@ -12,15 +12,15 @@ npx mermaid-lint --format json --all
 
 ```json
 {
-  "version": "0.60.0",
+  "version": "0.62.0",
   "files": [
     {
       "path": "docs/api.md",
       "diagrams": [
-        { "line": 42, "col": 1, "type": "flowchart", "ok": true,
-          "warnings": [{ "rule": "duplicate-ids", "message": "node \"A\" declared with label \"Start\" (line 44) and \"Begin\" (line 49)", "line": 49, "severity": "error" }] },
-        { "line": 89, "col": 1, "type": "sequenceDiagram", "ok": false,
-          "error": { "message": "sequence message is missing a colon", "line": 91, "col": 5,
+        { "line": 42, "column": 1, "type": "flowchart", "ok": true,
+          "warnings": [{ "ruleId": "duplicate-ids", "message": "node \"A\" declared with label \"Start\" (line 44) and \"Begin\" (line 49)", "line": 49, "column": 1, "severity": "error" }] },
+        { "line": 89, "column": 1, "type": "sequenceDiagram", "ok": false,
+          "error": { "message": "sequence message is missing a colon", "line": 91, "column": 5,
                      "raw": "Expecting 'TXT', got 'NEWLINE'", "suggestion": "Alice->>Bob: hello", "fixable": true },
           "warnings": [] }
       ],
@@ -34,21 +34,28 @@ npx mermaid-lint --format json --all
 }
 ```
 
+A finding is spelled the way core's `Diagnostic` spells it — `ruleId`, `line`,
+`column`, `message`, and a `severity` of `"error"` or `"warning"` — which is
+also what the remark, markdownlint and textlint adapters and the
+`@mermaid-lint/mcp` tool report. Before 0.62.0 this report used its own names;
+see [Changed in 0.62.0](#changed-in-0620).
+
 ## Fields
 
 - **`version`** — the mermaid-lint version that produced the report.
 - **`files[]`** — one entry per scanned file, including files with no diagrams and files that could not be read.
   - **`path`** — the file path.
   - **`diagrams[]`** — one entry per Mermaid block in the file.
-    - **`line` / `col`** — 1-indexed position of the fence opener in the file.
+    - **`line` / `column`** — 1-indexed position of the fence opener in the file.
+      A file that could not be read is reported as one diagram at `0` / `0`.
     - **`type`** — detected diagram type (e.g. `flowchart`, `sequenceDiagram`).
     - **`ok`** — `true` if the diagram parses.
-    - **`error`** — present when `ok` is `false`: `{ message, line, col }` with the
+    - **`error`** — present when `ok` is `false`: `{ message, line, column }` with the
       precise location of the syntax error, plus three optional fields:
       - **`message`** — human-readable and, for a parser failure, *translated*:
         it names the defect (see [error-messages.md](error-messages.md)) rather
         than echoing mermaid's grammar-level wording, and cites no line of its
-        own — the position is already carried structurally in `line`/`col`.
+        own — the position is already carried structurally in `line`/`column`.
       - **`raw`** — mermaid's own original message, present only for parser
         failures (structural defects like an unclosed fence never reach a
         parser and carry none). Any line number mermaid cites inside it is
@@ -60,7 +67,10 @@ npx mermaid-lint --format json --all
         line-mapped: rewriting a number inside it could corrupt a number the
         author actually typed.
       - **`fixable`** — `true` when `--fix` would write `suggestion` verbatim.
-    - **`warnings[]`** — semantic findings: `{ rule, message, line, severity }`. See
+    - **`warnings[]`** — semantic findings:
+      `{ ruleId, message, line, column, severity }`. `severity` is `"error"` or
+      `"warning"`: a rule configured as `"warn"` reports `"warning"` here. (The
+      config file's own values, `"off" | "warn" | "error"`, are unchanged.) See
       [semantic-rules.md](semantic-rules.md) for the rule list and how to tune
       severity.
   - **`warnings[]`** — document-level findings no single diagram owns:
@@ -82,6 +92,26 @@ too — not an offset into the diagram body. `error.suggestion` is the one field
 that is deliberately exempt: it quotes the author's source line verbatim, and
 running the same mapping over it would risk rewriting a number the author
 actually typed.
+
+## Changed in 0.62.0
+
+0.62.0 renamed three things in this report so it uses the same names as every
+other mermaid-lint integration. This is a breaking change for anything that
+parses it.
+
+| Before 0.62.0 | 0.62.0 and later | Where |
+|---|---|---|
+| `rule` | `ruleId` | `diagrams[].warnings[]`, `files[].warnings[]` |
+| `col` | `column` | `diagrams[]`, `diagrams[].error` |
+| `"severity": "warn"` | `"severity": "warning"` | `diagrams[].warnings[]`, `files[].warnings[]` |
+
+Each warning also gained a `column`. Nothing else moved: a syntax error is
+still the diagram's separate `error` object, and `summary` is unchanged. To
+migrate, read `ruleId` and `column` where you read `rule` and `col`, and compare
+`severity` against `"warning"`. A script that has to handle both sides of the
+upgrade can branch on the report's top-level `version`. The `doctor` report and
+SARIF output did not change, and neither did the config file's rule severities
+(`"off"`, `"warn"`, `"error"`).
 
 ## SARIF output
 
@@ -111,7 +141,7 @@ if out['summary']['errors']:
 
 ```json
 {
-  "version": "0.60.0",
+  "version": "0.62.0",
   "files": { "scanned": 18, "withDiagrams": 4, "unreadable": 0 },
   "diagrams": 5,
   "types": { "flowchart": 3, "graph": 1, "timeline": 1 },

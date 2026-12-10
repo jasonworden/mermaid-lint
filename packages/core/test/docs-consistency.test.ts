@@ -398,7 +398,7 @@ describe('docs consistency', () => {
     const docs = readRepoFile('docs/json-output.md');
 
     expect(docs).toContain('"severity":');
-    expect(docs).toContain('{ rule, message, line, severity }');
+    expect(docs).toContain('{ ruleId, message, line, column, severity }');
   });
 
   it('documents the root packageManager and Node engine pins', () => {

@@ -21,7 +21,7 @@ npx mermaid-lint --format sarif --all > mermaid-lint.sarif
       "tool": {
         "driver": {
           "name": "mermaid-lint",
-          "version": "0.60.0",
+          "version": "0.62.0",
           "informationUri": "https://github.com/jasonworden/mermaid-lint",
           "rules": [
             { "id": "mermaid-syntax", "shortDescription": { "text": "..." },
@@ -63,15 +63,15 @@ npx mermaid-lint --format sarif --all > mermaid-lint.sarif
     failure. (A suppression directive still names a parse failure `mermaid`;
     see [semantic-rules.md](semantic-rules.md#suppressions).)
   - **`level`** — `error` for parse failures and for semantic findings at
-    `error` severity; `warning` for `warn` findings. `--strict` changes the
-    exit code, not the level.
+    `error` severity; `warning` for the rest, as in the JSON `severity`.
+    `--strict` changes the exit code, not the level.
   - **`message.text`** — the same text as the JSON `message`.
   - **`locations[0].physicalLocation`** — `artifactLocation.uri` is the file
     path relative to the working directory, written as a URI reference
     (forward slashes on every platform, percent-encoded), so run mermaid-lint
     from the repository root for code scanning to match files. Stdin input
     (`-`) is reported as `stdin`. `region.startLine` / `startColumn` are
-    1-based file coordinates, the same numbers as the JSON `line`/`col`.
+    1-based file coordinates, the same numbers as the JSON `line`/`column`.
   - **`properties`** — `raw`, `suggestion`, and `fixable` for parse failures,
     with the same meaning as the JSON `error` fields in
     [json-output.md](json-output.md#fields).

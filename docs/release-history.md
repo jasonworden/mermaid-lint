@@ -24,6 +24,7 @@ timeline TD
   v0.54 : mermaid 12 (use case + agentflow diagrams) + Node.js floor raised to 22.12
   v0.57 : SARIF output, --changed / --since, --cache, published pre-commit hooks
   v0.60 : MCP server for AI coding agents, with a validate_mermaid tool that honors project config
+  v0.62 : breaking change to --format json, which now uses core's diagnostic field names (ruleId, column, warning)
 ```
 
 The `v0.9` milestone refers to the `remark` plugin surface in the

@@ -1,6 +1,6 @@
 {
   "name": "@mermaid-lint/mcp",
-  "version": "0.60.0",
+  "version": "0.62.0",
   "type": "module",
   "description": "MCP server that validates Mermaid diagrams with mermaid.js itself",
   "repository": {
