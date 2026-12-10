@@ -180,8 +180,13 @@ export function createServer(options: ServerOptions = {}): McpServer {
       // and what kind of file it is. It is never opened, and may lie outside
       // the directory the server was started in.
       const cwd = options.cwd ?? process.cwd();
+      // Symlinks are resolved before the search, so it walks up through the
+      // directories the file really lives in. A walk up the path as written
+      // could pass through directories the check below never saw.
       const searchFrom =
-        path === undefined ? options.cwd : dirname(resolve(cwd, path));
+        path === undefined
+          ? options.cwd
+          : realDirectory(dirname(resolve(cwd, path)));
       // `--allow-js-config` is the user trusting the project the server was
       // started in. `path` is chosen by the caller, possibly on the word of
       // text it read, so it must not stretch that trust to any directory on
