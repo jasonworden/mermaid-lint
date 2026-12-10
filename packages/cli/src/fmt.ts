@@ -20,7 +20,8 @@ them, and the config file's "files", "ignore", "extensions" and "fences" apply.
                      result to stdout. Cannot be combined with paths.
   --check            Write nothing; list the files that would change, and exit
                      1 if there are any.
-  --indent <n|tab>   One indentation level: 1 to 8 spaces, or tab (default: 4).
+  --indent <n|tab>   One indentation level: 1 to 8 spaces, or tab. Overrides the
+                     config file's "fmt": { "indent": ... } (default: 4).
   --all, --no-gitignore, --include, --exclude, --ext, --changed, --since
                      Choose files as for a lint run; see mermaid-lint --help.
 
@@ -47,7 +48,8 @@ export async function runFmt(argv: string[]): Promise<number> {
   const prepared = await prepareRun(args);
   if (typeof prepared === 'number') return prepared;
   const { files, fences, stdinEntry } = prepared;
-  const opts = { fences, indent: args.indent };
+  // --indent, then the config file's fmt.indent, then formatText's default.
+  const opts = { fences, indent: args.indent ?? prepared.fmtIndent };
 
   if (stdinEntry) {
     if (files.length > 0) {

@@ -15,6 +15,8 @@ export interface PreparedRun {
   rules: ResolvedRules;
   fences: readonly FenceMarker[];
   strict: boolean;
+  /** The config file's `fmt.indent`; only fmt honors it. */
+  fmtIndent?: number | 'tab';
   /** The config file's `format`; only the lint run honors it. */
   configFormat?: LintFormat;
   stdinEntry?: { path: string; content: string };
@@ -129,6 +131,7 @@ export async function prepareRun(args: Args): Promise<PreparedRun | number> {
     fences,
     strict,
     configFormat: config.format,
+    fmtIndent: config.fmt?.indent,
     stdinEntry,
     changedSince,
   };

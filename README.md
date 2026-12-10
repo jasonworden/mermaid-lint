@@ -167,6 +167,10 @@ export default {
   //   'tilde'    → ~~~mermaid … ~~~
   // Restrict to ['backtick'] to ignore tilde fences.
   fences: ['backtick', 'tilde'],
+
+  // `mermaid-lint fmt` settings: one indentation level, 1-8 spaces or 'tab'
+  // (default 4). `--indent` overrides it.
+  fmt: { indent: 4 },
 };
 ```
 

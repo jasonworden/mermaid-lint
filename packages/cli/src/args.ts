@@ -75,8 +75,11 @@ export interface Args {
   cacheLocation: string;
   /** fmt: report files that would change instead of writing them. */
   check: boolean;
-  /** fmt: one indentation level, in spaces or `'tab'`. */
-  indent: number | 'tab';
+  /**
+   * fmt: one indentation level, in spaces or `'tab'`; `null` when `--indent`
+   * is absent, so the config file's `fmt.indent` (or the default) applies.
+   */
+  indent: number | 'tab' | null;
 }
 
 /**
@@ -157,7 +160,7 @@ export function parseArgs(argv: string[], command: Command): Args {
     cache: false,
     cacheLocation: '.mermaidlintcache',
     check: false,
-    indent: 4,
+    indent: null,
   };
   const { values, tokens } = nodeParseArgs({
     args: argv,

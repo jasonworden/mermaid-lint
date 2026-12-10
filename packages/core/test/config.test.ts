@@ -177,8 +177,11 @@ describe('validateConfig', () => {
         format: 'sarif',
         fences: ['backtick'],
         rules: { 'no-self-loop': 'error', 'duplicate-ids': 'off' },
+        fmt: { indent: 2 },
       }),
     ).toBeUndefined();
+    expect(validateConfig({ fmt: { indent: 'tab' } })).toBeUndefined();
+    expect(validateConfig({ fmt: {} })).toBeUndefined();
   });
 
   // A config file is untyped: these are what a user can actually write.
@@ -196,6 +199,13 @@ describe('validateConfig', () => {
       'fences must be an array of "backtick" and/or "tilde"',
     ],
     [{ rules: 'strict' }, 'rules must be an object'],
+    [{ fmt: 2 }, 'fmt must be an object'],
+    [{ fmt: null }, 'fmt must be an object'],
+    [{ fmt: [] }, 'fmt must be an object'],
+    ...[0, 9, 2.5, '2', 'tabs', null].map((indent) => [
+      { fmt: { indent } },
+      `fmt.indent must be a number of spaces from 1 to 8, or "tab", got: ${JSON.stringify(indent)}`,
+    ]),
     [{ rules: null }, 'rules must be an object'],
     [
       { rules: { 'prefer-flowchart': 'loud' } },

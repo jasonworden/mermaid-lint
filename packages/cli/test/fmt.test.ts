@@ -64,6 +64,33 @@ describe('mermaid-lint fmt', () => {
     );
   });
 
+  it('takes the indent from the config file, and --indent overrides it', () => {
+    const dir = project({
+      'a.mmd': 'graph TD\nA-->B\n',
+      '.mermaidlintrc': JSON.stringify({ fmt: { indent: 2 } }),
+    });
+    expect(run(['a.mmd'], dir).status).toBe(0);
+    expect(readFileSync(join(dir, 'a.mmd'), 'utf8')).toBe(
+      'graph TD\n  A-->B\n',
+    );
+    expect(run(['--indent', '3', 'a.mmd'], dir).status).toBe(0);
+    expect(readFileSync(join(dir, 'a.mmd'), 'utf8')).toBe(
+      'graph TD\n   A-->B\n',
+    );
+  });
+
+  it('rejects an invalid fmt.indent in the config file', () => {
+    const dir = project({
+      'a.mmd': 'graph TD\nA-->B\n',
+      '.mermaidlintrc': JSON.stringify({ fmt: { indent: 9 } }),
+    });
+    const r = run(['a.mmd'], dir);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toBe(
+      'config error: fmt.indent must be a number of spaces from 1 to 8, or "tab", got: 9\n',
+    );
+  });
+
   it('formats stdin to stdout', () => {
     const dir = project({});
     const r = run(['-'], dir, MESSY_MD);

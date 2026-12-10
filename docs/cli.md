@@ -263,7 +263,7 @@ Semantic findings are reported but never auto-changed.
 ```bash
 npx mermaid-lint fmt                    # rewrite the files that need it
 npx mermaid-lint fmt --check            # write nothing; list them and exit 1
-npx mermaid-lint fmt --indent 2         # 1-8 spaces, or tab (default: 4)
+npx mermaid-lint fmt --indent 2         # 1-8 spaces, or tab (default: 4, or config fmt.indent)
 npx mermaid-lint fmt "docs/**/*.md"     # a glob or explicit paths
 cat README.md | npx mermaid-lint fmt -  # Markdown on stdin, result on stdout
 ```
@@ -288,7 +288,10 @@ It also leaves these byte for byte:
 Text outside Mermaid blocks is never touched. Discovery, `--include`/
 `--exclude`/`--ext`, `--all`, `--no-gitignore`, `--changed`/`--since`, and the
 config file's `files`, `ignore`, `extensions`, and `fences` work as in the lint
-run. Stdin (`-`) is read as Markdown, as in the lint run, and cannot be combined
+run. The indentation width comes from `--indent`, then the config file's
+`fmt: { indent }`, then the default of 4. Set it in the config file, not only in
+a CI script, so `fmt --check` in CI and every other formatter run in the repo
+(an editor task, the MCP server) agree. Stdin (`-`) is read as Markdown, as in the lint run, and cannot be combined
 with paths. `--fix`, `--strict`, `--quiet`, `--no-semantic`, `--format`,
 `--cache`, and `--cache-location` are lint-run flags and are rejected as usage
 errors.
