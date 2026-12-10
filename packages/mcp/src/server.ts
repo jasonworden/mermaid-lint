@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { getEngineVersions } from '@mermaid-lint/core';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { loadProjectConfig } from './config.js';
@@ -34,6 +35,14 @@ const diagnosticSchema = z.object({
 });
 
 /**
+ * Sent to the client at initialization. Clients differ in whether they show
+ * server instructions to the model, so the tool's own description still says
+ * everything needed to use it; this is the nudge to call it at all.
+ */
+const INSTRUCTIONS =
+  "Use validate_mermaid to check Mermaid diagrams. Call it on every Mermaid diagram you write or edit, whether in a Markdown file, a .mmd file, or a reply, before you show or save it, and pass `path` when the diagram belongs in a file so the project's own config applies. Mermaid syntax is easy to get wrong in ways that only show when the diagram fails to render. When the result is not `ok`, fix what it reports and call it again until it is; fix_mermaid applies the fixes marked `fixable`.";
+
+/**
  * Options for {@link createServer}.
  *
  * @public
@@ -64,8 +73,8 @@ export interface ServerOptions {
 
 /**
  * Build an MCP server exposing the `validate_mermaid` and `fix_mermaid`
- * tools. Connect it to a
- * transport to serve it; the `mermaid-lint-mcp` bin does so over stdio.
+ * tools, with instructions telling the client when to call them. Connect it
+ * to a transport to serve it; the `mermaid-lint-mcp` bin does so over stdio.
  *
  * Each call looks the project's config up again, so an edit to it applies to
  * the next call without a restart (but see core's `findConfig` for JavaScript
@@ -77,7 +86,10 @@ export interface ServerOptions {
  * @public
  */
 export function createServer(options: ServerOptions = {}): McpServer {
-  const server = new McpServer({ name: '@mermaid-lint/mcp', version });
+  const server = new McpServer(
+    { name: '@mermaid-lint/mcp', version },
+    { instructions: INSTRUCTIONS },
+  );
 
   server.registerTool(
     'validate_mermaid',
@@ -132,6 +144,19 @@ export function createServer(options: ServerOptions = {}): McpServer {
             }),
           )
           .describe('Each diagram that was checked, in order.'),
+        engine: z
+          .object({
+            core: z.string().describe('`@mermaid-lint/core`.'),
+            mermaid: z
+              .string()
+              .describe('mermaid.js, the authority on syntax.'),
+            merman: z
+              .string()
+              .describe('`@mermanjs/web-analysis`, the WASM fast path.'),
+          })
+          .describe(
+            'Versions of the code that produced this verdict. Two results agree only if these match; include them when reporting a wrong verdict.',
+          ),
         config: z
           .string()
           .optional()
@@ -149,6 +174,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
       const found = await loadProjectConfig(path, options);
       const result = {
         ...(await validateMermaid({ diagram, path, strict }, found?.config)),
+        engine: getEngineVersions(),
         ...(found && { config: found.path }),
       };
       return {
