@@ -1,13 +1,10 @@
-import {
-  lintDocument,
-  parseFileDirectives,
-  resolveRules,
-} from '@mermaid-lint/core';
+import { lintDocument, resolveRules } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import {
   type Tally,
   addFile,
   createTally,
+  fileDirectivesOf,
   formatRollup,
   shouldShowDoctorHint,
 } from '../src/stats.js';
@@ -18,13 +15,7 @@ async function tallyOf(files: Record<string, string>): Promise<Tally> {
   const t = createTally();
   for (const [path, text] of Object.entries(files)) {
     const result = await lintDocument(path, text, {}, rules);
-    const fileDirectives =
-      result.blocks.length === 0 &&
-      text.includes('<!--') &&
-      !path.endsWith('.mmd')
-        ? parseFileDirectives(text)
-        : undefined;
-    addFile(t, path, result, fileDirectives);
+    addFile(t, path, result, fileDirectivesOf(path, text, result.blocks));
   }
   return t;
 }
@@ -52,6 +43,17 @@ describe('addFile', () => {
     expect(t.filesScanned).toBe(2);
     expect(t.filesWithDiagrams).toBe(1);
     expect(t.diagramsByFile).toEqual({ 'a.md': 2 });
+  });
+
+  it('remembers the first file each type appears in', async () => {
+    const t = await tallyOf({
+      'a.md': fence('flowchart LR\n  A --> B'),
+      'b.md': `${fence('flowchart LR\n  A --> B')}\n${fence('sequenceDiagram\n  A->>B: hi')}`,
+    });
+    expect(t.firstPathByType).toEqual({
+      flowchart: 'a.md',
+      sequenceDiagram: 'b.md',
+    });
   });
 
   it('picks the largest diagram by body lines, first wins ties', async () => {

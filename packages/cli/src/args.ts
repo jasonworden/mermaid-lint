@@ -1,10 +1,22 @@
 import fg from 'fast-glob';
 
-const FORMATS = ['text', 'json', 'sarif'] as const;
-export type LintFormat = (typeof FORMATS)[number];
+export type LintFormat = 'text' | 'json' | 'sarif';
+export type DoctorFormat = 'text' | 'json' | 'mermaid' | 'badge' | 'markdown';
 
-export function isFormat(value: unknown): value is LintFormat {
-  return (FORMATS as readonly unknown[]).includes(value);
+const FORMATS: Record<'lint' | 'doctor', readonly string[]> = {
+  lint: ['text', 'json', 'sarif'],
+  doctor: ['text', 'json', 'mermaid', 'badge', 'markdown'],
+};
+const FORMAT_ERRORS = {
+  lint: '--format must be text, json, or sarif',
+  doctor: '--format must be text, json, mermaid, badge or markdown',
+};
+/** Lint-run flags a read-only report has no use for. */
+const DOCTOR_REJECTS = new Set(['--fix', '--strict', '--quiet', '-']);
+
+/** A format the lint run accepts, as `--format` or the config `format`. */
+export function isLintFormat(value: unknown): value is LintFormat {
+  return FORMATS.lint.includes(value as string);
 }
 
 export interface Args {
@@ -12,7 +24,7 @@ export interface Args {
   all: boolean;
   paths: string[];
   help: boolean;
-  format: LintFormat | null;
+  format: LintFormat | DoctorFormat | null;
   noSemantic: boolean;
   strict: boolean;
   noGitignore: boolean;
@@ -28,7 +40,7 @@ export interface Args {
   cacheLocation: string;
 }
 
-export function parseArgs(argv: string[], _command: 'lint'): Args {
+export function parseArgs(argv: string[], command: 'lint' | 'doctor'): Args {
   const args: Args = {
     quiet: false,
     all: false,
@@ -49,8 +61,16 @@ export function parseArgs(argv: string[], _command: 'lint'): Args {
     cache: false,
     cacheLocation: '.mermaidlintcache',
   };
+  const isFormat = (
+    val: string | undefined,
+  ): val is LintFormat | DoctorFormat =>
+    val !== undefined && FORMATS[command].includes(val);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+    if (command === 'doctor' && DOCTOR_REJECTS.has(a)) {
+      args.error = `${a} is not supported by doctor`;
+      break;
+    }
     if (a === '-') args.stdin = true;
     else if (a === '--quiet') args.quiet = true;
     else if (a === '--all') args.all = true;
@@ -59,14 +79,14 @@ export function parseArgs(argv: string[], _command: 'lint'): Args {
     else if (a === '--format') {
       const val = argv[++i];
       if (!isFormat(val)) {
-        args.error = `--format must be text, json, or sarif${val ? `, got: ${val}` : ''}`;
+        args.error = `${FORMAT_ERRORS[command]}${val ? `, got: ${val}` : ''}`;
         break;
       }
       args.format = val;
     } else if (a.startsWith('--format=')) {
       const val = a.slice('--format='.length);
       if (!isFormat(val)) {
-        args.error = `--format must be text, json, or sarif, got: ${val}`;
+        args.error = `${FORMAT_ERRORS[command]}, got: ${val}`;
         break;
       }
       args.format = val;

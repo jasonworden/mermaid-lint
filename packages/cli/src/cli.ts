@@ -12,11 +12,11 @@ import {
   getEngineVersions,
   isRuleId,
   lintDocument,
-  parseFileDirectives,
 } from '@mermaid-lint/core';
 import chalk from 'chalk';
 import { parseArgs } from './args.js';
 import { type CachedBlock, LintCache, cacheKey, hashContent } from './cache.js';
+import { runDoctor } from './doctor.js';
 import {
   type SarifFileInput,
   type SarifReadError,
@@ -27,6 +27,7 @@ import {
   addFile,
   addUnreadable,
   createTally,
+  fileDirectivesOf,
   formatRollup,
   shouldShowDoctorHint,
 } from './stats.js';
@@ -79,10 +80,13 @@ interface JsonOutput {
 function printHelp(): void {
   process.stdout.write(`Usage: mermaid-lint [--all] [--changed | --since <ref>] [--quiet] [--strict] [--no-semantic] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [--format text|json|sarif] [--fix] [--cache] [--cache-location <path>] [paths...] [-]
        mermaid-lint explain <rule-id>
+       mermaid-lint doctor [options] [paths...]
 
   paths              Files or glob patterns to validate. Overrides default discovery.
   -                  Read from stdin (pipe: cat file.mmd | mermaid-lint -).
   explain <rule-id>  Print a rule's default severity, scope, and rationale.
+  doctor             Report on the repo's diagrams: types, largest, findings by
+                     rule, suppressions. See mermaid-lint doctor --help.
   (no args)          Default: git-tracked *.md / *.mdx / *.markdown / *.mmd files.
   --all              Scan every supported file on disk; skips node_modules/.
   --no-gitignore     Scan filesystem instead of git-tracked files; finds gitignored docs.
@@ -506,20 +510,6 @@ async function runSarifMode(
   return failures > 0 || (strict && warnFindings > 0) ? 1 : 0;
 }
 
-/**
- * File-scope directives of a diagram-less Markdown file, which no block carries.
- * Only parsed when the text could contain one, to keep the common path free.
- */
-function fileDirectivesOf(
-  path: string,
-  text: string,
-  blocks: readonly unknown[],
-) {
-  return blocks.length === 0 && !path.endsWith('.mmd') && text.includes('<!--')
-    ? parseFileDirectives(text)
-    : undefined;
-}
-
 function printTypeDistribution(types: Record<string, number>): void {
   const entries = Object.entries(types).sort((a, b) => b[1] - a[1]);
   if (entries.length < 2) return;
@@ -581,6 +571,9 @@ function runExplain(args: string[]): number {
 async function main(argv: string[]): Promise<number> {
   if (argv[0] === 'explain') {
     return runExplain(argv.slice(1));
+  }
+  if (argv[0] === 'doctor') {
+    return runDoctor(argv.slice(1), version);
   }
   const args = parseArgs(argv, 'lint');
   if (args.help) {

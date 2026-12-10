@@ -9,7 +9,12 @@ import {
   loadConfig,
   resolveRules,
 } from '@mermaid-lint/core';
-import { type Args, type LintFormat, expandGlobs, isFormat } from './args.js';
+import {
+  type Args,
+  type LintFormat,
+  expandGlobs,
+  isLintFormat,
+} from './args.js';
 
 export interface PreparedRun {
   files: string[];
@@ -60,7 +65,7 @@ export async function prepareRun(args: Args): Promise<PreparedRun | number> {
 
   const config = await loadConfig();
 
-  if (config.format !== undefined && !isFormat(config.format)) {
+  if (config.format !== undefined && !isLintFormat(config.format)) {
     process.stderr.write(
       `config error: format must be "text", "json", or "sarif", got: "${config.format}"\n`,
     );

@@ -3,6 +3,7 @@ import {
   type Directive,
   type DocumentLintResult,
   parseBodyDirectives,
+  parseFileDirectives,
 } from '@mermaid-lint/core';
 
 export interface LargestDiagram {
@@ -19,6 +20,8 @@ export interface Tally {
   diagrams: number;
   types: Record<string, number>;
   diagramsByFile: Record<string, number>;
+  /** The first file each diagram type was seen in. */
+  firstPathByType: Record<string, string>;
   /** First-seen wins ties. */
   largest: LargestDiagram | null;
   /** Parse errors arrive with ruleId 'mermaid' (SYNTAX_RULE_ID); severity 'error'. */
@@ -44,6 +47,7 @@ export function createTally(): Tally {
     diagrams: 0,
     types: {},
     diagramsByFile: {},
+    firstPathByType: {},
     largest: null,
     errorsByRule: {},
     warningsByRule: {},
@@ -83,6 +87,7 @@ export function addFile(
     t.diagrams++;
     bump(t.types, block.type);
     bump(t.diagramsByFile, path);
+    t.firstPathByType[block.type] ??= path;
     const lines = block.body.split('\n').length;
     if (t.largest === null || lines > t.largest.lines) {
       t.largest = { path, line: block.line, type: block.type, lines };
@@ -101,6 +106,21 @@ export function addFile(
   const fileScope =
     blocks.length > 0 ? blocks[0].block.fileDirectives : fileDirectives;
   for (const d of fileScope ?? []) countDirective(t, d);
+}
+
+/**
+ * File-scope directives of a diagram-less Markdown file, which no block carries:
+ * the `fileDirectives` argument of {@link addFile}. Only parsed when the text
+ * could contain one, to keep the common path free.
+ */
+export function fileDirectivesOf(
+  path: string,
+  text: string,
+  blocks: readonly unknown[],
+): Directive[] | undefined {
+  return blocks.length === 0 && !path.endsWith('.mmd') && text.includes('<!--')
+    ? parseFileDirectives(text)
+    : undefined;
 }
 
 export function addUnreadable(t: Tally): void {
