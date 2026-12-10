@@ -806,6 +806,27 @@ describe('MCP server given a path', () => {
     expect(existsSync(ran)).toBe(false);
   });
 
+  it('does not run one sitting beside a symlink that leads into its directory', async () => {
+    // The path's real directory is the server's own, so it is inside. The
+    // search must walk up from there, not from where the symlink sits.
+    const { cwd: outside, ran } = jsProject();
+    const cwd = project();
+    symlinkSync(cwd, join(outside, 'link'), 'junction');
+    const client = await connect(cwd, true);
+    const response = await client.callTool({
+      name: 'validate_mermaid',
+      arguments: {
+        diagram: SELF_LOOP,
+        path: join(outside, 'link', 'flow.mmd'),
+      },
+    });
+
+    expect(response.isError).toBeFalsy();
+    expect(response.structuredContent).toMatchObject({ ok: true });
+    expect(response.structuredContent).not.toHaveProperty('config');
+    expect(existsSync(ran)).toBe(false);
+  });
+
   it('runs an allowed JavaScript config for a path inside its directory', async () => {
     const { cwd, file, ran } = jsProject();
     const client = await connect(cwd, true);
