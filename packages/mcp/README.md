@@ -36,9 +36,9 @@ Requires Node.js 22.12 or newer.
 | Input | Type | Description |
 | --- | --- | --- |
 | `diagram` | `string` | Mermaid source: a bare diagram, or Markdown containing fenced `mermaid` blocks. |
-| `strict` | `boolean` | Optional. Treat warnings as failures. Defaults to `false`. |
+| `strict` | `boolean` | Optional. Treat warnings as failures. Defaults to the project config's `strict`, else `false`. |
 
-It returns `{ ok, errors, warnings }`, both as structured content and as JSON text:
+It returns `{ ok, errors, warnings }` (plus `config` when a project config was applied), both as structured content and as JSON text:
 
 ```json
 {
@@ -62,12 +62,22 @@ It returns `{ ok, errors, warnings }`, both as structured content and as JSON te
 - **`ok`** — `true` when there are no errors, and under `strict` no warnings either.
 - **`errors`** — syntax errors (`ruleId: "mermaid"`), plus [semantic rules](https://github.com/jasonworden/mermaid-lint/blob/main/docs/semantic-rules.md) whose severity is `error`, such as `duplicate-ids`.
 - **`warnings`** — semantic findings: the diagram parses but likely renders wrong, such as a self-loop.
+- **`config`** — the path of the mermaid-lint config that was applied. Absent when the built-in defaults were used, so an agent can tell why a verdict differs from them.
 
 Each entry carries a 1-indexed `line` and `column` in the text that was passed in, a `ruleId`, a `severity`, and a `message`. A syntax error also carries `raw` (mermaid.js's own message) and, when one fix is certain, the corrected line as `suggestion`.
 
 An invalid diagram is a successful call with `ok: false`, not a tool error.
 
-The tool only reads the text it is given. It applies the default rule severities and does not load a project's mermaid-lint config, so a project that re-levels rules can see a different warning set from its CLI run.
+## Project config
+
+The tool honors the project's [mermaid-lint config](https://github.com/jasonworden/mermaid-lint#configuration), so it gives the verdict `mermaid-lint` gives in that project:
+
+- **Where it looks:** from the server's working directory upward, the same search the CLI does. Agents start the server in the project root, so this is the project's config. With no config, the built-in defaults apply.
+- **What it honors:** `rules`, `semantic`, `fences`, and `strict` (as the default when a call does not pass `strict`). File-selection keys (`files`, `ignore`, `extensions`) and `format` do not apply to a single diagram.
+- **Edits:** the config is looked up on every call, so a change to a JSON or rc config applies to the next call. A JavaScript config is cached by Node; restart the server to pick up a change to one.
+- **A broken config** (unparseable, or an invalid `rules`, `fences` or `format` value) fails the call with a `config error: …` tool error, where the CLI exits 2, rather than falling back to defaults.
+
+A JavaScript config (`mermaid-lint.config.js`, `.mermaidlintrc.js`, …) is executed inside the server process, exactly as the CLI executes it. Run the server only in projects whose config you would run the CLI on.
 
 ## Programmatic use
 
@@ -76,6 +86,10 @@ import { createServer, validateMermaid } from '@mermaid-lint/mcp';
 
 const result = await validateMermaid({ diagram: 'flowchart LR\n  A --> B' });
 
-// Or serve the tool over a transport of your own:
-await createServer().connect(transport);
+// With a config of your own (the second argument; nothing is read from disk):
+await validateMermaid({ diagram }, { rules: { 'no-self-loop': 'error' } });
+
+// Or serve the tool over a transport of your own. `cwd` is where the search
+// for the project's config starts; it defaults to the process cwd.
+await createServer({ cwd: '/path/to/project' }).connect(transport);
 ```

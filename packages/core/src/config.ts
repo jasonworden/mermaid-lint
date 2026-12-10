@@ -1,6 +1,8 @@
 import { lilconfig } from 'lilconfig';
-import type { FenceMarker } from './fences.js';
-import type { RulesConfig } from './rules.js';
+import { type FenceMarker, isFenceMarker } from './fences.js';
+import { type RulesConfig, isRuleSeverity } from './rules.js';
+
+const FORMATS: readonly string[] = ['text', 'json', 'sarif'];
 
 /**
  * Resolved mermaid-lint configuration, as loaded from a config file or the
@@ -40,15 +42,36 @@ export interface MermaidLintConfig {
 }
 
 /**
- * Search for and load a mermaid-lint config via lilconfig (`.mermaidlintrc*`,
- * `mermaid-lint.config.*`, or the `mermaidLint` key in `package.json`),
- * starting from `cwd` and walking up. Returns `{}` when none is found.
+ * A config that was found on disk, with the file it came from.
  *
- * @param cwd - Directory to begin the search from. Defaults to the process cwd.
- * @returns The resolved {@link MermaidLintConfig} (empty if none found).
  * @public
  */
-export async function loadConfig(cwd?: string): Promise<MermaidLintConfig> {
+export interface LoadedConfig {
+  /** The resolved configuration. */
+  config: MermaidLintConfig;
+  /**
+   * Absolute path of the file it was read from (a `package.json` when it came
+   * from the `mermaidLint` field).
+   */
+  path: string;
+}
+
+/**
+ * Search for a mermaid-lint config via lilconfig (`.mermaidlintrc*`,
+ * `mermaid-lint.config.*`, or the `mermaidLint` key in `package.json`),
+ * starting from `cwd` and walking up, and say which file it came from.
+ *
+ * Each call searches again, so an edited JSON or rc file is picked up by the
+ * next call. A JavaScript config is the exception: Node caches the module, so
+ * a long-lived process keeps the version it first imported.
+ *
+ * @param cwd - Directory to begin the search from. Defaults to the process cwd.
+ * @returns The config and its path, or `undefined` when none is found.
+ * @public
+ */
+export async function findConfig(
+  cwd?: string,
+): Promise<LoadedConfig | undefined> {
   const result = await lilconfig('mermaid-lint', {
     searchPlaces: [
       'package.json',
@@ -63,5 +86,55 @@ export async function loadConfig(cwd?: string): Promise<MermaidLintConfig> {
     ],
     packageProp: 'mermaidLint',
   }).search(cwd);
-  return result?.config ?? {};
+  if (!result) return undefined;
+  return { config: result.config ?? {}, path: result.filepath };
+}
+
+/**
+ * Search for and load a mermaid-lint config: {@link findConfig} without the
+ * path. Returns `{}` when none is found.
+ *
+ * @param cwd - Directory to begin the search from. Defaults to the process cwd.
+ * @returns The resolved {@link MermaidLintConfig} (empty if none found).
+ * @public
+ */
+export async function loadConfig(cwd?: string): Promise<MermaidLintConfig> {
+  return (await findConfig(cwd))?.config ?? {};
+}
+
+/**
+ * Check the values of a loaded config that decide a lint run: `format`,
+ * `fences` and `rules`. A config file is untyped input, so a value can be
+ * anything despite what {@link MermaidLintConfig} declares.
+ *
+ * Every integration that honors a project config reports the same problem in
+ * the same words by calling this, rather than each checking for itself.
+ *
+ * @param config - A config as {@link loadConfig} returned it.
+ * @returns What is wrong with the first invalid value, or `undefined` when
+ *   the config is usable.
+ * @public
+ */
+export function validateConfig(config: MermaidLintConfig): string | undefined {
+  const { format, fences, rules } = config as Record<string, unknown>;
+  if (format !== undefined && !FORMATS.includes(format as string)) {
+    return `format must be "text", "json", or "sarif", got: "${format}"`;
+  }
+  if (
+    fences !== undefined &&
+    !(Array.isArray(fences) && fences.every(isFenceMarker))
+  ) {
+    return 'fences must be an array of "backtick" and/or "tilde"';
+  }
+  if (rules !== undefined) {
+    if (typeof rules !== 'object' || rules === null) {
+      return 'rules must be an object';
+    }
+    for (const [rule, severity] of Object.entries(rules)) {
+      if (!isRuleSeverity(severity)) {
+        return `rules.${rule} must be "off", "warn", or "error", got: ${JSON.stringify(severity)}`;
+      }
+    }
+  }
+  return undefined;
 }

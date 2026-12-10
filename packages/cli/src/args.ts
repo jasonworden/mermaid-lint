@@ -31,11 +31,6 @@ const DOCTOR_REJECTS = new Set([
   '--cache-location',
 ]);
 
-/** A format the lint run accepts, as `--format` or the config `format`. */
-export function isLintFormat(value: unknown): value is LintFormat {
-  return FORMATS.lint.includes(value as string);
-}
-
 export interface Args {
   quiet: boolean;
   all: boolean;

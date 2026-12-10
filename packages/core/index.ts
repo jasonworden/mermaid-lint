@@ -49,8 +49,8 @@ export type {
 export { detectDiagramType } from './src/type-detect.js';
 export { getEngineVersions } from './src/engine-versions.js';
 export type { EngineVersions } from './src/engine-versions.js';
-export { loadConfig } from './src/config.js';
-export type { MermaidLintConfig } from './src/config.js';
+export { findConfig, loadConfig, validateConfig } from './src/config.js';
+export type { LoadedConfig, MermaidLintConfig } from './src/config.js';
 export { fixBlockBody, fixText } from './src/fix.js';
 export type { FixOptions } from './src/fix.js';
 export {

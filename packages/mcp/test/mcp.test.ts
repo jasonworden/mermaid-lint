@@ -1,8 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { lintMarkdown } from '@mermaid-lint/core';
+import { type MermaidLintConfig, lintMarkdown } from '@mermaid-lint/core';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -14,6 +19,15 @@ const VALID = 'flowchart LR\n  A --> B\n';
 const BROKEN = 'flowchart LR\n  A --> \n';
 const SELF_LOOP = 'flowchart LR\n  A --> A\n';
 const DUPLICATE_IDS = 'flowchart LR\n  A[Start] --> B\n  A[Begin] --> C\n';
+
+/** A fresh directory, optionally holding a `.mermaidlintrc.json`. */
+function project(config?: unknown): string {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'mermaid-lint-mcp-')));
+  if (config !== undefined) {
+    writeFileSync(join(dir, '.mermaidlintrc.json'), JSON.stringify(config));
+  }
+  return dir;
+}
 
 const MCP_BIN = resolve(import.meta.dirname, '../dist/bin.js');
 const CLI_BIN = resolve(import.meta.dirname, '../../cli/dist/cli.js');
@@ -105,6 +119,80 @@ describe('validateMermaid', () => {
   );
 });
 
+describe('validateMermaid with a project config', () => {
+  it('raises a rule the config sets to error', async () => {
+    const result = await validateMermaid(
+      { diagram: SELF_LOOP },
+      { rules: { 'no-self-loop': 'error' } },
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.errors.map((e) => e.ruleId)).toEqual(['no-self-loop']);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('drops a rule the config turns off', async () => {
+    const result = await validateMermaid(
+      { diagram: DUPLICATE_IDS },
+      { rules: { 'duplicate-ids': 'off' } },
+    );
+
+    expect(result).toEqual({ ok: true, errors: [], warnings: [] });
+  });
+
+  it('runs no semantic rule under semantic: false', async () => {
+    const result = await validateMermaid(
+      { diagram: DUPLICATE_IDS },
+      // `semantic: false` wins over `rules`, as it does in the CLI.
+      { semantic: false, rules: { 'no-self-loop': 'error' } },
+    );
+
+    expect(result).toEqual({ ok: true, errors: [], warnings: [] });
+  });
+
+  it('still reports syntax errors under semantic: false', async () => {
+    const result = await validateMermaid(
+      { diagram: BROKEN },
+      { semantic: false },
+    );
+
+    expect(result.ok).toBe(false);
+  });
+
+  it("uses the config's strict when the call does not pass one", async () => {
+    const config: MermaidLintConfig = { strict: true };
+
+    expect((await validateMermaid({ diagram: SELF_LOOP }, config)).ok).toBe(
+      false,
+    );
+    expect(
+      (await validateMermaid({ diagram: SELF_LOOP, strict: false }, config)).ok,
+    ).toBe(true);
+  });
+
+  it('skips blocks in a fence the config does not recognize', async () => {
+    const markdown = '~~~mermaid\nflowchart LR\n  A --> \n~~~\n';
+
+    expect((await validateMermaid({ diagram: markdown })).ok).toBe(false);
+    // Still Markdown, so not re-read as one bare diagram: like a file the CLI
+    // scans and finds no diagram in.
+    expect(
+      await validateMermaid({ diagram: markdown }, { fences: ['backtick'] }),
+    ).toEqual({ ok: true, errors: [], warnings: [] });
+  });
+});
+
+/** What `mermaid-lint --format json` says about one `.mmd` file in `cwd`. */
+function cliVerdict(cwd: string, source: string) {
+  const file = join(cwd, 'diagram.mmd');
+  writeFileSync(file, source);
+  const cli = spawnSync(process.execPath, [CLI_BIN, '--format', 'json', file], {
+    cwd,
+    encoding: 'utf8',
+  });
+  return { status: cli.status, stderr: cli.stderr, stdout: cli.stdout };
+}
+
 describe('parity with the CLI', () => {
   it.each([
     ['valid', VALID],
@@ -160,12 +248,12 @@ describe('parity with the CLI', () => {
   });
 });
 
-async function connect(): Promise<Client> {
+async function connect(cwd: string = project()): Promise<Client> {
   const [clientTransport, serverTransport] =
     InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'test', version: '0.0.0' });
   await Promise.all([
-    createServer().connect(serverTransport),
+    createServer({ cwd }).connect(serverTransport),
     client.connect(clientTransport),
   ]);
   return client;
@@ -199,7 +287,9 @@ describe('MCP server', () => {
       'ok',
       'errors',
       'warnings',
+      'config',
     ]);
+    expect(tool.outputSchema?.required).toEqual(['ok', 'errors', 'warnings']);
     expect(tool.annotations).toMatchObject({
       readOnlyHint: true,
       idempotentHint: true,
@@ -245,28 +335,163 @@ describe('MCP server', () => {
   });
 });
 
+describe('MCP server in a project with a config', () => {
+  async function call(cwd: string, args: Record<string, unknown>) {
+    const client = await connect(cwd);
+    return client.callTool({ name: 'validate_mermaid', arguments: args });
+  }
+
+  it('applies the config and names the file it came from', async () => {
+    const cwd = project({ rules: { 'no-self-loop': 'error' } });
+    const response = await call(cwd, { diagram: SELF_LOOP });
+
+    expect(response.structuredContent).toMatchObject({
+      ok: false,
+      errors: [{ ruleId: 'no-self-loop', severity: 'error' }],
+      config: join(cwd, '.mermaidlintrc.json'),
+    });
+  });
+
+  it('reports no config when the defaults were used', async () => {
+    const response = await call(project(), { diagram: VALID });
+
+    expect(response.structuredContent).toEqual({
+      ok: true,
+      errors: [],
+      warnings: [],
+    });
+  });
+
+  it("lets a call override the config's strict", async () => {
+    const cwd = project({ strict: true });
+
+    expect(
+      (await call(cwd, { diagram: SELF_LOOP })).structuredContent,
+    ).toMatchObject({ ok: false });
+    expect(
+      (await call(cwd, { diagram: SELF_LOOP, strict: false }))
+        .structuredContent,
+    ).toMatchObject({ ok: true });
+  });
+
+  it('picks up a config edit on the next call', async () => {
+    const cwd = project({});
+    const client = await connect(cwd);
+    const validate = () =>
+      client.callTool({
+        name: 'validate_mermaid',
+        arguments: { diagram: SELF_LOOP },
+      });
+    expect((await validate()).structuredContent).toMatchObject({ ok: true });
+
+    writeFileSync(
+      join(cwd, '.mermaidlintrc.json'),
+      JSON.stringify({ rules: { 'no-self-loop': 'error' } }),
+    );
+    expect((await validate()).structuredContent).toMatchObject({ ok: false });
+  });
+
+  it.each([
+    [{ rules: { 'no-self-loop': 'loud' } }, 'rules.no-self-loop must be'],
+    [{ fences: ['curly'] }, 'fences must be an array'],
+  ])(
+    'fails the call on an invalid config %j, as the CLI does',
+    async (config, message) => {
+      const cwd = project(config);
+      const response = await call(cwd, { diagram: VALID });
+
+      expect(response.isError).toBe(true);
+      const [{ text }] = response.content as Array<{ text: string }>;
+      expect(text).toContain(`config error: ${message}`);
+      expect(text).toContain(join(cwd, '.mermaidlintrc.json'));
+
+      const cli = cliVerdict(cwd, VALID);
+      expect(cli.status).toBe(2);
+      expect(cli.stderr).toContain(`config error: ${message}`);
+    },
+  );
+
+  it('fails the call on a config that cannot be parsed', async () => {
+    const cwd = project();
+    writeFileSync(join(cwd, '.mermaidlintrc.json'), '{ not json');
+    const response = await call(cwd, { diagram: VALID });
+
+    expect(response.isError).toBe(true);
+    const [{ text }] = response.content as Array<{ text: string }>;
+    expect(text).toContain('config error: ');
+  });
+
+  it.each([
+    [
+      'a rule raised to error',
+      { rules: { 'no-self-loop': 'error' } },
+      SELF_LOOP,
+    ],
+    ['a rule turned off', { rules: { 'duplicate-ids': 'off' } }, DUPLICATE_IDS],
+    ['semantic: false', { semantic: false }, DUPLICATE_IDS],
+    ['strict: true', { strict: true }, SELF_LOOP],
+  ])('agrees with the CLI under %s', async (_, config, source) => {
+    const cwd = project(config);
+    const cli = cliVerdict(cwd, source);
+    const [diagram] = JSON.parse(cli.stdout).files[0].diagrams;
+
+    const result = (await call(cwd, { diagram: source }))
+      .structuredContent as ValidateResult;
+
+    expect(result.ok).toBe(cli.status === 0);
+    expect(
+      [...result.errors, ...result.warnings].map(({ ruleId, severity }) => ({
+        rule: ruleId,
+        severity: severity === 'warning' ? 'warn' : severity,
+      })),
+    ).toEqual(
+      diagram.warnings.map(
+        ({ rule, severity }: { rule: string; severity: string }) => ({
+          rule,
+          severity,
+        }),
+      ),
+    );
+  });
+});
+
 describe('mermaid-lint-mcp bin', () => {
-  it('serves validate_mermaid over stdio', async () => {
+  async function callBin(cwd: string, args: Record<string, unknown>) {
     const client = new Client({ name: 'test', version: '0.0.0' });
     await client.connect(
       new StdioClientTransport({
         command: process.execPath,
         args: [MCP_BIN],
+        cwd,
       }),
     );
     try {
-      const response = await client.callTool({
+      return await client.callTool({
         name: 'validate_mermaid',
-        arguments: { diagram: VALID },
-      });
-
-      expect(response.structuredContent).toEqual({
-        ok: true,
-        errors: [],
-        warnings: [],
+        arguments: args,
       });
     } finally {
       await client.close();
     }
+  }
+
+  it('serves validate_mermaid over stdio', async () => {
+    const response = await callBin(project(), { diagram: VALID });
+
+    expect(response.structuredContent).toEqual({
+      ok: true,
+      errors: [],
+      warnings: [],
+    });
+  });
+
+  it('applies the config of the directory it is started in', async () => {
+    const cwd = project({ rules: { 'no-self-loop': 'error' } });
+    const response = await callBin(cwd, { diagram: SELF_LOOP });
+
+    expect(response.structuredContent).toMatchObject({
+      ok: false,
+      config: join(cwd, '.mermaidlintrc.json'),
+    });
   });
 });
