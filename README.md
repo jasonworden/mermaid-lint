@@ -434,8 +434,8 @@ Both fail a test on any **syntax error** or `error`-severity semantic finding (e
 
 `@mermaid-lint/mcp` gives AI coding agents a `validate_mermaid` tool, so a
 diagram is checked while the agent writes it. It runs the same engine as the
-CLI and returns `{ ok, errors, warnings }` with a line, column, and rule for
-each finding.
+CLI, honors the project's [config](#configuration), and returns
+`{ ok, errors, warnings }` with a line, column, and rule for each finding.
 
 ```bash
 claude mcp add mermaid-lint -- npx -y @mermaid-lint/mcp

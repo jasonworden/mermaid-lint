@@ -26,7 +26,7 @@ these are *warnings*, opt-in via `strict`. See
 | `@mermaid-lint/remark` | remark-lint plugin (`strict` + per-rule `rules` options). remark has no lint-fixer API, so autofix ships as a **separate transformer** `remarkMermaidFix` (mutates `Code` node values via core's `fixBlockBody`); takes effect on `remark --output`. |
 | `@mermaid-lint/textlint` | textlint rule (`strict` + per-rule `rules` options); also a **fixer** (`{ linter, fixer }`), so `textlint --fix` mechanically corrects blocks via core's `fixBlockBody` (whole-node `replaceText`). |
 | `@mermaid-lint/jest` / `@mermaid-lint/vitest` | Test-runner adapters: `defineMermaidTests` (with `strict`/`rules`) + `lintMermaidFiles`. |
-| `@mermaid-lint/mcp` | MCP server (`mermaid-lint-mcp` bin, stdio) exposing one tool, `validate_mermaid`. `validateMermaid` calls core's `lintMarkdown` and only splits the diagnostics by severity; keep it a transport over core, with no validation logic of its own. |
+| `@mermaid-lint/mcp` | MCP server (`mermaid-lint-mcp` bin, stdio) exposing one tool, `validate_mermaid`. `validateMermaid` calls core's `lintMarkdown` and only splits the diagnostics by severity; the server finds the project config per call with core's `findConfig` and checks it with `validateConfig` (the CLI uses the same check). It never runs a JavaScript config unless started with `--allow-js-config` (`findConfig`'s `javascript: false`), because the server starts in whatever project is open; don't loosen that default. `validate_mermaid` is validation only: any autofix or normalization must ship as its own tool, never as an option or mode of this one. Keep it a transport over core, with no validation logic of its own. |
 | `mermaid-lint-vscode` | VS Code extension — inline squiggles, hover, quick-fix; honors config `strict`/`semantic`/`rules`/`fences`. |
 
 **Integrations are thin.** They extract Mermaid blocks from the host's AST (or
@@ -52,7 +52,7 @@ core's `extractMermaidBlocks`.
   `helpers.ts`. A new rule goes in its diagram's module and gets appended to
   `registry.ts`; its tests go in the matching `test/semantic/<diagram>.test.ts`.
 - `markdown-adapter.ts` — `blockToDiagnostics` / `lintMarkdown` / `lintDocument` (the shared API; `lintDocument` returns per-block plus document-level findings and is what the CLI uses).
-- `config.ts` — `.mermaidlintrc` / config-file loading.
+- `config.ts` — `.mermaidlintrc` / config-file loading (`findConfig` / `loadConfig`) and `validateConfig`, the one check of config values every integration shares.
 - `fix.ts` — `--fix` autofixer. `discover.ts` — file discovery. `type-detect.ts` — diagram-type sniffing.
 
 ## Build, test, lint

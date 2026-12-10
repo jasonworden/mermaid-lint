@@ -4,17 +4,11 @@ import {
   type FenceMarker,
   type ResolvedRules,
   discoverFiles,
-  isFenceMarker,
-  isRuleSeverity,
   loadConfig,
   resolveRules,
+  validateConfig,
 } from '@mermaid-lint/core';
-import {
-  type Args,
-  type LintFormat,
-  expandGlobs,
-  isLintFormat,
-} from './args.js';
+import { type Args, type LintFormat, expandGlobs } from './args.js';
 
 export interface PreparedRun {
   files: string[];
@@ -65,35 +59,10 @@ export async function prepareRun(args: Args): Promise<PreparedRun | number> {
 
   const config = await loadConfig();
 
-  if (config.format !== undefined && !isLintFormat(config.format)) {
-    process.stderr.write(
-      `config error: format must be "text", "json", or "sarif", got: "${config.format}"\n`,
-    );
+  const configProblem = validateConfig(config);
+  if (configProblem !== undefined) {
+    process.stderr.write(`config error: ${configProblem}\n`);
     return 2;
-  }
-
-  if (config.fences !== undefined) {
-    if (!Array.isArray(config.fences) || !config.fences.every(isFenceMarker)) {
-      process.stderr.write(
-        'config error: fences must be an array of "backtick" and/or "tilde"\n',
-      );
-      return 2;
-    }
-  }
-
-  if (config.rules !== undefined) {
-    if (typeof config.rules !== 'object' || config.rules === null) {
-      process.stderr.write('config error: rules must be an object\n');
-      return 2;
-    }
-    for (const [rule, severity] of Object.entries(config.rules)) {
-      if (!isRuleSeverity(severity)) {
-        process.stderr.write(
-          `config error: rules.${rule} must be "off", "warn", or "error", got: ${JSON.stringify(severity)}\n`,
-        );
-        return 2;
-      }
-    }
   }
 
   const fences: readonly FenceMarker[] = config.fences ?? ALL_FENCE_MARKERS;

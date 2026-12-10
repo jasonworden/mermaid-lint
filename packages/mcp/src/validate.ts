@@ -1,7 +1,9 @@
 import {
   type Diagnostic,
+  type MermaidLintConfig,
   extractMermaidBlocks,
   lintMarkdown,
+  resolveRules,
 } from '@mermaid-lint/core';
 
 /**
@@ -15,7 +17,10 @@ export interface ValidateInput {
    * fenced `mermaid` blocks.
    */
   diagram: string;
-  /** Treat warnings as failures: `ok` is `false` when any are present. */
+  /**
+   * Treat warnings as failures: `ok` is `false` when any are present.
+   * Defaults to the config's `strict`, else `false`.
+   */
   strict?: boolean;
 }
 
@@ -43,18 +48,34 @@ export interface ValidateResult {
  * line is a line of the text that was passed in.
  *
  * @param input - The source to validate, and whether warnings fail it.
+ * @param config - A project's mermaid-lint config, already checked with
+ *   core's `validateConfig`. Its `rules`, `semantic`, `fences` and `strict`
+ *   apply as they do in the CLI; the default is the built-in rule severities.
  * @returns The verdict and its diagnostics, split by severity.
  * @public
  */
 export async function validateMermaid(
   input: ValidateInput,
+  config: MermaidLintConfig = {},
 ): Promise<ValidateResult> {
-  const { diagram, strict = false } = input;
+  const { diagram } = input;
+  const strict = input.strict ?? config.strict ?? false;
+  // Whether the text is Markdown is a fact about the text, so it is decided
+  // with every fence marker. The config's `fences` then decides which blocks
+  // are linted, as it does for a Markdown file the CLI scans.
   const path =
     extractMermaidBlocks('diagram.md', diagram).length > 0
       ? 'diagram.md'
       : 'diagram.mmd';
-  const diagnostics = await lintMarkdown(path, diagram);
+  const diagnostics = await lintMarkdown(
+    path,
+    diagram,
+    { fences: config.fences },
+    resolveRules({
+      rules: config.rules,
+      semantic: config.semantic === false ? false : undefined,
+    }),
+  );
   const errors = diagnostics.filter((d) => d.severity === 'error');
   const warnings = diagnostics.filter((d) => d.severity === 'warning');
   return {
