@@ -121,23 +121,83 @@ participants, classes, methods, transitions or attributes, or an undefined
 gantt dependency. That is a small sample, and it says 13's warnings are a
 complement to our rules and not a substitute.
 
-## Upstream tooling beyond the parser
+## Upstream's language server, against the VS Code extension
 
-Not part of the `mermaid` package, and found after the comparison above was
-run, so none of it is measured here:
+Upstream ships editor tooling outside the `mermaid` package, at the same beta:
 
 - `@mermaid-js/language-service`: diagnostics, hover, completion, rename,
-  folding and semantic tokens. It has `mermaidFences(markdown)`, which lists the
-  Mermaid fences of a Markdown document with their offsets. Its README says
-  full language support covers flowchart, sequence, class, state and ER.
-- `@mermaid-js/language-server`: an LSP server over stdio for `.mmd` and
+  folding and semantic tokens, plus `mermaidFences(markdown)`.
+- `@mermaid-js/language-server`: the service over LSP (stdio) for `.mmd` and
   `.mermaid` files, with Markdown as a client opt-in.
-- CodeMirror and Monaco adapters for the service.
+- CodeMirror and Monaco adapters.
 
-This overlaps with `mermaid-lint-vscode` (squiggles, hover) and with core's
-fence extraction. It is the part of 13 most likely to change what this
-repository needs to own, and it deserves its own look before the RC step of
-#229.
+`scripts/mermaid13-lsp-probe.mjs` starts the server and drives it with real LSP
+messages over 18 small documents, beside what `mermaid-lint-vscode` shows for
+the same text. The extension's side is core's `lintMarkdown` with default
+rules, which is its whole diagnostics path; no VS Code host was started, and
+upstream's server was not run inside a real editor.
+
+**Neither replaces the other.** Upstream's server is the better editor for
+writing a diagram. The extension is the better linter of one.
+
+| | `mermaid-lint-vscode` | Upstream server |
+|---|---|---|
+| Syntax errors in `.mmd` | Yes | Yes |
+| Syntax errors in Markdown fences | Yes, by default | Yes, when the client opts in |
+| Backtick, tilde and list-item fences | Yes | Yes |
+| Fence in a block quote | No | No |
+| Position under front matter and `%%` comments | Correct | Correct |
+| CRLF files | Correct | Correct |
+| Underline | Error column to end of line | The offending token |
+| Related locations | No | Yes |
+| Unclosed fence | Reported | Silent |
+| Empty fence | "empty mermaid block" | `UNSUPPORTED_DIAGRAM`, on the closing fence |
+| Misspelled diagram type | "did you mean `flowchart`?" | "No diagram type detected…" |
+| Semantic rules | 103 | A few warnings |
+| Suppression directives, project config | Yes | No |
+| Quick-fix | Yes | No code actions |
+| Hover, completion, rename, go to definition, outline, folding, semantic tokens | No | Yes |
+
+What the cases showed:
+
+- **Syntax verdicts matched on every case.** Line numbers matched too. The
+  column differed by one on the unclosed bracket: upstream points at the `[`,
+  the extension at the character after it.
+- **Upstream's range is better.** It underlines the one offending token and
+  attaches the place the parser gave up as related information. The extension
+  underlines to the end of the line.
+- **Upstream's Markdown mode has a wrong line number in its message.** The
+  range is correct in file coordinates, but the text still says "the `[` at
+  line 2" for a defect on line 5 of the file. The message cites the line
+  within the fence.
+- **Upstream says nothing about a fence that never closes**, which is the
+  Markdown mistake that hides every diagram after it.
+- **Semantic coverage is where they part.** Duplicate edges, a self-loop and a
+  duplicate participant got warnings from the extension and nothing from
+  upstream. The duplicate gitGraph commit id got one from both. A `style` line
+  for a node that does not exist got one from upstream only.
+- **Messages differ in kind.** For `A -> B` the extension says `->` is not a
+  flowchart arrow and offers the fix. Upstream says it expected a line break,
+  `;` or the end of the text.
+
+Speed is not a reason to choose. One edit to a 20-fence Markdown file took
+4.8 ms through `lintMarkdown` and 0.8 ms from `didChange` to
+`publishDiagnostics`, both far under the extension's 300 ms debounce. The
+server took about 200 ms from spawn to initialized.
+
+What this means for [#184](https://github.com/jasonworden/mermaid-lint/issues/184)
+and the extension:
+
+- Users of Neovim, Helix, Zed and the rest can get syntax diagnostics from
+  upstream's server once 13 ships. Building our own server only for that is no
+  longer worth it.
+- What they would still lack is what the extension adds: semantic rules,
+  suppression, project config, quick-fixes and the unclosed-fence check.
+- The two can run side by side, at the cost of every syntax error being
+  reported twice, in different words.
+- Building our rules onto `@mermaid-js/language-service` would avoid that. The
+  service takes third-party diagram types; whether it takes third-party
+  diagnostics for first-party types was not checked.
 
 ## Speed
 
@@ -237,4 +297,10 @@ The timings come from a second script over the same corpus:
 
 ```sh
 pnpm bench:mermaid13 --docs /tmp/mermaid/packages/mermaid/src/docs/syntax
+```
+
+The language-server comparison is a third script and needs no docs checkout:
+
+```sh
+pnpm probe:mermaid13-lsp
 ```
