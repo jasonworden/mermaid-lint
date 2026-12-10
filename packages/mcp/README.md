@@ -1,6 +1,6 @@
 # @mermaid-lint/mcp
 
-[Model Context Protocol](https://modelcontextprotocol.io) server for [mermaid-lint](https://github.com/jasonworden/mermaid-lint). Gives AI coding agents (Claude Code, Cursor, VS Code, …) a `validate_mermaid` tool, so they can check a Mermaid diagram as they write it instead of handing you one that fails to render, and a [`fix_mermaid`](#the-fix_mermaid-tool) tool that applies the fixes `mermaid-lint --fix` makes.
+[Model Context Protocol](https://modelcontextprotocol.io) server for [mermaid-lint](https://github.com/jasonworden/mermaid-lint). Gives AI coding agents (Claude Code, Cursor, VS Code, …) a `validate_mermaid` tool, so they can check a Mermaid diagram as they write it instead of handing you one that fails to render, and a [`fix_mermaid`](#the-fix_mermaid-tool) tool that applies the fixes `mermaid-lint --fix` makes, and an [`explain_rule`](#the-explain_rule-tool) tool that says what a reported rule is for.
 
 It runs the same engine as the `mermaid-lint` CLI, with mermaid.js itself as the authority on syntax, so the tool and the CLI give the same verdict for the same diagram.
 
@@ -149,6 +149,37 @@ It honors the [project config](#project-config) the way `validate_mermaid` does,
 
 `fix_mermaid` writes nothing. Like `validate_mermaid`, it never opens the file at `path`; saving `fixed` is up to the agent, so the tool is marked read-only.
 
+## The `explain_rule` tool
+
+A diagnostic names its rule (`no-self-loop`, `duplicate-ids`, …). `explain_rule` says what that rule is for, with the same data as `mermaid-lint explain <rule-id>`.
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `ruleId` | `string` | Optional. A rule id, as a diagnostic's `ruleId` names it. Omit it to list every rule. |
+
+It returns `{ rules }`, one entry for the rule asked for, or one for every [semantic rule](https://github.com/jasonworden/mermaid-lint/blob/main/docs/semantic-rules.md) when no `ruleId` is given:
+
+```json
+{
+  "rules": [
+    {
+      "ruleId": "no-self-loop",
+      "defaultSeverity": "warn",
+      "docsScope": "flowchart / graph / swimlane-beta / agentflow",
+      "description": "A node with an edge to itself (`A --> A`); almost always unintentional"
+    }
+  ]
+}
+```
+
+- **`defaultSeverity`**: `off`, `warn` or `error`, the severity when no config changes it. It is the rule's default, not the project's setting: the severity `validate_mermaid` reports is the one that applies.
+- **`docsScope`**: the diagram types the rule checks.
+- **`description`**: what the rule catches, and why, in one line.
+
+An unknown `ruleId` fails the call with a tool error that lists the valid ids, as the CLI exits 2. `mermaid`, the `ruleId` of a syntax error, is not a rule and fails the same way.
+
+`ruleId` is optional so that one call can show an agent every rule, for instance before it writes a config, without knowing an id first. The list is short and the output stays the same shape either way.
+
 ## Server instructions
 
 At initialization the server sends the client a short instruction: call `validate_mermaid` on every Mermaid diagram you write or edit, before showing or saving it, pass `path` when the diagram belongs in a file, and call again after fixing what it reports (errors marked `fixable` can be applied with `fix_mermaid`). Clients differ in whether they pass server instructions to the model, so the tool's own description carries the same guidance.
@@ -181,7 +212,12 @@ The flag lives in your own MCP client config, so a repository cannot turn it on 
 ## Programmatic use
 
 ```ts
-import { createServer, fixMermaid, validateMermaid } from '@mermaid-lint/mcp';
+import {
+  createServer,
+  explainRules,
+  fixMermaid,
+  validateMermaid,
+} from '@mermaid-lint/mcp';
 
 const result = await validateMermaid({ diagram: 'flowchart LR\n  A --> B' });
 // The tool adds `engine` and `config`; here, get the versions from core's
@@ -193,6 +229,10 @@ const { fixed, changes, validation } = await fixMermaid({ diagram: 'flowchart LR
 // `path` only picks how the text is read here (`.mmd` or Markdown). The
 // config search it steers belongs to the server.
 await validateMermaid({ diagram, path: 'docs/architecture.md' });
+
+// What a rule is for, or every rule when given no id (throws on an unknown id):
+explainRules('no-self-loop');
+explainRules();
 
 // With a config of your own (the second argument; nothing is read from disk):
 await validateMermaid({ diagram }, { rules: { 'no-self-loop': 'error' } });

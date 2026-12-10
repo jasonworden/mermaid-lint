@@ -1,0 +1,66 @@
+import {
+  ALL_RULE_IDS,
+  type RuleDocsScope,
+  type RuleId,
+  type RuleSeverity,
+  SYNTAX_RULE_ID,
+  explainRule,
+  isRuleId,
+} from '@mermaid-lint/core';
+
+/**
+ * One semantic rule, as `mermaid-lint explain <rule-id>` describes it.
+ *
+ * @public
+ */
+export interface RuleExplanation {
+  /** The rule id, as diagnostics and config `rules` keys name it. */
+  ruleId: RuleId;
+  /** The severity the rule has when no config changes it. */
+  defaultSeverity: RuleSeverity;
+  /** The diagram types the rule checks. */
+  docsScope: RuleDocsScope;
+  /** One line on what the rule catches and why. */
+  description: string;
+}
+
+/**
+ * What the `explain_rule` tool returns.
+ *
+ * @public
+ */
+export interface ExplainResult {
+  /** The rule asked for, or every rule, in `ALL_RULE_IDS` order. */
+  rules: RuleExplanation[];
+}
+
+function explain(ruleId: RuleId): RuleExplanation {
+  return { ruleId, ...explainRule(ruleId) };
+}
+
+/**
+ * Explain one semantic rule, or list every rule when given none — the data
+ * behind `mermaid-lint explain <rule-id>`, from core's `explainRule`.
+ *
+ * @param ruleId - A rule id, as a diagnostic's `ruleId` names it. Omit it to
+ *   list every rule.
+ * @returns The rule, or every rule, with its default severity, scope and
+ *   rationale.
+ * @throws When `ruleId` is not a known rule; the message names the valid ids.
+ * @public
+ */
+export function explainRules(ruleId?: string): ExplainResult {
+  if (ruleId === undefined) return { rules: ALL_RULE_IDS.map(explain) };
+  if (!isRuleId(ruleId)) {
+    // A syntax error's diagnostic carries ruleId "mermaid", so an agent may
+    // well ask about it; it is not a rule that can be explained or configured.
+    const syntax =
+      ruleId === SYNTAX_RULE_ID
+        ? ` "${SYNTAX_RULE_ID}" marks a syntax error reported by mermaid.js, not a semantic rule.`
+        : '';
+    throw new Error(
+      `unknown rule id "${ruleId}".${syntax} Valid rule ids: ${ALL_RULE_IDS.join(', ')}.`,
+    );
+  }
+  return { rules: [explain(ruleId)] };
+}
