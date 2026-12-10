@@ -5,6 +5,7 @@ import {
   ALL_FENCE_MARKERS,
   ChangedFilesError,
   type Diagnostic,
+  type DocumentLintResult,
   type FenceMarker,
   type ResolvedRules,
   SYNTAX_RULE_ID,
@@ -17,6 +18,7 @@ import {
   isRuleSeverity,
   lintDocument,
   loadConfig,
+  parseFileDirectives,
   resolveRules,
 } from '@mermaid-lint/core';
 import chalk from 'chalk';
@@ -27,6 +29,13 @@ import {
   type SarifReadError,
   buildSarif,
 } from './sarif.js';
+import {
+  addFile,
+  addUnreadable,
+  createTally,
+  formatRollup,
+  shouldShowDoctorHint,
+} from './stats.js';
 
 const { version } = createRequire(import.meta.url)('../package.json') as {
   version: string;
@@ -284,6 +293,8 @@ interface LintedFile {
   blocks: CachedBlock[];
   /** File-scope directive problems and unused file directives. */
   document: Diagnostic[];
+  /** The full result when the file was linted rather than replayed. */
+  fresh?: DocumentLintResult;
 }
 
 /**
@@ -312,7 +323,7 @@ async function lintContent(
     diagnostics,
   }));
   cache?.set(filePath, hash, blocks);
-  return { blocks, document: result.document };
+  return { blocks, document: result.document, fresh: result };
 }
 
 async function runTextMode(
@@ -321,13 +332,14 @@ async function runTextMode(
   rules: ResolvedRules,
   strict: boolean,
   fences: readonly FenceMarker[],
+  fix: boolean,
   stdinEntry?: { path: string; content: string },
   cache?: LintCache,
 ): Promise<number> {
   let blockCount = 0;
   let failures = 0;
   let warningCount = 0;
-  const typeCounts: Record<string, number> = {};
+  const tally = createTally();
 
   // Under --strict a warning fails the run, which makes it a failure for
   // reporting too — `--quiet` promises "only failures + summary", so silencing
@@ -357,16 +369,23 @@ async function runTextMode(
     text: string,
     fileCache?: LintCache,
   ) => {
-    const { blocks, document } = await lintContent(
+    const { blocks, document, fresh } = await lintContent(
       filePath,
       text,
       rules,
       fences,
       fileCache,
     );
+    if (fresh) {
+      addFile(
+        tally,
+        filePath,
+        fresh,
+        fileDirectivesOf(filePath, text, fresh.blocks),
+      );
+    }
     for (const block of blocks) {
       blockCount++;
-      typeCounts[block.type] = (typeCounts[block.type] ?? 0) + 1;
       for (const d of block.diagnostics) {
         if (d.ruleId === SYNTAX_RULE_ID) {
           failures++;
@@ -399,6 +418,7 @@ async function runTextMode(
       text = readFileSync(file, 'utf8');
     } catch (err: unknown) {
       failures++;
+      addUnreadable(tally);
       const msg = err instanceof Error ? err.message : String(err);
       process.stdout.write(
         `${chalk.bold(file)}:0:0: ${chalk.red('parse error:')} cannot read file: ${msg}\n`,
@@ -425,7 +445,22 @@ async function runTextMode(
   process.stderr.write(
     `checked ${blockCount} diagram${blockCount !== 1 ? 's' : ''} in ${totalFiles} file${totalFiles !== 1 ? 's' : ''} — ${summaryStr}\n`,
   );
-  printTypeDistribution(typeCounts);
+  const rollup = formatRollup(tally);
+  if (rollup !== null) process.stderr.write(`${rollup}\n`);
+  printTypeDistribution(tally.types);
+  if (
+    shouldShowDoctorHint({
+      isTTY: !!process.stderr.isTTY,
+      quiet,
+      ci: process.env.CI,
+      diagrams: tally.diagrams,
+      fix,
+    })
+  ) {
+    process.stderr.write(
+      chalk.dim('  run mermaid-lint doctor for a full report\n'),
+    );
+  }
   return failures > 0 || strictFailure ? 1 : 0;
 }
 
@@ -442,6 +477,7 @@ async function runJsonMode(
   let errorFindings = 0;
   let warnFindings = 0;
   const fileResults: FileResult[] = [];
+  const tally = createTally();
 
   const processContent = async (
     filePath: string,
@@ -449,13 +485,21 @@ async function runJsonMode(
     fileCache?: LintCache,
   ) => {
     const diagrams: DiagramResult[] = [];
-    const { blocks, document } = await lintContent(
+    const { blocks, document, fresh } = await lintContent(
       filePath,
       text,
       rules,
       fences,
       fileCache,
     );
+    if (fresh) {
+      addFile(
+        tally,
+        filePath,
+        fresh,
+        fileDirectivesOf(filePath, text, fresh.blocks),
+      );
+    }
     const toWarning = (d: Diagnostic) => ({
       rule: d.ruleId,
       message: d.message,
@@ -516,6 +560,7 @@ async function runJsonMode(
     try {
       text = readFileSync(file, 'utf8');
     } catch (err: unknown) {
+      addUnreadable(tally);
       const msg = err instanceof Error ? err.message : String(err);
       fileResults.push({
         path: file,
@@ -538,10 +583,6 @@ async function runJsonMode(
   }
 
   const allDiagrams = fileResults.flatMap((f) => f.diagrams);
-  const typeCounts: Record<string, number> = {};
-  for (const d of allDiagrams) {
-    typeCounts[d.type] = (typeCounts[d.type] ?? 0) + 1;
-  }
 
   const output: JsonOutput = {
     version,
@@ -552,7 +593,7 @@ async function runJsonMode(
       ok: allDiagrams.filter((d) => d.ok).length,
       errors: failures,
       warnings: totalWarnings,
-      types: typeCounts,
+      types: tally.types,
     },
   };
   process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
@@ -620,6 +661,20 @@ async function runSarifMode(
   });
   process.stdout.write(`${JSON.stringify(sarif, null, 2)}\n`);
   return failures > 0 || (strict && warnFindings > 0) ? 1 : 0;
+}
+
+/**
+ * File-scope directives of a diagram-less Markdown file, which no block carries.
+ * Only parsed when the text could contain one, to keep the common path free.
+ */
+function fileDirectivesOf(
+  path: string,
+  text: string,
+  blocks: readonly unknown[],
+) {
+  return blocks.length === 0 && !path.endsWith('.mmd') && text.includes('<!--')
+    ? parseFileDirectives(text)
+    : undefined;
 }
 
 function printTypeDistribution(types: Record<string, number>): void {
@@ -869,6 +924,7 @@ async function main(argv: string[]): Promise<number> {
             rules,
             strict,
             fences,
+            args.fix,
             stdinEntry,
             cache,
           );

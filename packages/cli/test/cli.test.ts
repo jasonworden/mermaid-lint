@@ -1516,4 +1516,45 @@ describe('mermaid-lint CLI', () => {
       expect(json.files[0].diagrams[0].ok).toBe(true);
     });
   });
+  describe('rollup and doctor hint', () => {
+    const twoRules =
+      '```mermaid\nflowchart LR\n  A --> A\n  B --> B\n  A[x]\n  A[y]\n```\n';
+    const oneRule = '```mermaid\nflowchart LR\n  A --> A\n  B --> B\n```\n';
+    const fixture = (content: string) => {
+      const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      writeFileSync(join(tmp, 'doc.md'), content);
+      return tmp;
+    };
+
+    it('rollup line appears on stderr with two rules', () => {
+      const tmp = fixture(twoRules);
+      const r = run(['doc.md'], tmp);
+      expect(r.stderr).toContain(
+        '  most common: no-self-loop ×2, duplicate-ids ×1',
+      );
+      expect(r.stdout).not.toContain('most common:');
+    });
+
+    it('rollup absent with one rule', () => {
+      const r = run(['doc.md'], fixture(oneRule));
+      expect(r.stderr).not.toContain('most common:');
+    });
+
+    it('rollup shown under --quiet', () => {
+      const r = run(['--quiet', 'doc.md'], fixture(twoRules));
+      expect(r.stderr).toContain('most common:');
+    });
+
+    it('no doctor hint when not a TTY', () => {
+      const r = run(['doc.md'], fixture(twoRules));
+      expect(r.stderr).not.toContain('mermaid-lint doctor');
+    });
+
+    it('--format json is unchanged by the rollup', () => {
+      const r = run(['--format', 'json', 'doc.md'], fixture(twoRules));
+      expect(r.stderr).toBe('');
+      const out = JSON.parse(r.stdout);
+      expect(out.summary.types).toEqual({ flowchart: 1 });
+    });
+  });
 });
