@@ -1,3 +1,7 @@
+import {
+  type ParseArgsOptionsConfig,
+  parseArgs as nodeParseArgs,
+} from 'node:util';
 import fg from 'fast-glob';
 
 export type LintFormat = 'text' | 'json' | 'sarif';
@@ -53,6 +57,53 @@ export interface Args {
   cacheLocation: string;
 }
 
+/**
+ * Every flag either command knows. `strict: false` below keeps unknown flags
+ * as tokens instead of throwing; `checkToken` rejects them itself, in argv
+ * order, so the first problem on the command line is the one reported.
+ */
+const OPTIONS = {
+  quiet: { type: 'boolean' },
+  all: { type: 'boolean' },
+  help: { type: 'boolean', short: 'h' },
+  'no-gitignore': { type: 'boolean' },
+  'no-semantic': { type: 'boolean' },
+  strict: { type: 'boolean' },
+  fix: { type: 'boolean' },
+  changed: { type: 'boolean' },
+  cache: { type: 'boolean' },
+  format: { type: 'string' },
+  since: { type: 'string' },
+  'cache-location': { type: 'string' },
+  include: { type: 'string', multiple: true },
+  exclude: { type: 'string', multiple: true },
+  ext: { type: 'string', multiple: true },
+} as const satisfies ParseArgsOptionsConfig;
+
+type OptionName = keyof typeof OPTIONS;
+
+/** The message for a value flag given no value (or an empty one). */
+const MISSING_VALUE: Partial<Record<OptionName, string>> = {
+  'cache-location': '--cache-location requires a path argument',
+  include: '--include requires a glob argument',
+  exclude: '--exclude requires a glob argument',
+  ext: '--ext requires an extension argument (e.g. --ext crv)',
+};
+
+const isOptionName = (name: string): name is OptionName =>
+  Object.hasOwn(OPTIONS, name);
+
+/**
+ * Parse `argv` for `command`.
+ *
+ * `util.parseArgs` runs non-strict, with `tokens`, because its strict mode
+ * cannot reproduce this CLI's contract: it throws on the first unknown flag
+ * even when an earlier argument is the real error (`doctor --fix --bogus`
+ * must report `--fix`), it rejects a value that starts with `-` (`--format
+ * --quiet` must say `got: --quiet`), and it reads `-x` as a short option
+ * where this CLI has always taken it as a path. So each token is checked
+ * here in argv order, and the first error stops the walk.
+ */
 export function parseArgs(argv: string[], command: 'lint' | 'doctor'): Args {
   const args: Args = {
     quiet: false,
@@ -74,92 +125,93 @@ export function parseArgs(argv: string[], command: 'lint' | 'doctor'): Args {
     cache: false,
     cacheLocation: '.mermaidlintcache',
   };
-  const isFormat = (
-    val: string | undefined,
-  ): val is LintFormat | DoctorFormat =>
-    val !== undefined && FORMATS[command].includes(val);
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    // `--since=<ref>` names the flag before its `=`.
-    const flag = a.startsWith('--') ? a.split('=')[0] : a;
-    if (command === 'doctor' && DOCTOR_REJECTS.has(flag)) {
-      args.error = `${flag} is not supported by doctor`;
-      break;
+  const { values, tokens } = nodeParseArgs({
+    args: argv,
+    options: OPTIONS,
+    allowPositionals: true,
+    strict: false,
+    tokens: true,
+  });
+
+  const checkToken = (token: (typeof tokens)[number]): string | null => {
+    if (token.kind === 'option-terminator') return 'unknown flag: --';
+    if (token.kind === 'positional') {
+      if (token.value !== '-') args.paths.push(token.value);
+      else if (command === 'doctor') return '- is not supported by doctor';
+      else args.stdin = true;
+      return null;
     }
-    if (a === '-') args.stdin = true;
-    else if (a === '--quiet') args.quiet = true;
-    else if (a === '--all') args.all = true;
-    else if (a === '--help' || a === '-h') args.help = true;
-    else if (a === '--no-gitignore') args.noGitignore = true;
-    else if (a === '--format') {
-      const val = argv[++i];
-      if (!isFormat(val)) {
-        args.error = `${FORMAT_ERRORS[command]}${val ? `, got: ${val}` : ''}`;
-        break;
-      }
-      args.format = val;
-    } else if (a.startsWith('--format=')) {
-      const val = a.slice('--format='.length);
-      if (!isFormat(val)) {
-        args.error = `${FORMAT_ERRORS[command]}, got: ${val}`;
-        break;
-      }
-      args.format = val;
-    } else if (a === '--no-semantic') args.noSemantic = true;
-    else if (a === '--strict') args.strict = true;
-    else if (a === '--fix') args.fix = true;
-    else if (a === '--changed') args.changed = true;
-    else if (a === '--since' || a.startsWith('--since=')) {
-      const val = a.startsWith('--since=')
-        ? a.slice('--since='.length)
-        : argv[++i];
+    const raw = argv[token.index];
+    // A single-dash argument other than `-h` (`-q`, `-hx`, `-1`) has always
+    // been a path, not a short option or a group of them.
+    if (!raw.startsWith('--')) {
+      if (raw === '-h') args.help = true;
+      else args.paths.push(raw);
+      return null;
+    }
+    const flag = `--${token.name}`;
+    if (command === 'doctor' && DOCTOR_REJECTS.has(flag)) {
+      return `${flag} is not supported by doctor`;
+    }
+    if (!isOptionName(token.name)) return `unknown flag: ${raw}`;
+    if (OPTIONS[token.name].type === 'boolean') {
+      // A boolean flag with `=value` attached is no flag this CLI knows.
+      if (token.inlineValue) return `unknown flag: ${raw}`;
+      if (token.name === 'help') args.help = true;
+      return null;
+    }
+    const value = token.value;
+    if (token.name === 'format') {
+      if (value !== undefined && FORMATS[command].includes(value)) return null;
+      // `--format=` names the empty value it got; `--format ''` never did.
+      const got = token.inlineValue || value ? `, got: ${value}` : '';
+      return `${FORMAT_ERRORS[command]}${got}`;
+    }
+    if (token.name === 'since') {
       // A ref never starts with `-`; this is the next flag, not a ref.
-      if (!val || val.startsWith('-')) {
-        args.error = '--since requires a git ref (e.g. --since origin/main)';
-        break;
+      if (!value || value.startsWith('-')) {
+        return '--since requires a git ref (e.g. --since origin/main)';
       }
-      args.since = val;
-    } else if (a === '--cache') args.cache = true;
-    else if (a === '--cache-location' || a.startsWith('--cache-location=')) {
-      const val = a.startsWith('--cache-location=')
-        ? a.slice('--cache-location='.length)
-        : argv[++i];
-      if (!val) {
-        args.error = '--cache-location requires a path argument';
-        break;
-      }
-      args.cacheLocation = val;
-    } else if (a === '--include' || a.startsWith('--include=')) {
-      const val = a.startsWith('--include=')
-        ? a.slice('--include='.length)
-        : argv[++i];
-      if (!val) {
-        args.error = '--include requires a glob argument';
-        break;
-      }
-      args.include.push(val);
-    } else if (a === '--exclude' || a.startsWith('--exclude=')) {
-      const val = a.startsWith('--exclude=')
-        ? a.slice('--exclude='.length)
-        : argv[++i];
-      if (!val) {
-        args.error = '--exclude requires a glob argument';
-        break;
-      }
-      args.exclude.push(val);
-    } else if (a === '--ext' || a.startsWith('--ext=')) {
-      const val = a.startsWith('--ext=') ? a.slice('--ext='.length) : argv[++i];
-      if (!val) {
-        args.error = '--ext requires an extension argument (e.g. --ext crv)';
-        break;
-      }
-      args.ext.push(...val.split(','));
-    } else if (a.startsWith('--')) {
-      args.error = `unknown flag: ${a}`;
-      break;
-    } else args.paths.push(a);
+      return null;
+    }
+    return value ? null : (MISSING_VALUE[token.name] ?? null);
+  };
+
+  let lastIndex = -1;
+  for (const token of tokens) {
+    // A short-option group (`-hx`) is one argv entry split into a token per
+    // letter; it is handled once, as the entry it came from.
+    if (token.index === lastIndex) continue;
+    lastIndex = token.index;
+    const error = checkToken(token);
+    if (error) {
+      // As before, an error ends the parse: nothing after it is read, and a
+      // `--help` before it still wins.
+      args.error = error;
+      return args;
+    }
   }
-  if (!args.error && args.changed && args.since !== null) {
+
+  // Every token passed checkToken, so each value below is present and valid.
+  const str = (name: OptionName) => values[name] as string | undefined;
+  const list = (name: OptionName) =>
+    (values[name] as string[] | undefined) ?? [];
+  const bool = (name: OptionName) => values[name] === true;
+  args.quiet = bool('quiet');
+  args.all = bool('all');
+  args.noGitignore = bool('no-gitignore');
+  args.noSemantic = bool('no-semantic');
+  args.strict = bool('strict');
+  args.fix = bool('fix');
+  args.changed = bool('changed');
+  args.cache = bool('cache');
+  args.format = (str('format') ?? null) as LintFormat | DoctorFormat | null;
+  args.since = str('since') ?? null;
+  args.cacheLocation = str('cache-location') ?? args.cacheLocation;
+  args.include = list('include');
+  args.exclude = list('exclude');
+  args.ext = list('ext').flatMap((v) => v.split(','));
+  if (args.changed && args.since !== null) {
     args.error =
       '--changed and --since cannot be combined (--changed is --since HEAD)';
   }
