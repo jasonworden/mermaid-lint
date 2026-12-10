@@ -1436,6 +1436,55 @@ describe('mermaid-lint CLI', () => {
       expect(r.stderr).toContain('warning: cannot write cache');
     });
 
+    // A stale file-scope directive (a document-level finding) and two
+    // warn-severity rules, so the rollup prints and every count it reads has
+    // to survive the cache.
+    function documentFindingsProject(): string {
+      const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-cache-'));
+      writeFileSync(
+        join(dir, 'doc.md'),
+        [
+          '<!-- mermaid-lint-disable-file duplicate-ids: stale -->',
+          '',
+          '```mermaid',
+          'flowchart LR',
+          '  A --> A',
+          '```',
+          '',
+          '```mermaid',
+          'graph LR',
+          '  B --> C',
+          '```',
+          '',
+        ].join('\n'),
+      );
+      return dir;
+    }
+
+    for (const flags of [[], ['--format', 'json']]) {
+      it(`replays document-level findings and the rollup: ${flags.join(' ') || '(defaults)'}`, () => {
+        const dir = documentFindingsProject();
+        const uncached = run([...flags, 'doc.md'], dir);
+        const cold = run(['--cache', ...flags, 'doc.md'], dir);
+        const warm = run(['--cache', ...flags, 'doc.md'], dir);
+        expect(uncached.stdout).toContain('suppression-unused');
+        if (flags.length === 0) {
+          expect(uncached.stderr).toContain('most common:');
+        }
+        expect(outcome(cold)).toEqual(outcome(uncached));
+        expect(outcome(warm)).toEqual(outcome(uncached));
+      });
+    }
+
+    it('stores document-level findings in the cache entry', () => {
+      const dir = documentFindingsProject();
+      run(['--cache', 'doc.md'], dir);
+      const data = JSON.parse(readFileSync(join(dir, CACHE), 'utf8'));
+      expect(data.files['doc.md'].document).toEqual([
+        expect.objectContaining({ ruleId: 'suppression-unused', line: 1 }),
+      ]);
+    });
+
     it('documents --cache and --cache-location in --help', () => {
       const r = run(['--help'], '.');
       expect(r.stdout).toContain('--cache ');

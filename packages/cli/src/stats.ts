@@ -1,11 +1,4 @@
-import {
-  type Diagnostic,
-  type Directive,
-  type DocumentLintResult,
-  isRuleId,
-  parseBodyDirectives,
-  parseFileDirectives,
-} from '@mermaid-lint/core';
+import { type Diagnostic, type Directive, isRuleId } from '@mermaid-lint/core';
 
 export interface LargestDiagram {
   path: string;
@@ -65,23 +58,62 @@ function bump(map: Record<string, number>, key: string): void {
   map[key] = (map[key] ?? 0) + 1;
 }
 
-function countDirective(t: Tally, d: Directive): void {
-  if (d.kind === 'range-end') return;
-  t.suppressions++;
-  if (d.rules === 'all') return;
-  for (const rule of d.rules) {
-    if (isRuleId(rule)) bump(t.suppressionsByRule, rule);
+/** Suppression directives as the tally counts them. */
+export interface SuppressionCounts {
+  /** Directives other than 'range-end', which closes a range rather than suppressing. */
+  total: number;
+  /** Per known rule id; see {@link Tally.suppressionsByRule}. */
+  byRule: Record<string, number>;
+}
+
+export function countDirectives(
+  directives: readonly Directive[],
+): SuppressionCounts {
+  const counts: SuppressionCounts = { total: 0, byRule: {} };
+  for (const d of directives) {
+    if (d.kind === 'range-end') continue;
+    counts.total++;
+    if (d.rules === 'all') continue;
+    for (const rule of d.rules) {
+      if (isRuleId(rule)) bump(counts.byRule, rule);
+    }
+  }
+  return counts;
+}
+
+/**
+ * What the tally reads of one linted file. Small enough to store in the
+ * `--cache` entry, so a replayed file counts exactly as a freshly linted one.
+ */
+export interface TallyInput {
+  blocks: ReadonlyArray<{
+    /** 1-indexed line of the block's opening fence (or 1 for `.mmd`). */
+    line: number;
+    type: string;
+    /** Body line count. */
+    lines: number;
+    /** Body-scope directives. */
+    suppressions: SuppressionCounts;
+    diagnostics: readonly Diagnostic[];
+  }>;
+  document: readonly Diagnostic[];
+  /**
+   * File-scope directives. They are attached identically to every block, so
+   * they are counted once per file.
+   */
+  fileSuppressions: SuppressionCounts;
+}
+
+function addSuppressions(t: Tally, counts: SuppressionCounts): void {
+  t.suppressions += counts.total;
+  for (const [rule, n] of Object.entries(counts.byRule)) {
+    t.suppressionsByRule[rule] = (t.suppressionsByRule[rule] ?? 0) + n;
   }
 }
 
-export function addFile(
-  t: Tally,
-  path: string,
-  result: DocumentLintResult,
-  fileDirectives?: readonly Directive[],
-): void {
+export function addFile(t: Tally, path: string, file: TallyInput): void {
   t.filesScanned++;
-  const { blocks, document } = result;
+  const { blocks, document } = file;
   if (blocks.length > 0) t.filesWithDiagrams++;
 
   const countFinding = (ruleId: string, severity: Diagnostic['severity']) => {
@@ -89,44 +121,26 @@ export function addFile(
     if (ruleId === STALE_RULE_ID) t.stale++;
   };
 
-  for (const { block, diagnostics } of blocks) {
+  for (const block of blocks) {
     t.diagrams++;
     bump(t.types, block.type);
     bump(t.diagramsByFile, path);
     t.firstPathByType[block.type] ??= path;
-    const lines = block.body.split('\n').length;
-    if (t.largest === null || lines > t.largest.lines) {
-      t.largest = { path, line: block.line, type: block.type, lines };
+    if (t.largest === null || block.lines > t.largest.lines) {
+      t.largest = {
+        path,
+        line: block.line,
+        type: block.type,
+        lines: block.lines,
+      };
     }
-    for (const d of parseBodyDirectives(block.body.split('\n'))) {
-      countDirective(t, d);
-    }
-    for (const d of diagnostics) {
+    addSuppressions(t, block.suppressions);
+    for (const d of block.diagnostics) {
       countFinding(d.ruleId, d.severity);
     }
   }
   for (const d of document) countFinding(d.ruleId, d.severity);
-
-  // File-scope directives are attached identically to every block, so count
-  // them once per file.
-  const fileScope =
-    blocks.length > 0 ? blocks[0].block.fileDirectives : fileDirectives;
-  for (const d of fileScope ?? []) countDirective(t, d);
-}
-
-/**
- * File-scope directives of a diagram-less Markdown file, which no block carries:
- * the `fileDirectives` argument of {@link addFile}. Only parsed when the text
- * could contain one, to keep the common path free.
- */
-export function fileDirectivesOf(
-  path: string,
-  text: string,
-  blocks: readonly unknown[],
-): Directive[] | undefined {
-  return blocks.length === 0 && !path.endsWith('.mmd') && text.includes('<!--')
-    ? parseFileDirectives(text)
-    : undefined;
+  addSuppressions(t, file.fileSuppressions);
 }
 
 export function addUnreadable(t: Tally): void {

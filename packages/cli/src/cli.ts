@@ -3,7 +3,6 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import {
   type Diagnostic,
-  type DocumentLintResult,
   type FenceMarker,
   type ResolvedRules,
   SYNTAX_RULE_ID,
@@ -11,12 +10,12 @@ import {
   fixText,
   getEngineVersions,
   isRuleId,
-  lintDocument,
 } from '@mermaid-lint/core';
 import chalk from 'chalk';
 import { parseArgs } from './args.js';
-import { type CachedBlock, LintCache, cacheKey, hashContent } from './cache.js';
+import { LintCache, cacheKey } from './cache.js';
 import { runDoctor } from './doctor.js';
+import { lintContent } from './lint-file.js';
 import {
   type SarifFileInput,
   type SarifReadError,
@@ -27,7 +26,6 @@ import {
   addFile,
   addUnreadable,
   createTally,
-  fileDirectivesOf,
   formatRollup,
   shouldShowDoctorHint,
 } from './stats.js';
@@ -128,44 +126,6 @@ Exit codes:
 `);
 }
 
-/** One file's lint results: each diagram's, then the document-level findings. */
-interface LintedFile {
-  blocks: CachedBlock[];
-  /** File-scope directive problems and unused file directives. */
-  document: Diagnostic[];
-  /** The full result when the file was linted rather than replayed. */
-  fresh?: DocumentLintResult;
-}
-
-/**
- * Lint one file's contents into the per-diagram results both formatters read.
- *
- * With a cache, a file whose contents hash to the stored entry is answered
- * from it, and a fresh result is stored for the next run. The cache holds
- * exactly what this returns, so a replayed run formats the same bytes as a
- * fresh one.
- */
-async function lintContent(
-  filePath: string,
-  text: string,
-  rules: ResolvedRules,
-  fences: readonly FenceMarker[],
-  cache?: LintCache,
-): Promise<LintedFile> {
-  const hash = cache ? hashContent(text) : '';
-  const hit = cache?.get(filePath, hash);
-  if (hit) return { blocks: hit, document: [] };
-  const result = await lintDocument(filePath, text, { fences }, rules);
-  const blocks: CachedBlock[] = result.blocks.map(({ block, diagnostics }) => ({
-    line: block.line,
-    col: block.col,
-    type: block.type,
-    diagnostics,
-  }));
-  cache?.set(filePath, hash, blocks);
-  return { blocks, document: result.document, fresh: result };
-}
-
 async function runTextMode(
   files: string[],
   quiet: boolean,
@@ -209,21 +169,9 @@ async function runTextMode(
     text: string,
     fileCache?: LintCache,
   ) => {
-    const { blocks, document, fresh } = await lintContent(
-      filePath,
-      text,
-      rules,
-      fences,
-      fileCache,
-    );
-    if (fresh) {
-      addFile(
-        tally,
-        filePath,
-        fresh,
-        fileDirectivesOf(filePath, text, fresh.blocks),
-      );
-    }
+    const result = await lintContent(filePath, text, rules, fences, fileCache);
+    addFile(tally, filePath, result);
+    const { blocks, document } = result;
     for (const block of blocks) {
       blockCount++;
       for (const d of block.diagnostics) {
@@ -317,7 +265,6 @@ async function runJsonMode(
   let errorFindings = 0;
   let warnFindings = 0;
   const fileResults: FileResult[] = [];
-  const tally = createTally();
 
   const processContent = async (
     filePath: string,
@@ -325,21 +272,13 @@ async function runJsonMode(
     fileCache?: LintCache,
   ) => {
     const diagrams: DiagramResult[] = [];
-    const { blocks, document, fresh } = await lintContent(
+    const { blocks, document } = await lintContent(
       filePath,
       text,
       rules,
       fences,
       fileCache,
     );
-    if (fresh) {
-      addFile(
-        tally,
-        filePath,
-        fresh,
-        fileDirectivesOf(filePath, text, fresh.blocks),
-      );
-    }
     const toWarning = (d: Diagnostic) => ({
       rule: d.ruleId,
       message: d.message,
@@ -400,7 +339,6 @@ async function runJsonMode(
     try {
       text = readFileSync(file, 'utf8');
     } catch (err: unknown) {
-      addUnreadable(tally);
       const msg = err instanceof Error ? err.message : String(err);
       fileResults.push({
         path: file,

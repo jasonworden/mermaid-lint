@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { lintDocument } from '@mermaid-lint/core';
 import chalk from 'chalk';
 import { type DoctorFormat, parseArgs } from './args.js';
+import { lintContent } from './lint-file.js';
 import { prepareRun } from './setup.js';
 import {
   type LargestDiagram,
@@ -9,7 +9,6 @@ import {
   addFile,
   addUnreadable,
   createTally,
-  fileDirectivesOf,
 } from './stats.js';
 
 /**
@@ -397,8 +396,9 @@ export async function runDoctor(
       addUnreadable(tally);
       continue;
     }
-    const result = await lintDocument(file, text, { fences }, rules);
-    addFile(tally, file, result, fileDirectivesOf(file, text, result.blocks));
+    // The lint run's own per-file path, without a cache: doctor counts what
+    // the lint run reports, and never reads or writes a --cache file.
+    addFile(tally, file, await lintContent(file, text, rules, fences));
   }
 
   const report = buildReport(tally, {

@@ -1,10 +1,10 @@
 import { lintDocument, resolveRules } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
+import { summarizeDocument } from '../src/lint-file.js';
 import {
   type Tally,
   addFile,
   createTally,
-  fileDirectivesOf,
   formatRollup,
   shouldShowDoctorHint,
 } from '../src/stats.js';
@@ -15,7 +15,7 @@ async function tallyOf(files: Record<string, string>): Promise<Tally> {
   const t = createTally();
   for (const [path, text] of Object.entries(files)) {
     const result = await lintDocument(path, text, {}, rules);
-    addFile(t, path, result, fileDirectivesOf(path, text, result.blocks));
+    addFile(t, path, summarizeDocument(path, text, result));
   }
   return t;
 }

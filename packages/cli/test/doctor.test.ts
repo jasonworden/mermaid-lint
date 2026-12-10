@@ -17,12 +17,8 @@ import {
   formatText,
   funFacts as funFactParts,
 } from '../src/doctor.js';
-import {
-  type Tally,
-  addFile,
-  createTally,
-  fileDirectivesOf,
-} from '../src/stats.js';
+import { summarizeDocument } from '../src/lint-file.js';
+import { type Tally, addFile, createTally } from '../src/stats.js';
 
 const rules = resolveRules({});
 
@@ -30,7 +26,7 @@ async function tallyOf(files: Record<string, string>): Promise<Tally> {
   const t = createTally();
   for (const [path, text] of Object.entries(files)) {
     const result = await lintDocument(path, text, {}, rules);
-    addFile(t, path, result, fileDirectivesOf(path, text, result.blocks));
+    addFile(t, path, summarizeDocument(path, text, result));
   }
   return t;
 }

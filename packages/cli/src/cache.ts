@@ -8,12 +8,16 @@ import {
 } from 'node:fs';
 import { dirname, relative, resolve, sep } from 'node:path';
 import type { Diagnostic } from '@mermaid-lint/core';
+import type { SuppressionCounts } from './stats.js';
 
 /**
  * Bump when the shape of {@link CacheFile} changes. A file with any other value
  * is discarded on load, so old caches never meet new code.
+ *
+ * 2: entries carry document-level findings and the counts the run summary
+ * reads (block line counts, suppression directives).
  */
-const SCHEMA = 1;
+const SCHEMA = 2;
 
 /**
  * One diagram's lint result, as the formatters need it. Stored before any
@@ -26,11 +30,26 @@ export interface CachedBlock {
   col: number;
   type: string;
   diagnostics: Diagnostic[];
+  /** Body line count. */
+  lines: number;
+  /** Body-scope suppression directives. */
+  suppressions: SuppressionCounts;
 }
 
-interface CacheEntry {
-  hash: string;
+/**
+ * One file's lint result: what the formatters print and what the run summary
+ * (and `doctor`) count, but no file contents.
+ */
+export interface CachedFile {
   blocks: CachedBlock[];
+  /** File-scope directive problems and unused file directives. */
+  document: Diagnostic[];
+  /** File-scope suppression directives, counted once per file. */
+  fileSuppressions: SuppressionCounts;
+}
+
+interface CacheEntry extends CachedFile {
+  hash: string;
 }
 
 interface CacheFile {
@@ -91,6 +110,18 @@ function isDiagnostic(v: unknown): v is Diagnostic {
   );
 }
 
+function isSuppressionCounts(v: unknown): v is SuppressionCounts {
+  return (
+    isObject(v) &&
+    typeof v.total === 'number' &&
+    isObject(v.byRule) &&
+    Object.values(v.byRule).every((n) => typeof n === 'number')
+  );
+}
+
+const isDiagnostics = (v: unknown): v is Diagnostic[] =>
+  Array.isArray(v) && v.every(isDiagnostic);
+
 function isEntry(v: unknown): v is CacheEntry {
   return (
     isObject(v) &&
@@ -102,9 +133,12 @@ function isEntry(v: unknown): v is CacheEntry {
         typeof b.line === 'number' &&
         typeof b.col === 'number' &&
         typeof b.type === 'string' &&
-        Array.isArray(b.diagnostics) &&
-        b.diagnostics.every(isDiagnostic),
-    )
+        isDiagnostics(b.diagnostics) &&
+        typeof b.lines === 'number' &&
+        isSuppressionCounts(b.suppressions),
+    ) &&
+    isDiagnostics(v.document) &&
+    isSuppressionCounts(v.fileSuppressions)
   );
 }
 
@@ -167,14 +201,16 @@ export class LintCache {
     return relative(dirname(this.location), resolve(file)).split(sep).join('/');
   }
 
-  /** The stored blocks for `file`, if its contents still hash to `hash`. */
-  get(file: string, hash: string): CachedBlock[] | undefined {
+  /** The stored result for `file`, if its contents still hash to `hash`. */
+  get(file: string, hash: string): CachedFile | undefined {
     const entry = this.files[this.entryKey(file)];
-    return entry?.hash === hash ? entry.blocks : undefined;
+    if (entry?.hash !== hash) return undefined;
+    const { blocks, document, fileSuppressions } = entry;
+    return { blocks, document, fileSuppressions };
   }
 
-  set(file: string, hash: string, blocks: CachedBlock[]): void {
-    this.files[this.entryKey(file)] = { hash, blocks };
+  set(file: string, hash: string, result: CachedFile): void {
+    this.files[this.entryKey(file)] = { hash, ...result };
   }
 
   /**

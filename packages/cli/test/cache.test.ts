@@ -11,32 +11,46 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  type CachedBlock,
+  type CachedFile,
   LintCache,
   cacheKey,
   canonicalJson,
   hashContent,
 } from '../src/cache.js';
 
-const BLOCKS: CachedBlock[] = [
-  {
-    line: 2,
-    col: 1,
-    type: 'flowchart',
-    diagnostics: [
-      {
-        line: 3,
-        column: 5,
-        message: 'something is wrong',
-        raw: 'Parse error on line 3',
-        suggestion: '  A --> B',
-        fixable: true,
-        ruleId: 'mermaid',
-        severity: 'error',
-      },
-    ],
-  },
-];
+const RESULT: CachedFile = {
+  blocks: [
+    {
+      line: 2,
+      col: 1,
+      type: 'flowchart',
+      diagnostics: [
+        {
+          line: 3,
+          column: 5,
+          message: 'something is wrong',
+          raw: 'Parse error on line 3',
+          suggestion: '  A --> B',
+          fixable: true,
+          ruleId: 'mermaid',
+          severity: 'error',
+        },
+      ],
+      lines: 4,
+      suppressions: { total: 1, byRule: { 'no-self-loop': 1 } },
+    },
+  ],
+  document: [
+    {
+      line: 1,
+      column: 1,
+      message: 'suppression directive suppressed nothing',
+      ruleId: 'suppression-unused',
+      severity: 'warn',
+    },
+  ],
+  fileSuppressions: { total: 1, byRule: { 'duplicate-ids': 1 } },
+};
 
 function tmp(): string {
   return mkdtempSync(join(tmpdir(), 'mermaid-lint-cache-'));
@@ -107,11 +121,11 @@ describe('LintCache', () => {
     writeFileSync(file, 'x');
     const location = join(dir, '.mermaidlintcache');
     const cache = LintCache.load(location, 'k');
-    cache.set(file, 'h', BLOCKS);
+    cache.set(file, 'h', RESULT);
     cache.save();
 
     const reloaded = LintCache.load(location, 'k');
-    expect(reloaded.get(file, 'h')).toEqual(BLOCKS);
+    expect(reloaded.get(file, 'h')).toEqual(RESULT);
   });
 
   it('misses when the content hash differs', () => {
@@ -120,7 +134,7 @@ describe('LintCache', () => {
     writeFileSync(file, 'x');
     const location = join(dir, '.mermaidlintcache');
     const cache = LintCache.load(location, 'k');
-    cache.set(file, 'h', BLOCKS);
+    cache.set(file, 'h', RESULT);
     cache.save();
     expect(LintCache.load(location, 'k').get(file, 'other')).toBeUndefined();
   });
@@ -131,7 +145,7 @@ describe('LintCache', () => {
     writeFileSync(file, 'x');
     const location = join(dir, '.mermaidlintcache');
     const cache = LintCache.load(location, 'k');
-    cache.set(file, 'h', BLOCKS);
+    cache.set(file, 'h', RESULT);
     cache.save();
     expect(LintCache.load(location, 'other').get(file, 'h')).toBeUndefined();
   });
@@ -143,7 +157,7 @@ describe('LintCache', () => {
     writeFileSync(file, 'x');
     const location = join(dir, '.mermaidlintcache');
     const cache = LintCache.load(location, 'k');
-    cache.set(file, 'h', BLOCKS);
+    cache.set(file, 'h', RESULT);
     cache.save();
     const stored = JSON.parse(readFileSync(location, 'utf8'));
     expect(Object.keys(stored.files)).toEqual(['docs/a.md']);
@@ -157,14 +171,14 @@ describe('LintCache', () => {
     writeFileSync(b, 'y');
     const location = join(dir, '.mermaidlintcache');
     const first = LintCache.load(location, 'k');
-    first.set(a, 'ha', BLOCKS);
-    first.set(b, 'hb', BLOCKS);
+    first.set(a, 'ha', RESULT);
+    first.set(b, 'hb', RESULT);
     first.save();
 
     const second = LintCache.load(location, 'k');
-    second.set(a, 'ha2', BLOCKS);
+    second.set(a, 'ha2', RESULT);
     second.save();
-    expect(LintCache.load(location, 'k').get(b, 'hb')).toEqual(BLOCKS);
+    expect(LintCache.load(location, 'k').get(b, 'hb')).toEqual(RESULT);
   });
 
   it('drops entries for files that no longer exist', () => {
@@ -173,7 +187,7 @@ describe('LintCache', () => {
     writeFileSync(a, 'x');
     const location = join(dir, '.mermaidlintcache');
     const cache = LintCache.load(location, 'k');
-    cache.set(a, 'h', BLOCKS);
+    cache.set(a, 'h', RESULT);
     cache.save();
 
     rmSync(a);
@@ -204,11 +218,41 @@ describe('LintCache', () => {
 
       const cache = LintCache.load(location, 'k');
       expect(cache.get(file, 'h')).toBeUndefined();
-      cache.set(file, 'h', BLOCKS);
+      cache.set(file, 'h', RESULT);
       cache.save();
-      expect(LintCache.load(location, 'k').get(file, 'h')).toEqual(BLOCKS);
+      expect(LintCache.load(location, 'k').get(file, 'h')).toEqual(RESULT);
     });
   }
+
+  it('misses on a schema 1 cache, whose entries lack document findings', () => {
+    const dir = tmp();
+    const file = join(dir, 'a.md');
+    writeFileSync(file, 'x');
+    const location = join(dir, '.mermaidlintcache');
+    writeFileSync(
+      location,
+      JSON.stringify({
+        schema: 1,
+        key: 'k',
+        files: { 'a.md': { hash: 'h', blocks: RESULT.blocks } },
+      }),
+    );
+    expect(LintCache.load(location, 'k').get(file, 'h')).toBeUndefined();
+  });
+
+  it('ignores an entry without the summary counts', () => {
+    const dir = tmp();
+    const file = join(dir, 'a.md');
+    writeFileSync(file, 'x');
+    const location = join(dir, '.mermaidlintcache');
+    const cache = LintCache.load(location, 'k');
+    cache.set(file, 'h', RESULT);
+    cache.save();
+    const data = JSON.parse(readFileSync(location, 'utf8'));
+    data.files['a.md'].blocks[0].lines = undefined;
+    writeFileSync(location, JSON.stringify(data));
+    expect(LintCache.load(location, 'k').get(file, 'h')).toBeUndefined();
+  });
 
   it('ignores a cache location it cannot read', () => {
     const dir = tmp();
@@ -224,7 +268,7 @@ describe('LintCache', () => {
     writeFileSync(file, 'x');
     const location = join(dir, '.mermaidlintcache');
     const cache = LintCache.load(location, 'k');
-    cache.set(file, 'h', BLOCKS);
+    cache.set(file, 'h', RESULT);
     cache.save();
     expect(readdirSync(dir).sort()).toEqual(['.mermaidlintcache', 'a.md']);
   });
