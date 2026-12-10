@@ -6,7 +6,7 @@ This repo ships to **three** registries from **two** toolchains:
 |---|---|---|---|
 | `@mermaid-lint/{core,cli,vitest,jest,remark,markdownlint,textlint}` | npm | `pnpm publish` (GitHub Actions trusted publishing) | version bump merged to `main` |
 | `mermaid-lint-vscode` | VS Code Marketplace | [`vsce`](https://github.com/microsoft/vscode-vsce) (GitHub Actions trusted publishing) | extension version bump merged to `main` |
-| `mermaid-lint-vscode` | [Open VSX](https://open-vsx.org) | [`ovsx`](https://github.com/eclipse/openvsx/tree/master/cli) | manual |
+| `mermaid-lint-vscode` | [Open VSX](https://open-vsx.org) | [`ovsx`](https://github.com/eclipse/openvsx/tree/master/cli) (GitHub Actions trusted publishing) | extension version bump merged to `main` |
 
 The extension is **not** on npm (it's `"private": true`) and the libraries are
 **not** extensions — so the two toolchains never overlap. The only ordering
@@ -148,13 +148,16 @@ pnpm --filter mermaid-lint-vscode exec vsce ls    # files that will ship
 
 ## 3. Publish to the VS Code Marketplace (`publish-vscode.yml`)
 
-The Marketplace release is automated. When a commit on `main` changes
-[`package.json`](package.json), [`.github/workflows/publish-vscode.yml`](../../.github/workflows/publish-vscode.yml)
-checks the public listing, and if this version isn't on it yet, waits for the
-matching `@mermaid-lint/core` to be on npm, builds the `.vsix` with
-`scripts/package-vsix.sh`, and runs `vsce publish --oidc`. To publish without a
-new commit (a failed run, say), run the workflow by hand from the Actions tab
-(`workflow_dispatch`); it skips a version already listed.
+The Marketplace release is automated, together with Open VSX (step 4). When a
+commit on `main` changes [`package.json`](package.json),
+[`.github/workflows/publish-vscode.yml`](../../.github/workflows/publish-vscode.yml)
+checks both public listings, and if this version is missing from either, waits
+for the matching `@mermaid-lint/core` to be on npm, builds the `.vsix` once with
+`scripts/package-vsix.sh`, and publishes it to each registry that lacks it:
+`vsce publish --oidc` for the Marketplace, `ovsx publish --trusted-publishing`
+for Open VSX. To publish without a new commit (a failed run, say), run the
+workflow by hand from the Actions tab (`workflow_dispatch`); it skips a version
+a registry already lists.
 
 ### How the workflow authenticates (Marketplace trusted publishing)
 
@@ -193,16 +196,32 @@ pnpm --filter mermaid-lint-vscode exec vsce show mermaid-lint.mermaid-lint-vscod
 
 ---
 
-## 4. Publish to Open VSX (`ovsx`)
+## 4. Publish to Open VSX (`publish-vscode.yml`)
 
 Open VSX is the registry used by Cursor, VSCodium, Windsurf, Gitpod, and other
 non-Microsoft VS Code builds. It takes the **same** `.vsix` and the **same**
-install id (`mermaid-lint.mermaid-lint-vscode`), with a separate account/token
-from [open-vsx.org](https://open-vsx.org).
+install id (`mermaid-lint.mermaid-lint-vscode`), and `publish-vscode.yml`
+publishes it in the same run as the Marketplace (step 3).
 
-The token is stored in **1Password** under the item **`open-vsx.org Access
-Token`** (field: `credential`). Retrieve it at publish time — never paste the
-value into a file or shell history:
+### How the workflow authenticates (Open VSX trusted publishing)
+
+There is no stored token here either. `ovsx publish --trusted-publishing`
+(ovsx 1.4+) exchanges the job's GitHub OIDC token for a short-lived Open VSX
+token, which open-vsx.org issues only to a **trusted publisher** registered for
+the extension. Register it at
+<https://open-vsx.org/user-settings/trusted-publishers>, signed in with the
+GitHub account that owns the `mermaid-lint` namespace, with the same
+repository (`jasonworden/mermaid-lint`) and workflow (`publish-vscode.yml`) as
+the Marketplace policy, and no environment. This repository is public, so no
+registration code is needed. The same rules as step 3 hold: don't rename the
+workflow, and don't add a GitHub `environment:` without registering it here
+too. Never set `OVSX_PAT` in the workflow: ovsx prefers a token over trusted
+publishing when one is present.
+
+**Manual fallback.** The account's access token is in **1Password** under the
+item **`open-vsx.org Access Token`** (field: `credential`). Retrieve it at
+publish time, never paste the value into a file or shell history, and publish
+the `.vsix` built in step 2:
 
 ```bash
 # requires the 1Password CLI (`op`), signed in
@@ -241,9 +260,7 @@ Confirm: <https://open-vsx.org/extension/mermaid-lint/mermaid-lint-vscode>
 - [ ] Check every `@mermaid-lint/*` package still lists its trusted publisher on npmjs.com (step 1).
 - [ ] Bump the shared `@mermaid-lint/*` version and merge it to `main`.
 - [ ] Wait for `release.yml` to publish npm, create `vX.Y.Z`, and create the GitHub Release.
-- [ ] Merge the extension version bump to `main`; `publish-vscode.yml` publishes it to the Marketplace (step 3). If it fails, fix and re-run it from the Actions tab.
-- [ ] `pnpm --filter mermaid-lint-vscode package` (step 2) to build the `.vsix` for Open VSX.
+- [ ] Merge the extension version bump to `main`; `publish-vscode.yml` publishes it to the Marketplace and Open VSX (steps 3 and 4). If it fails, fix and re-run it from the Actions tab.
 - [ ] If Open VSX shows an unverified publisher warning, claim ownership of the
       `mermaid-lint` namespace (step 4 note).
-- [ ] `ovsx publish … --pat "$OVSX_TOKEN"` with the token from 1Password (step 4).
 - [ ] Verify both listings show the new version and icon.
