@@ -1461,7 +1461,7 @@ describe('mermaid-lint CLI', () => {
       return dir;
     }
 
-    for (const flags of [[], ['--format', 'json']]) {
+    for (const flags of [[], ['--format', 'json'], ['--format', 'sarif']]) {
       it(`replays document-level findings and the rollup: ${flags.join(' ') || '(defaults)'}`, () => {
         const dir = documentFindingsProject();
         const uncached = run([...flags, 'doc.md'], dir);
@@ -1620,6 +1620,13 @@ describe('mermaid-lint CLI', () => {
       const r = run(['--quiet', 'doc.md'], fixture(twoRules));
       expect(r.stderr).toContain('most common:');
     });
+
+    for (const format of ['json', 'sarif']) {
+      it(`no rollup or hint with --format ${format}: stderr stays silent`, () => {
+        const r = run(['--format', format, 'doc.md'], fixture(twoRules));
+        expect(r.stderr).toBe('');
+      });
+    }
 
     it('no doctor hint when not a TTY', () => {
       const r = run(['doc.md'], fixture(twoRules));

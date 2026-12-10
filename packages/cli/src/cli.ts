@@ -405,14 +405,19 @@ async function runSarifMode(
     text: string,
     fileCache?: LintCache,
   ) => {
-    const { blocks } = await lintContent(
+    const { blocks, document } = await lintContent(
       filePath,
       text,
       rules,
       fences,
       fileCache,
     );
-    const diagnostics: Diagnostic[] = blocks.flatMap((b) => b.diagnostics);
+    // Each diagram's findings, then the document-level ones, at the
+    // directive's own line: the order and positions text and JSON report.
+    const diagnostics: Diagnostic[] = [
+      ...blocks.flatMap((b) => b.diagnostics),
+      ...document,
+    ];
     // Counted exactly as text/json mode does, so the exit code matches.
     for (const d of diagnostics) {
       if (d.ruleId === SYNTAX_RULE_ID || d.severity === 'error') failures++;
