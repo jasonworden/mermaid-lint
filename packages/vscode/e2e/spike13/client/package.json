@@ -1,0 +1,11 @@
+{
+  "name": "mermaid13-lsp-client",
+  "displayName": "Mermaid 13 language server (spike test client)",
+  "description": "Test-only: starts upstream's mermaid 13 language server so the spike can run it beside mermaid-lint-vscode in a real VS Code.",
+  "version": "0.0.0",
+  "private": true,
+  "publisher": "mermaid-lint-spike",
+  "engines": { "vscode": "^1.101.0" },
+  "main": "./extension.cjs",
+  "activationEvents": ["onLanguage:markdown", "onLanguage:mermaid"]
+}

@@ -133,9 +133,10 @@ Upstream ships editor tooling outside the `mermaid` package, at the same beta:
 
 `scripts/mermaid13-lsp-probe.mjs` starts the server and drives it with real LSP
 messages over 18 small documents, beside what `mermaid-lint-vscode` shows for
-the same text. The extension's side is core's `lintMarkdown` with default
-rules, which is its whole diagnostics path; no VS Code host was started, and
-upstream's server was not run inside a real editor.
+the same text. In that script the extension's side is core's `lintMarkdown`
+with default rules, which is its whole diagnostics path. The findings were then
+checked in a real VS Code with both loaded; see
+[In a real VS Code](#in-a-real-vs-code).
 
 **Neither replaces the other.** Upstream's server is the better editor for
 writing a diagram. The extension is the better linter of one.
@@ -244,8 +245,39 @@ and our rules. It is the cheapest way to give other editors our rules, and it
 would not replace `mermaid-lint-vscode` as it stands, which also has the
 document-level checks, quick-fixes and config.
 
-Running upstream's server and `mermaid-lint-vscode` together in one editor was
-not tried.
+### In a real VS Code
+
+Everything above was then run in VS Code 1.150.0 (stable), launched by
+`@vscode/test-electron`, on macOS. `packages/vscode/e2e/spike13` loads the
+built `mermaid-lint-vscode` beside a test-only extension that starts a mermaid
+13 language server through `vscode-languageclient`, opens eight documents in
+an editor, and reads back what VS Code itself holds. Three runs, all checks
+passing:
+
+| Run | What was loaded |
+|---|---|
+| `none` | `mermaid-lint-vscode` alone |
+| `upstream` | plus upstream's server as shipped |
+| `rules` | plus upstream's server with our rules added |
+
+- **The two run side by side without interfering.** Each kept reporting what
+  it reported alone. The extension's quick-fix ("Fix auto-fixable Mermaid
+  issues") was offered in all three runs.
+- **Every syntax error then shows twice**, once from each, in different words
+  and with different underlines. A duplicate gitGraph commit id also shows
+  twice.
+- **Hover and rename inside a Markdown fence come only from the server.** The
+  `none` run got no hover and no rename at the same positions, so VS Code's
+  built-in Markdown support is not what answered.
+- **Upstream's server is silent on an unclosed fence** in the editor too, and
+  the extension reports it.
+- **Our rules arrive through upstream's server** in the `rules` run: the
+  duplicate-edge warning came from the server. With the extension also loaded
+  it then appears twice, so that route is for editors without the extension.
+- The Node-side comparison held: same lines, same verdicts, same ranges.
+
+Not covered: other editors (Neovim, Helix, Zed, JetBrains), Windows and Linux,
+and the VS Code floor in `engines.vscode`.
 
 ## Speed
 
@@ -351,4 +383,12 @@ The language-server comparison is a third script and needs no docs checkout:
 
 ```sh
 pnpm probe:mermaid13-lsp
+```
+
+The real-VS Code runs (they download VS Code on first use):
+
+```sh
+pnpm --filter mermaid-lint-vscode spike13:e2e          # upstream's server
+pnpm --filter mermaid-lint-vscode spike13:e2e rules    # with our rules added
+pnpm --filter mermaid-lint-vscode spike13:e2e none     # the extension alone
 ```
