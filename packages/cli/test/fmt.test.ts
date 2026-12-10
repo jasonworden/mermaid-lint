@@ -1,0 +1,106 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const BIN = resolve(import.meta.dirname, '../dist/cli.js');
+
+function run(args: string[], cwd: string, input?: string) {
+  return spawnSync(process.execPath, [BIN, 'fmt', ...args], {
+    cwd,
+    encoding: 'utf8',
+    input,
+  });
+}
+
+function project(files: Record<string, string>): string {
+  const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-fmt-'));
+  for (const [name, content] of Object.entries(files)) {
+    writeFileSync(join(dir, name), content);
+  }
+  return dir;
+}
+
+const MESSY_MD =
+  '# Doc\n\n```mermaid\nflowchart TD\nsubgraph S\nA-->B\nend\n```\n';
+const TIDY_MD =
+  '# Doc\n\n```mermaid\nflowchart TD\n    subgraph S\n        A-->B\n    end\n```\n';
+const TIDY_MMD = 'sequenceDiagram\n    A->>B: hi\n';
+
+describe('mermaid-lint fmt', () => {
+  it('rewrites files that need it and leaves the rest alone', () => {
+    const dir = project({ 'a.md': MESSY_MD, 'b.mmd': TIDY_MMD });
+    const r = run(['a.md', 'b.mmd'], dir);
+    expect(r.status).toBe(0);
+    expect(r.stderr).toBe('formatted: a.md\n');
+    expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(TIDY_MD);
+    expect(readFileSync(join(dir, 'b.mmd'), 'utf8')).toBe(TIDY_MMD);
+  });
+
+  it('--check lists files that would change, writes nothing, and exits 1', () => {
+    const dir = project({ 'a.md': MESSY_MD, 'b.mmd': TIDY_MMD });
+    const r = run(['--check', 'a.md', 'b.mmd'], dir);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toBe('a.md\n');
+    expect(r.stderr).toBe(
+      '1 file would be reformatted; run mermaid-lint fmt\n',
+    );
+    expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(MESSY_MD);
+  });
+
+  it('--check exits 0 when everything is formatted', () => {
+    const dir = project({ 'a.md': TIDY_MD });
+    const r = run(['--check', 'a.md'], dir);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe('');
+  });
+
+  it('--indent sets the indentation', () => {
+    const dir = project({ 'a.mmd': 'graph TD\nA-->B\n' });
+    expect(run(['--indent', 'tab', 'a.mmd'], dir).status).toBe(0);
+    expect(readFileSync(join(dir, 'a.mmd'), 'utf8')).toBe(
+      'graph TD\n\tA-->B\n',
+    );
+  });
+
+  it('formats stdin to stdout', () => {
+    const dir = project({});
+    const r = run(['-'], dir, MESSY_MD);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe(TIDY_MD);
+  });
+
+  it('--check on stdin exits 1 without printing the document', () => {
+    const dir = project({});
+    const r = run(['--check', '-'], dir, MESSY_MD);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toBe('');
+    expect(r.stderr).toBe('<stdin> would be reformatted\n');
+  });
+
+  it('refuses stdin combined with paths', () => {
+    const dir = project({ 'a.md': MESSY_MD });
+    const r = run(['-', 'a.md'], dir, MESSY_MD);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toBe('error: - cannot be combined with paths for fmt\n');
+    expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(MESSY_MD);
+  });
+
+  it('honors the config file fences setting', () => {
+    const tilde = '~~~mermaid\ngraph TD\nA-->B\n~~~\n';
+    const dir = project({
+      'a.md': tilde,
+      '.mermaidlintrc': JSON.stringify({ fences: ['backtick'] }),
+    });
+    const r = run(['--check', 'a.md'], dir);
+    expect(r.status).toBe(0);
+  });
+
+  it('exits 2 when no files match', () => {
+    const dir = project({});
+    const r = run(['nothing-*.md'], dir);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('no files matched the given paths\n');
+  });
+});

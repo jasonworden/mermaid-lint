@@ -34,6 +34,8 @@ npx mermaid-lint --fix "docs/**/*.md"   # autofix only matching files
 npx mermaid-lint --cache                # skip files unchanged since the last --cache run
 npx mermaid-lint explain no-self-loop   # print a rule's default severity, scope, and rationale
 npx mermaid-lint doctor                 # report on the repo's diagrams (see Doctor below)
+npx mermaid-lint fmt                    # lay out diagrams: indentation, blank lines (see Formatting below)
+npx mermaid-lint fmt --check            # in CI: exit 1 if any diagram needs formatting
 ```
 
 ## Discovery
@@ -245,6 +247,60 @@ Unknown shows as `null` in JSON, is omitted from the text report, and shows as
 - Close unclosed Markdown code fences when the CLI owns the file rewrite.
 
 Semantic findings are reported but never auto-changed.
+
+## Formatting
+
+`mermaid-lint fmt` lays out diagrams so that a repo's diagrams look alike:
+
+- indents each block by how deeply it is nested: flowchart `subgraph … end`,
+  state `state X { … }`, and sequence `alt`/`loop`/`opt`/`par`/`critical`/
+  `break`/`rect`/`box … end`, with `else`/`and`/`option` level with their
+  block's opening line
+- trims trailing whitespace
+- collapses runs of blank lines into one, and drops blank lines at the start
+  and end of a diagram
+
+```bash
+npx mermaid-lint fmt                    # rewrite the files that need it
+npx mermaid-lint fmt --check            # write nothing; list them and exit 1
+npx mermaid-lint fmt --indent 2         # 1-8 spaces, or tab (default: 4)
+npx mermaid-lint fmt "docs/**/*.md"     # a glob or explicit paths
+cat README.md | npx mermaid-lint fmt -  # Markdown on stdin, result on stdout
+```
+
+**Only whitespace changes**, so a formatted diagram renders as the original
+did. `fmt` never rewrites the text of a statement: label spacing, arrows and
+quoting stay as you wrote them (`--fix` handles mechanical syntax fixes).
+It also leaves these byte for byte:
+
+- every diagram type other than `flowchart`, `graph`, `sequenceDiagram`, and
+  `stateDiagram` / `stateDiagram-v2`. Indentation is structure in some types
+  (mindmap, kanban, treeView, timeline), and the rest have not been checked yet.
+- frontmatter, and text that spans lines: a quoted label continued on the next
+  line, `accDescr { … }`, a multi-line `%%{ … }%%` directive, and a state
+  `note … end note`
+- a diagram whose blocks do not balance (an `end` or `}` with nothing open, or
+  a block never closed): it is left alone rather than half-formatted
+- an unclosed fence, a fenced block whose lines lack the fence's indentation,
+  and a block that mixes CRLF and LF line endings. Otherwise each block keeps
+  its line endings.
+
+Text outside Mermaid blocks is never touched. Discovery, `--include`/
+`--exclude`/`--ext`, `--all`, `--no-gitignore`, `--changed`/`--since`, and the
+config file's `files`, `ignore`, `extensions`, and `fences` work as in the lint
+run. Stdin (`-`) is read as Markdown, as in the lint run, and cannot be combined
+with paths. `--fix`, `--strict`, `--quiet`, `--no-semantic`, `--format`,
+`--cache`, and `--cache-location` are lint-run flags and are rejected as usage
+errors.
+
+`fmt` exits `0` when it has nothing to do or has written every file (with
+`--check`: when nothing would change), `1` when `--check` finds files that
+would change or a file cannot be read or written, and `2` on a usage or config
+error, or when no files are found.
+
+The formatter is also in the core API as `formatText` and `formatBlockBody`.
+Unlike `fixBlockBody` it can change a diagram's line count, so it is not wired
+into the markdownlint, remark, or textlint fixers.
 
 ## Caching
 

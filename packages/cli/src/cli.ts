@@ -15,6 +15,7 @@ import chalk from 'chalk';
 import { parseArgs } from './args.js';
 import { LintCache, cacheKey } from './cache.js';
 import { runDoctor } from './doctor.js';
+import { runFmt } from './fmt.js';
 import { lintContent } from './lint-file.js';
 import {
   type SarifFileInput,
@@ -81,12 +82,15 @@ function printHelp(): void {
   process.stdout.write(`Usage: mermaid-lint [--all] [--changed | --since <ref>] [--quiet] [--strict] [--no-semantic] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [--format text|json|sarif] [--fix] [--cache] [--cache-location <path>] [paths...] [-]
        mermaid-lint explain <rule-id>
        mermaid-lint doctor [options] [paths...]
+       mermaid-lint fmt [--check] [--indent <n|tab>] [paths...] [-]
 
   paths              Files or glob patterns to validate. Overrides default discovery.
   -                  Read from stdin (pipe: cat file.mmd | mermaid-lint -).
   explain <rule-id>  Print a rule's default severity, scope, and rationale.
   doctor             Report on the repo's diagrams: types, largest, findings by
                      rule, suppressions. See mermaid-lint doctor --help.
+  fmt                Lay out diagrams (indentation, blank lines); --check for CI.
+                     See mermaid-lint fmt --help.
   (no args)          Default: git-tracked *.md / *.mdx / *.markdown / *.mmd files.
   --all              Scan every supported file on disk; skips node_modules/.
   --no-gitignore     Scan filesystem instead of git-tracked files; finds gitignored docs.
@@ -520,6 +524,9 @@ async function main(argv: string[]): Promise<number> {
   }
   if (argv[0] === 'doctor') {
     return runDoctor(argv.slice(1), version);
+  }
+  if (argv[0] === 'fmt') {
+    return runFmt(argv.slice(1));
   }
   const args = parseArgs(argv, 'lint');
   if (args.help) {

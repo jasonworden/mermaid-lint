@@ -31,6 +31,8 @@ mermaid-lint --fix                  # autofix mechanical issues in place
 mermaid-lint --cache                # skip files unchanged since the last --cache run
 mermaid-lint explain no-self-loop   # print a rule's default severity, scope, and rationale
 mermaid-lint doctor                 # report on the repo's diagrams: types, findings, suppressions
+mermaid-lint fmt                    # lay out diagrams: indentation, blank lines
+mermaid-lint fmt --check            # exit 1 if any diagram needs formatting
 ```
 
 **Exit codes:** `0` = all valid · `1` = validation failures (or warnings with `--strict`) · `2` = usage/IO error
@@ -42,6 +44,13 @@ largest diagram, findings by rule, suppressions). It has `text`, `json`,
 `mermaid`, `badge`, and `markdown` formats, exits `0` whenever it produces a
 report, and always reports on every discovered file (no `--changed`, `--since`,
 or `--cache`). See [docs/cli.md](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#doctor).
+
+`mermaid-lint fmt` indents flowchart, sequence, and state diagram blocks by
+nesting, trims trailing whitespace, and collapses blank lines. Only whitespace
+changes, so diagrams render as before; frontmatter, multi-line text, and other
+diagram types are left alone. `--check` writes nothing and exits `1` if any
+file would change; `--indent <n|tab>` sets the width (default 4). See
+[docs/cli.md](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#formatting).
 
 ## Configuration
 
