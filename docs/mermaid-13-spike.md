@@ -195,9 +195,57 @@ and the extension:
   suppression, project config, quick-fixes and the unclosed-fence check.
 - The two can run side by side, at the cost of every syntax error being
   reported twice, in different words.
-- Building our rules onto `@mermaid-js/language-service` would avoid that. The
-  service takes third-party diagram types; whether it takes third-party
-  diagnostics for first-party types was not checked.
+- Building our rules onto upstream's service avoids that, and it works. See
+  the next section.
+
+### Our rules on upstream's server
+
+**It works, in about 75 lines, through a hook that was not made for it.**
+`createLanguageService({ facets })` and `startServer(connection, { facets })`
+take rows that replace a first-party row of the same type. The option exists
+so a host can bundle a facet eagerly. `scripts/lib/mermaid13-rules-facets.mjs`
+uses it to hand back upstream's own facet for every diagram type, with `parse`
+wrapped to append what `checkSemantics` finds.
+
+`scripts/lib/mermaid13-rules-server.mjs` is upstream's server started that
+way. Through real LSP messages, on Markdown documents, one server then
+reported:
+
+- upstream's syntax errors, unchanged;
+- our `no-duplicate-edges`, `no-self-loop` and
+  `sequence-duplicate-participant` warnings, at the right file lines;
+- upstream's own `STYLE_UNKNOWN_NODE` warning beside them;
+- nothing for a line under a `mermaid-lint-disable-next-line` directive.
+
+Rename and hover still worked, since the wrapper passes the rest of the facet
+through.
+
+What this does not give, and what it costs:
+
+- **No document-level checks.** A facet sees one fence. The unclosed-fence
+  error and `<!-- mermaid-lint-disable-file -->` live outside any fence, so
+  neither can be done this way.
+- **No quick-fixes.** Upstream's server has no code actions. Whether a host
+  can add a handler to the same connection was not checked.
+- **Project config is not wired.** The wrapper runs default rules. A facet's
+  `parse` must be synchronous, so config would have to be loaded at startup.
+- **Line numbers in our messages are wrong in Markdown**, in the same way
+  upstream's are: "first on line 2" for a line that is 5 in the file. The
+  range is right. Carrying the first occurrence as a related location, as
+  upstream does, would remove the need to cite a line at all.
+- **Overlapping rules report twice.** The duplicate gitGraph commit id came
+  back from both. Each overlap needs our rule turned off.
+- **It rests on an undocumented use of a beta API.** Replacing every
+  first-party row is allowed today and is not what the option is described
+  as being for.
+
+So option 2 of #184 is real: one server can carry upstream's editor features
+and our rules. It is the cheapest way to give other editors our rules, and it
+would not replace `mermaid-lint-vscode` as it stands, which also has the
+document-level checks, quick-fixes and config.
+
+Running upstream's server and `mermaid-lint-vscode` together in one editor was
+not tried.
 
 ## Speed
 

@@ -122,16 +122,18 @@ const CASES = [
 // A minimal LSP client: Content-Length framing over the server's stdio.
 // ---------------------------------------------------------------------------
 
-function startServer(initializationOptions) {
-  const cli = join(
-    ROOT,
-    'node_modules/@mermaid-js/language-server/dist/cli.js',
-  );
-  if (!existsSync(cli)) {
+const UPSTREAM_CLI = join(
+  ROOT,
+  'node_modules/@mermaid-js/language-server/dist/cli.js',
+);
+const RULES_SERVER = join(ROOT, 'scripts/lib/mermaid13-rules-server.mjs');
+
+function startServer(initializationOptions, entry = UPSTREAM_CLI) {
+  if (!existsSync(UPSTREAM_CLI)) {
     console.error('@mermaid-js/language-server not found; run `pnpm install`.');
     process.exit(2);
   }
-  const child = spawn(process.execPath, [cli, '--stdio'], {
+  const child = spawn(process.execPath, [entry, '--stdio'], {
     stdio: ['pipe', 'pipe', 'ignore'],
   });
   let buffer = Buffer.alloc(0);
@@ -327,6 +329,39 @@ console.log(
   }`,
 );
 await plain.stop();
+
+// ---------------------------------------------------------------------------
+// Option 2 of #184: one server carrying both. Upstream's server is started
+// with facet rows that add mermaid-lint's rules to each diagram's parse.
+// ---------------------------------------------------------------------------
+
+console.log("\n== upstream's server with mermaid-lint's rules added ==");
+const combined = startServer({ mermaid: { markdown: true } }, RULES_SERVER);
+const combinedInit = await combined.initialize();
+for (const file of ['a.md', 'j.md', 'k.md', 'l.md', 'm.md', 'n.md']) {
+  const [name, , text] = CASES.find(([, f]) => f === file);
+  const uri = uriOf(file);
+  const pushedSoon = combined.nextDiagnostics(uri);
+  combined.notify('textDocument/didOpen', {
+    textDocument: { uri, languageId: 'markdown', version: 1, text },
+  });
+  const pushed = await pushedSoon;
+  console.log(`\n${name}`);
+  const lines = pushed ? theirs(pushed) : [];
+  if (!lines.length) console.log('    (nothing)');
+  for (const line of lines) console.log(`    ${line}`);
+}
+const combinedRename = await combined.request('textDocument/rename', {
+  textDocument: { uri: uriOf('j.md') },
+  position: { line: 4, character: 2 },
+  newName: 'Start',
+});
+const renameEdits = Object.values(combinedRename.result?.changes ?? {}).flat();
+console.log(
+  `\n  rename of node \`A\` still works: ${renameEdits.length} edit(s); ` +
+    `hover advertised: ${combinedInit.capabilities.hoverProvider === true}`,
+);
+await combined.stop();
 
 // ---------------------------------------------------------------------------
 // Edit latency: a Markdown document of 20 fences, one of them broken, with a

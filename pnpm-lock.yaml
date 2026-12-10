@@ -29,6 +29,9 @@ importers:
       '@mermaid-js/language-server':
         specifier: 13.0.0-beta.5
         version: 13.0.0-beta.5(@mermaid-js/shared@13.0.0-beta.2(@mermaid-js/core@13.0.0-beta.5))
+      '@mermaid-js/language-service':
+        specifier: 13.0.0-beta.5
+        version: 13.0.0-beta.5(b2bccca2beb0274e595973f8ac40359b)
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.1

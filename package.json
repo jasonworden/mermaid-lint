@@ -27,6 +27,7 @@
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",
     "@mermaid-js/language-server": "13.0.0-beta.5",
+    "@mermaid-js/language-service": "13.0.0-beta.5",
     "@types/node": "catalog:",
     "ajv": "^8.20.0",
     "husky": "^9.1.7",
