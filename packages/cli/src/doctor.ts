@@ -12,6 +12,17 @@ import {
   fileDirectivesOf,
 } from './stats.js';
 
+/**
+ * A fun fact in parts: plain strings are our own wording, `{ value }` is
+ * repo-derived text (a path, type or rule id). Text and JSON join the parts;
+ * Markdown puts each value in a code span so it stays inert.
+ */
+export type Fact = Array<string | { value: string }>;
+
+export const factText = (f: Fact): string =>
+  f.map((p) => (typeof p === 'string' ? p : p.value)).join('');
+
+/** The JSON form writes each fact as {@link factText}. */
 export interface DoctorReport {
   version: string;
   files: { scanned: number; withDiagrams: number; unreadable: number };
@@ -22,7 +33,7 @@ export interface DoctorReport {
   warnings: { total: number; byRule: Record<string, number> };
   /** `stale` is `null` when `suppression-unused` is off: unknown, not zero. */
   suppressions: { total: number; stale: number | null };
-  facts: string[];
+  facts: Fact[];
 }
 
 const MAX_FACTS = 4;
@@ -73,34 +84,44 @@ export function buildReport(
   };
 }
 
-export function funFacts(t: Tally): string[] {
-  const facts: string[] = [];
+export function funFacts(t: Tally): Fact[] {
+  const facts: Fact[] = [];
   const typeCount = Object.keys(t.types).length;
-  if (typeCount >= 2) facts.push(`${typeCount} diagram types in use`);
+  if (typeCount >= 2) facts.push([`${typeCount} diagram types in use`]);
 
   const lonely = Object.keys(t.types)
     .filter((type) => t.types[type] === 1)
     .sort(byKey)[0];
   if (lonely !== undefined) {
-    facts.push(`one lonely ${lonely} in ${t.firstPathByType[lonely]}`);
+    facts.push([
+      'one lonely ',
+      { value: lonely },
+      ' in ',
+      { value: t.firstPathByType[lonely] },
+    ]);
   }
 
   const [busiest] = ranked(t.diagramsByFile);
   if (busiest !== undefined && busiest[1] >= 2) {
-    facts.push(`${busiest[0]} holds the most diagrams (${busiest[1]})`);
+    facts.push([
+      { value: busiest[0] },
+      ` holds the most diagrams (${busiest[1]})`,
+    ]);
   }
 
   const [suppressed] = ranked(t.suppressionsByRule);
   if (suppressed !== undefined) {
-    facts.push(
-      `most-suppressed rule: ${suppressed[0]} (${plural(suppressed[1], 'directive')})`,
-    );
+    facts.push([
+      'most-suppressed rule: ',
+      { value: suppressed[0] },
+      ` (${plural(suppressed[1], 'directive')})`,
+    ]);
   }
   return facts.slice(0, MAX_FACTS);
 }
 
 function typeLines(types: Record<string, number>): string[] {
-  const entries = Object.entries(types);
+  const entries = ranked(types);
   const max = Math.max(...entries.map(([, n]) => n));
   const keyWidth = Math.max(...entries.map(([k]) => k.length));
   return entries.map(([type, n]) => {
@@ -151,13 +172,16 @@ export function formatText(r: DoctorReport): string {
   if (shown.length > 0) sections.push(shown);
 
   if (r.facts.length > 0) {
-    sections.push([chalk.bold('fun facts'), ...r.facts.map((f) => `  • ${f}`)]);
+    sections.push([
+      chalk.bold('fun facts'),
+      ...r.facts.map((f) => `  • ${factText(f)}`),
+    ]);
   }
   return `${sections.map((s) => s.join('\n')).join('\n\n')}\n`;
 }
 
 export function formatJson(r: DoctorReport): string {
-  return `${JSON.stringify(r, null, 2)}\n`;
+  return `${JSON.stringify({ ...r, facts: r.facts.map(factText) }, null, 2)}\n`;
 }
 
 const NO_DIAGRAMS_LABEL = 'no diagrams';
@@ -192,20 +216,37 @@ export function formatBadge(r: DoctorReport): string {
 }
 
 /**
- * Makes repo-derived text (paths, type names, rule ids) inert in Markdown:
- * control characters (newlines included) become spaces, and every Markdown
- * metacharacter is backslash-escaped, backslash first.
+ * Makes repo-derived text (paths, type names, rule ids) inert in Markdown by
+ * putting it in a code span, where nothing is a link, mention, entity or
+ * emphasis. Control characters (newlines included) become spaces; the delimiter is
+ * a backtick run longer than any inside the value, padded with a space when
+ * the value starts or ends with a backtick or space (CommonMark strips one
+ * from each side). In a GFM table cell a `|` must be `\|` even inside a code
+ * span, or it splits the row; backslashes right before it are doubled too, as
+ * parsers that read `\\` as an escaped backslash would otherwise split at the
+ * pipe of `\\|` (the cost: such a backslash shows twice).
  */
-export function escapeMarkdown(s: string): string {
-  return (
-    s
-      // biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the point
-      .replace(/[\u0000-\u001f\u007f]/g, ' ')
-      .replace(/[\\`*_{}[\]<>()#+\-!|~]/g, '\\$&')
+export function codeSpan(
+  value: string,
+  opts: { table?: boolean } = {},
+): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the point
+  const flat = value.replace(/[\u0000-\u001f\u007f]/g, ' ');
+  const longest = Math.max(
+    0,
+    ...(flat.match(/`+/g) ?? []).map((r) => r.length),
   );
+  const ticks = '`'.repeat(longest + 1);
+  const pad = flat === '' || /^[` ]|[` ]$/.test(flat) ? ' ' : '';
+  const body = opts.table
+    ? flat.replace(/(\\*)\|/g, (_, bs: string) => `${bs}${bs}\\|`)
+    : flat;
+  return `${ticks}${pad}${body}${pad}${ticks}`;
 }
 
-/** Rows hold finished cells: escape repo-derived text with `escapeMarkdown` first. */
+const cell = (value: string) => codeSpan(value, { table: true });
+
+/** Rows hold finished cells: put repo-derived text through `cell` first. */
 function table(
   header: string[],
   align: Array<'l' | 'r'>,
@@ -217,6 +258,9 @@ function table(
     ...rows.map((row) => `| ${row.join(' | ')} |`),
   ];
 }
+
+const factMarkdown = (f: Fact): string =>
+  f.map((p) => (typeof p === 'string' ? p : codeSpan(p.value))).join('');
 
 export function formatMarkdown(r: DoctorReport): string {
   const sections: string[][] = [
@@ -232,7 +276,7 @@ export function formatMarkdown(r: DoctorReport): string {
       table(
         ['Type', 'Count'],
         ['l', 'r'],
-        ranked(r.types).map(([type, n]) => [escapeMarkdown(type), String(n)]),
+        ranked(r.types).map(([type, n]) => [cell(type), String(n)]),
       ),
     );
   }
@@ -251,7 +295,7 @@ export function formatMarkdown(r: DoctorReport): string {
         ['Rule', 'Severity', 'Count'],
         ['l', 'l', 'r'],
         findings.map(([rule, severity, n]) => [
-          escapeMarkdown(rule),
+          cell(rule),
           severity,
           String(n),
         ]),
@@ -266,7 +310,7 @@ export function formatMarkdown(r: DoctorReport): string {
         ['l'],
         [
           [
-            `${escapeMarkdown(r.largest.path)}:${r.largest.line} — ${escapeMarkdown(r.largest.type)}, ${plural(r.largest.lines, 'line')}`,
+            `${cell(r.largest.path)}:${r.largest.line} — ${cell(r.largest.type)}, ${plural(r.largest.lines, 'line')}`,
           ],
         ],
       ),
@@ -292,7 +336,7 @@ export function formatMarkdown(r: DoctorReport): string {
     sections.push([
       '### Fun facts',
       '',
-      ...r.facts.map((f) => `- ${escapeMarkdown(f)}`),
+      ...r.facts.map((f) => `- ${factMarkdown(f)}`),
     ]);
   }
   return `${sections.map((s) => s.join('\n')).join('\n\n')}\n`;

@@ -127,8 +127,16 @@ if out['summary']['errors']:
 
 - **`version`** — the mermaid-lint version that produced the report.
 - **`files`** — `scanned`, `withDiagrams`, and `unreadable` file counts.
+  `scanned` counts only the files that were read; a file that could not be
+  read is in `unreadable` instead. The lint run counts differently: its
+  `summary.files` (and the text summary's "in N files") includes unreadable
+  files, each reported as a failure.
 - **`diagrams`** — total diagrams found.
-- **`types`** — diagram count per type, most common first.
+- **`types`** — diagram count per type, most common first. Object key order is
+  only a convenience: JavaScript puts integer-like keys (a header such as
+  `123`) first whatever their count, and JSON parsers need not keep key order
+  at all. Sort the entries yourself when order matters; the same goes for
+  `byRule` below.
 - **`largest`** — `{ path, line, type, lines }` for the longest diagram, or
   `null` when there are none.
 - **`errors`** / **`warnings`** — `{ total, byRule }`, with `byRule` ordered by

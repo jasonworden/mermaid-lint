@@ -249,13 +249,12 @@ function directiveDiagnostics(
  * reports both exactly once, at the directive's real document line, after
  * processing every block.
  *
- * One consequence: callers that drive `blockToDiagnostics` per block and never
- * call `lintMarkdown` — today the CLI, remark, textlint, and the test-runner
- * adapters — surface no file-scope directive diagnostics at all. Reaching them
- * means giving each a document-level path (the CLI's `--format json` shape
- * nests every finding under a diagram and has no slot for a document-level
- * one). {@link lintDocument} is that path: it returns the document-level
- * findings separately from each block's.
+ * One consequence: a caller that drives `blockToDiagnostics` per block surfaces
+ * no file-scope directive diagnostics at all. Use {@link lintDocument} for the
+ * whole-document view instead: it returns each block's findings and,
+ * separately, the document-level ones. The CLI does (its `--format json`
+ * reports them in `files[].warnings`); remark, textlint, and the test-runner
+ * adapters still call this function per block.
  *
  * @param block - The block to validate.
  * @param rules - Resolved per-rule severities for the semantic pass. Defaults

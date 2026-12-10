@@ -198,9 +198,11 @@ errors.
 ```
 
 `--format markdown` prints a report with the pie chart above plus tables of
-types, the top ten rules, the largest diagram, and suppressions. Repo-derived
-text (paths, type names, rule ids) is escaped, so the output is safe to post as
-a PR comment or job summary.
+types, the top ten rules, the largest diagram, and suppressions. Every
+repo-derived value (paths, type names, rule ids, including those inside fun
+facts) is written as a code span, so no link, image, `@mention`, HTML or
+entity in a file name or diagram header comes alive: the output is safe to
+post as a PR comment or job summary.
 
 ### Recipes
 

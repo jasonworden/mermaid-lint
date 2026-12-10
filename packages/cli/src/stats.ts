@@ -2,6 +2,7 @@ import {
   type Diagnostic,
   type Directive,
   type DocumentLintResult,
+  isRuleId,
   parseBodyDirectives,
   parseFileDirectives,
 } from '@mermaid-lint/core';
@@ -30,7 +31,10 @@ export interface Tally {
   warningsByRule: Record<string, number>;
   /** Directives other than 'range-end', which closes a range rather than suppressing. */
   suppressions: number;
-  /** Per named rule id; `all` directives are not counted here. */
+  /**
+   * Per known rule id. `all` directives and unknown ids (a typo, reported as
+   * `suppression-unknown-rule`) are counted only in `suppressions`.
+   */
   suppressionsByRule: Record<string, number>;
   /** `suppression-unused` findings, block and document scope. */
   stale: number;
@@ -65,7 +69,9 @@ function countDirective(t: Tally, d: Directive): void {
   if (d.kind === 'range-end') return;
   t.suppressions++;
   if (d.rules === 'all') return;
-  for (const rule of d.rules) bump(t.suppressionsByRule, rule);
+  for (const rule of d.rules) {
+    if (isRuleId(rule)) bump(t.suppressionsByRule, rule);
+  }
 }
 
 export function addFile(

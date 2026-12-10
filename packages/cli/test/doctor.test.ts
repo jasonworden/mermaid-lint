@@ -8,13 +8,14 @@ import { describe, expect, it } from 'vitest';
 import {
   type DoctorReport,
   buildReport,
-  escapeMarkdown,
+  codeSpan,
+  factText,
   formatBadge,
   formatJson,
   formatMarkdown,
   formatMermaid,
   formatText,
-  funFacts,
+  funFacts as funFactParts,
 } from '../src/doctor.js';
 import {
   type Tally,
@@ -40,6 +41,7 @@ const seq = fence('sequenceDiagram\n  A->>B: hi');
 const fileDirective = (rule: string) =>
   `<!-- mermaid-lint-disable-file ${rule}: x -->\n\n`;
 
+const funFacts = (t: Tally) => funFactParts(t).map(factText);
 const report = (t: Tally, staleKnown = true) =>
   buildReport(t, { version: '9.9.9', staleKnown });
 const text = (r: DoctorReport) => stripVTControlCharacters(formatText(r));
@@ -134,6 +136,18 @@ describe('funFacts', () => {
     ).toBe(false);
   });
 
+  it('ignores unknown rule ids when naming the most-suppressed rule', async () => {
+    const facts = funFacts(
+      await tallyOf({
+        'a.md': `${fileDirective('duplicat-ids')}${flow}`,
+        'b.md': `${fileDirective('duplicat-ids')}${flow}`,
+        'c.md': `${fileDirective('no-self-loop')}${flow}`,
+      }),
+    );
+    expect(facts).toContain('most-suppressed rule: no-self-loop (1 directive)');
+    expect(facts.some((f) => f.includes('duplicat-ids'))).toBe(false);
+  });
+
   it('lists every applicable fact in order, at most four', async () => {
     const facts = funFacts(
       await tallyOf({
@@ -191,6 +205,17 @@ describe('formatText', () => {
     expect(out).toContain('  sequenceDiagram  ████████████████ 1\n');
   });
 
+  it('ranks integer-like type names by count, not by object key order', () => {
+    const r = report(createTally());
+    r.diagrams = 7;
+    r.types = { '123': 1, b: 3, a: 3 };
+    const lines = text(r)
+      .split('\n')
+      .filter((l) => /^ {2}\S+ +█/.test(l))
+      .map((l) => l.trim().split(/\s+/)[0]);
+    expect(lines).toEqual(['a', 'b', '123']);
+  });
+
   it('gives a nonzero count at least one bar', async () => {
     const many = Array.from({ length: 40 }, () => flow).join('');
     const out = text(report(await tallyOf({ 'a.md': many + seq })));
@@ -236,7 +261,19 @@ describe('formatJson', () => {
   it('round-trips to the report', async () => {
     const r = report(await tallyOf({ 'a.md': flow + seq }));
     expect(formatJson(r).endsWith('}\n')).toBe(true);
-    expect(JSON.parse(formatJson(r))).toEqual(r);
+    expect(JSON.parse(formatJson(r))).toEqual({
+      ...r,
+      facts: r.facts.map(factText),
+    });
+  });
+
+  it('writes facts as plain strings', async () => {
+    const r = report(await tallyOf({ 'a.md': flow + flow, 'b.md': seq }));
+    expect(JSON.parse(formatJson(r)).facts).toEqual([
+      '2 diagram types in use',
+      'one lonely sequenceDiagram in b.md',
+      'a.md holds the most diagrams (2)',
+    ]);
   });
 
   it('has largest null for zero diagrams', async () => {
@@ -392,18 +429,18 @@ describe('formatMarkdown', () => {
         '',
         '| Type | Count |',
         '| --- | ---: |',
-        '| flowchart | 2 |',
-        '| sequenceDiagram | 1 |',
+        '| `flowchart` | 2 |',
+        '| `sequenceDiagram` | 1 |',
         '',
         '| Rule | Severity | Count |',
         '| --- | --- | ---: |',
-        '| no\\-self\\-loop | warning | 2 |',
-        '| mermaid | error | 1 |',
-        '| suppression\\-unused | warning | 1 |',
+        '| `no-self-loop` | warning | 2 |',
+        '| `mermaid` | error | 1 |',
+        '| `suppression-unused` | warning | 1 |',
         '',
         '| Largest diagram |',
         '| --- |',
-        '| a.md:3 — flowchart, 3 lines |',
+        '| `a.md`:3 — `flowchart`, 3 lines |',
         '',
         '| Suppressions | Stale |',
         '| ---: | ---: |',
@@ -412,9 +449,9 @@ describe('formatMarkdown', () => {
         '### Fun facts',
         '',
         '- 2 diagram types in use',
-        '- one lonely sequenceDiagram in b.md',
-        '- a.md holds the most diagrams \\(2\\)',
-        '- most\\-suppressed rule: duplicate\\-ids \\(1 directive\\)',
+        '- one lonely `sequenceDiagram` in `b.md`',
+        '- `a.md` holds the most diagrams (2)',
+        '- most-suppressed rule: `duplicate-ids` (1 directive)',
         '',
       ].join('\n'),
     );
@@ -445,8 +482,8 @@ describe('formatMarkdown', () => {
       .split('\n')
       .filter((l) => /^\| \S+ \| (error|warning) \|/.test(l));
     expect(rows).toHaveLength(10);
-    expect(rows[0]).toBe('| e | error | 20 |');
-    expect(rows[9]).toBe('| w03 | warning | 4 |');
+    expect(rows[0]).toBe('| `e` | error | 20 |');
+    expect(rows[9]).toBe('| `w03` | warning | 4 |');
   });
 
   it('shows — for an unknown stale count', async () => {
@@ -474,66 +511,112 @@ describe('formatMarkdown', () => {
     );
   });
 
-  it('escapes pipes in cell text', () => {
+  it('escapes pipes in table cells, inside code spans too', () => {
     const r = report(createTally());
     r.diagrams = 1;
     r.types = { 'a|b': 1 };
     r.largest = { path: 'x|y.md', line: 1, type: 'a|b', lines: 1 };
     const out = formatMarkdown(r);
-    expect(out).toContain('| a\\|b | 1 |');
-    expect(out).toContain('| x\\|y.md:1 — a\\|b, 1 line |');
+    expect(out).toContain('| `a\\|b` | 1 |');
+    expect(out).toContain('| `x\\|y.md`:1 — `a\\|b`, 1 line |');
   });
 });
 
-describe('escapeMarkdown', () => {
-  it('backslash-escapes every metacharacter, backslash first', () => {
-    expect(escapeMarkdown('\\`*_{}[]<>()#+-!|~')).toBe(
-      '\\\\\\`\\*\\_\\{\\}\\[\\]\\<\\>\\(\\)\\#\\+\\-\\!\\|\\~',
-    );
+describe('codeSpan', () => {
+  it('wraps plain text in single backticks', () => {
+    expect(codeSpan('docs/Readme.md')).toBe('`docs/Readme.md`');
+  });
+
+  it('uses a backtick run longer than any inside the value', () => {
+    expect(codeSpan('a`b')).toBe('``a`b``');
+    expect(codeSpan('a``b`c')).toBe('```a``b`c```');
+  });
+
+  it('pads with a space when the value starts or ends with a backtick or space', () => {
+    expect(codeSpan('`a')).toBe('`` `a ``');
+    expect(codeSpan('a`')).toBe('`` a` ``');
+    expect(codeSpan(' a ')).toBe('`  a  `');
+    expect(codeSpan('')).toBe('`  `');
   });
 
   it('turns newlines and other control characters into spaces', () => {
-    expect(escapeMarkdown('a\r\nb\tc\u0000d')).toBe('a  b c d');
+    expect(codeSpan('a\r\nb\tc\u0000d')).toBe('`a  b c d`');
   });
 
-  it('leaves plain text alone', () => {
-    expect(escapeMarkdown('docs/Readme.md:12 flowchart')).toBe(
-      'docs/Readme.md:12 flowchart',
-    );
+  it('escapes pipes only for table cells', () => {
+    expect(codeSpan('a|b')).toBe('`a|b`');
+    expect(codeSpan('a|b', { table: true })).toBe('`a\\|b`');
+  });
+
+  it('keeps an odd run of backslashes before a pipe in a table cell', () => {
+    // `a\\|b` would be an escaped backslash then a cell boundary to
+    // micromark and marked; three backslashes escape the pipe everywhere.
+    expect(codeSpan('a\\|b', { table: true })).toBe('`a\\\\\\|b`');
+    expect(codeSpan('a\\\\|b', { table: true })).toBe('`a\\\\\\\\\\|b`');
   });
 });
 
+/** Removes every CommonMark code span: a run of n backticks up to the next run of exactly n. */
+const withoutCodeSpans = (s: string) =>
+  s.replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, '');
+
 describe('formatMarkdown with hostile repo text', () => {
   const hostilePath = 'x![i](http://e.vil/p.png)\n# pwn.md';
+  const hostileValues = [
+    '[x](http://e.vil)',
+    '@octocat',
+    'www.evil.com',
+    '&#64;x',
+    'http://e.vil/p.png',
+    'a`b',
+    '<b>',
+  ];
   const hostile = () => {
     const r = report(createTally());
-    r.diagrams = 1;
-    r.types = { '[x](http://e.vil)': 1 };
-    r.largest = {
-      path: hostilePath,
-      line: 1,
-      type: '[x](http://e.vil)',
-      lines: 2,
+    r.diagrams = hostileValues.length;
+    r.types = Object.fromEntries(hostileValues.map((v) => [v, 1]));
+    r.largest = { path: hostilePath, line: 1, type: '@octocat', lines: 2 };
+    r.errors = {
+      total: hostileValues.length,
+      byRule: Object.fromEntries(hostileValues.map((v) => [v, 1])),
     };
-    r.errors = { total: 1, byRule: { '[r](http://e.vil)': 1 } };
-    r.facts = [`one lonely [x](http://e.vil) in ${hostilePath}`];
+    r.facts = [
+      [
+        'one lonely ',
+        { value: 'www.evil.com' },
+        ' in ',
+        { value: hostilePath },
+      ],
+      [{ value: '@octocat' }, ' holds the most diagrams (2)'],
+      ['most-suppressed rule: ', { value: '&#64;x' }, ' (1 directive)'],
+    ];
     return r;
   };
+  // The fenced chart is an inert code block; check everything outside it.
+  const outsideFence = (out: string) =>
+    out.replace(/```mermaid[\s\S]*?```/, '');
 
-  it('leaves no live link, image, heading or line break in cells and items', () => {
-    const r = hostile();
-    const out = formatMarkdown(r);
-    // The fenced chart is an inert code block; check everything outside it.
-    const outsideFence = out.replace(/```mermaid[\s\S]*?```/, '');
-    expect(outsideFence).not.toMatch(/(^|[^\\])\]\(/);
+  it('puts every repo-derived value inside a code span', () => {
+    const out = outsideFence(formatMarkdown(hostile()));
+    const bare = withoutCodeSpans(out);
+    for (const v of hostileValues) expect(out).toContain(v);
+    for (const v of [...hostileValues, 'e.vil', '@', '&#', 'www.', 'http']) {
+      expect(bare).not.toContain(v);
+    }
+    expect(bare).not.toContain('](');
+  });
+
+  it('leaves no heading or extra row from a newline in a path', () => {
+    const out = formatMarkdown(hostile());
     const lines = out.split('\n');
-    const dataLines = lines.filter(
-      (l) => l.startsWith('| ') || l.startsWith('- '),
-    );
-    expect(dataLines.length).toBeGreaterThan(4);
-    // A newline in a path must not start a new heading or row.
     expect(lines.some((l) => l.startsWith('# '))).toBe(false);
-    expect(out).toContain('x\\!\\[i\\]\\(http://e.vil/p.png\\) \\# pwn.md:1');
+    expect(out).toContain(
+      '| `x![i](http://e.vil/p.png) # pwn.md`:1 — `@octocat`, 2 lines |',
+    );
+    expect(out).toContain(
+      '- one lonely `www.evil.com` in `x![i](http://e.vil/p.png) # pwn.md`',
+    );
+    expect(out).toContain('| ``a`b`` | 1 |');
   });
 
   it('keeps the mermaid fence body equal to formatMermaid', () => {

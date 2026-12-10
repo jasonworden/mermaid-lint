@@ -94,6 +94,14 @@ describe('addFile', () => {
     expect(t.suppressionsByRule).toEqual({ 'duplicate-ids': 1 });
   });
 
+  it('counts an unknown rule id toward the total but not by rule', async () => {
+    const t = await tallyOf({
+      'a.md': `<!-- mermaid-lint-disable-file duplicat-ids: typo -->\n\n${fence('flowchart LR\n  %% mermaid-lint-disable-next-line no-self-loop, nope: x\n  A --> A')}`,
+    });
+    expect(t.suppressions).toBe(2);
+    expect(t.suppressionsByRule).toEqual({ 'no-self-loop': 1 });
+  });
+
   it('counts a file directive once however many blocks the file has', async () => {
     const t = await tallyOf({
       'a.md': `<!-- mermaid-lint-disable-file duplicate-ids: y -->\n\n${fence('flowchart LR\n  A --> B')}\n${fence('flowchart LR\n  C --> D')}`,
