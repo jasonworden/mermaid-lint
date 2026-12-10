@@ -39,6 +39,14 @@ export interface MermaidLintConfig {
    * CommonMark. Restrict to e.g. `["backtick"]` to ignore tilde fences.
    */
   fences?: FenceMarker[];
+  /**
+   * Settings for `mermaid-lint fmt` (and anything else that formats with
+   * `formatText`, such as the MCP server's `format_mermaid`), so every
+   * formatter in a repo agrees with the one its CI runs. `indent` is one
+   * level of indentation: 1 to 8 spaces, or `"tab"`; the `--indent` flag
+   * overrides it, and the default is 4.
+   */
+  fmt?: { indent?: number | 'tab' };
 }
 
 /**
@@ -163,7 +171,7 @@ export async function loadConfig(cwd?: string): Promise<MermaidLintConfig> {
  * @public
  */
 export function validateConfig(config: MermaidLintConfig): string | undefined {
-  const { format, fences, rules } = config as Record<string, unknown>;
+  const { format, fences, rules, fmt } = config as Record<string, unknown>;
   if (format !== undefined && !FORMATS.includes(format as string)) {
     return `format must be "text", "json", or "sarif", got: "${format}"`;
   }
@@ -181,6 +189,23 @@ export function validateConfig(config: MermaidLintConfig): string | undefined {
       if (!isRuleSeverity(severity)) {
         return `rules.${rule} must be "off", "warn", or "error", got: ${JSON.stringify(severity)}`;
       }
+    }
+  }
+  if (fmt !== undefined) {
+    if (typeof fmt !== 'object' || fmt === null || Array.isArray(fmt)) {
+      return 'fmt must be an object';
+    }
+    const { indent } = fmt as Record<string, unknown>;
+    if (
+      indent !== undefined &&
+      indent !== 'tab' &&
+      !(
+        Number.isInteger(indent) &&
+        (indent as number) >= 1 &&
+        (indent as number) <= 8
+      )
+    ) {
+      return `fmt.indent must be a number of spaces from 1 to 8, or "tab", got: ${JSON.stringify(indent)}`;
     }
   }
   return undefined;

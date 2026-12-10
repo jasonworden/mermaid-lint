@@ -117,6 +117,14 @@ npm install @mermaid-lint/core
 | `fixText` | `(src, opts?) => string` | Auto-fix common Mermaid mistakes (arrow normalization, missing sequence colons, unclosed fences). |
 | `FixOptions` | `interface` | `{ path?, fences? }`. |
 
+### Format
+
+| Symbol | Signature | Description |
+| --- | --- | --- |
+| `formatText` | `(src, opts?) => string` | Lay out every Mermaid diagram in a document (indentation by nesting, trailing whitespace, blank lines). Whitespace only; see [Formatting](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#formatting). |
+| `formatBlockBody` | `(body, opts?) => string` | The same for one diagram body. May change the line count, unlike `fixBlockBody`. |
+| `FormatOptions` | `interface` | `{ indent? }`: spaces (default `4`) or `'tab'`. `formatText` also takes `path?` and `fences?`. |
+
 ### Fences
 
 | Symbol | Signature | Description |
