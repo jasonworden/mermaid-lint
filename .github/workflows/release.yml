@@ -33,7 +33,7 @@ jobs:
           fetch-depth: 0
 
       # pnpm version comes from the "packageManager" field in package.json.
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       # No `cache: 'pnpm'` here. A package.json change that doesn't bump the
       # version (a dependency range bump, say) still triggers this workflow;
