@@ -105,9 +105,39 @@ Two of the seven duplicate a semantic rule of ours, and `XYCHART_NO_PLOT`
 (above) makes a third rule an error. The corpus was not built to exercise
 semantic rules, so this is a floor on the overlap, not a measurement of it.
 
-**A warning has a code and a message and no position.** An error has a full
-range. So a 13 warning cannot replace one of our rules without us locating it
-ourselves.
+**Through `mermaid.parse`, a warning has a code and a message and no
+position.** The position exists, though: each diagram package has a
+`/language` entry point whose parser returns warnings with a range and
+`related` locations, and `@mermaid-js/language-service` (same beta) returns
+them from `doc.diagnostics()`. A backend that wants positioned warnings should
+be built on one of those, not on `parse`. This spike used `parse`.
+
+On 15 hand-written diagrams that each break one or two of our rules, our rules
+reported 19 findings and the language service reported 3 warnings: the two
+duplicates above (`GIT_DUPLICATE_ID`, `PIE_DUPLICATE_SLICE`) and one we have no
+rule for (`STYLE_UNKNOWN_NODE`, a `style` line naming a node that does not
+exist). It reported nothing for duplicate edges, self-loops, duplicate
+participants, classes, methods, transitions or attributes, or an undefined
+gantt dependency. That is a small sample, and it says 13's warnings are a
+complement to our rules and not a substitute.
+
+## Upstream tooling beyond the parser
+
+Not part of the `mermaid` package, and found after the comparison above was
+run, so none of it is measured here:
+
+- `@mermaid-js/language-service`: diagnostics, hover, completion, rename,
+  folding and semantic tokens. It has `mermaidFences(markdown)`, which lists the
+  Mermaid fences of a Markdown document with their offsets. Its README says
+  full language support covers flowchart, sequence, class, state and ER.
+- `@mermaid-js/language-server`: an LSP server over stdio for `.mmd` and
+  `.mermaid` files, with Markdown as a client opt-in.
+- CodeMirror and Monaco adapters for the service.
+
+This overlaps with `mermaid-lint-vscode` (squiggles, hover) and with core's
+fence extraction. It is the part of 13 most likely to change what this
+repository needs to own, and it deserves its own look before the RC step of
+#229.
 
 ## Speed
 
