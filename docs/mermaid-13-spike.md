@@ -336,9 +336,56 @@ How far this carries to a real repository:
 mapping, no position fallback chain and no merman. A test confirms 13 reports
 the true line under front matter and a `%%` comment.
 
+## Behind the real pipeline
+
+`MERMAID_LINT_SPIKE_BACKEND=13` makes `validateBlock` skip merman and mermaid
+12 and ask mermaid 13 instead, through a 20-line adapter that passes 13's
+message, line and column straight through. It is a switch for this spike, not
+a supported setting. The existing suite was then run unchanged
+(`pnpm test:mermaid13`).
+
+**2,114 of 2,136 tests pass. 22 fail, and one of them is a verdict.**
+
+Most of the suite never reaches a parser, so the fairer base is the tests that
+do: 317 in-process tests reach the swapped code, plus the CLI tests, which run
+the built binary. 19 of the 317 fail, and 3 CLI tests.
+
+| Cause | Tests | What it is |
+|---|---|---|
+| Line citations in parser prose | 14 | Tests of `mapParserMessageLines` on jison, Langium, treeView, usecase and eventmodeling messages. 13 never emits those forms. |
+| Translated message, suggestion and `fixable` | 6 | Tests expect `explain/`'s wording ("sequence message is missing a colon"), its corrected line, and the fixable marker. The adapter passes 13's message and has neither. |
+| Verdict: requirement trailing whitespace | 1 | Known from the corpus. 12 rejects, 13 accepts. |
+| Verdict: `%%` comment above front matter | 1 | **New.** 12 rejects the diagram. 13 accepts it with no warning. Our `frontmatter-must-be-first` rule still fires, as a warning instead of riding on the parse error. |
+
+What that says about the cost of the opt-in step in #229:
+
+- **Verdicts, positions and every semantic rule carried over untouched.** No
+  test failed on a line number, a column, a suppression, a fix applied by
+  `--fix`, or a semantic warning.
+- **The 14 citation tests go away with the code they test.** They cover
+  machinery 13 makes unnecessary.
+- **13 brings a citation problem of its own.** Its messages name body lines:
+  "the `[` at line 2" on a diagnostic at file line 7. This is the defect seen
+  in upstream's Markdown mode. A real adapter has to map those numbers or drop
+  them, so `mapParserMessageLines` is replaced by something smaller, not
+  deleted outright.
+- **Suggestions and the fixable marker are the real work.** `explain/` derives
+  both from mermaid 12's raw message. On 13 they have to be derived from its
+  diagnostic codes and ranges instead. For `A -> B` the pipeline on 12 says
+  "`->` is not a flowchart arrow", offers `A --> B` and marks it fixable. On 13
+  it says "Expected a line break or `;` or the end of the text, got `-`" and
+  offers nothing. `--fix` itself still works; it does not depend on the
+  parser's message.
+- **The front-matter case is a second direction-3 risk**, like requirement
+  whitespace: a diagram a 13-backed linter passes that fails on a renderer
+  running 12. It did not show up in the corpus, which has no such body.
+
 ## What an adapter still has to do
 
-- Clamp an end-of-text position to the last line of the body.
+- Clamp an end-of-text position to the last line of the body. The spike
+  adapter does this.
+- Map or drop the body-line numbers inside 13's messages.
+- Rebuild suggestions and the fixable marker from 13's codes and ranges.
 - Write its own message for an unknown header. 13's
   `No diagram type detected…` message echoes the whole body and ends with
   advice about registering plugins.
@@ -392,4 +439,10 @@ The real-VS Code runs (they download VS Code on first use):
 pnpm --filter mermaid-lint-vscode spike13:e2e          # upstream's server
 pnpm --filter mermaid-lint-vscode spike13:e2e rules    # with our rules added
 pnpm --filter mermaid-lint-vscode spike13:e2e none     # the extension alone
+```
+
+The existing suite on mermaid 13 (22 failures expected, listed above):
+
+```sh
+pnpm test:mermaid13
 ```
