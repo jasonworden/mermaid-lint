@@ -37,7 +37,7 @@ npx mermaid-lint --format json --all
 ## Fields
 
 - **`version`** — the mermaid-lint version that produced the report.
-- **`files[]`** — one entry per file that contained at least one Mermaid block or a document-level finding.
+- **`files[]`** — one entry per scanned file, including files with no diagrams and files that could not be read.
   - **`path`** — the file path.
   - **`diagrams[]`** — one entry per Mermaid block in the file.
     - **`line` / `col`** — 1-indexed position of the fence opener in the file.
@@ -102,3 +102,40 @@ if out['summary']['errors']:
     sys.exit(1)
 "
 ```
+
+## doctor --format json
+
+`mermaid-lint doctor --format json` emits a separate, repo-level report (see
+[cli.md](cli.md#doctor)). It is not the lint schema above.
+
+```json
+{
+  "version": "0.57.0",
+  "files": { "scanned": 18, "withDiagrams": 4, "unreadable": 0 },
+  "diagrams": 5,
+  "types": { "flowchart": 3, "graph": 1, "timeline": 1 },
+  "largest": { "path": "docs/release-history.md", "line": 6, "type": "timeline", "lines": 18 },
+  "errors": { "total": 0, "byRule": {} },
+  "warnings": { "total": 1, "byRule": { "prefer-flowchart": 1 } },
+  "suppressions": { "total": 2, "stale": 0 },
+  "facts": [
+    "3 diagram types in use",
+    "one lonely graph in docs/integrations/slidev.md"
+  ]
+}
+```
+
+- **`version`** — the mermaid-lint version that produced the report.
+- **`files`** — `scanned`, `withDiagrams`, and `unreadable` file counts.
+- **`diagrams`** — total diagrams found.
+- **`types`** — diagram count per type, most common first.
+- **`largest`** — `{ path, line, type, lines }` for the longest diagram, or
+  `null` when there are none.
+- **`errors`** / **`warnings`** — `{ total, byRule }`, with `byRule` ordered by
+  count then rule id. Syntax failures count as errors.
+- **`suppressions`** — `total` suppression directives, and `stale`, how many
+  suppress nothing (file-scope directives included). `stale` is `null` when
+  `suppression-unused` is off or with `--no-semantic`: unknown, not zero.
+- **`facts`** — up to four human-readable observations.
+
+The command exits `0` whenever it produces a report, whatever the report says.
