@@ -1,10 +1,17 @@
 import { stripVTControlCharacters } from 'node:util';
-import { lintDocument, resolveRules } from '@mermaid-lint/core';
+import {
+  lintDocument,
+  resolveRules,
+  validateWithMermaidJS,
+} from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import {
   type DoctorReport,
   buildReport,
+  formatBadge,
   formatJson,
+  formatMarkdown,
+  formatMermaid,
   formatText,
   funFacts,
 } from '../src/doctor.js';
@@ -244,5 +251,235 @@ describe('formatJson', () => {
       suppressions: { total: 0, stale: 0 },
       facts: [],
     });
+  });
+});
+
+describe('formatMermaid', () => {
+  it('lists types by count, then name', async () => {
+    const r = report(await tallyOf({ 'a.md': seq + flow + flow }));
+    expect(formatMermaid(r)).toBe(
+      [
+        'pie showData',
+        '    title Diagram types',
+        '    "flowchart" : 2',
+        '    "sequenceDiagram" : 1',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('sorts integer-like type names by count, not by object key order', () => {
+    const r = report(createTally());
+    r.types = { '2': 1, b: 3, a: 3 };
+    expect(formatMermaid(r)).toBe(
+      [
+        'pie showData',
+        '    title Diagram types',
+        '    "a" : 3',
+        '    "b" : 3',
+        '    "2" : 1',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('validates with mermaid, including the --- and unknown types', async () => {
+    const r = report(
+      await tallyOf({
+        'a.md': [
+          flow,
+          seq,
+          fence('---\ntitle: x\nflowchart LR\n  A --> B'),
+          fence(''),
+        ].join(''),
+      }),
+    );
+    expect(Object.keys(r.types)).toEqual(
+      expect.arrayContaining([
+        'flowchart',
+        'sequenceDiagram',
+        '---',
+        'unknown',
+      ]),
+    );
+    expect(await validateWithMermaidJS(formatMermaid(r))).toEqual({ ok: true });
+  });
+
+  it('uses a placeholder slice that validates when there are no diagrams', async () => {
+    const out = formatMermaid(report(createTally()));
+    expect(out).toBe(
+      'pie showData\n    title Diagram types\n    "no diagrams" : 0\n',
+    );
+    expect(await validateWithMermaidJS(out)).toEqual({ ok: true });
+  });
+
+  it('writes a double quote as an entity, which mermaid accepts', async () => {
+    const r = report(createTally());
+    r.types = { 'a"b': 1 };
+    const out = formatMermaid(r);
+    expect(out).toContain('"a#quot;b" : 1');
+    expect(await validateWithMermaidJS(out)).toEqual({ ok: true });
+  });
+});
+
+describe('formatBadge', () => {
+  const badge = (r: DoctorReport) => JSON.parse(formatBadge(r));
+  const base = (diagrams: number, errors: number, warnings: number) => {
+    const t = createTally();
+    t.diagrams = diagrams;
+    if (errors) t.errorsByRule = { mermaid: errors };
+    if (warnings) t.warningsByRule = { 'no-self-loop': warnings };
+    return report(t);
+  };
+
+  it('is red with the error count when there are errors', () => {
+    expect(badge(base(3, 2, 5))).toEqual({
+      schemaVersion: 1,
+      label: 'mermaid',
+      message: '3 diagrams · 2 errors',
+      color: 'red',
+    });
+  });
+
+  it('is yellow with the warning count when there are only warnings', () => {
+    expect(badge(base(3, 0, 4))).toEqual({
+      schemaVersion: 1,
+      label: 'mermaid',
+      message: '3 diagrams · 4 warnings',
+      color: 'yellow',
+    });
+  });
+
+  it('is bright green when clean', () => {
+    expect(badge(base(3, 0, 0))).toEqual({
+      schemaVersion: 1,
+      label: 'mermaid',
+      message: '3 diagrams ✓',
+      color: 'brightgreen',
+    });
+  });
+
+  it('uses singular forms for a count of 1', () => {
+    expect(badge(base(1, 1, 0)).message).toBe('1 diagram · 1 error');
+    expect(badge(base(1, 0, 1)).message).toBe('1 diagram · 1 warning');
+    expect(badge(base(1, 0, 0)).message).toBe('1 diagram ✓');
+  });
+
+  it('ends with a newline', () => {
+    expect(formatBadge(base(0, 0, 0)).endsWith('}\n')).toBe(true);
+  });
+});
+
+describe('formatMarkdown', () => {
+  const fullFiles = () => ({
+    'a.md': `${fileDirective('duplicate-ids')}${fence('flowchart LR\n  A --> A\n  B --> B')}${flow}`,
+    'b.md': fence('sequenceDiagram\n  A->>B hi'),
+    'c.md': 'prose only\n',
+  });
+
+  it('lays out the full report', async () => {
+    const r = report(await tallyOf(fullFiles()));
+    expect(formatMarkdown(r)).toBe(
+      [
+        '## 🩺 Mermaid diagrams',
+        '',
+        '3 diagrams in 2 files (3 files scanned)',
+        '',
+        '```mermaid',
+        formatMermaid(r).trimEnd(),
+        '```',
+        '',
+        '| Type | Count |',
+        '| --- | ---: |',
+        '| flowchart | 2 |',
+        '| sequenceDiagram | 1 |',
+        '',
+        '| Rule | Severity | Count |',
+        '| --- | --- | ---: |',
+        '| no-self-loop | warning | 2 |',
+        '| mermaid | error | 1 |',
+        '| suppression-unused | warning | 1 |',
+        '',
+        '| Largest diagram |',
+        '| --- |',
+        '| a.md:3 — flowchart, 3 lines |',
+        '',
+        '| Suppressions | Stale |',
+        '| ---: | ---: |',
+        '| 1 | 1 |',
+        '',
+        '### Fun facts',
+        '',
+        '- 2 diagram types in use',
+        '- one lonely sequenceDiagram in b.md',
+        '- a.md holds the most diagrams (2)',
+        '- most-suppressed rule: duplicate-ids (1 directive)',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('embeds formatMermaid verbatim in the fence', async () => {
+    const r = report(await tallyOf({ 'a.md': flow + seq }));
+    expect(formatMarkdown(r)).toContain(
+      `\`\`\`mermaid\n${formatMermaid(r)}\`\`\`\n`,
+    );
+  });
+
+  it('omits the rule table when there are no findings', async () => {
+    const out = formatMarkdown(report(await tallyOf({ 'a.md': flow })));
+    expect(out).not.toContain('| Rule |');
+  });
+
+  it('keeps only the ten highest-count rules across both severities', () => {
+    const t = createTally();
+    t.errorsByRule = { e: 20 };
+    t.warningsByRule = Object.fromEntries(
+      Array.from({ length: 12 }, (_, i) => [
+        `w${String(i).padStart(2, '0')}`,
+        i + 1,
+      ]),
+    );
+    const rows = formatMarkdown(report(t))
+      .split('\n')
+      .filter((l) => /^\| \S+ \| (error|warning) \|/.test(l));
+    expect(rows).toHaveLength(10);
+    expect(rows[0]).toBe('| e | error | 20 |');
+    expect(rows[9]).toBe('| w03 | warning | 4 |');
+  });
+
+  it('shows — for an unknown stale count', async () => {
+    const t = await tallyOf({
+      'a.md': `${fileDirective('duplicate-ids')}${flow}`,
+    });
+    expect(formatMarkdown(report(t, false))).toContain('| 1 | — |');
+  });
+
+  it('omits the largest, suppressions and fun facts sections when empty', () => {
+    const out = formatMarkdown(report(createTally()));
+    expect(out).toBe(
+      [
+        '## 🩺 Mermaid diagrams',
+        '',
+        '0 diagrams in 0 files (0 files scanned)',
+        '',
+        '```mermaid',
+        'pie showData',
+        '    title Diagram types',
+        '    "no diagrams" : 0',
+        '```',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('escapes pipes in cell text', () => {
+    const r = report(createTally());
+    r.diagrams = 1;
+    r.types = { 'a|b': 1 };
+    r.largest = { path: 'x|y.md', line: 1, type: 'a|b', lines: 1 };
+    const out = formatMarkdown(r);
+    expect(out).toContain('| a\\|b | 1 |');
+    expect(out).toContain('| x\\|y.md:1 — a\\|b, 1 line |');
   });
 });

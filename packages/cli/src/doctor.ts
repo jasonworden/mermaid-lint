@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { lintDocument } from '@mermaid-lint/core';
 import chalk from 'chalk';
-import { parseArgs } from './args.js';
+import { type DoctorFormat, parseArgs } from './args.js';
 import { prepareRun } from './setup.js';
 import {
   type LargestDiagram,
@@ -26,6 +26,7 @@ export interface DoctorReport {
 }
 
 const MAX_FACTS = 4;
+const MAX_RULE_ROWS = 10;
 const BAR_WIDTH = 16;
 const TOP_RULES = 3;
 const LABEL_WIDTH = 'suppressions  '.length;
@@ -159,6 +160,123 @@ export function formatJson(r: DoctorReport): string {
   return `${JSON.stringify(r, null, 2)}\n`;
 }
 
+const NO_DIAGRAMS_LABEL = 'no diagrams';
+
+/**
+ * A pie chart of the diagram types, without a fence. A pie label is a
+ * `"..."` with no escape for a quote, so `"` becomes mermaid's `#quot;`
+ * entity. Zero diagrams gets one zero-valued slice so the chart still has a
+ * legend entry that says so.
+ */
+export function formatMermaid(r: DoctorReport): string {
+  const entries = ranked(r.types);
+  const slices =
+    entries.length > 0
+      ? entries.map(([type, n]) => [type.replaceAll('"', '#quot;'), n] as const)
+      : ([[NO_DIAGRAMS_LABEL, 0]] as const);
+  return `${['pie showData', '    title Diagram types', ...slices.map(([label, n]) => `    "${label}" : ${n}`)].join('\n')}\n`;
+}
+
+export function formatBadge(r: DoctorReport): string {
+  const count = plural(r.diagrams, 'diagram');
+  let message = `${count} ✓`;
+  let color = 'brightgreen';
+  if (r.errors.total > 0) {
+    message = `${count} · ${plural(r.errors.total, 'error')}`;
+    color = 'red';
+  } else if (r.warnings.total > 0) {
+    message = `${count} · ${plural(r.warnings.total, 'warning')}`;
+    color = 'yellow';
+  }
+  return `${JSON.stringify({ schemaVersion: 1, label: 'mermaid', message, color })}\n`;
+}
+
+const cell = (s: string) => s.replaceAll('|', '\\|');
+
+function table(
+  header: string[],
+  align: Array<'l' | 'r'>,
+  rows: string[][],
+): string[] {
+  return [
+    `| ${header.join(' | ')} |`,
+    `| ${align.map((a) => (a === 'r' ? '---:' : '---')).join(' | ')} |`,
+    ...rows.map((row) => `| ${row.map(cell).join(' | ')} |`),
+  ];
+}
+
+export function formatMarkdown(r: DoctorReport): string {
+  const sections: string[][] = [
+    ['## 🩺 Mermaid diagrams'],
+    [
+      `${plural(r.diagrams, 'diagram')} in ${plural(r.files.withDiagrams, 'file')} (${plural(r.files.scanned, 'file')} scanned)`,
+    ],
+    ['```mermaid', formatMermaid(r).trimEnd(), '```'],
+  ];
+
+  if (r.diagrams > 0) {
+    sections.push(
+      table(
+        ['Type', 'Count'],
+        ['l', 'r'],
+        ranked(r.types).map(([type, n]) => [type, String(n)]),
+      ),
+    );
+  }
+
+  const findings = [
+    ...ranked(r.errors.byRule).map(([rule, n]) => [rule, 'error', n] as const),
+    ...ranked(r.warnings.byRule).map(
+      ([rule, n]) => [rule, 'warning', n] as const,
+    ),
+  ]
+    .sort((a, b) => b[2] - a[2] || byKey(a[0], b[0]))
+    .slice(0, MAX_RULE_ROWS);
+  if (findings.length > 0) {
+    sections.push(
+      table(
+        ['Rule', 'Severity', 'Count'],
+        ['l', 'l', 'r'],
+        findings.map(([rule, severity, n]) => [rule, severity, String(n)]),
+      ),
+    );
+  }
+
+  if (r.largest) {
+    sections.push(
+      table(
+        ['Largest diagram'],
+        ['l'],
+        [
+          [
+            `${r.largest.path}:${r.largest.line} — ${r.largest.type}, ${plural(r.largest.lines, 'line')}`,
+          ],
+        ],
+      ),
+    );
+  }
+
+  if (r.suppressions.total > 0) {
+    sections.push(
+      table(
+        ['Suppressions', 'Stale'],
+        ['r', 'r'],
+        [
+          [
+            String(r.suppressions.total),
+            r.suppressions.stale === null ? '—' : String(r.suppressions.stale),
+          ],
+        ],
+      ),
+    );
+  }
+
+  if (r.facts.length > 0) {
+    sections.push(['### Fun facts', '', ...r.facts.map((f) => `- ${f}`)]);
+  }
+  return `${sections.map((s) => s.join('\n')).join('\n\n')}\n`;
+}
+
 function printDoctorHelp(out: NodeJS.WritableStream = process.stdout): void {
   out.write(`Usage: mermaid-lint doctor [--all] [--no-semantic] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [--format <format>] [paths...]
 
@@ -169,6 +287,9 @@ function printDoctorHelp(out: NodeJS.WritableStream = process.stdout): void {
 
   --format text      Human-readable report (default; the config "format" is ignored).
   --format json      Machine-readable report.
+  --format mermaid   A pie chart of diagram types, ready to paste into a fence.
+  --format badge     A shields.io endpoint JSON (schemaVersion 1).
+  --format markdown  A Markdown report with a pie chart and tables.
   --fix, --strict, --quiet and - (stdin) are not supported.
 
 Exit codes:
@@ -191,11 +312,8 @@ export async function runDoctor(
     printDoctorHelp(process.stderr);
     return 2;
   }
-  const format = args.format ?? 'text';
-  if (format !== 'text' && format !== 'json') {
-    process.stderr.write(`--format ${format} is not implemented yet\n`);
-    return 2;
-  }
+  // parseArgs(argv, 'doctor') only ever accepts a doctor format.
+  const format = (args.format ?? 'text') as DoctorFormat;
 
   const prepared = await prepareRun(args);
   if (typeof prepared === 'number') return prepared;
@@ -222,8 +340,13 @@ export async function runDoctor(
     version,
     staleKnown: rules['suppression-unused'] !== 'off',
   });
-  process.stdout.write(
-    format === 'json' ? formatJson(report) : formatText(report),
-  );
+  const formatters = {
+    text: formatText,
+    json: formatJson,
+    mermaid: formatMermaid,
+    badge: formatBadge,
+    markdown: formatMarkdown,
+  };
+  process.stdout.write(formatters[format](report));
   return 0;
 }

@@ -1661,6 +1661,39 @@ describe('mermaid-lint CLI', () => {
       });
     }
 
+    it('--format badge prints a shields endpoint', () => {
+      const r = run(['doctor', '--all', '--format', 'badge'], doctorFixture());
+      expect(r.status).toBe(0);
+      expect(r.stderr).toBe('');
+      expect(JSON.parse(r.stdout)).toEqual({
+        schemaVersion: 1,
+        label: 'mermaid',
+        message: '3 diagrams · 1 error',
+        color: 'red',
+      });
+    });
+
+    it('--format mermaid prints an unfenced pie chart', () => {
+      const r = run(
+        ['doctor', '--all', '--format', 'mermaid'],
+        doctorFixture(),
+      );
+      expect(r.status).toBe(0);
+      expect(r.stderr).toBe('');
+      expect(r.stdout.startsWith('pie')).toBe(true);
+    });
+
+    it('--format markdown prints a report with a mermaid fence', () => {
+      const r = run(
+        ['doctor', '--all', '--format', 'markdown'],
+        doctorFixture(),
+      );
+      expect(r.status).toBe(0);
+      expect(r.stderr).toBe('');
+      expect(r.stdout.startsWith('## 🩺')).toBe(true);
+      expect(r.stdout).toContain('```mermaid\npie showData');
+    });
+
     it('rejects an unknown --format', () => {
       const r = run(['doctor', '--format', 'xml'], doctorFixture());
       expect(r.status).toBe(2);
