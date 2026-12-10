@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import {
   JavaScriptConfigError,
   findConfig,
@@ -43,8 +44,9 @@ const diagnosticSchema = z.object({
  */
 export interface ServerOptions {
   /**
-   * Directory the search for a mermaid-lint config starts from, walking up.
-   * Defaults to the process cwd, which is the project root when an agent
+   * Directory the search for a mermaid-lint config starts from, walking up,
+   * for a call that gives no `path`; a relative `path` is resolved against
+   * it. Defaults to the process cwd, which is the project root when an agent
    * launches the server.
    */
   cwd?: string;
@@ -81,12 +83,19 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: 'Validate Mermaid',
       description:
-        'Check whether Mermaid diagram source is valid. Runs the same engine as the mermaid-lint CLI, with mermaid.js itself as the authority on syntax, and applies the mermaid-lint config of the project when there is one. Call it on every Mermaid diagram you write or edit, before showing or saving it. Returns `ok`, plus `errors` (syntax errors and failing semantic rules) and `warnings` (the diagram parses but likely renders wrong), each with a line, column, rule and message. Fix what is reported and call again until `ok` is true.',
+        'Check whether Mermaid diagram source is valid. Runs the same engine as the mermaid-lint CLI, with mermaid.js itself as the authority on syntax, and applies the mermaid-lint config of the project when there is one. Call it on every Mermaid diagram you write or edit, before showing or saving it, and pass `path` when the diagram belongs in a file. Returns `ok`, plus `errors` (syntax errors and failing semantic rules) and `warnings` (the diagram parses but likely renders wrong), each with a line, column, rule and message, and `diagramCount` and `diagrams`, which say what was checked. Fix what is reported and call again until `ok` is true. If `diagramCount` is 0, no diagram was found in the text and `ok` means nothing: check the fences and `path`.',
       inputSchema: {
         diagram: z
           .string()
           .describe(
             'Mermaid source: a bare diagram, or Markdown containing fenced ```mermaid blocks. Reported lines are lines of this text.',
+          ),
+        path: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            "The file the text is from or will be written to, absolute or relative to the directory the server was started in. The project config is looked up from this file's directory, and the extension decides how the text is read: `.mmd` is one whole diagram, anything else is Markdown, where only fenced ```mermaid blocks are checked. The file is not read and need not exist. Without it, the config is looked up from the server's directory and the text is Markdown if it contains a fenced ```mermaid block.",
           ),
         strict: z
           .boolean()
@@ -101,6 +110,27 @@ export function createServer(options: ServerOptions = {}): McpServer {
           .describe('True when there are no errors (or warnings, if strict).'),
         errors: z.array(diagnosticSchema),
         warnings: z.array(diagnosticSchema),
+        diagramCount: z
+          .number()
+          .describe(
+            'How many diagrams were checked. 0 means the text was read as Markdown and no mermaid block was recognized in it, so `ok` says nothing about any diagram.',
+          ),
+        diagrams: z
+          .array(
+            z.object({
+              type: z
+                .string()
+                .describe(
+                  'Detected diagram type: the keyword the diagram opens with, such as "flowchart" or "sequenceDiagram"; "unknown" when the diagram is empty or its fence is never closed.',
+                ),
+              line: z
+                .number()
+                .describe(
+                  '1-indexed line of the text that was passed in where the diagram starts: its opening fence in Markdown, 1 for a bare diagram.',
+                ),
+            }),
+          )
+          .describe('Each diagram that was checked, in order.'),
         config: z
           .string()
           .optional()
@@ -114,12 +144,20 @@ export function createServer(options: ServerOptions = {}): McpServer {
         openWorldHint: false,
       },
     },
-    async ({ diagram, strict }) => {
+    async ({ diagram, path, strict }) => {
+      // The file is only a place: where its package's config would be found
+      // and what kind of file it is. It is never opened, and may lie outside
+      // the directory the server was started in — the search only ever reads
+      // config files, and a JavaScript one stays refused wherever it is.
+      const searchFrom =
+        path === undefined
+          ? options.cwd
+          : dirname(resolve(options.cwd ?? process.cwd(), path));
       // A config that cannot be read or used fails the call, as it fails the
       // CLI (exit 2): falling back to the defaults would hand back a verdict
       // the project's own lint run does not agree with. The SDK reports a
       // throw from here as a tool error carrying the message.
-      const found = await findConfig(options.cwd, {
+      const found = await findConfig(searchFrom, {
         javascript: options.allowJsConfig === true,
       }).catch((err: unknown) => {
         if (err instanceof JavaScriptConfigError) {
@@ -136,7 +174,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         throw new Error(`config error: ${problem} (${found.path})`);
       }
       const result = {
-        ...(await validateMermaid({ diagram, strict }, found?.config)),
+        ...(await validateMermaid({ diagram, path, strict }, found?.config)),
         ...(found && { config: found.path }),
       };
       return {

@@ -39,7 +39,7 @@ repository and pin a release tag:
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/jasonworden/mermaid-lint
-    rev: v0.60.0
+    rev: v0.61.0
     hooks:
       - id: mermaid-lint
 ```
@@ -68,7 +68,7 @@ repos:
         name: Validate Mermaid diagrams
         language: node
         entry: mermaid-lint
-        additional_dependencies: ['@mermaid-lint/cli@0.60.0']
+        additional_dependencies: ['@mermaid-lint/cli@0.61.0']
         files: \.(md|mdx|markdown|mmd)$
 ```
 
