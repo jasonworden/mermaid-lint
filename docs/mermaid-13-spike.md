@@ -353,15 +353,16 @@ the built binary. 19 of the 317 fail, and 3 CLI tests.
 | Cause | Tests | What it is |
 |---|---|---|
 | Line citations in parser prose | 14 | Tests of `mapParserMessageLines` on jison, Langium, treeView, usecase and eventmodeling messages. 13 never emits those forms. |
-| Translated message, suggestion and `fixable` | 6 | Tests expect `explain/`'s wording ("sequence message is missing a colon"), its corrected line, and the fixable marker. The adapter passes 13's message and has neither. |
+| Translated message, suggestion and `fixable` | 6 | Tests expect `explain/`'s wording ("sequence message is missing a colon"), its corrected line, and the fixable marker. The adapter passes 13's message and has neither. One of the six, the SARIF snapshot, also records a column one to the left. |
 | Verdict: requirement trailing whitespace | 1 | Known from the corpus. 12 rejects, 13 accepts. |
 | Verdict: `%%` comment above front matter | 1 | **New.** 12 rejects the diagram. 13 accepts it with no warning. Our `frontmatter-must-be-first` rule still fires, as a warning instead of riding on the parse error. |
 
 What that says about the cost of the opt-in step in #229:
 
-- **Verdicts, positions and every semantic rule carried over untouched.** No
-  test failed on a line number, a column, a suppression, a fix applied by
-  `--fix`, or a semantic warning.
+- **Line numbers, suppression, `--fix` and every semantic rule carried over
+  untouched.** No test failed on any of them. One column moved: the SARIF
+  snapshot has an unclosed edge label at column 8 on 13 and column 9 on 12,
+  because 13 points at the opening `|`.
 - **The 14 citation tests go away with the code they test.** They cover
   machinery 13 makes unnecessary.
 - **13 brings a citation problem of its own.** Its messages name body lines:
