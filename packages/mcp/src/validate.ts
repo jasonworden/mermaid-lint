@@ -2,7 +2,7 @@ import {
   type Diagnostic,
   type MermaidLintConfig,
   extractMermaidBlocks,
-  lintMarkdown,
+  lintDocument,
   resolveRules,
 } from '@mermaid-lint/core';
 
@@ -18,10 +18,38 @@ export interface ValidateInput {
    */
   diagram: string;
   /**
+   * The file the text is from, or will be written to. Only its extension is
+   * used here, to decide how the text is read: `.mmd` is one whole diagram,
+   * anything else is Markdown. The file is not read and need not exist. When
+   * absent, the text is Markdown if it holds a fenced `mermaid` block and one
+   * whole diagram otherwise.
+   */
+  path?: string;
+  /**
    * Treat warnings as failures: `ok` is `false` when any are present.
    * Defaults to the config's `strict`, else `false`.
    */
   strict?: boolean;
+}
+
+/**
+ * One diagram {@link validateMermaid} checked.
+ *
+ * @public
+ */
+export interface ValidatedDiagram {
+  /**
+   * The diagram type core detected: the keyword the diagram opens with
+   * (`flowchart`, `sequenceDiagram`, …), or `unknown` for an empty diagram or
+   * an unclosed fence. It is what `mermaid-lint --format json` reports as a
+   * diagram's `type`.
+   */
+  type: string;
+  /**
+   * 1-indexed line of the text that was passed in where the diagram starts:
+   * its opening fence in Markdown, line 1 for a bare diagram.
+   */
+  line: number;
 }
 
 /**
@@ -36,6 +64,14 @@ export interface ValidateResult {
   errors: Diagnostic[];
   /** Semantic findings: the diagram parses but likely renders wrong. */
   warnings: Diagnostic[];
+  /**
+   * How many diagrams were checked. `0` means the text was read as Markdown
+   * and no `mermaid` block was recognized in it, so `ok` says nothing about
+   * any diagram.
+   */
+  diagramCount: number;
+  /** Each diagram that was checked, in document order. */
+  diagrams: ValidatedDiagram[];
 }
 
 /**
@@ -43,15 +79,22 @@ export interface ValidateResult {
  * and every other adapter use — so the verdict and each diagnostic match what
  * `mermaid-lint` reports for the same text.
  *
- * Input holding a fenced `mermaid` block is linted as Markdown; anything else
- * is one whole diagram, exactly as a `.mmd` file would be. Either way every
- * line is a line of the text that was passed in.
+ * With a `path`, its extension decides how the text is read, as it does for a
+ * file the CLI scans. Without one, input holding a fenced `mermaid` block is
+ * linted as Markdown and anything else is one whole diagram, exactly as a
+ * `.mmd` file would be. Either way every line is a line of the text that was
+ * passed in.
+ *
+ * Markdown in which no block is recognized is `ok`, like a file the CLI scans
+ * and finds no diagram in; `diagramCount` is what tells that apart from a
+ * diagram that passed.
  *
  * @param input - The source to validate, and whether warnings fail it.
  * @param config - A project's mermaid-lint config, already checked with
  *   core's `validateConfig`. Its `rules`, `semantic`, `fences` and `strict`
  *   apply as they do in the CLI; the default is the built-in rule severities.
- * @returns The verdict and its diagnostics, split by severity.
+ * @returns The verdict, its diagnostics split by severity, and the diagrams
+ *   that were checked.
  * @public
  */
 export async function validateMermaid(
@@ -60,14 +103,15 @@ export async function validateMermaid(
 ): Promise<ValidateResult> {
   const { diagram } = input;
   const strict = input.strict ?? config.strict ?? false;
-  // Whether the text is Markdown is a fact about the text, so it is decided
-  // with every fence marker. The config's `fences` then decides which blocks
-  // are linted, as it does for a Markdown file the CLI scans.
+  // Without a path, whether the text is Markdown is a fact about the text, so
+  // it is decided with every fence marker. The config's `fences` then decides
+  // which blocks are linted, as it does for a Markdown file the CLI scans.
   const path =
-    extractMermaidBlocks('diagram.md', diagram).length > 0
+    input.path ??
+    (extractMermaidBlocks('diagram.md', diagram).length > 0
       ? 'diagram.md'
-      : 'diagram.mmd';
-  const diagnostics = await lintMarkdown(
+      : 'diagram.mmd');
+  const { blocks, document } = await lintDocument(
     path,
     diagram,
     { fences: config.fences },
@@ -76,11 +120,19 @@ export async function validateMermaid(
       semantic: config.semantic === false ? false : undefined,
     }),
   );
+  // The order `lintMarkdown` returns: each block's findings, then the
+  // document's.
+  const diagnostics = [...blocks.flatMap((b) => b.diagnostics), ...document];
   const errors = diagnostics.filter((d) => d.severity === 'error');
   const warnings = diagnostics.filter((d) => d.severity === 'warning');
   return {
     ok: errors.length === 0 && !(strict && warnings.length > 0),
     errors,
     warnings,
+    diagramCount: blocks.length,
+    diagrams: blocks.map(({ block }) => ({
+      type: block.type,
+      line: block.line,
+    })),
   };
 }

@@ -1,14 +1,20 @@
 import { spawnSync } from 'node:child_process';
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { type MermaidLintConfig, lintMarkdown } from '@mermaid-lint/core';
+import {
+  type MermaidLintConfig,
+  lintDocument,
+  lintMarkdown,
+} from '@mermaid-lint/core';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -45,6 +51,33 @@ function jsProject(): { cwd: string; file: string; ran: string } {
   return { cwd, file, ran };
 }
 
+/** What the result says was checked when given one bare flowchart. */
+const ONE_FLOWCHART = {
+  diagramCount: 1,
+  diagrams: [{ type: 'flowchart', line: 1 }],
+};
+
+/**
+ * A repo with no config at its root and two packages that disagree about
+ * `no-self-loop`: `strict` raises it to an error, `lax` turns it off.
+ */
+function monorepo(): { root: string; strict: string; lax: string } {
+  const root = project();
+  const strict = join(root, 'packages', 'strict');
+  const lax = join(root, 'packages', 'lax');
+  for (const [dir, severity] of [
+    [strict, 'error'],
+    [lax, 'off'],
+  ]) {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, '.mermaidlintrc.json'),
+      JSON.stringify({ rules: { 'no-self-loop': severity } }),
+    );
+  }
+  return { root, strict, lax };
+}
+
 const MCP_BIN = resolve(import.meta.dirname, '../dist/bin.js');
 const CLI_BIN = resolve(import.meta.dirname, '../../cli/dist/cli.js');
 
@@ -54,6 +87,7 @@ describe('validateMermaid', () => {
       ok: true,
       errors: [],
       warnings: [],
+      ...ONE_FLOWCHART,
     });
   });
 
@@ -153,7 +187,12 @@ describe('validateMermaid with a project config', () => {
       { rules: { 'duplicate-ids': 'off' } },
     );
 
-    expect(result).toEqual({ ok: true, errors: [], warnings: [] });
+    expect(result).toEqual({
+      ok: true,
+      errors: [],
+      warnings: [],
+      ...ONE_FLOWCHART,
+    });
   });
 
   it('runs no semantic rule under semantic: false', async () => {
@@ -163,7 +202,12 @@ describe('validateMermaid with a project config', () => {
       { semantic: false, rules: { 'no-self-loop': 'error' } },
     );
 
-    expect(result).toEqual({ ok: true, errors: [], warnings: [] });
+    expect(result).toEqual({
+      ok: true,
+      errors: [],
+      warnings: [],
+      ...ONE_FLOWCHART,
+    });
   });
 
   it('still reports syntax errors under semantic: false', async () => {
@@ -194,13 +238,142 @@ describe('validateMermaid with a project config', () => {
     // scans and finds no diagram in.
     expect(
       await validateMermaid({ diagram: markdown }, { fences: ['backtick'] }),
-    ).toEqual({ ok: true, errors: [], warnings: [] });
+    ).toEqual({
+      ok: true,
+      errors: [],
+      warnings: [],
+      diagramCount: 0,
+      diagrams: [],
+    });
   });
 });
 
-/** What `mermaid-lint --format json` says about one `.mmd` file in `cwd`. */
-function cliVerdict(cwd: string, source: string) {
-  const file = join(cwd, 'diagram.mmd');
+describe('validateMermaid says what it checked', () => {
+  it('reports a bare diagram as one diagram starting on line 1', async () => {
+    const result = await validateMermaid({
+      diagram: 'sequenceDiagram\n  Alice->>Bob: hello\n',
+    });
+
+    expect(result.diagramCount).toBe(1);
+    expect(result.diagrams).toEqual([{ type: 'sequenceDiagram', line: 1 }]);
+  });
+
+  it('reports a broken diagram as checked too', async () => {
+    const result = await validateMermaid({ diagram: BROKEN });
+
+    expect(result.ok).toBe(false);
+    expect(result).toMatchObject(ONE_FLOWCHART);
+  });
+
+  it('reports every block of a Markdown document, in order', async () => {
+    const markdown =
+      'Intro\n\n```mermaid\nflowchart LR\n  A --> B\n```\n\n~~~mermaid\nsequenceDiagram\n  Alice->>Bob: hello\n~~~\n\n```mermaid\npie\n  "a" : 1\n```\n';
+    const result = await validateMermaid({ diagram: markdown });
+
+    expect(result.ok).toBe(true);
+    expect(result.diagramCount).toBe(3);
+    // The line of each opening fence, in the text that was passed in.
+    expect(result.diagrams).toEqual([
+      { type: 'flowchart', line: 3 },
+      { type: 'sequenceDiagram', line: 8 },
+      { type: 'pie', line: 13 },
+    ]);
+  });
+
+  it('reports zero diagrams, still ok, when no block is recognized', async () => {
+    const markdown = '~~~mermaid\nflowchart LR\n  A --> \n~~~\n';
+    const result = await validateMermaid(
+      { diagram: markdown },
+      { fences: ['backtick'] },
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      errors: [],
+      warnings: [],
+      diagramCount: 0,
+      diagrams: [],
+    });
+  });
+
+  it('counts only the blocks the config lets through', async () => {
+    const markdown =
+      '```mermaid\nflowchart LR\n  A --> B\n```\n\n~~~mermaid\nflowchart LR\n  A --> \n~~~\n';
+    const result = await validateMermaid(
+      { diagram: markdown },
+      { fences: ['backtick'] },
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result.diagrams).toEqual([{ type: 'flowchart', line: 1 }]);
+  });
+
+  it('matches the blocks core reports', async () => {
+    const markdown =
+      '```mermaid\nflowchart LR\n  A --> B\n```\n\n```mermaid\ngantt\n  title T\n```\n';
+    const { blocks } = await lintDocument('diagram.md', markdown);
+    const result = await validateMermaid({ diagram: markdown });
+
+    expect(result.diagrams).toEqual(
+      blocks.map(({ block }) => ({ type: block.type, line: block.line })),
+    );
+  });
+});
+
+describe('validateMermaid with a path', () => {
+  const FENCED = '```mermaid\nflowchart LR\n  A --> B\n```\n';
+
+  it('reads the text as one whole diagram under a .mmd path', async () => {
+    // Without the path this is Markdown holding one valid block. As a `.mmd`
+    // file it is a diagram whose first line is a fence, which mermaid rejects.
+    expect((await validateMermaid({ diagram: FENCED })).ok).toBe(true);
+
+    const result = await validateMermaid({
+      diagram: FENCED,
+      path: 'docs/flow.mmd',
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.diagramCount).toBe(1);
+    expect(result.diagrams[0].line).toBe(1);
+  });
+
+  it.each(['README.md', 'docs/page.mdx', 'notes.txt', 'Makefile'])(
+    'reads the text as Markdown under %s',
+    async (path) => {
+      // A bare diagram in a Markdown file is prose, not a diagram: the file
+      // holds no fenced block, exactly as the CLI sees it.
+      expect(await validateMermaid({ diagram: BROKEN, path })).toEqual({
+        ok: true,
+        errors: [],
+        warnings: [],
+        diagramCount: 0,
+        diagrams: [],
+      });
+      expect(
+        (await validateMermaid({ diagram: FENCED, path })).diagrams,
+      ).toEqual([{ type: 'flowchart', line: 1 }]);
+    },
+  );
+
+  it.each(['docs/flow.mmd', 'README.md'])(
+    'returns what core reports for the same text at %s',
+    async (path) => {
+      const source = path.endsWith('.mmd') ? BROKEN : FENCED;
+      const expected = await lintMarkdown(path, source);
+      const { errors, warnings } = await validateMermaid({
+        diagram: source,
+        path,
+      });
+
+      expect([...errors, ...warnings]).toEqual(expected);
+    },
+  );
+});
+
+/** What `mermaid-lint --format json` says about one file in `cwd`. */
+function cliVerdict(cwd: string, source: string, name = 'diagram.mmd') {
+  const file = join(cwd, name);
   writeFileSync(file, source);
   const cli = spawnSync(process.execPath, [CLI_BIN, '--format', 'json', file], {
     cwd,
@@ -300,15 +473,24 @@ describe('MCP server', () => {
     expect(tool.inputSchema.required).toEqual(['diagram']);
     expect(Object.keys(tool.inputSchema.properties ?? {})).toEqual([
       'diagram',
+      'path',
       'strict',
     ]);
     expect(Object.keys(tool.outputSchema?.properties ?? {})).toEqual([
       'ok',
       'errors',
       'warnings',
+      'diagramCount',
+      'diagrams',
       'config',
     ]);
-    expect(tool.outputSchema?.required).toEqual(['ok', 'errors', 'warnings']);
+    expect(tool.outputSchema?.required).toEqual([
+      'ok',
+      'errors',
+      'warnings',
+      'diagramCount',
+      'diagrams',
+    ]);
     expect(tool.annotations).toMatchObject({
       readOnlyHint: true,
       idempotentHint: true,
@@ -378,6 +560,7 @@ describe('MCP server in a project with a config', () => {
       ok: true,
       errors: [],
       warnings: [],
+      ...ONE_FLOWCHART,
     });
   });
 
@@ -474,6 +657,250 @@ describe('MCP server in a project with a config', () => {
   });
 });
 
+describe('MCP server given a path', () => {
+  async function call(cwd: string, args: Record<string, unknown>) {
+    const client = await connect(cwd);
+    const response = await client.callTool({
+      name: 'validate_mermaid',
+      arguments: args,
+    });
+    return response.structuredContent as ValidateResult & { config?: string };
+  }
+
+  it("applies the config of the path's package, not the server's directory", async () => {
+    const { root, strict, lax } = monorepo();
+
+    // From the root, where the server runs, there is no config at all.
+    const unplaced = await call(root, { diagram: SELF_LOOP });
+    expect(unplaced.ok).toBe(true);
+    expect(unplaced.warnings.map((w) => w.ruleId)).toEqual(['no-self-loop']);
+    expect(unplaced.config).toBeUndefined();
+
+    const inStrict = await call(root, {
+      diagram: SELF_LOOP,
+      path: join(strict, 'docs', 'flow.mmd'),
+    });
+    expect(inStrict.ok).toBe(false);
+    expect(inStrict.errors.map((e) => e.ruleId)).toEqual(['no-self-loop']);
+    expect(inStrict.config).toBe(join(strict, '.mermaidlintrc.json'));
+
+    const inLax = await call(root, {
+      diagram: SELF_LOOP,
+      path: join(lax, 'flow.mmd'),
+    });
+    expect(inLax).toEqual({
+      ok: true,
+      errors: [],
+      warnings: [],
+      ...ONE_FLOWCHART,
+      config: join(lax, '.mermaidlintrc.json'),
+    });
+  });
+
+  it("resolves a relative path against the server's directory", async () => {
+    const { root, strict } = monorepo();
+    const result = await call(root, {
+      diagram: SELF_LOOP,
+      path: 'packages/strict/docs/flow.mmd',
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.config).toBe(join(strict, '.mermaidlintrc.json'));
+  });
+
+  it('follows a path outside the directory it was started in', async () => {
+    const { strict, lax } = monorepo();
+    const result = await call(lax, {
+      diagram: SELF_LOOP,
+      path: join(strict, 'flow.mmd'),
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.config).toBe(join(strict, '.mermaidlintrc.json'));
+  });
+
+  it('never reads the file, which need not exist', async () => {
+    const { root, strict } = monorepo();
+    const file = join(strict, 'not', 'yet', 'written.mmd');
+    const result = await call(root, { diagram: SELF_LOOP, path: file });
+
+    expect(result.ok).toBe(false);
+    expect(result.config).toBe(join(strict, '.mermaidlintrc.json'));
+    expect(existsSync(join(strict, 'not'))).toBe(false);
+  });
+
+  it('validates the text it was given, not the file at the path', async () => {
+    const { root, strict } = monorepo();
+    const file = join(strict, 'flow.mmd');
+    writeFileSync(file, BROKEN);
+    const result = await call(root, { diagram: VALID, path: file });
+
+    expect(result.ok).toBe(true);
+    expect(readFileSync(file, 'utf8')).toBe(BROKEN);
+  });
+
+  it('takes the mode from the extension', async () => {
+    const { root, strict } = monorepo();
+    const asMarkdown = await call(root, {
+      diagram: SELF_LOOP,
+      path: join(strict, 'README.md'),
+    });
+
+    // A bare diagram is not a block of a Markdown file, so nothing is checked.
+    expect(asMarkdown).toMatchObject({ ok: true, diagramCount: 0 });
+  });
+
+  it('rejects an empty path', async () => {
+    const client = await connect();
+    const response = await client.callTool({
+      name: 'validate_mermaid',
+      arguments: { diagram: VALID, path: '' },
+    });
+
+    expect(response.isError).toBe(true);
+  });
+
+  it('does not run a JavaScript config the path leads to', async () => {
+    const { cwd, file, ran } = jsProject();
+    const client = await connect(project());
+    const response = await client.callTool({
+      name: 'validate_mermaid',
+      arguments: { diagram: SELF_LOOP, path: join(cwd, 'flow.mmd') },
+    });
+
+    expect(response.isError).toBe(true);
+    const [{ text }] = response.content as Array<{ text: string }>;
+    expect(text).toContain(`config error: ${file} is a JavaScript config`);
+    expect(existsSync(ran)).toBe(false);
+  });
+
+  it('does not run a JavaScript config outside its directory even when allowed', async () => {
+    // --allow-js-config is the user trusting the project the server runs in.
+    // `path` comes from the caller, so it must not widen that to any
+    // directory on disk.
+    const { cwd, file, ran } = jsProject();
+    const client = await connect(project(), true);
+    const response = await client.callTool({
+      name: 'validate_mermaid',
+      arguments: { diagram: SELF_LOOP, path: join(cwd, 'flow.mmd') },
+    });
+
+    expect(response.isError).toBe(true);
+    const [{ text }] = response.content as Array<{ text: string }>;
+    expect(text).toContain(`config error: ${file} is a JavaScript config`);
+    expect(text).toContain('outside the directory the server was started in');
+    expect(existsSync(ran)).toBe(false);
+  });
+
+  it('does not run one reached through a symlink that leaves its directory', async () => {
+    const { cwd: outside, ran } = jsProject();
+    const cwd = project();
+    symlinkSync(outside, join(cwd, 'linked'), 'junction');
+    const client = await connect(cwd, true);
+    const response = await client.callTool({
+      name: 'validate_mermaid',
+      arguments: { diagram: SELF_LOOP, path: 'linked/flow.mmd' },
+    });
+
+    expect(response.isError).toBe(true);
+    expect(existsSync(ran)).toBe(false);
+  });
+
+  it('does not run one sitting beside a symlink that leads into its directory', async () => {
+    // The path's real directory is the server's own, so it is inside. The
+    // search must walk up from there, not from where the symlink sits.
+    const { cwd: outside, ran } = jsProject();
+    const cwd = project();
+    symlinkSync(cwd, join(outside, 'link'), 'junction');
+    const client = await connect(cwd, true);
+    const response = await client.callTool({
+      name: 'validate_mermaid',
+      arguments: {
+        diagram: SELF_LOOP,
+        path: join(outside, 'link', 'flow.mmd'),
+      },
+    });
+
+    expect(response.isError).toBeFalsy();
+    expect(response.structuredContent).toMatchObject({ ok: true });
+    expect(response.structuredContent).not.toHaveProperty('config');
+    expect(existsSync(ran)).toBe(false);
+  });
+
+  it('runs an allowed JavaScript config for a path inside its directory', async () => {
+    const { cwd, file, ran } = jsProject();
+    const client = await connect(cwd, true);
+    const response = await client.callTool({
+      name: 'validate_mermaid',
+      arguments: { diagram: SELF_LOOP, path: 'docs/deep/flow.mmd' },
+    });
+
+    expect(response.structuredContent).toMatchObject({
+      ok: false,
+      errors: [{ ruleId: 'no-self-loop' }],
+      config: file,
+    });
+    expect(existsSync(ran)).toBe(true);
+  });
+
+  it.each([
+    ['strict', false],
+    ['lax', true],
+  ] as const)('agrees with the CLI run in the %s package', async (name, ok) => {
+    const { root, ...packages } = monorepo();
+    const cli = cliVerdict(packages[name], SELF_LOOP, 'flow.mmd');
+    const [diagram] = JSON.parse(cli.stdout).files[0].diagrams;
+
+    const result = await call(root, {
+      diagram: SELF_LOOP,
+      path: join(packages[name], 'flow.mmd'),
+    });
+
+    expect(cli.status === 0).toBe(ok);
+    expect(result.ok).toBe(ok);
+    expect(result.errors.length + result.warnings.length).toBe(
+      diagram.warnings.length,
+    );
+    expect(result.diagrams).toEqual([
+      { type: diagram.type, line: diagram.line },
+    ]);
+  });
+
+  it('reports the diagrams the CLI reports for a Markdown file', async () => {
+    const { root, strict } = monorepo();
+    const markdown =
+      '# Doc\n\n```mermaid\nflowchart LR\n  A --> A\n```\n\n```mermaid\nsequenceDiagram\n  Alice->>Bob: hello\n```\n';
+    const cli = cliVerdict(strict, markdown, 'README.md');
+    const report = JSON.parse(cli.stdout);
+
+    const result = await call(root, {
+      diagram: markdown,
+      path: join(strict, 'README.md'),
+    });
+
+    expect(result.ok).toBe(cli.status === 0);
+    expect(result.diagramCount).toBe(report.summary.diagrams);
+    expect(result.diagrams).toEqual(
+      report.files[0].diagrams.map(
+        ({ type, line }: { type: string; line: number }) => ({ type, line }),
+      ),
+    );
+  });
+
+  it('reports zero diagrams where the CLI finds none', async () => {
+    const cwd = project({ fences: ['backtick'] });
+    const markdown = '~~~mermaid\nflowchart LR\n  A --> \n~~~\n';
+    const cli = cliVerdict(cwd, markdown, 'README.md');
+    const report = JSON.parse(cli.stdout);
+
+    const result = await call(cwd, { diagram: markdown, path: 'README.md' });
+
+    expect(cli.status).toBe(0);
+    expect(report.summary.diagrams).toBe(0);
+    expect(result).toMatchObject({ ok: true, diagramCount: 0, diagrams: [] });
+  });
+});
+
 describe('MCP server in a project with a JavaScript config', () => {
   it('fails the call without running the config', async () => {
     const { cwd, file, ran } = jsProject();
@@ -538,6 +965,7 @@ describe('mermaid-lint-mcp bin', () => {
       ok: true,
       errors: [],
       warnings: [],
+      ...ONE_FLOWCHART,
     });
   });
 
@@ -548,6 +976,27 @@ describe('mermaid-lint-mcp bin', () => {
     expect(response.structuredContent).toMatchObject({
       ok: false,
       config: join(cwd, '.mermaidlintrc.json'),
+    });
+  });
+
+  it("applies the config of a path's package and says what it checked", async () => {
+    const { root, strict } = monorepo();
+    const markdown =
+      '```mermaid\nflowchart LR\n  A --> A\n```\n\n```mermaid\npie\n  "a" : 1\n```\n';
+    const response = await callBin(root, {
+      diagram: markdown,
+      path: 'packages/strict/README.md',
+    });
+
+    expect(response.structuredContent).toMatchObject({
+      ok: false,
+      errors: [{ ruleId: 'no-self-loop', line: 3 }],
+      diagramCount: 2,
+      diagrams: [
+        { type: 'flowchart', line: 1 },
+        { type: 'pie', line: 6 },
+      ],
+      config: join(strict, '.mermaidlintrc.json'),
     });
   });
 

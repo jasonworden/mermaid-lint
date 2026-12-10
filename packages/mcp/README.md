@@ -36,9 +36,10 @@ Requires Node.js 22.12 or newer.
 | Input | Type | Description |
 | --- | --- | --- |
 | `diagram` | `string` | Mermaid source: a bare diagram, or Markdown containing fenced `mermaid` blocks. |
+| `path` | `string` | Optional. The file the text is from, or will be written to. See [`path`](#path). |
 | `strict` | `boolean` | Optional. Treat warnings as failures. Defaults to the project config's `strict`, else `false`. |
 
-It returns `{ ok, errors, warnings }` (plus `config` when a project config was applied), both as structured content and as JSON text:
+It returns `{ ok, errors, warnings, diagramCount, diagrams }` (plus `config` when a project config was applied), both as structured content and as JSON text:
 
 ```json
 {
@@ -55,13 +56,17 @@ It returns `{ ok, errors, warnings }` (plus `config` when a project config was a
       "severity": "error"
     }
   ],
-  "warnings": []
+  "warnings": [],
+  "diagramCount": 1,
+  "diagrams": [{ "type": "sequenceDiagram", "line": 1 }]
 }
 ```
 
 - **`ok`** — `true` when there are no errors, and under `strict` no warnings either.
 - **`errors`** — syntax errors (`ruleId: "mermaid"`), plus [semantic rules](https://github.com/jasonworden/mermaid-lint/blob/main/docs/semantic-rules.md) whose severity is `error`, such as `duplicate-ids`.
 - **`warnings`** — semantic findings: the diagram parses but likely renders wrong, such as a self-loop.
+- **`diagramCount`** — how many diagrams were checked. See [What was checked](#what-was-checked).
+- **`diagrams`** — one `{ type, line }` per diagram checked, in order: its detected type (`flowchart`, `sequenceDiagram`, …) and the 1-indexed line of the text it starts on.
 - **`config`** — the path of the mermaid-lint config that was applied. Absent when the built-in defaults were used, so an agent can tell why a verdict differs from them.
 
 Each entry carries a 1-indexed `line` and `column` in the text that was passed in, a `ruleId`, a `severity`, and a `message`. A syntax error also carries `raw` (mermaid.js's own message) and, when one fix is certain, the corrected line as `suggestion`.
@@ -70,11 +75,39 @@ An invalid diagram is a successful call with `ok: false`, not a tool error.
 
 `validate_mermaid` only validates. It never changes the diagram it is given: `suggestion` and `fixable` describe a fix, they do not apply one. If the server gains fixing or normalizing later, it will be a separate tool, so this tool's verdict always describes exactly the text you passed in.
 
+### `path`
+
+Pass `path` when the diagram belongs in a file: the file it was read from, or the one it is about to be written to. It tells the tool two things.
+
+- **Which config applies.** The search for the project config starts from that file's directory instead of the server's working directory. In a monorepo where packages carry their own configs, the verdict is the one `mermaid-lint` gives when run in that file's package.
+- **How to read the text.** A `.mmd` path means the text is one whole diagram. Any other path means Markdown, where only fenced `mermaid` blocks are checked, as in a file the CLI scans. Without `path`, the text is read as Markdown if it contains a fenced `mermaid` block and as one bare diagram otherwise.
+
+`path` is a hint about where the text lives, and nothing more. The file is not read and need not exist, and the tool validates only the text in `diagram`. A relative `path` is resolved against the directory the server was started in. It may point outside that directory. A JSON config found there applies, but a [JavaScript config](#javascript-configs) is never run for a path outside the server's directory, even under `--allow-js-config`.
+
+### What was checked
+
+`diagramCount` and `diagrams` say what the verdict covers. A bare diagram is one entry starting on line 1. Markdown has one entry per `mermaid` block, with the line of its opening fence:
+
+```json
+{
+  "ok": true,
+  "errors": [],
+  "warnings": [],
+  "diagramCount": 2,
+  "diagrams": [
+    { "type": "flowchart", "line": 3 },
+    { "type": "sequenceDiagram", "line": 12 }
+  ]
+}
+```
+
+**`diagramCount: 0` means nothing was validated.** The result is still `ok: true`, matching the CLI, which exits 0 for a file with no diagrams. It happens when the text is read as Markdown and no block is recognized in it: the project's `fences` config excludes the fence style used (`fences: ["backtick"]` and a `~~~mermaid` block), or a bare diagram was sent with a Markdown `path`. An agent should treat it as "not checked", not as "valid".
+
 ## Project config
 
 The tool honors the project's [mermaid-lint config](https://github.com/jasonworden/mermaid-lint#configuration), so it gives the verdict `mermaid-lint` gives in that project:
 
-- **Where it looks:** from the server's working directory upward, the same search the CLI does. Agents start the server in the project root, so this is the project's config. With no config, the built-in defaults apply.
+- **Where it looks:** from the directory of the call's [`path`](#path) upward, or from the server's working directory when the call gives none. It is the same search the CLI does from its own working directory. Agents start the server in the project root, so without a `path` this is the root's config. With no config, the built-in defaults apply.
 - **What it honors:** `rules`, `semantic`, `fences`, and `strict` (as the default when a call does not pass `strict`). File-selection keys (`files`, `ignore`, `extensions`) and `format` do not apply to a single diagram.
 - **Edits:** the config is looked up on every call, so a change to a JSON or rc config applies to the next call.
 - **A broken config** (unparseable, or an invalid `rules`, `fences` or `format` value) fails the call with a `config error: …` tool error, where the CLI exits 2, rather than falling back to defaults.
@@ -93,7 +126,7 @@ claude mcp add mermaid-lint -- npx -y @mermaid-lint/mcp --allow-js-config
 { "command": "npx", "args": ["-y", "@mermaid-lint/mcp", "--allow-js-config"] }
 ```
 
-The flag lives in your own MCP client config, so a repository cannot turn it on for itself. With it set, the config is executed inside the server process exactly as the CLI executes it; Node caches the module, so restart the server to pick up an edit to one.
+The flag lives in your own MCP client config, so a repository cannot turn it on for itself. It covers the project the server was started in: a call whose `path` resolves (symlinks included) outside that directory fails with a `config error` if the config found there is JavaScript, because the agent picks `path` and you did not. With it set, the config is executed inside the server process exactly as the CLI executes it; Node caches the module, so restart the server to pick up an edit to one.
 
 ## Programmatic use
 
@@ -102,11 +135,16 @@ import { createServer, validateMermaid } from '@mermaid-lint/mcp';
 
 const result = await validateMermaid({ diagram: 'flowchart LR\n  A --> B' });
 
+// `path` only picks how the text is read here (`.mmd` or Markdown). The
+// config search it steers belongs to the server.
+await validateMermaid({ diagram, path: 'docs/architecture.md' });
+
 // With a config of your own (the second argument; nothing is read from disk):
 await validateMermaid({ diagram }, { rules: { 'no-self-loop': 'error' } });
 
 // Or serve the tool over a transport of your own. `cwd` is where the search
-// for the project's config starts; it defaults to the process cwd.
+// for the project's config starts when a call gives no `path`, and what a
+// relative `path` is resolved against; it defaults to the process cwd.
 await createServer({ cwd: '/path/to/project' }).connect(transport);
 
 // JavaScript configs are refused unless you opt in:
