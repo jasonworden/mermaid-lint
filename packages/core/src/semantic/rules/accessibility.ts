@@ -186,9 +186,33 @@ type Rgb = readonly [number, number, number];
 
 const HEX_RE = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
-/** `rgb(…)`/`rgba(…)`, comma- or space-separated, with an optional alpha. */
-const RGB_RE =
-  /^rgba?\(\s*([\d.]+%?)\s*[,\s]\s*([\d.]+%?)\s*[,\s]\s*([\d.]+%?)\s*(?:[,/]\s*([\d.]+%?)\s*)?\)$/i;
+/**
+ * Longest color value worth parsing. The longest named color is 20
+ * characters and a spelled-out `rgba(…)` is well under this, so anything
+ * longer is not a color this rule can judge, and skipping it bounds the work
+ * done on a hostile line.
+ */
+const MAX_COLOR_LENGTH = 64;
+
+/** One `rgb()` channel or alpha: a plain number, optionally a percentage. */
+const NUMBER_TOKEN_RE = /^(?:\d+\.?\d*|\.\d+)%?$/;
+
+/**
+ * The arguments of `rgb(…)`/`rgba(…)`, comma- or space-separated with an
+ * optional alpha after `,` or `/`, or `null` when the value is not that form.
+ * A split rather than one regex: a pattern with adjacent optional-whitespace
+ * groups backtracks polynomially on a long run of spaces.
+ */
+function rgbArguments(v: string): string[] | null {
+  const open = v.startsWith('rgba(') ? 5 : v.startsWith('rgb(') ? 4 : 0;
+  if (open === 0 || !v.endsWith(')')) return null;
+  const tokens = v
+    .slice(open, -1)
+    .split(/[\s,/]+/)
+    .filter((t) => t !== '');
+  if (tokens.length < 3 || tokens.length > 4) return null;
+  return tokens.every((t) => NUMBER_TOKEN_RE.test(t)) ? tokens : null;
+}
 
 function channel(token: string): number | null {
   const n = Number.parseFloat(token);
@@ -211,6 +235,7 @@ function alpha(token: string | undefined): number {
  */
 export function parseColor(value: string): Rgb | null {
   const v = value.trim().toLowerCase();
+  if (v.length > MAX_COLOR_LENGTH) return null;
   const hex = HEX_RE.exec(v);
   if (hex !== null) {
     let digits = hex[1];
@@ -224,12 +249,12 @@ export function parseColor(value: string): Rgb | null {
       Number.parseInt(digits.slice(4, 6), 16),
     ];
   }
-  const rgb = RGB_RE.exec(v);
+  const rgb = rgbArguments(v);
   if (rgb !== null) {
-    if (alpha(rgb[4]) < 1) return null;
-    const r = channel(rgb[1]);
-    const g = channel(rgb[2]);
-    const b = channel(rgb[3]);
+    if (alpha(rgb[3]) < 1) return null;
+    const r = channel(rgb[0]);
+    const g = channel(rgb[1]);
+    const b = channel(rgb[2]);
     if (r === null || g === null || b === null) return null;
     return [r, g, b];
   }

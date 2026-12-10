@@ -245,6 +245,26 @@ describe('color helpers', () => {
     expect(parseColor('RebeccaPurple')).toEqual([0x66, 0x33, 0x99]);
   });
 
+  it('returns null for a malformed or oversized rgb()', () => {
+    expect(parseColor('rgb(1, 2)')).toBeNull();
+    expect(parseColor('rgb(1, 2, 3, 4, 5)')).toBeNull();
+    expect(parseColor('rgb(a, b, c)')).toBeNull();
+    expect(parseColor('rgb(1, 2, 3')).toBeNull();
+    expect(parseColor(`rgb(1${' '.repeat(10_000)}x)`)).toBeNull();
+  });
+
+  it('stays fast on a long run of whitespace inside rgb()', () => {
+    // A regex with adjacent optional-whitespace groups backtracks
+    // polynomially here; the split does not.
+    const hostile = `classDef c fill:rgb(1${' '.repeat(50_000)}!,color:#000`;
+    const start = performance.now();
+    only(
+      block(`stateDiagram-v2\n  [*] --> S\n  ${hostile}`, 'stateDiagram-v2'),
+      'low-contrast-style',
+    );
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   it('returns null for translucent or unknown colors', () => {
     expect(parseColor('#fff8')).toBeNull();
     expect(parseColor('rgb(1 2 3 / 50%)')).toBeNull();
