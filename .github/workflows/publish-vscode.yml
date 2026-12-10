@@ -18,7 +18,7 @@ on:
 
 permissions:
   contents: read
-  id-token: write # mint the OIDC token the Marketplace exchanges
+  id-token: write # mint the OIDC token the Marketplace and Open VSX exchange
 
 concurrency:
   group: vscode-publish

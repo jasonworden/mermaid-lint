@@ -112,7 +112,11 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
   VSX, from `publish-vscode.yml`: each registry holds a trusted publisher keyed
   on this repository and that filename, so the same rules hold there, and
   adding a GitHub `environment:` to its job breaks publishing until both name
-  it too.
+  it too. Neither registry restricts the branch, so keep the job's `main`-only
+  guard. When a workflow can't publish, the manual fallbacks for all three
+  registries are in
+  [packages/vscode/PUBLISHING.md](packages/vscode/PUBLISHING.md#5-manual-fallbacks);
+  never fix a failed release by adding a token secret.
 - **Read the closest `AGENTS.md` first.** When editing inside a package or
   subdirectory, follow the nearest guide before this root one; `packages/vscode/AGENTS.md`
   is especially important for extension work.

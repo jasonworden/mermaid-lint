@@ -459,6 +459,13 @@ describe('docs consistency', () => {
     expect(runbook).toContain('publish-vscode.yml');
     expect(runbook).toContain('trusted publishing policy');
     expect(runbook).toContain('user-settings/trusted-publishers');
+    // Manual fallbacks stay documented for every registry, in case a
+    // workflow or trusted publisher breaks.
+    expect(runbook).toContain('## 5. Manual fallbacks');
+    expect(runbook).toContain('### npm, by hand');
+    expect(runbook).toContain('### VS Code Marketplace, by hand');
+    expect(runbook).toContain('### Open VSX, by hand');
+    expect(workflow).toContain("if: github.ref == 'refs/heads/main'");
     expect(runbook).not.toContain('VSCE_PAT');
     expect(vscodeAgents).toContain('publish-vscode.yml');
   });

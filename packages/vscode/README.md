@@ -104,7 +104,12 @@ under the install id `mermaid-lint.mermaid-lint-vscode`.
 
 ## Packaging & publishing
 
-See [`PUBLISHING.md`](PUBLISHING.md) for the full release runbook.
+Merging an extension version bump to `main` publishes it:
+[`publish-vscode.yml`](../../.github/workflows/publish-vscode.yml) builds the
+`.vsix` and publishes it to the Marketplace and Open VSX through each
+registry's trusted publishing, with no stored token. See
+[`PUBLISHING.md`](PUBLISHING.md) for the full release runbook, including the
+manual fallbacks if the workflow can't publish.
 
 The `.vsix` is assembled by [`scripts/package-vsix.sh`](scripts/package-vsix.sh),
 which stages a clean directory and installs `@mermaid-lint/core` from npm so
