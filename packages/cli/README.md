@@ -22,6 +22,7 @@ mermaid-lint --ext crv              # also discover *.crv files (Carve, etc.)
 mermaid-lint docs/page.crv          # explicitly-named files lint regardless of extension
 mermaid-lint --quiet                # failures only
 mermaid-lint --format json          # machine-readable JSON output
+mermaid-lint --format sarif         # SARIF 2.1.0 for GitHub code scanning
 mermaid-lint --strict               # treat semantic warnings as errors (exit 1)
 mermaid-lint --no-semantic          # skip semantic checks (syntax errors only)
 mermaid-lint explain no-self-loop   # print a rule's default severity, scope, and rationale

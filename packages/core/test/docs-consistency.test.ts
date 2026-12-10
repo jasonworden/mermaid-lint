@@ -379,6 +379,21 @@ describe('docs consistency', () => {
     expect(rootPackageJson.scripts?.prepare).toBe('husky || true');
   });
 
+  it('keeps docs/sarif-output.md example driver version in sync with the CLI package version', () => {
+    const cliPackage = readJson<PackageJson>('packages/cli/package.json');
+    const docs = readRepoFile('docs/sarif-output.md');
+    // Only the tool's version: the log's own `"version": "2.1.0"` is SARIF's.
+    const versions = [
+      ...docs.matchAll(/"name":\s*"mermaid-lint",\s*"version":\s*"([^"]+)"/g),
+    ].map((match) => match[1]);
+
+    expect(
+      versions.length,
+      'Expected docs/sarif-output.md to include a tool.driver version example',
+    ).toBeGreaterThan(0);
+    expect(versions).toEqual(versions.map(() => cliPackage.version));
+  });
+
   it('documents the current JSON warning fields', () => {
     const docs = readRepoFile('docs/json-output.md');
 

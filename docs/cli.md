@@ -24,6 +24,7 @@ npx mermaid-lint -                      # read Markdown from stdin
 npx mermaid-lint --no-gitignore         # include gitignored files
 npx mermaid-lint --quiet                # print failures only
 npx mermaid-lint --format json          # machine-readable output
+npx mermaid-lint --format sarif         # SARIF 2.1.0 for code scanning
 npx mermaid-lint --strict               # treat semantic warnings as errors
 npx mermaid-lint --no-semantic          # skip semantic checks
 npx mermaid-lint --fix                  # autofix mechanical issues
@@ -53,6 +54,14 @@ docs/architecture.md:42:5: error: sequence message is missing a colon (sequenceD
 ```
 
 JSON output is documented in [json-output.md](json-output.md).
+
+`--format sarif` (or `format: 'sarif'` in the config) writes a
+[SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html)
+log to stdout instead, for GitHub code scanning and other SARIF consumers. It
+is built from the same findings as the JSON report and exits with the same
+codes; see [sarif-output.md](sarif-output.md) for its
+shape and [ci-and-precommit.md](ci-and-precommit.md#github-code-scanning-sarif)
+for an upload workflow.
 
 ## Autofix
 

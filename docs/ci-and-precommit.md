@@ -113,3 +113,40 @@ validates each file directly.
 
 See [mermaid-lint-action](https://github.com/jasonworden/mermaid-lint-action)
 for full options and inline PR annotation support.
+
+### GitHub code scanning (SARIF)
+
+`--format sarif` writes findings as SARIF 2.1.0, which
+[`github/codeql-action/upload-sarif`](https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/uploading-a-sarif-file-to-github)
+turns into code-scanning alerts in the Security tab and annotations on pull
+requests. Run it from the repository root so the file paths in the report
+match the checkout, and let the upload step run even when mermaid-lint exits
+`1`:
+
+```yaml
+name: mermaid-lint
+on: [push, pull_request]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  mermaid-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx mermaid-lint --format sarif > mermaid-lint.sarif
+      - uses: github/codeql-action/upload-sarif@v3
+        if: ${{ !cancelled() }}
+        with:
+          sarif_file: mermaid-lint.sarif
+          category: mermaid-lint
+```
+
+The SARIF shape is described in [sarif-output.md](sarif-output.md).
+Any other CI that can upload a file to a SARIF consumer (GitLab, Azure DevOps,
+SonarQube, …) can use the same command.

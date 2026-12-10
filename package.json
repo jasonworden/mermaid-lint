@@ -24,6 +24,7 @@
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",
     "@types/node": "catalog:",
+    "ajv": "^8.20.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.0.7",
     "typescript": "catalog:",
