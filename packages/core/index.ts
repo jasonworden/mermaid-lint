@@ -27,9 +27,14 @@ export type {
 } from './src/rules.js';
 export {
   blockToDiagnostics,
+  lintDocument,
   lintMarkdown,
 } from './src/markdown-adapter.js';
-export type { Diagnostic, Severity } from './src/markdown-adapter.js';
+export type {
+  Diagnostic,
+  DocumentLintResult,
+  Severity,
+} from './src/markdown-adapter.js';
 export { ChangedFilesError, discoverFiles } from './src/discover.js';
 export type { DiscoverOptions } from './src/discover.js';
 export {

@@ -254,7 +254,8 @@ function directiveDiagnostics(
  * adapters — surface no file-scope directive diagnostics at all. Reaching them
  * means giving each a document-level path (the CLI's `--format json` shape
  * nests every finding under a diagram and has no slot for a document-level
- * one), which is a separate change.
+ * one). {@link lintDocument} is that path: it returns the document-level
+ * findings separately from each block's.
  *
  * @param block - The block to validate.
  * @param rules - Resolved per-rule severities for the semantic pass. Defaults
@@ -394,39 +395,52 @@ async function blockDiagnostics(
 }
 
 /**
+ * The result of {@link lintDocument}: each block's own diagnostics, plus the
+ * findings no single block owns.
+ *
+ * @public
+ */
+export interface DocumentLintResult {
+  /** Every Mermaid block in the document, with its diagnostics. */
+  blocks: Array<{ block: Block; diagnostics: Diagnostic[] }>;
+  /** Findings no single block owns: file-scope directive problems and unused file directives. */
+  document: Diagnostic[];
+}
+
+/**
  * Extract every Mermaid block from a Markdown (or `.mmd`) document and return
- * all diagnostics with absolute coordinates. Lines are clamped to the document
- * so a structural error at EOF can't point past the last line. This is the main
- * entry point for Markdown tool integrations.
+ * its diagnostics grouped by block, with document-level findings separated.
+ * Lines are clamped to the document so a structural error at EOF can't point
+ * past the last line.
  *
  * File-scope (`<!-- -->`) directive diagnostics apply to the whole document,
- * not to any one block, so they are computed and reported exactly once here —
- * see {@link blockToDiagnostics}'s doc comment for why it deliberately
- * excludes them. That covers both a broken file directive and one that
- * suppressed nothing anywhere in the document; the latter is only answerable
- * here, since it takes every block's suppression index to know that no block
- * used it.
+ * not to any one block, so they are computed and reported exactly once here,
+ * in `document` — see {@link blockToDiagnostics}'s doc comment for why it
+ * deliberately excludes them. That covers both a broken file directive and one
+ * that suppressed nothing anywhere in the document; the latter is only
+ * answerable here, since it takes every block's suppression index to know that
+ * no block used it.
  *
  * @param path - Source path (a `.mmd` extension switches to whole-file mode).
  * @param text - Document contents.
  * @param options - Fence markers to recognize (see {@link ExtractOptions}).
  * @param rules - Resolved per-rule severities for the semantic pass. Defaults
  *   to {@link RULE_DEFAULTS}.
- * @returns Every diagnostic across all blocks, with absolute coordinates.
+ * @returns Per-block diagnostics and the document-level findings, all with
+ *   absolute coordinates.
  * @public
  */
-export async function lintMarkdown(
+export async function lintDocument(
   path: string,
   text: string,
   options: ExtractOptions = {},
   rules: ResolvedRules = RULE_DEFAULTS,
-): Promise<Diagnostic[]> {
+): Promise<DocumentLintResult> {
   const blocks = extractMermaidBlocks(path, text, options);
   const perBlock = await Promise.all(
     blocks.map((block) => blockDiagnostics(block, rules)),
   );
-  const diagnostics = perBlock.flatMap((r) => r.diagnostics);
-
+  const document: Diagnostic[] = [];
   // Mirrors extract.ts: a `.mmd` file is a whole-file diagram, not Markdown,
   // so `<!-- -->` file directives are not meaningful for it (extract.ts
   // always attaches `fileDirectives: []` for `.mmd`).
@@ -451,7 +465,7 @@ export async function lintMarkdown(
     // is fine because `isSuppressed`'s `file`/`diagram` branch never
     // consults `line` or body content.
     const fileIndex = buildSuppressionIndex([], fileDirectives);
-    diagnostics.push(
+    document.push(
       ...directiveDiagnostics(
         fileDirectives,
         // Stays a thunk for the same reason the body-scope call does: the
@@ -482,8 +496,41 @@ export async function lintMarkdown(
   }
 
   const lineCount = text.replace(/\r\n/g, '\n').split('\n').length;
-  for (const d of diagnostics) {
+  const clamp = (d: Diagnostic) => {
     d.line = Math.min(Math.max(d.line, 1), lineCount);
-  }
-  return diagnostics;
+  };
+  document.forEach(clamp);
+  for (const r of perBlock) r.diagnostics.forEach(clamp);
+  return {
+    blocks: blocks.map((block, i) => ({
+      block,
+      diagnostics: perBlock[i].diagnostics,
+    })),
+    document,
+  };
+}
+
+/**
+ * Extract every Mermaid block from a Markdown (or `.mmd`) document and return
+ * all diagnostics with absolute coordinates. This is the flat form of
+ * {@link lintDocument}: every block's diagnostics in order, then the
+ * document-level findings. It is the main entry point for Markdown tool
+ * integrations.
+ *
+ * @param path - Source path (a `.mmd` extension switches to whole-file mode).
+ * @param text - Document contents.
+ * @param options - Fence markers to recognize (see {@link ExtractOptions}).
+ * @param rules - Resolved per-rule severities for the semantic pass. Defaults
+ *   to {@link RULE_DEFAULTS}.
+ * @returns Every diagnostic across all blocks, with absolute coordinates.
+ * @public
+ */
+export async function lintMarkdown(
+  path: string,
+  text: string,
+  options: ExtractOptions = {},
+  rules: ResolvedRules = RULE_DEFAULTS,
+): Promise<Diagnostic[]> {
+  const { blocks, document } = await lintDocument(path, text, options, rules);
+  return [...blocks.flatMap((b) => b.diagnostics), ...document];
 }
