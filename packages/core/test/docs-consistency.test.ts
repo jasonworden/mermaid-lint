@@ -418,6 +418,28 @@ describe('docs consistency', () => {
     expect(vscodeAgents).toContain('release workflow');
   });
 
+  it('publishes the VS Code extension through Marketplace trusted publishing', () => {
+    const workflow = readRepoFile('.github/workflows/publish-vscode.yml');
+    const runbook = readRepoFile('packages/vscode/PUBLISHING.md');
+    const vscodeAgents = readRepoFile('packages/vscode/AGENTS.md');
+
+    expect(workflow).toContain('branches: [main]');
+    expect(workflow).toContain("- 'packages/vscode/package.json'");
+    expect(workflow).toContain('workflow_dispatch:');
+    expect(workflow).toContain('id-token: write');
+    expect(workflow).toContain('vsce publish --oidc');
+    // The Marketplace policy names no environment; one here breaks the match.
+    expect(workflow).not.toMatch(/^\s+environment:/m);
+    // Trusted publishing only: a Personal Access Token must not come back.
+    expect(workflow).not.toContain('VSCE_PAT');
+    expect(workflow).not.toContain('--pat');
+
+    expect(runbook).toContain('publish-vscode.yml');
+    expect(runbook).toContain('trusted publishing policy');
+    expect(runbook).not.toContain('VSCE_PAT');
+    expect(vscodeAgents).toContain('publish-vscode.yml');
+  });
+
   it('keeps local Markdown links resolvable', () => {
     for (const file of markdownFilesToCheck()) {
       const markdown = readRepoFile(file);
