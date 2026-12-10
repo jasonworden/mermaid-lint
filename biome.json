@@ -8,7 +8,8 @@
       "**/.worktrees",
       "**/dist",
       "**/.vscode-test",
-      "packages/core/docs"
+      "packages/core/docs",
+      "packages/cli/test/fixtures/sarif-schema-2.1.0.json"
     ]
   },
   "linter": {

@@ -78,7 +78,9 @@ output, strict mode, semantic toggles, and `--fix` examples.
 
 **JSON output** (`--format json`) is documented in
 [docs/json-output.md](docs/json-output.md) — the full schema, field reference,
-and a CI-scripting example.
+and a CI-scripting example. **SARIF 2.1.0** (`--format sarif`) for GitHub code
+scanning and other SARIF consumers is documented
+in [docs/sarif-output.md](docs/sarif-output.md).
 
 For a selective project arc instead of a full changelog, see
 [Release history](docs/release-history.md).
@@ -104,6 +106,8 @@ Framework-specific setup notes live in [docs/integrations/README.md](docs/integr
 ```
 
 See [mermaid-lint-action](https://github.com/jasonworden/mermaid-lint-action) for full options and inline PR annotation support.
+To send findings to GitHub code scanning instead, upload `--format sarif`
+output — see [docs/ci-and-precommit.md](docs/ci-and-precommit.md#github-code-scanning-sarif).
 
 ## Configuration
 
@@ -141,7 +145,7 @@ export default {
     'duplicate-ids': 'error',    // same node id, conflicting labels (wrong output)
   },
 
-  // 'text' (default) or 'json'
+  // 'text' (default), 'json', or 'sarif'
   format: 'text',
 
   // Code-fence markers to recognize. Defaults to both, matching CommonMark:

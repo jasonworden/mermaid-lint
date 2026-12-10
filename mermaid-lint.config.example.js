@@ -34,7 +34,8 @@ export default {
   //   'prefer-explicit-participants': 'off',    // participant used before declaration (opt-in)
   //   'no-duplicate-methods': 'warn', // same method signature twice on one class
   // },
-  // Output format: 'text' (human-readable, default) or 'json' (machine-readable).
+  // Output format: 'text' (human-readable, default), 'json' (machine-readable),
+  // or 'sarif' (SARIF 2.1.0 for code scanning).
   // format: 'text',
   // Code-fence markers to recognize. Default: ['backtick', 'tilde'] (CommonMark).
   // 'backtick' → ```mermaid … ```   'tilde' → ~~~mermaid … ~~~

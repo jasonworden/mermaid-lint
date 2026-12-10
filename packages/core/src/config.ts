@@ -24,7 +24,7 @@ export interface MermaidLintConfig {
    */
   rules?: RulesConfig;
   /** Output format for the CLI. */
-  format?: 'text' | 'json';
+  format?: 'text' | 'json' | 'sarif';
   /**
    * Extra file extensions to include in auto-discovery, beyond the built-in
    * markdown family (`.md`, `.mdx`, `.markdown`, `.mmd`). E.g. `["crv"]` to

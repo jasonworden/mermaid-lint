@@ -77,6 +77,12 @@ that is deliberately exempt: it quotes the author's source line verbatim, and
 running the same mapping over it would risk rewriting a number the author
 actually typed.
 
+## SARIF output
+
+For GitHub code scanning and other SARIF consumers, `--format sarif` reports
+the same findings as SARIF 2.1.0 instead. Its shape is documented in
+[sarif-output.md](sarif-output.md).
+
 ## Example: fail CI on errors (any language)
 
 ```bash

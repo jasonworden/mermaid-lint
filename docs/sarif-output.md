@@ -1,0 +1,76 @@
+# SARIF output
+
+`mermaid-lint --format sarif` (or `format: 'sarif'` in the config) emits the
+same findings as a [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html)
+log, the format GitHub code scanning
+([`upload-sarif`](ci-and-precommit.md#github-code-scanning-sarif)), GitLab,
+Azure DevOps, SonarQube, and other tools ingest. Like
+[`--format json`](json-output.md), it writes only to stdout and keeps the same
+exit codes as text output.
+
+```bash
+npx mermaid-lint --format sarif --all > mermaid-lint.sarif
+```
+
+```json
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "mermaid-lint",
+          "version": "0.56.0",
+          "informationUri": "https://github.com/jasonworden/mermaid-lint",
+          "rules": [
+            { "id": "mermaid-syntax", "shortDescription": { "text": "..." },
+              "helpUri": "https://github.com/jasonworden/mermaid-lint/blob/main/docs/error-messages.md",
+              "defaultConfiguration": { "level": "error" } },
+            { "id": "duplicate-ids", "shortDescription": { "text": "..." },
+              "helpUri": "https://github.com/jasonworden/mermaid-lint/blob/main/docs/semantic-rules.md#rule-reference",
+              "defaultConfiguration": { "level": "error" } }
+          ]
+        }
+      },
+      "invocations": [{ "executionSuccessful": true }],
+      "columnKind": "utf16CodeUnits",
+      "results": [
+        { "ruleId": "mermaid-syntax", "ruleIndex": 0, "level": "error",
+          "message": { "text": "sequence message is missing a colon" },
+          "locations": [{ "physicalLocation": {
+            "artifactLocation": { "uri": "docs/api.md" },
+            "region": { "startLine": 91, "startColumn": 5 } } }],
+          "properties": { "raw": "Expecting 'TXT', got 'NEWLINE'",
+                          "suggestion": "Alice->>Bob: hello", "fixable": true } }
+      ]
+    }
+  ]
+}
+```
+
+- **One run**, whose `tool.driver.rules[]` lists `mermaid-syntax` followed by
+  every semantic rule (including ones that are `off`, which carry
+  `"enabled": false`), each with its one-line description and a `helpUri`. A
+  result's `ruleIndex` points into that list.
+- **One result per finding**, from the same diagnostics the JSON report is
+  built from:
+  - **`ruleId`** — the semantic rule id, or `mermaid-syntax` for a parse
+    failure. (A suppression directive still names a parse failure `mermaid`;
+    see [semantic-rules.md](semantic-rules.md#suppressions).)
+  - **`level`** — `error` for parse failures and for semantic findings at
+    `error` severity; `warning` for `warn` findings. `--strict` changes the
+    exit code, not the level.
+  - **`message.text`** — the same text as the JSON `message`.
+  - **`locations[0].physicalLocation`** — `artifactLocation.uri` is the file
+    path relative to the working directory, written as a URI reference
+    (forward slashes on every platform, percent-encoded), so run mermaid-lint
+    from the repository root for code scanning to match files. Stdin input
+    (`-`) is reported as `stdin`. `region.startLine` / `startColumn` are
+    1-based file coordinates, the same numbers as the JSON `line`/`col`.
+  - **`properties`** — `raw`, `suggestion`, and `fixable` for parse failures,
+    with the same meaning as the JSON `error` fields in
+    [json-output.md](json-output.md#fields).
+- A file that cannot be read appears under `invocations[0].toolExecutionNotifications`,
+  with `executionSuccessful: false`, rather than as a result.
+

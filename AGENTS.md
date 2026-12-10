@@ -21,7 +21,7 @@ these are *warnings*, opt-in via `strict`. See
 | Package | What it is |
 |---|---|
 | `@mermaid-lint/core` | The engine: extraction, validation, semantic checks, discovery, config, autofix. Everything else depends on it. |
-| `@mermaid-lint/cli` | `mermaid-lint` command — scans files / stdin, `--fix`, text or JSON output. |
+| `@mermaid-lint/cli` | `mermaid-lint` command — scans files / stdin, `--fix`, text, JSON, or SARIF output. |
 | `@mermaid-lint/markdownlint` | markdownlint async custom rules — one per check (`mermaid-syntax` + `mermaid-<rule-id>`); `recommended`/`all` bundles. `mermaid-syntax` also emits `fixInfo`, so `markdownlint-cli2 --fix` mechanically corrects blocks (arrows, missing colons) via core's `fixBlockBody`. |
 | `@mermaid-lint/remark` | remark-lint plugin (`strict` + per-rule `rules` options). remark has no lint-fixer API, so autofix ships as a **separate transformer** `remarkMermaidFix` (mutates `Code` node values via core's `fixBlockBody`); takes effect on `remark --output`. |
 | `@mermaid-lint/textlint` | textlint rule (`strict` + per-rule `rules` options); also a **fixer** (`{ linter, fixer }`), so `textlint --fix` mechanically corrects blocks via core's `fixBlockBody` (whole-node `replaceText`). |
@@ -165,6 +165,7 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
   removing a package, bumping package versions, changing the CLI JSON version,
   moving docs, or editing package-manager docs, update the matching package
   `README.md`, root README package table, [docs/json-output.md](docs/json-output.md),
+  [docs/sarif-output.md](docs/sarif-output.md),
   [docs/package-manager.md](docs/package-manager.md), and local Markdown link
   paths as needed. `pnpm test` fails if package READMEs, lockstep versions,
   workspace dependencies, documented current versions, or local doc link paths

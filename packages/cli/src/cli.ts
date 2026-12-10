@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import {
   ALL_FENCE_MARKERS,
+  type Diagnostic,
   type FenceMarker,
   type ResolvedRules,
   SYNTAX_RULE_ID,
@@ -19,17 +20,29 @@ import {
 } from '@mermaid-lint/core';
 import chalk from 'chalk';
 import fg from 'fast-glob';
+import {
+  type SarifFileInput,
+  type SarifReadError,
+  buildSarif,
+} from './sarif.js';
 
 const { version } = createRequire(import.meta.url)('../package.json') as {
   version: string;
 };
+
+const FORMATS = ['text', 'json', 'sarif'] as const;
+type Format = (typeof FORMATS)[number];
+
+function isFormat(value: unknown): value is Format {
+  return (FORMATS as readonly unknown[]).includes(value);
+}
 
 interface Args {
   quiet: boolean;
   all: boolean;
   paths: string[];
   help: boolean;
-  format: 'text' | 'json' | null;
+  format: Format | null;
   noSemantic: boolean;
   strict: boolean;
   noGitignore: boolean;
@@ -106,15 +119,15 @@ function parseArgs(argv: string[]): Args {
     else if (a === '--no-gitignore') args.noGitignore = true;
     else if (a === '--format') {
       const val = argv[++i];
-      if (val !== 'text' && val !== 'json') {
-        args.error = `--format must be text or json${val ? `, got: ${val}` : ''}`;
+      if (!isFormat(val)) {
+        args.error = `--format must be text, json, or sarif${val ? `, got: ${val}` : ''}`;
         break;
       }
       args.format = val;
     } else if (a.startsWith('--format=')) {
       const val = a.slice('--format='.length);
-      if (val !== 'text' && val !== 'json') {
-        args.error = `--format must be text or json, got: ${val}`;
+      if (!isFormat(val)) {
+        args.error = `--format must be text, json, or sarif, got: ${val}`;
         break;
       }
       args.format = val;
@@ -175,7 +188,7 @@ function expandGlobs(paths: string[]): string[] {
 }
 
 function printHelp(): void {
-  process.stdout.write(`Usage: mermaid-lint [--all] [--quiet] [--strict] [--no-semantic] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [--format text|json] [paths...] [-]
+  process.stdout.write(`Usage: mermaid-lint [--all] [--quiet] [--strict] [--no-semantic] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [--format text|json|sarif] [paths...] [-]
        mermaid-lint explain <rule-id>
 
   paths              Files or glob patterns to validate. Overrides default discovery.
@@ -197,6 +210,7 @@ function printHelp(): void {
                      ("off" | "warn" | "error").
   --format text      Human-readable output (default).
   --format json      Machine-readable JSON to stdout; stderr is silent.
+  --format sarif     SARIF 2.1.0 to stdout for code scanning; stderr is silent.
   --fix              Fix mechanical errors in-place (arrow normalization,
                      missing colons, unclosed fences).
   (config)           mermaid-lint.config.js / .mermaidlintrc / package.json#mermaidLint
@@ -420,6 +434,58 @@ async function runJsonMode(
     : 0;
 }
 
+async function runSarifMode(
+  files: string[],
+  rules: ResolvedRules,
+  strict: boolean,
+  fences: readonly FenceMarker[],
+  stdinEntry?: { path: string; content: string },
+): Promise<number> {
+  let failures = 0;
+  let warnFindings = 0;
+  const fileResults: SarifFileInput[] = [];
+  const readErrors: SarifReadError[] = [];
+
+  const processContent = async (filePath: string, text: string) => {
+    const diagnostics: Diagnostic[] = [];
+    for (const block of extractMermaidBlocks(filePath, text, { fences })) {
+      diagnostics.push(...(await blockToDiagnostics(block, rules)));
+    }
+    // Counted exactly as text/json mode does, so the exit code matches.
+    for (const d of diagnostics) {
+      if (d.ruleId === SYNTAX_RULE_ID || d.severity === 'error') failures++;
+      else warnFindings++;
+    }
+    fileResults.push({ path: filePath, diagnostics });
+  };
+
+  if (stdinEntry) {
+    await processContent(stdinEntry.path, stdinEntry.content);
+  }
+
+  for (const file of files) {
+    let text: string;
+    try {
+      text = readFileSync(file, 'utf8');
+    } catch (err: unknown) {
+      failures++;
+      const msg = err instanceof Error ? err.message : String(err);
+      readErrors.push({ path: file, message: msg });
+      continue;
+    }
+    await processContent(file, text);
+  }
+
+  const sarif = buildSarif({
+    version,
+    cwd: process.cwd(),
+    files: fileResults,
+    readErrors,
+  });
+  process.stdout.write(`${JSON.stringify(sarif, null, 2)}\n`);
+  return failures > 0 || (strict && warnFindings > 0) ? 1 : 0;
+}
+
 function printTypeDistribution(types: Record<string, number>): void {
   const entries = Object.entries(types).sort((a, b) => b[1] - a[1]);
   if (entries.length < 2) return;
@@ -506,13 +572,9 @@ async function main(argv: string[]): Promise<number> {
 
   const config = await loadConfig();
 
-  if (
-    config.format !== undefined &&
-    config.format !== 'text' &&
-    config.format !== 'json'
-  ) {
+  if (config.format !== undefined && !isFormat(config.format)) {
     process.stderr.write(
-      `config error: format must be "text" or "json", got: "${config.format}"\n`,
+      `config error: format must be "text", "json", or "sarif", got: "${config.format}"\n`,
     );
     return 2;
   }
@@ -549,7 +611,7 @@ async function main(argv: string[]): Promise<number> {
     rules: config.rules,
     semantic: args.noSemantic || config.semantic === false ? false : undefined,
   });
-  const format: 'text' | 'json' = args.format ?? config.format ?? 'text';
+  const format: Format = args.format ?? config.format ?? 'text';
 
   let expandedPaths: string[];
   if (args.paths.length > 0 || args.include.length > 0) {
@@ -616,9 +678,13 @@ async function main(argv: string[]): Promise<number> {
     }
   }
 
-  return format === 'json'
-    ? runJsonMode(files, rules, strict, fences, stdinEntry)
-    : runTextMode(files, args.quiet, rules, strict, fences, stdinEntry);
+  if (format === 'json') {
+    return runJsonMode(files, rules, strict, fences, stdinEntry);
+  }
+  if (format === 'sarif') {
+    return runSarifMode(files, rules, strict, fences, stdinEntry);
+  }
+  return runTextMode(files, args.quiet, rules, strict, fences, stdinEntry);
 }
 
 const code = await main(process.argv.slice(2));

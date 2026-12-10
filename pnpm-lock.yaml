@@ -29,6 +29,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.1
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
       husky:
         specifier: ^9.1.7
         version: 9.1.7
