@@ -144,6 +144,15 @@ describe('funFacts', () => {
     expect(facts.some((f) => f.includes('duplicat-ids'))).toBe(false);
   });
 
+  it('counts the syntax rule id mermaid as a known rule', async () => {
+    const facts = funFacts(
+      await tallyOf({
+        'a.md': `<!-- mermaid-lint-disable-file mermaid: intentionally broken -->\n\n${fence('flowchart LR\n  A -->|broken')}`,
+      }),
+    );
+    expect(facts).toContain('most-suppressed rule: mermaid (1 directive)');
+  });
+
   it('lists every applicable fact in order, at most four', async () => {
     const facts = funFacts(
       await tallyOf({

@@ -1,4 +1,9 @@
-import { type Diagnostic, type Directive, isRuleId } from '@mermaid-lint/core';
+import {
+  type Diagnostic,
+  type Directive,
+  SYNTAX_RULE_ID,
+  isRuleId,
+} from '@mermaid-lint/core';
 
 export interface LargestDiagram {
   path: string;
@@ -25,8 +30,9 @@ export interface Tally {
   /** Directives other than 'range-end', which closes a range rather than suppressing. */
   suppressions: number;
   /**
-   * Per known rule id. `all` directives and unknown ids (a typo, reported as
-   * `suppression-unknown-rule`) are counted only in `suppressions`.
+   * Per known rule id: a semantic rule or the syntax rule `mermaid`. `all`
+   * directives and unknown ids (a typo, reported as `suppression-unknown-rule`)
+   * are counted only in `suppressions`.
    */
   suppressionsByRule: Record<string, number>;
   /** `suppression-unused` findings, block and document scope. */
@@ -75,7 +81,7 @@ export function countDirectives(
     counts.total++;
     if (d.rules === 'all') continue;
     for (const rule of d.rules) {
-      if (isRuleId(rule)) bump(counts.byRule, rule);
+      if (isRuleId(rule) || rule === SYNTAX_RULE_ID) bump(counts.byRule, rule);
     }
   }
   return counts;
