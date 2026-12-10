@@ -134,7 +134,9 @@ export type RuleId =
   | 'suppression-unused'
   | 'suppression-malformed'
   | 'click-target-not-found'
-  | 'railroad-duplicate-rule';
+  | 'railroad-duplicate-rule'
+  | 'require-acc-title'
+  | 'low-contrast-style';
 
 /**
  * User-facing `rules` configuration: a partial map of rule id to desired
@@ -160,12 +162,14 @@ export type ResolvedRules = Record<RuleId, RuleSeverity>;
  */
 export type RuleDocsScope =
   | 'all'
+  | 'all but mindmap / timeline / kanban / block-beta / sankey-beta / eventmodeling / venn-beta / ishikawa-beta'
   | 'architecture-beta'
   | 'block-beta'
   | 'classDiagram'
   | 'C4Context'
   | 'erDiagram'
   | 'eventmodeling'
+  | 'flowchart / graph / classDiagram / stateDiagram / erDiagram / requirementDiagram / block-beta / treemap-beta / swimlane-beta / usecase-beta / agentflow'
   | 'flowchart / graph'
   | 'flowchart / graph / gantt'
   | 'flowchart / graph / swimlane-beta / agentflow'
@@ -633,6 +637,15 @@ export interface RuleMetadata {
  * `architecture.md`, even though the same link 404s on a case-sensitive host
  * (Linux CI, GitHub Pages) — `off` by default limits how often that false
  * quiet matters.
+ *
+ * The accessibility rules (#230) read only the source. `require-acc-title`
+ * defaults to `off`: almost no diagram in the wild carries an `accTitle`, so
+ * requiring one is a policy a repository opts into, not a defect. Its scope is
+ * every type where `accTitle` renders an SVG `<title>`, probed on mermaid
+ * 12.4.1 (C4 diagrams other than `C4Context` render none, so are out too).
+ * `low-contrast-style` is `warn`: a `classDef` or `style` that sets both
+ * `fill` and `color` below WCAG AA's 4.5:1 makes the label hard to read for
+ * anyone, and the statement is the one place to fix it.
  *
  * @internal
  */
@@ -1405,6 +1418,65 @@ export const RULE_METADATA = {
       'railroad-ebnf-beta',
       'railroad-abnf-beta',
       'railroad-peg-beta',
+    ],
+  },
+  'require-acc-title': {
+    defaultSeverity: 'off',
+    description:
+      'A diagram with no `accTitle`; screen readers announce it with no name. A visible `title` does not count',
+    docsScope:
+      'all but mindmap / timeline / kanban / block-beta / sankey-beta / eventmodeling / venn-beta / ishikawa-beta',
+    readmeDiagramKeywords: [
+      'flowchart',
+      'graph',
+      'sequenceDiagram',
+      'classDiagram',
+      'stateDiagram-v2',
+      'erDiagram',
+      'pie',
+      'gitGraph',
+      'packet-beta',
+      'journey',
+      'gantt',
+      'quadrantChart',
+      'requirementDiagram',
+      'C4Context',
+      'xychart-beta',
+      'architecture-beta',
+      'radar-beta',
+      'treemap-beta',
+      'wardley-beta',
+      'treeView-beta',
+      'swimlane-beta',
+      'railroad-beta',
+      'railroad-ebnf-beta',
+      'railroad-abnf-beta',
+      'railroad-peg-beta',
+      'cynefin-beta',
+      'usecase-beta',
+      'agentflow',
+      'agentflow-beta',
+    ],
+  },
+  'low-contrast-style': {
+    defaultSeverity: 'warn',
+    description:
+      'A `classDef` or `style` setting both `fill` and `color` with a contrast below 4.5:1 (WCAG AA); the label is hard to read',
+    docsScope:
+      'flowchart / graph / classDiagram / stateDiagram / erDiagram / requirementDiagram / block-beta / treemap-beta / swimlane-beta / usecase-beta / agentflow',
+    readmeDiagramKeywords: [
+      'flowchart',
+      'graph',
+      'classDiagram',
+      'stateDiagram-v2',
+      'erDiagram',
+      'requirementDiagram',
+      'block-beta',
+      'treemap-beta',
+      'swimlane-beta',
+      'usecase-beta',
+      'agentflow',
+      'agentflow-beta',
     ],
   },
 } satisfies Record<RuleId, RuleMetadata>;

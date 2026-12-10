@@ -127,6 +127,47 @@ differ — reword both together.
 | `suppression-malformed` | `warn` | A suppression directive with no reason, no rule ids, an `enable` closing nothing, or `mermaid` named at line scope | all |
 | `click-target-not-found` | `off` | A `click` statement whose target is a local relative file path that does not exist relative to the containing file | flowchart / graph / gantt |
 | `railroad-duplicate-rule` | `warn` | A railroad grammar rule defined more than once; each definition renders as its own diagram instead of merging | railroad-* |
+| `require-acc-title` | `off` | A diagram with no `accTitle`; screen readers announce it with no name. A visible `title` does not count | all but mindmap / timeline / kanban / block-beta / sankey-beta / eventmodeling / venn-beta / ishikawa-beta |
+| `low-contrast-style` | `warn` | A `classDef` or `style` setting both `fill` and `color` with a contrast below 4.5:1 (WCAG AA); the label is hard to read | flowchart / graph / classDiagram / stateDiagram / erDiagram / requirementDiagram / block-beta / treemap-beta / swimlane-beta / usecase-beta / agentflow |
+
+## Accessibility rules
+
+Two rules check accessibility from the diagram source alone. Checks that need
+the rendered diagram, such as color being the only way meaning is shown, are
+tracked in [#183](https://github.com/jasonworden/mermaid-lint/issues/183).
+
+**`require-acc-title`** is off by default; turn it on to require every diagram
+to carry a screen-reader name:
+
+```mermaid
+flowchart LR
+  accTitle: Checkout flow
+  accDescr: A customer adds items to the cart, then pays.
+  Cart --> Pay
+```
+
+mermaid writes `accTitle` into the SVG as its `<title>`. A visible `title`
+statement or frontmatter `title:` does not produce one, so it does not satisfy
+the rule. The rule only asks for `accTitle`; `accDescr` is recommended in the
+message but not required. It skips the types where `accTitle` cannot work:
+mindmap, block-beta, sankey-beta, eventmodeling and venn-beta reject it;
+timeline, kanban and ishikawa-beta accept the line but render no title; and C4
+diagrams other than `C4Context` render none either.
+
+**`low-contrast-style`** computes the WCAG 2 contrast ratio between the `fill`
+and `color` of a `classDef` or `style` statement, and warns below 4.5:1, the
+AA minimum for normal-size text:
+
+```text
+classDef warn fill:#ffeb3b,color:#ffffff   %% 1.22:1 — flagged
+classDef warn fill:#ffeb3b,color:#000000   %% 17.2:1 — fine
+```
+
+It reads hex colors, `rgb()`/`rgba()` and the CSS named colors. It stays quiet
+when it cannot judge the pair: a statement that sets only one of `fill` and
+`color` (the other comes from the theme), a translucent color (it blends with
+whatever is behind it), or a value it cannot parse, such as `hsl()`. It is
+reported once, on the statement, however many nodes use the class.
 
 ## Example Output
 
