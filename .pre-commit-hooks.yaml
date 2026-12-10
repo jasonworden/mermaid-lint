@@ -1,7 +1,7 @@
 # Hooks for https://pre-commit.com. Users pin a release tag:
 #
 #   - repo: https://github.com/jasonworden/mermaid-lint
-#     rev: v0.58.0
+#     rev: v0.59.0
 #     hooks:
 #       - id: mermaid-lint
 #
@@ -18,7 +18,7 @@
   description: Validate Mermaid diagrams in Markdown and .mmd files.
   language: node
   entry: mermaid-lint
-  additional_dependencies: ['@mermaid-lint/cli@0.58.0']
+  additional_dependencies: ['@mermaid-lint/cli@0.59.0']
   files: \.(md|mdx|markdown|mmd)$
   minimum_pre_commit_version: '4.7.0'
 - id: mermaid-lint-strict
@@ -26,6 +26,6 @@
   description: Validate Mermaid diagrams and also fail on semantic warnings.
   language: node
   entry: mermaid-lint --strict
-  additional_dependencies: ['@mermaid-lint/cli@0.58.0']
+  additional_dependencies: ['@mermaid-lint/cli@0.59.0']
   files: \.(md|mdx|markdown|mmd)$
   minimum_pre_commit_version: '4.7.0'
