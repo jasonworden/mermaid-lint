@@ -992,7 +992,11 @@ async function mermaid13Error(
   const { message, raw, line, col } = result.error;
   // At the end of the text 13 reports the line after the last one, which for a
   // fenced block is the closing fence. Pull it back onto the body.
-  const lines = body.replace(/\n+$/, '').split('\n').length;
+  // Counted with a loop, not `/\n+$/`: that regex backtracks quadratically on
+  // a body of many newlines.
+  let end = body.length;
+  while (end > 0 && body[end - 1] === '\n') end--;
+  const lines = body.slice(0, end).split('\n').length;
   const clamped = line !== undefined && line > lines;
   return {
     message,
