@@ -39,7 +39,7 @@ Requires Node.js 22.12 or newer.
 | `path` | `string` | Optional. The file the text is from, or will be written to. See [`path`](#path). |
 | `strict` | `boolean` | Optional. Treat warnings as failures. Defaults to the project config's `strict`, else `false`. |
 
-It returns `{ ok, errors, warnings, diagramCount, diagrams }` (plus `config` when a project config was applied), both as structured content and as JSON text:
+It returns `{ ok, errors, warnings, diagramCount, diagrams, engine }` (plus `config` when a project config was applied), both as structured content and as JSON text:
 
 ```json
 {
@@ -58,7 +58,8 @@ It returns `{ ok, errors, warnings, diagramCount, diagrams }` (plus `config` whe
   ],
   "warnings": [],
   "diagramCount": 1,
-  "diagrams": [{ "type": "sequenceDiagram", "line": 1 }]
+  "diagrams": [{ "type": "sequenceDiagram", "line": 1 }],
+  "engine": { "core": "0.63.0", "mermaid": "12.4.1", "merman": "0.12.2" }
 }
 ```
 
@@ -67,6 +68,7 @@ It returns `{ ok, errors, warnings, diagramCount, diagrams }` (plus `config` whe
 - **`warnings`** — semantic findings: the diagram parses but likely renders wrong, such as a self-loop.
 - **`diagramCount`** — how many diagrams were checked. See [What was checked](#what-was-checked).
 - **`diagrams`** — one `{ type, line }` per diagram checked, in order: its detected type (`flowchart`, `sequenceDiagram`, …) and the 1-indexed line of the text it starts on.
+- **`engine`** — the versions of `@mermaid-lint/core`, mermaid.js, and merman (the WASM fast path) that produced the verdict. A verdict depends on all three, so two results only agree if these match. Include them when you report a wrong verdict.
 - **`config`** — the path of the mermaid-lint config that was applied. Absent when the built-in defaults were used, so an agent can tell why a verdict differs from them.
 
 Each entry carries a 1-indexed `line` and `column` in the text that was passed in, a `ruleId`, a `severity`, and a `message`. A syntax error also carries `raw` (mermaid.js's own message) and, when one fix is certain, the corrected line as `suggestion`.
@@ -147,6 +149,10 @@ It honors the [project config](#project-config) the way `validate_mermaid` does,
 
 `fix_mermaid` writes nothing. Like `validate_mermaid`, it never opens the file at `path`; saving `fixed` is up to the agent, so the tool is marked read-only.
 
+## Server instructions
+
+At initialization the server sends the client a short instruction: call `validate_mermaid` on every Mermaid diagram you write or edit, before showing or saving it, pass `path` when the diagram belongs in a file, and call again after fixing what it reports (errors marked `fixable` can be applied with `fix_mermaid`). Clients differ in whether they pass server instructions to the model, so the tool's own description carries the same guidance.
+
 ## Project config
 
 The tool honors the project's [mermaid-lint config](https://github.com/jasonworden/mermaid-lint#configuration), so it gives the verdict `mermaid-lint` gives in that project:
@@ -178,6 +184,8 @@ The flag lives in your own MCP client config, so a repository cannot turn it on 
 import { createServer, fixMermaid, validateMermaid } from '@mermaid-lint/mcp';
 
 const result = await validateMermaid({ diagram: 'flowchart LR\n  A --> B' });
+// The tool adds `engine` and `config`; here, get the versions from core's
+// `getEngineVersions()` if you need them.
 
 // The corrected text, what changed, and the verdict on the result:
 const { fixed, changes, validation } = await fixMermaid({ diagram: 'flowchart LR\n  A -> B' });

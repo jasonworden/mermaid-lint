@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path';
 import {
   type Diagnostic,
   type MermaidLintConfig,
+  getEngineVersions,
   lintDocument,
   lintMarkdown,
 } from '@mermaid-lint/core';
@@ -472,6 +473,7 @@ describe('MCP server', () => {
       'warnings',
       'diagramCount',
       'diagrams',
+      'engine',
       'config',
     ]);
     expect(tool.outputSchema?.required).toEqual([
@@ -480,6 +482,7 @@ describe('MCP server', () => {
       'warnings',
       'diagramCount',
       'diagrams',
+      'engine',
     ]);
     expect(tool.annotations).toMatchObject({
       readOnlyHint: true,
@@ -495,7 +498,10 @@ describe('MCP server', () => {
       arguments: { diagram: BROKEN },
     });
 
-    const expected = await validateMermaid({ diagram: BROKEN });
+    const expected = {
+      ...(await validateMermaid({ diagram: BROKEN })),
+      engine: getEngineVersions(),
+    };
     expect(response.structuredContent).toEqual(expected);
     // An invalid diagram is a successful validation, not a failed tool call.
     expect(response.isError).toBeFalsy();
@@ -503,6 +509,41 @@ describe('MCP server', () => {
     expect(content).toHaveLength(1);
     expect(content[0].type).toBe('text');
     expect(JSON.parse(content[0].text)).toEqual(expected);
+  });
+
+  it('sends instructions on when to call validate_mermaid', async () => {
+    const client = await connect();
+    const instructions = client.getInstructions();
+
+    expect(instructions).toContain('validate_mermaid');
+    expect(instructions).toMatch(/every Mermaid diagram you write or edit/);
+    expect(instructions).toMatch(/before you show or save it/);
+    expect(instructions).toMatch(/call it again/);
+  });
+
+  it('reports the versions of the engine behind every verdict', async () => {
+    const client = await connect();
+    const engine = getEngineVersions();
+    const manifest = (dir: string) =>
+      JSON.parse(
+        readFileSync(
+          resolve(import.meta.dirname, '../../core', dir, 'package.json'),
+          'utf8',
+        ),
+      ).version;
+
+    for (const diagram of [VALID, BROKEN]) {
+      const response = await client.callTool({
+        name: 'validate_mermaid',
+        arguments: { diagram },
+      });
+      expect(response.structuredContent).toMatchObject({ engine });
+    }
+    expect(engine).toEqual({
+      core: manifest('.'),
+      mermaid: manifest('node_modules/mermaid'),
+      merman: manifest('node_modules/@mermanjs/web-analysis'),
+    });
   });
 
   it('honors strict', async () => {
@@ -551,6 +592,7 @@ describe('MCP server in a project with a config', () => {
       errors: [],
       warnings: [],
       ...ONE_FLOWCHART,
+      engine: getEngineVersions(),
     });
   });
 
@@ -674,6 +716,7 @@ describe('MCP server given a path', () => {
       errors: [],
       warnings: [],
       ...ONE_FLOWCHART,
+      engine: getEngineVersions(),
       config: join(lax, '.mermaidlintrc.json'),
     });
   });
@@ -947,6 +990,7 @@ describe('mermaid-lint-mcp bin', () => {
       errors: [],
       warnings: [],
       ...ONE_FLOWCHART,
+      engine: getEngineVersions(),
     });
   });
 
