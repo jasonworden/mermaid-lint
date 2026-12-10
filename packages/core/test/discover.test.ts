@@ -1,8 +1,9 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { discoverFiles } from '../src/discover.js';
+import { ChangedFilesError, discoverFiles } from '../src/discover.js';
 
 describe('discoverFiles', () => {
   it('returns explicit paths that exist', () => {
@@ -157,5 +158,218 @@ describe('discoverFiles', () => {
     const result = discoverFiles({ root: tmp, all: true, ignore: ['dist/**'] });
     expect(result.some((p) => p.includes('dist'))).toBe(false);
     expect(result.some((p) => p.includes('keep.md'))).toBe(true);
+  });
+});
+
+/** Run git in `cwd` with a throwaway identity and no signing or hooks. */
+function git(cwd: string, ...args: string[]): void {
+  execFileSync(
+    'git',
+    [
+      '-c',
+      'user.name=mermaid-lint test',
+      '-c',
+      'user.email=test@example.com',
+      '-c',
+      'commit.gpgsign=false',
+      ...args,
+    ],
+    { cwd, stdio: 'pipe' },
+  );
+}
+
+/**
+ * A repo with one commit holding `a.md`, `b.md`, `docs/c.md` and `notes.txt`,
+ * a `base` branch pointing at it, and `feature` checked out.
+ */
+function makeRepo(): string {
+  const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+  git(tmp, 'init', '-q');
+  mkdirSync(join(tmp, 'docs'));
+  writeFileSync(join(tmp, 'a.md'), '# a');
+  writeFileSync(join(tmp, 'b.md'), '# b');
+  writeFileSync(join(tmp, 'docs', 'c.md'), '# c');
+  writeFileSync(join(tmp, 'notes.txt'), 'notes');
+  writeFileSync(join(tmp, '.gitignore'), 'ignored.md\n');
+  git(tmp, 'add', '.');
+  git(tmp, 'commit', '-q', '--no-verify', '-m', 'init');
+  git(tmp, 'branch', 'base');
+  git(tmp, 'checkout', '-q', '-b', 'feature');
+  return tmp;
+}
+
+function commitAll(repo: string, message: string): void {
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '--no-verify', '-m', message);
+}
+
+describe('discoverFiles changedSince', () => {
+  it('keeps only files committed on the branch since the ref', () => {
+    const repo = makeRepo();
+    writeFileSync(join(repo, 'a.md'), '# a changed');
+    commitAll(repo, 'change a');
+    expect(discoverFiles({ root: repo, changedSince: 'base' })).toEqual([
+      'a.md',
+    ]);
+  });
+
+  it('adds staged, unstaged and untracked changes, minus gitignored files', () => {
+    const repo = makeRepo();
+    writeFileSync(join(repo, 'a.md'), '# a staged');
+    git(repo, 'add', 'a.md');
+    writeFileSync(join(repo, 'b.md'), '# b unstaged');
+    writeFileSync(join(repo, 'new.md'), '# untracked');
+    writeFileSync(join(repo, 'ignored.md'), '# gitignored');
+    expect(discoverFiles({ root: repo, changedSince: 'base' }).sort()).toEqual([
+      'a.md',
+      'b.md',
+      'new.md',
+    ]);
+  });
+
+  it('diffs from the merge base, so later commits on the ref do not count', () => {
+    const repo = makeRepo();
+    writeFileSync(join(repo, 'a.md'), '# a changed');
+    commitAll(repo, 'change a');
+    git(repo, 'checkout', '-q', 'base');
+    writeFileSync(join(repo, 'b.md'), '# b changed upstream');
+    commitAll(repo, 'change b upstream');
+    git(repo, 'checkout', '-q', 'feature');
+    expect(discoverFiles({ root: repo, changedSince: 'base' })).toEqual([
+      'a.md',
+    ]);
+  });
+
+  it("with 'HEAD' keeps working-tree changes but not committed ones", () => {
+    const repo = makeRepo();
+    writeFileSync(join(repo, 'a.md'), '# a committed');
+    commitAll(repo, 'change a');
+    writeFileSync(join(repo, 'b.md'), '# b staged');
+    git(repo, 'add', 'b.md');
+    writeFileSync(join(repo, 'docs', 'c.md'), '# c unstaged');
+    writeFileSync(join(repo, 'new.md'), '# untracked');
+    expect(discoverFiles({ root: repo, changedSince: 'HEAD' }).sort()).toEqual([
+      'b.md',
+      'docs/c.md',
+      'new.md',
+    ]);
+  });
+
+  it('skips deleted files, committed or not', () => {
+    const repo = makeRepo();
+    rmSync(join(repo, 'a.md'));
+    commitAll(repo, 'delete a');
+    rmSync(join(repo, 'b.md'));
+    writeFileSync(join(repo, 'docs', 'c.md'), '# c changed');
+    expect(discoverFiles({ root: repo, changedSince: 'base' })).toEqual([
+      'docs/c.md',
+    ]);
+  });
+
+  it('keeps a renamed file under its new name', () => {
+    const repo = makeRepo();
+    git(repo, 'mv', 'a.md', 'renamed.md');
+    commitAll(repo, 'rename a');
+    expect(discoverFiles({ root: repo, changedSince: 'base' })).toEqual([
+      'renamed.md',
+    ]);
+  });
+
+  it('matches git paths when the root is a subdirectory of the repo', () => {
+    const repo = makeRepo();
+    writeFileSync(join(repo, 'a.md'), '# a changed');
+    writeFileSync(join(repo, 'docs', 'c.md'), '# c changed');
+    writeFileSync(join(repo, 'docs', 'new.md'), '# untracked');
+    expect(
+      discoverFiles({ root: join(repo, 'docs'), changedSince: 'HEAD' }).sort(),
+    ).toEqual(['c.md', 'new.md']);
+  });
+
+  it('handles file names git would otherwise quote', () => {
+    const repo = makeRepo();
+    writeFileSync(join(repo, 'spaced naïve.md'), '# untracked');
+    commitAll(repo, 'add odd name');
+    writeFileSync(join(repo, 'spaced naïve.md'), '# changed');
+    writeFileSync(join(repo, 'tab\u00e9 new.md'), '# untracked');
+    expect(discoverFiles({ root: repo, changedSince: 'HEAD' }).sort()).toEqual([
+      'spaced naïve.md',
+      'tab\u00e9 new.md',
+    ]);
+  });
+
+  it('still applies the extension filter and ignore globs', () => {
+    const repo = makeRepo();
+    writeFileSync(join(repo, 'notes.txt'), 'changed');
+    writeFileSync(join(repo, 'a.md'), '# a changed');
+    writeFileSync(join(repo, 'docs', 'c.md'), '# c changed');
+    expect(
+      discoverFiles({
+        root: repo,
+        changedSince: 'HEAD',
+        ignore: ['docs/**'],
+      }),
+    ).toEqual(['a.md']);
+  });
+
+  it('also filters with all:true discovery', () => {
+    const repo = makeRepo();
+    writeFileSync(join(repo, 'b.md'), '# b changed');
+    const result = discoverFiles({
+      root: repo,
+      all: true,
+      changedSince: 'HEAD',
+    });
+    expect(result).toEqual([join(repo, 'b.md')]);
+  });
+
+  it('filters explicit paths to the changed ones', () => {
+    const repo = makeRepo();
+    writeFileSync(join(repo, 'a.md'), '# a changed');
+    expect(
+      discoverFiles({
+        root: repo,
+        paths: [join(repo, 'a.md'), join(repo, 'b.md')],
+        changedSince: 'HEAD',
+      }),
+    ).toEqual([join(repo, 'a.md')]);
+  });
+
+  it('returns an empty list when nothing changed', () => {
+    const repo = makeRepo();
+    expect(discoverFiles({ root: repo, changedSince: 'HEAD' })).toEqual([]);
+  });
+
+  it('throws outside a git repository instead of listing everything', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(join(tmp, 'a.md'), '# a');
+    expect(() =>
+      discoverFiles({ root: tmp, all: true, changedSince: 'HEAD' }),
+    ).toThrow(ChangedFilesError);
+    expect(() =>
+      discoverFiles({ root: tmp, all: true, changedSince: 'HEAD' }),
+    ).toThrow(/not a git repository/);
+  });
+
+  it('throws on an unknown ref', () => {
+    const repo = makeRepo();
+    expect(() => discoverFiles({ root: repo, changedSince: 'nope' })).toThrow(
+      /unknown git ref "nope"/,
+    );
+  });
+
+  it('rejects a ref that git would read as an option', () => {
+    const repo = makeRepo();
+    expect(() =>
+      discoverFiles({ root: repo, changedSince: '--output=x' }),
+    ).toThrow(/unknown git ref "--output=x"/);
+  });
+
+  it('throws when the ref shares no history with HEAD', () => {
+    const repo = makeRepo();
+    git(repo, 'checkout', '-q', '--orphan', 'unrelated');
+    commitAll(repo, 'unrelated root');
+    expect(() => discoverFiles({ root: repo, changedSince: 'base' })).toThrow(
+      /no merge base/,
+    );
   });
 });

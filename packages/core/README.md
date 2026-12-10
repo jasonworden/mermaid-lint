@@ -76,7 +76,8 @@ npm install @mermaid-lint/core
 | Symbol | Signature | Description |
 | --- | --- | --- |
 | `discoverFiles` | `(opts?) => string[]` | Discover lintable files (git-tracked markdown family by default). |
-| `DiscoverOptions` | `interface` | `{ root?, all?, paths?, ignore?, noGitignore?, extensions? }`. |
+| `DiscoverOptions` | `interface` | `{ root?, all?, paths?, ignore?, noGitignore?, extensions?, changedSince? }`. `changedSince: ref` keeps only files git reports as changed since the merge base of `ref` and `HEAD` (plus uncommitted and untracked files); `'HEAD'` gives just the uncommitted work. |
+| `ChangedFilesError` | `class` | Thrown by `discoverFiles` when `changedSince` cannot be computed (not a git repo, unknown ref, no merge base). |
 
 ### File linting
 

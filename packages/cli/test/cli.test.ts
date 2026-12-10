@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -1058,6 +1058,165 @@ describe('mermaid-lint CLI', () => {
       expect(json.files[0].diagrams[0].warnings).toContainEqual(
         expect.objectContaining({ rule: 'suppression-malformed' }),
       );
+    });
+  });
+
+  describe('--changed / --since', () => {
+    const VALID = '```mermaid\nflowchart LR\n  A --> B\n```\n';
+    const BROKEN = '```mermaid\nflowchart LR\n  A -->|broken\n```\n';
+
+    function git(cwd: string, ...args: string[]): void {
+      execFileSync(
+        'git',
+        [
+          '-c',
+          'user.name=mermaid-lint test',
+          '-c',
+          'user.email=test@example.com',
+          '-c',
+          'commit.gpgsign=false',
+          ...args,
+        ],
+        { cwd, stdio: 'pipe' },
+      );
+    }
+
+    /**
+     * A repo whose first commit holds a valid `ok.md`, a broken `broken.md`
+     * and a valid `docs/page.md`, with `base` marking that commit and
+     * `feature` checked out. The broken file proves which files were linted.
+     */
+    function makeRepo(): string {
+      const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      git(tmp, 'init', '-q');
+      mkdirSync(join(tmp, 'docs'));
+      writeFileSync(join(tmp, 'ok.md'), VALID);
+      writeFileSync(join(tmp, 'broken.md'), BROKEN);
+      writeFileSync(join(tmp, 'docs', 'page.md'), VALID);
+      git(tmp, 'add', '.');
+      git(tmp, 'commit', '-q', '--no-verify', '-m', 'init');
+      git(tmp, 'branch', 'base');
+      git(tmp, 'checkout', '-q', '-b', 'feature');
+      return tmp;
+    }
+
+    it('--changed lints only uncommitted changes, untracked files included', () => {
+      const repo = makeRepo();
+      writeFileSync(join(repo, 'ok.md'), `${VALID}\n`);
+      writeFileSync(join(repo, 'new.md'), VALID);
+      const r = run(['--changed'], repo);
+      expect(r.status).toBe(0);
+      expect(r.stderr).toContain('scanning ok.md');
+      expect(r.stderr).toContain('scanning new.md');
+      expect(r.stderr).not.toContain('broken.md');
+      expect(r.stderr).toContain('checked 2 diagrams in 2 files');
+    });
+
+    it('--since <ref> lints files changed on the branch', () => {
+      const repo = makeRepo();
+      writeFileSync(join(repo, 'docs', 'page.md'), BROKEN);
+      git(repo, 'commit', '-q', '--no-verify', '-am', 'break page');
+      const r = run(['--since', 'base'], repo);
+      expect(r.status).toBe(1);
+      expect(r.stdout).toContain('docs/page.md');
+      expect(r.stdout).not.toContain('broken.md');
+    });
+
+    it('accepts --since=<ref>', () => {
+      const repo = makeRepo();
+      writeFileSync(join(repo, 'ok.md'), `${VALID}\n`);
+      git(repo, 'commit', '-q', '--no-verify', '-am', 'touch ok');
+      const r = run(['--since=base'], repo);
+      expect(r.status).toBe(0);
+      expect(r.stderr).toContain('checked 1 diagram in 1 file');
+    });
+
+    it('prints cwd-relative paths when run from a subdirectory', () => {
+      const repo = makeRepo();
+      writeFileSync(join(repo, 'docs', 'page.md'), BROKEN);
+      writeFileSync(join(repo, 'ok.md'), `${VALID}\n`);
+      const r = run(['--changed'], join(repo, 'docs'));
+      expect(r.status).toBe(1);
+      expect(r.stdout).toMatch(/^page\.md:\d+:\d+: /m);
+      expect(r.stderr).toContain('checked 1 diagram in 1 file');
+    });
+
+    it('narrows explicit paths and globs to the changed files', () => {
+      const repo = makeRepo();
+      writeFileSync(join(repo, 'ok.md'), `${VALID}\n`);
+      const r = run(['--changed', 'ok.md', 'broken.md'], repo);
+      expect(r.status).toBe(0);
+      expect(r.stderr).toContain('checked 1 diagram in 1 file');
+      const g = run(['--changed', '*.md'], repo);
+      expect(g.status).toBe(0);
+      expect(g.stderr).toContain('checked 1 diagram in 1 file');
+    });
+
+    it('exits 0 with a message when nothing changed', () => {
+      const repo = makeRepo();
+      const r = run(['--changed'], repo);
+      expect(r.status).toBe(0);
+      expect(r.stderr).toContain('no changed files to lint');
+      expect(r.stdout).toBe('');
+    });
+
+    it('emits valid, empty JSON when nothing changed', () => {
+      const repo = makeRepo();
+      const r = run(['--changed', '--format', 'json'], repo);
+      expect(r.status).toBe(0);
+      expect(r.stderr).toBe('');
+      const out = JSON.parse(r.stdout);
+      expect(out.files).toEqual([]);
+      expect(out.summary.files).toBe(0);
+    });
+
+    it('emits a valid, empty SARIF log when nothing changed', () => {
+      const repo = makeRepo();
+      const r = run(['--changed', '--format', 'sarif'], repo);
+      expect(r.status).toBe(0);
+      expect(r.stderr).toBe('');
+      const log = JSON.parse(r.stdout);
+      expect(log.version).toBe('2.1.0');
+      expect(log.runs).toHaveLength(1);
+      expect(log.runs[0].results).toEqual([]);
+    });
+
+    it('exits 2 outside a git repository', () => {
+      const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      writeFileSync(join(tmp, 'ok.md'), VALID);
+      const r = run(['--changed', '--all'], tmp);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain('not a git repository');
+      expect(r.stderr).not.toContain('scanning');
+    });
+
+    it('exits 2 for an unknown ref', () => {
+      const repo = makeRepo();
+      const r = run(['--since', 'no-such-ref'], repo);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain('unknown git ref "no-such-ref"');
+    });
+
+    it('exits 2 when both flags are given', () => {
+      const repo = makeRepo();
+      const r = run(['--changed', '--since', 'base'], repo);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain('--changed and --since cannot be combined');
+    });
+
+    it('exits 2 when --since has no ref', () => {
+      const repo = makeRepo();
+      expect(run(['--since'], repo).status).toBe(2);
+      const r = run(['--since', '--quiet'], repo);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain('--since requires a git ref');
+    });
+
+    it('exits 2 when combined with stdin', () => {
+      const repo = makeRepo();
+      const r = runWithStdin(['--changed', '-'], repo, VALID);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain('cannot be combined with stdin');
     });
   });
 });
