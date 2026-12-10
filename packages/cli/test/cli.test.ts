@@ -1467,6 +1467,32 @@ describe('mermaid-lint CLI', () => {
       expect(r.status).toBe(1);
     });
 
+    it('an error-severity document finding fails the run in text and json', () => {
+      const { tmp, file } = writeTmp('stale.md', STALE);
+      writeFileSync(
+        join(tmp, '.mermaidlintrc.json'),
+        JSON.stringify({ rules: { 'suppression-unused': 'error' } }),
+      );
+      const r = run([file], tmp);
+      expect(r.stdout).toContain('error: suppression-unused:');
+      expect(r.status).toBe(1);
+      const j = run(['--format', 'json', file], tmp);
+      expect(j.status).toBe(1);
+      expect(JSON.parse(j.stdout).files[0].warnings).toEqual([
+        expect.objectContaining({
+          rule: 'suppression-unused',
+          severity: 'error',
+        }),
+      ]);
+    });
+
+    it('--strict --quiet still prints the document warning that fails the run', () => {
+      const { tmp, file } = writeTmp('stale.md', STALE);
+      const r = run(['--strict', '--quiet', file], tmp);
+      expect(r.stdout).toContain('warning: suppression-unused:');
+      expect(r.status).toBe(1);
+    });
+
     it('json mode puts document findings in files[].warnings', () => {
       const { tmp, file } = writeTmp('stale.md', STALE);
       const json = JSON.parse(run(['--format', 'json', file], tmp).stdout);
