@@ -11,8 +11,21 @@ const FORMAT_ERRORS = {
   lint: '--format must be text, json, or sarif',
   doctor: '--format must be text, json, mermaid, badge or markdown',
 };
-/** Lint-run flags a read-only report has no use for. */
-const DOCTOR_REJECTS = new Set(['--fix', '--strict', '--quiet', '-']);
+/**
+ * Lint-run flags a read-only report has no use for. Doctor reports on the
+ * whole repo, so it narrows to no changed-files subset, and it always lints
+ * afresh, so it has no cache to read or write.
+ */
+const DOCTOR_REJECTS = new Set([
+  '--fix',
+  '--strict',
+  '--quiet',
+  '-',
+  '--changed',
+  '--since',
+  '--cache',
+  '--cache-location',
+]);
 
 /** A format the lint run accepts, as `--format` or the config `format`. */
 export function isLintFormat(value: unknown): value is LintFormat {
@@ -67,8 +80,10 @@ export function parseArgs(argv: string[], command: 'lint' | 'doctor'): Args {
     val !== undefined && FORMATS[command].includes(val);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (command === 'doctor' && DOCTOR_REJECTS.has(a)) {
-      args.error = `${a} is not supported by doctor`;
+    // `--since=<ref>` names the flag before its `=`.
+    const flag = a.startsWith('--') ? a.split('=')[0] : a;
+    if (command === 'doctor' && DOCTOR_REJECTS.has(flag)) {
+      args.error = `${flag} is not supported by doctor`;
       break;
     }
     if (a === '-') args.stdin = true;

@@ -1743,6 +1743,56 @@ describe('mermaid-lint CLI', () => {
       });
     }
 
+    for (const [flag, argv] of [
+      ['--changed', ['--changed']],
+      ['--since', ['--since', 'HEAD']],
+      ['--since', ['--since=HEAD']],
+      ['--cache', ['--cache']],
+      ['--cache-location', ['--cache-location', 'c.json']],
+      ['--cache-location', ['--cache-location=c.json']],
+    ] as const) {
+      it(`rejects ${argv.join(' ')} as a usage error`, () => {
+        const dir = doctorFixture();
+        const r = run(['doctor', '--all', ...argv], dir);
+        expect(r.status).toBe(2);
+        expect(r.stderr).toContain(`${flag} is not supported by doctor`);
+        expect(r.stdout).toBe('');
+        expect(existsSync(join(dir, '.mermaidlintcache'))).toBe(false);
+        expect(existsSync(join(dir, 'c.json'))).toBe(false);
+      });
+    }
+
+    it('lists the rejected lint-run flags in --help', () => {
+      const r = run(['doctor', '--help'], '.');
+      expect(r.status).toBe(0);
+      for (const flag of ['--changed', '--since', '--cache-location']) {
+        expect(r.stdout).toContain(flag);
+      }
+    });
+
+    it('rejects --format sarif', () => {
+      const r = run(['doctor', '--format', 'sarif'], doctorFixture());
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain(
+        '--format must be text, json, mermaid, badge or markdown, got: sarif',
+      );
+    });
+
+    it('never reads or writes the lint cache', () => {
+      const dir = doctorFixture();
+      const before = run(['doctor', '--all', '--format', 'json'], dir);
+      // A cache that would change the counts if doctor replayed it.
+      writeFileSync(
+        join(dir, '.mermaidlintcache'),
+        JSON.stringify({ schema: 2, key: 'any', files: {} }),
+      );
+      const after = run(['doctor', '--all', '--format', 'json'], dir);
+      expect(after.stdout).toBe(before.stdout);
+      expect(
+        JSON.parse(readFileSync(join(dir, '.mermaidlintcache'), 'utf8')),
+      ).toEqual({ schema: 2, key: 'any', files: {} });
+    });
+
     it('--format badge prints a shields endpoint', () => {
       const r = run(['doctor', '--all', '--format', 'badge'], doctorFixture());
       expect(r.status).toBe(0);

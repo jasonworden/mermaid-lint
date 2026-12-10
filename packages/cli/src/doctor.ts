@@ -354,7 +354,8 @@ function printDoctorHelp(out: NodeJS.WritableStream = process.stdout): void {
   --format mermaid   A pie chart of diagram types, ready to paste into a fence.
   --format badge     A shields.io endpoint JSON (schemaVersion 1).
   --format markdown  A Markdown report with a pie chart and tables.
-  --fix, --strict, --quiet and - (stdin) are not supported.
+  --fix, --strict, --quiet, - (stdin), --changed, --since, --cache and
+  --cache-location are not supported.
 
 Exit codes:
   0  report produced
