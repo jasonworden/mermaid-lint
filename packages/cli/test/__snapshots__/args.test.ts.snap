@@ -1,0 +1,1976 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`parseArgs characterization > doctor: parsed values > ["--all"] 1`] = `
+{
+  "all": true,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > doctor: parsed values > ["--exclude=x"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [
+    "x",
+  ],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > doctor: parsed values > ["--ext","crv,foo"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [
+    "crv",
+    "foo",
+  ],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > doctor: parsed values > ["--format","markdown"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": "markdown",
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > doctor: parsed values > ["--format","mermaid"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": "mermaid",
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > doctor: parsed values > ["--format=badge"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": "badge",
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > doctor: parsed values > ["--help","--fix"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": "--fix is not supported by doctor",
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": true,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > doctor: parsed values > ["--help"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": true,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > doctor: parsed values > ["--include","-"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [
+    "-",
+  ],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > doctor: parsed values > ["--include","--fix"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [
+    "--fix",
+  ],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > doctor: parsed values > ["--include","a","--include=b"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [
+    "a",
+    "b",
+  ],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > doctor: parsed values > ["--no-gitignore"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": true,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > doctor: parsed values > ["--no-semantic"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": true,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > doctor: parsed values > ["-h"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": true,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > doctor: parsed values > ["a.md"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [
+    "a.md",
+  ],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > doctor: parsed values > [] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["-"] 1`] = `
+{
+  "status": 2,
+  "stderr": "- is not supported by doctor",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--all","--strict","--quiet"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--strict is not supported by doctor",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--all=1"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --all=1",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--bogus","--fix"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --bogus",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--bogus"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --bogus",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--bogus=1"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --bogus=1",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--cache"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--cache is not supported by doctor",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--cache-location","x"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--cache-location is not supported by doctor",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--cache-location=x"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--cache-location is not supported by doctor",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--changed"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--changed is not supported by doctor",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--exclude"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--exclude requires a glob argument",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--ext"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--ext requires an extension argument (e.g. --ext crv)",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--ext="] 1`] = `
+{
+  "status": 2,
+  "stderr": "--ext requires an extension argument (e.g. --ext crv)",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--fix","--bogus"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--fix is not supported by doctor",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--fix","--format","bad"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--fix is not supported by doctor",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--fix","--help"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--fix is not supported by doctor",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--fix"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--fix is not supported by doctor",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--fix=1"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--fix is not supported by doctor",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--format",""] 1`] = `
+{
+  "status": 2,
+  "stderr": "--format must be text, json, mermaid, badge or markdown",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--format","--fix"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--format must be text, json, mermaid, badge or markdown, got: --fix",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--format","bad","--fix"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--format must be text, json, mermaid, badge or markdown, got: bad",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--format","bad"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--format must be text, json, mermaid, badge or markdown, got: bad",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--format","sarif"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--format must be text, json, mermaid, badge or markdown, got: sarif",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--format"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--format must be text, json, mermaid, badge or markdown",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--format="] 1`] = `
+{
+  "status": 2,
+  "stderr": "--format must be text, json, mermaid, badge or markdown, got: ",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--format=bad"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--format must be text, json, mermaid, badge or markdown, got: bad",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--format=sarif"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--format must be text, json, mermaid, badge or markdown, got: sarif",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--include"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--include requires a glob argument",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--include="] 1`] = `
+{
+  "status": 2,
+  "stderr": "--include requires a glob argument",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--quiet"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--quiet is not supported by doctor",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--quiet=1"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--quiet is not supported by doctor",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--since","main"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--since is not supported by doctor",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--since"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--since is not supported by doctor",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--since=main"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--since is not supported by doctor",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--strict"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--strict is not supported by doctor",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["a.md","-"] 1`] = `
+{
+  "status": 2,
+  "stderr": "- is not supported by doctor",
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["-","a.md"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [
+    "a.md",
+  ],
+  "quiet": false,
+  "since": null,
+  "stdin": true,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["-"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": true,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--all"] 1`] = `
+{
+  "all": true,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--cache"] 1`] = `
+{
+  "all": false,
+  "cache": true,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--cache-location",".cache"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".cache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--cache-location","-"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": "-",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--cache-location=.c2"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".c2",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--changed"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": true,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--exclude","x/**"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [
+    "x/**",
+  ],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--exclude=y/**","--exclude","z"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [
+    "y/**",
+    "z",
+  ],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--ext","a","--ext=b,c"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [
+    "a",
+    "b",
+    "c",
+  ],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--ext","crv"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [
+    "crv",
+  ],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--ext=a,,b"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [
+    "a",
+    "",
+    "b",
+  ],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--ext=crv,foo"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [
+    "crv",
+    "foo",
+  ],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--fix"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": true,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--format","json"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": "json",
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--format","text","--format=json"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": "json",
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--format=sarif"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": "sarif",
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--help","--bogus"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": "unknown flag: --bogus",
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": true,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--help","--format","bad"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": "--format must be text, json, or sarif, got: bad",
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": true,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--help"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": true,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--include","-"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [
+    "-",
+  ],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--include","--fix"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [
+    "--fix",
+  ],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--include","a","--include=b","--include","c"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [
+    "a",
+    "b",
+    "c",
+  ],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--include","docs/**"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [
+    "docs/**",
+  ],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--include=docs/**"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [
+    "docs/**",
+  ],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--no-gitignore"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": true,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--no-semantic"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": true,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--quiet"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": true,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--since","a","--since","b"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": "b",
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--since","origin/main"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": "origin/main",
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--since=HEAD~1"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": "HEAD~1",
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--since=a=b"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": "a=b",
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--strict"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": true,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["-1"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [
+    "-1",
+  ],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["-abc"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [
+    "-abc",
+  ],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["-h"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": true,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["-hx"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [
+    "-hx",
+  ],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["-q"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [
+    "-q",
+  ],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["a.md","--all","b.md","-","--quiet"] 1`] = `
+{
+  "all": true,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [
+    "a.md",
+    "b.md",
+  ],
+  "quiet": true,
+  "since": null,
+  "stdin": true,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["a.md","b.md"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [
+    "a.md",
+    "b.md",
+  ],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > [] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--all=yes"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --all=yes",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--bogus","--format","bad"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --bogus",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--bogus","--help"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --bogus",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--bogus","value"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --bogus",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--bogus"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --bogus",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--bogus=1"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --bogus=1",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--cache=x"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --cache=x",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--cache-location",""] 1`] = `
+{
+  "status": 2,
+  "stderr": "--cache-location requires a path argument",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--cache-location"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--cache-location requires a path argument",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--cache-location="] 1`] = `
+{
+  "status": 2,
+  "stderr": "--cache-location requires a path argument",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--changed","--bogus","--since","main"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --bogus",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--changed","--since","main"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--changed and --since cannot be combined (--changed is --since HEAD)",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--exclude",""] 1`] = `
+{
+  "status": 2,
+  "stderr": "--exclude requires a glob argument",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--exclude"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--exclude requires a glob argument",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--exclude="] 1`] = `
+{
+  "status": 2,
+  "stderr": "--exclude requires a glob argument",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--ext",""] 1`] = `
+{
+  "status": 2,
+  "stderr": "--ext requires an extension argument (e.g. --ext crv)",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--ext"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--ext requires an extension argument (e.g. --ext crv)",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--ext="] 1`] = `
+{
+  "status": 2,
+  "stderr": "--ext requires an extension argument (e.g. --ext crv)",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--fix=x"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --fix=x",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--format",""] 1`] = `
+{
+  "status": 2,
+  "stderr": "--format must be text, json, or sarif",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--format","-"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--format must be text, json, or sarif, got: -",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--format","--quiet"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--format must be text, json, or sarif, got: --quiet",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--format","bad","--bogus"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--format must be text, json, or sarif, got: bad",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--format","bad"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--format must be text, json, or sarif, got: bad",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--format","markdown"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--format must be text, json, or sarif, got: markdown",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--format","mermaid"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--format must be text, json, or sarif, got: mermaid",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--format"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--format must be text, json, or sarif",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--format="] 1`] = `
+{
+  "status": 2,
+  "stderr": "--format must be text, json, or sarif, got: ",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--format=bad"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--format must be text, json, or sarif, got: bad",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--format=badge"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--format must be text, json, or sarif, got: badge",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--help=1"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --help=1",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--include",""] 1`] = `
+{
+  "status": 2,
+  "stderr": "--include requires a glob argument",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--include","a","--bogus","--include"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --bogus",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--include"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--include requires a glob argument",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--include="] 1`] = `
+{
+  "status": 2,
+  "stderr": "--include requires a glob argument",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--no-foo"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --no-foo",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--quiet=1"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --quiet=1",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--since",""] 1`] = `
+{
+  "status": 2,
+  "stderr": "--since requires a git ref (e.g. --since origin/main)",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--since","-"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--since requires a git ref (e.g. --since origin/main)",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--since","--quiet"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--since requires a git ref (e.g. --since origin/main)",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--since"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--since requires a git ref (e.g. --since origin/main)",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--since="] 1`] = `
+{
+  "status": 2,
+  "stderr": "--since requires a git ref (e.g. --since origin/main)",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--since=-x"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--since requires a git ref (e.g. --since origin/main)",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--since=main","--changed"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--changed and --since cannot be combined (--changed is --since HEAD)",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["a.md","--","b.md"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --",
+}
+`;
