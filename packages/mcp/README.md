@@ -68,6 +68,8 @@ Each entry carries a 1-indexed `line` and `column` in the text that was passed i
 
 An invalid diagram is a successful call with `ok: false`, not a tool error.
 
+`validate_mermaid` only validates. It never changes the diagram it is given: `suggestion` and `fixable` describe a fix, they do not apply one. If the server gains fixing or normalizing later, it will be a separate tool, so this tool's verdict always describes exactly the text you passed in.
+
 ## Project config
 
 The tool honors the project's [mermaid-lint config](https://github.com/jasonworden/mermaid-lint#configuration), so it gives the verdict `mermaid-lint` gives in that project:
