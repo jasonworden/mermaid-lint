@@ -22,6 +22,8 @@ npx mermaid-lint --ext crv              # also discover *.crv files
 npx mermaid-lint docs/page.crv          # explicitly named files always lint
 npx mermaid-lint -                      # read Markdown from stdin
 npx mermaid-lint --no-gitignore         # include gitignored files
+npx mermaid-lint --changed              # only files with uncommitted changes
+npx mermaid-lint --since origin/main    # only files changed on this branch
 npx mermaid-lint --quiet                # print failures only
 npx mermaid-lint --format json          # machine-readable output
 npx mermaid-lint --format sarif         # SARIF 2.1.0 for code scanning
@@ -43,6 +45,43 @@ When no paths are passed, discovery uses `git ls-files` for:
 
 Use `--all` to scan the filesystem instead, `--ext <ext>` to add supported
 extensions, or explicit file paths to lint a file regardless of extension.
+
+## Changed Files Only
+
+In a large docs repository, `--changed` and `--since <ref>` lint only what you
+touched:
+
+- `--since <ref>` keeps files that differ between the working tree and the
+  merge base of `<ref>` and `HEAD` — the same set as `git diff --name-only
+  <ref>...`, plus anything staged or unstaged on top — and untracked files that
+  `.gitignore` does not exclude. Commits that landed on `<ref>` after your
+  branch forked do not count.
+- `--changed` is `--since HEAD`: just the uncommitted work — staged, unstaged
+  and untracked files. Useful in pre-commit hooks and editor tasks.
+
+The two flags are mutually exclusive; passing both is a usage error (exit `2`).
+
+The changed set **narrows** the normal selection rather than replacing it, so
+`--include`/`--exclude`, `--ext`, `.gitignore`, `--all` and config `files` /
+`ignore` / `extensions` all still apply. That includes explicit paths and
+globs: `mermaid-lint --changed "docs/**/*.md"` lints the changed files under
+`docs/`, and a file you name that has not changed is skipped. In this mode
+default discovery also includes untracked files, so a new document is linted
+before you `git add` it.
+
+- Deleted files are skipped.
+- If nothing is left to lint, the CLI prints `no changed files to lint` and
+  exits `0`. With `--format json` it prints an empty, valid result (`"files":
+  []`) and nothing on stderr.
+- Outside a git repository, for a ref git cannot resolve, or when the ref shares
+  no history with `HEAD` (a shallow clone), the CLI prints an error and exits
+  `2`. It never falls back to linting everything.
+- The flags cannot be combined with stdin (`-`).
+- They work from any subdirectory: git reports repository-relative paths, which
+  are matched against the files discovery finds, and output paths stay relative
+  to where you ran the command.
+
+`--changed` / `--since` are CLI flags only; there is no config-file equivalent.
 
 ## Output
 

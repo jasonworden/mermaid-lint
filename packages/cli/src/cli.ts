@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import {
   ALL_FENCE_MARKERS,
+  ChangedFilesError,
   type Diagnostic,
   type FenceMarker,
   type ResolvedRules,
@@ -52,6 +53,8 @@ interface Args {
   ext: string[];
   error: string | null;
   fix: boolean;
+  changed: boolean;
+  since: string | null;
 }
 
 interface DiagramResult {
@@ -109,6 +112,8 @@ function parseArgs(argv: string[]): Args {
     ext: [],
     error: null,
     fix: false,
+    changed: false,
+    since: null,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -134,7 +139,18 @@ function parseArgs(argv: string[]): Args {
     } else if (a === '--no-semantic') args.noSemantic = true;
     else if (a === '--strict') args.strict = true;
     else if (a === '--fix') args.fix = true;
-    else if (a === '--include' || a.startsWith('--include=')) {
+    else if (a === '--changed') args.changed = true;
+    else if (a === '--since' || a.startsWith('--since=')) {
+      const val = a.startsWith('--since=')
+        ? a.slice('--since='.length)
+        : argv[++i];
+      // A ref never starts with `-`; this is the next flag, not a ref.
+      if (!val || val.startsWith('-')) {
+        args.error = '--since requires a git ref (e.g. --since origin/main)';
+        break;
+      }
+      args.since = val;
+    } else if (a === '--include' || a.startsWith('--include=')) {
       const val = a.startsWith('--include=')
         ? a.slice('--include='.length)
         : argv[++i];
@@ -164,6 +180,10 @@ function parseArgs(argv: string[]): Args {
       break;
     } else args.paths.push(a);
   }
+  if (!args.error && args.changed && args.since !== null) {
+    args.error =
+      '--changed and --since cannot be combined (--changed is --since HEAD)';
+  }
   return args;
 }
 
@@ -188,7 +208,7 @@ function expandGlobs(paths: string[]): string[] {
 }
 
 function printHelp(): void {
-  process.stdout.write(`Usage: mermaid-lint [--all] [--quiet] [--strict] [--no-semantic] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [--format text|json|sarif] [paths...] [-]
+  process.stdout.write(`Usage: mermaid-lint [--all] [--changed | --since <ref>] [--quiet] [--strict] [--no-semantic] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [--format text|json|sarif] [paths...] [-]
        mermaid-lint explain <rule-id>
 
   paths              Files or glob patterns to validate. Overrides default discovery.
@@ -199,6 +219,13 @@ function printHelp(): void {
   --no-gitignore     Scan filesystem instead of git-tracked files; finds gitignored docs.
   --include <glob>   Add a glob pattern to validate (repeatable; merges with positional paths).
   --exclude <glob>   Exclude files matching glob (repeatable; stacks with config ignore).
+  --changed          Lint only files with uncommitted changes (staged, unstaged,
+                     or untracked and not gitignored). Same as --since HEAD.
+  --since <ref>      Lint only files changed since <ref>: the diff from the merge
+                     base of <ref> and HEAD to the working tree, plus untracked
+                     files. Narrows paths, globs, --all and config "files" too;
+                     deleted files are skipped. Exits 0 if nothing changed, 2
+                     outside a git repo or for an unknown ref.
   --ext <list>       Extra extensions for discovery, e.g. --ext crv,foo (repeatable;
                      merges with config "extensions"). Files named directly are
                      always linted regardless of extension.
@@ -218,7 +245,8 @@ function printHelp(): void {
 Exit codes:
   0  all blocks valid (and no error-severity findings or --strict warnings)
   1  a block failed to parse, an "error"-severity rule fired, or --strict + warnings
-  2  usage error, IO error, or no files found
+  2  usage error, IO error, no files found, or (--changed / --since) not a
+     git repo, unknown ref, or no merge base
 `);
 }
 
@@ -570,6 +598,14 @@ async function main(argv: string[]): Promise<number> {
     stdinEntry = { path: '<stdin>', content: await readStdin() };
   }
 
+  const changedSince = args.since ?? (args.changed ? 'HEAD' : undefined);
+  if (changedSince !== undefined && stdinEntry) {
+    process.stderr.write(
+      'error: --changed / --since cannot be combined with stdin (-)\n',
+    );
+    return 2;
+  }
+
   const config = await loadConfig();
 
   if (config.format !== undefined && !isFormat(config.format)) {
@@ -633,15 +669,34 @@ async function main(argv: string[]): Promise<number> {
 
   const shouldDiscover =
     expandedPaths.length > 0 || args.all || args.noGitignore || !stdinEntry;
-  const files = shouldDiscover
-    ? discoverFiles({
+  let files: string[] = [];
+  if (shouldDiscover) {
+    try {
+      files = discoverFiles({
         all: args.all,
         paths: expandedPaths.length ? expandedPaths : undefined,
         ignore,
         noGitignore: args.noGitignore,
         extensions,
-      })
-    : [];
+        changedSince,
+      });
+    } catch (err: unknown) {
+      if (!(err instanceof ChangedFilesError)) throw err;
+      process.stderr.write(`error: ${err.message}\n`);
+      return 2;
+    }
+  }
+
+  // Nothing changed is a clean run, not a missing-files error — but say so,
+  // so it cannot be mistaken for a pass over the whole repo. JSON mode keeps
+  // stderr silent and reports an empty, still-parseable result instead, and
+  // so does SARIF mode: code-scanning uploads expect a log on every run.
+  if (changedSince !== undefined && files.length === 0) {
+    if (format === 'json') return runJsonMode([], rules, strict, fences);
+    if (format === 'sarif') return runSarifMode([], rules, strict, fences);
+    process.stderr.write('no changed files to lint\n');
+    return 0;
+  }
 
   if (files.length === 0 && !stdinEntry) {
     process.stderr.write(

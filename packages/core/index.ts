@@ -30,7 +30,7 @@ export {
   lintMarkdown,
 } from './src/markdown-adapter.js';
 export type { Diagnostic, Severity } from './src/markdown-adapter.js';
-export { discoverFiles } from './src/discover.js';
+export { ChangedFilesError, discoverFiles } from './src/discover.js';
 export type { DiscoverOptions } from './src/discover.js';
 export {
   collectMermaidBlocks,

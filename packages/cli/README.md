@@ -20,6 +20,8 @@ mermaid-lint --all                  # scan every supported file on disk
 mermaid-lint "docs/**/*.md"         # glob pattern (quoted to prevent shell expansion)
 mermaid-lint --ext crv              # also discover *.crv files (Carve, etc.)
 mermaid-lint docs/page.crv          # explicitly-named files lint regardless of extension
+mermaid-lint --changed              # only files with uncommitted changes
+mermaid-lint --since origin/main    # only files changed on this branch (merge base → working tree)
 mermaid-lint --quiet                # failures only
 mermaid-lint --format json          # machine-readable JSON output
 mermaid-lint --format sarif         # SARIF 2.1.0 for GitHub code scanning

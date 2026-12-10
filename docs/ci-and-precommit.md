@@ -102,6 +102,31 @@ npx lint-staged
 lint-staged passes staged file paths as positional arguments — mermaid-lint
 validates each file directly.
 
+## Lint only changed files in PR CI
+
+On a pull request, `--since` limits the run to the files the branch changed —
+compared against the merge base, so commits that landed on `main` meanwhile are
+not included:
+
+```yaml
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0 # --since needs the history back to the merge base
+- uses: actions/setup-node@v4
+  with:
+    node-version: 22
+- run: npx mermaid-lint --since origin/main
+```
+
+`fetch-depth: 0` matters: the default shallow checkout has no merge base with
+`origin/main`, and mermaid-lint exits `2` with an error rather than silently
+linting everything. If no supported file changed, the run passes with `no
+changed files to lint`.
+
+For a pre-commit hook or editor task, `npx mermaid-lint --changed` lints just the
+uncommitted (staged, unstaged and untracked) files. See [cli.md](cli.md#changed-files-only)
+for the full rules.
+
 ## GitHub Actions
 
 ```yaml

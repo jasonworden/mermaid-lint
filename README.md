@@ -73,7 +73,8 @@ and [textlint](#textlint) all gain Mermaid validation via a mermaid-lint rule.
 
 **Exit codes:** `0` = all valid · `1` = validation failures (or warnings with `--strict`) · `2` = usage/IO error
 
-See [docs/cli.md](docs/cli.md) for discovery modes, glob flags, stdin, JSON
+See [docs/cli.md](docs/cli.md) for discovery modes, linting only changed files
+(`--changed` / `--since <ref>`), glob flags, stdin, JSON
 output, strict mode, semantic toggles, and `--fix` examples.
 
 **JSON output** (`--format json`) is documented in
@@ -439,7 +440,7 @@ flowchart LR
     validate --> err
 ```
 
-- **Discovery:** `git ls-files -- '*.md' '*.mdx' '*.markdown' '*.mmd'` by default; `--all` falls back to recursive filesystem scan. Add extensions with `--ext crv,foo` or `extensions: ['crv']` in config to discover other fenced-Markdown file types (e.g. [Carve](https://github.com/markup-carve/carve) `.crv`). Files you name explicitly are always linted, whatever their extension.
+- **Discovery:** `git ls-files -- '*.md' '*.mdx' '*.markdown' '*.mmd'` by default; `--all` falls back to recursive filesystem scan. Add extensions with `--ext crv,foo` or `extensions: ['crv']` in config to discover other fenced-Markdown file types (e.g. [Carve](https://github.com/markup-carve/carve) `.crv`). Files you name explicitly are always linted, whatever their extension. `--changed` / `--since <ref>` narrow any of these to the files git reports as changed (see [docs/cli.md](docs/cli.md#changed-files-only)).
 - **Extraction:** Parses CommonMark fenced `mermaid` blocks — backtick (` ```mermaid ` ) and tilde (`~~~mermaid`) markers, variable-length fences (4+ chars, so a body can contain ` ``` `), CRLF, indentation, info-strings, and unclosed fences. Restrict recognized markers with the [`fences`](#configuration) config option. Only `.mmd` files are treated as a single whole-file diagram — every other extension uses fenced-block extraction
 - **Validation:** Primary pass via [`@mermanjs/web-analysis`](https://github.com/Latias94/merman) WASM (Rust; 3.4–4.0× faster than parsing everything with mermaid.js when it was introduced). On any error, falls back to `mermaid.parse()` via jsdom for precise line/col locations and authoritative verdict. Class, block, mindmap, kanban, eventmodeling, and agentflow diagrams always take that path, because merman accepts malformed bodies of those types
 - **Error messages:** where the defect matches a recognized shape (a missing sequence-message colon, a single-dash flowchart arrow, an unclosed node shape, …), the reported message names it directly instead of echoing mermaid's grammar-token wording, and includes a corrected-line suggestion when the fix is mechanical. mermaid's original message is still available via `--format json`'s `error.raw`. See [docs/error-messages.md](docs/error-messages.md).
