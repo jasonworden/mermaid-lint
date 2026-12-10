@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type DoctorReport,
   buildReport,
+  escapeMarkdown,
   formatBadge,
   formatJson,
   formatMarkdown,
@@ -396,9 +397,9 @@ describe('formatMarkdown', () => {
         '',
         '| Rule | Severity | Count |',
         '| --- | --- | ---: |',
-        '| no-self-loop | warning | 2 |',
+        '| no\\-self\\-loop | warning | 2 |',
         '| mermaid | error | 1 |',
-        '| suppression-unused | warning | 1 |',
+        '| suppression\\-unused | warning | 1 |',
         '',
         '| Largest diagram |',
         '| --- |',
@@ -412,8 +413,8 @@ describe('formatMarkdown', () => {
         '',
         '- 2 diagram types in use',
         '- one lonely sequenceDiagram in b.md',
-        '- a.md holds the most diagrams (2)',
-        '- most-suppressed rule: duplicate-ids (1 directive)',
+        '- a.md holds the most diagrams \\(2\\)',
+        '- most\\-suppressed rule: duplicate\\-ids \\(1 directive\\)',
         '',
       ].join('\n'),
     );
@@ -481,5 +482,64 @@ describe('formatMarkdown', () => {
     const out = formatMarkdown(r);
     expect(out).toContain('| a\\|b | 1 |');
     expect(out).toContain('| x\\|y.md:1 — a\\|b, 1 line |');
+  });
+});
+
+describe('escapeMarkdown', () => {
+  it('backslash-escapes every metacharacter, backslash first', () => {
+    expect(escapeMarkdown('\\`*_{}[]<>()#+-!|~')).toBe(
+      '\\\\\\`\\*\\_\\{\\}\\[\\]\\<\\>\\(\\)\\#\\+\\-\\!\\|\\~',
+    );
+  });
+
+  it('turns newlines and other control characters into spaces', () => {
+    expect(escapeMarkdown('a\r\nb\tc\u0000d')).toBe('a  b c d');
+  });
+
+  it('leaves plain text alone', () => {
+    expect(escapeMarkdown('docs/Readme.md:12 flowchart')).toBe(
+      'docs/Readme.md:12 flowchart',
+    );
+  });
+});
+
+describe('formatMarkdown with hostile repo text', () => {
+  const hostilePath = 'x![i](http://e.vil/p.png)\n# pwn.md';
+  const hostile = () => {
+    const r = report(createTally());
+    r.diagrams = 1;
+    r.types = { '[x](http://e.vil)': 1 };
+    r.largest = {
+      path: hostilePath,
+      line: 1,
+      type: '[x](http://e.vil)',
+      lines: 2,
+    };
+    r.errors = { total: 1, byRule: { '[r](http://e.vil)': 1 } };
+    r.facts = [`one lonely [x](http://e.vil) in ${hostilePath}`];
+    return r;
+  };
+
+  it('leaves no live link, image, heading or line break in cells and items', () => {
+    const r = hostile();
+    const out = formatMarkdown(r);
+    // The fenced chart is an inert code block; check everything outside it.
+    const outsideFence = out.replace(/```mermaid[\s\S]*?```/, '');
+    expect(outsideFence).not.toMatch(/(^|[^\\])\]\(/);
+    const lines = out.split('\n');
+    const dataLines = lines.filter(
+      (l) => l.startsWith('| ') || l.startsWith('- '),
+    );
+    expect(dataLines.length).toBeGreaterThan(4);
+    // A newline in a path must not start a new heading or row.
+    expect(lines.some((l) => l.startsWith('# '))).toBe(false);
+    expect(out).toContain('x\\!\\[i\\]\\(http://e.vil/p.png\\) \\# pwn.md:1');
+  });
+
+  it('keeps the mermaid fence body equal to formatMermaid', () => {
+    const r = hostile();
+    expect(formatMarkdown(r)).toContain(
+      `\`\`\`mermaid\n${formatMermaid(r)}\`\`\`\n`,
+    );
   });
 });

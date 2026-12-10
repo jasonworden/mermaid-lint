@@ -191,8 +191,21 @@ export function formatBadge(r: DoctorReport): string {
   return `${JSON.stringify({ schemaVersion: 1, label: 'mermaid', message, color })}\n`;
 }
 
-const cell = (s: string) => s.replaceAll('|', '\\|');
+/**
+ * Makes repo-derived text (paths, type names, rule ids) inert in Markdown:
+ * control characters (newlines included) become spaces, and every Markdown
+ * metacharacter is backslash-escaped, backslash first.
+ */
+export function escapeMarkdown(s: string): string {
+  return (
+    s
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the point
+      .replace(/[\u0000-\u001f\u007f]/g, ' ')
+      .replace(/[\\`*_{}[\]<>()#+\-!|~]/g, '\\$&')
+  );
+}
 
+/** Rows hold finished cells: escape repo-derived text with `escapeMarkdown` first. */
 function table(
   header: string[],
   align: Array<'l' | 'r'>,
@@ -201,7 +214,7 @@ function table(
   return [
     `| ${header.join(' | ')} |`,
     `| ${align.map((a) => (a === 'r' ? '---:' : '---')).join(' | ')} |`,
-    ...rows.map((row) => `| ${row.map(cell).join(' | ')} |`),
+    ...rows.map((row) => `| ${row.join(' | ')} |`),
   ];
 }
 
@@ -219,7 +232,7 @@ export function formatMarkdown(r: DoctorReport): string {
       table(
         ['Type', 'Count'],
         ['l', 'r'],
-        ranked(r.types).map(([type, n]) => [type, String(n)]),
+        ranked(r.types).map(([type, n]) => [escapeMarkdown(type), String(n)]),
       ),
     );
   }
@@ -237,7 +250,11 @@ export function formatMarkdown(r: DoctorReport): string {
       table(
         ['Rule', 'Severity', 'Count'],
         ['l', 'l', 'r'],
-        findings.map(([rule, severity, n]) => [rule, severity, String(n)]),
+        findings.map(([rule, severity, n]) => [
+          escapeMarkdown(rule),
+          severity,
+          String(n),
+        ]),
       ),
     );
   }
@@ -249,7 +266,7 @@ export function formatMarkdown(r: DoctorReport): string {
         ['l'],
         [
           [
-            `${r.largest.path}:${r.largest.line} — ${r.largest.type}, ${plural(r.largest.lines, 'line')}`,
+            `${escapeMarkdown(r.largest.path)}:${r.largest.line} — ${escapeMarkdown(r.largest.type)}, ${plural(r.largest.lines, 'line')}`,
           ],
         ],
       ),
@@ -272,7 +289,11 @@ export function formatMarkdown(r: DoctorReport): string {
   }
 
   if (r.facts.length > 0) {
-    sections.push(['### Fun facts', '', ...r.facts.map((f) => `- ${f}`)]);
+    sections.push([
+      '### Fun facts',
+      '',
+      ...r.facts.map((f) => `- ${escapeMarkdown(f)}`),
+    ]);
   }
   return `${sections.map((s) => s.join('\n')).join('\n\n')}\n`;
 }
