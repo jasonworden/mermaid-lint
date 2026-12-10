@@ -5,7 +5,7 @@ import { createServer } from './server.js';
 
 const USAGE = `Usage: mermaid-lint-mcp [--allow-js-config]
 
-Serves the validate_mermaid tool over MCP (stdio).
+Serves the validate_mermaid and fix_mermaid tools over MCP (stdio).
 
   --allow-js-config  Run a project's JavaScript mermaid-lint config
                      (mermaid-lint.config.js, .mermaidlintrc.js, ...). Off by

@@ -1,6 +1,6 @@
 # @mermaid-lint/mcp
 
-[Model Context Protocol](https://modelcontextprotocol.io) server for [mermaid-lint](https://github.com/jasonworden/mermaid-lint). Gives AI coding agents (Claude Code, Cursor, VS Code, …) a `validate_mermaid` tool, so they can check a Mermaid diagram as they write it instead of handing you one that fails to render.
+[Model Context Protocol](https://modelcontextprotocol.io) server for [mermaid-lint](https://github.com/jasonworden/mermaid-lint). Gives AI coding agents (Claude Code, Cursor, VS Code, …) a `validate_mermaid` tool, so they can check a Mermaid diagram as they write it instead of handing you one that fails to render, and a [`fix_mermaid`](#the-fix_mermaid-tool) tool that applies the fixes `mermaid-lint --fix` makes.
 
 It runs the same engine as the `mermaid-lint` CLI, with mermaid.js itself as the authority on syntax, so the tool and the CLI give the same verdict for the same diagram.
 
@@ -73,7 +73,7 @@ Each entry carries a 1-indexed `line` and `column` in the text that was passed i
 
 An invalid diagram is a successful call with `ok: false`, not a tool error.
 
-`validate_mermaid` only validates. It never changes the diagram it is given: `suggestion` and `fixable` describe a fix, they do not apply one. If the server gains fixing or normalizing later, it will be a separate tool, so this tool's verdict always describes exactly the text you passed in.
+`validate_mermaid` only validates. It never changes the diagram it is given: `suggestion` and `fixable` describe a fix, they do not apply one. Applying fixes is the separate [`fix_mermaid`](#the-fix_mermaid-tool) tool, so this tool's verdict always describes exactly the text you passed in.
 
 ### `path`
 
@@ -103,6 +103,50 @@ Pass `path` when the diagram belongs in a file: the file it was read from, or th
 
 **`diagramCount: 0` means nothing was validated.** The result is still `ok: true`, matching the CLI, which exits 0 for a file with no diagrams. It happens when the text is read as Markdown and no block is recognized in it: the project's `fences` config excludes the fence style used (`fences: ["backtick"]` and a `~~~mermaid` block), or a bare diagram was sent with a Markdown `path`. An agent should treat it as "not checked", not as "valid".
 
+## The `fix_mermaid` tool
+
+Applies mermaid-lint's autofixer and returns the corrected text. It makes exactly the fixes `mermaid-lint --fix` makes, and no others:
+
+- flowchart `->` arrows become `-->`;
+- a sequence message missing its colon gets one (`Alice->>Bob hello` becomes `Alice->>Bob: hello`);
+- a `mermaid` fence left open is closed at the end of the document.
+
+`%%` comments and frontmatter are left alone. These are the errors `validate_mermaid` marks `fixable: true`.
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `diagram` | `string` | Mermaid source: a bare diagram, or Markdown containing fenced `mermaid` blocks. |
+| `path` | `string` | Optional. The file the text is from, or will be written to, exactly as for [`validate_mermaid`](#path): it picks the project config and whether the text is one `.mmd` diagram or Markdown. |
+| `strict` | `boolean` | Optional. Treat warnings as failures in `validation`. It changes no fix. |
+
+It returns `{ fixed, changed, changes, validation }` (plus `config` when a project config was applied):
+
+```json
+{
+  "fixed": "sequenceDiagram\n  Alice->>Bob: hello\n",
+  "changed": true,
+  "changes": [
+    { "line": 2, "before": "  Alice->>Bob hello", "after": "  Alice->>Bob: hello" }
+  ],
+  "validation": {
+    "ok": true,
+    "errors": [],
+    "warnings": [],
+    "diagramCount": 1,
+    "diagrams": [{ "type": "sequenceDiagram", "line": 1 }]
+  }
+}
+```
+
+- **`fixed`** — the whole corrected text, ready to save. The input itself when there was nothing to fix.
+- **`changed`** — whether `fixed` differs from the input.
+- **`changes`** — each line rewritten or added, with its 1-indexed `line` in `fixed`, the input line it replaced as `before`, and the new line as `after`. An added line, such as a closing fence, has no `before`.
+- **`validation`** — what `validate_mermaid` returns for `fixed`, so one call answers "is it valid now?". Errors the autofixer cannot fix are still reported here, with lines of `fixed`.
+
+It honors the [project config](#project-config) the way `validate_mermaid` does, found by the same search. Its `fences` decides which blocks are fixed, as it does for `mermaid-lint --fix`, so a block the CLI would leave alone is left alone here too. The rest of the config applies to `validation`.
+
+`fix_mermaid` writes nothing. Like `validate_mermaid`, it never opens the file at `path`; saving `fixed` is up to the agent, so the tool is marked read-only.
+
 ## Project config
 
 The tool honors the project's [mermaid-lint config](https://github.com/jasonworden/mermaid-lint#configuration), so it gives the verdict `mermaid-lint` gives in that project:
@@ -131,9 +175,12 @@ The flag lives in your own MCP client config, so a repository cannot turn it on 
 ## Programmatic use
 
 ```ts
-import { createServer, validateMermaid } from '@mermaid-lint/mcp';
+import { createServer, fixMermaid, validateMermaid } from '@mermaid-lint/mcp';
 
 const result = await validateMermaid({ diagram: 'flowchart LR\n  A --> B' });
+
+// The corrected text, what changed, and the verdict on the result:
+const { fixed, changes, validation } = await fixMermaid({ diagram: 'flowchart LR\n  A -> B' });
 
 // `path` only picks how the text is read here (`.mmd` or Markdown). The
 // config search it steers belongs to the server.
