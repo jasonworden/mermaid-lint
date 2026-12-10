@@ -270,6 +270,27 @@ If the workflow can't publish, see [Manual fallbacks](#5-manual-fallbacks).
 
 Confirm: <https://open-vsx.org/extension/mermaid-lint/mermaid-lint-vscode>
 
+### The MCP registry listing (`mcp-registry` job)
+
+`@mermaid-lint/mcp` is also listed in the
+[official MCP registry](https://registry.modelcontextprotocol.io) as
+`io.github.jasonworden/mermaid-lint`, from
+[`packages/mcp/server.json`](../mcp/server.json). After the `release` job, the
+`mcp-registry` job in `release.yml` publishes that file for the new version.
+Like npm it holds no credential: `mcp-publisher login github-oidc` trades the
+job's GitHub OIDC token for a registry token scoped to `io.github.jasonworden/*`,
+which needs no setup on the registry side. The registry then checks ownership
+by reading `mcpName` from the published `@mermaid-lint/mcp` manifest, so
+`mcpName` in [`packages/mcp/package.json`](../mcp/package.json) must equal
+`name` in `server.json`, and both `version` fields in `server.json` must match
+the package version (`pnpm test` checks both).
+
+The job is separate so a registry outage cannot fail the npm release. It skips
+a version the registry already lists, so re-running `release.yml` retries only
+what is missing. `mcp-publisher` is pinned (`MCP_PUBLISHER_VERSION`) and checked
+against its Sigstore bundle before it runs; when the registry rejects it with
+`invalid audience`, the pin is too old for the registry and needs moving.
+
 ---
 
 ## 5. Manual fallbacks
@@ -291,6 +312,7 @@ token exchange, check the trusted publisher first:
 | npm | each package's *Settings → Trusted publishing* on npmjs.com (step 1) | `jasonworden/mermaid-lint`, `release.yml` |
 | VS Code Marketplace | <https://marketplace.visualstudio.com/manage/publishers/mermaid-lint/trustedpublishing> | `jasonworden/mermaid-lint`, `publish-vscode.yml`, no environment |
 | Open VSX | <https://open-vsx.org/user-settings/trusted-publishers> | `jasonworden/mermaid-lint`, `publish-vscode.yml`, no environment |
+| MCP registry | nothing to configure: GitHub OIDC grants the repository owner's namespace | `io.github.jasonworden/*` |
 
 ### npm, by hand
 
@@ -344,6 +366,17 @@ unset OVSX_TOKEN
 Open VSX scans each upload before serving it, so `0.x.y` can take several
 minutes to appear on the listing after `ovsx` reports it published.
 
+### MCP registry, by hand (no token)
+
+With [`mcp-publisher`](https://github.com/modelcontextprotocol/registry/releases)
+installed, from a checkout of `main` at the released version, once npm serves
+that version of `@mermaid-lint/mcp`:
+
+```bash
+mcp-publisher login github   # device flow, signed in to GitHub as jasonworden
+mcp-publisher publish packages/mcp/server.json
+```
+
 ---
 
 ## Quick checklist for a normal release
@@ -352,6 +385,7 @@ minutes to appear on the listing after `ovsx` reports it published.
 - [ ] Check every `@mermaid-lint/*` package still lists its trusted publisher on npmjs.com (step 1).
 - [ ] Bump the shared `@mermaid-lint/*` version and merge it to `main`.
 - [ ] Wait for `release.yml` to publish npm, create `vX.Y.Z`, and create the GitHub Release.
+- [ ] Check the `mcp-registry` job listed the new `@mermaid-lint/mcp` version in the MCP registry.
 - [ ] Merge the extension version bump to `main`; `publish-vscode.yml` publishes it to the Marketplace and Open VSX (steps 3 and 4). If it fails, fix and re-run it from the Actions tab, or use the manual fallbacks (step 5).
 - [ ] If Open VSX shows an unverified publisher warning, claim ownership of the
       `mermaid-lint` namespace (step 4 note).

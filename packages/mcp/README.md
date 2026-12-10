@@ -31,6 +31,8 @@ Cursor, VS Code, Claude Desktop, and other clients that read an `mcpServers` blo
 
 Requires Node.js 22.12 or newer.
 
+The server is also listed in the [official MCP registry](https://registry.modelcontextprotocol.io) as `io.github.jasonworden/mermaid-lint`, for clients that install from it.
+
 ## The `validate_mermaid` tool
 
 | Input | Type | Description |

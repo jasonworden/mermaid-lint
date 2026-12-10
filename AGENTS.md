@@ -98,8 +98,11 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
   When you bump the version, also update the `--format json` `version`
   assertions in `packages/cli/test/cli.test.ts` (they hard-code the current
   version), the `@mermaid-lint/cli@x.y.z` pins in `.pre-commit-hooks.yaml`,
-  and the pins and `rev: vx.y.z` in
-  [docs/ci-and-precommit.md](docs/ci-and-precommit.md). pre-commit installs
+  the pins and `rev: vx.y.z` in
+  [docs/ci-and-precommit.md](docs/ci-and-precommit.md), and both `version`
+  fields in `packages/mcp/server.json` (the MCP registry listing, which
+  release.yml's `mcp-registry` job publishes; a registry version can never be
+  published twice). pre-commit installs
   this repo's root as an npm git dependency, so keep the root `prepare` script
   as `husky || true`: npm runs it there without the dev dependencies.
 - **A stack of PRs (`gh stack`) that will merge together bumps the version
