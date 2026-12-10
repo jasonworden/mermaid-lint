@@ -418,6 +418,46 @@ describe('docs consistency', () => {
     expect(vscodeAgents).toContain('release workflow');
   });
 
+  // Both publishing jobs can mint an OIDC token that a registry trusts, so a
+  // third-party action in them runs with publish rights. Pin those to a commit
+  // SHA (tag in a trailing comment) so a moved tag can't publish as us.
+  it.each([
+    '.github/workflows/release.yml',
+    '.github/workflows/publish-vscode.yml',
+  ])('pins third-party actions to a commit SHA in %s', (path) => {
+    const workflow = readRepoFile(path);
+    const uses = [...workflow.matchAll(/^\s*-?\s*uses:\s*(\S+)/gm)].map(
+      (match) => match[1],
+    );
+    const thirdParty = uses.filter((action) => !action.startsWith('actions/'));
+    expect(thirdParty.length).toBeGreaterThan(0);
+    for (const action of thirdParty) {
+      expect(action).toMatch(/@[0-9a-f]{40}$/);
+    }
+  });
+
+  it('publishes the VS Code extension through Marketplace trusted publishing', () => {
+    const workflow = readRepoFile('.github/workflows/publish-vscode.yml');
+    const runbook = readRepoFile('packages/vscode/PUBLISHING.md');
+    const vscodeAgents = readRepoFile('packages/vscode/AGENTS.md');
+
+    expect(workflow).toContain('branches: [main]');
+    expect(workflow).toContain("- 'packages/vscode/package.json'");
+    expect(workflow).toContain('workflow_dispatch:');
+    expect(workflow).toContain('id-token: write');
+    expect(workflow).toContain('vsce publish --oidc');
+    // The Marketplace policy names no environment; one here breaks the match.
+    expect(workflow).not.toMatch(/^\s+environment:/m);
+    // Trusted publishing only: a Personal Access Token must not come back.
+    expect(workflow).not.toContain('VSCE_PAT');
+    expect(workflow).not.toContain('--pat');
+
+    expect(runbook).toContain('publish-vscode.yml');
+    expect(runbook).toContain('trusted publishing policy');
+    expect(runbook).not.toContain('VSCE_PAT');
+    expect(vscodeAgents).toContain('publish-vscode.yml');
+  });
+
   it('keeps local Markdown links resolvable', () => {
     for (const file of markdownFilesToCheck()) {
       const markdown = readRepoFile(file);

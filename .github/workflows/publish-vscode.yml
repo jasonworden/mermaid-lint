@@ -1,0 +1,94 @@
+name: publish-vscode
+
+# Publishes the mermaid-lint-vscode extension to the VS Code Marketplace when a
+# commit on main bumps its version. Authentication is Marketplace trusted
+# publishing: vsce exchanges this job's GitHub OIDC token for a short-lived
+# Marketplace credential, so there is no Personal Access Token. The Marketplace
+# matches the exchange against a policy on the mermaid-lint publisher keyed on
+# this repository and this workflow's filename: renaming the file, or adding a
+# GitHub environment to the job, breaks publishing until the policy is updated.
+# See packages/vscode/PUBLISHING.md.
+#
+# Open VSX has no trusted publishing, so it stays a manual step.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/vscode/package.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # mint the OIDC token the Marketplace exchanges
+
+concurrency:
+  group: vscode-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # pnpm version comes from the "packageManager" field in package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Inspect Marketplace state
+        id: state
+        run: |
+          version="$(node -p "require('./packages/vscode/package.json').version")"
+          core_version="$(node -p "require('./packages/core/package.json').version")"
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          echo "core_version=${core_version}" >> "${GITHUB_OUTPUT}"
+
+          # `vsce show` reads the public listing; it needs no credential.
+          listed="$(pnpm --filter mermaid-lint-vscode exec vsce show mermaid-lint.mermaid-lint-vscode --json \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).versions.map(v=>v.version).join(" ")))')"
+          if [[ " ${listed} " == *" ${version} "* ]]; then
+            echo "mermaid-lint-vscode ${version} is already on the Marketplace; nothing to publish."
+            echo "published=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "published=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      # The .vsix installs @mermaid-lint/core from npm. When one merge bumps
+      # both core and the extension, release.yml publishes core in parallel
+      # with this job, and npm can take a few minutes to serve a new version,
+      # so wait for it rather than failing the package step.
+      - name: Wait for @mermaid-lint/core on npm
+        if: steps.state.outputs.published == 'false'
+        env:
+          CORE_VERSION: ${{ steps.state.outputs.core_version }}
+        run: |
+          for attempt in $(seq 1 40); do
+            if npm view "@mermaid-lint/core@${CORE_VERSION}" version --prefer-online >/dev/null 2>&1; then
+              echo "@mermaid-lint/core@${CORE_VERSION} is on npm."
+              exit 0
+            fi
+            echo "Waiting for @mermaid-lint/core@${CORE_VERSION} on npm (attempt ${attempt}/40)…"
+            sleep 30
+          done
+          echo "@mermaid-lint/core@${CORE_VERSION} never appeared on npm; publish it (release.yml) and re-run this workflow." >&2
+          exit 1
+
+      - name: Package the extension
+        if: steps.state.outputs.published == 'false'
+        run: pnpm --filter mermaid-lint-vscode package --out "${RUNNER_TEMP}/vsix"
+
+      - name: Publish to the VS Code Marketplace
+        if: steps.state.outputs.published == 'false'
+        env:
+          VERSION: ${{ steps.state.outputs.version }}
+        run: |
+          pnpm --filter mermaid-lint-vscode exec vsce publish --oidc --skip-duplicate \
+            --packagePath "${RUNNER_TEMP}/vsix/mermaid-lint-vscode-${VERSION}.vsix"

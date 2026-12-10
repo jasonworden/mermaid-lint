@@ -5,7 +5,7 @@ This repo ships to **three** registries from **two** toolchains:
 | Artifact | Registry | Tool | Trigger |
 |---|---|---|---|
 | `@mermaid-lint/{core,cli,vitest,jest,remark,markdownlint,textlint}` | npm | `pnpm publish` (GitHub Actions trusted publishing) | version bump merged to `main` |
-| `mermaid-lint-vscode` | VS Code Marketplace | [`vsce`](https://github.com/microsoft/vscode-vsce) | manual |
+| `mermaid-lint-vscode` | VS Code Marketplace | [`vsce`](https://github.com/microsoft/vscode-vsce) (GitHub Actions trusted publishing) | extension version bump merged to `main` |
 | `mermaid-lint-vscode` | [Open VSX](https://open-vsx.org) | [`ovsx`](https://github.com/eclipse/openvsx/tree/master/cli) | manual |
 
 The extension is **not** on npm (it's `"private": true`) and the libraries are
@@ -146,17 +146,43 @@ pnpm --filter mermaid-lint-vscode exec vsce ls    # files that will ship
 
 ---
 
-## 3. Publish to the VS Code Marketplace (`vsce`)
+## 3. Publish to the VS Code Marketplace (`publish-vscode.yml`)
 
-Requires a **publisher** (`mermaid-lint`) and an Azure DevOps **Personal Access
-Token** with the *Marketplace → Manage* scope. See
-[Publishing Extensions](https://code.visualstudio.com/api/working-with-extensions/publishing-extension).
+The Marketplace release is automated. When a commit on `main` changes
+[`package.json`](package.json), [`.github/workflows/publish-vscode.yml`](../../.github/workflows/publish-vscode.yml)
+checks the public listing, and if this version isn't on it yet, waits for the
+matching `@mermaid-lint/core` to be on npm, builds the `.vsix` with
+`scripts/package-vsix.sh`, and runs `vsce publish --oidc`. To publish without a
+new commit (a failed run, say), run the workflow by hand from the Actions tab
+(`workflow_dispatch`); it skips a version already listed.
 
-```bash
-pnpm --filter mermaid-lint-vscode exec vsce publish \
-  --packagePath packages/vscode/mermaid-lint-vscode-<version>.vsix \
-  --pat "$VSCE_PAT"
-```
+### How the workflow authenticates (Marketplace trusted publishing)
+
+There is no Personal Access Token. `vsce publish --oidc` (vsce 4.x) exchanges
+the job's GitHub OIDC token for a short-lived Marketplace credential, which the
+Marketplace grants only when a **trusted publishing policy** on the
+`mermaid-lint` publisher matches the run. The policy is set at
+<https://marketplace.visualstudio.com/manage/publishers/mermaid-lint/trustedpublishing>
+(**Create**), with these values:
+
+| Field | Value |
+|---|---|
+| Policy name | `publish-vscode workflow` (any descriptive name) |
+| Repository owner | `jasonworden` |
+| Repository | `mermaid-lint` |
+| Workflow | `publish-vscode.yml` |
+| Environment | *(empty: the job uses no GitHub environment)* |
+
+So: don't rename the workflow file, don't add a GitHub `environment:` to the
+job without adding it to the policy, and keep `id-token: write`. Azure DevOps
+retired global PATs on 2026-12-01, and creating an Azure DevOps organization
+(where PATs live) now needs an Azure billing subscription, so trusted publishing
+is the supported route.
+
+**Manual fallback (no token).** On the publisher's
+[manage page](https://marketplace.visualstudio.com/manage/publishers/mermaid-lint),
+open the extension's **⋯** menu → **Update** and upload the `.vsix` built in
+step 2.
 
 The Marketplace re-verifies the listing after upload; the new version usually
 goes live within a minute or two. Confirm:
@@ -215,8 +241,8 @@ Confirm: <https://open-vsx.org/extension/mermaid-lint/mermaid-lint-vscode>
 - [ ] Check every `@mermaid-lint/*` package still lists its trusted publisher on npmjs.com (step 1).
 - [ ] Bump the shared `@mermaid-lint/*` version and merge it to `main`.
 - [ ] Wait for `release.yml` to publish npm, create `vX.Y.Z`, and create the GitHub Release.
-- [ ] `pnpm --filter mermaid-lint-vscode package` (step 2).
-- [ ] `vsce publish --packagePath …` (step 3).
+- [ ] Merge the extension version bump to `main`; `publish-vscode.yml` publishes it to the Marketplace (step 3). If it fails, fix and re-run it from the Actions tab.
+- [ ] `pnpm --filter mermaid-lint-vscode package` (step 2) to build the `.vsix` for Open VSX.
 - [ ] If Open VSX shows an unverified publisher warning, claim ownership of the
       `mermaid-lint` namespace (step 4 note).
 - [ ] `ovsx publish … --pat "$OVSX_TOKEN"` with the token from 1Password (step 4).
