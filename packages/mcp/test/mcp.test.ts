@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -751,6 +752,54 @@ describe('MCP server given a path', () => {
     const [{ text }] = response.content as Array<{ text: string }>;
     expect(text).toContain(`config error: ${file} is a JavaScript config`);
     expect(existsSync(ran)).toBe(false);
+  });
+
+  it('does not run a JavaScript config outside its directory even when allowed', async () => {
+    // --allow-js-config is the user trusting the project the server runs in.
+    // `path` comes from the caller, so it must not widen that to any
+    // directory on disk.
+    const { cwd, file, ran } = jsProject();
+    const client = await connect(project(), true);
+    const response = await client.callTool({
+      name: 'validate_mermaid',
+      arguments: { diagram: SELF_LOOP, path: join(cwd, 'flow.mmd') },
+    });
+
+    expect(response.isError).toBe(true);
+    const [{ text }] = response.content as Array<{ text: string }>;
+    expect(text).toContain(`config error: ${file} is a JavaScript config`);
+    expect(text).toContain('outside the directory the server was started in');
+    expect(existsSync(ran)).toBe(false);
+  });
+
+  it('does not run one reached through a symlink that leaves its directory', async () => {
+    const { cwd: outside, ran } = jsProject();
+    const cwd = project();
+    symlinkSync(outside, join(cwd, 'linked'), 'junction');
+    const client = await connect(cwd, true);
+    const response = await client.callTool({
+      name: 'validate_mermaid',
+      arguments: { diagram: SELF_LOOP, path: 'linked/flow.mmd' },
+    });
+
+    expect(response.isError).toBe(true);
+    expect(existsSync(ran)).toBe(false);
+  });
+
+  it('runs an allowed JavaScript config for a path inside its directory', async () => {
+    const { cwd, file, ran } = jsProject();
+    const client = await connect(cwd, true);
+    const response = await client.callTool({
+      name: 'validate_mermaid',
+      arguments: { diagram: SELF_LOOP, path: 'docs/deep/flow.mmd' },
+    });
+
+    expect(response.structuredContent).toMatchObject({
+      ok: false,
+      errors: [{ ruleId: 'no-self-loop' }],
+      config: file,
+    });
+    expect(existsSync(ran)).toBe(true);
   });
 
   it.each([

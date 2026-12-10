@@ -82,7 +82,7 @@ Pass `path` when the diagram belongs in a file: the file it was read from, or th
 - **Which config applies.** The search for the project config starts from that file's directory instead of the server's working directory. In a monorepo where packages carry their own configs, the verdict is the one `mermaid-lint` gives when run in that file's package.
 - **How to read the text.** A `.mmd` path means the text is one whole diagram. Any other path means Markdown, where only fenced `mermaid` blocks are checked, as in a file the CLI scans. Without `path`, the text is read as Markdown if it contains a fenced `mermaid` block and as one bare diagram otherwise.
 
-`path` is a hint about where the text lives, and nothing more. The file is not read and need not exist, and the tool validates only the text in `diagram`. A relative `path` is resolved against the directory the server was started in. It may point outside that directory: the config search only reads config files, and [JavaScript configs](#javascript-configs) stay refused wherever they are found.
+`path` is a hint about where the text lives, and nothing more. The file is not read and need not exist, and the tool validates only the text in `diagram`. A relative `path` is resolved against the directory the server was started in. It may point outside that directory. A JSON config found there applies, but a [JavaScript config](#javascript-configs) is never run for a path outside the server's directory, even under `--allow-js-config`.
 
 ### What was checked
 
@@ -126,7 +126,7 @@ claude mcp add mermaid-lint -- npx -y @mermaid-lint/mcp --allow-js-config
 { "command": "npx", "args": ["-y", "@mermaid-lint/mcp", "--allow-js-config"] }
 ```
 
-The flag lives in your own MCP client config, so a repository cannot turn it on for itself. With it set, the config is executed inside the server process exactly as the CLI executes it; Node caches the module, so restart the server to pick up an edit to one.
+The flag lives in your own MCP client config, so a repository cannot turn it on for itself. It covers the project the server was started in: a call whose `path` resolves (symlinks included) outside that directory fails with a `config error` if the config found there is JavaScript, because the agent picks `path` and you did not. With it set, the config is executed inside the server process exactly as the CLI executes it; Node caches the module, so restart the server to pick up an edit to one.
 
 ## Programmatic use
 
