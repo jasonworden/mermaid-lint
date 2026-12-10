@@ -22,7 +22,7 @@ import {
   type SarifReadError,
   buildSarif,
 } from './sarif.js';
-import { prepareRun } from './setup.js';
+import { type StdinEntry, prepareRun } from './setup.js';
 import {
   addFile,
   addUnreadable,
@@ -85,7 +85,8 @@ function printHelp(): void {
        mermaid-lint fmt [--check] [--indent <n|tab>] [paths...] [-]
 
   paths              Files or glob patterns to validate. Overrides default discovery.
-  -                  Read from stdin (pipe: cat file.mmd | mermaid-lint -).
+  -                  Read from stdin: a bare diagram (cat file.mmd | mermaid-lint -)
+                     or Markdown. Bare when its first statement is a diagram type.
   explain <rule-id>  Print a rule's default severity, scope, and rationale.
   doctor             Report on the repo's diagrams: types, largest, findings by
                      rule, suppressions. See mermaid-lint doctor --help.
@@ -139,7 +140,7 @@ async function runTextMode(
   strict: boolean,
   fences: readonly FenceMarker[],
   fix: boolean,
-  stdinEntry?: { path: string; content: string },
+  stdinEntry?: StdinEntry,
   cache?: LintCache,
 ): Promise<number> {
   let blockCount = 0;
@@ -170,12 +171,15 @@ async function runTextMode(
     }
   };
 
+  // `lintPath` decides how the text is read (see StdinEntry); `filePath` is
+  // how it is reported.
   const processContent = async (
     filePath: string,
     text: string,
     fileCache?: LintCache,
+    lintPath = filePath,
   ) => {
-    const result = await lintContent(filePath, text, rules, fences, fileCache);
+    const result = await lintContent(lintPath, text, rules, fences, fileCache);
     addFile(tally, filePath, result);
     const { blocks, document } = result;
     for (const block of blocks) {
@@ -202,7 +206,20 @@ async function runTextMode(
   if (stdinEntry) {
     if (!quiet)
       process.stderr.write(chalk.dim(`scanning ${stdinEntry.path}\n`));
-    await processContent(stdinEntry.path, stdinEntry.content);
+    const before = blockCount;
+    await processContent(
+      stdinEntry.path,
+      stdinEntry.content,
+      undefined,
+      stdinEntry.lintPath,
+    );
+    // Read as Markdown and nothing found: most likely a bare diagram whose
+    // header keyword is misspelled or unknown, which would otherwise pass.
+    if (!quiet && blockCount === before && stdinEntry.content.trim() !== '') {
+      process.stderr.write(
+        'note: no Mermaid diagram on stdin. It is read as Markdown unless its first statement is a diagram type (flowchart, sequenceDiagram, ...).\n',
+      );
+    }
   }
 
   for (const file of files) {
@@ -263,7 +280,7 @@ async function runJsonMode(
   rules: ResolvedRules,
   strict: boolean,
   fences: readonly FenceMarker[],
-  stdinEntry?: { path: string; content: string },
+  stdinEntry?: StdinEntry,
   cache?: LintCache,
 ): Promise<number> {
   let failures = 0;
@@ -272,14 +289,17 @@ async function runJsonMode(
   let warnFindings = 0;
   const fileResults: FileResult[] = [];
 
+  // `lintPath` decides how the text is read (see StdinEntry); `filePath` is
+  // how it is reported.
   const processContent = async (
     filePath: string,
     text: string,
     fileCache?: LintCache,
+    lintPath = filePath,
   ) => {
     const diagrams: DiagramResult[] = [];
     const { blocks, document } = await lintContent(
-      filePath,
+      lintPath,
       text,
       rules,
       fences,
@@ -338,7 +358,12 @@ async function runJsonMode(
   };
 
   if (stdinEntry) {
-    await processContent(stdinEntry.path, stdinEntry.content);
+    await processContent(
+      stdinEntry.path,
+      stdinEntry.content,
+      undefined,
+      stdinEntry.lintPath,
+    );
   }
 
   for (const file of files) {
@@ -399,7 +424,7 @@ async function runSarifMode(
   rules: ResolvedRules,
   strict: boolean,
   fences: readonly FenceMarker[],
-  stdinEntry?: { path: string; content: string },
+  stdinEntry?: StdinEntry,
   cache?: LintCache,
 ): Promise<number> {
   let failures = 0;
@@ -407,13 +432,16 @@ async function runSarifMode(
   const fileResults: SarifFileInput[] = [];
   const readErrors: SarifReadError[] = [];
 
+  // `lintPath` decides how the text is read (see StdinEntry); `filePath` is
+  // how it is reported.
   const processContent = async (
     filePath: string,
     text: string,
     fileCache?: LintCache,
+    lintPath = filePath,
   ) => {
     const { blocks, document } = await lintContent(
-      filePath,
+      lintPath,
       text,
       rules,
       fences,
@@ -434,7 +462,12 @@ async function runSarifMode(
   };
 
   if (stdinEntry) {
-    await processContent(stdinEntry.path, stdinEntry.content);
+    await processContent(
+      stdinEntry.path,
+      stdinEntry.content,
+      undefined,
+      stdinEntry.lintPath,
+    );
   }
 
   for (const file of files) {
@@ -558,7 +591,7 @@ async function main(argv: string[]): Promise<number> {
   if (args.fix) {
     if (stdinEntry) {
       const fixed = fixText(stdinEntry.content, {
-        path: stdinEntry.path,
+        path: stdinEntry.lintPath,
         fences,
       });
       process.stdout.write(fixed);
