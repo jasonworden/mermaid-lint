@@ -20,6 +20,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { describe, expect, it } from 'vitest';
+import { type FixResult, fixMermaid } from '../src/fix.js';
 import { createServer } from '../src/server.js';
 import { type ValidateResult, validateMermaid } from '../src/validate.js';
 
@@ -457,8 +458,8 @@ describe('MCP server', () => {
     const client = await connect();
     const { tools } = await client.listTools();
 
-    expect(tools.map((tool) => tool.name)).toEqual(['validate_mermaid']);
-    const [tool] = tools;
+    const tool = tools.find((t) => t.name === 'validate_mermaid');
+    if (!tool) throw new Error('validate_mermaid is not listed');
     expect(tool.inputSchema.required).toEqual(['diagram']);
     expect(Object.keys(tool.inputSchema.properties ?? {})).toEqual([
       'diagram',
@@ -1009,5 +1010,307 @@ describe('mermaid-lint-mcp bin', () => {
     expect(r.stdout).toBe('');
     expect(r.stderr).toContain('--allow-everything');
     expect(r.stderr).toContain('Usage: mermaid-lint-mcp');
+  });
+});
+
+const ARROWS = 'flowchart LR\n  A -> B\n  B -> C\n';
+const COLONS = 'sequenceDiagram\n  Alice->>Bob hello\n';
+const UNCLOSED = '# Doc\n\n```mermaid\nflowchart LR\n  A -> B\n';
+const TILDE = '~~~mermaid\nflowchart LR\n  A -> B\n~~~\n';
+
+/** `fixed`, rebuilt from the input and `changes` alone. */
+function applyChanges(src: string, { changes }: FixResult): string {
+  const lines = src.split('\n');
+  for (const { line, before, after } of changes) {
+    lines.splice(line - 1, before === undefined ? 0 : 1, after);
+  }
+  return lines.join('\n');
+}
+
+describe('fixMermaid', () => {
+  it('normalizes flowchart arrows and lists each changed line', async () => {
+    const result = await fixMermaid({ diagram: ARROWS });
+
+    expect(result.fixed).toBe('flowchart LR\n  A --> B\n  B --> C\n');
+    expect(result.changed).toBe(true);
+    expect(result.changes).toEqual([
+      { line: 2, before: '  A -> B', after: '  A --> B' },
+      { line: 3, before: '  B -> C', after: '  B --> C' },
+    ]);
+    expect(result.validation).toEqual({
+      ok: true,
+      errors: [],
+      warnings: [],
+      ...ONE_FLOWCHART,
+    });
+  });
+
+  it('adds a missing sequence colon, and the result validates', async () => {
+    const before = await validateMermaid({ diagram: COLONS });
+    expect(before.errors[0]).toMatchObject({ fixable: true });
+
+    const result = await fixMermaid({ diagram: COLONS });
+
+    expect(result.fixed).toBe('sequenceDiagram\n  Alice->>Bob: hello\n');
+    expect(result.validation.ok).toBe(true);
+  });
+
+  it('reports the closing fence it adds as an added line', async () => {
+    const result = await fixMermaid({ diagram: UNCLOSED });
+
+    expect(result.fixed).toBe(
+      '# Doc\n\n```mermaid\nflowchart LR\n  A --> B\n```\n',
+    );
+    expect(result.changes).toEqual([
+      { line: 5, before: '  A -> B', after: '  A --> B' },
+      { line: 6, after: '```' },
+    ]);
+    expect(applyChanges(UNCLOSED, result)).toBe(result.fixed);
+  });
+
+  it('returns the input unchanged when there is nothing to fix', async () => {
+    const result = await fixMermaid({ diagram: VALID });
+
+    expect(result).toMatchObject({ fixed: VALID, changed: false, changes: [] });
+  });
+
+  it('leaves what it cannot fix to the verdict', async () => {
+    const result = await fixMermaid({ diagram: BROKEN });
+
+    expect(result.changed).toBe(false);
+    expect(result.validation).toEqual(
+      await validateMermaid({ diagram: BROKEN }),
+    );
+    expect(result.validation.ok).toBe(false);
+  });
+
+  it('fixes no block in a fence the config does not recognize', async () => {
+    const result = await fixMermaid(
+      { diagram: TILDE },
+      { fences: ['backtick'] },
+    );
+
+    expect(result.changed).toBe(false);
+    expect(result.validation.diagramCount).toBe(0);
+    expect((await fixMermaid({ diagram: TILDE })).changed).toBe(true);
+  });
+
+  it('takes the mode from the extension of path', async () => {
+    // Under a Markdown path a bare diagram holds no block to fix.
+    expect(
+      (await fixMermaid({ diagram: ARROWS, path: 'notes.md' })).changed,
+    ).toBe(false);
+    expect(
+      (await fixMermaid({ diagram: ARROWS, path: 'flow.mmd' })).changed,
+    ).toBe(true);
+  });
+
+  it('judges the fixed text under strict', async () => {
+    const result = await fixMermaid({
+      diagram: 'flowchart LR\n  A -> A\n',
+      strict: true,
+    });
+
+    expect(result.fixed).toBe('flowchart LR\n  A --> A\n');
+    expect(result.validation.ok).toBe(false);
+    expect(result.validation.warnings.map((w) => w.ruleId)).toEqual([
+      'no-self-loop',
+    ]);
+  });
+
+  it.each([
+    ['arrows', ARROWS],
+    ['colons', COLONS],
+    ['an unclosed fence', UNCLOSED],
+    ['an unclosed fence with no final newline', UNCLOSED.trimEnd()],
+    [
+      'two blocks',
+      `${UNCLOSED.replace('# Doc', '```mermaid\nsequenceDiagram\n  A->>B hi\n```')}`,
+    ],
+  ])('lists changes that rebuild the fixed text: %s', async (_, diagram) => {
+    const result = await fixMermaid({ diagram });
+
+    expect(result.changed).toBe(true);
+    expect(applyChanges(diagram, result)).toBe(result.fixed);
+  });
+});
+
+/** What `mermaid-lint --fix` writes for `source` saved as `name` in `cwd`. */
+function cliFix(cwd: string, source: string, name: string): string {
+  const file = join(cwd, name);
+  mkdirSync(join(file, '..'), { recursive: true });
+  writeFileSync(file, source);
+  spawnSync(process.execPath, [CLI_BIN, '--fix', file], {
+    cwd,
+    encoding: 'utf8',
+  });
+  return readFileSync(file, 'utf8');
+}
+
+describe('fix_mermaid parity with mermaid-lint --fix', () => {
+  async function callFix(cwd: string, args: Record<string, unknown>) {
+    const client = await connect(cwd);
+    const response = await client.callTool({
+      name: 'fix_mermaid',
+      arguments: args,
+    });
+    return response.structuredContent as FixResult & { config?: string };
+  }
+
+  const MIXED = `${TILDE}\n${UNCLOSED}`;
+
+  it.each([
+    ['a .mmd flowchart', undefined, ARROWS, 'flow.mmd'],
+    ['a .mmd sequence diagram', undefined, COLONS, 'seq.mmd'],
+    ['Markdown with an unclosed fence', undefined, UNCLOSED, 'doc.md'],
+    ['Markdown with both fence styles', undefined, MIXED, 'doc.md'],
+    ['fences: ["backtick"]', { fences: ['backtick'] }, MIXED, 'doc.md'],
+    ['fences: ["tilde"]', { fences: ['tilde'] }, MIXED, 'doc.md'],
+    ['a valid diagram', undefined, VALID, 'ok.mmd'],
+    ['an unfixable diagram', undefined, BROKEN, 'broken.mmd'],
+  ])('writes what the CLI writes for %s', async (_, config, source, name) => {
+    const cwd = project(config);
+    const expected = cliFix(cwd, source, name);
+
+    const result = await callFix(cwd, { diagram: source, path: name });
+
+    expect(result.fixed).toBe(expected);
+    expect(result.changed).toBe(expected !== source);
+  });
+
+  it('writes what the CLI writes in the package path points into', async () => {
+    const root = project();
+    const pkg = join(root, 'packages', 'docs');
+    mkdirSync(pkg, { recursive: true });
+    writeFileSync(
+      join(pkg, '.mermaidlintrc.json'),
+      JSON.stringify({ fences: ['backtick'] }),
+    );
+    const source = `${TILDE}\n${UNCLOSED}`;
+    const expected = cliFix(pkg, source, 'README.md');
+
+    const result = await callFix(root, {
+      diagram: source,
+      path: 'packages/docs/README.md',
+    });
+
+    expect(result.fixed).toBe(expected);
+    expect(result.config).toBe(join(pkg, '.mermaidlintrc.json'));
+  });
+
+  it('treats a bare diagram with no path as the CLI treats a .mmd file', async () => {
+    const cwd = project();
+
+    const result = await callFix(cwd, { diagram: ARROWS });
+
+    expect(result.fixed).toBe(cliFix(cwd, ARROWS, 'diagram.mmd'));
+  });
+});
+
+describe('MCP server fix_mermaid', () => {
+  it('is listed as a read-only tool with typed input and output', async () => {
+    const client = await connect();
+    const { tools } = await client.listTools();
+    const tool = tools.find((t) => t.name === 'fix_mermaid');
+    if (!tool) throw new Error('fix_mermaid is not listed');
+
+    expect(tool.inputSchema.required).toEqual(['diagram']);
+    expect(Object.keys(tool.inputSchema.properties ?? {})).toEqual([
+      'diagram',
+      'path',
+      'strict',
+    ]);
+    expect(Object.keys(tool.outputSchema?.properties ?? {})).toEqual([
+      'fixed',
+      'changed',
+      'changes',
+      'validation',
+      'config',
+    ]);
+    expect(tool.annotations).toMatchObject({
+      readOnlyHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    });
+  });
+
+  it('returns the result as structured content and as JSON text', async () => {
+    const client = await connect();
+    const response = await client.callTool({
+      name: 'fix_mermaid',
+      arguments: { diagram: COLONS },
+    });
+
+    const expected = await fixMermaid({ diagram: COLONS });
+    expect(response.isError).toBeFalsy();
+    expect(response.structuredContent).toEqual(expected);
+    const [{ text }] = response.content as Array<{ text: string }>;
+    expect(JSON.parse(text)).toEqual(expected);
+  });
+
+  it('applies the project config and names it', async () => {
+    const cwd = project({ rules: { 'no-self-loop': 'error' } });
+    const client = await connect(cwd);
+    const response = await client.callTool({
+      name: 'fix_mermaid',
+      arguments: { diagram: 'flowchart LR\n  A -> A\n' },
+    });
+
+    expect(response.structuredContent).toMatchObject({
+      fixed: 'flowchart LR\n  A --> A\n',
+      validation: { ok: false, errors: [{ ruleId: 'no-self-loop' }] },
+      config: join(cwd, '.mermaidlintrc.json'),
+    });
+  });
+
+  it('fails the call on an invalid config, as validate_mermaid does', async () => {
+    const client = await connect(project({ fences: ['nope'] }));
+    const response = await client.callTool({
+      name: 'fix_mermaid',
+      arguments: { diagram: ARROWS },
+    });
+
+    expect(response.isError).toBe(true);
+    const [{ text }] = response.content as Array<{ text: string }>;
+    expect(text).toContain('config error: ');
+  });
+
+  it('does not run a JavaScript config unless allowed', async () => {
+    const { cwd, file, ran } = jsProject();
+    const refused = await (await connect(cwd)).callTool({
+      name: 'fix_mermaid',
+      arguments: { diagram: ARROWS },
+    });
+    expect(refused.isError).toBe(true);
+    expect(existsSync(ran)).toBe(false);
+
+    const allowed = await (await connect(cwd, true)).callTool({
+      name: 'fix_mermaid',
+      arguments: { diagram: ARROWS },
+    });
+    expect(allowed.structuredContent).toMatchObject({ config: file });
+  });
+
+  it('is served by the bin over stdio', async () => {
+    const client = new Client({ name: 'test', version: '0.0.0' });
+    await client.connect(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: [MCP_BIN],
+        cwd: project(),
+      }),
+    );
+    try {
+      const response = await client.callTool({
+        name: 'fix_mermaid',
+        arguments: { diagram: ARROWS },
+      });
+      expect(response.structuredContent).toMatchObject({
+        fixed: 'flowchart LR\n  A --> B\n  B --> C\n',
+        changed: true,
+      });
+    } finally {
+      await client.close();
+    }
   });
 });

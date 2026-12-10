@@ -1,5 +1,7 @@
 export { createServer } from './server.js';
 export type { ServerOptions } from './server.js';
+export { fixMermaid } from './fix.js';
+export type { FixChange, FixInput, FixResult } from './fix.js';
 export { validateMermaid } from './validate.js';
 export type {
   ValidateInput,
