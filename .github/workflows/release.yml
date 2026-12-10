@@ -8,6 +8,7 @@ on:
       - 'packages/core/package.json'
       - 'packages/jest/package.json'
       - 'packages/markdownlint/package.json'
+      - 'packages/mcp/package.json'
       - 'packages/remark/package.json'
       - 'packages/textlint/package.json'
       - 'packages/vitest/package.json'
@@ -59,6 +60,7 @@ jobs:
             'packages/core/package.json',
             'packages/jest/package.json',
             'packages/markdownlint/package.json',
+            'packages/mcp/package.json',
             'packages/remark/package.json',
             'packages/textlint/package.json',
             'packages/vitest/package.json',
@@ -104,6 +106,7 @@ jobs:
           @mermaid-lint/core
           @mermaid-lint/jest
           @mermaid-lint/markdownlint
+          @mermaid-lint/mcp
           @mermaid-lint/remark
           @mermaid-lint/textlint
           @mermaid-lint/vitest
