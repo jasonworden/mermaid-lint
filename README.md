@@ -446,8 +446,9 @@ claude mcp add mermaid-lint -- npx -y @mermaid-lint/mcp
 ```
 
 Any other MCP client takes the same command (`npx -y @mermaid-lint/mcp`) in its
-`mcpServers` config. See [packages/mcp](packages/mcp) for the tool's input and
-output.
+`mcpServers` config. A third tool, `explain_rule`, tells the agent what a
+reported rule is for: the same data as `mermaid-lint explain <rule-id>`. See
+[packages/mcp](packages/mcp) for each tool's input and output.
 
 ## How it works
 

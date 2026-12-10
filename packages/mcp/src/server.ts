@@ -3,6 +3,7 @@ import { getEngineVersions } from '@mermaid-lint/core';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { loadProjectConfig } from './config.js';
+import { explainRules } from './explain.js';
 import { fixMermaid } from './fix.js';
 import { validateMermaid } from './validate.js';
 
@@ -72,9 +73,10 @@ export interface ServerOptions {
 }
 
 /**
- * Build an MCP server exposing the `validate_mermaid` and `fix_mermaid`
- * tools, with instructions telling the client when to call them. Connect it
- * to a transport to serve it; the `mermaid-lint-mcp` bin does so over stdio.
+ * Build an MCP server exposing the `validate_mermaid`, `fix_mermaid` and
+ * `explain_rule` tools, with instructions telling the client when to call
+ * them. Connect it to a transport to serve it; the `mermaid-lint-mcp` bin
+ * does so over stdio.
  *
  * Each call looks the project's config up again, so an edit to it applies to
  * the next call without a restart (but see core's `findConfig` for JavaScript
@@ -269,6 +271,54 @@ export function createServer(options: ServerOptions = {}): McpServer {
       return {
         content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
         structuredContent: result,
+      };
+    },
+  );
+
+  server.registerTool(
+    'explain_rule',
+    {
+      title: 'Explain Mermaid lint rule',
+      description:
+        "Explain a mermaid-lint semantic rule: its default severity, the diagram types it checks, and what it catches and why. The same data as `mermaid-lint explain <rule-id>`. Pass the `ruleId` from a `validate_mermaid` diagnostic, or omit it to list every rule. It describes the rule's defaults, not the project config: `validate_mermaid` reports the severity that applies.",
+      inputSchema: {
+        ruleId: z
+          .string()
+          .optional()
+          .describe(
+            'A rule id, such as "no-self-loop" or "duplicate-ids". Omit it to list every rule. An unknown id fails the call with a message listing the valid ids.',
+          ),
+      },
+      outputSchema: {
+        rules: z
+          .array(
+            z.object({
+              ruleId: z.string(),
+              defaultSeverity: z
+                .enum(['off', 'warn', 'error'])
+                .describe('The severity when no config changes it.'),
+              docsScope: z
+                .string()
+                .describe('The diagram types the rule checks.'),
+              description: z
+                .string()
+                .describe('What the rule catches, and why, in one line.'),
+            }),
+          )
+          .describe('The rule asked for, or every rule when none was given.'),
+      },
+      annotations: {
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async ({ ruleId }) => {
+      // The SDK reports a throw from here (an unknown id) as a tool error.
+      const result = explainRules(ruleId);
+      return {
+        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+        structuredContent: { ...result },
       };
     },
   );

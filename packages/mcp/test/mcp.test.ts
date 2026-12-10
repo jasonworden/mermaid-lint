@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -10,9 +10,12 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { promisify } from 'node:util';
 import {
+  ALL_RULE_IDS,
   type Diagnostic,
   type MermaidLintConfig,
+  explainRule,
   getEngineVersions,
   lintDocument,
   lintMarkdown,
@@ -21,6 +24,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { describe, expect, it } from 'vitest';
+import { explainRules } from '../src/explain.js';
 import { type FixResult, fixMermaid } from '../src/fix.js';
 import { createServer } from '../src/server.js';
 import { type ValidateResult, validateMermaid } from '../src/validate.js';
@@ -83,6 +87,7 @@ function monorepo(): { root: string; strict: string; lax: string } {
 
 const MCP_BIN = resolve(import.meta.dirname, '../dist/bin.js');
 const CLI_BIN = resolve(import.meta.dirname, '../../cli/dist/cli.js');
+const execFileAsync = promisify(execFile);
 
 describe('validateMermaid', () => {
   it('accepts a valid diagram', async () => {
@@ -459,6 +464,11 @@ describe('MCP server', () => {
     const client = await connect();
     const { tools } = await client.listTools();
 
+    expect(tools.map((t) => t.name).sort()).toEqual([
+      'explain_rule',
+      'fix_mermaid',
+      'validate_mermaid',
+    ]);
     const tool = tools.find((t) => t.name === 'validate_mermaid');
     if (!tool) throw new Error('validate_mermaid is not listed');
     expect(tool.inputSchema.required).toEqual(['diagram']);
@@ -564,6 +574,104 @@ describe('MCP server', () => {
     });
 
     expect(response.isError).toBe(true);
+  });
+});
+
+describe('explain_rule', () => {
+  async function explain(args: Record<string, unknown>) {
+    const client = await connect();
+    return client.callTool({ name: 'explain_rule', arguments: args });
+  }
+
+  it('lists explain_rule as a read-only tool with an optional ruleId', async () => {
+    const client = await connect();
+    const { tools } = await client.listTools();
+    const tool = tools.find((t) => t.name === 'explain_rule');
+
+    expect(Object.keys(tool?.inputSchema.properties ?? {})).toEqual(['ruleId']);
+    expect(tool?.inputSchema.required ?? []).toEqual([]);
+    expect(Object.keys(tool?.outputSchema?.properties ?? {})).toEqual([
+      'rules',
+    ]);
+    expect(tool?.annotations).toMatchObject({
+      readOnlyHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    });
+  });
+
+  it("returns core's explainRule data for every rule id", async () => {
+    const client = await connect();
+    for (const ruleId of ALL_RULE_IDS) {
+      const response = await client.callTool({
+        name: 'explain_rule',
+        arguments: { ruleId },
+      });
+      expect(response.isError).toBeFalsy();
+      expect(response.structuredContent).toEqual({
+        rules: [{ ruleId, ...explainRule(ruleId) }],
+      });
+    }
+  });
+
+  it('lists every rule, in order, when called without a ruleId', async () => {
+    const response = await explain({});
+
+    expect(response.isError).toBeFalsy();
+    expect(response.structuredContent).toEqual({
+      rules: ALL_RULE_IDS.map((ruleId) => ({
+        ruleId,
+        ...explainRule(ruleId),
+      })),
+    });
+    const content = response.content as Array<{ type: string; text: string }>;
+    expect(JSON.parse(content[0].text)).toEqual(response.structuredContent);
+  });
+
+  it('fails the call on an unknown rule id, naming the valid ids', async () => {
+    const response = await explain({ ruleId: 'no-such-rule' });
+
+    expect(response.isError).toBe(true);
+    const [{ text }] = response.content as Array<{ text: string }>;
+    expect(text).toContain('unknown rule id "no-such-rule"');
+    for (const ruleId of ALL_RULE_IDS) expect(text).toContain(ruleId);
+  });
+
+  it('says the syntax-error ruleId is not a rule', async () => {
+    expect(() => explainRules('mermaid')).toThrow(
+      /"mermaid" marks a syntax error/,
+    );
+  });
+
+  // One CLI process per rule, a few at a time. In sequence they outlast any
+  // sensible timeout; all at once (100+ processes) they starve the CLI's own
+  // spawn tests running beside this file in CI.
+  it('agrees with mermaid-lint explain for every rule id', async () => {
+    const { rules } = explainRules();
+    expect(rules.map((r) => r.ruleId)).toEqual(ALL_RULE_IDS);
+    const queue = [...rules];
+    const worker = async () => {
+      for (let rule = queue.shift(); rule; rule = queue.shift()) {
+        const { ruleId, defaultSeverity, docsScope, description } = rule;
+        const { stdout } = await execFileAsync(
+          process.execPath,
+          [CLI_BIN, 'explain', ruleId],
+          { env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' } },
+        );
+        expect(stdout).toContain(
+          `${ruleId} (${defaultSeverity}, ${docsScope})\n\n${description}.\n`,
+        );
+      }
+    };
+    await Promise.all(Array.from({ length: 4 }, worker));
+  }, 120_000);
+
+  it('rejects an id mermaid-lint explain rejects too', () => {
+    const cli = spawnSync(process.execPath, [CLI_BIN, 'explain', 'nope'], {
+      encoding: 'utf8',
+    });
+    expect(cli.status).toBe(2);
+    expect(() => explainRules('nope')).toThrow(/unknown rule id "nope"/);
   });
 });
 
