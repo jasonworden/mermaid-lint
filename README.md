@@ -76,7 +76,8 @@ and [textlint](#textlint) all gain Mermaid validation via a mermaid-lint rule.
 Run `npx mermaid-lint doctor` for a read-only report on your diagrams: counts
 by type, the largest diagram, findings by rule, and suppressions, as `text`,
 `json`, `mermaid`, `badge`, or `markdown` (for a job summary or shields.io
-badge). It exits `0` whenever it produces a report. See
+badge). It exits `0` whenever it produces a report, and always reports on every
+discovered file (no `--changed`, `--since`, or `--cache`). See
 [Doctor](docs/cli.md#doctor).
 
 See [docs/cli.md](docs/cli.md) for discovery modes, linting only changed files

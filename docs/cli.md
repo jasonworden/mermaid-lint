@@ -113,7 +113,8 @@ On an interactive terminal, a dim hint points at the full report:
 
 The hint goes to stderr and is shown only when stderr is a terminal and at
 least one diagram was checked. It is suppressed by `--quiet`, `--fix`, `--format
-json`, and a set `CI` environment variable.
+json`, `--format sarif`, and a set `CI` environment variable. JSON and SARIF
+output keep stderr silent, so neither shows the rollup either.
 
 JSON output is documented in [json-output.md](json-output.md).
 
@@ -145,8 +146,11 @@ npx mermaid-lint doctor --format json
 Discovery, `--include`/`--exclude`/`--ext`, `--no-gitignore`, `--no-semantic`,
 and the config file work as in the lint run. The one exception is the config
 file's `format`, which doctor ignores: it defaults to `text` and only
-`--format` changes it. `--fix`, `--strict`, `--quiet`, and stdin (`-`) are not
-supported and are rejected as usage errors.
+`--format` changes it (`sarif` is a lint-run format, not a doctor one). `--fix`,
+`--strict`, `--quiet`, stdin (`-`), `--changed`, `--since`, `--cache`, and
+`--cache-location` are not supported and are rejected as usage errors: doctor
+reports on every discovered file and lints each one afresh, so it never reads
+or writes the `--cache` file.
 
 Doctor exits `0` whenever it produces a report, even when the diagrams have
 errors: it describes the repo, it does not gate it. Use the lint run for that.
@@ -246,7 +250,10 @@ Semantic findings are reported but never auto-changed.
 
 `--cache` skips files whose contents have not changed since the last `--cache`
 run and replays their stored results, so repeated local runs only re-lint what
-you edited. Output and exit codes are identical to an uncached run.
+you edited. Output and exit codes are identical to an uncached run: the cache
+keeps document-level findings (file-scope directive problems and unused file
+directives) and the counts behind the `most common:` rollup and type
+distribution, not just each diagram's findings.
 
 ```bash
 npx mermaid-lint --cache

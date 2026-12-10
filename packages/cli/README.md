@@ -39,8 +39,9 @@ mermaid-lint doctor                 # report on the repo's diagrams: types, find
 
 `mermaid-lint doctor` is a read-only report on your diagrams (counts by type,
 largest diagram, findings by rule, suppressions). It has `text`, `json`,
-`mermaid`, `badge`, and `markdown` formats and exits `0` whenever it produces a
-report. See [docs/cli.md](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#doctor).
+`mermaid`, `badge`, and `markdown` formats, exits `0` whenever it produces a
+report, and always reports on every discovered file (no `--changed`, `--since`,
+or `--cache`). See [docs/cli.md](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#doctor).
 
 ## Configuration
 

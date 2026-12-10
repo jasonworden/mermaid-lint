@@ -54,7 +54,11 @@ npx mermaid-lint --format sarif --all > mermaid-lint.sarif
   `"enabled": false`), each with its one-line description and a `helpUri`. A
   result's `ruleIndex` points into that list.
 - **One result per finding**, from the same diagnostics the JSON report is
-  built from:
+  built from. That includes the document-level findings JSON reports in
+  `files[].warnings[]` (file-scope directive problems and unused file
+  directives): they follow the file's diagram results, are located at the
+  directive's own line, and map `ruleId` and `level` like any semantic
+  finding:
   - **`ruleId`** — the semantic rule id, or `mermaid-syntax` for a parse
     failure. (A suppression directive still names a parse failure `mermaid`;
     see [semantic-rules.md](semantic-rules.md#suppressions).)

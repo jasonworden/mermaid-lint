@@ -66,7 +66,8 @@ npx mermaid-lint --format json --all
   - **`warnings[]`** — document-level findings no single diagram owns:
     file-scope directive problems and unused file directives. Same item shape
     as `diagrams[].warnings[]`; `line` is the line of the HTML comment. Always
-    present (an empty array when there are none).
+    present (an empty array when there are none). `--format sarif` reports
+    these as results too, and `--cache` replays them like any other finding.
 - **`summary`** — totals across all files, plus a `types` histogram.
 
 Every `line` in this report — the diagram's, an `error`'s, a warning's, and any
