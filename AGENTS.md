@@ -108,11 +108,15 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
   maintainer can create. Setup, the 2-day expiry on unused configurations, and
   failure symptoms are in
   [packages/vscode/PUBLISHING.md](packages/vscode/PUBLISHING.md#how-the-workflow-authenticates-trusted-publishing).
-  The VS Code extension publishes the same way, to the Marketplace, from
-  `publish-vscode.yml`: a policy on the `mermaid-lint` publisher is keyed on
-  this repository and that filename, so the same rules hold there, and adding
-  a GitHub `environment:` to its job breaks publishing until the policy names
-  it too.
+  The VS Code extension publishes the same way, to the Marketplace and Open
+  VSX, from `publish-vscode.yml`: each registry holds a trusted publisher keyed
+  on this repository and that filename, so the same rules hold there, and
+  adding a GitHub `environment:` to its job breaks publishing until both name
+  it too. Neither registry restricts the branch, so keep the job's `main`-only
+  guard. When a workflow can't publish, the manual fallbacks for all three
+  registries are in
+  [packages/vscode/PUBLISHING.md](packages/vscode/PUBLISHING.md#5-manual-fallbacks);
+  never fix a failed release by adding a token secret.
 - **Read the closest `AGENTS.md` first.** When editing inside a package or
   subdirectory, follow the nearest guide before this root one; `packages/vscode/AGENTS.md`
   is especially important for extension work.

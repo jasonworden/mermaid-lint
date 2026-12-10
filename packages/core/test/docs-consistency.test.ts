@@ -436,7 +436,7 @@ describe('docs consistency', () => {
     }
   });
 
-  it('publishes the VS Code extension through Marketplace trusted publishing', () => {
+  it('publishes the VS Code extension through trusted publishing on both registries', () => {
     const workflow = readRepoFile('.github/workflows/publish-vscode.yml');
     const runbook = readRepoFile('packages/vscode/PUBLISHING.md');
     const vscodeAgents = readRepoFile('packages/vscode/AGENTS.md');
@@ -446,14 +446,26 @@ describe('docs consistency', () => {
     expect(workflow).toContain('workflow_dispatch:');
     expect(workflow).toContain('id-token: write');
     expect(workflow).toContain('vsce publish --oidc');
+    expect(workflow).toContain('ovsx publish --trusted-publishing');
     // The Marketplace policy names no environment; one here breaks the match.
     expect(workflow).not.toMatch(/^\s+environment:/m);
-    // Trusted publishing only: a Personal Access Token must not come back.
+    // Trusted publishing only: a stored token must not come back for either
+    // registry. ovsx also prefers OVSX_PAT over trusted publishing if it is set.
     expect(workflow).not.toContain('VSCE_PAT');
+    expect(workflow).not.toContain('OVSX_PAT');
     expect(workflow).not.toContain('--pat');
+    expect(workflow).not.toContain('secrets.');
 
     expect(runbook).toContain('publish-vscode.yml');
     expect(runbook).toContain('trusted publishing policy');
+    expect(runbook).toContain('user-settings/trusted-publishers');
+    // Manual fallbacks stay documented for every registry, in case a
+    // workflow or trusted publisher breaks.
+    expect(runbook).toContain('## 5. Manual fallbacks');
+    expect(runbook).toContain('### npm, by hand');
+    expect(runbook).toContain('### VS Code Marketplace, by hand');
+    expect(runbook).toContain('### Open VSX, by hand');
+    expect(workflow).toContain("if: github.ref == 'refs/heads/main'");
     expect(runbook).not.toContain('VSCE_PAT');
     expect(vscodeAgents).toContain('publish-vscode.yml');
   });

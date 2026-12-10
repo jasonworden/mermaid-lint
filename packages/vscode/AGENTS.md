@@ -27,9 +27,11 @@ before changing the build, the core integration, or the tests.
 
 3. **`package.json` must stay `"private": true`.** The monorepo publish job runs
    `pnpm -r publish`; private packages are skipped. This extension ships to the
-   VS Code Marketplace (`.github/workflows/publish-vscode.yml`, on an
-   extension version bump merged to `main`, via Marketplace trusted publishing)
-   and to Open VSX by hand, never to npm.
+   VS Code Marketplace and Open VSX (`.github/workflows/publish-vscode.yml`,
+   on an extension version bump merged to `main`, via each registry's trusted
+   publishing), never to npm. Don't add a registry token or `secrets.` to that
+   workflow: ovsx prefers a token over trusted publishing, and a test forbids
+   it. When a publish fails, follow `PUBLISHING.md` step 5 (manual fallbacks).
 
 4. **Pure logic stays free of the `vscode` module.** `src/diagnostics.ts` and
    `src/fix.ts` must not `import 'vscode'` — the root vitest suite runs them in
