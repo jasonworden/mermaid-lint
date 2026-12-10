@@ -584,6 +584,13 @@ async function runJsonMode(
 
   const allDiagrams = fileResults.flatMap((f) => f.diagrams);
 
+  // Derived from the emitted diagrams, not the tally: an unreadable file's
+  // placeholder diagram counts as `unknown`, as it always has in this summary.
+  const typeCounts: Record<string, number> = {};
+  for (const d of allDiagrams) {
+    typeCounts[d.type] = (typeCounts[d.type] ?? 0) + 1;
+  }
+
   const output: JsonOutput = {
     version,
     files: fileResults,
@@ -593,7 +600,7 @@ async function runJsonMode(
       ok: allDiagrams.filter((d) => d.ok).length,
       errors: failures,
       warnings: totalWarnings,
-      types: tally.types,
+      types: typeCounts,
     },
   };
   process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);

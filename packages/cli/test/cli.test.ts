@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -1549,6 +1550,23 @@ describe('mermaid-lint CLI', () => {
       const r = run(['doc.md'], fixture(twoRules));
       expect(r.stderr).not.toContain('mermaid-lint doctor');
     });
+
+    // A mode-000 file passes discovery but fails to read. chmod is a no-op on
+    // Windows and root ignores it, so neither can produce the failure.
+    it.runIf(process.platform !== 'win32' && process.getuid?.() !== 0)(
+      '--format json counts an unreadable path as unknown in summary.types',
+      () => {
+        const tmp = fixture(oneRule);
+        writeFileSync(join(tmp, 'adir.md'), oneRule);
+        chmodSync(join(tmp, 'adir.md'), 0o000);
+        const r = run(['--format', 'json', 'doc.md', 'adir.md'], tmp);
+        const { summary } = JSON.parse(r.stdout);
+        expect(summary.types.unknown).toBe(1);
+        expect(summary.diagrams).toBe(
+          Object.values<number>(summary.types).reduce((a, b) => a + b, 0),
+        );
+      },
+    );
 
     it('--format json is unchanged by the rollup', () => {
       const r = run(['--format', 'json', 'doc.md'], fixture(twoRules));
