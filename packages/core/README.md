@@ -94,6 +94,7 @@ npm install @mermaid-lint/core
 | Symbol | Signature | Description |
 | --- | --- | --- |
 | `detectDiagramType` | `(body) => string` | Detect a diagram's type keyword (e.g. `'flowchart'`), or `'unknown'`. |
+| `isKnownDiagramType` | `(word) => boolean` | Whether a keyword is exactly a Mermaid diagram type (case-sensitive, no typo tolerance). With `detectDiagramType`, tells a bare diagram from other text. |
 
 ### Engine versions
 
