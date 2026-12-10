@@ -98,6 +98,13 @@ describe('mermaid-lint fmt', () => {
     expect(r.stdout).toBe(TIDY_MD);
   });
 
+  it('formats a bare diagram on stdin as one diagram', () => {
+    const dir = project({});
+    const r = run(['-'], dir, 'graph TD\nA-->B\n');
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe('graph TD\n    A-->B\n');
+  });
+
   it('--check on stdin exits 1 without printing the document', () => {
     const dir = project({});
     const r = run(['--check', '-'], dir, MESSY_MD);

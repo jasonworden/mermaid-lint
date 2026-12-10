@@ -305,8 +305,9 @@ config file's `files`, `ignore`, `extensions`, and `fences` work as in the lint
 run. The indentation width comes from `--indent`, then the config file's
 `fmt: { indent }`, then the default of 4. Set it in the config file, not only in
 a CI script, so `fmt --check` in CI and every other formatter run in the repo
-(an editor task, the MCP server) agree. Stdin (`-`) is read as Markdown, as in the lint run, and cannot be combined
-with paths. `--fix`, `--strict`, `--quiet`, `--no-semantic`, `--format`,
+(an editor task, the MCP server) agree. Stdin (`-`) is read as in the lint run
+(a bare diagram, or Markdown; see [Stdin](#stdin)), and cannot be combined with
+paths. `--fix`, `--strict`, `--quiet`, `--no-semantic`, `--format`,
 `--cache`, and `--cache-location` are lint-run flags and are rejected as usage
 errors.
 

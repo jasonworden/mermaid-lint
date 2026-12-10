@@ -16,8 +16,9 @@ multi-line text are left as they are. Files are found as mermaid-lint finds
 them, and the config file's "files", "ignore", "extensions" and "fences" apply.
 
   paths              Files or glob patterns to format. Overrides default discovery.
-  -                  Read Markdown from stdin, as a lint run does, and write the
-                     result to stdout. Cannot be combined with paths.
+  -                  Read from stdin, as a lint run does (a bare diagram, or
+                     Markdown), and write the result to stdout. Cannot be
+                     combined with paths.
   --check            Write nothing; list the files that would change, and exit
                      1 if there are any.
   --indent <n|tab>   One indentation level: 1 to 8 spaces, or tab. Overrides the
@@ -58,7 +59,11 @@ export async function runFmt(argv: string[]): Promise<number> {
       process.stderr.write('error: - cannot be combined with paths for fmt\n');
       return 2;
     }
-    const formatted = formatText(stdinEntry.content, opts);
+    // A bare diagram is formatted as one, as the lint run reads it.
+    const formatted = formatText(stdinEntry.content, {
+      ...opts,
+      path: stdinEntry.lintPath,
+    });
     if (args.check) {
       if (formatted === stdinEntry.content) return 0;
       process.stderr.write('<stdin> would be reformatted\n');
