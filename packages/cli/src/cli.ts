@@ -13,6 +13,7 @@ import {
   explainRule,
   extractMermaidBlocks,
   fixText,
+  getEngineVersions,
   isFenceMarker,
   isRuleId,
   isRuleSeverity,
@@ -21,6 +22,7 @@ import {
 } from '@mermaid-lint/core';
 import chalk from 'chalk';
 import fg from 'fast-glob';
+import { type CachedBlock, LintCache, cacheKey, hashContent } from './cache.js';
 import {
   type SarifFileInput,
   type SarifReadError,
@@ -55,6 +57,8 @@ interface Args {
   fix: boolean;
   changed: boolean;
   since: string | null;
+  cache: boolean;
+  cacheLocation: string;
 }
 
 interface DiagramResult {
@@ -114,6 +118,8 @@ function parseArgs(argv: string[]): Args {
     fix: false,
     changed: false,
     since: null,
+    cache: false,
+    cacheLocation: '.mermaidlintcache',
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -150,6 +156,16 @@ function parseArgs(argv: string[]): Args {
         break;
       }
       args.since = val;
+    } else if (a === '--cache') args.cache = true;
+    else if (a === '--cache-location' || a.startsWith('--cache-location=')) {
+      const val = a.startsWith('--cache-location=')
+        ? a.slice('--cache-location='.length)
+        : argv[++i];
+      if (!val) {
+        args.error = '--cache-location requires a path argument';
+        break;
+      }
+      args.cacheLocation = val;
     } else if (a === '--include' || a.startsWith('--include=')) {
       const val = a.startsWith('--include=')
         ? a.slice('--include='.length)
@@ -208,7 +224,7 @@ function expandGlobs(paths: string[]): string[] {
 }
 
 function printHelp(): void {
-  process.stdout.write(`Usage: mermaid-lint [--all] [--changed | --since <ref>] [--quiet] [--strict] [--no-semantic] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [--format text|json|sarif] [paths...] [-]
+  process.stdout.write(`Usage: mermaid-lint [--all] [--changed | --since <ref>] [--quiet] [--strict] [--no-semantic] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [--format text|json|sarif] [--fix] [--cache] [--cache-location <path>] [paths...] [-]
        mermaid-lint explain <rule-id>
 
   paths              Files or glob patterns to validate. Overrides default discovery.
@@ -240,6 +256,11 @@ function printHelp(): void {
   --format sarif     SARIF 2.1.0 to stdout for code scanning; stderr is silent.
   --fix              Fix mechanical errors in-place (arrow normalization,
                      missing colons, unclosed fences).
+  --cache            Skip files unchanged since the last --cache run and replay
+                     their stored results. Ignored with --fix and for stdin.
+  --cache-location <path>
+                     Where --cache keeps its file (default: .mermaidlintcache
+                     in the current directory). Add it to .gitignore.
   (config)           mermaid-lint.config.js / .mermaidlintrc / package.json#mermaidLint
 
 Exit codes:
@@ -257,6 +278,37 @@ async function readStdin(): Promise<string> {
   return out;
 }
 
+/**
+ * Lint one file's contents into the per-diagram results both formatters read.
+ *
+ * With a cache, a file whose contents hash to the stored entry is answered
+ * from it, and a fresh result is stored for the next run. The cache holds
+ * exactly what this returns, so a replayed run formats the same bytes as a
+ * fresh one.
+ */
+async function lintContent(
+  filePath: string,
+  text: string,
+  rules: ResolvedRules,
+  fences: readonly FenceMarker[],
+  cache?: LintCache,
+): Promise<CachedBlock[]> {
+  const hash = cache ? hashContent(text) : '';
+  const hit = cache?.get(filePath, hash);
+  if (hit) return hit;
+  const results: CachedBlock[] = [];
+  for (const block of extractMermaidBlocks(filePath, text, { fences })) {
+    results.push({
+      line: block.line,
+      col: block.col,
+      type: block.type,
+      diagnostics: await blockToDiagnostics(block, rules),
+    });
+  }
+  cache?.set(filePath, hash, results);
+  return results;
+}
+
 async function runTextMode(
   files: string[],
   quiet: boolean,
@@ -264,6 +316,7 @@ async function runTextMode(
   strict: boolean,
   fences: readonly FenceMarker[],
   stdinEntry?: { path: string; content: string },
+  cache?: LintCache,
 ): Promise<number> {
   let blockCount = 0;
   let failures = 0;
@@ -275,19 +328,22 @@ async function runTextMode(
   // it would exit 1 with nothing to act on.
   const showWarnings = !quiet || strict;
 
-  const processContent = async (filePath: string, text: string) => {
-    const blocks = extractMermaidBlocks(filePath, text, { fences });
+  const processContent = async (
+    filePath: string,
+    text: string,
+    fileCache?: LintCache,
+  ) => {
+    const blocks = await lintContent(filePath, text, rules, fences, fileCache);
     for (const block of blocks) {
       blockCount++;
       typeCounts[block.type] = (typeCounts[block.type] ?? 0) + 1;
-      const diagnostics = await blockToDiagnostics(block, rules);
-      for (const d of diagnostics) {
+      for (const d of block.diagnostics) {
         if (d.ruleId === SYNTAX_RULE_ID) {
           failures++;
           const msg = d.message.replace(/\s*\n\s*/g, ' | ');
           const fixableSuffix = d.fixable ? ' (fixable with --fix)' : '';
           process.stdout.write(
-            `${chalk.bold(block.path)}:${d.line}:${d.column}: ${chalk.red('parse error:')} ${msg}${fixableSuffix}\n`,
+            `${chalk.bold(filePath)}:${d.line}:${d.column}: ${chalk.red('parse error:')} ${msg}${fixableSuffix}\n`,
           );
           if (d.suggestion !== undefined) {
             process.stdout.write(`  did you mean: ${d.suggestion}\n`);
@@ -296,13 +352,13 @@ async function runTextMode(
           // An "error"-severity finding fails the run like a parse error.
           failures++;
           process.stdout.write(
-            `${chalk.bold(block.path)}:${d.line}:${d.column}: ${chalk.red('error:')} ${d.ruleId}: ${d.message}\n`,
+            `${chalk.bold(filePath)}:${d.line}:${d.column}: ${chalk.red('error:')} ${d.ruleId}: ${d.message}\n`,
           );
         } else {
           warningCount++;
           if (showWarnings) {
             process.stdout.write(
-              `${chalk.bold(block.path)}:${d.line}:${d.column}: ${chalk.yellow('warning:')} ${d.ruleId}: ${d.message}\n`,
+              `${chalk.bold(filePath)}:${d.line}:${d.column}: ${chalk.yellow('warning:')} ${d.ruleId}: ${d.message}\n`,
             );
           }
         }
@@ -329,7 +385,7 @@ async function runTextMode(
       );
       continue;
     }
-    await processContent(file, text);
+    await processContent(file, text, cache);
   }
 
   // Strict warnings make the run fail, so the summary must not call it valid.
@@ -359,6 +415,7 @@ async function runJsonMode(
   strict: boolean,
   fences: readonly FenceMarker[],
   stdinEntry?: { path: string; content: string },
+  cache?: LintCache,
 ): Promise<number> {
   let failures = 0;
   let totalWarnings = 0;
@@ -366,11 +423,15 @@ async function runJsonMode(
   let warnFindings = 0;
   const fileResults: FileResult[] = [];
 
-  const processContent = async (filePath: string, text: string) => {
+  const processContent = async (
+    filePath: string,
+    text: string,
+    fileCache?: LintCache,
+  ) => {
     const diagrams: DiagramResult[] = [];
-    const blocks = extractMermaidBlocks(filePath, text, { fences });
+    const blocks = await lintContent(filePath, text, rules, fences, fileCache);
     for (const block of blocks) {
-      const diagnostics = await blockToDiagnostics(block, rules);
+      const { diagnostics } = block;
       const syntaxDiag = diagnostics.find((d) => d.ruleId === SYNTAX_RULE_ID);
       const warningDiags = diagnostics.filter(
         (d) => d.ruleId !== SYNTAX_RULE_ID,
@@ -435,7 +496,7 @@ async function runJsonMode(
       failures++;
       continue;
     }
-    await processContent(file, text);
+    await processContent(file, text, cache);
   }
 
   const allDiagrams = fileResults.flatMap((f) => f.diagrams);
@@ -468,17 +529,20 @@ async function runSarifMode(
   strict: boolean,
   fences: readonly FenceMarker[],
   stdinEntry?: { path: string; content: string },
+  cache?: LintCache,
 ): Promise<number> {
   let failures = 0;
   let warnFindings = 0;
   const fileResults: SarifFileInput[] = [];
   const readErrors: SarifReadError[] = [];
 
-  const processContent = async (filePath: string, text: string) => {
-    const diagnostics: Diagnostic[] = [];
-    for (const block of extractMermaidBlocks(filePath, text, { fences })) {
-      diagnostics.push(...(await blockToDiagnostics(block, rules)));
-    }
+  const processContent = async (
+    filePath: string,
+    text: string,
+    fileCache?: LintCache,
+  ) => {
+    const blocks = await lintContent(filePath, text, rules, fences, fileCache);
+    const diagnostics: Diagnostic[] = blocks.flatMap((b) => b.diagnostics);
     // Counted exactly as text/json mode does, so the exit code matches.
     for (const d of diagnostics) {
       if (d.ruleId === SYNTAX_RULE_ID || d.severity === 'error') failures++;
@@ -501,7 +565,7 @@ async function runSarifMode(
       readErrors.push({ path: file, message: msg });
       continue;
     }
-    await processContent(file, text);
+    await processContent(file, text, cache);
   }
 
   const sarif = buildSarif({
@@ -733,13 +797,53 @@ async function main(argv: string[]): Promise<number> {
     }
   }
 
-  if (format === 'json') {
-    return runJsonMode(files, rules, strict, fences, stdinEntry);
+  // `--fix` rewrites files mid-run, and stdin has no file to key on: both
+  // bypass the cache (a stdin-only run neither reads nor writes it). The key covers everything outside a file that decides
+  // its diagnostics; `--strict`, `--quiet`, and `--format` only decide how
+  // they are shown, so the cache holds results from before them.
+  const cache =
+    args.cache && !args.fix && files.length > 0
+      ? LintCache.load(
+          args.cacheLocation,
+          cacheKey({
+            versions: { cli: version, ...getEngineVersions() },
+            node: process.versions.node,
+            rules,
+            fences,
+          }),
+        )
+      : undefined;
+
+  const exitCode =
+    format === 'json'
+      ? await runJsonMode(files, rules, strict, fences, stdinEntry, cache)
+      : format === 'sarif'
+        ? await runSarifMode(files, rules, strict, fences, stdinEntry, cache)
+        : await runTextMode(
+            files,
+            args.quiet,
+            rules,
+            strict,
+            fences,
+            stdinEntry,
+            cache,
+          );
+
+  if (cache) {
+    try {
+      cache.save();
+    } catch (err: unknown) {
+      // A cache that cannot be written costs the next run its speed-up, not
+      // its result. JSON and SARIF output keep stderr silent.
+      if (format === 'text') {
+        const msg = err instanceof Error ? err.message : String(err);
+        process.stderr.write(
+          `warning: cannot write cache ${args.cacheLocation}: ${msg}\n`,
+        );
+      }
+    }
   }
-  if (format === 'sarif') {
-    return runSarifMode(files, rules, strict, fences, stdinEntry);
-  }
-  return runTextMode(files, args.quiet, rules, strict, fences, stdinEntry);
+  return exitCode;
 }
 
 const code = await main(process.argv.slice(2));

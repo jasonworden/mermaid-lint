@@ -1,0 +1,205 @@
+import { createHash, randomBytes } from 'node:crypto';
+import {
+  existsSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, relative, resolve, sep } from 'node:path';
+import type { Diagnostic } from '@mermaid-lint/core';
+
+/**
+ * Bump when the shape of {@link CacheFile} changes. A file with any other value
+ * is discarded on load, so old caches never meet new code.
+ */
+const SCHEMA = 1;
+
+/**
+ * One diagram's lint result, as the formatters need it. Stored before any
+ * presentation choice (`--strict`, `--quiet`, `--format`) is applied, so the
+ * same entry replays under every combination of them.
+ */
+export interface CachedBlock {
+  /** 1-indexed line of the block's opening fence (or 1 for `.mmd`). */
+  line: number;
+  col: number;
+  type: string;
+  diagnostics: Diagnostic[];
+}
+
+interface CacheEntry {
+  hash: string;
+  blocks: CachedBlock[];
+}
+
+interface CacheFile {
+  schema: typeof SCHEMA;
+  key: string;
+  /** Keyed on the path relative to the cache file, with `/` separators. */
+  files: Record<string, CacheEntry>;
+}
+
+/** JSON with object keys sorted, so equal values always hash equally. */
+export function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    v !== null && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.entries(v as Record<string, unknown>).sort(([a], [b]) =>
+            a < b ? -1 : a > b ? 1 : 0,
+          ),
+        )
+      : v,
+  );
+}
+
+function sha256(text: string): string {
+  return createHash('sha256').update(text).digest('hex');
+}
+
+/** Hash of a file's contents, compared against the stored entry. */
+export function hashContent(text: string): string {
+  return sha256(text);
+}
+
+/**
+ * Hash of everything outside a file that decides its diagnostics: tool and
+ * parser versions, resolved rules, fences. A cache written under a different
+ * key is discarded whole.
+ */
+export function cacheKey(settings: unknown): string {
+  return sha256(canonicalJson(settings));
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+const isOptionalString = (v: unknown) =>
+  v === undefined || typeof v === 'string';
+
+function isDiagnostic(v: unknown): v is Diagnostic {
+  return (
+    isObject(v) &&
+    typeof v.line === 'number' &&
+    typeof v.column === 'number' &&
+    typeof v.message === 'string' &&
+    typeof v.ruleId === 'string' &&
+    typeof v.severity === 'string' &&
+    isOptionalString(v.raw) &&
+    isOptionalString(v.suggestion) &&
+    (v.fixable === undefined || typeof v.fixable === 'boolean')
+  );
+}
+
+function isEntry(v: unknown): v is CacheEntry {
+  return (
+    isObject(v) &&
+    typeof v.hash === 'string' &&
+    Array.isArray(v.blocks) &&
+    v.blocks.every(
+      (b) =>
+        isObject(b) &&
+        typeof b.line === 'number' &&
+        typeof b.col === 'number' &&
+        typeof b.type === 'string' &&
+        Array.isArray(b.diagnostics) &&
+        b.diagnostics.every(isDiagnostic),
+    )
+  );
+}
+
+/**
+ * Read a cache file, or `undefined` if it is missing, unreadable, corrupt, or
+ * from another schema. A bad cache costs one uncached run, never an error.
+ */
+function readCacheFile(location: string): CacheFile | undefined {
+  try {
+    const data: unknown = JSON.parse(readFileSync(location, 'utf8'));
+    if (
+      isObject(data) &&
+      data.schema === SCHEMA &&
+      typeof data.key === 'string' &&
+      isObject(data.files) &&
+      Object.values(data.files).every(isEntry)
+    ) {
+      return data as unknown as CacheFile;
+    }
+  } catch {
+    // Fall through: treat as no cache.
+  }
+  return undefined;
+}
+
+/**
+ * Per-file lint results from earlier runs, for `--cache`.
+ *
+ * Entries are keyed on the file's path relative to the cache file, so a cache
+ * restored into a checkout at another absolute path (a CI cache, say) still
+ * hits.
+ */
+export class LintCache {
+  private readonly location: string;
+  private readonly key: string;
+  private readonly files: Record<string, CacheEntry>;
+
+  private constructor(
+    location: string,
+    key: string,
+    files: Record<string, CacheEntry>,
+  ) {
+    this.location = location;
+    this.key = key;
+    this.files = files;
+  }
+
+  /** Load the cache at `location`, discarding it unless it was written under `key`. */
+  static load(location: string, key: string): LintCache {
+    const abs = resolve(location);
+    const stored = readCacheFile(abs);
+    return new LintCache(
+      abs,
+      key,
+      stored && stored.key === key ? { ...stored.files } : {},
+    );
+  }
+
+  private entryKey(file: string): string {
+    return relative(dirname(this.location), resolve(file)).split(sep).join('/');
+  }
+
+  /** The stored blocks for `file`, if its contents still hash to `hash`. */
+  get(file: string, hash: string): CachedBlock[] | undefined {
+    const entry = this.files[this.entryKey(file)];
+    return entry?.hash === hash ? entry.blocks : undefined;
+  }
+
+  set(file: string, hash: string, blocks: CachedBlock[]): void {
+    this.files[this.entryKey(file)] = { hash, blocks };
+  }
+
+  /**
+   * Write the cache, dropping entries whose files no longer exist. Entries for
+   * files this run did not lint are kept, so a run over a subset of files
+   * leaves the rest of the cache intact.
+   *
+   * Written to a temporary file beside the target and renamed over it, so an
+   * interrupted run leaves the old cache or the new one, never half of either.
+   * Throws if the cache cannot be written.
+   */
+  save(): void {
+    const base = dirname(this.location);
+    const files: Record<string, CacheEntry> = {};
+    for (const [key, entry] of Object.entries(this.files)) {
+      if (existsSync(resolve(base, key))) files[key] = entry;
+    }
+    const data: CacheFile = { schema: SCHEMA, key: this.key, files };
+    const tmp = `${this.location}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+    try {
+      writeFileSync(tmp, JSON.stringify(data), 'utf8');
+      renameSync(tmp, this.location);
+    } catch (err) {
+      rmSync(tmp, { force: true });
+      throw err;
+    }
+  }
+}

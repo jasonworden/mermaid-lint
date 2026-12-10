@@ -27,10 +27,14 @@ mermaid-lint --format json          # machine-readable JSON output
 mermaid-lint --format sarif         # SARIF 2.1.0 for GitHub code scanning
 mermaid-lint --strict               # treat semantic warnings as errors (exit 1)
 mermaid-lint --no-semantic          # skip semantic checks (syntax errors only)
+mermaid-lint --fix                  # autofix mechanical issues in place
+mermaid-lint --cache                # skip files unchanged since the last --cache run
 mermaid-lint explain no-self-loop   # print a rule's default severity, scope, and rationale
 ```
 
 **Exit codes:** `0` = all valid · `1` = validation failures (or warnings with `--strict`) · `2` = usage/IO error
+
+`--cache` stores results in `.mermaidlintcache` (override with `--cache-location <path>`) — add it to your `.gitignore`. See [docs/cli.md](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#caching) for what invalidates it.
 
 ## Configuration
 
