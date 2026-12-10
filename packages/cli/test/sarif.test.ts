@@ -161,6 +161,32 @@ describe('--format sarif', () => {
     }
   });
 
+  it('reports document-level findings at the directive, and counts them toward the exit code', () => {
+    const tmp = tmpDir();
+    // A file-scope directive that suppresses nothing: a document-level
+    // suppression-unused finding, owned by no diagram.
+    writeFileSync(
+      join(tmp, 'stale.md'),
+      `# Stale\n\n<!-- mermaid-lint-disable-file duplicate-ids: stale -->\n\n${'```mermaid\nflowchart LR\n  A --> B\n```\n'}`,
+    );
+    const r = run(['--format', 'sarif', 'stale.md'], tmp);
+    expect(r.status).toBe(0);
+    const sarif = expectValidSarif(r.stdout);
+    const { results, tool } = sarif.runs[0];
+    expect(results).toHaveLength(1);
+    const [result] = results;
+    expect(result.ruleId).toBe('suppression-unused');
+    expect(tool.driver.rules[result.ruleIndex].id).toBe('suppression-unused');
+    expect(result.level).toBe('warning');
+    expect(result.locations[0].physicalLocation).toEqual({
+      artifactLocation: { uri: 'stale.md' },
+      region: { startLine: 3, startColumn: 1 },
+    });
+    expect(run(['--format', 'sarif', '--strict', 'stale.md'], tmp).status).toBe(
+      1,
+    );
+  });
+
   it('keeps the text/json exit codes: warnings alone exit 0, --strict makes them exit 1', () => {
     const tmp = tmpDir();
     writeFileSync(join(tmp, 'warn.md'), WARNING);

@@ -2,64 +2,37 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import {
-  ALL_FENCE_MARKERS,
-  ChangedFilesError,
   type Diagnostic,
   type FenceMarker,
   type ResolvedRules,
   SYNTAX_RULE_ID,
-  blockToDiagnostics,
-  discoverFiles,
   explainRule,
-  extractMermaidBlocks,
   fixText,
   getEngineVersions,
-  isFenceMarker,
   isRuleId,
-  isRuleSeverity,
-  loadConfig,
-  resolveRules,
 } from '@mermaid-lint/core';
 import chalk from 'chalk';
-import fg from 'fast-glob';
-import { type CachedBlock, LintCache, cacheKey, hashContent } from './cache.js';
+import { parseArgs } from './args.js';
+import { LintCache, cacheKey } from './cache.js';
+import { runDoctor } from './doctor.js';
+import { lintContent } from './lint-file.js';
 import {
   type SarifFileInput,
   type SarifReadError,
   buildSarif,
 } from './sarif.js';
+import { prepareRun } from './setup.js';
+import {
+  addFile,
+  addUnreadable,
+  createTally,
+  formatRollup,
+  shouldShowDoctorHint,
+} from './stats.js';
 
 const { version } = createRequire(import.meta.url)('../package.json') as {
   version: string;
 };
-
-const FORMATS = ['text', 'json', 'sarif'] as const;
-type Format = (typeof FORMATS)[number];
-
-function isFormat(value: unknown): value is Format {
-  return (FORMATS as readonly unknown[]).includes(value);
-}
-
-interface Args {
-  quiet: boolean;
-  all: boolean;
-  paths: string[];
-  help: boolean;
-  format: Format | null;
-  noSemantic: boolean;
-  strict: boolean;
-  noGitignore: boolean;
-  stdin: boolean;
-  include: string[];
-  exclude: string[];
-  ext: string[];
-  error: string | null;
-  fix: boolean;
-  changed: boolean;
-  since: string | null;
-  cache: boolean;
-  cacheLocation: string;
-}
 
 interface DiagramResult {
   line: number;
@@ -85,6 +58,8 @@ interface DiagramResult {
 interface FileResult {
   path: string;
   diagrams: DiagramResult[];
+  /** Document-level findings: file-scope directive problems and unused file directives. */
+  warnings: DiagramResult['warnings'];
 }
 
 interface JsonOutput {
@@ -100,136 +75,16 @@ interface JsonOutput {
   };
 }
 
-function parseArgs(argv: string[]): Args {
-  const args: Args = {
-    quiet: false,
-    all: false,
-    paths: [],
-    help: false,
-    format: null,
-    noSemantic: false,
-    strict: false,
-    noGitignore: false,
-    stdin: false,
-    include: [],
-    exclude: [],
-    ext: [],
-    error: null,
-    fix: false,
-    changed: false,
-    since: null,
-    cache: false,
-    cacheLocation: '.mermaidlintcache',
-  };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === '-') args.stdin = true;
-    else if (a === '--quiet') args.quiet = true;
-    else if (a === '--all') args.all = true;
-    else if (a === '--help' || a === '-h') args.help = true;
-    else if (a === '--no-gitignore') args.noGitignore = true;
-    else if (a === '--format') {
-      const val = argv[++i];
-      if (!isFormat(val)) {
-        args.error = `--format must be text, json, or sarif${val ? `, got: ${val}` : ''}`;
-        break;
-      }
-      args.format = val;
-    } else if (a.startsWith('--format=')) {
-      const val = a.slice('--format='.length);
-      if (!isFormat(val)) {
-        args.error = `--format must be text, json, or sarif, got: ${val}`;
-        break;
-      }
-      args.format = val;
-    } else if (a === '--no-semantic') args.noSemantic = true;
-    else if (a === '--strict') args.strict = true;
-    else if (a === '--fix') args.fix = true;
-    else if (a === '--changed') args.changed = true;
-    else if (a === '--since' || a.startsWith('--since=')) {
-      const val = a.startsWith('--since=')
-        ? a.slice('--since='.length)
-        : argv[++i];
-      // A ref never starts with `-`; this is the next flag, not a ref.
-      if (!val || val.startsWith('-')) {
-        args.error = '--since requires a git ref (e.g. --since origin/main)';
-        break;
-      }
-      args.since = val;
-    } else if (a === '--cache') args.cache = true;
-    else if (a === '--cache-location' || a.startsWith('--cache-location=')) {
-      const val = a.startsWith('--cache-location=')
-        ? a.slice('--cache-location='.length)
-        : argv[++i];
-      if (!val) {
-        args.error = '--cache-location requires a path argument';
-        break;
-      }
-      args.cacheLocation = val;
-    } else if (a === '--include' || a.startsWith('--include=')) {
-      const val = a.startsWith('--include=')
-        ? a.slice('--include='.length)
-        : argv[++i];
-      if (!val) {
-        args.error = '--include requires a glob argument';
-        break;
-      }
-      args.include.push(val);
-    } else if (a === '--exclude' || a.startsWith('--exclude=')) {
-      const val = a.startsWith('--exclude=')
-        ? a.slice('--exclude='.length)
-        : argv[++i];
-      if (!val) {
-        args.error = '--exclude requires a glob argument';
-        break;
-      }
-      args.exclude.push(val);
-    } else if (a === '--ext' || a.startsWith('--ext=')) {
-      const val = a.startsWith('--ext=') ? a.slice('--ext='.length) : argv[++i];
-      if (!val) {
-        args.error = '--ext requires an extension argument (e.g. --ext crv)';
-        break;
-      }
-      args.ext.push(...val.split(','));
-    } else if (a.startsWith('--')) {
-      args.error = `unknown flag: ${a}`;
-      break;
-    } else args.paths.push(a);
-  }
-  if (!args.error && args.changed && args.since !== null) {
-    args.error =
-      '--changed and --since cannot be combined (--changed is --since HEAD)';
-  }
-  return args;
-}
-
-function expandGlobs(paths: string[]): string[] {
-  return paths.flatMap((p) => {
-    if (!/[*?{[]/.test(p)) return [p];
-    // cmd and PowerShell do not expand globs, so on Windows a pattern arrives
-    // with the separators the user typed — and fast-glob reads `\` as an
-    // escape, never a separator, so `docs\*.md` would match nothing. Only on
-    // win32: elsewhere `\` is a legal filename character and a real escape.
-    const pattern = process.platform === 'win32' ? p.replaceAll('\\', '/') : p;
-    try {
-      return fg.sync(pattern, { dot: false, onlyFiles: true });
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      process.stderr.write(
-        `warning: glob expansion failed for "${p}": ${msg}\n`,
-      );
-      return [];
-    }
-  });
-}
-
 function printHelp(): void {
   process.stdout.write(`Usage: mermaid-lint [--all] [--changed | --since <ref>] [--quiet] [--strict] [--no-semantic] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [--format text|json|sarif] [--fix] [--cache] [--cache-location <path>] [paths...] [-]
        mermaid-lint explain <rule-id>
+       mermaid-lint doctor [options] [paths...]
 
   paths              Files or glob patterns to validate. Overrides default discovery.
   -                  Read from stdin (pipe: cat file.mmd | mermaid-lint -).
   explain <rule-id>  Print a rule's default severity, scope, and rationale.
+  doctor             Report on the repo's diagrams: types, largest, findings by
+                     rule, suppressions. See mermaid-lint doctor --help.
   (no args)          Default: git-tracked *.md / *.mdx / *.markdown / *.mmd files.
   --all              Scan every supported file on disk; skips node_modules/.
   --no-gitignore     Scan filesystem instead of git-tracked files; finds gitignored docs.
@@ -271,72 +126,54 @@ Exit codes:
 `);
 }
 
-async function readStdin(): Promise<string> {
-  process.stdin.setEncoding('utf8');
-  let out = '';
-  for await (const chunk of process.stdin) out += chunk as string;
-  return out;
-}
-
-/**
- * Lint one file's contents into the per-diagram results both formatters read.
- *
- * With a cache, a file whose contents hash to the stored entry is answered
- * from it, and a fresh result is stored for the next run. The cache holds
- * exactly what this returns, so a replayed run formats the same bytes as a
- * fresh one.
- */
-async function lintContent(
-  filePath: string,
-  text: string,
-  rules: ResolvedRules,
-  fences: readonly FenceMarker[],
-  cache?: LintCache,
-): Promise<CachedBlock[]> {
-  const hash = cache ? hashContent(text) : '';
-  const hit = cache?.get(filePath, hash);
-  if (hit) return hit;
-  const results: CachedBlock[] = [];
-  for (const block of extractMermaidBlocks(filePath, text, { fences })) {
-    results.push({
-      line: block.line,
-      col: block.col,
-      type: block.type,
-      diagnostics: await blockToDiagnostics(block, rules),
-    });
-  }
-  cache?.set(filePath, hash, results);
-  return results;
-}
-
 async function runTextMode(
   files: string[],
   quiet: boolean,
   rules: ResolvedRules,
   strict: boolean,
   fences: readonly FenceMarker[],
+  fix: boolean,
   stdinEntry?: { path: string; content: string },
   cache?: LintCache,
 ): Promise<number> {
   let blockCount = 0;
   let failures = 0;
   let warningCount = 0;
-  const typeCounts: Record<string, number> = {};
+  const tally = createTally();
 
   // Under --strict a warning fails the run, which makes it a failure for
   // reporting too — `--quiet` promises "only failures + summary", so silencing
   // it would exit 1 with nothing to act on.
   const showWarnings = !quiet || strict;
 
+  // A non-syntax finding: an "error"-severity one fails the run like a parse
+  // error; a warning only counts (and prints unless --quiet).
+  const reportFinding = (path: string, d: Diagnostic) => {
+    if (d.severity === 'error') {
+      failures++;
+      process.stdout.write(
+        `${chalk.bold(path)}:${d.line}:${d.column}: ${chalk.red('error:')} ${d.ruleId}: ${d.message}\n`,
+      );
+    } else {
+      warningCount++;
+      if (showWarnings) {
+        process.stdout.write(
+          `${chalk.bold(path)}:${d.line}:${d.column}: ${chalk.yellow('warning:')} ${d.ruleId}: ${d.message}\n`,
+        );
+      }
+    }
+  };
+
   const processContent = async (
     filePath: string,
     text: string,
     fileCache?: LintCache,
   ) => {
-    const blocks = await lintContent(filePath, text, rules, fences, fileCache);
+    const result = await lintContent(filePath, text, rules, fences, fileCache);
+    addFile(tally, filePath, result);
+    const { blocks, document } = result;
     for (const block of blocks) {
       blockCount++;
-      typeCounts[block.type] = (typeCounts[block.type] ?? 0) + 1;
       for (const d of block.diagnostics) {
         if (d.ruleId === SYNTAX_RULE_ID) {
           failures++;
@@ -348,22 +185,12 @@ async function runTextMode(
           if (d.suggestion !== undefined) {
             process.stdout.write(`  did you mean: ${d.suggestion}\n`);
           }
-        } else if (d.severity === 'error') {
-          // An "error"-severity finding fails the run like a parse error.
-          failures++;
-          process.stdout.write(
-            `${chalk.bold(filePath)}:${d.line}:${d.column}: ${chalk.red('error:')} ${d.ruleId}: ${d.message}\n`,
-          );
         } else {
-          warningCount++;
-          if (showWarnings) {
-            process.stdout.write(
-              `${chalk.bold(filePath)}:${d.line}:${d.column}: ${chalk.yellow('warning:')} ${d.ruleId}: ${d.message}\n`,
-            );
-          }
+          reportFinding(filePath, d);
         }
       }
     }
+    for (const d of document) reportFinding(filePath, d);
   };
 
   if (stdinEntry) {
@@ -379,6 +206,7 @@ async function runTextMode(
       text = readFileSync(file, 'utf8');
     } catch (err: unknown) {
       failures++;
+      addUnreadable(tally);
       const msg = err instanceof Error ? err.message : String(err);
       process.stdout.write(
         `${chalk.bold(file)}:0:0: ${chalk.red('parse error:')} cannot read file: ${msg}\n`,
@@ -405,7 +233,22 @@ async function runTextMode(
   process.stderr.write(
     `checked ${blockCount} diagram${blockCount !== 1 ? 's' : ''} in ${totalFiles} file${totalFiles !== 1 ? 's' : ''} — ${summaryStr}\n`,
   );
-  printTypeDistribution(typeCounts);
+  const rollup = formatRollup(tally);
+  if (rollup !== null) process.stderr.write(`${rollup}\n`);
+  printTypeDistribution(tally.types);
+  if (
+    shouldShowDoctorHint({
+      isTTY: !!process.stderr.isTTY,
+      quiet,
+      ci: process.env.CI,
+      diagrams: tally.diagrams,
+      fix,
+    })
+  ) {
+    process.stderr.write(
+      chalk.dim('  run mermaid-lint doctor for a full report\n'),
+    );
+  }
   return failures > 0 || strictFailure ? 1 : 0;
 }
 
@@ -429,7 +272,19 @@ async function runJsonMode(
     fileCache?: LintCache,
   ) => {
     const diagrams: DiagramResult[] = [];
-    const blocks = await lintContent(filePath, text, rules, fences, fileCache);
+    const { blocks, document } = await lintContent(
+      filePath,
+      text,
+      rules,
+      fences,
+      fileCache,
+    );
+    const toWarning = (d: Diagnostic) => ({
+      rule: d.ruleId,
+      message: d.message,
+      line: d.line,
+      severity: d.severity === 'error' ? ('error' as const) : ('warn' as const),
+    });
     for (const block of blocks) {
       const { diagnostics } = block;
       const syntaxDiag = diagnostics.find((d) => d.ruleId === SYNTAX_RULE_ID);
@@ -446,13 +301,7 @@ async function runJsonMode(
         col: block.col,
         type: block.type,
         ok: !syntaxDiag,
-        warnings: warningDiags.map((d) => ({
-          rule: d.ruleId,
-          message: d.message,
-          line: d.line,
-          severity:
-            d.severity === 'error' ? ('error' as const) : ('warn' as const),
-        })),
+        warnings: warningDiags.map(toWarning),
       };
       if (syntaxDiag) {
         failures++;
@@ -467,7 +316,18 @@ async function runJsonMode(
       }
       diagrams.push(dr);
     }
-    fileResults.push({ path: filePath, diagrams });
+    // Document-level findings are counted like diagram warnings: toward
+    // summary.warnings, and by severity toward the exit code.
+    totalWarnings += document.length;
+    for (const d of document) {
+      if (d.severity === 'error') errorFindings++;
+      else warnFindings++;
+    }
+    fileResults.push({
+      path: filePath,
+      diagrams,
+      warnings: document.map(toWarning),
+    });
   };
 
   if (stdinEntry) {
@@ -492,6 +352,7 @@ async function runJsonMode(
             warnings: [],
           },
         ],
+        warnings: [],
       });
       failures++;
       continue;
@@ -500,6 +361,9 @@ async function runJsonMode(
   }
 
   const allDiagrams = fileResults.flatMap((f) => f.diagrams);
+
+  // Derived from the emitted diagrams, not the tally: an unreadable file's
+  // placeholder diagram counts as `unknown`, as it always has in this summary.
   const typeCounts: Record<string, number> = {};
   for (const d of allDiagrams) {
     typeCounts[d.type] = (typeCounts[d.type] ?? 0) + 1;
@@ -541,8 +405,19 @@ async function runSarifMode(
     text: string,
     fileCache?: LintCache,
   ) => {
-    const blocks = await lintContent(filePath, text, rules, fences, fileCache);
-    const diagnostics: Diagnostic[] = blocks.flatMap((b) => b.diagnostics);
+    const { blocks, document } = await lintContent(
+      filePath,
+      text,
+      rules,
+      fences,
+      fileCache,
+    );
+    // Each diagram's findings, then the document-level ones, at the
+    // directive's own line: the order and positions text and JSON report.
+    const diagnostics: Diagnostic[] = [
+      ...blocks.flatMap((b) => b.diagnostics),
+      ...document,
+    ];
     // Counted exactly as text/json mode does, so the exit code matches.
     for (const d of diagnostics) {
       if (d.ruleId === SYNTAX_RULE_ID || d.severity === 'error') failures++;
@@ -640,7 +515,10 @@ async function main(argv: string[]): Promise<number> {
   if (argv[0] === 'explain') {
     return runExplain(argv.slice(1));
   }
-  const args = parseArgs(argv);
+  if (argv[0] === 'doctor') {
+    return runDoctor(argv.slice(1), version);
+  }
+  const args = parseArgs(argv, 'lint');
   if (args.help) {
     printHelp();
     return 0;
@@ -651,126 +529,20 @@ async function main(argv: string[]): Promise<number> {
     return 2;
   }
 
-  let stdinEntry: { path: string; content: string } | undefined;
-  if (args.stdin) {
-    if (process.stdin.isTTY) {
-      process.stderr.write(
-        'error: stdin is a TTY — pipe content or pass file paths\n',
-      );
-      return 2;
-    }
-    stdinEntry = { path: '<stdin>', content: await readStdin() };
-  }
-
-  const changedSince = args.since ?? (args.changed ? 'HEAD' : undefined);
-  if (changedSince !== undefined && stdinEntry) {
-    process.stderr.write(
-      'error: --changed / --since cannot be combined with stdin (-)\n',
-    );
-    return 2;
-  }
-
-  const config = await loadConfig();
-
-  if (config.format !== undefined && !isFormat(config.format)) {
-    process.stderr.write(
-      `config error: format must be "text", "json", or "sarif", got: "${config.format}"\n`,
-    );
-    return 2;
-  }
-
-  if (config.fences !== undefined) {
-    if (!Array.isArray(config.fences) || !config.fences.every(isFenceMarker)) {
-      process.stderr.write(
-        'config error: fences must be an array of "backtick" and/or "tilde"\n',
-      );
-      return 2;
-    }
-  }
-
-  if (config.rules !== undefined) {
-    if (typeof config.rules !== 'object' || config.rules === null) {
-      process.stderr.write('config error: rules must be an object\n');
-      return 2;
-    }
-    for (const [rule, severity] of Object.entries(config.rules)) {
-      if (!isRuleSeverity(severity)) {
-        process.stderr.write(
-          `config error: rules.${rule} must be "off", "warn", or "error", got: ${JSON.stringify(severity)}\n`,
-        );
-        return 2;
-      }
-    }
-  }
-
-  const fences: readonly FenceMarker[] = config.fences ?? ALL_FENCE_MARKERS;
-  const strict = args.strict || (config.strict ?? false);
-  // `--no-semantic` / `config.semantic: false` disables every rule; otherwise
-  // the config `rules` map layers over the built-in defaults.
-  const rules = resolveRules({
-    rules: config.rules,
-    semantic: args.noSemantic || config.semantic === false ? false : undefined,
-  });
-  const format: Format = args.format ?? config.format ?? 'text';
-
-  let expandedPaths: string[];
-  if (args.paths.length > 0 || args.include.length > 0) {
-    expandedPaths = expandGlobs([...args.paths, ...args.include]);
-  } else if (config.files && config.files.length > 0 && !args.all) {
-    expandedPaths = expandGlobs(config.files);
-    if (expandedPaths.length === 0) {
-      process.stderr.write(
-        'no files matched the glob patterns in your config file\n',
-      );
-      return 2;
-    }
-  } else {
-    expandedPaths = [];
-  }
-
-  const ignore = [...(config.ignore ?? []), ...args.exclude];
-  const extensions = [...args.ext, ...(config.extensions ?? [])];
-
-  const shouldDiscover =
-    expandedPaths.length > 0 || args.all || args.noGitignore || !stdinEntry;
-  let files: string[] = [];
-  if (shouldDiscover) {
-    try {
-      files = discoverFiles({
-        all: args.all,
-        paths: expandedPaths.length ? expandedPaths : undefined,
-        ignore,
-        noGitignore: args.noGitignore,
-        extensions,
-        changedSince,
-      });
-    } catch (err: unknown) {
-      if (!(err instanceof ChangedFilesError)) throw err;
-      process.stderr.write(`error: ${err.message}\n`);
-      return 2;
-    }
-  }
+  const prepared = await prepareRun(args);
+  if (typeof prepared === 'number') return prepared;
+  const { files, rules, strict, fences, stdinEntry } = prepared;
+  const format = args.format ?? prepared.configFormat ?? 'text';
 
   // Nothing changed is a clean run, not a missing-files error — but say so,
   // so it cannot be mistaken for a pass over the whole repo. JSON mode keeps
   // stderr silent and reports an empty, still-parseable result instead, and
   // so does SARIF mode: code-scanning uploads expect a log on every run.
-  if (changedSince !== undefined && files.length === 0) {
+  if (prepared.changedSince !== undefined && files.length === 0) {
     if (format === 'json') return runJsonMode([], rules, strict, fences);
     if (format === 'sarif') return runSarifMode([], rules, strict, fences);
     process.stderr.write('no changed files to lint\n');
     return 0;
-  }
-
-  if (files.length === 0 && !stdinEntry) {
-    process.stderr.write(
-      args.paths.length > 0 || args.include.length > 0
-        ? 'no files matched the given paths\n'
-        : args.all || args.noGitignore
-          ? 'no supported files found on disk\n'
-          : 'no tracked files found (is this a git checkout? try --all)\n',
-    );
-    return 2;
   }
 
   if (args.fix) {
@@ -825,6 +597,7 @@ async function main(argv: string[]): Promise<number> {
             rules,
             strict,
             fences,
+            args.fix,
             stdinEntry,
             cache,
           );

@@ -5,6 +5,7 @@ import {
   type Diagnostic,
   blockToDiagnostics,
   extractMermaidBlocks,
+  lintDocument,
   lintMarkdown,
 } from '../index.js';
 
@@ -1387,5 +1388,59 @@ describe('dogfooding: this repo lints clean', () => {
       d.ruleId.startsWith('suppression-'),
     );
     expect(suppressionDiags).toEqual([]);
+  });
+});
+
+describe('lintDocument', () => {
+  const staleText =
+    '# Doc\n\n' +
+    '<!-- mermaid-lint-disable-file duplicate-ids: no longer needed -->\n\n' +
+    '```mermaid\nflowchart LR\n  A --> B\n```\n\n' +
+    '```mermaid\nflowchart LR\n  C --> D\n```\n\n' +
+    '```mermaid\nflowchart LR\n  E --> F\n```\n';
+  const proseText =
+    '# Doc\n\n<!-- mermaid-lint-disable-file all: leftover -->\n\nprose only\n';
+  const mmdText = 'flowchart LR\n  A --> B\n';
+
+  it('separates a stale file directive into document', async () => {
+    const result = await lintDocument('a.md', staleText);
+    expect(result.blocks).toHaveLength(3);
+    for (const b of result.blocks) {
+      expect(b.diagnostics.some((d) => d.ruleId === 'suppression-unused')).toBe(
+        false,
+      );
+    }
+    expect(result.document).toHaveLength(1);
+    expect(result.document[0].ruleId).toBe('suppression-unused');
+    expect(result.document[0].line).toBe(3);
+    expect(result.document[0].column).toBe(1);
+  });
+
+  it('returns a document finding for a diagram-less file', async () => {
+    const result = await lintDocument('a.md', proseText);
+    expect(result.blocks).toEqual([]);
+    expect(result.document).toHaveLength(1);
+    expect(result.document[0].ruleId).toBe('suppression-unused');
+    expect(result.document[0].line).toBe(3);
+  });
+
+  it('has no document findings for .mmd', async () => {
+    const result = await lintDocument('a.mmd', mmdText);
+    expect(result.blocks).toHaveLength(1);
+    expect(result.document).toEqual([]);
+  });
+
+  it('matches lintMarkdown', async () => {
+    for (const [path, text] of [
+      ['a.md', staleText],
+      ['a.md', proseText],
+      ['a.mmd', mmdText],
+    ]) {
+      const r = await lintDocument(path, text);
+      expect(await lintMarkdown(path, text)).toEqual([
+        ...r.blocks.flatMap((b) => b.diagnostics),
+        ...r.document,
+      ]);
+    }
   });
 });

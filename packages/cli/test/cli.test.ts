@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -210,7 +211,7 @@ describe('mermaid-lint CLI', () => {
     const r = run(['--format', 'json', join(tmp, 'ok.md')], tmp);
     expect(r.status).toBe(0);
     const json = JSON.parse(r.stdout);
-    expect(json.version).toBe('0.57.0');
+    expect(json.version).toBe('0.58.0');
     expect(json.files).toHaveLength(1);
     expect(json.files[0].diagrams[0].ok).toBe(true);
     expect(json.files[0].diagrams[0].type).toBe('flowchart');
@@ -403,7 +404,7 @@ describe('mermaid-lint CLI', () => {
     // An error-severity finding fails the run even though the diagram parses.
     expect(r.status).toBe(1);
     const json = JSON.parse(r.stdout);
-    expect(json.version).toBe('0.57.0');
+    expect(json.version).toBe('0.58.0');
     expect(json.files[0].diagrams[0].ok).toBe(true);
     expect(json.files[0].diagrams[0].warnings).toHaveLength(1);
     expect(json.files[0].diagrams[0].warnings[0].rule).toBe('duplicate-ids');
@@ -1435,10 +1436,476 @@ describe('mermaid-lint CLI', () => {
       expect(r.stderr).toContain('warning: cannot write cache');
     });
 
+    // A stale file-scope directive (a document-level finding) and two
+    // warn-severity rules, so the rollup prints and every count it reads has
+    // to survive the cache.
+    function documentFindingsProject(): string {
+      const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-cache-'));
+      writeFileSync(
+        join(dir, 'doc.md'),
+        [
+          '<!-- mermaid-lint-disable-file duplicate-ids: stale -->',
+          '',
+          '```mermaid',
+          'flowchart LR',
+          '  A --> A',
+          '```',
+          '',
+          '```mermaid',
+          'graph LR',
+          '  B --> C',
+          '```',
+          '',
+        ].join('\n'),
+      );
+      return dir;
+    }
+
+    for (const flags of [[], ['--format', 'json'], ['--format', 'sarif']]) {
+      it(`replays document-level findings and the rollup: ${flags.join(' ') || '(defaults)'}`, () => {
+        const dir = documentFindingsProject();
+        const uncached = run([...flags, 'doc.md'], dir);
+        const cold = run(['--cache', ...flags, 'doc.md'], dir);
+        const warm = run(['--cache', ...flags, 'doc.md'], dir);
+        expect(uncached.stdout).toContain('suppression-unused');
+        if (flags.length === 0) {
+          expect(uncached.stderr).toContain('most common:');
+        }
+        expect(outcome(cold)).toEqual(outcome(uncached));
+        expect(outcome(warm)).toEqual(outcome(uncached));
+      });
+    }
+
+    it('stores document-level findings in the cache entry', () => {
+      const dir = documentFindingsProject();
+      run(['--cache', 'doc.md'], dir);
+      const data = JSON.parse(readFileSync(join(dir, CACHE), 'utf8'));
+      expect(data.files['doc.md'].document).toEqual([
+        expect.objectContaining({ ruleId: 'suppression-unused', line: 1 }),
+      ]);
+    });
+
     it('documents --cache and --cache-location in --help', () => {
       const r = run(['--help'], '.');
       expect(r.stdout).toContain('--cache ');
       expect(r.stdout).toContain('--cache-location <path>');
+    });
+  });
+
+  describe('document-level findings', () => {
+    const STALE =
+      '<!-- mermaid-lint-disable-file duplicate-ids: stale -->\n\n```mermaid\nflowchart LR\n  A --> B\n```\n';
+
+    function writeTmp(name: string, content: string) {
+      const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      writeFileSync(join(tmp, name), content);
+      return { tmp, file: join(tmp, name) };
+    }
+
+    it('text mode reports an unused file directive', () => {
+      const { tmp, file } = writeTmp('stale.md', STALE);
+      const r = run([file], tmp);
+      expect(r.stdout).toContain(':1:1: ');
+      expect(r.stdout).toContain('warning: suppression-unused:');
+      expect(r.status).toBe(0);
+    });
+
+    it('--strict fails on an unused file directive', () => {
+      const { tmp, file } = writeTmp('stale.md', STALE);
+      const r = run(['--strict', file], tmp);
+      expect(r.status).toBe(1);
+    });
+
+    it('an error-severity document finding fails the run in text and json', () => {
+      const { tmp, file } = writeTmp('stale.md', STALE);
+      writeFileSync(
+        join(tmp, '.mermaidlintrc.json'),
+        JSON.stringify({ rules: { 'suppression-unused': 'error' } }),
+      );
+      const r = run([file], tmp);
+      expect(r.stdout).toContain('error: suppression-unused:');
+      expect(r.status).toBe(1);
+      const j = run(['--format', 'json', file], tmp);
+      expect(j.status).toBe(1);
+      expect(JSON.parse(j.stdout).files[0].warnings).toEqual([
+        expect.objectContaining({
+          rule: 'suppression-unused',
+          severity: 'error',
+        }),
+      ]);
+    });
+
+    it('--strict --quiet still prints the document warning that fails the run', () => {
+      const { tmp, file } = writeTmp('stale.md', STALE);
+      const r = run(['--strict', '--quiet', file], tmp);
+      expect(r.stdout).toContain('warning: suppression-unused:');
+      expect(r.status).toBe(1);
+    });
+
+    it('json mode puts document findings in files[].warnings', () => {
+      const { tmp, file } = writeTmp('stale.md', STALE);
+      const json = JSON.parse(run(['--format', 'json', file], tmp).stdout);
+      expect(json.files[0].warnings).toEqual([
+        expect.objectContaining({
+          rule: 'suppression-unused',
+          line: 1,
+          severity: 'warn',
+        }),
+      ]);
+      expect(json.files[0].diagrams[0].warnings).toEqual([]);
+      expect(json.summary.warnings).toBe(1);
+    });
+
+    it('json mode lists a diagram-less file with a document finding', () => {
+      const { tmp, file } = writeTmp(
+        'typo.md',
+        '# Doc\n\n<!-- mermaid-lint-disable-file duplicat-ids: typo -->\n',
+      );
+      const json = JSON.parse(run(['--format', 'json', file], tmp).stdout);
+      expect(json.files).toHaveLength(1);
+      expect(json.files[0].diagrams).toEqual([]);
+      expect(json.files[0].warnings).toContainEqual(
+        expect.objectContaining({ rule: 'suppression-unknown-rule' }),
+      );
+    });
+
+    it('json mode always includes files[].warnings', () => {
+      const { tmp, file } = writeTmp(
+        'ok.md',
+        '```mermaid\nflowchart LR\n  A --> B\n```\n',
+      );
+      const json = JSON.parse(run(['--format', 'json', file], tmp).stdout);
+      expect(json.files[0].warnings).toEqual([]);
+    });
+
+    it('stdin input reports document findings', () => {
+      const r = runWithStdin(['-'], tmpdir(), STALE);
+      expect(r.stdout).toContain('<stdin>:1:1:');
+      expect(r.stdout).toContain('suppression-unused');
+    });
+
+    it('.mmd output is unchanged', () => {
+      const { tmp, file } = writeTmp('a.mmd', 'flowchart LR\n  A --> B\n');
+      const json = JSON.parse(run(['--format', 'json', file], tmp).stdout);
+      expect(json.files[0].warnings).toEqual([]);
+      expect(json.files[0].diagrams).toHaveLength(1);
+      expect(json.files[0].diagrams[0].ok).toBe(true);
+    });
+  });
+  describe('rollup and doctor hint', () => {
+    const twoRules =
+      '```mermaid\nflowchart LR\n  A --> A\n  B --> B\n  A[x]\n  A[y]\n```\n';
+    const oneRule = '```mermaid\nflowchart LR\n  A --> A\n  B --> B\n```\n';
+    const fixture = (content: string) => {
+      const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      writeFileSync(join(tmp, 'doc.md'), content);
+      return tmp;
+    };
+
+    it('rollup line appears on stderr with two rules', () => {
+      const tmp = fixture(twoRules);
+      const r = run(['doc.md'], tmp);
+      expect(r.stderr).toContain(
+        '  most common: no-self-loop ×2, duplicate-ids ×1',
+      );
+      expect(r.stdout).not.toContain('most common:');
+    });
+
+    it('rollup absent with one rule', () => {
+      const r = run(['doc.md'], fixture(oneRule));
+      expect(r.stderr).not.toContain('most common:');
+    });
+
+    it('rollup shown under --quiet', () => {
+      const r = run(['--quiet', 'doc.md'], fixture(twoRules));
+      expect(r.stderr).toContain('most common:');
+    });
+
+    for (const format of ['json', 'sarif']) {
+      it(`no rollup or hint with --format ${format}: stderr stays silent`, () => {
+        const r = run(['--format', format, 'doc.md'], fixture(twoRules));
+        expect(r.stderr).toBe('');
+      });
+    }
+
+    it('no doctor hint when not a TTY', () => {
+      const r = run(['doc.md'], fixture(twoRules));
+      expect(r.stderr).not.toContain('mermaid-lint doctor');
+    });
+
+    // A mode-000 file passes discovery but fails to read. chmod is a no-op on
+    // Windows and root ignores it, so neither can produce the failure.
+    it.runIf(process.platform !== 'win32' && process.getuid?.() !== 0)(
+      '--format json counts an unreadable path as unknown in summary.types',
+      () => {
+        const tmp = fixture(oneRule);
+        writeFileSync(join(tmp, 'adir.md'), oneRule);
+        chmodSync(join(tmp, 'adir.md'), 0o000);
+        const r = run(['--format', 'json', 'doc.md', 'adir.md'], tmp);
+        const { summary } = JSON.parse(r.stdout);
+        expect(summary.types.unknown).toBe(1);
+        expect(summary.diagrams).toBe(
+          Object.values<number>(summary.types).reduce((a, b) => a + b, 0),
+        );
+      },
+    );
+
+    it('--format json is unchanged by the rollup', () => {
+      const r = run(['--format', 'json', 'doc.md'], fixture(twoRules));
+      expect(r.stderr).toBe('');
+      const out = JSON.parse(r.stdout);
+      expect(out.summary.types).toEqual({ flowchart: 1 });
+    });
+  });
+
+  describe('doctor', () => {
+    const fence = (body: string) => `\`\`\`mermaid\n${body}\n\`\`\`\n`;
+
+    function doctorFixture(): string {
+      const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      writeFileSync(
+        join(tmp, 'flows.md'),
+        `${fence('flowchart LR\n  A --> A')}\n${fence('flowchart LR\n  A --> B')}`,
+      );
+      writeFileSync(
+        join(tmp, 'broken.md'),
+        fence('sequenceDiagram\n  Alice->>Bob hello there'),
+      );
+      writeFileSync(
+        join(tmp, 'prose.md'),
+        '<!-- mermaid-lint-disable-file duplicate-ids: legacy -->\n\nNo diagrams here.\n',
+      );
+      return tmp;
+    }
+
+    it('--format json reports counts, errors and suppressions', () => {
+      const r = run(['doctor', '--all', '--format', 'json'], doctorFixture());
+      expect(r.status).toBe(0);
+      expect(r.stderr).toBe('');
+      const out = JSON.parse(r.stdout);
+      expect(out.version).toMatch(/^\d+\.\d+\.\d+/);
+      expect(out.diagrams).toBe(3);
+      expect(out.files).toEqual({ scanned: 3, withDiagrams: 2, unreadable: 0 });
+      expect(out.types).toEqual({ flowchart: 2, sequenceDiagram: 1 });
+      expect(out.errors.byRule.mermaid).toBe(1);
+      expect(out.warnings.byRule).toEqual({
+        'no-self-loop': 1,
+        'suppression-unused': 1,
+      });
+      expect(out.suppressions).toEqual({ total: 1, stale: 1 });
+      expect(out.facts).toContain('2 diagram types in use');
+    });
+
+    it('text exits 0 despite a parse error', () => {
+      const r = run(['doctor', '--all'], doctorFixture());
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain('🩺 3 diagrams in 2 files');
+      // Progress lines are for a TTY only.
+      expect(r.stderr).toBe('');
+    });
+
+    it('ignores the config file format', () => {
+      const tmp = doctorFixture();
+      writeFileSync(join(tmp, '.mermaidlintrc'), '{ "format": "json" }\n');
+      const r = run(['doctor', '--all'], tmp);
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain('🩺 3 diagrams in 2 files');
+    });
+
+    it('--no-semantic makes stale unknown', () => {
+      const r = run(
+        ['doctor', '--all', '--no-semantic', '--format', 'json'],
+        doctorFixture(),
+      );
+      expect(r.status).toBe(0);
+      expect(JSON.parse(r.stdout).suppressions).toEqual({
+        total: 1,
+        stale: null,
+      });
+    });
+
+    it('a config that turns suppression-unused off makes stale unknown', () => {
+      const tmp = doctorFixture();
+      writeFileSync(
+        join(tmp, '.mermaidlintrc'),
+        '{ "rules": { "suppression-unused": "off" } }\n',
+      );
+      const r = run(['doctor', '--all', '--format=json'], tmp);
+      expect(JSON.parse(r.stdout).suppressions.stale).toBeNull();
+    });
+
+    for (const flag of ['--fix', '--strict', '--quiet', '-']) {
+      it(`rejects ${flag} as a usage error`, () => {
+        const r = run(['doctor', flag], doctorFixture());
+        expect(r.status).toBe(2);
+        expect(r.stderr).toContain(`${flag} is not supported by doctor`);
+        expect(r.stdout).toBe('');
+      });
+    }
+
+    for (const [flag, argv] of [
+      ['--changed', ['--changed']],
+      ['--since', ['--since', 'HEAD']],
+      ['--since', ['--since=HEAD']],
+      ['--cache', ['--cache']],
+      ['--cache-location', ['--cache-location', 'c.json']],
+      ['--cache-location', ['--cache-location=c.json']],
+    ] as const) {
+      it(`rejects ${argv.join(' ')} as a usage error`, () => {
+        const dir = doctorFixture();
+        const r = run(['doctor', '--all', ...argv], dir);
+        expect(r.status).toBe(2);
+        expect(r.stderr).toContain(`${flag} is not supported by doctor`);
+        expect(r.stdout).toBe('');
+        expect(existsSync(join(dir, '.mermaidlintcache'))).toBe(false);
+        expect(existsSync(join(dir, 'c.json'))).toBe(false);
+      });
+    }
+
+    it('lists the rejected lint-run flags in --help', () => {
+      const r = run(['doctor', '--help'], '.');
+      expect(r.status).toBe(0);
+      for (const flag of ['--changed', '--since', '--cache-location']) {
+        expect(r.stdout).toContain(flag);
+      }
+    });
+
+    it('rejects --format sarif', () => {
+      const r = run(['doctor', '--format', 'sarif'], doctorFixture());
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain(
+        '--format must be text, json, mermaid, badge or markdown, got: sarif',
+      );
+    });
+
+    it('never reads or writes the lint cache', () => {
+      const dir = doctorFixture();
+      const pristine = doctorFixture();
+      const cachePath = join(dir, '.mermaidlintcache');
+
+      // Build a real cache with the lint CLI, then tamper the stored entries
+      // (keeping each file's hash and the cache key valid) so a replay would
+      // change what doctor reports.
+      run(['--all', '--cache'], dir);
+      const cache = JSON.parse(readFileSync(cachePath, 'utf8'));
+      for (const file of Object.values<{
+        blocks: { type: string; diagnostics: { ruleId: string }[] }[];
+      }>(cache.files)) {
+        for (const block of file.blocks) {
+          block.type = 'tamperedType';
+          for (const d of block.diagnostics) d.ruleId = 'tampered-rule';
+        }
+      }
+      writeFileSync(cachePath, JSON.stringify(cache));
+
+      // Precondition: the lint run does replay the tampered cache.
+      const replay = run(['--all', '--cache'], dir);
+      expect(replay.stdout).toContain('tampered-rule');
+
+      const tamperedBytes = readFileSync(cachePath);
+      const r = run(['doctor', '--all', '--format', 'json'], dir);
+      const expected = run(['doctor', '--all', '--format', 'json'], pristine);
+      expect(r.stdout).toBe(expected.stdout);
+      expect(r.stdout).not.toContain('tampered');
+      expect(readFileSync(cachePath).equals(tamperedBytes)).toBe(true);
+    });
+
+    it('--format badge prints a shields endpoint', () => {
+      const r = run(['doctor', '--all', '--format', 'badge'], doctorFixture());
+      expect(r.status).toBe(0);
+      expect(r.stderr).toBe('');
+      expect(JSON.parse(r.stdout)).toEqual({
+        schemaVersion: 1,
+        label: 'mermaid',
+        message: '3 diagrams · 1 error',
+        color: 'red',
+      });
+    });
+
+    it('--format mermaid prints an unfenced pie chart', () => {
+      const r = run(
+        ['doctor', '--all', '--format', 'mermaid'],
+        doctorFixture(),
+      );
+      expect(r.status).toBe(0);
+      expect(r.stderr).toBe('');
+      expect(r.stdout.startsWith('pie')).toBe(true);
+    });
+
+    it('--format markdown prints a report with a mermaid fence', () => {
+      const r = run(
+        ['doctor', '--all', '--format', 'markdown'],
+        doctorFixture(),
+      );
+      expect(r.status).toBe(0);
+      expect(r.stderr).toBe('');
+      expect(r.stdout.startsWith('## 🩺')).toBe(true);
+      expect(r.stdout).toContain('```mermaid\npie showData');
+    });
+
+    it('rejects an unknown --format', () => {
+      const r = run(['doctor', '--format', 'xml'], doctorFixture());
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain(
+        '--format must be text, json, mermaid, badge or markdown, got: xml',
+      );
+    });
+
+    it('the lint run still rejects doctor-only formats', () => {
+      const r = run(['--format', 'badge'], doctorFixture());
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain(
+        '--format must be text, json, or sarif, got: badge',
+      );
+    });
+
+    it('exits 2 with the lint run message when no files are found', () => {
+      const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      const r = run(['doctor', '--all'], tmp);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain('no supported files found on disk');
+    });
+
+    it('never writes files', () => {
+      const tmp = doctorFixture();
+      const before = readFileSync(join(tmp, 'broken.md'), 'utf8');
+      run(['doctor', '--all'], tmp);
+      expect(readFileSync(join(tmp, 'broken.md'), 'utf8')).toBe(before);
+    });
+
+    // A mode-000 file passes discovery but fails to read. chmod is a no-op on
+    // Windows and root ignores it, so neither can produce the failure.
+    it.runIf(process.platform !== 'win32' && process.getuid?.() !== 0)(
+      'warns on stderr about an unreadable file and still reports',
+      () => {
+        const tmp = doctorFixture();
+        writeFileSync(join(tmp, 'locked.md'), fence('flowchart LR\n  A --> B'));
+        chmodSync(join(tmp, 'locked.md'), 0o000);
+        const r = run(['doctor', '--all', '--format', 'json'], tmp);
+        expect(r.status).toBe(0);
+        expect(r.stderr).toMatch(/^warning: cannot read locked\.md: /);
+        const out = JSON.parse(r.stdout);
+        expect(out.files).toEqual({
+          scanned: 3,
+          withDiagrams: 2,
+          unreadable: 1,
+        });
+        expect(out.diagrams).toBe(3);
+      },
+    );
+
+    for (const helpFlag of ['--help', '-h']) {
+      it(`prints doctor usage for ${helpFlag}`, () => {
+        const r = run(['doctor', helpFlag], '.');
+        expect(r.status).toBe(0);
+        expect(r.stdout).toContain('Usage: mermaid-lint doctor');
+        expect(r.stderr).toBe('');
+      });
+    }
+
+    it('mermaid-lint --help lists doctor', () => {
+      const r = run(['--help'], '.');
+      expect(r.stdout).toContain('mermaid-lint doctor');
     });
   });
 });

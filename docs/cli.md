@@ -33,6 +33,7 @@ npx mermaid-lint --fix                  # autofix mechanical issues
 npx mermaid-lint --fix "docs/**/*.md"   # autofix only matching files
 npx mermaid-lint --cache                # skip files unchanged since the last --cache run
 npx mermaid-lint explain no-self-loop   # print a rule's default severity, scope, and rationale
+npx mermaid-lint doctor                 # report on the repo's diagrams (see Doctor below)
 ```
 
 ## Discovery
@@ -93,6 +94,28 @@ and detected diagram type:
 docs/architecture.md:42:5: error: sequence message is missing a colon (sequenceDiagram)
 ```
 
+When two or more distinct rules fired, a `most common:` line follows the
+summary, ranking the top three by count and ending in `, …` if more fired:
+
+```text
+checked 12 diagrams in 5 files — 2 failures, 3 warnings
+  most common: duplicate-ids ×2, no-self-loop ×2, prefer-flowchart ×1
+```
+
+The rollup goes to stderr and is also shown under `--quiet`. It is omitted when
+only one rule fired.
+
+On an interactive terminal, a dim hint points at the full report:
+
+```text
+  run mermaid-lint doctor for a full report
+```
+
+The hint goes to stderr and is shown only when stderr is a terminal and at
+least one diagram was checked. It is suppressed by `--quiet`, `--fix`, `--format
+json`, `--format sarif`, and a set `CI` environment variable. JSON and SARIF
+output keep stderr silent, so neither shows the rollup either.
+
 JSON output is documented in [json-output.md](json-output.md).
 
 `--format sarif` (or `format: 'sarif'` in the config) writes a
@@ -102,6 +125,116 @@ is built from the same findings as the JSON report and exits with the same
 codes; see [sarif-output.md](sarif-output.md) for its
 shape and [ci-and-precommit.md](ci-and-precommit.md#github-code-scanning-sarif)
 for an upload workflow.
+
+## Doctor
+
+`mermaid-lint doctor` is a read-only report on the repo's Mermaid diagrams:
+
+- files scanned, files with diagrams, and unreadable files
+- diagram counts by type, and the largest diagram (path, line, type, line count)
+- errors and warnings by rule
+- suppression directives, and how many are stale (suppressing nothing)
+- a few fun facts
+
+```bash
+npx mermaid-lint doctor                  # git-tracked files, like the lint run
+npx mermaid-lint doctor --all            # every supported file on disk
+npx mermaid-lint doctor "docs/**/*.md"   # a glob or explicit paths
+npx mermaid-lint doctor --format json
+```
+
+Discovery, `--include`/`--exclude`/`--ext`, `--no-gitignore`, `--no-semantic`,
+and the config file work as in the lint run. The one exception is the config
+file's `format`, which doctor ignores: it defaults to `text` and only
+`--format` changes it (`sarif` is a lint-run format, not a doctor one). `--fix`,
+`--strict`, `--quiet`, stdin (`-`), `--changed`, `--since`, `--cache`, and
+`--cache-location` are not supported and are rejected as usage errors: doctor
+reports on every discovered file and lints each one afresh, so it never reads
+or writes the `--cache` file.
+
+Doctor exits `0` whenever it produces a report, even when the diagrams have
+errors: it describes the repo, it does not gate it. Use the lint run for that.
+It exits `2` on a usage or config error, or when no files are found.
+
+### Formats
+
+`--format text` (the default):
+
+```text
+🩺 5 diagrams in 4 files (18 files scanned)
+
+types
+  flowchart  ████████████████ 3
+  graph      █████            1
+  timeline   █████            1
+
+largest       docs/release-history.md:6 — timeline, 18 lines
+warnings      1   prefer-flowchart ×1
+suppressions  2 (0 stale)
+
+fun facts
+  • 3 diagram types in use
+  • one lonely graph in docs/integrations/slidev.md
+  • README.md holds the most diagrams (2)
+  • most-suppressed rule: duplicate-ids (2 directives)
+```
+
+`--format json` is the `DoctorReport` documented in
+[json-output.md](json-output.md#doctor---format-json).
+
+`--format mermaid` prints a pie chart of diagram types with no fence, ready to
+paste into a ` ```mermaid ` block:
+
+```text
+pie showData
+    title Diagram types
+    "flowchart" : 3
+    "graph" : 1
+    "timeline" : 1
+```
+
+`--format badge` prints a [shields.io endpoint](https://shields.io/badges/endpoint-badge)
+JSON (`schemaVersion` 1): green when clean, yellow with warnings, red with
+errors.
+
+```json
+{"schemaVersion":1,"label":"mermaid","message":"5 diagrams · 1 warning","color":"yellow"}
+```
+
+`--format markdown` prints a report with the pie chart above plus tables of
+types, the top ten rules, the largest diagram, and suppressions. Every
+repo-derived value (paths, type names, rule ids, including those inside fun
+facts) is written as a code span, so no link, image, `@mention`, HTML or
+entity in a file name or diagram header comes alive: the output is safe to
+post as a PR comment or job summary.
+
+### Recipes
+
+A job summary in GitHub Actions:
+
+```yaml
+- run: npx mermaid-lint doctor --format markdown >> "$GITHUB_STEP_SUMMARY"
+```
+
+A live badge: write the badge JSON to a location that is published, then point
+shields.io at its raw URL.
+
+```yaml
+- run: npx mermaid-lint doctor --format badge > badge.json
+# publish badge.json (a gh-pages branch, a gist, a bucket...)
+```
+
+```markdown
+![mermaid](https://img.shields.io/endpoint?url=<raw-url-of-badge.json>)
+```
+
+### Stale suppressions
+
+The `stale` count covers suppression directives that suppress nothing,
+including file-scope directives. It needs the `suppression-unused` rule: when
+that rule is `off`, or with `--no-semantic`, stale is unknown rather than zero.
+Unknown shows as `null` in JSON, is omitted from the text report, and shows as
+`—` in Markdown.
 
 ## Autofix
 
@@ -117,7 +250,10 @@ Semantic findings are reported but never auto-changed.
 
 `--cache` skips files whose contents have not changed since the last `--cache`
 run and replays their stored results, so repeated local runs only re-lint what
-you edited. Output and exit codes are identical to an uncached run.
+you edited. Output and exit codes are identical to an uncached run: the cache
+keeps document-level findings (file-scope directive problems and unused file
+directives) and the counts behind the `most common:` rollup and type
+distribution, not just each diagram's findings.
 
 ```bash
 npx mermaid-lint --cache

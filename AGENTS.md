@@ -21,7 +21,7 @@ these are *warnings*, opt-in via `strict`. See
 | Package | What it is |
 |---|---|
 | `@mermaid-lint/core` | The engine: extraction, validation, semantic checks, discovery, config, autofix. Everything else depends on it. |
-| `@mermaid-lint/cli` | `mermaid-lint` command — scans files / stdin, `--fix`, text, JSON, or SARIF output. |
+| `@mermaid-lint/cli` | `mermaid-lint` command — scans files / stdin, `--fix`, text, JSON, or SARIF output, and `doctor` (a read-only repo report). |
 | `@mermaid-lint/markdownlint` | markdownlint async custom rules — one per check (`mermaid-syntax` + `mermaid-<rule-id>`); `recommended`/`all` bundles. `mermaid-syntax` also emits `fixInfo`, so `markdownlint-cli2 --fix` mechanically corrects blocks (arrows, missing colons) via core's `fixBlockBody`. |
 | `@mermaid-lint/remark` | remark-lint plugin (`strict` + per-rule `rules` options). remark has no lint-fixer API, so autofix ships as a **separate transformer** `remarkMermaidFix` (mutates `Code` node values via core's `fixBlockBody`); takes effect on `remark --output`. |
 | `@mermaid-lint/textlint` | textlint rule (`strict` + per-rule `rules` options); also a **fixer** (`{ linter, fixer }`), so `textlint --fix` mechanically corrects blocks via core's `fixBlockBody` (whole-node `replaceText`). |
@@ -50,7 +50,7 @@ core's `extractMermaidBlocks`.
   nothing under `rules/` imports from a sibling, so a shared helper belongs in
   `helpers.ts`. A new rule goes in its diagram's module and gets appended to
   `registry.ts`; its tests go in the matching `test/semantic/<diagram>.test.ts`.
-- `markdown-adapter.ts` — `blockToDiagnostics` / `lintMarkdown` (the shared API).
+- `markdown-adapter.ts` — `blockToDiagnostics` / `lintMarkdown` / `lintDocument` (the shared API; `lintDocument` returns per-block plus document-level findings and is what the CLI uses).
 - `config.ts` — `.mermaidlintrc` / config-file loading.
 - `fix.ts` — `--fix` autofixer. `discover.ts` — file discovery. `type-detect.ts` — diagram-type sniffing.
 

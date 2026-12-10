@@ -12,7 +12,7 @@ npx mermaid-lint --format json --all
 
 ```json
 {
-  "version": "0.57.0",
+  "version": "0.58.0",
   "files": [
     {
       "path": "docs/api.md",
@@ -23,7 +23,8 @@ npx mermaid-lint --format json --all
           "error": { "message": "sequence message is missing a colon", "line": 91, "col": 5,
                      "raw": "Expecting 'TXT', got 'NEWLINE'", "suggestion": "Alice->>Bob: hello", "fixable": true },
           "warnings": [] }
-      ]
+      ],
+      "warnings": []
     }
   ],
   "summary": {
@@ -36,7 +37,7 @@ npx mermaid-lint --format json --all
 ## Fields
 
 - **`version`** — the mermaid-lint version that produced the report.
-- **`files[]`** — one entry per file that contained at least one Mermaid block.
+- **`files[]`** — one entry per scanned file, including files with no diagrams and files that could not be read.
   - **`path`** — the file path.
   - **`diagrams[]`** — one entry per Mermaid block in the file.
     - **`line` / `col`** — 1-indexed position of the fence opener in the file.
@@ -62,6 +63,11 @@ npx mermaid-lint --format json --all
     - **`warnings[]`** — semantic findings: `{ rule, message, line, severity }`. See
       [semantic-rules.md](semantic-rules.md) for the rule list and how to tune
       severity.
+  - **`warnings[]`** — document-level findings no single diagram owns:
+    file-scope directive problems and unused file directives. Same item shape
+    as `diagrams[].warnings[]`; `line` is the line of the HTML comment. Always
+    present (an empty array when there are none). `--format sarif` reports
+    these as results too, and `--cache` replays them like any other finding.
 - **`summary`** — totals across all files, plus a `types` histogram.
 
 Every `line` in this report — the diagram's, an `error`'s, a warning's, and any
@@ -97,3 +103,48 @@ if out['summary']['errors']:
     sys.exit(1)
 "
 ```
+
+## doctor --format json
+
+`mermaid-lint doctor --format json` emits a separate, repo-level report (see
+[cli.md](cli.md#doctor)). It is not the lint schema above.
+
+```json
+{
+  "version": "0.58.0",
+  "files": { "scanned": 18, "withDiagrams": 4, "unreadable": 0 },
+  "diagrams": 5,
+  "types": { "flowchart": 3, "graph": 1, "timeline": 1 },
+  "largest": { "path": "docs/release-history.md", "line": 6, "type": "timeline", "lines": 18 },
+  "errors": { "total": 0, "byRule": {} },
+  "warnings": { "total": 1, "byRule": { "prefer-flowchart": 1 } },
+  "suppressions": { "total": 2, "stale": 0 },
+  "facts": [
+    "3 diagram types in use",
+    "one lonely graph in docs/integrations/slidev.md"
+  ]
+}
+```
+
+- **`version`** — the mermaid-lint version that produced the report.
+- **`files`** — `scanned`, `withDiagrams`, and `unreadable` file counts.
+  `scanned` counts only the files that were read; a file that could not be
+  read is in `unreadable` instead. The lint run counts differently: its
+  `summary.files` (and the text summary's "in N files") includes unreadable
+  files, each reported as a failure.
+- **`diagrams`** — total diagrams found.
+- **`types`** — diagram count per type, most common first. Object key order is
+  only a convenience: JavaScript puts integer-like keys (a header such as
+  `123`) first whatever their count, and JSON parsers need not keep key order
+  at all. Sort the entries yourself when order matters; the same goes for
+  `byRule` below.
+- **`largest`** — `{ path, line, type, lines }` for the longest diagram, or
+  `null` when there are none.
+- **`errors`** / **`warnings`** — `{ total, byRule }`, with `byRule` ordered by
+  count then rule id. Syntax failures count as errors.
+- **`suppressions`** — `total` suppression directives, and `stale`, how many
+  suppress nothing (file-scope directives included). `stale` is `null` when
+  `suppression-unused` is off or with `--no-semantic`: unknown, not zero.
+- **`facts`** — up to four human-readable observations.
+
+The command exits `0` whenever it produces a report, whatever the report says.

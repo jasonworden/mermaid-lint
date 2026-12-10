@@ -30,11 +30,18 @@ mermaid-lint --no-semantic          # skip semantic checks (syntax errors only)
 mermaid-lint --fix                  # autofix mechanical issues in place
 mermaid-lint --cache                # skip files unchanged since the last --cache run
 mermaid-lint explain no-self-loop   # print a rule's default severity, scope, and rationale
+mermaid-lint doctor                 # report on the repo's diagrams: types, findings, suppressions
 ```
 
 **Exit codes:** `0` = all valid · `1` = validation failures (or warnings with `--strict`) · `2` = usage/IO error
 
 `--cache` stores results in `.mermaidlintcache` (override with `--cache-location <path>`) — add it to your `.gitignore`. See [docs/cli.md](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#caching) for what invalidates it.
+
+`mermaid-lint doctor` is a read-only report on your diagrams (counts by type,
+largest diagram, findings by rule, suppressions). It has `text`, `json`,
+`mermaid`, `badge`, and `markdown` formats, exits `0` whenever it produces a
+report, and always reports on every discovered file (no `--changed`, `--since`,
+or `--cache`). See [docs/cli.md](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#doctor).
 
 ## Configuration
 
