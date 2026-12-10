@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
+  type Diagnostic,
   type MermaidLintConfig,
   lintDocument,
   lintMarkdown,
@@ -406,17 +407,13 @@ describe('parity with the CLI', () => {
     // tool splits the same findings by severity instead.
     const syntax = result.errors.filter((e) => e.ruleId === 'mermaid');
     expect(
-      syntax.map(({ line, column, message }) => ({
-        line,
-        col: column,
-        message,
-      })),
+      syntax.map(({ line, column, message }) => ({ line, column, message })),
     ).toEqual(
       diagram.error
         ? [
             {
               line: diagram.error.line,
-              col: diagram.error.col,
+              column: diagram.error.column,
               message: diagram.error.message,
             },
           ]
@@ -425,15 +422,7 @@ describe('parity with the CLI', () => {
     const semantic = [...result.errors, ...result.warnings].filter(
       (d) => d.ruleId !== 'mermaid',
     );
-    expect(
-      semantic.map(({ ruleId, message, line, severity }) => ({
-        rule: ruleId,
-        message,
-        line,
-        // The CLI's JSON spells severity as the rule config does.
-        severity: severity === 'warning' ? 'warn' : severity,
-      })),
-    ).toEqual(diagram.warnings);
+    expect(semantic).toEqual(diagram.warnings);
   });
 });
 
@@ -641,18 +630,9 @@ describe('MCP server in a project with a config', () => {
       .structuredContent as ValidateResult;
 
     expect(result.ok).toBe(cli.status === 0);
-    expect(
-      [...result.errors, ...result.warnings].map(({ ruleId, severity }) => ({
-        rule: ruleId,
-        severity: severity === 'warning' ? 'warn' : severity,
-      })),
-    ).toEqual(
-      diagram.warnings.map(
-        ({ rule, severity }: { rule: string; severity: string }) => ({
-          rule,
-          severity,
-        }),
-      ),
+    const names = ({ ruleId, severity }: Diagnostic) => ({ ruleId, severity });
+    expect([...result.errors, ...result.warnings].map(names)).toEqual(
+      diagram.warnings.map(names),
     );
   });
 });

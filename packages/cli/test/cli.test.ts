@@ -211,7 +211,7 @@ describe('mermaid-lint CLI', () => {
     const r = run(['--format', 'json', join(tmp, 'ok.md')], tmp);
     expect(r.status).toBe(0);
     const json = JSON.parse(r.stdout);
-    expect(json.version).toBe('0.61.0');
+    expect(json.version).toBe('0.62.0');
     expect(json.files).toHaveLength(1);
     expect(json.files[0].diagrams[0].ok).toBe(true);
     expect(json.files[0].diagrams[0].type).toBe('flowchart');
@@ -254,6 +254,45 @@ describe('mermaid-lint CLI', () => {
     expect(error.fixable).toBe(true);
     expect(typeof error.raw).toBe('string');
     expect(error.raw.length).toBeGreaterThan(0);
+  });
+
+  it("--format json spells findings with core's Diagnostic field names", () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(tmp, 'mixed.md'),
+      [
+        '```mermaid',
+        'sequenceDiagram',
+        '  Alice->>Bob hello there',
+        '```',
+        '',
+        '```mermaid',
+        'graph LR',
+        '  A-->B',
+        '```',
+        '',
+      ].join('\n'),
+    );
+    const r = run(['--format', 'json', join(tmp, 'mixed.md')], tmp);
+    const [broken, legacy] = JSON.parse(r.stdout).files[0].diagrams;
+
+    expect(broken.column).toBe(1);
+    expect(broken.error.line).toBe(3);
+    expect(typeof broken.error.column).toBe('number');
+    expect(legacy.warnings).toEqual([
+      {
+        ruleId: 'prefer-flowchart',
+        message: expect.any(String),
+        line: 7,
+        column: expect.any(Number),
+        severity: 'warning',
+      },
+    ]);
+    // The names this report used before 0.62.
+    expect(broken).not.toHaveProperty('col');
+    expect(broken.error).not.toHaveProperty('col');
+    expect(legacy.warnings[0]).not.toHaveProperty('rule');
+    expect(r.stdout).not.toContain('"warn"');
   });
 
   it('--format json is silent on stderr', () => {
@@ -404,10 +443,10 @@ describe('mermaid-lint CLI', () => {
     // An error-severity finding fails the run even though the diagram parses.
     expect(r.status).toBe(1);
     const json = JSON.parse(r.stdout);
-    expect(json.version).toBe('0.61.0');
+    expect(json.version).toBe('0.62.0');
     expect(json.files[0].diagrams[0].ok).toBe(true);
     expect(json.files[0].diagrams[0].warnings).toHaveLength(1);
-    expect(json.files[0].diagrams[0].warnings[0].rule).toBe('duplicate-ids');
+    expect(json.files[0].diagrams[0].warnings[0].ruleId).toBe('duplicate-ids');
     expect(json.files[0].diagrams[0].warnings[0].severity).toBe('error');
     // docs/json-output.md promises every number in the report is a file line,
     // including the ones quoted inside `message`. The fence opens on line 1,
@@ -1063,7 +1102,7 @@ describe('mermaid-lint CLI', () => {
       const r = run(['--format', 'json', join(tmp, 'noreason.mmd')], tmp);
       const json = JSON.parse(r.stdout);
       expect(json.files[0].diagrams[0].warnings).toContainEqual(
-        expect.objectContaining({ rule: 'suppression-malformed' }),
+        expect.objectContaining({ ruleId: 'suppression-malformed' }),
       );
     });
   });
@@ -1529,7 +1568,7 @@ describe('mermaid-lint CLI', () => {
       expect(j.status).toBe(1);
       expect(JSON.parse(j.stdout).files[0].warnings).toEqual([
         expect.objectContaining({
-          rule: 'suppression-unused',
+          ruleId: 'suppression-unused',
           severity: 'error',
         }),
       ]);
@@ -1547,9 +1586,9 @@ describe('mermaid-lint CLI', () => {
       const json = JSON.parse(run(['--format', 'json', file], tmp).stdout);
       expect(json.files[0].warnings).toEqual([
         expect.objectContaining({
-          rule: 'suppression-unused',
+          ruleId: 'suppression-unused',
           line: 1,
-          severity: 'warn',
+          severity: 'warning',
         }),
       ]);
       expect(json.files[0].diagrams[0].warnings).toEqual([]);
@@ -1565,7 +1604,7 @@ describe('mermaid-lint CLI', () => {
       expect(json.files).toHaveLength(1);
       expect(json.files[0].diagrams).toEqual([]);
       expect(json.files[0].warnings).toContainEqual(
-        expect.objectContaining({ rule: 'suppression-unknown-rule' }),
+        expect.objectContaining({ ruleId: 'suppression-unknown-rule' }),
       );
     });
 
@@ -1642,8 +1681,9 @@ describe('mermaid-lint CLI', () => {
         writeFileSync(join(tmp, 'adir.md'), oneRule);
         chmodSync(join(tmp, 'adir.md'), 0o000);
         const r = run(['--format', 'json', 'doc.md', 'adir.md'], tmp);
-        const { summary } = JSON.parse(r.stdout);
+        const { files, summary } = JSON.parse(r.stdout);
         expect(summary.types.unknown).toBe(1);
+        expect(files[1].diagrams[0]).toMatchObject({ line: 0, column: 0 });
         expect(summary.diagrams).toBe(
           Object.values<number>(summary.types).reduce((a, b) => a + b, 0),
         );
