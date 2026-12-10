@@ -20,7 +20,8 @@ npx mermaid-lint "docs/**/*.md"         # lint a quoted glob pattern
 npx mermaid-lint --include "docs/**/*.md" --exclude "docs/archive/**"
 npx mermaid-lint --ext crv              # also discover *.crv files
 npx mermaid-lint docs/page.crv          # explicitly named files always lint
-npx mermaid-lint -                      # read Markdown from stdin
+npx mermaid-lint -                      # read Markdown, or a bare diagram, from stdin
+cat diagram.mmd | npx mermaid-lint -    # lint a bare diagram (see Stdin below)
 npx mermaid-lint --no-gitignore         # include gitignored files
 npx mermaid-lint --changed              # only files with uncommitted changes
 npx mermaid-lint --since origin/main    # only files changed on this branch
@@ -37,6 +38,19 @@ npx mermaid-lint doctor                 # report on the repo's diagrams (see Doc
 npx mermaid-lint fmt                    # lay out diagrams: indentation, blank lines (see Formatting below)
 npx mermaid-lint fmt --check            # in CI: exit 1 if any diagram needs formatting
 ```
+
+## Stdin
+
+`-` reads the document from stdin and reports it as `<stdin>`. It is linted
+as a bare diagram, like a `.mmd` file, when it has no Mermaid fence and its
+first statement (after any frontmatter, `%%` comments and blank lines) is a
+diagram-type keyword such as `flowchart` or `sequenceDiagram`, spelled exactly.
+Anything else is read as Markdown, so piping a document with no diagrams still
+passes. `--fix` follows the same rule and writes the result to stdout.
+
+A misspelled keyword (`flowchar TD`) is therefore read as Markdown and holds no
+diagram; the text output says so with a `note:` line on stderr (not under
+`--quiet`), so a bare diagram cannot pass unchecked without a trace.
 
 ## Discovery
 
