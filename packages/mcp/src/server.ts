@@ -1,5 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { findConfig, validateConfig } from '@mermaid-lint/core';
+import {
+  JavaScriptConfigError,
+  findConfig,
+  validateConfig,
+} from '@mermaid-lint/core';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { validateMermaid } from './validate.js';
@@ -44,6 +48,16 @@ export interface ServerOptions {
    * launches the server.
    */
   cwd?: string;
+  /**
+   * Whether a JavaScript config (`mermaid-lint.config.js`, `.mermaidlintrc.js`,
+   * …) may be imported, which runs it inside the server process. Defaults to
+   * `false`: a server is typically registered once and then started in
+   * whatever project an agent is opened in, including ones the user has not
+   * decided to run code from. While `false`, a call in a project whose config
+   * is JavaScript fails with a tool error rather than ignoring the config.
+   * The `mermaid-lint-mcp` bin sets it with `--allow-js-config`.
+   */
+  allowJsConfig?: boolean;
 }
 
 /**
@@ -54,7 +68,8 @@ export interface ServerOptions {
  * the next call without a restart (but see core's `findConfig` for JavaScript
  * configs).
  *
- * @param options - Where to look for the project's config.
+ * @param options - Where to look for the project's config, and whether a
+ *   JavaScript one may be run.
  * @returns A server with the tool registered, not yet connected.
  * @public
  */
@@ -104,7 +119,14 @@ export function createServer(options: ServerOptions = {}): McpServer {
       // CLI (exit 2): falling back to the defaults would hand back a verdict
       // the project's own lint run does not agree with. The SDK reports a
       // throw from here as a tool error carrying the message.
-      const found = await findConfig(options.cwd).catch((err: unknown) => {
+      const found = await findConfig(options.cwd, {
+        javascript: options.allowJsConfig === true,
+      }).catch((err: unknown) => {
+        if (err instanceof JavaScriptConfigError) {
+          throw new Error(
+            `config error: ${err.path} is a JavaScript config, which this server does not run unless it is started with --allow-js-config. Ask the user to add that flag to the server's arguments in their MCP client config if they trust this project, or to use a JSON config.`,
+          );
+        }
         throw new Error(
           `config error: ${err instanceof Error ? err.message : String(err)}`,
         );

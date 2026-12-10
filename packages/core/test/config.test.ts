@@ -1,8 +1,19 @@
-import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { findConfig, loadConfig, validateConfig } from '../src/config.js';
+import {
+  JavaScriptConfigError,
+  findConfig,
+  loadConfig,
+  validateConfig,
+} from '../src/config.js';
 
 describe('loadConfig', () => {
   it('returns empty object when no config file present', async () => {
@@ -82,6 +93,79 @@ describe('findConfig', () => {
 
     writeFileSync(file, JSON.stringify({ strict: false }));
     expect((await findConfig(tmp))?.config.strict).toBe(false);
+  });
+});
+
+describe('findConfig with javascript: false', () => {
+  /** A JS config that leaves a marker file behind if it is ever run. */
+  function jsConfig(dir: string, name: string): { file: string; ran: string } {
+    const ran = join(dir, 'ran.txt');
+    const file = join(dir, name);
+    const write = `writeFileSync(${JSON.stringify(ran)}, 'ran');`;
+    writeFileSync(
+      file,
+      name.endsWith('.cjs')
+        ? `require('node:fs').${write}\nmodule.exports = { strict: true };\n`
+        : `import { writeFileSync } from 'node:fs';\n${write}\nexport default { strict: true };\n`,
+    );
+    return { file, ran };
+  }
+
+  it.each([
+    'mermaid-lint.config.js',
+    'mermaid-lint.config.mjs',
+    'mermaid-lint.config.cjs',
+    '.mermaidlintrc.js',
+    '.mermaidlintrc.mjs',
+    '.mermaidlintrc.cjs',
+  ])('refuses %s without running it', async (name) => {
+    const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'mermaid-lint-cfg-')));
+    const { file, ran } = jsConfig(tmp, name);
+
+    const error = await findConfig(tmp, { javascript: false }).catch((e) => e);
+
+    expect(error).toBeInstanceOf(JavaScriptConfigError);
+    expect(error.path).toBe(file);
+    expect(error.message).toContain(file);
+    expect(existsSync(ran)).toBe(false);
+  });
+
+  it('runs the same config when JavaScript is allowed', async () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-cfg-'));
+    const { ran } = jsConfig(tmp, 'mermaid-lint.config.js');
+
+    expect((await findConfig(tmp))?.config).toEqual({ strict: true });
+    expect(existsSync(ran)).toBe(true);
+  });
+
+  it('still loads declarative configs', async () => {
+    for (const [name, text] of [
+      ['.mermaidlintrc', '{ "strict": true }'],
+      ['.mermaidlintrc.json', '{ "strict": true }'],
+      ['package.json', '{ "mermaidLint": { "strict": true } }'],
+    ]) {
+      const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-cfg-'));
+      writeFileSync(join(tmp, name), text);
+
+      expect(
+        (await findConfig(tmp, { javascript: false }))?.config,
+        name,
+      ).toEqual({ strict: true });
+    }
+  });
+
+  it('refuses a JavaScript config rather than use one from further up', async () => {
+    const parent = realpathSync(
+      mkdtempSync(join(tmpdir(), 'mermaid-lint-cfg-')),
+    );
+    writeFileSync(join(parent, '.mermaidlintrc.json'), '{ "strict": false }');
+    const child = join(parent, 'pkg');
+    mkdirSync(child);
+    const { file } = jsConfig(child, 'mermaid-lint.config.js');
+
+    await expect(
+      findConfig(child, { javascript: false }),
+    ).rejects.toMatchObject({ path: file });
   });
 });
 

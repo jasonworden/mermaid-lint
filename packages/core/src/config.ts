@@ -57,6 +57,39 @@ export interface LoadedConfig {
 }
 
 /**
+ * Options for {@link findConfig}.
+ *
+ * @public
+ */
+export interface FindConfigOptions {
+  /**
+   * Whether a JavaScript config (`.js`, `.cjs`, `.mjs`) may be imported, which
+   * runs it. Defaults to `true`. Pass `false` where the directory is not one
+   * the user chose to run code from — a long-lived server started in whatever
+   * project is open, say. The search is unchanged; a JavaScript config it
+   * lands on is refused with a {@link JavaScriptConfigError}, not skipped.
+   */
+  javascript?: boolean;
+}
+
+/**
+ * Thrown by {@link findConfig} when the project's config is a JavaScript file
+ * and the caller did not allow one to be run. The file was not imported.
+ *
+ * @public
+ */
+export class JavaScriptConfigError extends Error {
+  /** Absolute path of the JavaScript config that was found. */
+  readonly path: string;
+
+  constructor(path: string) {
+    super(`${path} is a JavaScript config, and running one is not allowed`);
+    this.name = 'JavaScriptConfigError';
+    this.path = path;
+  }
+}
+
+/**
  * Search for a mermaid-lint config via lilconfig (`.mermaidlintrc*`,
  * `mermaid-lint.config.*`, or the `mermaidLint` key in `package.json`),
  * starting from `cwd` and walking up, and say which file it came from.
@@ -66,13 +99,27 @@ export interface LoadedConfig {
  * a long-lived process keeps the version it first imported.
  *
  * @param cwd - Directory to begin the search from. Defaults to the process cwd.
+ * @param options - Whether a JavaScript config may be run.
  * @returns The config and its path, or `undefined` when none is found.
+ * @throws {@link JavaScriptConfigError} when `options.javascript` is `false`
+ *   and the config the search lands on is a JavaScript file.
  * @public
  */
 export async function findConfig(
   cwd?: string,
+  options: FindConfigOptions = {},
 ): Promise<LoadedConfig | undefined> {
+  const refuse = (path: string): never => {
+    throw new JavaScriptConfigError(path);
+  };
   const result = await lilconfig('mermaid-lint', {
+    // Refusing in the loader, rather than dropping the JavaScript names from
+    // the search, keeps the search itself the same as everyone else's: the
+    // file it lands on is the one the CLI would use, so a caller is told
+    // about it instead of being handed a config from further up the tree.
+    ...(options.javascript === false && {
+      loaders: { '.js': refuse, '.cjs': refuse, '.mjs': refuse },
+    }),
     searchPlaces: [
       'package.json',
       '.mermaidlintrc',

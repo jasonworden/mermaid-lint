@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import {
+  existsSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -27,6 +28,21 @@ function project(config?: unknown): string {
     writeFileSync(join(dir, '.mermaidlintrc.json'), JSON.stringify(config));
   }
   return dir;
+}
+
+/**
+ * A fresh directory whose config is a JavaScript file that raises
+ * `no-self-loop` to an error, and leaves `ran.txt` behind if it is ever run.
+ */
+function jsProject(): { cwd: string; file: string; ran: string } {
+  const cwd = project();
+  const ran = join(cwd, 'ran.txt');
+  const file = join(cwd, 'mermaid-lint.config.js');
+  writeFileSync(
+    file,
+    `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(ran)}, 'ran');\nexport default { rules: { 'no-self-loop': 'error' } };\n`,
+  );
+  return { cwd, file, ran };
 }
 
 const MCP_BIN = resolve(import.meta.dirname, '../dist/bin.js');
@@ -248,12 +264,15 @@ describe('parity with the CLI', () => {
   });
 });
 
-async function connect(cwd: string = project()): Promise<Client> {
+async function connect(
+  cwd: string = project(),
+  allowJsConfig?: boolean,
+): Promise<Client> {
   const [clientTransport, serverTransport] =
     InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'test', version: '0.0.0' });
   await Promise.all([
-    createServer({ cwd }).connect(serverTransport),
+    createServer({ cwd, allowJsConfig }).connect(serverTransport),
     client.connect(clientTransport),
   ]);
   return client;
@@ -455,13 +474,50 @@ describe('MCP server in a project with a config', () => {
   });
 });
 
+describe('MCP server in a project with a JavaScript config', () => {
+  it('fails the call without running the config', async () => {
+    const { cwd, file, ran } = jsProject();
+    const client = await connect(cwd);
+    const response = await client.callTool({
+      name: 'validate_mermaid',
+      arguments: { diagram: SELF_LOOP },
+    });
+
+    expect(response.isError).toBe(true);
+    const [{ text }] = response.content as Array<{ text: string }>;
+    expect(text).toContain(`config error: ${file} is a JavaScript config`);
+    expect(text).toContain('--allow-js-config');
+    expect(existsSync(ran)).toBe(false);
+  });
+
+  it('runs and applies the config when allowed', async () => {
+    const { cwd, file, ran } = jsProject();
+    const client = await connect(cwd, true);
+    const response = await client.callTool({
+      name: 'validate_mermaid',
+      arguments: { diagram: SELF_LOOP },
+    });
+
+    expect(response.structuredContent).toMatchObject({
+      ok: false,
+      errors: [{ ruleId: 'no-self-loop' }],
+      config: file,
+    });
+    expect(existsSync(ran)).toBe(true);
+  });
+});
+
 describe('mermaid-lint-mcp bin', () => {
-  async function callBin(cwd: string, args: Record<string, unknown>) {
+  async function callBin(
+    cwd: string,
+    args: Record<string, unknown>,
+    flags: string[] = [],
+  ) {
     const client = new Client({ name: 'test', version: '0.0.0' });
     await client.connect(
       new StdioClientTransport({
         command: process.execPath,
-        args: [MCP_BIN],
+        args: [MCP_BIN, ...flags],
         cwd,
       }),
     );
@@ -493,5 +549,36 @@ describe('mermaid-lint-mcp bin', () => {
       ok: false,
       config: join(cwd, '.mermaidlintrc.json'),
     });
+  });
+
+  it('does not run a JavaScript config by default', async () => {
+    const { cwd, ran } = jsProject();
+    const response = await callBin(cwd, { diagram: SELF_LOOP });
+
+    expect(response.isError).toBe(true);
+    expect(existsSync(ran)).toBe(false);
+  });
+
+  it('runs a JavaScript config under --allow-js-config', async () => {
+    const { cwd, file } = jsProject();
+    const response = await callBin(cwd, { diagram: SELF_LOOP }, [
+      '--allow-js-config',
+    ]);
+
+    expect(response.structuredContent).toMatchObject({
+      ok: false,
+      config: file,
+    });
+  });
+
+  it('exits 2 on an unknown flag, with usage on stderr only', () => {
+    const r = spawnSync(process.execPath, [MCP_BIN, '--allow-everything'], {
+      encoding: 'utf8',
+    });
+
+    expect(r.status).toBe(2);
+    expect(r.stdout).toBe('');
+    expect(r.stderr).toContain('--allow-everything');
+    expect(r.stderr).toContain('Usage: mermaid-lint-mcp');
   });
 });
