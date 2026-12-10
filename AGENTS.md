@@ -26,7 +26,7 @@ these are *warnings*, opt-in via `strict`. See
 | `@mermaid-lint/remark` | remark-lint plugin (`strict` + per-rule `rules` options). remark has no lint-fixer API, so autofix ships as a **separate transformer** `remarkMermaidFix` (mutates `Code` node values via core's `fixBlockBody`); takes effect on `remark --output`. |
 | `@mermaid-lint/textlint` | textlint rule (`strict` + per-rule `rules` options); also a **fixer** (`{ linter, fixer }`), so `textlint --fix` mechanically corrects blocks via core's `fixBlockBody` (whole-node `replaceText`). |
 | `@mermaid-lint/jest` / `@mermaid-lint/vitest` | Test-runner adapters: `defineMermaidTests` (with `strict`/`rules`) + `lintMermaidFiles`. |
-| `@mermaid-lint/mcp` | MCP server (`mermaid-lint-mcp` bin, stdio) exposing `validate_mermaid` and `fix_mermaid`, plus `explain_rule`, which returns core's `explainRule` data for one rule id, or every rule when given none. `validateMermaid` calls core's `lintDocument` and only splits the diagnostics by severity and lists the blocks; the server finds the project config per call with core's `findConfig` and checks it with `validateConfig` (the CLI uses the same check). It never runs a JavaScript config unless started with `--allow-js-config` (`findConfig`'s `javascript: false`), because the server starts in whatever project is open; don't loosen that default. The optional `path` input is a hint, never a file to open: it moves the start of the config search to that file's directory and picks the mode from its extension, as core's extractor does (`.mmd` is one diagram, anything else Markdown). A `path` outside the server's directory never runs a JavaScript config, even with `--allow-js-config`: the flag is the user trusting one project, and the caller picks `path`. `diagramCount` and `diagrams` in the result come straight from the blocks `lintDocument` returns, and zero blocks stays `ok: true`, as a file with no diagrams exits 0 in the CLI. `validate_mermaid` is validation only: any autofix or normalization must ship as its own tool, never as an option or mode of this one. `fix_mermaid` is that tool: `fixMermaid` calls core's `fixText` exactly as `mermaid-lint --fix` does (same `fences`, same `.mmd`-or-Markdown mode) and returns the whole corrected text, the changed lines, and `validateMermaid`'s verdict on it; it writes nothing, and a test holds it to the built CLI's output. Both tools find their config through `loadProjectConfig` in `config.ts`, so they never disagree about which config applies. Keep it a transport over core, with no validation logic of its own, and call core in-process rather than running the CLI; the reasons are in [packages/mcp/README.md](packages/mcp/README.md#why-it-calls-core-instead-of-running-the-cli). |
+| `@mermaid-lint/mcp` | MCP server (`mermaid-lint-mcp` bin, stdio) with `validate_mermaid`, `fix_mermaid` and `explain_rule`. A thin transport over core; see [MCP server](#mcp-server-packagesmcp) below. |
 | `mermaid-lint-vscode` | VS Code extension — inline squiggles, hover, quick-fix; honors config `strict`/`semantic`/`rules`/`fences`. |
 
 **Integrations are thin.** They extract Mermaid blocks from the host's AST (or
@@ -54,6 +54,35 @@ core's `extractMermaidBlocks`.
 - `markdown-adapter.ts` — `blockToDiagnostics` / `lintMarkdown` / `lintDocument` (the shared API; `lintDocument` returns per-block plus document-level findings and is what the CLI uses).
 - `config.ts` — `.mermaidlintrc` / config-file loading (`findConfig` / `loadConfig`) and `validateConfig`, the one check of config values every integration shares.
 - `fix.ts` — `--fix` autofixer. `discover.ts` — file discovery. `type-detect.ts` — diagram-type sniffing.
+
+### MCP server (`packages/mcp/`)
+
+- **A transport over core, called in-process.** No validation logic of its
+  own, and never a wrapper around the CLI; the reasons are in
+  [packages/mcp/README.md](packages/mcp/README.md#why-it-calls-core-instead-of-running-the-cli).
+- **Tools.** `validateMermaid` calls core's `lintDocument` and only splits the
+  diagnostics by severity and lists the blocks. `fixMermaid` calls core's
+  `fixText` exactly as `mermaid-lint --fix` does (same `fences`, same
+  `.mmd`-or-Markdown mode) and returns the corrected text, the changed lines,
+  and `validateMermaid`'s verdict on it; it writes nothing. `explain_rule`
+  returns core's `explainRule` data for one rule id, or every rule when given
+  none. Tests hold the tools to the built CLI's output.
+- **`validate_mermaid` is validation only.** Any autofix or normalization ships
+  as its own tool, never as an option or mode of this one.
+- **Config.** Both tools find it per call through `loadProjectConfig` in
+  `config.ts` (core's `findConfig`, checked with `validateConfig`, as the CLI
+  does), so they never disagree about which config applies.
+- **JavaScript configs never run by default.** The server starts in whatever
+  project is open, so it passes `findConfig` `javascript: false` unless started
+  with `--allow-js-config`; don't loosen that default. A `path` outside the
+  server's directory never runs one, even with the flag: the flag is the user
+  trusting one project, and the caller picks `path`.
+- **`path` is a hint, never a file to open.** It moves the start of the config
+  search to that file's directory and picks the mode from its extension, as
+  core's extractor does (`.mmd` is one diagram, anything else Markdown).
+- **Zero blocks stays `ok: true`.** `diagramCount` and `diagrams` come straight
+  from the blocks `lintDocument` returns, and a file with no diagrams exits 0
+  in the CLI too.
 
 ## Build, test, lint
 
