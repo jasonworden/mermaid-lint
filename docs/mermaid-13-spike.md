@@ -250,7 +250,7 @@ document-level checks, quick-fixes and config.
 Everything above was then run in VS Code 1.150.0 (stable), launched by
 `@vscode/test-electron`, on macOS. `packages/vscode/e2e/spike13` loads the
 built `mermaid-lint-vscode` beside a test-only extension that starts a mermaid
-13 language server through `vscode-languageclient`, opens eight documents in
+13 language server through `vscode-languageclient`, opens nine documents in
 an editor, and reads back what VS Code itself holds. Three runs, all checks
 passing:
 
@@ -272,7 +272,8 @@ passing:
 - **Upstream's server is silent on an unclosed fence** in the editor too, and
   the extension reports it.
 - **Our rules arrive through upstream's server** in the `rules` run: the
-  duplicate-edge warning came from the server. With the extension also loaded
+  duplicate-edge warning came from the server, and the same edge under a
+  `mermaid-lint-disable-next-line` directive did not. With the extension also loaded
   it then appears twice, so that route is for editors without the extension.
 - The Node-side comparison held: same lines, same verdicts, same ranges.
 

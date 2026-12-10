@@ -29,6 +29,13 @@ const CASES = [
     md('flowchart TD\n  A --> B\n  style Z fill:#f00'),
   ],
   ['arrow typo', 'o.md', md('flowchart TD\n  A -> B')],
+  [
+    'suppressed duplicate edge',
+    'n.md',
+    md(
+      'flowchart TD\n  A --> B\n  %% mermaid-lint-disable-next-line no-duplicate-edges: drawn twice on purpose\n  A --> B',
+    ),
+  ],
   ['unclosed fence', 'g.md', `# T\n\n${F}mermaid\nflowchart TD\n  A --> B\n`],
   ['valid diagram', 'v.md', md('flowchart TD\n  A --> B')],
 ];
@@ -105,6 +112,10 @@ async function run() {
     'extension reports the unclosed fence',
   );
   check(found['v.md'].length === 0, 'a valid diagram gets nothing from anyone');
+  check(
+    from('n.md', 'mermaid-lint').length === 0,
+    'extension honours the suppression directive',
+  );
 
   // Quick-fix, through VS Code's own code-action command.
   const typo = vscode.Uri.file(path.join(dir, 'o.md'));
@@ -182,6 +193,12 @@ async function run() {
     );
     if (mode === 'rules') {
       check(ruleHits.length === 1, 'server reports our duplicate-edge rule');
+      // The same duplicate edge under a directive: reported on j.md just
+      // above, so silence here is the directive at work.
+      check(
+        others('n.md').length === 0,
+        'server honours the suppression directive',
+      );
     } else {
       check(ruleHits.length === 0, 'server has no duplicate-edge warning');
     }
