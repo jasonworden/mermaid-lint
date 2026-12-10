@@ -8,15 +8,14 @@ import {
   type FenceMarker,
   type ResolvedRules,
   SYNTAX_RULE_ID,
-  blockToDiagnostics,
   discoverFiles,
   explainRule,
-  extractMermaidBlocks,
   fixText,
   getEngineVersions,
   isFenceMarker,
   isRuleId,
   isRuleSeverity,
+  lintDocument,
   loadConfig,
   resolveRules,
 } from '@mermaid-lint/core';
@@ -85,6 +84,8 @@ interface DiagramResult {
 interface FileResult {
   path: string;
   diagrams: DiagramResult[];
+  /** Document-level findings: file-scope directive problems and unused file directives. */
+  warnings: DiagramResult['warnings'];
 }
 
 interface JsonOutput {
@@ -278,6 +279,13 @@ async function readStdin(): Promise<string> {
   return out;
 }
 
+/** One file's lint results: each diagram's, then the document-level findings. */
+interface LintedFile {
+  blocks: CachedBlock[];
+  /** File-scope directive problems and unused file directives. */
+  document: Diagnostic[];
+}
+
 /**
  * Lint one file's contents into the per-diagram results both formatters read.
  *
@@ -292,21 +300,19 @@ async function lintContent(
   rules: ResolvedRules,
   fences: readonly FenceMarker[],
   cache?: LintCache,
-): Promise<CachedBlock[]> {
+): Promise<LintedFile> {
   const hash = cache ? hashContent(text) : '';
   const hit = cache?.get(filePath, hash);
-  if (hit) return hit;
-  const results: CachedBlock[] = [];
-  for (const block of extractMermaidBlocks(filePath, text, { fences })) {
-    results.push({
-      line: block.line,
-      col: block.col,
-      type: block.type,
-      diagnostics: await blockToDiagnostics(block, rules),
-    });
-  }
-  cache?.set(filePath, hash, results);
-  return results;
+  if (hit) return { blocks: hit, document: [] };
+  const result = await lintDocument(filePath, text, { fences }, rules);
+  const blocks: CachedBlock[] = result.blocks.map(({ block, diagnostics }) => ({
+    line: block.line,
+    col: block.col,
+    type: block.type,
+    diagnostics,
+  }));
+  cache?.set(filePath, hash, blocks);
+  return { blocks, document: result.document };
 }
 
 async function runTextMode(
@@ -328,12 +334,36 @@ async function runTextMode(
   // it would exit 1 with nothing to act on.
   const showWarnings = !quiet || strict;
 
+  // A non-syntax finding: an "error"-severity one fails the run like a parse
+  // error; a warning only counts (and prints unless --quiet).
+  const reportFinding = (path: string, d: Diagnostic) => {
+    if (d.severity === 'error') {
+      failures++;
+      process.stdout.write(
+        `${chalk.bold(path)}:${d.line}:${d.column}: ${chalk.red('error:')} ${d.ruleId}: ${d.message}\n`,
+      );
+    } else {
+      warningCount++;
+      if (showWarnings) {
+        process.stdout.write(
+          `${chalk.bold(path)}:${d.line}:${d.column}: ${chalk.yellow('warning:')} ${d.ruleId}: ${d.message}\n`,
+        );
+      }
+    }
+  };
+
   const processContent = async (
     filePath: string,
     text: string,
     fileCache?: LintCache,
   ) => {
-    const blocks = await lintContent(filePath, text, rules, fences, fileCache);
+    const { blocks, document } = await lintContent(
+      filePath,
+      text,
+      rules,
+      fences,
+      fileCache,
+    );
     for (const block of blocks) {
       blockCount++;
       typeCounts[block.type] = (typeCounts[block.type] ?? 0) + 1;
@@ -348,22 +378,12 @@ async function runTextMode(
           if (d.suggestion !== undefined) {
             process.stdout.write(`  did you mean: ${d.suggestion}\n`);
           }
-        } else if (d.severity === 'error') {
-          // An "error"-severity finding fails the run like a parse error.
-          failures++;
-          process.stdout.write(
-            `${chalk.bold(filePath)}:${d.line}:${d.column}: ${chalk.red('error:')} ${d.ruleId}: ${d.message}\n`,
-          );
         } else {
-          warningCount++;
-          if (showWarnings) {
-            process.stdout.write(
-              `${chalk.bold(filePath)}:${d.line}:${d.column}: ${chalk.yellow('warning:')} ${d.ruleId}: ${d.message}\n`,
-            );
-          }
+          reportFinding(filePath, d);
         }
       }
     }
+    for (const d of document) reportFinding(filePath, d);
   };
 
   if (stdinEntry) {
@@ -429,7 +449,19 @@ async function runJsonMode(
     fileCache?: LintCache,
   ) => {
     const diagrams: DiagramResult[] = [];
-    const blocks = await lintContent(filePath, text, rules, fences, fileCache);
+    const { blocks, document } = await lintContent(
+      filePath,
+      text,
+      rules,
+      fences,
+      fileCache,
+    );
+    const toWarning = (d: Diagnostic) => ({
+      rule: d.ruleId,
+      message: d.message,
+      line: d.line,
+      severity: d.severity === 'error' ? ('error' as const) : ('warn' as const),
+    });
     for (const block of blocks) {
       const { diagnostics } = block;
       const syntaxDiag = diagnostics.find((d) => d.ruleId === SYNTAX_RULE_ID);
@@ -446,13 +478,7 @@ async function runJsonMode(
         col: block.col,
         type: block.type,
         ok: !syntaxDiag,
-        warnings: warningDiags.map((d) => ({
-          rule: d.ruleId,
-          message: d.message,
-          line: d.line,
-          severity:
-            d.severity === 'error' ? ('error' as const) : ('warn' as const),
-        })),
+        warnings: warningDiags.map(toWarning),
       };
       if (syntaxDiag) {
         failures++;
@@ -467,7 +493,18 @@ async function runJsonMode(
       }
       diagrams.push(dr);
     }
-    fileResults.push({ path: filePath, diagrams });
+    // Document-level findings are counted like diagram warnings: toward
+    // summary.warnings, and by severity toward the exit code.
+    totalWarnings += document.length;
+    for (const d of document) {
+      if (d.severity === 'error') errorFindings++;
+      else warnFindings++;
+    }
+    fileResults.push({
+      path: filePath,
+      diagrams,
+      warnings: document.map(toWarning),
+    });
   };
 
   if (stdinEntry) {
@@ -492,6 +529,7 @@ async function runJsonMode(
             warnings: [],
           },
         ],
+        warnings: [],
       });
       failures++;
       continue;
@@ -541,7 +579,13 @@ async function runSarifMode(
     text: string,
     fileCache?: LintCache,
   ) => {
-    const blocks = await lintContent(filePath, text, rules, fences, fileCache);
+    const { blocks } = await lintContent(
+      filePath,
+      text,
+      rules,
+      fences,
+      fileCache,
+    );
     const diagnostics: Diagnostic[] = blocks.flatMap((b) => b.diagnostics);
     // Counted exactly as text/json mode does, so the exit code matches.
     for (const d of diagnostics) {

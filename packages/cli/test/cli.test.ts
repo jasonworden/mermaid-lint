@@ -1441,4 +1441,79 @@ describe('mermaid-lint CLI', () => {
       expect(r.stdout).toContain('--cache-location <path>');
     });
   });
+
+  describe('document-level findings', () => {
+    const STALE =
+      '<!-- mermaid-lint-disable-file duplicate-ids: stale -->\n\n```mermaid\nflowchart LR\n  A --> B\n```\n';
+
+    function writeTmp(name: string, content: string) {
+      const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      writeFileSync(join(tmp, name), content);
+      return { tmp, file: join(tmp, name) };
+    }
+
+    it('text mode reports an unused file directive', () => {
+      const { tmp, file } = writeTmp('stale.md', STALE);
+      const r = run([file], tmp);
+      expect(r.stdout).toContain(':1:1: ');
+      expect(r.stdout).toContain('warning: suppression-unused:');
+      expect(r.status).toBe(0);
+    });
+
+    it('--strict fails on an unused file directive', () => {
+      const { tmp, file } = writeTmp('stale.md', STALE);
+      const r = run(['--strict', file], tmp);
+      expect(r.status).toBe(1);
+    });
+
+    it('json mode puts document findings in files[].warnings', () => {
+      const { tmp, file } = writeTmp('stale.md', STALE);
+      const json = JSON.parse(run(['--format', 'json', file], tmp).stdout);
+      expect(json.files[0].warnings).toEqual([
+        expect.objectContaining({
+          rule: 'suppression-unused',
+          line: 1,
+          severity: 'warn',
+        }),
+      ]);
+      expect(json.files[0].diagrams[0].warnings).toEqual([]);
+      expect(json.summary.warnings).toBe(1);
+    });
+
+    it('json mode lists a diagram-less file with a document finding', () => {
+      const { tmp, file } = writeTmp(
+        'typo.md',
+        '# Doc\n\n<!-- mermaid-lint-disable-file duplicat-ids: typo -->\n',
+      );
+      const json = JSON.parse(run(['--format', 'json', file], tmp).stdout);
+      expect(json.files).toHaveLength(1);
+      expect(json.files[0].diagrams).toEqual([]);
+      expect(json.files[0].warnings).toContainEqual(
+        expect.objectContaining({ rule: 'suppression-unknown-rule' }),
+      );
+    });
+
+    it('json mode always includes files[].warnings', () => {
+      const { tmp, file } = writeTmp(
+        'ok.md',
+        '```mermaid\nflowchart LR\n  A --> B\n```\n',
+      );
+      const json = JSON.parse(run(['--format', 'json', file], tmp).stdout);
+      expect(json.files[0].warnings).toEqual([]);
+    });
+
+    it('stdin input reports document findings', () => {
+      const r = runWithStdin(['-'], tmpdir(), STALE);
+      expect(r.stdout).toContain('<stdin>:1:1:');
+      expect(r.stdout).toContain('suppression-unused');
+    });
+
+    it('.mmd output is unchanged', () => {
+      const { tmp, file } = writeTmp('a.mmd', 'flowchart LR\n  A --> B\n');
+      const json = JSON.parse(run(['--format', 'json', file], tmp).stdout);
+      expect(json.files[0].warnings).toEqual([]);
+      expect(json.files[0].diagrams).toHaveLength(1);
+      expect(json.files[0].diagrams[0].ok).toBe(true);
+    });
+  });
 });

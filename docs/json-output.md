@@ -23,7 +23,8 @@ npx mermaid-lint --format json --all
           "error": { "message": "sequence message is missing a colon", "line": 91, "col": 5,
                      "raw": "Expecting 'TXT', got 'NEWLINE'", "suggestion": "Alice->>Bob: hello", "fixable": true },
           "warnings": [] }
-      ]
+      ],
+      "warnings": []
     }
   ],
   "summary": {
@@ -36,7 +37,7 @@ npx mermaid-lint --format json --all
 ## Fields
 
 - **`version`** — the mermaid-lint version that produced the report.
-- **`files[]`** — one entry per file that contained at least one Mermaid block.
+- **`files[]`** — one entry per file that contained at least one Mermaid block or a document-level finding.
   - **`path`** — the file path.
   - **`diagrams[]`** — one entry per Mermaid block in the file.
     - **`line` / `col`** — 1-indexed position of the fence opener in the file.
@@ -62,6 +63,10 @@ npx mermaid-lint --format json --all
     - **`warnings[]`** — semantic findings: `{ rule, message, line, severity }`. See
       [semantic-rules.md](semantic-rules.md) for the rule list and how to tune
       severity.
+  - **`warnings[]`** — document-level findings no single diagram owns:
+    file-scope directive problems and unused file directives. Same item shape
+    as `diagrams[].warnings[]`; `line` is the line of the HTML comment. Always
+    present (an empty array when there are none).
 - **`summary`** — totals across all files, plus a `types` histogram.
 
 Every `line` in this report — the diagram's, an `error`'s, a warning's, and any
