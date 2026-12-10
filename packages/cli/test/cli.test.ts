@@ -729,6 +729,67 @@ describe('mermaid-lint CLI', () => {
     expect(json.files[0].diagrams[0].ok).toBe(true);
   });
 
+  describe('a bare diagram on stdin', () => {
+    const BROKEN = 'flowchart TD\n  A-->B --\n';
+
+    it('is linted as one diagram, with body line numbers', () => {
+      const r = runWithStdin(['-'], '.', BROKEN);
+      expect(r.status).toBe(1);
+      expect(r.stdout).toContain('<stdin>:2:');
+      expect(r.stderr).toContain('checked 1 diagram');
+    });
+
+    it('accepts a valid diagram, past leading comments and frontmatter', () => {
+      const r = runWithStdin(
+        ['-'],
+        '.',
+        '---\ntitle: t\n---\n%% note\nsequenceDiagram\n  A->>B: hi\n',
+      );
+      expect(r.status).toBe(0);
+      expect(r.stderr).toContain('checked 1 diagram');
+    });
+
+    it('handles CRLF input', () => {
+      const r = runWithStdin(['-'], '.', BROKEN.replace(/\n/g, '\r\n'));
+      expect(r.status).toBe(1);
+      expect(r.stdout).toContain('<stdin>:2:');
+    });
+
+    it('reports <stdin> as the path in JSON', () => {
+      const r = runWithStdin(['--format', 'json', '-'], '.', BROKEN);
+      expect(r.status).toBe(1);
+      const json = JSON.parse(r.stdout);
+      expect(json.files[0].path).toBe('<stdin>');
+      expect(json.files[0].diagrams).toHaveLength(1);
+      expect(json.files[0].diagrams[0].ok).toBe(false);
+    });
+
+    it('is fixed as a diagram with --fix', () => {
+      const r = runWithStdin(['--fix', '-'], '.', 'flowchart TD\n  A -> B\n');
+      expect(r.status).toBe(0);
+      expect(r.stdout).toBe('flowchart TD\n  A --> B\n');
+    });
+
+    it('stays Markdown when a Mermaid fence is present', () => {
+      const r = runWithStdin(
+        ['-'],
+        '.',
+        'flowchart TD\n\n```mermaid\nflowchart LR\n  A-->B\n```\n',
+      );
+      expect(r.status).toBe(0);
+      expect(r.stderr).toContain('checked 1 diagram');
+    });
+
+    it('notes when stdin yields no diagram, unless --quiet', () => {
+      const typo = 'flowchar TD\n  A-->B\n';
+      const r = runWithStdin(['-'], '.', typo);
+      expect(r.status).toBe(0);
+      expect(r.stderr).toContain('note: no Mermaid diagram on stdin');
+      const quiet = runWithStdin(['--quiet', '-'], '.', typo);
+      expect(quiet.stderr).not.toContain('note:');
+    });
+  });
+
   it('stdin can be combined with file paths', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
     writeFileSync(
