@@ -4,7 +4,7 @@ This repo ships to **three** registries from **two** toolchains:
 
 | Artifact | Registry | Tool | Trigger |
 |---|---|---|---|
-| `@mermaid-lint/{core,cli,vitest,jest,remark,markdownlint,textlint}` | npm | `pnpm publish` (GitHub Actions trusted publishing) | version bump merged to `main` |
+| `@mermaid-lint/{core,cli,vitest,jest,remark,markdownlint,textlint,mcp}` | npm | `pnpm publish` (GitHub Actions trusted publishing) | version bump merged to `main` |
 | `mermaid-lint-vscode` | VS Code Marketplace | [`vsce`](https://github.com/microsoft/vscode-vsce) (GitHub Actions trusted publishing) | extension version bump merged to `main` |
 | `mermaid-lint-vscode` | [Open VSX](https://open-vsx.org) | [`ovsx`](https://github.com/eclipse/openvsx/tree/master/cli) (GitHub Actions trusted publishing) | extension version bump merged to `main` |
 
@@ -36,7 +36,7 @@ workflow to finish:
 
 ```bash
 # from the repo root, on a branch that will merge to main
-# bump packages/{core,cli,vitest,jest,remark,markdownlint,textlint}/package.json
+# bump packages/{core,cli,vitest,jest,remark,markdownlint,textlint,mcp}/package.json
 git push
 # merge to main -> release.yml runs `pnpm -r publish`, then creates vX.Y.Z + a GitHub Release
 ```
@@ -69,9 +69,9 @@ Three things have to hold for a publish to succeed, and npm checks none of them
 until a publish is attempted:
 
 1. **Each package has its own trusted publisher on npmjs.com.** It is configured
-   per package, not per scope or organization. For all seven
-   (`@mermaid-lint/core`, `cli`, `jest`, `markdownlint`, `remark`, `textlint`,
-   `vitest`), under *Package → Settings → Trusted publishing → GitHub Actions*:
+   per package, not per scope or organization. For all eight
+   (`@mermaid-lint/core`, `cli`, `jest`, `markdownlint`, `mcp`, `remark`,
+   `textlint`, `vitest`), under *Package → Settings → Trusted publishing → GitHub Actions*:
 
    | Field | Value |
    |---|---|
@@ -104,10 +104,39 @@ until a publish is attempted:
 > Create them shortly before a release, not long in advance. An expired one has
 > to be deleted and recreated.
 
-**Adding an eighth package:** trusted publishers can only be attached to a
-package that already exists on npm, so the first version has to be published
-by hand (`pnpm publish` from the package directory, with 2FA). After that, add
-its trusted publisher and add it to the three package lists in `release.yml`.
+#### Adding a package
+
+A trusted publisher can only be attached to a package that already exists on
+npm, so a new package's first version has to be published by hand, with 2FA,
+before the release that introduces it. `@mermaid-lint/mcp` was added this way.
+In order:
+
+1. **Publish the first version at the version already on npm, not the one the
+   release will publish.** `release.yml` counts how many of the packages exist
+   at the new version and refuses to run when that is some but not all of them
+   (the partial-publish guard). A hand-published copy at the new version makes
+   it one of eight and trips the guard. Published at the current version, the
+   new package is simply unpublished at the next one, like the rest.
+2. **Make sure its `@mermaid-lint/core` dependency names a version that is on
+   npm.** `pnpm publish` rewrites `workspace:*` to whatever version the
+   workspace's core has. That is right before the lockstep bump and points at
+   an unpublished core after it. If the branch is already bumped, publish from
+   a copy of the built package with `version` and the core dependency set to
+   the published version.
+3. **Publish with `pnpm publish` from the package directory**, or, if you use
+   `npm publish` on a folder, write `bin` paths without a leading `./`.
+   npm 11.17 dropped a `bin` entry written as `./dist/bin.js` ("script name …
+   was invalid and removed") and published the package without it. The release is
+   not affected: it publishes pnpm-packed tarballs, which keep the entry.
+   Check the result with `npm view <package> bin`.
+4. **Create its trusted publisher** (the `npm trust github …` command above)
+   and add the package to the three lists in `release.yml`: the `paths`
+   trigger, the manifest list, and the package-name list.
+5. **Merge the release within 2 days**, before the new trusted publisher
+   expires unused.
+
+If the hand-published version turned out unusable, `npm deprecate` it once the
+real release is out.
 
 **When authentication fails**, npm does not say so. The OIDC exchange fails
 silently and the publish goes out unauthenticated, ending in
