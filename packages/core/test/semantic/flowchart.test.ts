@@ -383,6 +383,56 @@ describe('statements that reference nodes without declaring them', () => {
   });
 });
 
+// #202: a quoted string is label text, so bracketed text inside it — a KaTeX
+// `\text{…}` in a `$$…$$` label, say — never declares a node.
+describe('bracketed text inside a quoted string', () => {
+  const NODE_RULES = [
+    'duplicate-ids',
+    'no-duplicate-node-declarations',
+    'no-empty-labels',
+    'no-orphan-nodes',
+  ] as const;
+  const everyNodeRule: ResolvedRules = {
+    ...RULE_DEFAULTS,
+    'no-orphan-nodes': 'warn',
+  };
+  const nodeFindings = (body: string) =>
+    NODE_RULES.flatMap((rule) => only(block(body), rule, everyNodeRule));
+
+  it('ignores the issue body', () => {
+    expect(
+      nodeFindings(
+        [
+          'flowchart LR',
+          '    W["$$W_t$$"] -->|"$$\\alpha_1\\ (\\text{fast})$$"| X1["$$X_t^1$$"]',
+          '    W -->|"$$\\alpha_2\\ (\\text{slow})$$"| X2["$$X_t^2$$"]',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ['a pipe edge label', 'A -->|"see B[x] and B[y]"| C\n  A -->|"B[z]"| C'],
+    ['an inline edge label', 'A -- "B(x)" --> C\n  A -- "B()" --> C'],
+    ['a node label', 'A["$$\\text{a}$$"] --> C\n  C["$$\\text{b}$$"]'],
+    ['a markdown string', 'A["`B[x]`"] --> C["`B[y]`"]'],
+  ])('ignores %s', (_name, statements) => {
+    expect(nodeFindings(`flowchart LR\n  ${statements}`)).toEqual([]);
+  });
+
+  it('keeps the whole quoted label, brackets included', () => {
+    const b = block('flowchart LR\n  A["B[x]"] --> C\n  A["B[y]"] --> C');
+    expect(only(b, 'duplicate-ids').map((w) => w.message)).toEqual([
+      'node "A" declared with label ""B[x]"" (line 2) and ""B[y]"" (line 3)',
+    ]);
+  });
+
+  it('still reads a declaration after an unterminated quote', () => {
+    const b = block('flowchart LR\n  A[x] --> B\n  A[y] --> B "');
+    expect(only(b, 'duplicate-ids')).toHaveLength(1);
+  });
+});
+
 // #219: swimlane-beta is flowchart outright, and agentflow writes nodes and
 // edges in flowchart syntax; both keep a redeclared node's last label.
 describe('flowchart node and edge rules on swimlane-beta and agentflow', () => {

@@ -3,7 +3,7 @@ import type { Block } from '../extract.js';
 // Covers the seven most common flowchart node shapes (most-specific first).
 // Groups: [1]=id, then exactly one of [2]-[8] contains the label text.
 // \w at the start allows numeric IDs (e.g. 1[Start]).
-export const NODE_DECL_RE =
+const NODE_DECL_RE =
   /\b(\w[\w-]*)(?:\[\[([^\]]*)\]\]|\(\(([^)]*)\)\)|\(\[([^\]]*)\]\)|\{\{([^}]*)\}\}|\[([^\]]*)\]|\(([^)]*)\)|\{([^}]*)\})/g;
 
 // Mermaid flowchart direction tokens that may follow `flowchart`/`graph`.
@@ -23,17 +23,49 @@ const NON_DECLARING_STATEMENT_RE =
   /^(?:click|style|classDef|linkStyle|class)(?:\s|$)/;
 
 /**
- * True when a flowchart line may declare nodes, so {@link NODE_DECL_RE} should
- * scan it. False for `%%` comments and for {@link NON_DECLARING_STATEMENT_RE}.
+ * True when a flowchart line may declare nodes, so {@link nodeDeclarations}
+ * should scan it. False for `%%` comments and for {@link NON_DECLARING_STATEMENT_RE}.
  */
 export function mayDeclareNodes(line: string): boolean {
   const trimmed = line.trimStart();
   return !trimmed.startsWith('%%') && !NON_DECLARING_STATEMENT_RE.test(trimmed);
 }
 
-export function extractLabel(m: RegExpExecArray): string {
+/** A closed `"…"` string: mermaid's flowchart lexer has no escape inside one. */
+const QUOTED_RE = /"[^"]*"/g;
+
+/**
+ * The node declarations on one flowchart line, as `{ id, label }` in source
+ * order. Text inside a quoted string is label text, so it never declares a
+ * node: a KaTeX `\text{fast}` in a `$$…$$` edge label is not a rhombus `text`
+ * (#202). The scan therefore runs over a copy with every quoted string's
+ * contents blanked, and each label is sliced from the original line at the
+ * same offsets — so a quoted label keeps its brackets and quotes.
+ */
+export function* nodeDeclarations(
+  line: string,
+): Generator<{ id: string; label: string }> {
+  const masked = line.replace(
+    QUOTED_RE,
+    (s) => `"${' '.repeat(s.length - 2)}"`,
+  );
+  const re = new RegExp(NODE_DECL_RE);
+  for (;;) {
+    const m = re.exec(masked);
+    if (m === null) return;
+    const id = m[1];
+    // Every shape's opener and closer are the same length, so the label sits
+    // centered between them.
+    const delim = (m[0].length - id.length - rawLabel(m).length) / 2;
+    const start = m.index + id.length + delim;
+    const end = m.index + m[0].length - delim;
+    yield { id, label: line.slice(start, end).trim() };
+  }
+}
+
+function rawLabel(m: RegExpExecArray): string {
   for (let i = 2; i < m.length; i++) {
-    if (m[i] !== undefined) return m[i].trim();
+    if (m[i] !== undefined) return m[i];
   }
   return '';
 }
