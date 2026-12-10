@@ -362,3 +362,12 @@ describe('formatter invariants', () => {
     30_000,
   );
 });
+
+describe('formatText on hostile input', () => {
+  it('stays linear on a long run of newlines in a .mmd file', () => {
+    const src = `graph TD\n${'\n'.repeat(200_000)}x`;
+    const start = performance.now();
+    formatText(src, { path: 'x.mmd' });
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+});

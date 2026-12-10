@@ -215,8 +215,12 @@ export function formatText(
     const eol = lineEnding(src.split('\n'));
     if (eol === null) return src;
     const normalized = eol === '\r\n' ? src.replace(/\r\n/g, '\n') : src;
-    const trailing = /\n+$/.test(normalized);
-    const body = normalized.replace(/\n+$/, '');
+    // A loop, not /\n+$/: that regex is quadratic on a long run of newlines
+    // followed by anything else (js/polynomial-redos).
+    let end = normalized.length;
+    while (end > 0 && normalized[end - 1] === '\n') end--;
+    const trailing = end < normalized.length;
+    const body = normalized.slice(0, end);
     const formatted = formatBlockBody(body, opts);
     if (formatted === body) return src;
     return (formatted + (trailing ? '\n' : '')).replace(/\n/g, eol);
