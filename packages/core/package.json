@@ -34,6 +34,7 @@
   "devDependencies": {
     "@types/jsdom": "^21.0.0",
     "@types/micromatch": "^4.0.0",
+    "mermaid-13": "npm:mermaid@13.0.0-beta.5",
     "typedoc": "^0.28.19"
   }
 }

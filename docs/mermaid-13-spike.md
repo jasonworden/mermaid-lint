@@ -1,0 +1,161 @@
+# Spike: a mermaid 13 backend
+
+The first step of [#229](https://github.com/jasonworden/mermaid-lint/issues/229):
+a validation backend on mermaid 13, compared with mermaid 12 on verdicts and
+positions. Nothing here ships. `validateWithMermaid13` is not exported from
+`@mermaid-lint/core`, `validateBlock` does not call it, and mermaid 13 is a
+dev-only dependency.
+
+Measured on `mermaid@13.0.0-beta.5` against the pinned `mermaid@12.4.1`,
+Node 26.
+
+## Result
+
+**The two agree on 6,252 of 6,265 verdicts (99.8%).** All 13 disagreements come
+from three constructs, listed below. Where both reject a diagram they name the
+same line 90% of the time, and most of the rest are cases where 13's position
+is the better one.
+
+| | Bodies | Both accept | Both reject | 12 accepts, 13 rejects | 12 rejects, 13 accepts |
+|---|---|---|---|---|---|
+| Probe corpus | 5,710 | 1,627 | 4,070 | 3 | 10 |
+| Upstream syntax docs | 555 | 539 | 16 | 0 | 0 |
+
+The probe corpus is the parity probe's: the parity fixtures, every Mermaid
+block in tracked Markdown, and mutations of both. The docs are the 555
+distinct examples in `packages/mermaid/src/docs/syntax` at the `mermaid@12.4.1`
+tag, unmutated. The 16 docs examples both reject are all ZenUML.
+
+## Verdict disagreements
+
+### 12 accepts, 13 rejects
+
+1. **C4: an unclosed argument list** (2 bodies). 12 accepts
+   `Person(customer, "Banking Customer", "A customer"` with no closing `)`. 13 rejects it with
+   `UNCLOSED_ARGUMENTS`.
+2. **xychart: no plot** (1 body). 12 accepts an `xychart-beta` that has axes
+   and no `line` or `bar`. 13 rejects it with `XYCHART_NO_PLOT`. This is our
+   `xychart-no-series` warning, promoted to an error.
+
+### 12 rejects, 13 accepts
+
+3. **requirementDiagram: trailing whitespace** (10 bodies). 12 rejects a space
+   or tab at the end of the header, of a `requirement … {` line, of a field
+   line, or of a closing `}`. 13 accepts all of them.
+
+In all three, 13 is the more reasonable parser. The risk named in #229 still
+holds in direction 3: a diagram a 13-backed linter passes would fail on a
+renderer that runs 12.
+
+## Positions
+
+Of the 4,070 bodies both reject, 13 gives a position for 4,016. The other 54
+are `UNSUPPORTED_DIAGRAM`, which has none. 12 (through `validate.ts`, with its
+fallback chain and bisection) has a line for every one of them.
+
+| | Count |
+|---|---|
+| Same line | 3,623 of 4,016 (90.2%) |
+| Same column, of those | 2,433 of 3,623 (67.2%) |
+| 13 one line earlier | 143 |
+| 13 one line later | 113 |
+| 13 two or more lines earlier | 106 |
+| 13 two or more lines later | 31 |
+
+The line differences fall into four patterns:
+
+- **Unclosed bracket or string: 13 points at the opener.** For `B{Decision`
+  with no `}`, 12 reports the next line, where its parser met a token it could
+  not use. 13 reports the `{` and adds the place it gave up as a `related`
+  location.
+- **Unclosed block: 13 points at the opener.** For a `flow`, `block` or
+  `subgraph` with no `end`, 12 reports the last line and 13 the line that
+  opened the block. This is most of the "two or more lines earlier" row.
+- **End of text: 13 points past the last line.** When the parser runs out of
+  input, 13 reports line N+1, column 1 for a body of N lines that ends in a
+  newline. 12 reports the last line with content. An adapter has to clamp
+  this, because line N+1 of the body is the closing fence in Markdown.
+- **A stray line: the two differ, and neither is always right.** For a lone
+  `-->` on line 3 of a flowchart, 12 reports line 2 and 13 reports line 4.
+
+Columns differ more often, and by more: of the 1,190 same-line bodies with a
+different column, 442 differ by more than three. 13 reports where the
+offending token starts. 12's column is often one `validate.ts` refined from
+the message. Which is better was not judged body by body.
+
+13 reported more than one error for 1,476 of the 4,070 rejected bodies. 12
+stops at the first.
+
+## Warnings on accepted diagrams
+
+13 attaches warnings to a diagram it accepts. Over the 2,166 bodies both
+accept, 26 got one:
+
+| Code | Count | What it is |
+|---|---|---|
+| `LOOK_REMOVED` | 10 | The `look` config key no longer exists |
+| `SANKEY_VALUE_TRAILING_TEXT` | 6 | Text after a sankey value |
+| `CALLBACK_IGNORED` | 4 | A `click … call` callback |
+| `CONFIG_REMOVED_KEY` | 3 | A removed config key |
+| `GIT_DUPLICATE_ID` | 1 | Same as our `gitgraph-duplicate-commit-id` |
+| `REQUIREMENT_UNKNOWN_NODE` | 1 | Same as our `requirement-undefined-reference` |
+| `STATE_NOT_DRAWN` | 1 | A state the renderer will not draw |
+
+Two of the seven duplicate a semantic rule of ours, and `XYCHART_NO_PLOT`
+(above) makes a third rule an error. The corpus was not built to exercise
+semantic rules, so this is a floor on the overlap, not a measurement of it.
+
+**A warning has a code and a message and no position.** An error has a full
+range. So a 13 warning cannot replace one of our rules without us locating it
+ourselves.
+
+## Speed
+
+Over all 6,265 bodies, with both parsers warm: 11.6 s for 12, 0.66 s for 13.
+12's figure includes the position work in `validate.ts` (the fallback chain and
+bisection), which is part of what it costs us today.
+
+## What the backend did not need
+
+`packages/core/src/validate13.ts` is about 190 lines against 967 for
+`validate.ts`. It has no jsdom or DOMPurify bootstrap, no `preprocess.ts` line
+mapping, no position fallback chain and no merman. A test confirms 13 reports
+the true line under front matter and a `%%` comment.
+
+## What an adapter still has to do
+
+- Clamp an end-of-text position to the last line of the body.
+- Write its own message for an unknown header. 13's
+  `No diagram type detected…` message echoes the whole body and ends with
+  advice about registering plugins.
+- Take the message from `diagnostics[0].message`. `MermaidError.message` is
+  multi-line: it carries a code frame, the expected list and a count of
+  further errors.
+- Decide what to do with the second and later diagnostics.
+
+## Limits of this spike
+
+- The corpus was built to find where merman and 12 disagree, so its mutations
+  lean towards stray characters and truncation. It has 2,166 valid bodies, and
+  the upstream docs were not mutated. A disagreement on valid input that
+  neither set contains would not show up.
+- Upstream says APIs can change between betas. The figures are for beta.5 only.
+- `mermaid@13.0.0-beta.5` does not depend on `@mermaid-js/diagram-zenuml`, so
+  ZenUML was not tested beyond the `UNSUPPORTED_DIAGRAM` code (#212).
+- Rendering was not compared. Two parsers that accept the same text can still
+  draw it differently.
+
+## Reproducing
+
+```sh
+pnpm install && pnpm -r build
+git clone --depth 1 --filter=blob:none --sparse --branch mermaid@12.4.1 \
+  https://github.com/mermaid-js/mermaid /tmp/mermaid
+git -C /tmp/mermaid sparse-checkout set packages/mermaid/src/docs/syntax
+pnpm probe:mermaid13 --docs /tmp/mermaid/packages/mermaid/src/docs/syntax \
+  --json /tmp/mermaid13.json
+```
+
+`--json` writes every body with both verdicts, both positions and both
+messages. `--examples <n>` sets how many disagreements are printed per diagram
+type (3 by default).
