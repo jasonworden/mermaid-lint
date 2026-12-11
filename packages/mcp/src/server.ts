@@ -287,7 +287,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: 'Format Mermaid',
       description:
-        "Lay out Mermaid diagram source as `mermaid-lint fmt` does and return the formatted text: blocks indented by nesting (flowchart subgraphs, sequence alt/loop/par/... blocks, state composites, class bodies and namespaces, block-beta blocks, ER entity bodies, C4 boundaries, requirement and element bodies), trailing whitespace trimmed, and blank-line runs collapsed. Only whitespace changes, so the diagram renders as before; other diagram types, frontmatter, and multi-line text are left alone. The indent comes from `indent`, else the project config's `fmt.indent`, else 4, so the result passes the project's `mermaid-lint fmt --check`. Nothing is written: save `formatted` yourself. Returns `formatted` (the whole text), `changed`, and `skipped`: the diagrams left unformatted because they could not be laid out safely (unbalanced blocks, an open string, a fence problem), each with its line and reason.",
+        "Lay out Mermaid diagram source as `mermaid-lint fmt` does and return the formatted text: blocks indented by nesting (flowchart subgraphs, sequence alt/loop/par/... blocks, state composites, class bodies and namespaces, block-beta blocks, ER entity bodies, C4 boundaries, requirement and element bodies), trailing whitespace trimmed, and blank-line runs collapsed. Only whitespace changes, so the diagram renders as before; other diagram types, frontmatter, and multi-line text are left alone. The indent comes from `indent`, else the project config's `fmt.indent`, else 4, so the result passes the project's `mermaid-lint fmt --check`. Nothing is written: save `formatted` yourself. Returns `formatted` (the whole text), `changed`, `changes` (each changed run as input lines `startLine`..`endLine` and the `lines` replacing them), and `skipped`: the diagrams left unformatted because they could not be laid out safely (unbalanced blocks, an open string, a fence problem), each with its line and reason.",
       inputSchema: {
         diagram: z
           .string()
@@ -317,6 +317,33 @@ export function createServer(options: ServerOptions = {}): McpServer {
         changed: z
           .boolean()
           .describe('Whether `formatted` differs from the input.'),
+        changes: z
+          .array(
+            z.object({
+              startLine: z
+                .number()
+                .int()
+                .describe('1-based first changed line of the input.'),
+              endLine: z
+                .number()
+                .int()
+                .describe('1-based last changed line of the input, inclusive.'),
+              formattedStartLine: z
+                .number()
+                .int()
+                .describe(
+                  '1-based line of `formatted` where the run begins, even when `lines` is empty.',
+                ),
+              lines: z
+                .array(z.string())
+                .describe(
+                  'The lines that replace startLine..endLine in `formatted`; fewer when blank lines were dropped, and none when the run was only removed.',
+                ),
+            }),
+          )
+          .describe(
+            'Where the text changed, in order: at most one run per diagram, from its first changed line to its last. Line numbers are of the input, not `formatted`, since formatting can drop lines. Replacing each run with its `lines`, last first, gives `formatted`. Empty when nothing changed.',
+          ),
         skipped: z
           .array(
             z.object({

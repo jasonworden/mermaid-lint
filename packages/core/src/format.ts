@@ -119,6 +119,28 @@ export interface FormatSkip {
 }
 
 /**
+ * One run of lines {@link formatTextWithReport} rewrote, as a replacement:
+ * input lines `startLine` to `endLine` became `lines`. Formatting drops blank
+ * lines, so `lines` can be shorter than the range it replaces, or empty.
+ * Lines are split on `\n`, so a CRLF line keeps its `\r`.
+ *
+ * @public
+ */
+export interface FormatChange {
+  /** 1-based first line of the input that changed. */
+  startLine: number;
+  /** 1-based last line of the input that changed, inclusive. */
+  endLine: number;
+  /**
+   * 1-based line of the formatted text where `lines` begin: where the range
+   * ends up, even when `lines` is empty.
+   */
+  formattedStartLine: number;
+  /** The lines that replace the range in the formatted text. */
+  lines: string[];
+}
+
+/**
  * The result of {@link formatTextWithReport}.
  *
  * @public
@@ -128,6 +150,42 @@ export interface FormatReport {
   text: string;
   /** The blocks left unformatted, in document order. */
   skipped: FormatSkip[];
+  /**
+   * What changed, in document order: at most one run per Mermaid block,
+   * from its first changed line to its last, in input line numbers. Empty
+   * when `text` is the input.
+   */
+  changes: FormatChange[];
+}
+
+/**
+ * The one run where `after` differs from `before`, trimmed of the lines they
+ * share at each end, or `null` when they are the same. `beforeStart` and
+ * `afterStart` are the 1-based lines where each begins in its document.
+ */
+function changedRun(
+  before: string[],
+  after: string[],
+  beforeStart: number,
+  afterStart: number,
+): FormatChange | null {
+  const shorter = Math.min(before.length, after.length);
+  let head = 0;
+  while (head < shorter && before[head] === after[head]) head++;
+  if (head === before.length && head === after.length) return null;
+  let tail = 0;
+  while (
+    tail < shorter - head &&
+    before[before.length - 1 - tail] === after[after.length - 1 - tail]
+  ) {
+    tail++;
+  }
+  return {
+    startLine: beforeStart + head,
+    endLine: beforeStart + before.length - tail - 1,
+    formattedStartLine: afterStart + head,
+    lines: after.slice(head, after.length - tail),
+  };
 }
 
 function indentUnit(opts?: FormatOptions): string {
@@ -410,16 +468,19 @@ export function formatTextWithReport(
   opts?: FormatOptions & { path?: string; fences?: readonly FenceMarker[] },
 ): FormatReport {
   const skipped: FormatSkip[] = [];
+  const changes: FormatChange[] = [];
   if (opts?.path?.endsWith('.mmd')) {
     const skip = (reason: FormatSkipReason): FormatReport => ({
       text: src,
       skipped: [{ line: 1, reason }],
+      changes,
     });
-    const eol = lineEnding(src.split('\n'));
+    const srcLines = src.split('\n');
+    const eol = lineEnding(srcLines);
     if (eol === null) {
       return isFormattable(src.replace(/\r/g, ''))
         ? skip('mixed-line-endings')
-        : { text: src, skipped };
+        : { text: src, skipped, changes };
     }
     const normalized = eol === '\r\n' ? src.replace(/\r\n/g, '\n') : src;
     // A loop, not /\n+$/: that regex is quadratic on a long run of newlines
@@ -430,15 +491,14 @@ export function formatTextWithReport(
     const body = normalized.slice(0, end);
     const laid = layoutBody(body, opts);
     if ('skip' in laid) return skip(laid.skip);
-    if (laid.text === body) return { text: src, skipped };
-    return {
-      text: (laid.text + (trailing ? '\n' : '')).replace(/\n/g, eol),
-      skipped,
-    };
+    if (laid.text === body) return { text: src, skipped, changes };
+    const text = (laid.text + (trailing ? '\n' : '')).replace(/\n/g, eol);
+    const run = changedRun(srcLines, text.split('\n'), 1, 1);
+    return { text, skipped, changes: run ? [run] : changes };
   }
 
   const openRe = makeFenceOpenRe(opts?.fences ?? ALL_FENCE_MARKERS);
-  if (!openRe) return { text: src, skipped };
+  if (!openRe) return { text: src, skipped, changes };
   const lines = src.split('\n');
   const result: string[] = [];
   let i = 0;
@@ -466,12 +526,19 @@ export function formatTextWithReport(
       skipped.push({ line, reason: fenced.skip });
       result.push(...bodyLines);
     } else {
+      const run = changedRun(
+        bodyLines,
+        fenced.lines,
+        start + 1,
+        result.length + 1,
+      );
+      if (run) changes.push(run);
       result.push(...fenced.lines);
     }
     result.push(lines[i]); // the closing fence
     i++;
   }
-  return { text: result.join('\n'), skipped };
+  return { text: result.join('\n'), skipped, changes };
 }
 
 /** `'\r\n'` or `'\n'` if every line ending in `lines` agrees, else `null`. */

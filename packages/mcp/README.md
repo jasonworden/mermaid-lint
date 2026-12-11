@@ -163,15 +163,26 @@ Use it on diagrams you save in a project that runs `mermaid-lint fmt --check` in
 | `path` | `string` | Optional. The file the text is from, or will be written to, exactly as for [`validate_mermaid`](#path): it picks the project config and whether the text is one `.mmd` diagram or Markdown. |
 | `indent` | `number` or `"tab"` | Optional. One indentation level: 1 to 8 spaces, or `"tab"`. Defaults to the project config's `fmt.indent`, else 4. Leave it out to match the project. |
 
-It returns `{ formatted, changed, skipped }` (plus `config` when a project config was applied):
+It returns `{ formatted, changed, changes, skipped }` (plus `config` when a project config was applied):
 
 ```json
 {
   "formatted": "flowchart TD\n    subgraph S\n        A --> B\n    end\n",
   "changed": true,
+  "changes": [
+    {
+      "startLine": 2,
+      "endLine": 4,
+      "formattedStartLine": 2,
+      "lines": ["    subgraph S", "        A --> B", "    end"]
+    }
+  ],
   "skipped": []
 }
 ```
+
+- **`formatted`** — the whole text, ready to save as it is.
+- **`changes`** — where it changed, so you can see what moved in a large Markdown file without diffing it yourself. There is at most one entry per diagram, running from its first changed line to its last. **`startLine` and `endLine` are lines of the input, not of `formatted`**: formatting collapses blank lines, so the two can disagree, unlike `fix_mermaid`'s `changes`, which keeps every line where it was. `lines` are the lines that replace that range, fewer than the range when blank lines were dropped and none when it was only removed; `formattedStartLine` is where they begin in `formatted`. Replacing each range with its `lines`, last first, turns the input into `formatted`. Empty when nothing changed. A line from a CRLF file keeps its `\r`.
 
 `skipped` lists each diagram left as it was because it could not be laid out safely, the same ones `mermaid-lint fmt` notes on stderr as `left unformatted`. Each has the `line` of its opening fence (1 for a bare diagram or `.mmd` file), a `reason` code, and a `message` with the reason in words:
 
@@ -188,6 +199,7 @@ It returns `{ formatted, changed, skipped }` (plus `config` when a project confi
 {
   "formatted": "flowchart TD\nA --> B\nend\n",
   "changed": false,
+  "changes": [],
   "skipped": [
     {
       "line": 1,

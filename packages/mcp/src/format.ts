@@ -1,10 +1,13 @@
 import {
   FORMAT_SKIP_REASONS,
+  type FormatChange,
   type FormatSkipReason,
   type MermaidLintConfig,
   formatTextWithReport,
 } from '@mermaid-lint/core';
 import { documentPath } from './validate.js';
+
+export type { FormatChange };
 
 /**
  * Input to {@link formatMermaid}.
@@ -56,6 +59,13 @@ export interface FormatResult {
   /** Whether `formatted` differs from the input. */
   changed: boolean;
   /**
+   * What changed, in order: at most one run per diagram, from its first
+   * changed line to its last. Ranges are in input lines; replacing each with
+   * its `lines`, last first, turns the input into `formatted`. Empty when
+   * nothing changed.
+   */
+  changes: FormatChange[];
+  /**
    * The blocks left as they were, though their diagram type is one the
    * formatter lays out: unbalanced blocks, an open string, a fenced block
    * lacking its fence's indentation or mixing CRLF and LF, or an unclosed
@@ -81,7 +91,8 @@ export interface FormatResult {
  * @param config - A project's mermaid-lint config, already checked with
  *   core's `validateConfig`. Its `fences` decides which blocks are
  *   formatted and its `fmt.indent` the width, as for `mermaid-lint fmt`.
- * @returns The formatted text, whether it changed, and the blocks skipped.
+ * @returns The formatted text, whether and where it changed, and the blocks
+ *   skipped.
  * @public
  */
 export function formatMermaid(
@@ -89,7 +100,11 @@ export function formatMermaid(
   config: MermaidLintConfig = {},
 ): FormatResult {
   const { diagram } = input;
-  const { text: formatted, skipped } = formatTextWithReport(diagram, {
+  const {
+    text: formatted,
+    skipped,
+    changes,
+  } = formatTextWithReport(diagram, {
     path: documentPath(diagram, input.path),
     fences: config.fences,
     indent: input.indent ?? config.fmt?.indent,
@@ -97,6 +112,7 @@ export function formatMermaid(
   return {
     formatted,
     changed: formatted !== diagram,
+    changes,
     skipped: skipped.map(({ line, reason }) => ({
       line,
       reason,

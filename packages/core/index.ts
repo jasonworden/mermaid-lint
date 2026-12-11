@@ -70,6 +70,7 @@ export {
   formatTextWithReport,
 } from './src/format.js';
 export type {
+  FormatChange,
   FormatOptions,
   FormatReport,
   FormatSkip,
