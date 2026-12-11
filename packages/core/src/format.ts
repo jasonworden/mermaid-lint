@@ -14,7 +14,7 @@ import { detectDiagramType } from './type-detect.js';
  * what re-indenting does to the render. A family is added only once a probe has
  * rendered its diagrams re-indented and found the SVG unchanged.
  */
-type Family = 'flowchart' | 'sequence' | 'state' | 'class';
+type Family = 'flowchart' | 'sequence' | 'state' | 'class' | 'block';
 
 const FAMILIES: Record<string, Family> = {
   flowchart: 'flowchart',
@@ -24,6 +24,8 @@ const FAMILIES: Record<string, Family> = {
   'stateDiagram-v2': 'state',
   classDiagram: 'class',
   'classDiagram-v2': 'class',
+  block: 'block',
+  'block-beta': 'block',
 };
 
 /** Sequence blocks closed by `end`. */
@@ -55,6 +57,8 @@ export interface FormatOptions {
  * - `fence-indent`: a line of a fenced block lacks the fence's indentation
  * - `mixed-line-endings`: the block (or `.mmd` file) mixes CRLF and LF
  * - `unclosed-fence`: the block's fence is never closed
+ * - `inline-block`: a block-beta `block` or `end` shares a line with other
+ *   statements, so the line cannot be placed at one depth
  *
  * @public
  */
@@ -63,7 +67,8 @@ export type FormatSkipReason =
   | 'open-string'
   | 'fence-indent'
   | 'mixed-line-endings'
-  | 'unclosed-fence';
+  | 'unclosed-fence'
+  | 'inline-block';
 
 /**
  * A short description of each {@link FormatSkipReason}, as `mermaid-lint fmt`
@@ -78,6 +83,8 @@ export const FORMAT_SKIP_REASONS: Readonly<Record<FormatSkipReason, string>> = {
   'fence-indent': "a line lacks the fence's indentation",
   'mixed-line-endings': 'it mixes CRLF and LF line endings',
   'unclosed-fence': 'its fence is never closed',
+  'inline-block':
+    'a `block` or `end` shares a line with other statements, so it cannot be indented',
 };
 
 /**
@@ -169,11 +176,14 @@ function tailRenders(trimmed: string, family: Family): boolean {
   return family === 'class' && /^style\s/.test(trimmed);
 }
 
-/** How a structural line moves the depth: before it is printed, and after. */
-function depthChange(
-  trimmed: string,
-  family: Family,
-): { close: boolean; open: boolean; branch: boolean } {
+type DepthChange = { close: boolean; open: boolean; branch: boolean };
+
+/**
+ * How a structural line moves the depth: before it is printed, and after.
+ * `null` for a line the formatter cannot place at one depth (block-beta's
+ * `inline-block`), which makes it decline the diagram.
+ */
+function depthChange(trimmed: string, family: Family): DepthChange | null {
   if (trimmed.startsWith('%%'))
     return { close: false, open: false, branch: false };
   switch (family) {
@@ -198,7 +208,23 @@ function depthChange(
       };
     case 'class':
       return braceBlock(trimmed);
+    case 'block':
+      return blockBetaBlock(trimmed);
   }
+}
+
+/**
+ * block-beta `block … end` (and `block:id … end`). Its lexer reads tokens, not
+ * lines, so `block` and `end` may share a line with other statements. Only a
+ * line that starts with `block` and one that is only `end` are placed; either
+ * word anywhere else outside a quoted string makes the formatter decline.
+ */
+function blockBetaBlock(trimmed: string): DepthChange | null {
+  const unquoted = trimmed.replace(/"[^"]*"/g, '""');
+  const opener = /^block(?::|\b)/.exec(unquoted);
+  const rest = opener ? unquoted.slice(opener[0].length) : unquoted;
+  if (unquoted !== 'end' && /\b(?:block|end)\b/.test(rest)) return null;
+  return { close: unquoted === 'end', open: opener !== null, branch: false };
 }
 
 /**
@@ -207,11 +233,7 @@ function depthChange(
  * a one-line `class A { +x }` stays one statement, and one that leaves a block
  * open or closes one twice makes the formatter decline.
  */
-function braceBlock(trimmed: string): {
-  close: boolean;
-  open: boolean;
-  branch: boolean;
-} {
+function braceBlock(trimmed: string): DepthChange {
   return {
     close: trimmed === '}',
     open: trimmed.endsWith('{') && !/^accDescr\s*\{/.test(trimmed),
@@ -227,10 +249,11 @@ function braceBlock(trimmed: string): {
  * the text of a statement — so the formatted diagram renders as the original
  * does. A leading YAML frontmatter block and multi-line text constructs are
  * kept byte for byte, as is every diagram type other than flowchart, graph,
- * sequenceDiagram, stateDiagram and classDiagram, and the trailing whitespace
- * of a line where it renders (a class `style`). A body whose blocks do not
- * balance (an `end` or `}` with nothing open, or a block left open) is
- * returned unchanged rather than half-formatted.
+ * sequenceDiagram, stateDiagram, classDiagram and block-beta, and the trailing
+ * whitespace of a line where it renders (a class `style`). A body whose blocks
+ * do not balance (an `end` or `}` with nothing open, or a block left open), or
+ * that has a line it cannot place at one depth, is returned unchanged rather
+ * than half-formatted.
  *
  * Unlike {@link fixBlockBody}, this may change the number of lines, so it is
  * not for hosts that map fixes back line by line.
@@ -291,6 +314,7 @@ function layoutBody(
     const change = isHeader
       ? { close: false, open: false, branch: false }
       : depthChange(trimmed, family);
+    if (!change) return { skip: 'inline-block' };
     if (change.close) {
       if (depth === 0) return { skip: 'unbalanced-blocks' };
       depth--;

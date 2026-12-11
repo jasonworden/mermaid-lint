@@ -16,12 +16,11 @@ import { detectDiagramType } from '../src/type-detect.js';
  * - `exact`: the renders are deterministic, so the SVGs must match byte for
  *   byte.
  * - `numbers`: the renders vary run to run (sequence diagrams number their
- *   actor lines, and class diagrams their node ids, from a counter that
- *   survives between renders), so every
- *   number is masked before comparing. The original is also rendered twice as
- *   a control: if even that pair differs once masked, the type is not
- *   comparable and the test fails, rather than passing on a comparison that
- *   proves nothing.
+ *   actor lines, and class and block diagrams their node ids, from a counter
+ *   that survives between renders), so every number is masked before
+ *   comparing. The original is also rendered twice as a control: if even
+ *   that pair differs once masked, the type is not comparable and the test
+ *   fails, rather than passing on a comparison that proves nothing.
  *
  * A fixture whose type has no entry fails if the formatter changes it, so a
  * newly formatted type cannot ship without its render check.
@@ -34,6 +33,8 @@ const RENDER_CHECKS: Record<string, 'exact' | 'numbers'> = {
   sequenceDiagram: 'numbers',
   classDiagram: 'numbers',
   'classDiagram-v2': 'numbers',
+  block: 'numbers',
+  'block-beta': 'numbers',
 };
 
 const lines = (...ls: string[]) => ls.join('\n');

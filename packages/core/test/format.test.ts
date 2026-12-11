@@ -206,6 +206,8 @@ describe('formatBlockBody', () => {
       lines('classDiagram', 'class A {', '+x }'),
     ],
     ['a stray class brace', lines('classDiagram', 'class A', '}')],
+    ['a block closed mid-line', lines('block-beta', 'block', 'a end')],
+    ['a block opened mid-line', lines('block-beta', 'a block', 'b', 'end')],
   ])('returns the body unchanged for %s', (_name, input) => {
     expect(formatBlockBody(input)).toBe(input);
   });
@@ -280,6 +282,33 @@ describe('formatBlockBody', () => {
     const input = lines('classDiagram', 'class A  ', '  style A fill:#f00  ');
     expect(formatBlockBody(input)).toBe(
       lines('classDiagram', '    class A', '    style A fill:#f00  '),
+    );
+  });
+
+  it('indents block-beta blocks by nesting', () => {
+    const input = lines(
+      'block-beta',
+      'columns 3',
+      'block:group:2',
+      'a["the end"] b',
+      '      block',
+      'c',
+      'end',
+      'end',
+      'blockArrow<["x"]>(right)',
+    );
+    expect(formatBlockBody(input)).toBe(
+      lines(
+        'block-beta',
+        '    columns 3',
+        '    block:group:2',
+        '        a["the end"] b',
+        '        block',
+        '            c',
+        '        end',
+        '    end',
+        '    blockArrow<["x"]>(right)',
+      ),
     );
   });
 
@@ -407,6 +436,14 @@ describe('formatTextWithReport', () => {
     expect(formatTextWithReport(src)).toEqual({
       text: src,
       skipped: [{ line: 3, reason: 'unbalanced-blocks' }],
+    });
+  });
+
+  it('reports inline-block for a block-beta end sharing a line', () => {
+    const src = md('block-beta', 'block', 'a end');
+    expect(formatTextWithReport(src)).toEqual({
+      text: src,
+      skipped: [{ line: 3, reason: 'inline-block' }],
     });
   });
 
