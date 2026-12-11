@@ -733,6 +733,9 @@ mermaid-lint works and why:
 
 ## Development
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, every check CI runs and its
+local command, and the pull request title convention.
+
 ```bash
 pnpm install
 pnpm test                              # vitest (core + cli + vitest adapter)

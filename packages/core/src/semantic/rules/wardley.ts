@@ -104,7 +104,7 @@ const WARDLEY_TRAILING_PORT_RE = /\+(?:<>|<|>)$/;
  * port rather than a full arrow, so whenever that happens the target text is
  * unconditionally checked for a leading arrow and it is stripped if found.
  * An ordinary `A -> B` never has one here — its separator already consumed
- * the arrow — so this never mis-fires on the common case.
+ * the arrow — so this never misfires on the common case.
  */
 const WARDLEY_LEADING_ARROW_RE = /^\s*(?:-\.->|-{1,2}>|>)\s*/;
 

@@ -1,0 +1,27 @@
+# Spell check for code, comments and docs: https://github.com/crate-ci/typos
+# Run with `pnpm lint:spelling`. Files in .gitignore are skipped.
+# A false positive goes under [default.extend-words] (`word = "word"` accepts it)
+# or, for one exact phrase, [default] extend-ignore-re. Say why next to it.
+[files]
+extend-exclude = [
+  "pnpm-lock.yaml",
+  # Deliberately broken Mermaid and Markdown inputs for the tests.
+  "packages/*/test/fixtures/",
+  "packages/vscode/e2e/fixtures/",
+  # vitest snapshots quote mermaid's parser output (token names like COMPOSIT_STATE).
+  "**/__snapshots__/",
+]
+
+[default]
+extend-ignore-re = [
+  # Myers' O(ND) diff algorithm.
+  "O\\(ND\\)",
+]
+
+[default.extend-words]
+# Misspelled on purpose: tests and docs show what mermaid-lint reports for an
+# unknown diagram keyword (`flowchar`) or rule id (`duplicat-ids`).
+flowchar = "flowchar"
+duplicat = "duplicat"
+# An accepted spelling, used throughout the docs and tests.
+unparseable = "unparseable"

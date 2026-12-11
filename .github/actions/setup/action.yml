@@ -1,0 +1,40 @@
+name: Set up
+description: Install pnpm, Node and the locked dependencies.
+
+# Used by every job that installs the workspace, on Ubuntu and Windows (hence
+# `shell: bash`). release.yml keeps its own inline setup: it installs only when
+# there is something to publish, and needs setup-node's `registry-url`.
+inputs:
+  node-version:
+    description: Node version to use instead of the default LTS in .nvmrc (the test matrix legs).
+    required: false
+    default: ''
+  cache:
+    description: >-
+      'true' to cache the pnpm store. Publishing workflows pass 'false', so a
+      release never restores a cache another run wrote.
+    required: false
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    # pnpm version comes from the "packageManager" field in package.json.
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      with:
+        run_install: false
+
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        # The node-version input when given, otherwise .nvmrc. Passing both
+        # makes setup-node warn on every run.
+        node-version: ${{ inputs.node-version }}
+        node-version-file: ${{ inputs.node-version == '' && '.nvmrc' || '' }}
+        cache: ${{ inputs.cache == 'true' && 'pnpm' || '' }}
+        cache-dependency-path: ${{ inputs.cache == 'true' && 'pnpm-lock.yaml' || '' }}
+
+    # --frozen-lockfile: fail if package.json and pnpm-lock.yaml disagree,
+    # rather than resolving afresh in CI.
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile

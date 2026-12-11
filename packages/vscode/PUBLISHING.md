@@ -155,7 +155,7 @@ failure on a later package leaves a partial publish to repair by hand.
 Core must already be on npm (step 1). Then:
 
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
 pnpm --filter mermaid-lint-vscode package
 # → packages/vscode/mermaid-lint-vscode-<version>.vsix
 ```

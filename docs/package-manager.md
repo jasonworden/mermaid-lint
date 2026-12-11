@@ -1,21 +1,25 @@
 # Package manager & toolchain
 
 This repo is a **pnpm workspace**. The pnpm version is the single source of
-truth in `package.json` → `packageManager`, and CI's `pnpm/action-setup` reads
-it (no version is hardcoded in the workflow), so local and CI stay in lockstep.
+truth in `package.json` → `packageManager`, and CI's `pnpm/action-setup` (in
+`.github/actions/setup`) reads it (no version is hardcoded in the workflows), so
+local and CI stay in lockstep. CI installs with `pnpm install --frozen-lockfile`,
+so commit `pnpm-lock.yaml` with any dependency change.
 
 ## Pinned versions
 
 | Tool | Version | Where it's pinned |
 |---|---|---|
 | **pnpm** | `10.34.3` | `packageManager` in `package.json` |
-| **Node** | `>=22.12.0` (CI runs `26`) | `engines.node`; `.nvmrc`; `.github/workflows/ci.yml` |
-| **TypeScript** | `5.9.x` (`^5.0.0`) | root `devDependencies` |
-| **Vitest** | `5.1.x` (`^5.1.2`) | root `devDependencies` |
-| **Vite** | `8.4.x` (`^8.4.2`) | root `devDependencies` |
+| **Node** | `>=22.12.0` (CI runs the `.nvmrc` LTS, `26`) | `engines.node`; `.nvmrc` (read by `.github/actions/setup`); the matrix in `.github/workflows/ci.yml` |
+| **TypeScript** | `6.0.3` | `catalog` in `pnpm-workspace.yaml` |
+| **Vitest** | `5.1.x` (`^5.1.2`) | `catalog` in `pnpm-workspace.yaml` |
+| **Vite** | `8.4.x` (`^8.4.2`) | `catalog` in `pnpm-workspace.yaml` |
 | **Biome** (lint + format) | `1.9.4` (`^1.9.4`) | root `devDependencies` |
 | **husky** | `9.1.x` | root `devDependencies` (pre-commit → `lint-staged`) |
 | **lint-staged** | `17.0.x` | runs `biome check --write` on staged JS/TS |
+| **knip** | `6.x` | root `devDependencies` (`pnpm lint:unused`) |
+| **typos**, **actionlint**, **zizmor** | pinned in CI | not on npm: `ci.yml`'s `quality` job pins them; `brew bundle` (Brewfile) installs them locally |
 
 Consumer-side peer requirement worth knowing: `@mermaid-lint/markdownlint`
 requires `markdownlint >= 0.37`, and when run via markdownlint-cli2,

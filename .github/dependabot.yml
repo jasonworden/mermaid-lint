@@ -1,0 +1,93 @@
+version: 2
+updates:
+  # One entry covers the whole pnpm workspace: the root package.json, every
+  # packages/* manifest, the catalog in pnpm-workspace.yaml and pnpm-lock.yaml.
+  # A PR that only touches a package's dependencies still runs release.yml on
+  # merge; it publishes nothing until the version is bumped.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # Let a new release age a week before proposing it, so a bad or compromised
+    # one is usually pulled first.
+    cooldown:
+      default-days: 7
+    ignore:
+      # Pinned to the minor of engines.vscode, the oldest VS Code the extension
+      # supports (see packages/vscode/AGENTS.md). Move it with engines.vscode.
+      - dependency-name: '@types/vscode'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      # Tracks the engines.node floor (Node 22), not the latest Node.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+    groups:
+      # mermaid and merman decide every verdict, and merman is pinned exactly:
+      # review a bump against mermaid.js (AGENTS.md), not as a refresh.
+      mermaid:
+        patterns:
+          - mermaid
+          - '@mermanjs/*'
+          - dompurify
+          - jsdom
+          - '@types/jsdom'
+      biome:
+        patterns:
+          - '@biomejs/*'
+      vitest:
+        patterns:
+          - vitest
+          - vite
+      jest:
+        patterns:
+          - jest
+          - jest-*
+          - '@jest/*'
+          - ts-jest
+      typescript:
+        patterns:
+          - typescript
+          - typedoc
+      vscode:
+        patterns:
+          - '@vscode/*'
+          - ovsx
+          - esbuild
+          - zora
+          - glob
+      mcp:
+        patterns:
+          - '@modelcontextprotocol/*'
+          - zod
+      markdown:
+        patterns:
+          - markdownlint
+          - markdownlint-cli2
+          - remark
+          - remark-*
+          - unified
+          - unified-*
+          - unist-*
+          - '@types/mdast'
+          - textlint
+          - '@textlint/*'
+          - prettier
+      tooling:
+        patterns:
+          - husky
+          - lint-staged
+          - knip
+          - ajv
+
+  - package-ecosystem: github-actions
+    # The workflows and the composite setup action.
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns:
+          - '*'

@@ -506,21 +506,28 @@ describe('docs consistency', () => {
     expect(vscodeAgents).toContain('release workflow');
   });
 
-  // Both publishing jobs can mint an OIDC token that a registry trusts, so a
-  // third-party action in them runs with publish rights. Pin those to a commit
-  // SHA (tag in a trailing comment) so a moved tag can't publish as us.
+  // Both publishing jobs can mint an OIDC token that a registry trusts, so an
+  // action in them runs with publish rights, and every other workflow runs
+  // with the repository's token. Pin every action, GitHub's own included, to
+  // a commit SHA (version in a trailing comment, which Dependabot updates) so
+  // a moved tag can't run as us. The local setup action is checked as a file
+  // of its own, since the publishing workflows run its steps too.
   it.each([
+    '.github/workflows/ci.yml',
+    '.github/workflows/docs.yml',
+    '.github/workflows/pr-title.yml',
     '.github/workflows/release.yml',
     '.github/workflows/publish-vscode.yml',
-  ])('pins third-party actions to a commit SHA in %s', (path) => {
+    '.github/actions/setup/action.yml',
+  ])('pins every action to a commit SHA in %s', (path) => {
     const workflow = readRepoFile(path);
-    const uses = [...workflow.matchAll(/^\s*-?\s*uses:\s*(\S+)/gm)].map(
-      (match) => match[1],
+    const uses = [...workflow.matchAll(/^\s*-?\s*uses:\s*(.+)$/gm)].map(
+      (match) => match[1].trim(),
     );
-    const thirdParty = uses.filter((action) => !action.startsWith('actions/'));
-    expect(thirdParty.length).toBeGreaterThan(0);
-    for (const action of thirdParty) {
-      expect(action).toMatch(/@[0-9a-f]{40}$/);
+    const remote = uses.filter((action) => !action.startsWith('./'));
+    expect(remote.length).toBeGreaterThan(0);
+    for (const action of remote) {
+      expect(action).toMatch(/^\S+@[0-9a-f]{40} # v\d+(\.\d+)*$/);
     }
   });
 
