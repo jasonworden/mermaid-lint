@@ -47,7 +47,7 @@ const FMT_REJECTS = new Set([
   '--cache-location',
 ]);
 /** fmt's own flags, which mean nothing to lint or doctor. */
-const FMT_ONLY = new Set(['--check', '--indent']);
+const FMT_ONLY = new Set(['--check', '--diff', '--indent']);
 const REJECTS: Record<Command, ReadonlySet<string>> = {
   lint: FMT_ONLY,
   doctor: new Set([...DOCTOR_REJECTS, ...FMT_ONLY]),
@@ -75,6 +75,8 @@ export interface Args {
   cacheLocation: string;
   /** fmt: report files that would change instead of writing them. */
   check: boolean;
+  /** fmt: with --check (which it implies), print each change as a diff. */
+  diff: boolean;
   /**
    * fmt: one indentation level, in spaces or `'tab'`; `null` when `--indent`
    * is absent, so the config file's `fmt.indent` (or the default) applies.
@@ -98,6 +100,7 @@ const OPTIONS = {
   changed: { type: 'boolean' },
   cache: { type: 'boolean' },
   check: { type: 'boolean' },
+  diff: { type: 'boolean' },
   indent: { type: 'string' },
   format: { type: 'string' },
   since: { type: 'string' },
@@ -160,6 +163,7 @@ export function parseArgs(argv: string[], command: Command): Args {
     cache: false,
     cacheLocation: '.mermaidlintcache',
     check: false,
+    diff: false,
     indent: null,
   };
   const { values, tokens } = nodeParseArgs({
@@ -249,7 +253,8 @@ export function parseArgs(argv: string[], command: Command): Args {
   args.fix = bool('fix');
   args.changed = bool('changed');
   args.cache = bool('cache');
-  args.check = bool('check');
+  args.diff = bool('diff');
+  args.check = bool('check') || args.diff;
   args.indent = parseIndent(str('indent')) ?? args.indent;
   args.format = (str('format') ?? null) as LintFormat | DoctorFormat | null;
   args.since = str('since') ?? null;

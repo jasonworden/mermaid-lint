@@ -315,3 +315,106 @@ describe('mermaid-lint fmt summary', () => {
     expect(r.stderr).not.toContain('\u001b[');
   });
 });
+
+describe('mermaid-lint fmt --diff', () => {
+  const MESSY_MMD = 'graph TD\nsubgraph S\nA-->B\nend\n';
+  const MD_DIFF = [
+    '--- a.md',
+    '+++ a.md',
+    '@@ -2,7 +2,7 @@',
+    ' ',
+    ' ```mermaid',
+    ' flowchart TD',
+    '-subgraph S',
+    '-A-->B',
+    '-end',
+    '+    subgraph S',
+    '+        A-->B',
+    '+    end',
+    ' ```',
+    '',
+  ].join('\n');
+
+  it('prints a unified diff of a Markdown file, writes nothing, and exits 1', () => {
+    const dir = project({ 'a.md': MESSY_MD, 'b.md': TIDY_MD });
+    const r = run(['--check', '--diff', 'a.md', 'b.md'], dir);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toBe(MD_DIFF);
+    expect(r.stderr).toBe(
+      '1 file would be reformatted; run mermaid-lint fmt\n',
+    );
+    expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(MESSY_MD);
+  });
+
+  it('implies --check on its own', () => {
+    const dir = project({ 'a.md': MESSY_MD });
+    const r = run(['--diff', 'a.md'], dir);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toBe(MD_DIFF);
+    expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(MESSY_MD);
+  });
+
+  it('diffs a .mmd file under its path', () => {
+    const dir = project({ 'a.mmd': MESSY_MMD });
+    const r = run(['--diff', 'a.mmd'], dir);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toBe(
+      [
+        '--- a.mmd',
+        '+++ a.mmd',
+        '@@ -1,4 +1,4 @@',
+        ' graph TD',
+        '-subgraph S',
+        '-A-->B',
+        '-end',
+        '+    subgraph S',
+        '+        A-->B',
+        '+    end',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('diffs stdin as <stdin>', () => {
+    const dir = project({});
+    const r = run(['--diff', '-'], dir, MESSY_MD);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toBe(MD_DIFF.replace(/a\.md/g, '<stdin>'));
+    expect(r.stderr).toBe('<stdin> would be reformatted\n');
+  });
+
+  it('prints nothing and exits 0 when everything is formatted', () => {
+    const dir = project({ 'a.md': TIDY_MD, 'b.mmd': TIDY_MMD });
+    const r = run(['--diff', 'a.md', 'b.mmd'], dir);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe('');
+    expect(r.stderr).toBe('2 diagrams in 2 files — all formatted\n');
+  });
+
+  it('keeps notes for diagrams left unformatted on stderr', () => {
+    const dir = project({
+      'a.md': MESSY_MD,
+      'c.mmd': 'graph TD\nend\n',
+    });
+    const r = run(['--diff', 'a.md', 'c.mmd'], dir);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toBe(MD_DIFF);
+    expect(r.stderr).toMatch(/^note: c\.mmd:1: left unformatted: /);
+  });
+
+  it('colors the diff when color is on', () => {
+    const dir = project({ 'a.mmd': 'graph TD\nA-->B\n' });
+    const r = run(['--diff', 'a.mmd'], dir, undefined, COLOR);
+    expect(r.stdout).toBe(
+      [
+        '\u001b[1m--- a.mmd\u001b[22m',
+        '\u001b[1m+++ a.mmd\u001b[22m',
+        '\u001b[36m@@ -1,2 +1,2 @@\u001b[39m',
+        ' graph TD',
+        '\u001b[31m-A-->B\u001b[39m',
+        '\u001b[32m+    A-->B\u001b[39m',
+        '',
+      ].join('\n'),
+    );
+  });
+});

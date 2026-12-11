@@ -57,7 +57,10 @@ runs the `@mermaid-lint/cli` version released with it.
 Every hook checks `.md`, `.mdx`, `.markdown`, and `.mmd` files. Extra CLI flags
 go in `args:` (for example `args: [--no-semantic]`, or `args: [--indent, '2']`
 on a `fmt` hook, though the config file's `fmt.indent` is the better place for
-the width, so every formatter run agrees).
+the width, so every formatter run agrees). Add `args: [--diff]` to the
+`mermaid-lint-fmt` hook to print what `fmt` would change, as a unified diff,
+rather than only the file names, so a failed commit shows the fix without a
+local `fmt` run.
 
 The `fmt` hooks need a `rev:` of `v0.64.0` or later. Lint and format are
 separate hooks, so a repo can enforce either or both. Use one `fmt` hook, not
@@ -178,8 +181,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npx mermaid-lint fmt --check
+      - run: npx mermaid-lint fmt --check --diff
 ```
+
+`--diff` prints a unified diff of each file that would change in place of its
+name, so the job log shows what to fix; drop it to list only the files.
 
 It takes the same file selection as the lint run (paths, globs, `--since`), and
 reads the indentation width from the config file's `fmt.indent`, so set it
