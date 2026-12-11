@@ -31,6 +31,19 @@ export type LayoutCheck = (
   text: string,
 ) => { formatted: true } | { formatted: false; line: number };
 
+/** What a lint run and `check` pass a machine-readable report beyond the files. */
+export interface RunOptions {
+  stdinEntry?: StdinEntry;
+  cache?: LintCache;
+  /** `check`'s layout check; absent in the lint run. */
+  layout?: LayoutCheck;
+  /**
+   * The exit code when a file cannot be read: `1` in the lint run, where it
+   * is a failure like any other, and `2` in `check`, as its text mode exits.
+   */
+  unreadableExitCode?: number;
+}
+
 export const { version } = createRequire(import.meta.url)(
   '../package.json',
 ) as {
@@ -89,15 +102,14 @@ export async function runJsonMode(
   rules: ResolvedRules,
   strict: boolean,
   fences: readonly FenceMarker[],
-  stdinEntry?: StdinEntry,
-  cache?: LintCache,
-  layout?: LayoutCheck,
+  { stdinEntry, cache, layout, unreadableExitCode = 1 }: RunOptions = {},
 ): Promise<number> {
   let failures = 0;
   let totalWarnings = 0;
   let errorFindings = 0;
   let warnFindings = 0;
   let reformat = 0;
+  let unreadable = 0;
   const fileResults: FileResult[] = [];
 
   // `lintPath` decides how the text is read (see StdinEntry); `filePath` is
@@ -203,6 +215,7 @@ export async function runJsonMode(
         warnings: [],
       });
       failures++;
+      unreadable++;
       continue;
     }
     await processContent(file, text, cache);
@@ -231,6 +244,7 @@ export async function runJsonMode(
     },
   };
   process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
+  if (unreadable > 0) return unreadableExitCode;
   return failures > 0 ||
     errorFindings > 0 ||
     reformat > 0 ||
@@ -244,9 +258,7 @@ export async function runSarifMode(
   rules: ResolvedRules,
   strict: boolean,
   fences: readonly FenceMarker[],
-  stdinEntry?: StdinEntry,
-  cache?: LintCache,
-  layout?: LayoutCheck,
+  { stdinEntry, cache, layout, unreadableExitCode = 1 }: RunOptions = {},
 ): Promise<number> {
   let failures = 0;
   let warnFindings = 0;
@@ -320,5 +332,6 @@ export async function runSarifMode(
     layoutChecked: layout !== undefined,
   });
   process.stdout.write(`${JSON.stringify(sarif, null, 2)}\n`);
+  if (readErrors.length > 0) return unreadableExitCode;
   return failures > 0 || (strict && warnFindings > 0) ? 1 : 0;
 }
