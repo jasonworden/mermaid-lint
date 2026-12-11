@@ -68,7 +68,7 @@ export async function runFix(argv: string[]): Promise<number> {
 
   const prepared = await prepareRun(args);
   if (typeof prepared === 'number') return prepared;
-  const { files, rules, strict, fences, stdinEntry } = prepared;
+  const { files, rules, strict, fences, mermaid, stdinEntry } = prepared;
   if (stdinEntry && files.length > 0) {
     // stdout carries one document; fixing paths too would either mix them
     // into it or rewrite files the caller expected left alone.
@@ -138,7 +138,7 @@ export async function runFix(argv: string[]): Promise<number> {
     // What is left, at its lines in the text as written (or as it would be).
     printFindings(
       name,
-      await lintContent(path, report.text, rules, fences),
+      await lintContent(path, report.text, rules, fences, mermaid),
       showWarnings,
       counts,
       findingsOut,

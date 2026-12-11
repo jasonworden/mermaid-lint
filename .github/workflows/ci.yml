@@ -226,6 +226,40 @@ jobs:
           echo "test-windows: $TEST_WINDOWS_RESULT"
           [ "$QUALITY_RESULT" = "success" ] && [ "$TEST_MATRIX_RESULT" = "success" ] && [ "$TEST_WINDOWS_RESULT" = "success" ]
 
+  # Installs the packed core and CLI into a throwaway project with each package
+  # manager and runs the CLI through it with `"mermaid": "project"`, proving
+  # each layout resolves the project's own mermaid (and that pnpm's transitive
+  # copy and a run outside Yarn's PnP runtime are refused). One leg per
+  # manager, on the same LTS as the other single-version jobs. Not part of the
+  # aggregate `test` gate: it installs from the npm registry, so a registry
+  # outage shows here without blocking merges.
+  pm-integration:
+    name: pm-integration (${{ matrix.manager }})
+    runs-on: ubuntu-latest
+    # A leg installs from the registry once or twice (~1 min warm); bounded so
+    # a hung install fails fast, as in the other jobs.
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        manager: ['npm', 'pnpm', 'yarn-pnp']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Node from .nvmrc, the latest LTS.
+      - uses: ./.github/actions/setup
+
+      # The script packs core and cli from their dist.
+      - name: Build
+        run: pnpm -r build
+
+      - name: Package-manager integration
+        env:
+          MANAGER: ${{ matrix.manager }}
+        run: pnpm test:pm "${MANAGER}"
+
   e2e:
     # Real VS Code Extension Host test for mermaid-lint-vscode. Runs the
     # @vscode/test-electron suite headlessly under xvfb (Electron needs a

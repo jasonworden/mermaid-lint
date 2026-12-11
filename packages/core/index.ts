@@ -4,6 +4,7 @@ export { ALL_FENCE_MARKERS, isFenceMarker } from './src/fences.js';
 export type { FenceMarker } from './src/fences.js';
 export { validateBlock, validateWithMermaidJS } from './src/validate.js';
 export type {
+  ValidateOptions,
   ValidationResult,
   ValidationError,
   SemanticWarning,
@@ -33,6 +34,7 @@ export {
 export type {
   Diagnostic,
   DocumentLintResult,
+  LintOptions,
   Severity,
 } from './src/markdown-adapter.js';
 export { ChangedFilesError, discoverFiles } from './src/discover.js';
@@ -53,6 +55,17 @@ export {
   isKnownDiagramType,
 } from './src/explain/diagram-types.js';
 export type { DiagramTypeInfo } from './src/explain/diagram-types.js';
+export {
+  MermaidSourceError,
+  isMermaidSetting,
+  loadMermaid,
+  mermaidSource,
+} from './src/mermaid-source.js';
+export type {
+  LoadedMermaid,
+  MermaidSetting,
+  MermaidSource,
+} from './src/mermaid-source.js';
 export { getEngineVersions } from './src/engine-versions.js';
 export type { EngineVersions } from './src/engine-versions.js';
 export {

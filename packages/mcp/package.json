@@ -1,6 +1,6 @@
 {
   "name": "@mermaid-lint/mcp",
-  "version": "0.70.0",
+  "version": "0.71.0",
   "type": "module",
   "description": "MCP server that validates Mermaid diagrams with mermaid.js itself",
   "mcpName": "io.github.jasonworden/mermaid-lint",

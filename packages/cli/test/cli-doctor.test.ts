@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { makeMermaidProject } from '../../core/test/helpers/mermaid-project.js';
 import { run, runWithStdin } from './cli-helpers.js';
 
 // The CLI suite is split across cli*.test.ts files by topic so vitest can run
@@ -332,6 +333,49 @@ describe('mermaid-lint CLI', () => {
     it('mermaid-lint --help lists doctor', () => {
       const r = run(['--help'], '.');
       expect(r.stdout).toContain('mermaid-lint doctor');
+    });
+    describe('mermaid', () => {
+      async function project(setting?: string): Promise<string> {
+        const dir = await makeMermaidProject({ version: '12.9.0' });
+        writeFileSync(join(dir, 'a.mmd'), 'flowchart LR\n  A --> B\n');
+        if (setting !== undefined) {
+          writeFileSync(
+            join(dir, '.mermaidlintrc.json'),
+            JSON.stringify({ mermaid: setting }),
+          );
+        }
+        return dir;
+      }
+
+      it('reports a project mermaid, where it is from, and the tested version', async () => {
+        const dir = await project('project');
+        const r = run(['doctor', '--format', 'json', 'a.mmd'], dir);
+        expect(r.status).toBe(0);
+        expect(JSON.parse(r.stdout).mermaid).toEqual({
+          version: '12.9.0',
+          source: 'project',
+          from: join(dir, 'node_modules', 'mermaid'),
+          tested: '12.4.1',
+        });
+      });
+
+      it('reports the bundled mermaid', async () => {
+        const dir = await project();
+        const r = run(['doctor', '--format', 'json', 'a.mmd'], dir);
+        expect(JSON.parse(r.stdout).mermaid).toEqual({
+          version: '12.4.1',
+          source: 'bundled',
+          tested: '12.4.1',
+        });
+      });
+
+      it('names it in the text report', async () => {
+        const dir = await project('project');
+        const r = run(['doctor', 'a.mmd'], dir);
+        expect(r.stdout).toContain(
+          'mermaid 12.9.0 (project, tested with 12.4.1)',
+        );
+      });
     });
   });
 });

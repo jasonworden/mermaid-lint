@@ -3,6 +3,7 @@ import {
   type Diagnostic,
   type FenceMarker,
   type FormatOptions,
+  type MermaidSetting,
   RULE_DEFAULTS,
   type ResolvedRules,
   type RuleId,
@@ -11,7 +12,9 @@ import {
   fixBlockBody,
   formatText,
   isFenceMarker,
+  isMermaidSetting,
   lintMarkdown,
+  mermaidSource,
   validateConfig,
 } from '@mermaid-lint/core';
 import type { Rule, RuleOnError, RuleParams } from 'markdownlint';
@@ -51,12 +54,31 @@ function readFences(config: unknown): FenceMarker[] | undefined {
   return fences;
 }
 
+/**
+ * Read an optional `mermaid` setting from a rule's markdownlint config, e.g.
+ * `{ "mermaid-syntax": { "mermaid": "project" } }`. Unlike a bad `fences`
+ * value, a bad `mermaid` throws: falling back to the bundled copy would let a
+ * typo such as `"Project"` lint with it while the user believes their own
+ * `mermaid` decided.
+ */
+function readMermaid(
+  ruleName: string,
+  config: unknown,
+): MermaidSetting | undefined {
+  if (typeof config !== 'object' || config === null) return undefined;
+  const { mermaid } = config as { mermaid?: unknown };
+  if (mermaid === undefined || isMermaidSetting(mermaid)) return mermaid;
+  throw new Error(
+    `${ruleName}: mermaid must be "bundled" or "project", got: ${JSON.stringify(mermaid)}`,
+  );
+}
+
 // Shared, memoized validation. markdownlint invokes each registered rule's
 // function independently for a file, but validation (merman WASM + the mermaid.js
 // fallback) is expensive — re-running it per rule would be an N× cliff. markdownlint
 // passes the SAME `lines` array reference to every rule for a given file, so we
 // key an in-flight-Promise cache on that reference (via WeakMap, so the entry is
-// GC'd with the file) with a small per-`fences` sub-map. Net: one validation —
+// GC'd with the file) with a small per-`fences`-and-`mermaid` sub-map. Net: one validation —
 // and one document join — per file, no matter how many rules are registered.
 const validationCache = new WeakMap<
   readonly string[],
@@ -67,19 +89,25 @@ function validateDocument(
   name: string,
   lines: readonly string[],
   fences: FenceMarker[] | undefined,
+  mermaid: MermaidSetting | undefined,
 ): Promise<Diagnostic[]> {
   let byFences = validationCache.get(lines);
   if (!byFences) {
     byFences = new Map();
     validationCache.set(lines, byFences);
   }
-  const key = fences ? [...fences].sort().join(',') : '*';
+  const fencesKey = fences ? [...fences].sort().join(',') : '*';
+  const key = `${fencesKey}|${mermaid ?? 'bundled'}`;
   let pending = byFences.get(key);
   if (!pending) {
     pending = lintMarkdown(
       name,
       lines.join('\n'),
-      fences ? { fences } : {},
+      {
+        ...(fences ? { fences } : {}),
+        // Read at lint time: the project is wherever the linter runs.
+        mermaid: mermaidSource(mermaid, process.cwd()),
+      },
       ALL_ON,
     );
     byFences.set(key, pending);
@@ -202,6 +230,7 @@ function makeRule(name: string, ruleId: string, description: string): Rule {
         params.name,
         params.lines,
         fences,
+        readMermaid(name, params.config),
       );
       reportMatching(diagnostics, ruleId, params.lines, onError);
     },
@@ -389,6 +418,7 @@ const syntaxRule: Rule = {
       params.name,
       params.lines,
       fences,
+      readMermaid('mermaid-syntax', params.config),
     );
     const fixes = computeBlockFixes(params.name, params.lines, fences);
 

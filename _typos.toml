@@ -20,8 +20,12 @@ extend-ignore-re = [
 
 [default.extend-words]
 # Misspelled on purpose: tests and docs show what mermaid-lint reports for an
-# unknown diagram keyword (`flowchar`) or rule id (`duplicat-ids`).
+# unknown diagram keyword (`flowchar`), rule id (`duplicat-ids`) or
+# `mermaid` setting (`projct`).
 flowchar = "flowchar"
 duplicat = "duplicat"
+projct = "projct"
 # An accepted spelling, used throughout the docs and tests.
 unparseable = "unparseable"
+# Yarn's "PnP" (Plug'n'Play), split by typos into `Pn` + `P`.
+Pn = "Pn"

@@ -1,5 +1,14 @@
+import { mkdtemp, realpath } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { validateConfig } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
-import { computeMermaidDiagnostics } from '../src/diagnostics.js';
+import { makeMermaidProject } from '../../core/test/helpers/mermaid-project.js';
+import {
+  computeMermaidDiagnostics,
+  configErrorDiagnostic,
+  configErrorDiagnostics,
+} from '../src/diagnostics.js';
 import { computeFix } from '../src/fix.js';
 
 // Valid + invalid fixtures. The invalid body has an unterminated edge label
@@ -240,6 +249,93 @@ describe('computeMermaidDiagnostics — file-scope directives', () => {
     const diags = await computeMermaidDiagnostics('test.md', md);
     expect(diags).toHaveLength(1);
     expect(diags[0].startLine).toBe(2);
+  });
+});
+
+describe('computeMermaidDiagnostics — project mermaid', () => {
+  it("validates with the project's mermaid", async () => {
+    // The stub rejects everything, so a diagram the bundled mermaid accepts
+    // is an error here: the verdict came from the project's copy.
+    const baseDir = await makeMermaidProject({
+      version: '12.9.0',
+      accept: 'NEVER-PRESENT',
+    });
+    const diags = await computeMermaidDiagnostics('test.md', VALID_MD, {
+      mermaid: { from: 'project', baseDir },
+    });
+    expect(diags).toHaveLength(1);
+    expect(diags[0].severity).toBe('error');
+  });
+
+  it('reports a project mermaid that cannot load as one error on line 1', async () => {
+    const baseDir = await realpath(
+      await mkdtemp(join(tmpdir(), 'mermaid-lint-')),
+    );
+    const diags = await computeMermaidDiagnostics(
+      'test.md',
+      `# Title\n\n${VALID_MD}`,
+      { mermaid: { from: 'project', baseDir } },
+    );
+    expect(diags).toHaveLength(1);
+    expect(diags[0]).toMatchObject({ startLine: 0, severity: 'error' });
+    expect(diags[0].message).toMatch(/^mermaid-lint config error: /);
+  });
+});
+
+describe('configErrorDiagnostic', () => {
+  it('reports an invalid "mermaid" setting as one error on line 1', () => {
+    const problem = validateConfig({ mermaid: 'projct' } as never);
+    expect(problem).toBeDefined();
+    expect(
+      configErrorDiagnostic(`# Title\n\n${VALID_MD}`, problem ?? ''),
+    ).toEqual({
+      startLine: 0,
+      startCol: 0,
+      endLine: 0,
+      endCol: 7,
+      message:
+        'mermaid-lint config error: mermaid must be "bundled" or "project", got: "projct"',
+      severity: 'error',
+    });
+  });
+});
+
+describe('configErrorDiagnostics', () => {
+  const problem = 'format must be "text", "json", or "sarif", got: "xml"';
+
+  it('reports the config error on a Markdown file with a Mermaid block', async () => {
+    const diags = await configErrorDiagnostics(
+      'doc.md',
+      `# Title\n\n${VALID_MD}`,
+      problem,
+    );
+    expect(diags).toHaveLength(1);
+    expect(diags[0].message).toBe(`mermaid-lint config error: ${problem}`);
+  });
+
+  it('counts a tilde fence as a Mermaid block', async () => {
+    const diags = await configErrorDiagnostics(
+      'doc.md',
+      '~~~mermaid\nflowchart LR\n  A --> B\n~~~\n',
+      problem,
+    );
+    expect(diags).toHaveLength(1);
+  });
+
+  it('leaves a Markdown file with no Mermaid block alone', async () => {
+    expect(
+      await configErrorDiagnostics(
+        'doc.md',
+        '# Title\n\n```js\nconst a = 1;\n```\n',
+        problem,
+      ),
+    ).toEqual([]);
+  });
+
+  it('always reports it on a .mmd file', async () => {
+    expect(
+      await configErrorDiagnostics('diagram.mmd', WARN_MMD, problem),
+    ).toHaveLength(1);
   });
 });
 

@@ -9,3 +9,4 @@ rules:
       - ci.yml
       - docs.yml
       - publish-vscode.yml
+      - mermaid-drift.yml

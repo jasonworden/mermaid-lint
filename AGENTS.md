@@ -182,10 +182,17 @@ CI (`.github/workflows/ci.yml`) has four jobs plus a gate:
 - `test (windows, 1/2|2/2)`, the same suites on `windows-latest` and the
   `.nvmrc` Node.
 - `e2e (vscode-stable|min)`, the VS Code extension host.
+- `pm-integration (npm|pnpm|yarn-pnp)`, which installs the packed CLI with
+  each package manager and checks `"mermaid": "project"` through it
+  (`pnpm test:pm <npm|pnpm|yarn-pnp>`; needs a build and the network). It is
+  not part of the gate, so a registry outage can't block a merge.
 - `test`, the aggregate gate over `quality`, the matrix and Windows. It is the
   **single required check** in the branch ruleset; keep its name.
 
-See [docs/node-support.md](docs/node-support.md) for why it's split this way.
+A separate weekly workflow, `mermaid-drift.yml`, runs the parity fixtures
+against the latest mermaid 12.x (`pnpm drift:mermaid <dir>`); it never runs on
+pull requests. See [docs/node-support.md](docs/node-support.md) for why it's
+split this way.
 Only the Windows job splits the vitest files across runners (`--shard`,
 balanced by `vitest.sequencer.ts`), showing as two checks (`1/2`, `2/2`); each
 Node version is one check. A new push to a PR cancels that PR's older run. The
@@ -287,10 +294,11 @@ Workflow rules:
   packages must stay compatible with `package.json` `engines.node` (`>=22.12.0`,
   the floor mermaid 12 itself declares); CI's
   `test` matrix (Node 22/24/26) fails the lower legs if you use a newer API.
-  Single-version jobs (`quality`, the Windows test job, `e2e`, and the `docs`,
-  `release` and `publish-vscode` workflows) run the latest LTS (Node 26) from
-  `.nvmrc`; when the next LTS lands, change `.nvmrc` and add the new line to
-  the matrix. The consumer-facing support statement lives in
+  Single-version jobs (`quality`, the Windows test job, `e2e`,
+  `pm-integration`, and the `docs`, `release`, `publish-vscode` and
+  `mermaid-drift` workflows) run the latest LTS (Node 26) from `.nvmrc`; when
+  the next LTS lands, change `.nvmrc` and add the new line to the matrix. The
+  consumer-facing support statement lives in
   [docs/node-support.md](docs/node-support.md) — keep it in sync.
 - **merman is pinned to an exact version, and loaded around its public entry.**
   Every `@mermanjs/web*` release after 0.7 refuses to initialize outside a

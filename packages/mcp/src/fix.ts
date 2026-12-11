@@ -1,4 +1,8 @@
-import { type MermaidLintConfig, fixText } from '@mermaid-lint/core';
+import {
+  type MermaidLintConfig,
+  type MermaidSource,
+  fixText,
+} from '@mermaid-lint/core';
 import {
   type ValidateResult,
   documentPath,
@@ -106,12 +110,15 @@ function diffLines(src: string, fixed: string): FixChange[] {
  * @param config - A project's mermaid-lint config, already checked with
  *   core's `validateConfig`. Its `fences` decides which blocks are fixed, as
  *   it does for `--fix`; the rest applies to `validation` only.
+ * @param mermaid - The `mermaid` `validation` runs, as for
+ *   {@link validateMermaid}. Fixing itself never parses.
  * @returns The corrected text, its changed lines, and its verdict.
  * @public
  */
 export async function fixMermaid(
   input: FixInput,
   config: MermaidLintConfig = {},
+  mermaid?: MermaidSource,
 ): Promise<FixResult> {
   const { diagram, strict } = input;
   const path = documentPath(diagram, input.path);
@@ -120,6 +127,10 @@ export async function fixMermaid(
     fixed,
     changed: fixed !== diagram,
     changes: diffLines(diagram, fixed),
-    validation: await validateMermaid({ diagram: fixed, path, strict }, config),
+    validation: await validateMermaid(
+      { diagram: fixed, path, strict },
+      config,
+      mermaid,
+    ),
   };
 }
