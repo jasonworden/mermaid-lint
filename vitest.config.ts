@@ -11,7 +11,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['packages/*/test/**/*.test.ts'],
+    include: ['packages/*/test/**/*.test.ts', 'docs-site/test/**/*.test.ts'],
     exclude: ['packages/jest/**'],
     // CI runs the suite as `--shard`s; see vitest.sequencer.ts.
     sequence: { sequencer: SpawnBalancedSequencer },

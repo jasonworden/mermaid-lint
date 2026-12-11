@@ -9,6 +9,9 @@
       "**/dist",
       "**/.vscode-test",
       "packages/core/docs",
+      "docs-site/.astro",
+      "docs-site/public/repo-assets",
+      "docs-site/src/content/docs",
       "packages/cli/test/fixtures/sarif-schema-2.1.0.json"
     ]
   },
