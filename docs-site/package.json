@@ -16,7 +16,7 @@
     "mdast-util-from-markdown": "2.1.0",
     "mdast-util-gfm": "3.1.0",
     "mermaid": "12.4.1",
-    "mermaid-lightbox": "0.4.0",
+    "mermaid-lightbox": "0.5.0",
     "micromark-extension-gfm": "3.0.0"
   },
   "devDependencies": {
