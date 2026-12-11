@@ -44,6 +44,12 @@ export interface ConfigLookup {
   cwd?: string;
   /** Whether a JavaScript config inside `cwd` may be run. */
   allowJsConfig?: boolean;
+  /**
+   * Whether the call parses with mermaid. When `false` (formatting, which
+   * never calls mermaid), a `"mermaid": "project"` setting is neither gated
+   * nor loaded. Defaults to `true`.
+   */
+  needsMermaid?: boolean;
 }
 
 /**
@@ -111,7 +117,7 @@ export async function loadProjectConfig(
   }
   if (!found) return undefined;
   const wanted = mermaidSource(found.config.mermaid, dirname(found.path));
-  if (wanted.from === 'project') {
+  if (wanted.from === 'project' && options.needsMermaid !== false) {
     // `"mermaid": "project"` runs code from the project's node_modules, so
     // it is held to the same two limits as a JavaScript config.
     if (options.allowJsConfig !== true) {

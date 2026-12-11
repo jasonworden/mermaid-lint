@@ -287,6 +287,7 @@ A config can set `"mermaid": "project"` to validate with the `mermaid` installed
 - **It needs `--allow-js-config`.** Without the flag, a call fails with a `config error` naming the config file and the flag to add, or the setting to remove.
 - **It covers only the project the server was started in.** A call whose `path` resolves outside the server's directory fails with a `config error`, even with the flag, because the agent picks `path` and you did not.
 - **Each call uses its own project's `mermaid`.** The config is found per call, so two projects under one server each get their own verdict, and `validate_mermaid`'s `engine.mermaid` (and `fix_mermaid`'s `validation`) report the version that ran. A project `mermaid` that is missing, broken, or not a supported major version fails the call with a `config error: …`.
+- **`format_mermaid` is exempt.** Formatting never calls mermaid, so it ignores the setting: it works without the flag, for a `path` outside the server's directory, and with a missing or unsupported project `mermaid`, as `mermaid-lint fmt` does.
 
 ## Why it calls core instead of running the CLI
 

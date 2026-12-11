@@ -408,7 +408,11 @@ export function createServer(options: ServerOptions = {}): McpServer {
       },
     },
     async ({ diagram, path, indent }) => {
-      const found = await loadProjectConfig(path, options);
+      // Formatting never calls mermaid, so a project `mermaid` is not loaded.
+      const found = await loadProjectConfig(path, {
+        ...options,
+        needsMermaid: false,
+      });
       const result = {
         ...formatMermaid({ diagram, path, indent }, found?.config),
         ...(found && { config: found.path }),
