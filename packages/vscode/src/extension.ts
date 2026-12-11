@@ -63,10 +63,17 @@ export function activate(context: vscode.ExtensionContext): void {
     const key = folder?.uri.fsPath ?? '';
     let cached = configCache.get(key);
     if (!cached) {
-      // Reach loadConfig through the dynamic-import bridge so the bundle never
+      // Reach findConfig through the dynamic-import bridge so the bundle never
       // statically require()s the ESM-only core (which would crash at load).
+      // A JavaScript config runs the project's code, so an untrusted workspace
+      // never loads one (findConfig refuses it, and the catch below falls back
+      // to defaults); granting trust clears this cache.
       cached = loadCore()
-        .then(({ findConfig }) => findConfig(folder?.uri.fsPath))
+        .then(({ findConfig }) =>
+          findConfig(folder?.uri.fsPath, {
+            javascript: vscode.workspace.isTrusted,
+          }),
+        )
         .then(
           (found): FolderConfig =>
             found ? { ...found.config, configDir: dirname(found.path) } : {},
