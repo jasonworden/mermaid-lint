@@ -63,7 +63,7 @@ exits `0` when everything is valid and formatted, `1` on a lint failure or a
 file that would be reformatted, and `2` for usage and IO errors or no files
 found. It takes lint's file selection and `--strict`, `--quiet` and
 `--no-semantic`, plus `--diff` (show the layout `fmt` would apply) and `-`
-(check stdin), writes nothing, and with `--format json` or `--format sarif`
+(check stdin) and `--cache` (shared with the lint run's), writes nothing, and with `--format json` or `--format sarif`
 writes the lint run's report with the layout check added. Put it in CI and
 pre-commit (the `mermaid-lint-check` hook) so formatting is not left out. See
 [docs/cli.md](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#check).

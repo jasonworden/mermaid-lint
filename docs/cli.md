@@ -308,7 +308,14 @@ file that would be reformatted in SARIF. stderr stays silent, as in the lint
 run, and `--diff` cannot be combined with either. The config file's `format`
 does not apply to `check`; pass `--format`. It has no `--fix`,
 no `--indent` (the layout check reads `fmt.indent` from the config, as `fmt
---check` does), and no `--cache`.
+--check` does).
+
+`--cache` (and `--cache-location`) caches the lint as the lint run's
+`--cache` does, in the same file, so a `check --cache` and a `mermaid-lint
+--cache` run reuse each other's results. Only the lint is cached: the layout
+check is plain string work, so it runs on every file every time and can never
+replay a stale verdict, such as one from before an `fmt.indent` change. Stdin
+is never cached.
 
 ## Autofix
 

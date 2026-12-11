@@ -1,5 +1,11 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -191,7 +197,7 @@ describe('mermaid-lint check', () => {
     expect(run(['--format', 'text', 'a.mmd'], dir).status).toBe(0);
   });
 
-  it.each([['--fix'], ['--check'], ['--cache'], ['--indent=2']])(
+  it.each([['--fix'], ['--check'], ['--indent=2']])(
     'rejects %s as a usage error',
     (flag) => {
       const dir = project({ 'a.mmd': CLEAN_MMD });
@@ -370,6 +376,98 @@ describe('mermaid-lint check', () => {
       expect(r.status).toBe(0);
       expect(r.report.files).toEqual([]);
       expect(r.report.summary.reformat).toBe(0);
+    });
+  });
+  describe('--cache', () => {
+    const CACHE = '.mermaidlintcache';
+    /** Rewrite every stored message, so a replayed lint is recognizable. */
+    function poison(dir: string): void {
+      const path = join(dir, CACHE);
+      const data = JSON.parse(readFileSync(path, 'utf8'));
+      for (const entry of Object.values(data.files) as Array<{
+        blocks: Array<{ diagnostics: Array<{ message: string }> }>;
+      }>) {
+        for (const block of entry.blocks) {
+          for (const d of block.diagnostics) d.message = 'FROM-THE-CACHE';
+        }
+      }
+      writeFileSync(path, JSON.stringify(data));
+    }
+
+    it('writes the cache, and replays the lint for unchanged files', () => {
+      const dir = project({ 'a.mmd': BROKEN_MMD });
+      const first = run(['--cache', 'a.mmd'], dir);
+      expect(existsSync(join(dir, CACHE))).toBe(true);
+      poison(dir);
+      const second = run(['--cache', 'a.mmd'], dir);
+      expect(second.status).toBe(first.status);
+      expect(second.stdout).toContain('FROM-THE-CACHE');
+    });
+
+    it('shares the lint run cache', () => {
+      const dir = project({ 'a.mmd': BROKEN_MMD });
+      spawnSync(process.execPath, [BIN, '--cache', 'a.mmd'], { cwd: dir });
+      poison(dir);
+      expect(run(['--cache', 'a.mmd'], dir).stdout).toContain('FROM-THE-CACHE');
+    });
+
+    it('prints the same output with and without the cache', () => {
+      const dir = project({ 'a.md': BOTH_MD, 'b.mmd': CLEAN_MMD });
+      const plain = run(['a.md', 'b.mmd'], dir);
+      run(['--cache', 'a.md', 'b.mmd'], dir);
+      const cached = run(['--cache', 'a.md', 'b.mmd'], dir);
+      expect(cached.status).toBe(plain.status);
+      expect(cached.stdout).toBe(plain.stdout);
+    });
+
+    it('re-lints a file whose contents changed', () => {
+      const dir = project({ 'a.mmd': BROKEN_MMD });
+      run(['--cache', 'a.mmd'], dir);
+      poison(dir);
+      writeFileSync(join(dir, 'a.mmd'), CLEAN_MMD);
+      const r = run(['--cache', 'a.mmd'], dir);
+      expect(r.status).toBe(0);
+      expect(r.stdout).not.toContain('FROM-THE-CACHE');
+    });
+
+    it('never caches the layout check: an fmt.indent change shows on a hit', () => {
+      const twoSpace = 'flowchart TD\n  subgraph S\n    A --> B\n  end\n';
+      const dir = project({
+        'a.mmd': twoSpace,
+        '.mermaidlintrc.json': '{ "fmt": { "indent": 2 } }',
+      });
+      expect(run(['--cache', 'a.mmd'], dir).status).toBe(0);
+      writeFileSync(
+        join(dir, '.mermaidlintrc.json'),
+        '{ "fmt": { "indent": 4 } }',
+      );
+      const r = run(['--cache', 'a.mmd'], dir);
+      expect(r.status).toBe(1);
+      expect(r.stdout).toContain('a.mmd: would reformat');
+    });
+
+    it('caches the lint in JSON and SARIF mode too, keeping stderr silent', () => {
+      const dir = project({ 'a.mmd': BROKEN_MMD });
+      run(['--cache', 'a.mmd'], dir);
+      poison(dir);
+      for (const format of ['json', 'sarif']) {
+        const r = run(['--cache', '--format', format, 'a.mmd'], dir);
+        expect(r.stderr).toBe('');
+        expect(r.stdout).toContain('FROM-THE-CACHE');
+      }
+    });
+
+    it('never caches stdin', () => {
+      const dir = project({});
+      run(['--cache', '-'], dir, BROKEN_MMD);
+      expect(existsSync(join(dir, CACHE))).toBe(false);
+    });
+
+    it('honors --cache-location', () => {
+      const dir = project({ 'a.mmd': CLEAN_MMD });
+      run(['--cache', '--cache-location', 'here.cache', 'a.mmd'], dir);
+      expect(existsSync(join(dir, 'here.cache'))).toBe(true);
+      expect(existsSync(join(dir, CACHE))).toBe(false);
     });
   });
 });
