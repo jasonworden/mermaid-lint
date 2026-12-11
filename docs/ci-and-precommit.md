@@ -59,7 +59,7 @@ repository and pin a release tag:
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/jasonworden/mermaid-lint
-    rev: v0.68.0
+    rev: v0.69.0
     hooks:
       - id: mermaid-lint-check
 ```
@@ -83,7 +83,7 @@ the width, so every formatter run agrees). Add `args: [--diff]` to the
 rather than only the file names, so a failed commit shows the fix without a
 local `fmt` run.
 
-`mermaid-lint-check` needs a `rev:` of `v0.68.0` or later, and the `fmt` hooks
+`mermaid-lint-check` needs a `rev:` of `v0.69.0` or later, and the `fmt` hooks
 `v0.64.0` or later. To enforce only one of lint and format, or to rewrite
 files rather than fail, use the separate hooks instead of `mermaid-lint-check`.
 Use one `fmt` hook, not both:
@@ -92,7 +92,7 @@ Use one `fmt` hook, not both:
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/jasonworden/mermaid-lint
-    rev: v0.68.0
+    rev: v0.69.0
     hooks:
       - id: mermaid-lint
       - id: mermaid-lint-fmt # or mermaid-lint-fmt-write, to rewrite instead
@@ -111,7 +111,7 @@ repos:
         name: Validate Mermaid diagrams
         language: node
         entry: mermaid-lint
-        additional_dependencies: ['@mermaid-lint/cli@0.68.0']
+        additional_dependencies: ['@mermaid-lint/cli@0.69.0']
         files: \.(md|mdx|markdown|mmd)$
 ```
 

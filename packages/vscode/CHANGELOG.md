@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.16.0
+
+- Honor `"mermaid": "project"` in the mermaid-lint config: a diagram the fast
+  parser rejects is judged by the `mermaid` installed next to the config
+  instead of the bundled copy. Like a JavaScript config, this runs project
+  code, so it applies only in a trusted workspace and only when the config
+  file and the resolved `mermaid` are inside the workspace folder; otherwise
+  the extension uses the bundled copy with a warning. An invalid value shows a
+  config-error diagnostic.
+
 ## 0.15.1
 
 - The quick-fix (*Fix auto-fixable Mermaid issues*) now follows the
