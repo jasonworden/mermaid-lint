@@ -347,7 +347,7 @@ To enable every check (including the higher-false-positive `no-orphan-nodes` and
 `prefer-explicit-participants`), spread the `all` bundle:
 
 ```js
-import mermaid from '@mermaid-lint/markdownlint';
+import * as mermaid from '@mermaid-lint/markdownlint';
 export default { config: { default: true }, customRules: [...mermaid.all] };
 ```
 

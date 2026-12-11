@@ -64,7 +64,9 @@ it's registered and enabled.
 
 ```js
 // .markdownlint-cli2.mjs
-import mermaid from '@mermaid-lint/markdownlint';
+// A namespace import: `all`, `recommended` and `rules` are named exports (the
+// default export is the recommended array).
+import * as mermaid from '@mermaid-lint/markdownlint';
 
 export default {
   config: { default: true },
@@ -120,7 +122,7 @@ change, once, at the block's opening fence. It is off by default: it is not in
 
 ```js
 // .markdownlint-cli2.mjs
-import mermaid from '@mermaid-lint/markdownlint';
+import * as mermaid from '@mermaid-lint/markdownlint';
 
 export default {
   customRules: [...mermaid.recommended, mermaid.rules.format],
