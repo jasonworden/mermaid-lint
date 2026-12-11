@@ -4,8 +4,22 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   KNOWN_DIAGRAM_TYPES,
+  isKnownDiagramType,
   nearestDiagramType,
 } from '../../src/explain/diagram-types.js';
+
+describe('isKnownDiagramType', () => {
+  it('accepts exact keywords, aliases included', () => {
+    for (const k of ['flowchart', 'graph', 'stateDiagram', 'venn-beta']) {
+      expect(isKnownDiagramType(k)).toBe(true);
+    }
+  });
+  it('is case-sensitive and has no typo tolerance', () => {
+    for (const k of ['Flowchart', 'flowchar', 'The', '#', 'unknown', '']) {
+      expect(isKnownDiagramType(k)).toBe(false);
+    }
+  });
+});
 
 describe('nearestDiagramType', () => {
   it('corrects a one-character typo', () => {

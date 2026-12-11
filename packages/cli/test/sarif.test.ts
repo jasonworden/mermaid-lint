@@ -128,7 +128,7 @@ describe('--format sarif', () => {
     const { artifactLocation, region } = result.locations[0].physicalLocation;
     expect(artifactLocation.uri).toBe('bad.md');
     expect(region.startLine).toBe(error.line);
-    expect(region.startColumn).toBe(error.col);
+    expect(region.startColumn).toBe(error.column);
     expect(region.startLine).toBeGreaterThanOrEqual(1);
     expect(region.startColumn).toBeGreaterThanOrEqual(1);
   });

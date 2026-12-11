@@ -47,12 +47,34 @@ export type {
   MermaidBlockResult,
 } from './src/lint-files.js';
 export { detectDiagramType } from './src/type-detect.js';
+export { isKnownDiagramType } from './src/explain/diagram-types.js';
 export { getEngineVersions } from './src/engine-versions.js';
 export type { EngineVersions } from './src/engine-versions.js';
-export { loadConfig } from './src/config.js';
-export type { MermaidLintConfig } from './src/config.js';
+export {
+  JavaScriptConfigError,
+  findConfig,
+  loadConfig,
+  validateConfig,
+} from './src/config.js';
+export type {
+  FindConfigOptions,
+  LoadedConfig,
+  MermaidLintConfig,
+} from './src/config.js';
 export { fixBlockBody, fixText } from './src/fix.js';
 export type { FixOptions } from './src/fix.js';
+export {
+  FORMAT_SKIP_REASONS,
+  formatBlockBody,
+  formatText,
+  formatTextWithReport,
+} from './src/format.js';
+export type {
+  FormatOptions,
+  FormatReport,
+  FormatSkip,
+  FormatSkipReason,
+} from './src/format.js';
 export {
   RULE_IDS_EXCLUDED_FROM_ALL,
   SYNTAX_RULE_ID,

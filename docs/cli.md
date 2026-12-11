@@ -20,7 +20,8 @@ npx mermaid-lint "docs/**/*.md"         # lint a quoted glob pattern
 npx mermaid-lint --include "docs/**/*.md" --exclude "docs/archive/**"
 npx mermaid-lint --ext crv              # also discover *.crv files
 npx mermaid-lint docs/page.crv          # explicitly named files always lint
-npx mermaid-lint -                      # read Markdown from stdin
+npx mermaid-lint -                      # read Markdown, or a bare diagram, from stdin
+cat diagram.mmd | npx mermaid-lint -    # lint a bare diagram (see Stdin below)
 npx mermaid-lint --no-gitignore         # include gitignored files
 npx mermaid-lint --changed              # only files with uncommitted changes
 npx mermaid-lint --since origin/main    # only files changed on this branch
@@ -34,7 +35,22 @@ npx mermaid-lint --fix "docs/**/*.md"   # autofix only matching files
 npx mermaid-lint --cache                # skip files unchanged since the last --cache run
 npx mermaid-lint explain no-self-loop   # print a rule's default severity, scope, and rationale
 npx mermaid-lint doctor                 # report on the repo's diagrams (see Doctor below)
+npx mermaid-lint fmt                    # lay out diagrams: indentation, blank lines (see Formatting below)
+npx mermaid-lint fmt --check            # in CI: exit 1 if any diagram needs formatting
 ```
+
+## Stdin
+
+`-` reads the document from stdin and reports it as `<stdin>`. It is linted
+as a bare diagram, like a `.mmd` file, when it has no Mermaid fence and its
+first statement (after any frontmatter, `%%` comments and blank lines) is a
+diagram-type keyword such as `flowchart` or `sequenceDiagram`, spelled exactly.
+Anything else is read as Markdown, so piping a document with no diagrams still
+passes. `--fix` follows the same rule and writes the result to stdout.
+
+A misspelled keyword (`flowchar TD`) is therefore read as Markdown and holds no
+diagram; the text output says so with a `note:` line on stderr (not under
+`--quiet`), so a bare diagram cannot pass unchecked without a trace.
 
 ## Discovery
 
@@ -245,6 +261,98 @@ Unknown shows as `null` in JSON, is omitted from the text report, and shows as
 - Close unclosed Markdown code fences when the CLI owns the file rewrite.
 
 Semantic findings are reported but never auto-changed.
+
+## Formatting
+
+`mermaid-lint fmt` lays out diagrams so that a repo's diagrams look alike:
+
+- indents each block by how deeply it is nested, in these diagram types:
+  - `flowchart` / `graph`: `subgraph … end`
+  - `sequenceDiagram`: `alt`/`loop`/`opt`/`par`/`critical`/`break`/`rect`/
+    `box … end`, with `else`/`and`/`option` level with their block's opening
+    line
+  - `stateDiagram` / `stateDiagram-v2`: `state X { … }`
+  - `classDiagram` / `classDiagram-v2`: `class X { … }` and `namespace N { … }`
+  - `block-beta` / `block`: `block … end` and `block:id … end`. A diagram with
+    `block` or `end` anywhere but at the start of a line that opens a block, or
+    alone on the line that closes one, is left alone (`inline-block`)
+  - `erDiagram`: entity attribute bodies `ENTITY { … }`
+  - `C4Context` / `C4Container` / `C4Component` / `C4Dynamic` /
+    `C4Deployment`: boundaries such as `System_Boundary(…) { … }` and
+    deployment nodes such as `Deployment_Node(…) { … }`
+  - `requirementDiagram`: `requirement x { … }` (and its variants such as
+    `functionalRequirement`) and `element y { … }`
+- trims trailing whitespace, except where mermaid reads it: after a flowchart
+  `subgraph` header (`subgraph S ` gets a generated id rather than `S`), on a
+  flowchart `linkStyle` line, on a `classDiagram` `style` line, on an
+  `erDiagram` `classDef` or `style` line, and on a C4 `title` line
+- collapses runs of blank lines into one, and drops blank lines at the start
+  and end of a diagram
+
+```bash
+npx mermaid-lint fmt                    # rewrite the files that need it
+npx mermaid-lint fmt --check            # write nothing; list them and exit 1
+npx mermaid-lint fmt --indent 2         # 1-8 spaces, or tab (default: 4, or config fmt.indent)
+npx mermaid-lint fmt --quiet            # no note for diagrams left unformatted
+npx mermaid-lint fmt "docs/**/*.md"     # a glob or explicit paths
+cat README.md | npx mermaid-lint fmt -  # Markdown on stdin, result on stdout
+```
+
+**Only whitespace changes**, so a formatted diagram renders as the original
+did. `fmt` never rewrites the text of a statement: label spacing, arrows and
+quoting stay as you wrote them (`--fix` handles mechanical syntax fixes).
+It also leaves these byte for byte:
+
+- every diagram type not listed above. Indentation is structure in some types
+  (mindmap, kanban, treeView, timeline), and the rest have not been checked yet.
+- frontmatter, and text that spans lines: a quoted label continued on the next
+  line, `accDescr { … }`, a multi-line `%%{ … }%%` directive, and a state
+  `note … end note`
+- a diagram whose blocks do not balance (an `end` or `}` with nothing open, or
+  a block never closed): it is left alone rather than half-formatted
+- an unclosed fence, a fenced block whose lines lack the fence's indentation,
+  and a block that mixes CRLF and LF line endings. Otherwise each block keeps
+  its line endings.
+
+When `fmt` declines a whole diagram of a type it formats, for one of the last
+two reasons or because a stray `"` leaves a string open, it says so on stderr,
+with the line of the block's opening fence (1 for a `.mmd` file, and `<stdin>`
+as the name for stdin), so a diagram does not stay unformatted with no clue
+why:
+
+```text
+note: docs/a.md:12: left unformatted: its blocks do not balance (an `end` or `}` with nothing open, or a block never closed)
+```
+
+The reasons are unbalanced blocks, an odd number of `"` leaving a string open,
+a line lacking the fence's indentation, mixed CRLF and LF line endings, and an
+unclosed fence. A note is not a failure: it changes no exit code, with or
+without `--check`. `--quiet` silences the notes. Other diagram types are left
+alone by design and get no note.
+
+Text outside Mermaid blocks is never touched. Discovery, `--include`/
+`--exclude`/`--ext`, `--all`, `--no-gitignore`, `--changed`/`--since`, and the
+config file's `files`, `ignore`, `extensions`, and `fences` work as in the lint
+run. The indentation width comes from `--indent`, then the config file's
+`fmt: { indent }`, then the default of 4. Set it in the config file, not only in
+a CI script, so `fmt --check` in CI and every other formatter run in the repo
+(an editor task, the MCP server) agree. Stdin (`-`) is read as in the lint run
+(a bare diagram, or Markdown; see [Stdin](#stdin)), and cannot be combined with
+paths. `--fix`, `--strict`, `--no-semantic`, `--format`, `--cache`, and
+`--cache-location` are lint-run flags and are rejected as usage errors.
+
+`fmt` exits `0` when it has nothing to do or has written every file (with
+`--check`: when nothing would change), `1` when `--check` finds files that
+would change or a file cannot be read or written, and `2` on a usage or config
+error, or when no files are found.
+
+The formatter is also in the core API as `formatText` and `formatBlockBody`;
+`formatTextWithReport` returns the text and the blocks left unformatted, each
+with its `line` and a `reason` code (`unbalanced-blocks`, `open-string`,
+`fence-indent`, `mixed-line-endings`, `unclosed-fence`, `inline-block`), and
+`FORMAT_SKIP_REASONS` holds the text the CLI prints for each.
+Unlike `fixBlockBody` it can change a diagram's line count, so it is not wired
+into the markdownlint, remark, or textlint fixers.
 
 ## Caching
 

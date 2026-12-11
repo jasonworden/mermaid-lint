@@ -8,6 +8,7 @@ on:
       - 'packages/core/package.json'
       - 'packages/jest/package.json'
       - 'packages/markdownlint/package.json'
+      - 'packages/mcp/package.json'
       - 'packages/remark/package.json'
       - 'packages/textlint/package.json'
       - 'packages/vitest/package.json'
@@ -59,6 +60,7 @@ jobs:
             'packages/core/package.json',
             'packages/jest/package.json',
             'packages/markdownlint/package.json',
+            'packages/mcp/package.json',
             'packages/remark/package.json',
             'packages/textlint/package.json',
             'packages/vitest/package.json',
@@ -104,6 +106,7 @@ jobs:
           @mermaid-lint/core
           @mermaid-lint/jest
           @mermaid-lint/markdownlint
+          @mermaid-lint/mcp
           @mermaid-lint/remark
           @mermaid-lint/textlint
           @mermaid-lint/vitest
@@ -198,3 +201,93 @@ jobs:
             --title "${{ steps.release-state.outputs.tag }}" \
             --generate-notes \
             --verify-tag
+
+  # Lists @mermaid-lint/mcp in the official MCP registry
+  # (registry.modelcontextprotocol.io) once its npm package is out. The
+  # registry trades this job's GitHub OIDC token for a publish credential
+  # scoped to io.github.<repository owner>/*, so no secret is stored for it,
+  # the same as npm. The registry then checks ownership by reading `mcpName`
+  # from the published @mermaid-lint/mcp manifest, which must equal `name` in
+  # packages/mcp/server.json. A separate job so a registry outage cannot fail
+  # the npm release, the tag, or the GitHub Release; rerun this workflow to
+  # retry, since every step before the registry publish is idempotent.
+  mcp-registry:
+    needs: release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # mint the OIDC token the MCP registry exchanges
+    env:
+      # Pinned, and verified against its Sigstore bundle below. Move it
+      # deliberately; never switch to the mutable releases/latest URL.
+      MCP_PUBLISHER_VERSION: v1.8.16
+      MCP_REGISTRY: https://registry.modelcontextprotocol.io
+      NPM_REGISTRY: https://registry.npmjs.org
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Inspect MCP registry state
+        id: mcp-state
+        run: |
+          set -euo pipefail
+          name="$(jq -r .name packages/mcp/server.json)"
+          version="$(jq -r .version packages/mcp/server.json)"
+          package_version="$(jq -r .version packages/mcp/package.json)"
+          mcp_name="$(jq -r .mcpName packages/mcp/package.json)"
+          if [[ "${version}" != "${package_version}" || "${name}" != "${mcp_name}" ]]; then
+            echo "packages/mcp/server.json (${name}@${version}) does not match packages/mcp/package.json (${mcp_name}@${package_version})." >&2
+            exit 1
+          fi
+
+          status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            "${MCP_REGISTRY}/v0.1/servers/${name//\//%2F}/versions/${version}")"
+          case "${status}" in
+            200) echo "${name}@${version} is already in the MCP registry."; listed=true ;;
+            404) listed=false ;;
+            *) echo "MCP registry lookup returned HTTP ${status}." >&2; exit 1 ;;
+          esac
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          echo "listed=${listed}" >> "${GITHUB_OUTPUT}"
+
+      # The registry reads `mcpName` from npm while it validates the publish,
+      # so wait until the version the release job published is visible there.
+      - name: Wait for the npm package
+        if: steps.mcp-state.outputs.listed == 'false'
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 30); do
+            if npm view "@mermaid-lint/mcp@${{ steps.mcp-state.outputs.version }}" mcpName \
+              --registry="${NPM_REGISTRY}" 2>/dev/null | grep -q .; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "@mermaid-lint/mcp@${{ steps.mcp-state.outputs.version }} with an mcpName never appeared on npm." >&2
+          exit 1
+
+      - name: Install cosign
+        if: steps.mcp-state.outputs.listed == 'false'
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      - name: Download and verify mcp-publisher
+        if: steps.mcp-state.outputs.listed == 'false'
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "${archive}" "${base_url}/${archive}"
+          curl --fail --location --silent --show-error --output "${archive}.sigstore.json" "${base_url}/${archive}.sigstore.json"
+          cosign verify-blob \
+            --bundle "${archive}.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "${archive}"
+          tar xzf "${archive}" mcp-publisher
+          rm -f "${archive}" "${archive}.sigstore.json"
+
+      - name: Publish to the MCP registry
+        if: steps.mcp-state.outputs.listed == 'false'
+        run: |
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish packages/mcp/server.json

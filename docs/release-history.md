@@ -23,6 +23,8 @@ timeline TD
   v0.41 : Node.js floor raised to 22 (Node 20 dropped)
   v0.54 : mermaid 12 (use case + agentflow diagrams) + Node.js floor raised to 22.12
   v0.57 : SARIF output, --changed / --since, --cache, published pre-commit hooks
+  v0.60 : MCP server for AI coding agents, with a validate_mermaid tool that honors project config
+  v0.62 : breaking change to --format json, which now uses core's diagnostic field names (ruleId, column, warning)
 ```
 
 The `v0.9` milestone refers to the `remark` plugin surface in the
@@ -36,8 +38,8 @@ capabilities, integrations, validation model, or maintenance surface.
 
 Good candidates:
 
-- a new integration surface such as the GitHub Action, VS Code extension, or a
-  new lint/test runner adapter
+- a new integration surface such as the GitHub Action, VS Code extension, MCP
+  server, or a new lint/test runner adapter
 - a validation-model change such as the Rust fast path, semantic rules, or a
   new family of supported diagram checks
 - a docs or distribution milestone that changes how the project is consumed or

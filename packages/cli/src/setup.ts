@@ -3,27 +3,54 @@ import {
   ChangedFilesError,
   type FenceMarker,
   type ResolvedRules,
+  detectDiagramType,
   discoverFiles,
-  isFenceMarker,
-  isRuleSeverity,
+  extractMermaidBlocks,
+  isKnownDiagramType,
   loadConfig,
   resolveRules,
+  validateConfig,
 } from '@mermaid-lint/core';
-import {
-  type Args,
-  type LintFormat,
-  expandGlobs,
-  isLintFormat,
-} from './args.js';
+import { type Args, type LintFormat, expandGlobs } from './args.js';
+
+/**
+ * Stdin, as a run reads it. `path` is how it is reported (`<stdin>`);
+ * `lintPath` is the path it is linted under, which decides how it is read:
+ * `<stdin>.mmd` for a bare diagram, `<stdin>` (Markdown) otherwise.
+ */
+export interface StdinEntry {
+  path: string;
+  lintPath: string;
+  content: string;
+}
+
+/**
+ * Whether stdin holds a bare diagram rather than Markdown: it has no Mermaid
+ * fence, and its first statement is a diagram-type keyword (`flowchart`,
+ * `sequenceDiagram`, ...). Anything else stays Markdown, so piping a document
+ * that has no diagrams still finds none. A misspelled keyword is read as
+ * Markdown too; the text-mode run says so when stdin yields no diagram.
+ */
+export function isBareDiagram(
+  text: string,
+  fences: readonly FenceMarker[],
+): boolean {
+  if (extractMermaidBlocks('<stdin>', text, { fences }).length > 0) {
+    return false;
+  }
+  return isKnownDiagramType(detectDiagramType(text.replace(/\r\n/g, '\n')));
+}
 
 export interface PreparedRun {
   files: string[];
   rules: ResolvedRules;
   fences: readonly FenceMarker[];
   strict: boolean;
+  /** The config file's `fmt.indent`; only fmt honors it. */
+  fmtIndent?: number | 'tab';
   /** The config file's `format`; only the lint run honors it. */
   configFormat?: LintFormat;
-  stdinEntry?: { path: string; content: string };
+  stdinEntry?: StdinEntry;
   /**
    * The ref `--changed` / `--since` narrowed discovery to. With it set, an
    * empty `files` means nothing changed: a clean run, not a usage error.
@@ -44,7 +71,7 @@ async function readStdin(): Promise<string> {
  * why the run cannot go ahead.
  */
 export async function prepareRun(args: Args): Promise<PreparedRun | number> {
-  let stdinEntry: { path: string; content: string } | undefined;
+  let stdinContent: string | undefined;
   if (args.stdin) {
     if (process.stdin.isTTY) {
       process.stderr.write(
@@ -52,11 +79,11 @@ export async function prepareRun(args: Args): Promise<PreparedRun | number> {
       );
       return 2;
     }
-    stdinEntry = { path: '<stdin>', content: await readStdin() };
+    stdinContent = await readStdin();
   }
 
   const changedSince = args.since ?? (args.changed ? 'HEAD' : undefined);
-  if (changedSince !== undefined && stdinEntry) {
+  if (changedSince !== undefined && stdinContent !== undefined) {
     process.stderr.write(
       'error: --changed / --since cannot be combined with stdin (-)\n',
     );
@@ -65,38 +92,23 @@ export async function prepareRun(args: Args): Promise<PreparedRun | number> {
 
   const config = await loadConfig();
 
-  if (config.format !== undefined && !isLintFormat(config.format)) {
-    process.stderr.write(
-      `config error: format must be "text", "json", or "sarif", got: "${config.format}"\n`,
-    );
+  const configProblem = validateConfig(config);
+  if (configProblem !== undefined) {
+    process.stderr.write(`config error: ${configProblem}\n`);
     return 2;
   }
 
-  if (config.fences !== undefined) {
-    if (!Array.isArray(config.fences) || !config.fences.every(isFenceMarker)) {
-      process.stderr.write(
-        'config error: fences must be an array of "backtick" and/or "tilde"\n',
-      );
-      return 2;
-    }
-  }
-
-  if (config.rules !== undefined) {
-    if (typeof config.rules !== 'object' || config.rules === null) {
-      process.stderr.write('config error: rules must be an object\n');
-      return 2;
-    }
-    for (const [rule, severity] of Object.entries(config.rules)) {
-      if (!isRuleSeverity(severity)) {
-        process.stderr.write(
-          `config error: rules.${rule} must be "off", "warn", or "error", got: ${JSON.stringify(severity)}\n`,
-        );
-        return 2;
-      }
-    }
-  }
-
   const fences: readonly FenceMarker[] = config.fences ?? ALL_FENCE_MARKERS;
+  const stdinEntry: StdinEntry | undefined =
+    stdinContent === undefined
+      ? undefined
+      : {
+          path: '<stdin>',
+          lintPath: isBareDiagram(stdinContent, fences)
+            ? '<stdin>.mmd'
+            : '<stdin>',
+          content: stdinContent,
+        };
   const strict = args.strict || (config.strict ?? false);
   // `--no-semantic` / `config.semantic: false` disables every rule; otherwise
   // the config `rules` map layers over the built-in defaults.
@@ -160,6 +172,7 @@ export async function prepareRun(args: Args): Promise<PreparedRun | number> {
     fences,
     strict,
     configFormat: config.format,
+    fmtIndent: config.fmt?.indent,
     stdinEntry,
     changedSince,
   };

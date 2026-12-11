@@ -6,6 +6,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--all"] 1`] = `
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -13,6 +14,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--all"] 1`] = `
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -29,6 +31,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--exclude=x"] 1`
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [
     "x",
@@ -38,6 +41,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--exclude=x"] 1`
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -54,6 +58,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--ext","crv,foo"
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [
@@ -64,6 +69,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--ext","crv,foo"
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -80,6 +86,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--format","markd
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -87,6 +94,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--format","markd
   "format": "markdown",
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -103,6 +111,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--format","merma
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -110,6 +119,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--format","merma
   "format": "mermaid",
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -126,6 +136,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--format=badge"]
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -133,6 +144,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--format=badge"]
   "format": "badge",
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -149,6 +161,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--help","--fix"]
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": "--fix is not supported by doctor",
   "exclude": [],
   "ext": [],
@@ -156,6 +169,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--help","--fix"]
   "format": null,
   "help": true,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -172,6 +186,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--help"] 1`] = `
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -179,6 +194,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--help"] 1`] = `
   "format": null,
   "help": true,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -195,6 +211,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--include","-"] 
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -204,6 +221,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--include","-"] 
   "include": [
     "-",
   ],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -220,6 +238,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--include","--fi
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -229,6 +248,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--include","--fi
   "include": [
     "--fix",
   ],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -245,6 +265,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--include","a","
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -255,6 +276,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--include","a","
     "a",
     "b",
   ],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -271,6 +293,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--no-gitignore"]
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -278,6 +301,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--no-gitignore"]
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": true,
   "noSemantic": false,
   "paths": [],
@@ -294,6 +318,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--no-semantic"] 
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -301,6 +326,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--no-semantic"] 
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": true,
   "paths": [],
@@ -317,6 +343,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["-h"] 1`] = `
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -324,6 +351,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["-h"] 1`] = `
   "format": null,
   "help": true,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -340,6 +368,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["a.md"] 1`] = `
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -347,6 +376,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["a.md"] 1`] = `
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [
@@ -365,6 +395,7 @@ exports[`parseArgs characterization > doctor: parsed values > [] 1`] = `
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -372,6 +403,7 @@ exports[`parseArgs characterization > doctor: parsed values > [] 1`] = `
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -456,6 +488,13 @@ exports[`parseArgs characterization > doctor: usage errors > ["--changed"] 1`] =
 {
   "status": 2,
   "stderr": "--changed is not supported by doctor",
+}
+`;
+
+exports[`parseArgs characterization > doctor: usage errors > ["--check"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--check is not supported by doctor",
 }
 `;
 
@@ -592,6 +631,13 @@ exports[`parseArgs characterization > doctor: usage errors > ["--include="] 1`] 
 }
 `;
 
+exports[`parseArgs characterization > doctor: usage errors > ["--indent","2"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--indent is not supported by doctor",
+}
+`;
+
 exports[`parseArgs characterization > doctor: usage errors > ["--quiet"] 1`] = `
 {
   "status": 2,
@@ -641,12 +687,13 @@ exports[`parseArgs characterization > doctor: usage errors > ["a.md","-"] 1`] = 
 }
 `;
 
-exports[`parseArgs characterization > lint: parsed values > ["-","a.md"] 1`] = `
+exports[`parseArgs characterization > fmt: parsed values > ["-"] 1`] = `
 {
   "all": false,
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -654,6 +701,467 @@ exports[`parseArgs characterization > lint: parsed values > ["-","a.md"] 1`] = `
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": true,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > fmt: parsed values > ["--changed"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": true,
+  "check": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "indent": null,
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > fmt: parsed values > ["--check","--all","--no-gitignore"] 1`] = `
+{
+  "all": true,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "check": true,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "indent": null,
+  "noGitignore": true,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > fmt: parsed values > ["--check"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "check": true,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "indent": null,
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > fmt: parsed values > ["--help","--fix"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "check": false,
+  "error": "--fix is not supported by fmt",
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": true,
+  "include": [],
+  "indent": null,
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > fmt: parsed values > ["--include","docs/**","--exclude=x/**","--ext","crv"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "check": false,
+  "error": null,
+  "exclude": [
+    "x/**",
+  ],
+  "ext": [
+    "crv",
+  ],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [
+    "docs/**",
+  ],
+  "indent": null,
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > fmt: parsed values > ["--indent","2"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "check": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "indent": 2,
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > fmt: parsed values > ["--indent","8","--indent","1"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "check": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "indent": 1,
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > fmt: parsed values > ["--indent=tab"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "check": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "indent": "tab",
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > fmt: parsed values > ["--quiet","--check"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "check": true,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "indent": null,
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": true,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > fmt: parsed values > ["--since","origin/main"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "check": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "indent": null,
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": "origin/main",
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > fmt: parsed values > ["a.md","b.mmd"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "check": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "indent": null,
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [
+    "a.md",
+    "b.mmd",
+  ],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > fmt: parsed values > [] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "check": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "indent": null,
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
+exports[`parseArgs characterization > fmt: usage errors > ["--bogus"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --bogus",
+}
+`;
+
+exports[`parseArgs characterization > fmt: usage errors > ["--cache"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--cache is not supported by fmt",
+}
+`;
+
+exports[`parseArgs characterization > fmt: usage errors > ["--cache-location","x"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--cache-location is not supported by fmt",
+}
+`;
+
+exports[`parseArgs characterization > fmt: usage errors > ["--changed","--since","main"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--changed and --since cannot be combined (--changed is --since HEAD)",
+}
+`;
+
+exports[`parseArgs characterization > fmt: usage errors > ["--check=1"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --check=1",
+}
+`;
+
+exports[`parseArgs characterization > fmt: usage errors > ["--fix"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--fix is not supported by fmt",
+}
+`;
+
+exports[`parseArgs characterization > fmt: usage errors > ["--format","json"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--format is not supported by fmt",
+}
+`;
+
+exports[`parseArgs characterization > fmt: usage errors > ["--indent",""] 1`] = `
+{
+  "status": 2,
+  "stderr": "--indent must be a number of spaces from 1 to 8, or tab",
+}
+`;
+
+exports[`parseArgs characterization > fmt: usage errors > ["--indent","--check"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--indent must be a number of spaces from 1 to 8, or tab",
+}
+`;
+
+exports[`parseArgs characterization > fmt: usage errors > ["--indent","0"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--indent must be a number of spaces from 1 to 8, or tab",
+}
+`;
+
+exports[`parseArgs characterization > fmt: usage errors > ["--indent","2.5"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--indent must be a number of spaces from 1 to 8, or tab",
+}
+`;
+
+exports[`parseArgs characterization > fmt: usage errors > ["--indent","9"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--indent must be a number of spaces from 1 to 8, or tab",
+}
+`;
+
+exports[`parseArgs characterization > fmt: usage errors > ["--indent","tabs"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--indent must be a number of spaces from 1 to 8, or tab",
+}
+`;
+
+exports[`parseArgs characterization > fmt: usage errors > ["--indent"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--indent must be a number of spaces from 1 to 8, or tab",
+}
+`;
+
+exports[`parseArgs characterization > fmt: usage errors > ["--indent="] 1`] = `
+{
+  "status": 2,
+  "stderr": "--indent must be a number of spaces from 1 to 8, or tab",
+}
+`;
+
+exports[`parseArgs characterization > fmt: usage errors > ["--no-semantic"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--no-semantic is not supported by fmt",
+}
+`;
+
+exports[`parseArgs characterization > fmt: usage errors > ["--quiet=1"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --quiet=1",
+}
+`;
+
+exports[`parseArgs characterization > fmt: usage errors > ["--strict"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--strict is not supported by fmt",
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["-","a.md"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "check": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [
@@ -672,6 +1180,7 @@ exports[`parseArgs characterization > lint: parsed values > ["-"] 1`] = `
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -679,6 +1188,7 @@ exports[`parseArgs characterization > lint: parsed values > ["-"] 1`] = `
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -695,6 +1205,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--all"] 1`] = `
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -702,6 +1213,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--all"] 1`] = `
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -718,6 +1230,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--cache"] 1`] = `
   "cache": true,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -725,6 +1238,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--cache"] 1`] = `
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -741,6 +1255,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--cache-location",
   "cache": false,
   "cacheLocation": ".cache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -748,6 +1263,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--cache-location",
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -764,6 +1280,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--cache-location",
   "cache": false,
   "cacheLocation": "-",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -771,6 +1288,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--cache-location",
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -787,6 +1305,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--cache-location=.
   "cache": false,
   "cacheLocation": ".c2",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -794,6 +1313,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--cache-location=.
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -810,6 +1330,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--changed"] 1`] = 
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": true,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -817,6 +1338,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--changed"] 1`] = 
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -833,6 +1355,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--exclude","x/**"]
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [
     "x/**",
@@ -842,6 +1365,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--exclude","x/**"]
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -858,6 +1382,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--exclude=y/**","-
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [
     "y/**",
@@ -868,6 +1393,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--exclude=y/**","-
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -884,6 +1410,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--ext","a","--ext=
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [
@@ -895,6 +1422,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--ext","a","--ext=
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -911,6 +1439,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--ext","crv"] 1`] 
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [
@@ -920,6 +1449,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--ext","crv"] 1`] 
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -936,6 +1466,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--ext=a,,b"] 1`] =
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [
@@ -947,6 +1478,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--ext=a,,b"] 1`] =
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -963,6 +1495,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--ext=crv,foo"] 1`
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [
@@ -973,6 +1506,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--ext=crv,foo"] 1`
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -989,6 +1523,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--fix"] 1`] = `
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -996,6 +1531,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--fix"] 1`] = `
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -1012,6 +1548,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--format","json"] 
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1019,6 +1556,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--format","json"] 
   "format": "json",
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -1035,6 +1573,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--format","text","
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1042,6 +1581,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--format","text","
   "format": "json",
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -1058,6 +1598,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--format=sarif"] 1
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1065,6 +1606,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--format=sarif"] 1
   "format": "sarif",
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -1081,6 +1623,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--help","--bogus"]
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": "unknown flag: --bogus",
   "exclude": [],
   "ext": [],
@@ -1088,6 +1631,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--help","--bogus"]
   "format": null,
   "help": true,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -1104,6 +1648,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--help","--format"
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": "--format must be text, json, or sarif, got: bad",
   "exclude": [],
   "ext": [],
@@ -1111,6 +1656,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--help","--format"
   "format": null,
   "help": true,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -1127,6 +1673,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--help"] 1`] = `
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1134,6 +1681,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--help"] 1`] = `
   "format": null,
   "help": true,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -1150,6 +1698,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--include","-"] 1`
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1159,6 +1708,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--include","-"] 1`
   "include": [
     "-",
   ],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -1175,6 +1725,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--include","--fix"
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1184,6 +1735,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--include","--fix"
   "include": [
     "--fix",
   ],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -1200,6 +1752,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--include","a","--
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1211,6 +1764,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--include","a","--
     "b",
     "c",
   ],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -1227,6 +1781,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--include","docs/*
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1236,6 +1791,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--include","docs/*
   "include": [
     "docs/**",
   ],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -1252,6 +1808,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--include=docs/**"
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1261,6 +1818,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--include=docs/**"
   "include": [
     "docs/**",
   ],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -1277,6 +1835,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--no-gitignore"] 1
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1284,6 +1843,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--no-gitignore"] 1
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": true,
   "noSemantic": false,
   "paths": [],
@@ -1300,6 +1860,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--no-semantic"] 1`
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1307,6 +1868,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--no-semantic"] 1`
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": true,
   "paths": [],
@@ -1323,6 +1885,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--quiet"] 1`] = `
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1330,6 +1893,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--quiet"] 1`] = `
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -1346,6 +1910,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--since","a","--si
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1353,6 +1918,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--since","a","--si
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -1369,6 +1935,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--since","origin/m
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1376,6 +1943,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--since","origin/m
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -1392,6 +1960,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--since=HEAD~1"] 1
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1399,6 +1968,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--since=HEAD~1"] 1
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -1415,6 +1985,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--since=a=b"] 1`] 
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1422,6 +1993,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--since=a=b"] 1`] 
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -1438,6 +2010,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--strict"] 1`] = `
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1445,6 +2018,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--strict"] 1`] = `
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -1461,6 +2035,7 @@ exports[`parseArgs characterization > lint: parsed values > ["-1"] 1`] = `
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1468,6 +2043,7 @@ exports[`parseArgs characterization > lint: parsed values > ["-1"] 1`] = `
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [
@@ -1486,6 +2062,7 @@ exports[`parseArgs characterization > lint: parsed values > ["-abc"] 1`] = `
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1493,6 +2070,7 @@ exports[`parseArgs characterization > lint: parsed values > ["-abc"] 1`] = `
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [
@@ -1511,6 +2089,7 @@ exports[`parseArgs characterization > lint: parsed values > ["-h"] 1`] = `
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1518,6 +2097,7 @@ exports[`parseArgs characterization > lint: parsed values > ["-h"] 1`] = `
   "format": null,
   "help": true,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -1534,6 +2114,7 @@ exports[`parseArgs characterization > lint: parsed values > ["-hx"] 1`] = `
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1541,6 +2122,7 @@ exports[`parseArgs characterization > lint: parsed values > ["-hx"] 1`] = `
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [
@@ -1559,6 +2141,7 @@ exports[`parseArgs characterization > lint: parsed values > ["-q"] 1`] = `
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1566,6 +2149,7 @@ exports[`parseArgs characterization > lint: parsed values > ["-q"] 1`] = `
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [
@@ -1584,6 +2168,7 @@ exports[`parseArgs characterization > lint: parsed values > ["a.md","--all","b.m
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1591,6 +2176,7 @@ exports[`parseArgs characterization > lint: parsed values > ["a.md","--all","b.m
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [
@@ -1610,6 +2196,7 @@ exports[`parseArgs characterization > lint: parsed values > ["a.md","b.md"] 1`] 
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1617,6 +2204,7 @@ exports[`parseArgs characterization > lint: parsed values > ["a.md","b.md"] 1`] 
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [
@@ -1636,6 +2224,7 @@ exports[`parseArgs characterization > lint: parsed values > [] 1`] = `
   "cache": false,
   "cacheLocation": ".mermaidlintcache",
   "changed": false,
+  "check": false,
   "error": null,
   "exclude": [],
   "ext": [],
@@ -1643,6 +2232,7 @@ exports[`parseArgs characterization > lint: parsed values > [] 1`] = `
   "format": null,
   "help": false,
   "include": [],
+  "indent": null,
   "noGitignore": false,
   "noSemantic": false,
   "paths": [],
@@ -1741,6 +2331,13 @@ exports[`parseArgs characterization > lint: usage errors > ["--changed","--since
 {
   "status": 2,
   "stderr": "--changed and --since cannot be combined (--changed is --since HEAD)",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--check"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--check is not supported by lint (it belongs to mermaid-lint fmt)",
 }
 `;
 
@@ -1902,6 +2499,13 @@ exports[`parseArgs characterization > lint: usage errors > ["--include="] 1`] = 
 {
   "status": 2,
   "stderr": "--include requires a glob argument",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--indent","2"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--indent is not supported by lint (it belongs to mermaid-lint fmt)",
 }
 `;
 

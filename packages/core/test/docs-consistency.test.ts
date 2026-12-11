@@ -298,6 +298,35 @@ describe('docs consistency', () => {
     }
   });
 
+  // The MCP registry verifies npm ownership by reading `mcpName` from the
+  // published manifest, and refuses to publish a server.json version twice.
+  // release.yml's mcp-registry job fails on a mismatch; this catches it first.
+  it('keeps packages/mcp/server.json in sync with the MCP package', () => {
+    const mcpPackage = readJson<PackageJson & { mcpName?: string }>(
+      'packages/mcp/package.json',
+    );
+    const server = readJson<{
+      name: string;
+      version: string;
+      packages: { registryType: string; identifier: string; version: string }[];
+    }>('packages/mcp/server.json');
+
+    expect(server.name).toBe(mcpPackage.mcpName);
+    expect(server.name).toMatch(/^io\.github\.jasonworden\//);
+    expect(server.version).toBe(mcpPackage.version);
+    expect(server.packages).toEqual([
+      expect.objectContaining({
+        registryType: 'npm',
+        identifier: mcpPackage.name,
+        version: mcpPackage.version,
+      }),
+    ]);
+    const release = readRepoFile('.github/workflows/release.yml');
+    expect(release).toContain('mcp-publisher login github-oidc');
+    expect(release).toContain('mcp-publisher publish packages/mcp/server.json');
+    expect(release).not.toContain('MCP_GITHUB_TOKEN');
+  });
+
   it('uses workspace:* for internal @mermaid-lint dependencies', () => {
     const dependencyFields = [
       'dependencies',
@@ -357,7 +386,18 @@ describe('docs consistency', () => {
     const docs = readRepoFile('docs/ci-and-precommit.md');
 
     const hookIds = [...hooks.matchAll(/^- id:\s*(\S+)/gm)].map((m) => m[1]);
-    expect(hookIds).toEqual(['mermaid-lint', 'mermaid-lint-strict']);
+    expect(hookIds).toEqual([
+      'mermaid-lint',
+      'mermaid-lint-strict',
+      'mermaid-lint-fmt',
+      'mermaid-lint-fmt-write',
+    ]);
+    // Every hook id is documented in the hook table.
+    for (const id of hookIds) {
+      expect(docs, `docs/ci-and-precommit.md lists ${id}`).toContain(
+        `| \`${id}\` |`,
+      );
+    }
 
     const pins = [
       ...`${hooks}\n${docs}`.matchAll(/'@mermaid-lint\/cli@([^']+)'/g),
@@ -398,7 +438,7 @@ describe('docs consistency', () => {
     const docs = readRepoFile('docs/json-output.md');
 
     expect(docs).toContain('"severity":');
-    expect(docs).toContain('{ rule, message, line, severity }');
+    expect(docs).toContain('{ ruleId, message, line, column, severity }');
   });
 
   it('documents the root packageManager and Node engine pins', () => {

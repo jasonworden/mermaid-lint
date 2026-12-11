@@ -21,11 +21,12 @@ these are *warnings*, opt-in via `strict`. See
 | Package | What it is |
 |---|---|
 | `@mermaid-lint/core` | The engine: extraction, validation, semantic checks, discovery, config, autofix. Everything else depends on it. |
-| `@mermaid-lint/cli` | `mermaid-lint` command — scans files / stdin, `--fix`, text, JSON, or SARIF output, and `doctor` (a read-only repo report). |
+| `@mermaid-lint/cli` | `mermaid-lint` command — scans files / stdin, `--fix`, text, JSON, or SARIF output, `fmt` (whitespace-only layout of flowchart, sequence, and state diagrams), and `doctor` (a read-only repo report). |
 | `@mermaid-lint/markdownlint` | markdownlint async custom rules — one per check (`mermaid-syntax` + `mermaid-<rule-id>`); `recommended`/`all` bundles. `mermaid-syntax` also emits `fixInfo`, so `markdownlint-cli2 --fix` mechanically corrects blocks (arrows, missing colons) via core's `fixBlockBody`. |
 | `@mermaid-lint/remark` | remark-lint plugin (`strict` + per-rule `rules` options). remark has no lint-fixer API, so autofix ships as a **separate transformer** `remarkMermaidFix` (mutates `Code` node values via core's `fixBlockBody`); takes effect on `remark --output`. |
 | `@mermaid-lint/textlint` | textlint rule (`strict` + per-rule `rules` options); also a **fixer** (`{ linter, fixer }`), so `textlint --fix` mechanically corrects blocks via core's `fixBlockBody` (whole-node `replaceText`). |
 | `@mermaid-lint/jest` / `@mermaid-lint/vitest` | Test-runner adapters: `defineMermaidTests` (with `strict`/`rules`) + `lintMermaidFiles`. |
+| `@mermaid-lint/mcp` | MCP server (`mermaid-lint-mcp` bin, stdio) with `validate_mermaid`, `fix_mermaid`, `format_mermaid` and `explain_rule`. A thin transport over core; see [MCP server](#mcp-server-packagesmcp) below. |
 | `mermaid-lint-vscode` | VS Code extension — inline squiggles, hover, quick-fix; honors config `strict`/`semantic`/`rules`/`fences`. |
 
 **Integrations are thin.** They extract Mermaid blocks from the host's AST (or
@@ -51,8 +52,41 @@ core's `extractMermaidBlocks`.
   `helpers.ts`. A new rule goes in its diagram's module and gets appended to
   `registry.ts`; its tests go in the matching `test/semantic/<diagram>.test.ts`.
 - `markdown-adapter.ts` — `blockToDiagnostics` / `lintMarkdown` / `lintDocument` (the shared API; `lintDocument` returns per-block plus document-level findings and is what the CLI uses).
-- `config.ts` — `.mermaidlintrc` / config-file loading.
-- `fix.ts` — `--fix` autofixer. `discover.ts` — file discovery. `type-detect.ts` — diagram-type sniffing.
+- `config.ts` — `.mermaidlintrc` / config-file loading (`findConfig` / `loadConfig`) and `validateConfig`, the one check of config values every integration shares.
+- `fix.ts` — `--fix` autofixer. `format.ts` — `mermaid-lint fmt`: whitespace-only layout, free to change line counts, so never wired into the host fixers. `discover.ts` — file discovery. `type-detect.ts` — diagram-type sniffing.
+
+### MCP server (`packages/mcp/`)
+
+- **A transport over core, called in-process.** No validation logic of its
+  own, and never a wrapper around the CLI; the reasons are in
+  [packages/mcp/README.md](packages/mcp/README.md#why-it-calls-core-instead-of-running-the-cli).
+- **Tools.** `validateMermaid` calls core's `lintDocument` and only splits the
+  diagnostics by severity and lists the blocks. `fixMermaid` calls core's
+  `fixText` exactly as `mermaid-lint --fix` does (same `fences`, same
+  `.mmd`-or-Markdown mode) and returns the corrected text, the changed lines,
+  and `validateMermaid`'s verdict on it; it writes nothing. `formatMermaid`
+  calls core's `formatText` exactly as `mermaid-lint fmt` does (same `fences`,
+  same mode, indent from the call, then the config's `fmt.indent`) and returns
+  the whole text and `changed`, with no verdict. `explain_rule`
+  returns core's `explainRule` data for one rule id, or every rule when given
+  none. Tests hold the tools to the built CLI's output.
+- **`validate_mermaid` is validation only.** Any autofix or normalization ships
+  as its own tool, never as an option or mode of this one.
+- **Config.** Every tool that reads a diagram finds it per call through
+  `loadProjectConfig` in `config.ts` (core's `findConfig`, checked with
+  `validateConfig`, as the CLI does), so they never disagree about which
+  config applies.
+- **JavaScript configs never run by default.** The server starts in whatever
+  project is open, so it passes `findConfig` `javascript: false` unless started
+  with `--allow-js-config`; don't loosen that default. A `path` outside the
+  server's directory never runs one, even with the flag: the flag is the user
+  trusting one project, and the caller picks `path`.
+- **`path` is a hint, never a file to open.** It moves the start of the config
+  search to that file's directory and picks the mode from its extension, as
+  core's extractor does (`.mmd` is one diagram, anything else Markdown).
+- **Zero blocks stays `ok: true`.** `diagramCount` and `diagrams` come straight
+  from the blocks `lintDocument` returns, and a file with no diagrams exits 0
+  in the CLI too.
 
 ## Build, test, lint
 
@@ -78,7 +112,10 @@ CI (`.github/workflows/ci.yml`) has four jobs: a run-once `quality` job (lint �
 build → typedoc API-docs + Cloudflare safety check), a `test` job across a Node
 matrix (22/24/26), a single-Node `windows-latest` test job, and a single-Node
 VS Code e2e job — see [docs/node-support.md](docs/node-support.md) for why it's
-split this way. The Windows job is the only place `win32`-gated tests run, so a
+split this way. Only the Windows job splits the vitest files across runners
+(`--shard`, balanced by `vitest.sequencer.ts`), showing as two checks (`1/2`,
+`2/2`); each Node version is one check. A new push to a PR cancels that PR's
+older run. The Windows job is the only place `win32`-gated tests run, so a
 change to path handling, glob expansion, or discovery is not verified until it
 is green there. Run
 these locally before pushing. **Lint/format is [Biome](https://biomejs.dev), not
@@ -97,10 +134,26 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
   When you bump the version, also update the `--format json` `version`
   assertions in `packages/cli/test/cli.test.ts` (they hard-code the current
   version), the `@mermaid-lint/cli@x.y.z` pins in `.pre-commit-hooks.yaml`,
-  and the pins and `rev: vx.y.z` in
-  [docs/ci-and-precommit.md](docs/ci-and-precommit.md). pre-commit installs
+  the pins and `rev: vx.y.z` in
+  [docs/ci-and-precommit.md](docs/ci-and-precommit.md), and both `version`
+  fields in `packages/mcp/server.json` (the MCP registry listing, which
+  release.yml's `mcp-registry` job publishes; a registry version can never be
+  published twice). pre-commit installs
   this repo's root as an npm git dependency, so keep the root `prepare` script
   as `husky || true`: npm runs it there without the dev dependencies.
+- **A stack of PRs (`gh stack`) that will merge together bumps the version
+  once, on its top PR.** The lower PRs leave every version line and pin alone,
+  so the stack is one release and its branches do not all conflict on the same
+  lines. Use the highest bump any PR in the stack needs. Give a lower PR its
+  own bump only when the stack will not merge in one go: a breaking change
+  that should be a release of its own, or a PR meant to ship well before the
+  rest. In that case merge bottom-up and wait for each release to publish
+  before merging the next PR. A PR in a stack cannot be merged with
+  `gh pr merge`; use `gh stack merge <pr-number>`, which merges everything up
+  to and including that PR. After a lower PR is squash-merged, the PR above
+  it is retargeted to `main` and shows conflicts with the squashed copy of
+  work it already contains: merge `main` into it and check that its diff
+  against `main` is only its own change.
 - **Releases authenticate by npm trusted publishing (OIDC); there is no
   `NPM_TOKEN`.** npm matches the publish against a trusted publisher configured
   on npmjs.com for *each* package, keyed on this repository and the workflow

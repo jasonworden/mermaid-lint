@@ -1,0 +1,670 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  formatBlockBody,
+  formatText,
+  formatTextWithReport,
+} from '../src/format.js';
+import { validateWithMermaidJS } from '../src/validate.js';
+
+const lines = (...ls: string[]) => ls.join('\n');
+
+describe('formatBlockBody', () => {
+  it('indents flowchart subgraphs by nesting', () => {
+    const input = lines(
+      'flowchart TD',
+      'A --> B',
+      'subgraph outer [Outer]',
+      'subgraph inner',
+      'x --> y',
+      'end',
+      '  end',
+    );
+    expect(formatBlockBody(input)).toBe(
+      lines(
+        'flowchart TD',
+        '    A --> B',
+        '    subgraph outer [Outer]',
+        '        subgraph inner',
+        '            x --> y',
+        '        end',
+        '    end',
+      ),
+    );
+  });
+
+  it('indents sequence blocks and keeps branches at the block depth', () => {
+    const input = lines(
+      'sequenceDiagram',
+      'box Aqua Team',
+      'participant A',
+      'end',
+      'alt ok',
+      'A->>A: fine',
+      'else not ok',
+      'loop retry',
+      'A->>A: again',
+      'end',
+      'end',
+    );
+    expect(formatBlockBody(input, { indent: 2 })).toBe(
+      lines(
+        'sequenceDiagram',
+        '  box Aqua Team',
+        '    participant A',
+        '  end',
+        '  alt ok',
+        '    A->>A: fine',
+        '  else not ok',
+        '    loop retry',
+        '      A->>A: again',
+        '    end',
+        '  end',
+      ),
+    );
+  });
+
+  it('indents state composites by braces', () => {
+    const input = lines(
+      'stateDiagram-v2',
+      '[*] --> Active',
+      'state Active {',
+      '[*] --> Idle',
+      '--',
+      'Idle --> Busy',
+      '}',
+    );
+    expect(formatBlockBody(input, { indent: 'tab' })).toBe(
+      lines(
+        'stateDiagram-v2',
+        '\t[*] --> Active',
+        '\tstate Active {',
+        '\t\t[*] --> Idle',
+        '\t\t--',
+        '\t\tIdle --> Busy',
+        '\t}',
+      ),
+    );
+  });
+
+  it('only touches whitespace: statement text is never rewritten', () => {
+    const input = lines(
+      'flowchart LR',
+      '  A["two  spaces"] --> B[ padded ]   ',
+      '  B -->| yes | C( round )',
+    );
+    expect(formatBlockBody(input)).toBe(
+      lines(
+        'flowchart LR',
+        '    A["two  spaces"] --> B[ padded ]',
+        '    B -->| yes | C( round )',
+      ),
+    );
+  });
+
+  it('collapses blank-line runs and drops blank lines at either end', () => {
+    const input = lines('', 'flowchart TD', '', '', '  A --> B', '   ', '');
+    expect(formatBlockBody(input)).toBe(
+      lines('flowchart TD', '', '    A --> B'),
+    );
+  });
+
+  it('keeps frontmatter byte for byte, even with a diagram-named key', () => {
+    const input = lines(
+      '---',
+      'title: My  Chart',
+      'config:',
+      '  flowchart:',
+      '    curve: stepBefore',
+      '---',
+      'flowchart TD',
+      'A --> B',
+    );
+    expect(formatBlockBody(input)).toBe(
+      lines(
+        '---',
+        'title: My  Chart',
+        'config:',
+        '  flowchart:',
+        '    curve: stepBefore',
+        '---',
+        'flowchart TD',
+        '    A --> B',
+      ),
+    );
+  });
+
+  it('keeps comments and directives, at the depth they sit in', () => {
+    const input = lines(
+      '%% leading',
+      'flowchart TD',
+      '        %% mermaid-lint-disable-next-line duplicate-node-id',
+      'A --> B',
+      '%%{init: {"theme": "dark"}}%%',
+    );
+    expect(formatBlockBody(input)).toBe(
+      lines(
+        '%% leading',
+        'flowchart TD',
+        '    %% mermaid-lint-disable-next-line duplicate-node-id',
+        '    A --> B',
+        '    %%{init: {"theme": "dark"}}%%',
+      ),
+    );
+  });
+
+  it('leaves multi-line text alone', () => {
+    const input = lines(
+      'flowchart TD',
+      'A["first line',
+      '      second line  "] --> B',
+      'accDescr {',
+      '   indented description',
+      '}',
+      '   C --> D',
+    );
+    expect(formatBlockBody(input)).toBe(
+      lines(
+        'flowchart TD',
+        '    A["first line',
+        '      second line  "] --> B',
+        '    accDescr {',
+        '   indented description',
+        '}',
+        '    C --> D',
+      ),
+    );
+  });
+
+  it('leaves a multi-line state note alone', () => {
+    const input = lines(
+      'stateDiagram-v2',
+      'note right of A',
+      '   keep   this',
+      'end note',
+      ' A --> B',
+    );
+    expect(formatBlockBody(input)).toBe(
+      lines(
+        'stateDiagram-v2',
+        '    note right of A',
+        '   keep   this',
+        'end note',
+        '    A --> B',
+      ),
+    );
+  });
+
+  it.each([
+    ['an end with nothing open', lines('flowchart TD', 'A --> B', 'end')],
+    ['a subgraph never closed', lines('flowchart TD', 'subgraph S', 'A')],
+    ['an else outside alt', lines('sequenceDiagram', 'else x', 'A->>B: m')],
+    ['an unclosed string', lines('flowchart TD', 'A["open', 'B --> C')],
+    [
+      'a class body closed mid-line',
+      lines('classDiagram', 'class A {', '+x }'),
+    ],
+    ['a stray class brace', lines('classDiagram', 'class A', '}')],
+    ['a block closed mid-line', lines('block-beta', 'block', 'a end')],
+    ['a block opened mid-line', lines('block-beta', 'a block', 'b', 'end')],
+  ])('returns the body unchanged for %s', (_name, input) => {
+    expect(formatBlockBody(input)).toBe(input);
+  });
+
+  it.each([
+    ['kanban', lines('kanban', '  Todo', '    t1[Write docs]')],
+    ['mindmap', lines('mindmap', '  root', '    child')],
+    ['treeView-beta', lines('treeView-beta', '    "root"', '        "src"')],
+    ['journey', lines('journey', '   title Day', '  section Work')],
+    ['misplaced frontmatter', lines('', '---', 'title: x', '---', 'graph TD')],
+  ])('passes %s through untouched', (_name, input) => {
+    expect(formatBlockBody(input)).toBe(input);
+  });
+
+  it.each([
+    ['an index', 'linkStyle 0 stroke:#f00  '],
+    ['default', 'linkStyle default stroke:#f00\t'],
+  ])('keeps the trailing whitespace of a linkStyle with %s', (_, stmt) => {
+    const input = lines('flowchart TD', 'A --> B', stmt);
+    expect(formatBlockBody(input)).toBe(
+      lines('flowchart TD', '    A --> B', `    ${stmt}`),
+    );
+  });
+
+  // mermaid reads trailing whitespace after a subgraph header: `subgraph S `
+  // gets a generated id rather than S, and `subgraph S [T] ` fails to parse.
+  it.each([
+    ['a bare id', 'subgraph S  '],
+    ['a tab', 'subgraph S\t'],
+    ['a quoted title', 'subgraph "S" '],
+    ['an id and title', 'subgraph S [T]  '],
+  ])(
+    'keeps the trailing whitespace of a subgraph header with %s',
+    (_, header) => {
+      const input = lines(
+        'flowchart TD',
+        `  ${header}`,
+        'A  ',
+        'end',
+        'B --> S',
+      );
+      expect(formatBlockBody(input)).toBe(
+        lines(
+          'flowchart TD',
+          `    ${header}`,
+          '        A',
+          '    end',
+          '    B --> S',
+        ),
+      );
+    },
+  );
+
+  it('indents class bodies and namespaces by braces', () => {
+    const input = lines(
+      'classDiagram',
+      'namespace Zoo {',
+      'class Animal {',
+      '      <<abstract>>',
+      '+String name',
+      '}',
+      '  class Duck { +swim() }',
+      '}',
+      'Animal <|-- Duck',
+    );
+    expect(formatBlockBody(input)).toBe(
+      lines(
+        'classDiagram',
+        '    namespace Zoo {',
+        '        class Animal {',
+        '            <<abstract>>',
+        '            +String name',
+        '        }',
+        '        class Duck { +swim() }',
+        '    }',
+        '    Animal <|-- Duck',
+      ),
+    );
+  });
+
+  it('keeps the trailing whitespace of a class style line', () => {
+    const input = lines('classDiagram', 'class A  ', '  style A fill:#f00  ');
+    expect(formatBlockBody(input)).toBe(
+      lines('classDiagram', '    class A', '    style A fill:#f00  '),
+    );
+  });
+
+  it('indents block-beta blocks by nesting', () => {
+    const input = lines(
+      'block-beta',
+      'columns 3',
+      'block:group:2',
+      'a["the end"] b',
+      '      block',
+      'c',
+      'end',
+      'end',
+      'blockArrow<["x"]>(right)',
+    );
+    expect(formatBlockBody(input)).toBe(
+      lines(
+        'block-beta',
+        '    columns 3',
+        '    block:group:2',
+        '        a["the end"] b',
+        '        block',
+        '            c',
+        '        end',
+        '    end',
+        '    blockArrow<["x"]>(right)',
+      ),
+    );
+  });
+
+  it('indents ER entity bodies and keeps the tail of classDef and style', () => {
+    const input = lines(
+      'erDiagram',
+      'CUSTOMER {',
+      '  string name PK "the  name"  ',
+      '}',
+      '  A { string x }',
+      'classDef big fill:#f9f  ',
+      '   style A fill:#ccc ',
+      'class A big  ',
+    );
+    expect(formatBlockBody(input)).toBe(
+      lines(
+        'erDiagram',
+        '    CUSTOMER {',
+        '        string name PK "the  name"',
+        '    }',
+        '    A { string x }',
+        '    classDef big fill:#f9f  ',
+        '    style A fill:#ccc ',
+        '    class A big',
+      ),
+    );
+  });
+
+  it('indents C4 boundaries and keeps the tail of a title', () => {
+    const input = lines(
+      'C4Context',
+      'title System  Context  ',
+      'Enterprise_Boundary(b0, "Bank") {',
+      'System_Boundary(b1, "Inner"){',
+      '      System(a, "A")  ',
+      '}',
+      '}',
+    );
+    expect(formatBlockBody(input)).toBe(
+      lines(
+        'C4Context',
+        '    title System  Context  ',
+        '    Enterprise_Boundary(b0, "Bank") {',
+        '        System_Boundary(b1, "Inner"){',
+        '            System(a, "A")',
+        '        }',
+        '    }',
+      ),
+    );
+  });
+
+  it('indents requirement and element bodies', () => {
+    const input = lines(
+      'requirementDiagram',
+      'requirement r {',
+      'id: 1',
+      '      text: the  text  ',
+      '}',
+      '  element e {',
+      'type: t',
+      '}',
+      'e - satisfies -> r',
+    );
+    expect(formatBlockBody(input)).toBe(
+      lines(
+        'requirementDiagram',
+        '    requirement r {',
+        '        id: 1',
+        '        text: the  text',
+        '    }',
+        '    element e {',
+        '        type: t',
+        '    }',
+        '    e - satisfies -> r',
+      ),
+    );
+  });
+
+  it('treats a single-line subgraph as opening nothing', () => {
+    const input = lines('flowchart TD', 'subgraph S; A; end', 'B');
+    expect(formatBlockBody(input)).toBe(
+      lines('flowchart TD', '    subgraph S; A; end', '    B'),
+    );
+  });
+});
+
+describe('formatText', () => {
+  it('formats fenced blocks and leaves the rest of the document alone', () => {
+    const input = lines(
+      '# Title  ',
+      '',
+      '```mermaid',
+      'flowchart TD',
+      'A --> B',
+      '```',
+      '',
+      '~~~mermaid',
+      'graph LR',
+      '  C --> D',
+      '~~~',
+      '',
+      '```js',
+      'const  x = 1',
+      '```',
+      '',
+    );
+    expect(formatText(input)).toBe(
+      lines(
+        '# Title  ',
+        '',
+        '```mermaid',
+        'flowchart TD',
+        '    A --> B',
+        '```',
+        '',
+        '~~~mermaid',
+        'graph LR',
+        '    C --> D',
+        '~~~',
+        '',
+        '```js',
+        'const  x = 1',
+        '```',
+        '',
+      ),
+    );
+  });
+
+  it('keeps a nested fence indentation prefix', () => {
+    const input = lines(
+      '- item',
+      '',
+      '  ```mermaid',
+      '  flowchart TD',
+      '  A --> B',
+      '',
+      '',
+      '  ```',
+    );
+    expect(formatText(input)).toBe(
+      lines(
+        '- item',
+        '',
+        '  ```mermaid',
+        '  flowchart TD',
+        '      A --> B',
+        '  ```',
+      ),
+    );
+  });
+
+  it('preserves CRLF line endings', () => {
+    const input = '```mermaid\r\nflowchart TD\r\nA --> B\r\n```\r\n';
+    expect(formatText(input)).toBe(
+      '```mermaid\r\nflowchart TD\r\n    A --> B\r\n```\r\n',
+    );
+  });
+
+  it('leaves a block with mixed line endings alone', () => {
+    const input = '```mermaid\r\nflowchart TD\nA --> B\r\n```\n';
+    expect(formatText(input)).toBe(input);
+  });
+
+  it('leaves an unclosed fence alone', () => {
+    const input = '```mermaid\nflowchart TD\nA --> B\n';
+    expect(formatText(input)).toBe(input);
+  });
+
+  it('formats a whole .mmd file and keeps one trailing newline', () => {
+    expect(formatText('graph TD\nA --> B\n\n\n', { path: 'x.mmd' })).toBe(
+      'graph TD\n    A --> B\n',
+    );
+    expect(formatText('graph TD\r\nA --> B', { path: 'x.mmd' })).toBe(
+      'graph TD\r\n    A --> B',
+    );
+  });
+
+  it('honors the fences option', () => {
+    const input = '~~~mermaid\ngraph TD\nA --> B\n~~~\n';
+    expect(formatText(input, { fences: ['backtick'] })).toBe(input);
+  });
+});
+
+/**
+ * The guarantees, checked over every valid parity fixture plus messy variants
+ * of them: formatting is idempotent, changes nothing but whitespace, and leaves
+ * mermaid's verdict where it was.
+ */
+describe('formatTextWithReport', () => {
+  const md = (...body: string[]) =>
+    lines('# Doc', '', '```mermaid', ...body, '```', '');
+
+  it.each([
+    ['an end with nothing open', ['flowchart TD', 'A --> B', 'end']],
+    ['a subgraph never closed', ['flowchart TD', 'subgraph S', 'A']],
+    ['an else outside alt', ['sequenceDiagram', 'else x', 'A->>B: m']],
+    ['a state note never ended', ['stateDiagram-v2', 'note left of A', 'x']],
+  ])('reports unbalanced-blocks for %s', (_name, body) => {
+    const src = md(...body);
+    expect(formatTextWithReport(src)).toEqual({
+      text: src,
+      skipped: [{ line: 3, reason: 'unbalanced-blocks' }],
+    });
+  });
+
+  it('reports inline-block for a block-beta end sharing a line', () => {
+    const src = md('block-beta', 'block', 'a end');
+    expect(formatTextWithReport(src)).toEqual({
+      text: src,
+      skipped: [{ line: 3, reason: 'inline-block' }],
+    });
+  });
+
+  it('reports open-string for a stray quote', () => {
+    const src = md('sequenceDiagram', 'A->>B: say "hi', 'B->>A: ok');
+    expect(formatTextWithReport(src).skipped).toEqual([
+      { line: 3, reason: 'open-string' },
+    ]);
+  });
+
+  it("reports fence-indent for a line without the fence's indentation", () => {
+    const src = lines('- item', '  ```mermaid', '  graph TD', 'A-->B', '  ```');
+    expect(formatTextWithReport(src)).toEqual({
+      text: src,
+      skipped: [{ line: 2, reason: 'fence-indent' }],
+    });
+  });
+
+  it('reports mixed-line-endings in a fenced block and a .mmd file', () => {
+    const src = '```mermaid\r\ngraph TD\nA-->B\r\n```\n';
+    expect(formatTextWithReport(src)).toEqual({
+      text: src,
+      skipped: [{ line: 1, reason: 'mixed-line-endings' }],
+    });
+    const mmd = 'graph TD\r\nA-->B\n';
+    expect(formatTextWithReport(mmd, { path: 'a.mmd' })).toEqual({
+      text: mmd,
+      skipped: [{ line: 1, reason: 'mixed-line-endings' }],
+    });
+  });
+
+  it('reports unclosed-fence', () => {
+    const src = lines('text', '```mermaid', 'graph TD', 'A-->B', '');
+    expect(formatTextWithReport(src)).toEqual({
+      text: src,
+      skipped: [{ line: 2, reason: 'unclosed-fence' }],
+    });
+  });
+
+  it('reports a .mmd file at line 1', () => {
+    const src = 'flowchart TD\nA --> B\nend\n';
+    expect(formatTextWithReport(src, { path: 'a.mmd' }).skipped).toEqual([
+      { line: 1, reason: 'unbalanced-blocks' },
+    ]);
+  });
+
+  it('lists skips in document order and still formats the other blocks', () => {
+    const src = lines(
+      '```mermaid',
+      'graph TD',
+      'end',
+      '```',
+      '```mermaid',
+      'graph TD',
+      'A-->B',
+      '```',
+      '```mermaid',
+      'graph TD',
+      'A["x',
+      '```',
+    );
+    const report = formatTextWithReport(src);
+    expect(report.skipped).toEqual([
+      { line: 1, reason: 'unbalanced-blocks' },
+      { line: 9, reason: 'open-string' },
+    ]);
+    expect(report.text).toBe(formatText(src));
+    expect(report.text).toContain('\n    A-->B\n');
+  });
+
+  it.each([
+    ['an unbalanced pie', md('pie', 'end')],
+    ['a mindmap with mixed line endings', '```mermaid\r\nmindmap\n  a\r\n```'],
+    ['an unclosed kanban fence', lines('```mermaid', 'kanban', '  Todo')],
+    [
+      'a timeline lacking the indent',
+      lines('  ```mermaid', 'timeline', '  ```'),
+    ],
+    ['a formatted diagram', md('graph TD', '    A-->B')],
+    ['an empty block', md()],
+  ])('reports nothing for %s', (_name, src) => {
+    expect(formatTextWithReport(src).skipped).toEqual([]);
+  });
+});
+
+describe('formatter invariants', () => {
+  // The parity fixtures, plus fixtures/format: diagrams written to exercise
+  // the formatter's own constructs in each type it lays out.
+  const fixtures = ['fixtures/parity/valid', 'fixtures/format'].flatMap((d) => {
+    const dir = join(import.meta.dirname, d);
+    return readdirSync(dir)
+      .filter((f) => f.endsWith('.mmd'))
+      .map((f) => [f, readFileSync(join(dir, f), 'utf8').replace(/\n+$/, '')]);
+  });
+  // Scramble the layout: strip or deepen indentation and pad with blanks.
+  const messy = fixtures.map(([f, body]) => [
+    `${f} (scrambled)`,
+    body
+      .split('\n')
+      .map((l, i) => (i % 2 ? `\t${l.trimStart()}  ` : l.trim()))
+      .join('\n\n\n'),
+  ]);
+  const cases = [...fixtures, ...messy];
+
+  const nonBlank = (s: string) =>
+    s
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+
+  it.each(cases)('%s: idempotent and whitespace-only', (_name, body) => {
+    const once = formatBlockBody(body);
+    expect(formatBlockBody(once)).toBe(once);
+    expect(nonBlank(once)).toEqual(nonBlank(body));
+  });
+
+  // A valid diagram must stay valid. The reverse can happen and is fine:
+  // mermaid rejects trailing spaces after some statements (`subgraph X[A]  `
+  // is a flowchart parse error), so trimming them can make a diagram parse.
+  it.each(cases)(
+    '%s: a valid diagram stays valid',
+    async (_name, body) => {
+      const formatted = formatBlockBody(body);
+      if (formatted === body) return;
+      if (!(await validateWithMermaidJS(body)).ok) return;
+      expect((await validateWithMermaidJS(formatted)).ok).toBe(true);
+    },
+    30_000,
+  );
+});
+
+describe('formatText on hostile input', () => {
+  it('stays linear on a long run of newlines in a .mmd file', () => {
+    const src = `graph TD\n${'\n'.repeat(200_000)}x`;
+    const start = performance.now();
+    formatText(src, { path: 'x.mmd' });
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+});

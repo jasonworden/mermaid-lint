@@ -1,0 +1,24 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.jasonworden/mermaid-lint",
+  "title": "mermaid-lint",
+  "description": "Validate Mermaid diagrams in Markdown or .mmd files with mermaid.js itself, plus semantic checks",
+  "repository": {
+    "url": "https://github.com/jasonworden/mermaid-lint",
+    "source": "github",
+    "subfolder": "packages/mcp"
+  },
+  "websiteUrl": "https://github.com/jasonworden/mermaid-lint/tree/main/packages/mcp#readme",
+  "version": "0.65.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@mermaid-lint/mcp",
+      "version": "0.65.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

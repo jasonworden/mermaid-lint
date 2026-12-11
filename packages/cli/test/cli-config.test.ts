@@ -1,0 +1,435 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { run, runWithStdin } from './cli-helpers.js';
+
+// The CLI suite is split across cli*.test.ts files by topic so vitest can run
+// them in parallel: each test spawns the CLI, and tests within one file run
+// one after another.
+
+describe('mermaid-lint CLI', () => {
+  it('reads strict from .mermaidlintrc.json config file', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(tmp, '.mermaidlintrc.json'),
+      JSON.stringify({ strict: true }),
+    );
+    // graph LR → prefer-flowchart (warn); strict from config escalates to exit 1.
+    writeFileSync(join(tmp, 'warn.md'), '```mermaid\ngraph LR\n  A-->B\n```\n');
+    const r = run([join(tmp, 'warn.md')], tmp);
+    expect(r.status).toBe(1);
+  });
+
+  it('config rules can disable a rule globally', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(tmp, '.mermaidlintrc.json'),
+      JSON.stringify({ rules: { 'prefer-flowchart': 'off' } }),
+    );
+    writeFileSync(join(tmp, 'warn.md'), '```mermaid\ngraph LR\n  A-->B\n```\n');
+    const r = run([join(tmp, 'warn.md')], tmp);
+    expect(r.status).toBe(0);
+    expect(r.stdout).not.toContain('prefer-flowchart');
+  });
+
+  it('config rules can promote a warn rule to error (exit 1)', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(tmp, '.mermaidlintrc.json'),
+      JSON.stringify({ rules: { 'prefer-flowchart': 'error' } }),
+    );
+    writeFileSync(join(tmp, 'warn.md'), '```mermaid\ngraph LR\n  A-->B\n```\n');
+    const r = run([join(tmp, 'warn.md')], tmp);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain('error:');
+    expect(r.stdout).toContain('prefer-flowchart');
+  });
+
+  it('exits 2 with a clear message on an invalid rule severity', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(tmp, '.mermaidlintrc.json'),
+      JSON.stringify({ rules: { 'prefer-flowchart': 'loud' } }),
+    );
+    writeFileSync(join(tmp, 'warn.md'), '```mermaid\ngraph LR\n  A-->B\n```\n');
+    const r = run([join(tmp, 'warn.md')], tmp);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('config error');
+    expect(r.stderr).toContain('prefer-flowchart');
+  });
+
+  it('CLI --no-semantic suppresses warnings so config strict:true does not trigger exit 1', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(tmp, '.mermaidlintrc.json'),
+      JSON.stringify({ strict: true }),
+    );
+    writeFileSync(
+      join(tmp, 'dup.md'),
+      '```mermaid\nflowchart LR\n  A[Start] --> B\n  A[Begin] --> C\n```\n',
+    );
+    // --no-semantic suppresses warnings so strict has nothing to fail on
+    const r = run(['--no-semantic', join(tmp, 'dup.md')], tmp);
+    expect(r.status).toBe(0);
+  });
+
+  it('reads format from mermaid-lint.config.js', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(tmp, 'mermaid-lint.config.js'),
+      'export default { format: "json" };\n',
+    );
+    writeFileSync(
+      join(tmp, 'ok.md'),
+      '```mermaid\nflowchart LR\n  A-->B\n```\n',
+    );
+    const r = run([join(tmp, 'ok.md')], tmp);
+    expect(r.status).toBe(0);
+    // format: json from config → stdout is valid JSON
+    expect(() => JSON.parse(r.stdout)).not.toThrow();
+  });
+
+  it('CLI --format text overrides config format:json', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(tmp, '.mermaidlintrc.json'),
+      JSON.stringify({ format: 'json' }),
+    );
+    writeFileSync(
+      join(tmp, 'ok.md'),
+      '```mermaid\nflowchart LR\n  A-->B\n```\n',
+    );
+    const r = run(['--format', 'text', join(tmp, 'ok.md')], tmp);
+    expect(r.status).toBe(0);
+    // text mode: nothing on stdout for a valid diagram
+    expect(r.stdout).toBe('');
+  });
+
+  it('uses config files globs when no positional args', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(tmp, '.mermaidlintrc.json'),
+      JSON.stringify({ files: [`${tmp}/*.md`] }),
+    );
+    writeFileSync(
+      join(tmp, 'chart.md'),
+      '```mermaid\nflowchart LR\n  A-->B\n```\n',
+    );
+    // no positional args — config files glob should pick up chart.md
+    const r = run([], tmp);
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain('checked 1 diagram');
+  });
+
+  it('config ignore excludes files from validation', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(tmp, '.mermaidlintrc.json'),
+      JSON.stringify({ ignore: ['**/bad.md'] }),
+    );
+    writeFileSync(
+      join(tmp, 'bad.md'),
+      '```mermaid\nflowchart LR\n  A -->|broken\n```\n',
+    );
+    writeFileSync(
+      join(tmp, 'ok.md'),
+      '```mermaid\nflowchart LR\n  A-->B\n```\n',
+    );
+    // bad.md is ignored, only ok.md validated → exit 0
+    const r = run([join(tmp, 'bad.md'), join(tmp, 'ok.md')], tmp);
+    expect(r.status).toBe(0);
+  });
+
+  it('exits 2 with clear message when config files glob matches nothing', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(tmp, '.mermaidlintrc.json'),
+      JSON.stringify({ files: ['nonexistent/**/*.md'] }),
+    );
+    const r = run([], tmp);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('config file');
+  });
+
+  it('exits 2 with error when config format is invalid', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(tmp, '.mermaidlintrc.json'),
+      JSON.stringify({ format: 'xml' }),
+    );
+    writeFileSync(
+      join(tmp, 'ok.md'),
+      '```mermaid\nflowchart LR\n  A-->B\n```\n',
+    );
+    const r = run([join(tmp, 'ok.md')], tmp);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('config error');
+  });
+
+  it('config ignore filters explicit path args', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(tmp, '.mermaidlintrc.json'),
+      JSON.stringify({ ignore: ['**/bad.md'] }),
+    );
+    writeFileSync(
+      join(tmp, 'bad.md'),
+      '```mermaid\nflowchart LR\n  A -->|broken\n```\n',
+    );
+    // bad.md passed explicitly but ignored by config → no files to validate → exit 2
+    const r = run([join(tmp, 'bad.md')], tmp);
+    expect(r.status).toBe(2);
+  });
+
+  it('--no-gitignore finds files in a non-git directory', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(tmp, 'valid.md'),
+      '```mermaid\nflowchart LR\n  A-->B\n```\n',
+    );
+    // Without --no-gitignore and no git repo: no tracked files → exit 2
+    const withoutFlag = run([], tmp);
+    expect(withoutFlag.status).toBe(2);
+    expect(withoutFlag.stderr).toContain('no tracked files found');
+    // With --no-gitignore: filesystem scan finds valid.md → exit 0
+    const withFlag = run(['--no-gitignore'], tmp);
+    expect(withFlag.status).toBe(0);
+    expect(withFlag.stderr).toContain('checked 1 diagram');
+  });
+
+  it('--no-gitignore with --all still works (no conflict)', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(tmp, 'valid.md'),
+      '```mermaid\nflowchart LR\n  A-->B\n```\n',
+    );
+    const r = run(['--all', '--no-gitignore'], tmp);
+    expect(r.status).toBe(0);
+  });
+
+  it('reads a valid diagram from stdin with -', () => {
+    const r = runWithStdin(
+      ['-'],
+      '.',
+      '```mermaid\nflowchart LR\n  A-->B\n```\n',
+    );
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain('checked 1 diagram');
+  });
+
+  it('reads an invalid diagram from stdin with -', () => {
+    const r = runWithStdin(
+      ['-'],
+      '.',
+      '```mermaid\nflowchart LR\n  A -->|broken\n```\n',
+    );
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain('parse error');
+    expect(r.stdout).toContain('<stdin>');
+  });
+
+  it('stdin with --format json outputs <stdin> as file path', () => {
+    const r = runWithStdin(
+      ['-', '--format', 'json'],
+      '.',
+      '```mermaid\nflowchart LR\n  A-->B\n```\n',
+    );
+    expect(r.status).toBe(0);
+    const json = JSON.parse(r.stdout);
+    expect(json.files[0].path).toBe('<stdin>');
+    expect(json.files[0].diagrams[0].ok).toBe(true);
+  });
+
+  describe('a bare diagram on stdin', () => {
+    const BROKEN = 'flowchart TD\n  A-->B --\n';
+
+    it('is linted as one diagram, with body line numbers', () => {
+      const r = runWithStdin(['-'], '.', BROKEN);
+      expect(r.status).toBe(1);
+      expect(r.stdout).toContain('<stdin>:2:');
+      expect(r.stderr).toContain('checked 1 diagram');
+    });
+
+    it('accepts a valid diagram, past leading comments and frontmatter', () => {
+      const r = runWithStdin(
+        ['-'],
+        '.',
+        '---\ntitle: t\n---\n%% note\nsequenceDiagram\n  A->>B: hi\n',
+      );
+      expect(r.status).toBe(0);
+      expect(r.stderr).toContain('checked 1 diagram');
+    });
+
+    it('handles CRLF input', () => {
+      const r = runWithStdin(['-'], '.', BROKEN.replace(/\n/g, '\r\n'));
+      expect(r.status).toBe(1);
+      expect(r.stdout).toContain('<stdin>:2:');
+    });
+
+    it('reports <stdin> as the path in JSON', () => {
+      const r = runWithStdin(['--format', 'json', '-'], '.', BROKEN);
+      expect(r.status).toBe(1);
+      const json = JSON.parse(r.stdout);
+      expect(json.files[0].path).toBe('<stdin>');
+      expect(json.files[0].diagrams).toHaveLength(1);
+      expect(json.files[0].diagrams[0].ok).toBe(false);
+    });
+
+    it('is fixed as a diagram with --fix', () => {
+      const r = runWithStdin(['--fix', '-'], '.', 'flowchart TD\n  A -> B\n');
+      expect(r.status).toBe(0);
+      expect(r.stdout).toBe('flowchart TD\n  A --> B\n');
+    });
+
+    it('stays Markdown when a Mermaid fence is present', () => {
+      const r = runWithStdin(
+        ['-'],
+        '.',
+        'flowchart TD\n\n```mermaid\nflowchart LR\n  A-->B\n```\n',
+      );
+      expect(r.status).toBe(0);
+      expect(r.stderr).toContain('checked 1 diagram');
+    });
+
+    it('notes when stdin yields no diagram, unless --quiet', () => {
+      const typo = 'flowchar TD\n  A-->B\n';
+      const r = runWithStdin(['-'], '.', typo);
+      expect(r.status).toBe(0);
+      expect(r.stderr).toContain('note: no Mermaid diagram on stdin');
+      const quiet = runWithStdin(['--quiet', '-'], '.', typo);
+      expect(quiet.stderr).not.toContain('note:');
+    });
+  });
+
+  it('stdin can be combined with file paths', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(tmp, 'extra.md'),
+      '```mermaid\nflowchart LR\n  C-->D\n```\n',
+    );
+    const r = runWithStdin(
+      ['-', join(tmp, 'extra.md')],
+      tmp,
+      '```mermaid\nflowchart LR\n  A-->B\n```\n',
+    );
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain('checked 2 diagrams');
+  });
+
+  it('--include picks up a glob pattern', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(tmp, 'a.md'),
+      '```mermaid\nflowchart LR\n  A-->B\n```\n',
+    );
+    writeFileSync(
+      join(tmp, 'b.md'),
+      '```mermaid\nflowchart LR\n  C-->D\n```\n',
+    );
+    const r = run(['--include', join(tmp, '*.md')], tmp);
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain('checked 2 diagrams');
+  });
+
+  it('--include can be repeated', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(tmp, 'a.md'),
+      '```mermaid\nflowchart LR\n  A-->B\n```\n',
+    );
+    writeFileSync(join(tmp, 'b.mmd'), 'flowchart LR\n  C-->D\n');
+    const r = run(
+      ['--include', join(tmp, '*.md'), '--include', join(tmp, '*.mmd')],
+      tmp,
+    );
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain('checked 2 diagrams');
+  });
+
+  it('--exclude filters files from validation', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(tmp, 'good.md'),
+      '```mermaid\nflowchart LR\n  A-->B\n```\n',
+    );
+    writeFileSync(
+      join(tmp, 'bad.md'),
+      '```mermaid\nflowchart LR\n  A -->|broken\n```\n',
+    );
+    // Pass both files explicitly; exclude bad.md → should exit 0
+    const r = run(
+      [join(tmp, 'good.md'), join(tmp, 'bad.md'), '--exclude', '**/bad.md'],
+      tmp,
+    );
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain('checked 1 diagram');
+  });
+
+  it('--exclude stacks with config ignore', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(tmp, '.mermaidlintrc.json'),
+      JSON.stringify({ ignore: ['**/config-ignored.md'] }),
+    );
+    writeFileSync(
+      join(tmp, 'config-ignored.md'),
+      '```mermaid\nflowchart LR\n  A -->|broken\n```\n',
+    );
+    writeFileSync(
+      join(tmp, 'flag-excluded.md'),
+      '```mermaid\nflowchart LR\n  A -->|broken\n```\n',
+    );
+    writeFileSync(
+      join(tmp, 'ok.md'),
+      '```mermaid\nflowchart LR\n  A-->B\n```\n',
+    );
+    // Pass all three; config ignores config-ignored.md, --exclude ignores flag-excluded.md
+    const r = run(
+      [
+        join(tmp, 'config-ignored.md'),
+        join(tmp, 'flag-excluded.md'),
+        join(tmp, 'ok.md'),
+        '--exclude',
+        '**/flag-excluded.md',
+      ],
+      tmp,
+    );
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain('checked 1 diagram');
+  });
+
+  it('--include merges with positional paths', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(tmp, 'a.md'),
+      '```mermaid\nflowchart LR\n  A-->B\n```\n',
+    );
+    writeFileSync(
+      join(tmp, 'b.md'),
+      '```mermaid\nflowchart LR\n  C-->D\n```\n',
+    );
+    // One file positionally, one via --include
+    const r = run([join(tmp, 'a.md'), '--include', join(tmp, 'b.md')], tmp);
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain('checked 2 diagrams');
+  });
+
+  it('exits 2 when --include requires an argument', () => {
+    const r = run(['--include'], '.');
+    expect(r.status).toBe(2);
+  });
+
+  it('exits 2 when --exclude requires an argument', () => {
+    const r = run(['--exclude'], '.');
+    expect(r.status).toBe(2);
+  });
+});

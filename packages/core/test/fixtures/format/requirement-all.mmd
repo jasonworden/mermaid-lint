@@ -1,0 +1,36 @@
+requirementDiagram
+  direction LR
+  requirement test_req {
+    id: 1
+    text: the  test text.
+    risk: high
+    verifymethod: test
+  }
+  functionalRequirement test_req2 {
+    id: 1.1
+    text: "the  second  text"
+    risk: low
+    verifymethod: inspection
+  }
+  performanceRequirement r3 {
+  id: 1.2
+  }
+  interfaceRequirement r4 {
+    id: 1.3
+  }
+  physicalRequirement r5 {
+    id: 1.4
+  }
+  designConstraint r6 {
+    id: 1.5
+  }
+  element test_entity {
+    type: simulation
+    docref: reqs/test_entity
+  }
+  %% a comment
+  test_entity - satisfies -> test_req
+  test_req - contains -> test_req2
+  classDef red fill:#f00
+  class test_req red
+  style r3 fill:#0f0

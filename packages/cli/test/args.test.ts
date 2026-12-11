@@ -1,6 +1,6 @@
 // Characterization tests for CLI argument parsing. The snapshot pins what the
 // parser does today — every flag in both `--x v` and `--x=v` forms, unknown
-// flags, missing values, repeats, stdin, doctor's rejections, and the order
+// flags, missing values, repeats, stdin, doctor's and fmt's rejections, and the order
 // errors win in — so a change to how arguments are parsed cannot quietly
 // change a message, an exit code, or a parsed value.
 import { spawnSync } from 'node:child_process';
@@ -12,7 +12,7 @@ import { parseArgs } from '../src/args.js';
 
 const BIN = resolve(import.meta.dirname, '../dist/cli.js');
 
-type Command = 'lint' | 'doctor';
+type Command = 'lint' | 'doctor' | 'fmt';
 
 /** Argument lists the CLI accepts; checked in-process, value by value. */
 const VALID: Record<Command, string[][]> = {
@@ -78,6 +78,21 @@ const VALID: Record<Command, string[][]> = {
     ['--ext', 'crv,foo'],
     ['--help', '--fix'],
   ],
+  fmt: [
+    [],
+    ['a.md', 'b.mmd'],
+    ['-'],
+    ['--check'],
+    ['--indent', '2'],
+    ['--indent=tab'],
+    ['--indent', '8', '--indent', '1'],
+    ['--check', '--all', '--no-gitignore'],
+    ['--quiet', '--check'],
+    ['--changed'],
+    ['--since', 'origin/main'],
+    ['--include', 'docs/**', '--exclude=x/**', '--ext', 'crv'],
+    ['--help', '--fix'],
+  ],
 };
 
 /** Argument lists that end in a usage error; run through the built CLI. */
@@ -86,6 +101,8 @@ const INVALID: Record<Command, string[][]> = {
     ['--bogus'],
     ['--bogus=1'],
     ['--bogus', 'value'],
+    ['--check'],
+    ['--indent', '2'],
     ['--quiet=1'],
     ['--all=yes'],
     ['--help=1'],
@@ -130,7 +147,29 @@ const INVALID: Record<Command, string[][]> = {
     ['--bogus', '--format', 'bad'],
     ['--include', 'a', '--bogus', '--include'],
   ],
+  fmt: [
+    ['--fix'],
+    ['--strict'],
+    ['--quiet=1'],
+    ['--no-semantic'],
+    ['--format', 'json'],
+    ['--cache'],
+    ['--cache-location', 'x'],
+    ['--check=1'],
+    ['--indent'],
+    ['--indent', ''],
+    ['--indent='],
+    ['--indent', '0'],
+    ['--indent', '9'],
+    ['--indent', '2.5'],
+    ['--indent', 'tabs'],
+    ['--indent', '--check'],
+    ['--bogus'],
+    ['--changed', '--since', 'main'],
+  ],
   doctor: [
+    ['--check'],
+    ['--indent', '2'],
     ['--fix'],
     ['--strict'],
     ['--quiet'],
@@ -172,7 +211,7 @@ const INVALID: Record<Command, string[][]> = {
 };
 
 function runCli(command: Command, args: string[], cwd: string) {
-  const argv = command === 'doctor' ? ['doctor', ...args] : args;
+  const argv = command === 'lint' ? args : [command, ...args];
   return spawnSync(process.execPath, [BIN, ...argv], {
     cwd,
     encoding: 'utf8',
@@ -180,7 +219,7 @@ function runCli(command: Command, args: string[], cwd: string) {
 }
 
 describe('parseArgs characterization', () => {
-  for (const command of ['lint', 'doctor'] as const) {
+  for (const command of ['lint', 'doctor', 'fmt'] as const) {
     describe(`${command}: parsed values`, () => {
       for (const argv of VALID[command]) {
         it(JSON.stringify(argv), () => {

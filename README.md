@@ -59,6 +59,7 @@ and [textlint](#textlint) all gain Mermaid validation via a mermaid-lint rule.
 | [`@mermaid-lint/markdownlint`](packages/markdownlint) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/markdownlint.svg)](https://www.npmjs.com/package/@mermaid-lint/markdownlint) | markdownlint async custom rule |
 | [`@mermaid-lint/textlint`](packages/textlint) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/textlint.svg)](https://www.npmjs.com/package/@mermaid-lint/textlint) | textlint rule (async) |
 | [`@mermaid-lint/vitest`](packages/vitest) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/vitest.svg)](https://www.npmjs.com/package/@mermaid-lint/vitest) | Vitest adapter |
+| [`@mermaid-lint/mcp`](packages/mcp) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/mcp.svg)](https://www.npmjs.com/package/@mermaid-lint/mcp) | MCP server — `validate_mermaid`, `fix_mermaid` and `format_mermaid` tools for AI coding agents |
 | [`@mermaid-lint/jest`](packages/jest) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/jest.svg)](https://www.npmjs.com/package/@mermaid-lint/jest) | Jest adapter |
 | [`@mermaid-lint/core`](packages/core) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/core.svg)](https://www.npmjs.com/package/@mermaid-lint/core) | Core utilities (extract, validate, discover) — [API docs](https://docs.mermaidlint.com) |
 | [`mermaid-lint-vscode`](packages/vscode) | [![VS Code Marketplace](https://img.shields.io/badge/Marketplace-VS%20Code-007ACC?logo=visualstudiocode)](https://marketplace.visualstudio.com/items?itemName=mermaid-lint.mermaid-lint-vscode) [![Open VSX](https://img.shields.io/open-vsx/v/mermaid-lint/mermaid-lint-vscode.svg?label=Open%20VSX)](https://open-vsx.org/extension/mermaid-lint/mermaid-lint-vscode) | VS Code extension — live squiggles in Markdown (`.md`, `.markdown`) blocks + standalone `.mmd` files |
@@ -79,6 +80,11 @@ by type, the largest diagram, findings by rule, and suppressions, as `text`,
 badge). It exits `0` whenever it produces a report, and always reports on every
 discovered file (no `--changed`, `--since`, or `--cache`). See
 [Doctor](docs/cli.md#doctor).
+
+Run `npx mermaid-lint fmt` to lay out diagrams: indent blocks by nesting, trim
+trailing whitespace, and collapse blank lines, in flowchart, sequence, and
+state diagrams. Only whitespace changes, so diagrams render as before. Use
+`fmt --check` in CI. See [Formatting](docs/cli.md#formatting).
 
 See [docs/cli.md](docs/cli.md) for discovery modes, linting only changed files
 (`--changed` / `--since <ref>`), glob flags, stdin, JSON
@@ -161,6 +167,10 @@ export default {
   //   'tilde'    → ~~~mermaid … ~~~
   // Restrict to ['backtick'] to ignore tilde fences.
   fences: ['backtick', 'tilde'],
+
+  // `mermaid-lint fmt` settings: one indentation level, 1-8 spaces or 'tab'
+  // (default 4). `--indent` overrides it.
+  fmt: { indent: 4 },
 };
 ```
 
@@ -394,7 +404,9 @@ A dedicated extension (`mermaid-lint-vscode`, in [`packages/vscode`](packages/vs
 validates Mermaid as you type, including Markdown fences and standalone `.mmd`
 files. It reports inline diagnostics, hover messages, Problems-panel entries,
 and quick-fix code actions while honoring the same mermaid-lint config as the
-CLI.
+CLI. It also formats diagrams with `mermaid-lint fmt`'s layout: Format Document
+and format on save for `.mmd` files, and a command (or an opt-in setting) for
+Markdown; see [its README](packages/vscode/README.md#formatting).
 
 Install it from the
 [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=mermaid-lint.mermaid-lint-vscode)
@@ -428,6 +440,27 @@ defineMermaidTests()
 Requires `NODE_OPTIONS=--experimental-vm-modules` (Jest + native ESM).
 
 Both fail a test on any **syntax error** or `error`-severity semantic finding (e.g. a duplicate id); pass `strict: true` to also fail on warnings, or `rules` to tune individual checks. Need the results without registering tests? Call `lintMermaidFiles(opts)`. Full options in the [vitest](packages/vitest) / [jest](packages/jest) READMEs.
+
+## MCP server (AI agents)
+
+`@mermaid-lint/mcp` gives AI coding agents a `validate_mermaid` tool, so a
+diagram is checked while the agent writes it. It runs the same engine as the
+CLI, honors the project's [config](#configuration) (the one nearest the file,
+when the agent passes its `path`), and returns `{ ok, errors, warnings }` with
+a line, column, and rule for each finding, plus how many diagrams it checked
+and their types. A separate `fix_mermaid` tool applies the fixes
+`mermaid-lint --fix` makes and returns the corrected text, what changed, and
+the verdict on the result, and `format_mermaid` lays a diagram out as
+`mermaid-lint fmt` does; neither writes anything.
+
+```bash
+claude mcp add mermaid-lint -- npx -y @mermaid-lint/mcp
+```
+
+Any other MCP client takes the same command (`npx -y @mermaid-lint/mcp`) in its
+`mcpServers` config. A third tool, `explain_rule`, tells the agent what a
+reported rule is for: the same data as `mermaid-lint explain <rule-id>`. See
+[packages/mcp](packages/mcp) for each tool's input and output.
 
 ## How it works
 

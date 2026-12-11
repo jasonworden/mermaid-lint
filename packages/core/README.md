@@ -94,6 +94,7 @@ npm install @mermaid-lint/core
 | Symbol | Signature | Description |
 | --- | --- | --- |
 | `detectDiagramType` | `(body) => string` | Detect a diagram's type keyword (e.g. `'flowchart'`), or `'unknown'`. |
+| `isKnownDiagramType` | `(word) => boolean` | Whether a keyword is exactly a Mermaid diagram type (case-sensitive, no typo tolerance). With `detectDiagramType`, tells a bare diagram from other text. |
 
 ### Engine versions
 
@@ -115,6 +116,14 @@ npm install @mermaid-lint/core
 | --- | --- | --- |
 | `fixText` | `(src, opts?) => string` | Auto-fix common Mermaid mistakes (arrow normalization, missing sequence colons, unclosed fences). |
 | `FixOptions` | `interface` | `{ path?, fences? }`. |
+
+### Format
+
+| Symbol | Signature | Description |
+| --- | --- | --- |
+| `formatText` | `(src, opts?) => string` | Lay out every Mermaid diagram in a document (indentation by nesting, trailing whitespace, blank lines). Whitespace only; see [Formatting](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#formatting). |
+| `formatBlockBody` | `(body, opts?) => string` | The same for one diagram body. May change the line count, unlike `fixBlockBody`. |
+| `FormatOptions` | `interface` | `{ indent? }`: spaces (default `4`) or `'tab'`. `formatText` also takes `path?` and `fences?`. |
 
 ### Fences
 

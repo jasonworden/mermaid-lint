@@ -15,13 +15,14 @@ import chalk from 'chalk';
 import { parseArgs } from './args.js';
 import { LintCache, cacheKey } from './cache.js';
 import { runDoctor } from './doctor.js';
+import { runFmt } from './fmt.js';
 import { lintContent } from './lint-file.js';
 import {
   type SarifFileInput,
   type SarifReadError,
   buildSarif,
 } from './sarif.js';
-import { prepareRun } from './setup.js';
+import { type StdinEntry, prepareRun } from './setup.js';
 import {
   addFile,
   addUnreadable,
@@ -34,25 +35,27 @@ const { version } = createRequire(import.meta.url)('../package.json') as {
   version: string;
 };
 
+/**
+ * The `--format json` report. A finding is spelled as core's `Diagnostic`
+ * spells it (`ruleId`, `column`, `'warning'`), the names every adapter and the
+ * MCP tool use. Documented in docs/json-output.md.
+ */
 interface DiagramResult {
   line: number;
-  col: number;
+  column: number;
   type: string;
   ok: boolean;
   error?: {
     message: string;
     line?: number;
-    col?: number;
+    column?: number;
     raw?: string;
     suggestion?: string;
     fixable?: boolean;
   };
-  warnings: Array<{
-    rule: string;
-    message: string;
-    line?: number;
-    severity: 'warn' | 'error';
-  }>;
+  warnings: Array<
+    Pick<Diagnostic, 'ruleId' | 'message' | 'line' | 'column' | 'severity'>
+  >;
 }
 
 interface FileResult {
@@ -79,12 +82,16 @@ function printHelp(): void {
   process.stdout.write(`Usage: mermaid-lint [--all] [--changed | --since <ref>] [--quiet] [--strict] [--no-semantic] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [--format text|json|sarif] [--fix] [--cache] [--cache-location <path>] [paths...] [-]
        mermaid-lint explain <rule-id>
        mermaid-lint doctor [options] [paths...]
+       mermaid-lint fmt [--check] [--indent <n|tab>] [paths...] [-]
 
   paths              Files or glob patterns to validate. Overrides default discovery.
-  -                  Read from stdin (pipe: cat file.mmd | mermaid-lint -).
+  -                  Read from stdin: a bare diagram (cat file.mmd | mermaid-lint -)
+                     or Markdown. Bare when its first statement is a diagram type.
   explain <rule-id>  Print a rule's default severity, scope, and rationale.
   doctor             Report on the repo's diagrams: types, largest, findings by
                      rule, suppressions. See mermaid-lint doctor --help.
+  fmt                Lay out diagrams (indentation, blank lines); --check for CI.
+                     See mermaid-lint fmt --help.
   (no args)          Default: git-tracked *.md / *.mdx / *.markdown / *.mmd files.
   --all              Scan every supported file on disk; skips node_modules/.
   --no-gitignore     Scan filesystem instead of git-tracked files; finds gitignored docs.
@@ -133,7 +140,7 @@ async function runTextMode(
   strict: boolean,
   fences: readonly FenceMarker[],
   fix: boolean,
-  stdinEntry?: { path: string; content: string },
+  stdinEntry?: StdinEntry,
   cache?: LintCache,
 ): Promise<number> {
   let blockCount = 0;
@@ -164,12 +171,15 @@ async function runTextMode(
     }
   };
 
+  // `lintPath` decides how the text is read (see StdinEntry); `filePath` is
+  // how it is reported.
   const processContent = async (
     filePath: string,
     text: string,
     fileCache?: LintCache,
+    lintPath = filePath,
   ) => {
-    const result = await lintContent(filePath, text, rules, fences, fileCache);
+    const result = await lintContent(lintPath, text, rules, fences, fileCache);
     addFile(tally, filePath, result);
     const { blocks, document } = result;
     for (const block of blocks) {
@@ -196,7 +206,20 @@ async function runTextMode(
   if (stdinEntry) {
     if (!quiet)
       process.stderr.write(chalk.dim(`scanning ${stdinEntry.path}\n`));
-    await processContent(stdinEntry.path, stdinEntry.content);
+    const before = blockCount;
+    await processContent(
+      stdinEntry.path,
+      stdinEntry.content,
+      undefined,
+      stdinEntry.lintPath,
+    );
+    // Read as Markdown and nothing found: most likely a bare diagram whose
+    // header keyword is misspelled or unknown, which would otherwise pass.
+    if (!quiet && blockCount === before && stdinEntry.content.trim() !== '') {
+      process.stderr.write(
+        'note: no Mermaid diagram on stdin. It is read as Markdown unless its first statement is a diagram type (flowchart, sequenceDiagram, ...).\n',
+      );
+    }
   }
 
   for (const file of files) {
@@ -257,7 +280,7 @@ async function runJsonMode(
   rules: ResolvedRules,
   strict: boolean,
   fences: readonly FenceMarker[],
-  stdinEntry?: { path: string; content: string },
+  stdinEntry?: StdinEntry,
   cache?: LintCache,
 ): Promise<number> {
   let failures = 0;
@@ -266,24 +289,28 @@ async function runJsonMode(
   let warnFindings = 0;
   const fileResults: FileResult[] = [];
 
+  // `lintPath` decides how the text is read (see StdinEntry); `filePath` is
+  // how it is reported.
   const processContent = async (
     filePath: string,
     text: string,
     fileCache?: LintCache,
+    lintPath = filePath,
   ) => {
     const diagrams: DiagramResult[] = [];
     const { blocks, document } = await lintContent(
-      filePath,
+      lintPath,
       text,
       rules,
       fences,
       fileCache,
     );
     const toWarning = (d: Diagnostic) => ({
-      rule: d.ruleId,
+      ruleId: d.ruleId,
       message: d.message,
       line: d.line,
-      severity: d.severity === 'error' ? ('error' as const) : ('warn' as const),
+      column: d.column,
+      severity: d.severity,
     });
     for (const block of blocks) {
       const { diagnostics } = block;
@@ -298,7 +325,7 @@ async function runJsonMode(
       }
       const dr: DiagramResult = {
         line: block.line,
-        col: block.col,
+        column: block.col,
         type: block.type,
         ok: !syntaxDiag,
         warnings: warningDiags.map(toWarning),
@@ -308,7 +335,7 @@ async function runJsonMode(
         dr.error = {
           message: syntaxDiag.message,
           line: syntaxDiag.line,
-          col: syntaxDiag.column,
+          column: syntaxDiag.column,
           raw: syntaxDiag.raw,
           suggestion: syntaxDiag.suggestion,
           fixable: syntaxDiag.fixable,
@@ -331,7 +358,12 @@ async function runJsonMode(
   };
 
   if (stdinEntry) {
-    await processContent(stdinEntry.path, stdinEntry.content);
+    await processContent(
+      stdinEntry.path,
+      stdinEntry.content,
+      undefined,
+      stdinEntry.lintPath,
+    );
   }
 
   for (const file of files) {
@@ -345,7 +377,7 @@ async function runJsonMode(
         diagrams: [
           {
             line: 0,
-            col: 0,
+            column: 0,
             type: 'unknown',
             ok: false,
             error: { message: `cannot read file: ${msg}` },
@@ -392,7 +424,7 @@ async function runSarifMode(
   rules: ResolvedRules,
   strict: boolean,
   fences: readonly FenceMarker[],
-  stdinEntry?: { path: string; content: string },
+  stdinEntry?: StdinEntry,
   cache?: LintCache,
 ): Promise<number> {
   let failures = 0;
@@ -400,13 +432,16 @@ async function runSarifMode(
   const fileResults: SarifFileInput[] = [];
   const readErrors: SarifReadError[] = [];
 
+  // `lintPath` decides how the text is read (see StdinEntry); `filePath` is
+  // how it is reported.
   const processContent = async (
     filePath: string,
     text: string,
     fileCache?: LintCache,
+    lintPath = filePath,
   ) => {
     const { blocks, document } = await lintContent(
-      filePath,
+      lintPath,
       text,
       rules,
       fences,
@@ -427,7 +462,12 @@ async function runSarifMode(
   };
 
   if (stdinEntry) {
-    await processContent(stdinEntry.path, stdinEntry.content);
+    await processContent(
+      stdinEntry.path,
+      stdinEntry.content,
+      undefined,
+      stdinEntry.lintPath,
+    );
   }
 
   for (const file of files) {
@@ -518,6 +558,9 @@ async function main(argv: string[]): Promise<number> {
   if (argv[0] === 'doctor') {
     return runDoctor(argv.slice(1), version);
   }
+  if (argv[0] === 'fmt') {
+    return runFmt(argv.slice(1));
+  }
   const args = parseArgs(argv, 'lint');
   if (args.help) {
     printHelp();
@@ -548,7 +591,7 @@ async function main(argv: string[]): Promise<number> {
   if (args.fix) {
     if (stdinEntry) {
       const fixed = fixText(stdinEntry.content, {
-        path: stdinEntry.path,
+        path: stdinEntry.lintPath,
         fences,
       });
       process.stdout.write(fixed);

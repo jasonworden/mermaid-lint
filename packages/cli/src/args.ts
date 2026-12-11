@@ -7,6 +7,8 @@ import fg from 'fast-glob';
 export type LintFormat = 'text' | 'json' | 'sarif';
 export type DoctorFormat = 'text' | 'json' | 'mermaid' | 'badge' | 'markdown';
 
+export type Command = 'lint' | 'doctor' | 'fmt';
+
 const FORMATS: Record<'lint' | 'doctor', readonly string[]> = {
   lint: ['text', 'json', 'sarif'],
   doctor: ['text', 'json', 'mermaid', 'badge', 'markdown'],
@@ -30,11 +32,27 @@ const DOCTOR_REJECTS = new Set([
   '--cache',
   '--cache-location',
 ]);
-
-/** A format the lint run accepts, as `--format` or the config `format`. */
-export function isLintFormat(value: unknown): value is LintFormat {
-  return FORMATS.lint.includes(value as string);
-}
+/**
+ * Lint-run flags that have no meaning for a formatter: it reports no
+ * findings, so it has no output format, severity or rule switches, and it
+ * rewrites files, so it keeps no cache. `--fix` is a different operation.
+ * `--quiet` is shared: for fmt it silences the left-unformatted notes.
+ */
+const FMT_REJECTS = new Set([
+  '--fix',
+  '--strict',
+  '--no-semantic',
+  '--format',
+  '--cache',
+  '--cache-location',
+]);
+/** fmt's own flags, which mean nothing to lint or doctor. */
+const FMT_ONLY = new Set(['--check', '--indent']);
+const REJECTS: Record<Command, ReadonlySet<string>> = {
+  lint: FMT_ONLY,
+  doctor: new Set([...DOCTOR_REJECTS, ...FMT_ONLY]),
+  fmt: FMT_REJECTS,
+};
 
 export interface Args {
   quiet: boolean;
@@ -55,6 +73,13 @@ export interface Args {
   since: string | null;
   cache: boolean;
   cacheLocation: string;
+  /** fmt: report files that would change instead of writing them. */
+  check: boolean;
+  /**
+   * fmt: one indentation level, in spaces or `'tab'`; `null` when `--indent`
+   * is absent, so the config file's `fmt.indent` (or the default) applies.
+   */
+  indent: number | 'tab' | null;
 }
 
 /**
@@ -72,6 +97,8 @@ const OPTIONS = {
   fix: { type: 'boolean' },
   changed: { type: 'boolean' },
   cache: { type: 'boolean' },
+  check: { type: 'boolean' },
+  indent: { type: 'string' },
   format: { type: 'string' },
   since: { type: 'string' },
   'cache-location': { type: 'string' },
@@ -88,7 +115,15 @@ const MISSING_VALUE: Partial<Record<OptionName, string>> = {
   include: '--include requires a glob argument',
   exclude: '--exclude requires a glob argument',
   ext: '--ext requires an extension argument (e.g. --ext crv)',
+  indent: '--indent must be a number of spaces from 1 to 8, or tab',
 };
+
+/** `--indent` value: `tab`, or a whole number of spaces from 1 to 8. */
+function parseIndent(value: string | undefined): number | 'tab' | null {
+  if (value === 'tab') return 'tab';
+  if (value === undefined || !/^[1-8]$/.test(value)) return null;
+  return Number(value);
+}
 
 const isOptionName = (name: string): name is OptionName =>
   Object.hasOwn(OPTIONS, name);
@@ -104,7 +139,7 @@ const isOptionName = (name: string): name is OptionName =>
  * where this CLI has always taken it as a path. So each token is checked
  * here in argv order, and the first error stops the walk.
  */
-export function parseArgs(argv: string[], command: 'lint' | 'doctor'): Args {
+export function parseArgs(argv: string[], command: Command): Args {
   const args: Args = {
     quiet: false,
     all: false,
@@ -124,6 +159,8 @@ export function parseArgs(argv: string[], command: 'lint' | 'doctor'): Args {
     since: null,
     cache: false,
     cacheLocation: '.mermaidlintcache',
+    check: false,
+    indent: null,
   };
   const { values, tokens } = nodeParseArgs({
     args: argv,
@@ -150,8 +187,8 @@ export function parseArgs(argv: string[], command: 'lint' | 'doctor'): Args {
       return null;
     }
     const flag = `--${token.name}`;
-    if (command === 'doctor' && DOCTOR_REJECTS.has(flag)) {
-      return `${flag} is not supported by doctor`;
+    if (REJECTS[command].has(flag)) {
+      return `${flag} is not supported by ${command === 'lint' ? 'lint (it belongs to mermaid-lint fmt)' : command}`;
     }
     if (!isOptionName(token.name)) return `unknown flag: ${raw}`;
     if (OPTIONS[token.name].type === 'boolean') {
@@ -161,7 +198,14 @@ export function parseArgs(argv: string[], command: 'lint' | 'doctor'): Args {
       return null;
     }
     const value = token.value;
+    if (token.name === 'indent') {
+      return parseIndent(value) === null
+        ? (MISSING_VALUE.indent ?? null)
+        : null;
+    }
     if (token.name === 'format') {
+      // Only lint and doctor get here: fmt rejects --format above.
+      if (command === 'fmt') return null;
       if (value !== undefined && FORMATS[command].includes(value)) return null;
       // `--format=` names the empty value it got; `--format ''` never did.
       const got = token.inlineValue || value ? `, got: ${value}` : '';
@@ -205,6 +249,8 @@ export function parseArgs(argv: string[], command: 'lint' | 'doctor'): Args {
   args.fix = bool('fix');
   args.changed = bool('changed');
   args.cache = bool('cache');
+  args.check = bool('check');
+  args.indent = parseIndent(str('indent')) ?? args.indent;
   args.format = (str('format') ?? null) as LintFormat | DoctorFormat | null;
   args.since = str('since') ?? null;
   args.cacheLocation = str('cache-location') ?? args.cacheLocation;

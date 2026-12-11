@@ -56,6 +56,21 @@ export const KNOWN_DIAGRAM_TYPES: readonly string[] = [
 ];
 
 /**
+ * Whether `word` is exactly one of the diagram-type keywords above, compared
+ * case-sensitively as mermaid compares header keywords. Pair it with
+ * `detectDiagramType` to ask whether a text opens like a diagram. No typo
+ * tolerance: within an edit distance of 2, ordinary prose matches
+ * (`The` is two edits from `pie`).
+ *
+ * @param word - A header keyword, e.g. the result of `detectDiagramType`.
+ * @returns `true` for a recognized diagram-type keyword.
+ * @public
+ */
+export function isKnownDiagramType(word: string): boolean {
+  return KNOWN_DIAGRAM_TYPES.includes(word);
+}
+
+/**
  * Iterative two-row Levenshtein distance. Bails out early once every entry
  * in the current row already exceeds `maxDistance`, since the distance can
  * only grow from there.

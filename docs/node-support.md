@@ -54,6 +54,13 @@ with the current LTS (Node 26), which covers what the operating system changes
 rather than what the Node version does: backslash path separators, and shells
 that hand glob patterns to the CLI unexpanded.
 
+Each Node version runs the whole suite as one check. The Windows job, which
+is the slowest, splits the test files across two runners (vitest's `--shard`)
+and so appears as two checks; together they run the whole suite. Linux isn't
+sharded because Windows sets CI's wall clock either way, and each extra job
+repeats its setup and counts against the account's limit on concurrent jobs,
+which a stack of PRs fills at once.
+
 ## When the supported range changes
 
 The minimum Node version is part of the packages' public contract, so **raising

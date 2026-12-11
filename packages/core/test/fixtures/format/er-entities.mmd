@@ -1,0 +1,25 @@
+erDiagram
+  direction LR
+  CUSTOMER ||--o{ ORDER : places
+  ORDER ||--|{ LINE-ITEM : "contains  many"
+  CUSTOMER {
+    string name PK "the  name"
+    string email UK
+    int age
+  }
+  ORDER["Order  alias"] {
+    int id PK, FK
+    date created "created at"
+  }
+  LINE-ITEM {
+  }
+  p[Person] {
+    string firstName
+  }
+  A { string x }
+  %% a comment
+  A ||--|| p : "is"
+  classDef big fill:#f9f
+  CUSTOMER:::big
+  class ORDER big
+  style ORDER fill:#ccc
