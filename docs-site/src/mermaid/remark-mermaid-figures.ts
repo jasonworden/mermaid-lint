@@ -6,8 +6,8 @@ import { diagramMeta, enlargeButtonAttributes } from './mermaid-meta.js';
 export interface MermaidFiguresOptions {
   /**
    * Whether a figure is rendered for this source. Default: core's
-   * `validateWithMermaidJS(source)`, so a diagram mermaid.js rejects gets
-   * only its code block.
+   * `validateWithMermaidJS(source)`, so a diagram mermaid.js rejects stays an
+   * ordinary code block.
    */
   isValid?: (source: string) => Promise<boolean>;
 }
@@ -25,7 +25,7 @@ async function validatesWithMermaidJS(source: string): Promise<boolean> {
  */
 const element = (
   tag: string,
-  properties: Record<string, string | string[]>,
+  properties: Record<string, string | string[] | boolean>,
   children: RootContent[],
   hChildren?: { type: 'text'; value: string }[],
 ): RootContent =>
@@ -35,8 +35,9 @@ const element = (
     children,
   }) as unknown as RootContent;
 
-/** The `div.mermaid-figure` and `p.mermaid-caption` that replace a diagram's code block. */
-function figureNodes(source: string): RootContent[] {
+/** The `div.mermaid-figure` and `p.mermaid-caption` that replace a diagram's code block, which moves into the figure. */
+function figureNodes(code: Code): RootContent[] {
+  const source = code.value;
   const { label, docUrl, article, before, keyword, after } =
     diagramMeta(source);
   // "A user `journey`", "A `kanban` board": the exact keyword is code, the
@@ -61,6 +62,10 @@ function figureNodes(source: string): RootContent[] {
           [{ type: 'text', value: source }],
         ),
         element('button', enlargeButtonAttributes(label), []),
+        // The fence itself, hidden: Starlight's Expressive Code renders it, and
+        // the lightbox's source button shows and hides it (mermaid-lightbox
+        // reads a `.mermaid-source` inside the figure).
+        element('div', { className: ['mermaid-source'], hidden: true }, [code]),
       ],
     ),
     {
@@ -99,8 +104,9 @@ function collect(
  * Replace each valid ```mermaid fence with a `<pre class="mermaid">` that
  * mermaid.js renders on the client (see `client/theme.ts`), wrapped with its
  * lightbox Enlarge button in a `.mermaid-figure`, and a generic caption
- * generated from the diagram's type. The source is no longer shown as a code
- * block. A fence that does not parse is left alone and renders as an ordinary
+ * generated from the diagram's type. The fence itself moves into the figure, in
+ * a hidden `.mermaid-source` wrapper, so Starlight highlights it like any code
+ * block and the lightbox's source button reveals it under the diagram. A fence that does not parse is left alone and renders as an ordinary
  * code block (the docs show broken examples on purpose). The raw source is
  * stashed in `data-diagram` so the theme toggle can re-render diagrams without
  * a reload.
@@ -127,7 +133,7 @@ export function remarkMermaidFigures(
       parent.children.splice(
         parent.children.indexOf(code),
         1,
-        ...(figureNodes(code.value) as Parent['children']),
+        ...(figureNodes(code) as Parent['children']),
       );
     }
   };

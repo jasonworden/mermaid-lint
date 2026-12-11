@@ -46,7 +46,9 @@ in the repo.
   `docs-site/test/manifest.test.ts` (part of `pnpm test`) fails otherwise.
 - **Source Markdown stays plain GFM.** No frontmatter, MDX or Starlight syntax;
   the sync rewrites links by source offset. A valid `mermaid` fence is replaced
-  by a rendered figure; one that core's validator rejects stays a code block.
+  by a rendered figure, with its source behind the lightbox's source button (the
+  fence moves into a hidden `.mermaid-source` block that Expressive Code
+  highlights); one that core's validator rejects stays a visible code block.
 - **The Mermaid client files are copies.** `docs-site/src/mermaid/client/` and
   `docs-site/src/mermaid/mermaid-meta.ts` come from
   `jasonworden/astro-mermaid-starter` (see their provenance comments); keep

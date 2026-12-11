@@ -44,12 +44,6 @@ pre.mermaid {
   overflow-x: auto;
   cursor: zoom-in;
 }
-/* mermaid-lightbox pins the Enlarge button to the figure's top-right corner.
-   A diagram that fills the width (most of them on a phone) would sit under it,
-   so reserve a strip above the diagram for the button. */
-.mermaid-figure {
-  padding-top: 2.5rem;
-}
 /* An inline svg would ignore auto inline margins, so make it a block. */
 pre.mermaid svg {
   display: block;
@@ -88,8 +82,10 @@ pre.mermaid svg {
 /* Auto-generated caption under each diagram. The figure and caption carry
    `not-content`, so these rules and Mermaid's own SVG styles are not overridden
    by Starlight's Markdown styles. */
-.mermaid-figure:has(+ .mermaid-caption) pre.mermaid {
-  margin-bottom: 0.5rem;
+/* mermaid-lightbox leaves a gutter below each figure; the caption belongs to
+   the diagram, so it sits closer. */
+.mermaid-figure:has(+ .mermaid-caption) {
+  padding-bottom: 0.5rem;
 }
 .mermaid-caption {
   margin-top: 0;

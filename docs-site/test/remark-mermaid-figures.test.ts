@@ -40,13 +40,17 @@ const decode = (text: string) =>
   text.replace(/&#x[0-9A-F]+;/gi, (ref) => ENTITIES[ref] ?? ref);
 
 describe('remarkMermaidFigures', () => {
-  it('replaces the code block with a figure', async () => {
+  it('wraps the diagram in a figure and hides the code block in it', async () => {
     const html = await render(
       '```mermaid\nflowchart TD\n  A --> B\n```\n',
       async () => true,
     );
     expect(html).toContain('<div class="mermaid-figure not-content">');
-    expect(html).not.toContain('<code class="language-mermaid">');
+    // The fence stays, once, inside a hidden `.mermaid-source` in the figure.
+    expect(html.match(/<code class="language-mermaid">/g)).toHaveLength(1);
+    expect(html).toMatch(
+      /<div class="mermaid-figure not-content">[\s\S]*<div class="mermaid-source" hidden>\s*<pre><code class="language-mermaid">flowchart TD\n {2}A --> B\n<\/code><\/pre>\s*<\/div><\/div>/,
+    );
     expect(html).toContain(
       '<pre class="mermaid" data-diagram="flowchart TD\n  A --> B">',
     );
@@ -59,7 +63,7 @@ describe('remarkMermaidFigures', () => {
       async () => true,
     );
     expect(html).toMatch(
-      /<button type="button" class="mermaid-enlarge" aria-haspopup="dialog" data-label="flowchart" aria-label="Enlarge flowchart"><\/button><\/div>\s*<p class="mermaid-caption not-content">A <a href="https:\/\/mermaid\.js\.org\/syntax\/flowchart\.html"><code>flowchart<\/code><\/a> in <a href="https:\/\/mermaid\.js\.org\/intro\/">Mermaid<\/a><\/p>/,
+      /<button type="button" class="mermaid-enlarge" aria-haspopup="dialog" data-label="flowchart" aria-label="Enlarge flowchart"><\/button>[\s\S]*<\/div>\s*<p class="mermaid-caption not-content">A <a href="https:\/\/mermaid\.js\.org\/syntax\/flowchart\.html"><code>flowchart<\/code><\/a> in <a href="https:\/\/mermaid\.js\.org\/intro\/">Mermaid<\/a><\/p>/,
     );
   });
 
@@ -69,7 +73,9 @@ describe('remarkMermaidFigures', () => {
       async () => false,
     );
     expect(html).not.toContain('mermaid-figure');
-    expect(html).toContain('<code class="language-mermaid">');
+    expect(html).not.toContain('mermaid-source');
+    expect(html).not.toContain('hidden');
+    expect(html).toContain('<pre><code class="language-mermaid">');
   });
 
   it('replaces only the valid fences, in source order', async () => {
@@ -80,13 +86,20 @@ describe('remarkMermaidFigures', () => {
       async (source) => source === good,
     );
     expect(html.match(/class="mermaid-figure/g)).toHaveLength(1);
-    expect(html.match(/<code class="language-mermaid">/g)).toHaveLength(1);
+    expect(html.match(/class="mermaid-source"/g)).toHaveLength(1);
+    // Two code blocks remain: the valid one, hidden in its figure, and the invalid one.
+    expect(html.match(/<code class="language-mermaid">/g)).toHaveLength(2);
     expect(html.indexOf('mermaid-figure')).toBeLessThan(
       html.indexOf('<p>text</p>'),
     );
-    expect(html.indexOf('<p>text</p>')).toBeLessThan(
-      html.indexOf('<code class="language-mermaid">'),
+    // The invalid fence is a plain, visible block after the text, outside any wrapper.
+    const invalid = html.indexOf(
+      '<pre><code class="language-mermaid">',
+      html.indexOf('<p>text</p>'),
     );
+    expect(invalid).toBeGreaterThan(html.indexOf('<p>text</p>'));
+    expect(html.slice(invalid - 30, invalid)).not.toContain('hidden');
+    expect(html.slice(invalid)).toContain('A --');
   });
 
   it('keeps indentation that is syntax, including inside a list item', async () => {
