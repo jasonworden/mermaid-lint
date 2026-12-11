@@ -86,24 +86,74 @@ and `prettier --check` can disagree on a file:
 - **The config's `fences` naming one marker.** Prettier does not tell a plugin
   which marker a fence used, so with `"fences": ["backtick"]` the plugin still
   formats a `~~~mermaid` fence that `fmt` leaves alone. (Prettier itself
-  rewrites a tilde fence with backticks, with or without this plugin.)
+  rewrites a tilde fence with backticks, with or without this plugin.) Why
+  not fixed: the only way to see the marker would be to replace Prettier's
+  Markdown printer, which the plugin deliberately leaves alone (see
+  [Design notes](#design-notes)). `fences: []` is still honored, since that
+  needs no marker.
 - **A block mixing CRLF and LF.** `fmt` leaves it alone; Prettier makes the
   file's line endings uniform before any plugin runs, and the plugin then
   formats the block. A file that uses CRLF throughout is formatted as `fmt`
   formats it when Prettier keeps CRLF (`"endOfLine": "auto"` or `"crlf"`).
+  Why not fixed: by the time the plugin runs, the mix is gone. `fmt` declines
+  such a block only because it will not pick an ending for you; Prettier has
+  already picked one.
 - **A line lacking the fence's indentation** (inside a list item, say). `fmt`
   declines the block. CommonMark, which Prettier follows, ends the list item,
   and the fence with it, at that line; the plugin is handed only the part
   before it, which does not balance, so it leaves it alone, and Prettier
-  reflows the rest as CommonMark reads it.
+  reflows the rest as CommonMark reads it. Why not fixed: the diagram is left
+  alone either way; what changes is Prettier's reading of the Markdown, which
+  is what it does without this plugin too.
 - **` ```mmd ` fences and fences in a blockquote.** Prettier matches a fence's
   info string against the language's extensions too, so a ` ```mmd ` fence is
   formatted, and so is a `mermaid` fence inside a `>` blockquote. `fmt` looks
-  for neither.
+  for neither. Why not fixed: the change is still whitespace only, so those
+  diagrams render as before, and `fmt` never touches those fences, so the two
+  tools never undo each other; at worst `prettier --check` asks for a change
+  `fmt --check` does not. Dropping `.mmd` from the language's extensions would
+  stop ` ```mmd ` matching, but Prettier finds files by extension when it
+  expands a directory, so `prettier .` would stop formatting `.mmd` files.
 
 Everything else (fence indentation inside lists, `fmt.indent: 2` and `"tab"`,
 declined diagrams, the fmt-off directive, other diagram types, `.mmd` files
 with or without a final newline) gives the same result as `fmt`.
+
+## Design notes
+
+- **A language, not a Markdown override.** Declaring a `mermaid` language is
+  enough for Prettier's Markdown printer to hand over each `mermaid` fence's
+  body, with the fence and any list-item or blockquote indentation handled by
+  Prettier. Overriding Prettier's Markdown parser or printer would let the
+  plugin see more (the fence marker, line endings before normalization), but
+  it would also take over every Markdown file in the project and break with
+  Prettier's own changes to Markdown. The cost is the short list above.
+- **No layout logic of its own.** The printer calls core's `formatBlockBody`
+  for a fence's body and `formatText` (in `.mmd` mode) for a whole file, as
+  `mermaid-lint fmt` and the MCP `format_mermaid` tool do. A layout change
+  lands in core once, and all three move together. Tests hold the plugin's
+  output to the built CLI's `fmt`, byte for byte.
+- **`fmt.indent`, not Prettier's `tabWidth`/`useTabs`.** Following Prettier's
+  options would make `prettier --check` and `fmt --check` disagree in any repo
+  whose Prettier indent differs from its mermaid-lint one (Prettier's default
+  is 2, `fmt`'s is 4). One setting, in one place, keeps them in step.
+- **The config is read in the parser.** Prettier allows an async parser but
+  not an async printer, and core's `findConfig` is async. The config is looked
+  up from Prettier's `filepath`, nearest file first, on every call, so an
+  editor that keeps Prettier loaded sees an edit to a JSON config at once.
+- **A bad config fails the file.** Formatting with the defaults instead would
+  hand back a layout the project's own `fmt --check` rejects, with no clue why.
+- **JavaScript configs are off by default.** Prettier runs on save in editors,
+  in whatever project is open. Running that project's JavaScript to learn an
+  indent width is a trust decision, so it is the user's, through
+  `mermaidLintAllowJsConfig`, as the MCP server's `--allow-js-config` is.
+- **Line breaks keep the whitespace `fmt` keeps.** Each line break is a
+  Prettier `hardline`, which takes the surrounding indentation and trims the
+  line before it, so a blank line in an indented fence stays empty. After a
+  line `fmt` kept trailing whitespace on (it does so only where mermaid reads
+  it, as on `subgraph S `), the break is a `literalline`, which does not trim.
+  Prettier without this plugin trims that whitespace from every fence line,
+  which changes the subgraph's id.
 
 ## Not a lint fixer
 
