@@ -521,6 +521,7 @@ describe('formatTextWithReport', () => {
     expect(formatTextWithReport(src)).toEqual({
       text: src,
       skipped: [{ line: 3, reason: 'unbalanced-blocks' }],
+      changes: [],
     });
   });
 
@@ -529,6 +530,7 @@ describe('formatTextWithReport', () => {
     expect(formatTextWithReport(src)).toEqual({
       text: src,
       skipped: [{ line: 3, reason: 'inline-block' }],
+      changes: [],
     });
   });
 
@@ -544,6 +546,7 @@ describe('formatTextWithReport', () => {
     expect(formatTextWithReport(src)).toEqual({
       text: src,
       skipped: [{ line: 2, reason: 'fence-indent' }],
+      changes: [],
     });
   });
 
@@ -552,11 +555,13 @@ describe('formatTextWithReport', () => {
     expect(formatTextWithReport(src)).toEqual({
       text: src,
       skipped: [{ line: 1, reason: 'mixed-line-endings' }],
+      changes: [],
     });
     const mmd = 'graph TD\r\nA-->B\n';
     expect(formatTextWithReport(mmd, { path: 'a.mmd' })).toEqual({
       text: mmd,
       skipped: [{ line: 1, reason: 'mixed-line-endings' }],
+      changes: [],
     });
   });
 
@@ -565,6 +570,7 @@ describe('formatTextWithReport', () => {
     expect(formatTextWithReport(src)).toEqual({
       text: src,
       skipped: [{ line: 2, reason: 'unclosed-fence' }],
+      changes: [],
     });
   });
 
@@ -614,6 +620,94 @@ describe('formatTextWithReport', () => {
   });
 });
 
+/** `src` with each of `changes` applied, last first, as an editor would. */
+function applyChanges(
+  src: string,
+  changes: ReturnType<typeof formatTextWithReport>['changes'],
+): string {
+  const out = src.split('\n');
+  for (const c of [...changes].reverse()) {
+    out.splice(c.startLine - 1, c.endLine - c.startLine + 1, ...c.lines);
+  }
+  return out.join('\n');
+}
+
+describe('formatTextWithReport changes', () => {
+  it('gives one run per changed block, in input lines, as blocks shrink', () => {
+    const src = lines(
+      '# Doc', //                       1
+      '```mermaid', //                  2
+      'flowchart TD', //                3
+      'subgraph S', //                  4
+      '', //                            5
+      '', //                            6
+      'A-->B', //                       7
+      'end', //                         8
+      '```', //                         9
+      '```mermaid', //                 10
+      'graph TD', //                   11
+      '    A-->B', //                  12
+      '```', //                        13
+      '~~~mermaid', //                 14
+      'sequenceDiagram', //            15
+      'loop x', //                     16
+      'A->>B: m', //                   17
+      'end', //                        18
+      '~~~', //                        19
+      '',
+    );
+    const report = formatTextWithReport(src);
+    expect(report.changes).toEqual([
+      {
+        startLine: 4,
+        endLine: 8,
+        formattedStartLine: 4,
+        lines: ['    subgraph S', '', '        A-->B', '    end'],
+      },
+      {
+        startLine: 16,
+        endLine: 18,
+        formattedStartLine: 15,
+        lines: ['    loop x', '        A->>B: m', '    end'],
+      },
+    ]);
+    expect(applyChanges(src, report.changes)).toBe(report.text);
+  });
+
+  it('gives a run with no lines when only blank lines go', () => {
+    const src = lines('```mermaid', 'graph TD', '', '', '    A', '```');
+    const report = formatTextWithReport(src);
+    expect(report.changes).toEqual([
+      { startLine: 4, endLine: 4, formattedStartLine: 4, lines: [] },
+    ]);
+    expect(applyChanges(src, report.changes)).toBe(report.text);
+  });
+
+  it('gives one run for a .mmd file, keeping CRLF', () => {
+    const src = 'graph TD\r\nsubgraph S\r\nA\r\nend\r\n\r\n\r\n';
+    const report = formatTextWithReport(src, { path: 'a.mmd' });
+    expect(report.changes).toEqual([
+      {
+        startLine: 2,
+        endLine: 6,
+        formattedStartLine: 2,
+        lines: ['    subgraph S\r', '        A\r', '    end\r'],
+      },
+    ]);
+    expect(applyChanges(src, report.changes)).toBe(report.text);
+  });
+
+  it('is empty when nothing changed or a block was skipped', () => {
+    expect(formatTextWithReport('graph TD\n    A\n').changes).toEqual([]);
+    expect(
+      formatTextWithReport('graph TD\n    A\n', { path: 'a.mmd' }).changes,
+    ).toEqual([]);
+    expect(
+      formatTextWithReport('```mermaid\ngraph TD\nend\n```\n').changes,
+    ).toEqual([]);
+  });
+});
+
 describe('formatter invariants', () => {
   // The parity fixtures, plus fixtures/format: diagrams written to exercise
   // the formatter's own constructs in each type it lays out.
@@ -643,6 +737,14 @@ describe('formatter invariants', () => {
     const once = formatBlockBody(body);
     expect(formatBlockBody(once)).toBe(once);
     expect(nonBlank(once)).toEqual(nonBlank(body));
+  });
+
+  it.each(cases)('%s: changes rebuild the formatted text', (_name, body) => {
+    const src = `# Doc\n\n\`\`\`mermaid\n${body}\n\`\`\`\n\n~~~mermaid\n${body}\n~~~\n`;
+    const report = formatTextWithReport(src);
+    expect(applyChanges(src, report.changes)).toBe(report.text);
+    const mmd = formatTextWithReport(`${body}\n`, { path: 'a.mmd' });
+    expect(applyChanges(`${body}\n`, mmd.changes)).toBe(mmd.text);
   });
 
   // A valid diagram must stay valid. The reverse can happen and is fine:

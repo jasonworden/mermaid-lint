@@ -26,7 +26,11 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { describe, expect, it } from 'vitest';
 import { explainRules } from '../src/explain.js';
 import { type FixResult, fixMermaid } from '../src/fix.js';
-import { type FormatResult, formatMermaid } from '../src/format.js';
+import {
+  type FormatChange,
+  type FormatResult,
+  formatMermaid,
+} from '../src/format.js';
 import { createServer } from '../src/server.js';
 import { type ValidateResult, validateMermaid } from '../src/validate.js';
 
@@ -1486,6 +1490,15 @@ describe('MCP server fix_mermaid', () => {
 });
 
 const MESSY = 'flowchart TD\nsubgraph S\nA-->B\nend\n';
+
+/** `src` with each of `changes` applied, last first, as an editor would. */
+function applyFormatChanges(src: string, changes: FormatChange[]): string {
+  const out = src.split('\n');
+  for (const c of [...changes].reverse()) {
+    out.splice(c.startLine - 1, c.endLine - c.startLine + 1, ...c.lines);
+  }
+  return out.join('\n');
+}
 const MESSY_MD = `# Doc\n\n\`\`\`mermaid\n${MESSY}\`\`\`\n\n~~~mermaid\n${MESSY}~~~\n`;
 
 describe('formatMermaid', () => {
@@ -1493,6 +1506,14 @@ describe('formatMermaid', () => {
     expect(formatMermaid({ diagram: MESSY })).toEqual({
       formatted: 'flowchart TD\n    subgraph S\n        A-->B\n    end\n',
       changed: true,
+      changes: [
+        {
+          startLine: 2,
+          endLine: 4,
+          formattedStartLine: 2,
+          lines: ['    subgraph S', '        A-->B', '    end'],
+        },
+      ],
       skipped: [],
     });
   });
@@ -1513,6 +1534,7 @@ describe('formatMermaid', () => {
     expect(formatMermaid({ diagram: tidy })).toEqual({
       formatted: tidy,
       changed: false,
+      changes: [],
       skipped: [],
     });
   });
@@ -1522,6 +1544,7 @@ describe('formatMermaid', () => {
     expect(formatMermaid({ diagram: doc, path: 'a.md' })).toEqual({
       formatted: doc,
       changed: false,
+      changes: [],
       skipped: [
         {
           line: 3,
@@ -1531,6 +1554,58 @@ describe('formatMermaid', () => {
         },
       ],
     });
+  });
+
+  it('gives changed runs in input lines when blocks grow and shrink', () => {
+    const doc = [
+      '# Doc', //                   1
+      '```mermaid', //              2
+      'flowchart TD', //            3
+      'subgraph S', //              4
+      '', //                        5
+      '', //                        6
+      '', //                        7
+      'A-->B', //                   8
+      'end', //                     9
+      '```', //                    10
+      '```mermaid', //             11
+      'graph TD', //               12
+      '    A-->B', //              13
+      '```', //                    14
+      '~~~mermaid', //             15
+      'sequenceDiagram', //        16
+      'loop x', //                 17
+      'A->>B: m', //               18
+      'end', //                    19
+      '~~~', //                    20
+      '',
+    ].join('\n');
+    const result = formatMermaid({ diagram: doc, path: 'doc.md' });
+    expect(result.changes).toEqual([
+      {
+        startLine: 4,
+        endLine: 9,
+        formattedStartLine: 4,
+        lines: ['    subgraph S', '', '        A-->B', '    end'],
+      },
+      {
+        startLine: 17,
+        endLine: 19,
+        formattedStartLine: 15,
+        lines: ['    loop x', '        A->>B: m', '    end'],
+      },
+    ]);
+    expect(applyFormatChanges(doc, result.changes)).toBe(result.formatted);
+  });
+
+  it('gives one run for a .mmd file', () => {
+    const src = 'graph TD\n\n\nA\n  \n';
+    const result = formatMermaid({ diagram: src, path: 'flow.mmd' });
+    expect(result.formatted).toBe('graph TD\n\n    A\n');
+    expect(result.changes).toEqual([
+      { startLine: 3, endLine: 5, formattedStartLine: 3, lines: ['    A'] },
+    ]);
+    expect(applyFormatChanges(src, result.changes)).toBe(result.formatted);
   });
 
   it('takes the mode from the extension of path', () => {
@@ -1602,6 +1677,8 @@ describe('format_mermaid parity with mermaid-lint fmt', () => {
 
     expect(result.formatted).toBe(expected);
     expect(result.changed).toBe(expected !== source);
+    expect(applyFormatChanges(source, result.changes)).toBe(expected);
+    expect(result.changes.length > 0).toBe(result.changed);
   });
 
   const md = (body: string) => `# Doc\n\n\`\`\`mermaid\n${body}\`\`\`\n`;
@@ -1656,6 +1733,7 @@ describe('MCP server format_mermaid', () => {
     expect(Object.keys(tool.outputSchema?.properties ?? {})).toEqual([
       'formatted',
       'changed',
+      'changes',
       'skipped',
       'config',
     ]);
