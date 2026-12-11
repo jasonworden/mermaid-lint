@@ -37,7 +37,9 @@ via core's extractor) and delegate to core's shared adapter —
 objects. When changing validation behavior, change it in core; the adapters
 should stay lockstep. Note that `remark`/`textlint` rely on the host's own
 CommonMark parser, while `cli`/`markdownlint`/`jest`/`vitest`/`vscode` use
-core's `extractMermaidBlocks`.
+core's `extractMermaidBlocks`. The Prettier plugin formats rather than lints:
+it is handed each fence's body by Prettier's own Markdown printer and calls
+core's formatter, never the lint adapter.
 
 ### Core source map (`packages/core/src/`)
 
@@ -88,6 +90,40 @@ core's `extractMermaidBlocks`.
 - **Zero blocks stays `ok: true`.** `diagramCount` and `diagrams` come straight
   from the blocks `lintDocument` returns, and a file with no diagrams exits 0
   in the CLI too.
+
+### Prettier plugin (`packages/prettier/`)
+
+- **A transport over core's formatter.** The printer calls `formatBlockBody`
+  for a fence's body and `formatText` (with a `.mmd` path) for a whole file,
+  as `mermaid-lint fmt` does; it has no layout logic of its own. A layout
+  change goes in core's `format.ts`, never here.
+- **A language, not a Markdown override.** The plugin declares a `mermaid`
+  language (extension `.mmd`, alias `mermaid`), which is what makes Prettier's
+  Markdown printer route `mermaid` fences to it. Don't add a Markdown parser or
+  printer, or an `embed`, to see more of the fence: that would take over
+  every Markdown file in a user's project. Keep the `.mmd` extension too:
+  Prettier finds files by extension when it expands a directory. Both choices
+  cost some parity with `fmt` (` ```mmd ` and blockquoted fences, `fences`
+  naming one marker, mixed CRLF/LF); those cases are tested and listed, with
+  the reasons, in [packages/prettier/README.md](packages/prettier/README.md#where-it-cant-match-fmt).
+  Update that list whenever a test there changes.
+- **Indentation comes from `fmt.indent` only**, never Prettier's `tabWidth` or
+  `useTabs`, so `prettier --check` and `fmt --check` agree.
+- **Config is read in the (async) parser**, through core's `findConfig` and
+  `validateConfig`, as the MCP server reads it. A bad config throws
+  (`mermaid-lint config error: ...`) rather than falling back to defaults.
+  JavaScript configs run only with the `mermaidLintAllowJsConfig` option;
+  don't loosen that default.
+- **Line breaks:** `hardline`, except a `literalline` after a line that ends
+  in whitespace, so `fmt`'s kept tails (a `subgraph S ` header) survive and
+  blank lines in list-item fences stay empty.
+- **Tests hold it to the built CLI.** `test/prettier.test.ts` compares the
+  plugin's output byte for byte with what `mermaid-lint fmt` writes, and the
+  `prettier --check` CLI with `fmt --check`, across configs, plus a second
+  Prettier pass. A new `fmt` behavior needs a fixture there.
+- **Never a lint fixer**: `fmt`'s layout changes line counts, so it is not
+  wired into the markdownlint, remark or textlint fixers (see `fixBlockBody`
+  below).
 
 ## Build, test, lint
 
