@@ -114,6 +114,17 @@ const TEXT_FIXTURES: [string, string][] = [
     'flowchart subgraph id followed by spaces',
     lines('flowchart TD', 'subgraph S  ', 'A', 'end', 'B --> S'),
   ],
+  // mermaid keeps a linkStyle's trailing spaces in the edge's style.
+  [
+    'flowchart linkStyle followed by spaces',
+    lines(
+      'flowchart TD',
+      'subgraph S',
+      'A --> B',
+      'linkStyle 0 stroke:#f00  ',
+      'end',
+    ),
+  ],
 ];
 
 // The parity fixtures, plus fixtures/format: diagrams written to exercise the

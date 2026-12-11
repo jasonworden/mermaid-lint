@@ -284,8 +284,8 @@ Semantic findings are reported but never auto-changed.
     `functionalRequirement`) and `element y { … }`
 - trims trailing whitespace, except where mermaid reads it: after a flowchart
   `subgraph` header (`subgraph S ` gets a generated id rather than `S`), on a
-  `classDiagram` `style` line, on an `erDiagram` `classDef` or `style` line, and
-  on a C4 `title` line
+  flowchart `linkStyle` line, on a `classDiagram` `style` line, on an
+  `erDiagram` `classDef` or `style` line, and on a C4 `title` line
 - collapses runs of blank lines into one, and drops blank lines at the start
   and end of a diagram
 

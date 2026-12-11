@@ -187,9 +187,11 @@ function countQuotes(s: string): number {
  * `securityLevel: 'loose'` a class `style` line carries its trailing spaces
  * into the SVG's style attribute, and an ER `classDef` or `style` line with
  * trailing spaces styles its entities differently from the trimmed line. A C4
- * `title` keeps its trailing spaces in the SVG's text.
+ * `title` keeps its trailing spaces in the SVG's text, and a flowchart
+ * `linkStyle` keeps them in its edge's style, at any security level.
  */
 function tailRenders(trimmed: string, family: Family): boolean {
+  if (family === 'flowchart') return /^linkStyle\s/.test(trimmed);
   if (family === 'class') return /^style\s/.test(trimmed);
   if (family === 'er') return /^(?:classDef|style)\s/.test(trimmed);
   if (family === 'c4') return /^title\s/.test(trimmed);
