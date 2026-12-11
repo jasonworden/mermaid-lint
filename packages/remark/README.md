@@ -61,6 +61,27 @@ export default {
 | --- | --- | --- | --- |
 | `strict` | `boolean` | `false` | Also report semantic warnings, not just syntax errors. |
 | `rules` | `Record<string, 'off' \| 'warn' \| 'error'>` | `{}` | Per-rule severity overrides, layered over the built-in defaults. |
+| `fmt` | `boolean \| { indent?: number \| 'tab' }` | `false` | Also report each diagram `mermaid-lint fmt` would change. Report-only. |
+
+### Reporting unformatted diagrams (`fmt`)
+
+Set `fmt` to report each Mermaid block that
+[`mermaid-lint fmt`](https://www.npmjs.com/package/@mermaid-lint/cli) would
+change, once, at the block's opening fence:
+
+```js
+export default {
+  plugins: ['remark-lint', ['@mermaid-lint/remark', { fmt: { indent: 2 } }]],
+};
+```
+
+`true` uses `fmt`'s default indent of 4 spaces; `{ indent }` sets it (1 to 8
+spaces, or `'tab'`). The plugin does not read `.mermaidlintrc`, so set it to the
+same `fmt.indent`. A diagram `fmt` leaves alone (a type it does not lay out, or
+one it declines, such as a block whose `end`s do not balance) is never reported.
+
+It only reports: `remarkMermaidFix` never formats, because formatting can change
+a block's line count. Run `mermaid-lint fmt` to lay the diagram out.
 
 ## Autofix
 

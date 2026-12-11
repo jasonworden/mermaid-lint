@@ -413,6 +413,16 @@ a CI script, so `fmt --check` in CI and every other formatter run in the repo
 paths. `--fix`, `--strict`, `--no-semantic`, `--format`, `--cache`, and
 `--cache-location` are lint-run flags and are rejected as usage errors.
 
+markdownlint, remark, and textlint can report the diagrams `fmt` would change
+as part of their own run, through an opt-in rule: `mermaid-format` in
+[@mermaid-lint/markdownlint](../packages/markdownlint/README.md#reporting-unformatted-diagrams-mermaid-format),
+and the `fmt` option of
+[@mermaid-lint/remark](../packages/remark/README.md#reporting-unformatted-diagrams-fmt)
+and [@mermaid-lint/textlint](../packages/textlint/README.md#reporting-unformatted-diagrams-fmt).
+They only report: formatting can change a diagram's line count, so it is never
+wired into those tools' fixers. They do not read the config file, so give them
+the same indent as `fmt.indent`.
+
 `fmt` exits `0` when it has nothing to do or has written every file (with
 `--check` or `--diff`: when nothing would change), `1` when `--check` or
 `--diff` finds files that

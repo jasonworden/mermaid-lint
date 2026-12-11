@@ -192,3 +192,58 @@ describe('@mermaid-lint/textlint — autofix (--fix)', () => {
     expect(await fix(md)).toBe(md);
   });
 });
+
+describe('@mermaid-lint/textlint — fmt option (report-only)', () => {
+  const FORMATTED = '```mermaid\nflowchart LR\n    A --> B\n```\n';
+  const UNFORMATTED = '```mermaid\nflowchart LR\n  A --> B\n```\n';
+  // A stray `end` unbalances the blocks, so `fmt` declines the diagram.
+  const DECLINED = '```mermaid\nflowchart LR\n  A --> B\n  end\n```\n';
+  // `%% mermaid-lint-fmt: off` (#279) keeps `fmt` away from the diagram.
+  const DISABLED =
+    '```mermaid\nflowchart LR\n  %% mermaid-lint-fmt: off\n  A --> B\n```\n';
+  const NOT_FORMATTED = /not formatted.*mermaid-lint fmt/;
+
+  async function fmtMessages(text: string, fmt: unknown = true) {
+    const { messages } = await lint(text, { fmt });
+    return messages.filter((m) => NOT_FORMATTED.test(m.message));
+  }
+
+  it('is off by default', async () => {
+    const { messages } = await lint(UNFORMATTED);
+    expect(messages).toHaveLength(0);
+  });
+
+  it('reports nothing for a formatted block', async () => {
+    expect(await fmtMessages(FORMATTED)).toHaveLength(0);
+  });
+
+  it('reports an unformatted block once, at its opening fence, with no fix', async () => {
+    const msgs = await fmtMessages(`# Title\n\n${FORMATTED}\n${UNFORMATTED}`);
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0].loc.start.line).toBe(8);
+    expect(msgs[0].fix).toBeUndefined();
+  });
+
+  it('reports nothing for a block fmt declines', async () => {
+    expect(await fmtMessages(DECLINED)).toHaveLength(0);
+  });
+
+  it('reports nothing for a block that turns formatting off', async () => {
+    expect(await fmtMessages(DISABLED)).toHaveLength(0);
+  });
+
+  it('honors indent', async () => {
+    expect(await fmtMessages(UNFORMATTED, { indent: 2 })).toHaveLength(0);
+    expect(await fmtMessages(FORMATTED, { indent: 'tab' })).toHaveLength(1);
+  });
+
+  it('rejects an invalid indent', async () => {
+    await expect(fmtMessages(FORMATTED, { indent: 'two' })).rejects.toThrow(
+      /indent must be a number of spaces from 1 to 8/,
+    );
+  });
+
+  it('textlint --fix never formats', async () => {
+    expect(await fix(UNFORMATTED, { fmt: true })).toBe(UNFORMATTED);
+  });
+});

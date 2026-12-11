@@ -1,11 +1,14 @@
 import {
   type Block,
+  type FormatOptions,
   type RulesConfig,
   blockToDiagnostics,
   detectDiagramType,
   fixBlockBody,
+  formatText,
   parseFileDirectives,
   resolveRules,
+  validateConfig,
 } from '@mermaid-lint/core';
 import type { Code, Root } from 'mdast';
 import { lintRule } from 'unified-lint-rule';
@@ -21,6 +24,23 @@ export interface Options {
    * shape as the CLI's `rules` config key.
    */
   rules?: RulesConfig;
+  /**
+   * Also report each Mermaid block `mermaid-lint fmt` would change, at its
+   * opening fence. Off by default. `true` uses `fmt`'s default indent of 4
+   * spaces; `{ indent }` sets it (1 to 8 spaces, or `'tab'`), and should match
+   * your `.mermaidlintrc` `fmt.indent`, which this plugin does not read.
+   * Report-only: {@link remarkMermaidFix} never formats.
+   */
+  fmt?: boolean | FormatOptions;
+}
+
+/** The `fmt` option as formatter options, or `undefined` when it is off. */
+function readFmt(fmt: Options['fmt']): FormatOptions | undefined {
+  if (!fmt) return undefined;
+  if (fmt === true) return {};
+  const problem = validateConfig({ fmt });
+  if (problem) throw new Error(`remark-lint:mermaid: ${problem}`);
+  return fmt;
 }
 
 const remarkLintMermaid = lintRule<Root, Options>(
@@ -31,13 +51,36 @@ const remarkLintMermaid = lintRule<Root, Options>(
   async (tree: Root, file, options: Options = {}) => {
     const { strict = false, rules } = options;
     const resolved = resolveRules({ rules });
+    const fmt = readFmt(options.fmt);
+    const source = String(file.value ?? '');
+    const sourceLines = source.split('\n');
+    let fmtFrom = 0; // 0-based start of the text since the last block ended
     const tasks: Promise<void>[] = [];
     // Parsed once per document (not per block) — file-scope directives apply
     // to every Mermaid block in the file.
-    const fileDirectives = parseFileDirectives(String(file.value ?? ''));
+    const fileDirectives = parseFileDirectives(source);
 
     visit(tree, 'code', (node: Code) => {
       if (node.lang !== 'mermaid' || !node.position) return;
+      if (fmt) {
+        // Report-only, at the opening fence. Whether the block would change is
+        // core's call: `formatText` gets the document text since the previous
+        // block ended, so the block is formatted (or left alone) exactly as
+        // `mermaid-lint fmt` treats it in the whole file.
+        const end = node.position.end.line;
+        const slice = sourceLines.slice(fmtFrom, end).join('\n');
+        fmtFrom = end;
+        if (formatText(slice, fmt) !== slice) {
+          file.message(
+            'Mermaid: this diagram is not formatted (run `mermaid-lint fmt`)',
+            {
+              line: node.position.start.line,
+              column: node.position.start.column,
+            },
+            'remark-lint:mermaid',
+          );
+        }
+      }
       // Build a block from the mdast node and hand it to core's shared adapter,
       // which validates and returns diagnostics with absolute document
       // coordinates. node.position.start.line is the ```mermaid fence line.
@@ -92,7 +135,8 @@ export default remarkLintMermaid;
  *
  * The fix is mechanical-only and takes no options; it never alters diagram
  * meaning (semantic findings are left untouched) and is a no-op on valid or
- * non-mermaid blocks.
+ * non-mermaid blocks. It never formats either: the lint rule's `fmt` option
+ * only reports, because formatting can change a block's line count.
  */
 export function remarkMermaidFix() {
   return (tree: Root): void => {
