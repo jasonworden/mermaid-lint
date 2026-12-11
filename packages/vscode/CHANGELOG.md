@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.15.1
 
 - The quick-fix (*Fix auto-fixable Mermaid issues*) now follows the
   mermaid-lint config's `fences`, as diagnostics, formatting and
