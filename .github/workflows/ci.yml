@@ -56,12 +56,13 @@ jobs:
   # Node we declare support for (engines.node ">=22.12.0"), not just the LTS the
   # quality gates use. Keep this list in sync with the supported range.
   test-matrix:
-    # Render matrix legs as "test (node-22)" … "test (node-26)" rather than
-    # bare "test (22)", so the Node version is unambiguous in the checks list.
+    # Render matrix legs as "test (node-22, 1/2)" … "test (node-26, 2/2)"
+    # rather than bare "test (22, 1)", so the Node version and shard are
+    # unambiguous in the checks list.
     # The job id is test-matrix; the single required "test" check is the
     # aggregate gate job below (matrix check names change with the matrix, so
     # branch protection targets the stable gate instead of the legs).
-    name: test (node-${{ matrix.node-version }})
+    name: test (node-${{ matrix.node-version }}, ${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
     # A leg normally finishes in ~1 min; the vitest step has been seen to hang
     # (test run completes but the process never exits), which without a bound
@@ -71,6 +72,11 @@ jobs:
       fail-fast: false
       matrix:
         node-version: ['22', '24', '26']
+        # Each leg runs half the vitest files. Most CLI tests spawn a process
+        # that loads mermaid.js, so the suite is CPU-bound on a 4-core runner:
+        # splitting files within one runner gained little, splitting them
+        # across runners halves the step.
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
 
@@ -90,9 +96,11 @@ jobs:
         run: pnpm -r build
 
       - name: Test (vitest — core, cli, vitest adapter)
-        run: pnpm test --reporter=verbose
+        run: pnpm test --reporter=verbose --shard=${{ matrix.shard }}/2
 
+      # Seconds long, so it runs on one shard rather than both.
       - name: Test (jest adapter)
+        if: matrix.shard == 1
         run: pnpm --filter @mermaid-lint/jest test
 
   # Windows leg. The matrix above proves the Node range; this proves the other
@@ -102,11 +110,17 @@ jobs:
   # is enough: what differs here is the OS, so it pins the same LTS the other
   # single-version jobs do rather than tripling the slowest runner.
   test-windows:
-    name: test (windows, node-26)
+    name: test (windows, node-26, ${{ matrix.shard }}/3)
     runs-on: windows-latest
     # Windows runners install and build noticeably slower than Ubuntu; still
     # bounded, for the same hung-vitest reason as the matrix legs.
     timeout-minutes: 15
+    # Sharded like the Linux legs, but three ways: Windows starts each CLI
+    # process more slowly and sets CI's wall clock, so it gets an extra runner.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       # Git for Windows checks text files out as CRLF by default. The fixtures
       # are committed as LF and several assertions count columns and compare
@@ -131,18 +145,19 @@ jobs:
         run: pnpm -r build
 
       - name: Test (vitest — core, cli, vitest adapter)
-        run: pnpm test --reporter=verbose
+        run: pnpm test --reporter=verbose --shard=${{ matrix.shard }}/3
 
       # The package's own `test` script sets NODE_OPTIONS inline, which is POSIX
       # shell syntax; set it through the step instead and call jest directly.
       - name: Test (jest adapter)
+        if: matrix.shard == 1
         run: pnpm --filter @mermaid-lint/jest exec jest
         env:
           NODE_OPTIONS: --experimental-vm-modules
 
   # Aggregate gate. The branch ruleset requires a single "test" status check;
   # this job provides that stable context and passes only if the quality gate,
-  # every Node matrix leg, and the Windows leg succeeded. `needs.<job>.result`
+  # every Node matrix leg and shard, and every Windows shard succeeded. `needs.<job>.result`
   # is "success" only when all of a matrix job's legs pass, so one check covers
   # the whole matrix.
   # if: always() ensures it runs (and can fail) even when a dependency fails,

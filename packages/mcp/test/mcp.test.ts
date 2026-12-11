@@ -646,15 +646,31 @@ describe('explain_rule', () => {
     );
   });
 
-  // One CLI process per rule, a few at a time. In sequence they outlast any
-  // sensible timeout; all at once (100+ processes) they starve the CLI's own
-  // spawn tests running beside this file in CI.
-  it('agrees with mermaid-lint explain for every rule id', async () => {
+  // `mermaid-lint explain` prints core's `explainRule` data through one
+  // template, with no per-rule branch, so agreeing on the data for every rule
+  // and on the printed text for a few covers what one CLI process per rule
+  // used to (about 40 processes, 8s of CI).
+  it('returns core explainRule data for every rule id', () => {
     const { rules } = explainRules();
     expect(rules.map((r) => r.ruleId)).toEqual(ALL_RULE_IDS);
-    const queue = [...rules];
-    const worker = async () => {
-      for (let rule = queue.shift(); rule; rule = queue.shift()) {
+    for (const { ruleId, ...data } of rules) {
+      expect(data).toEqual(explainRule(ruleId));
+    }
+  });
+
+  it('agrees with mermaid-lint explain', async () => {
+    const { rules } = explainRules();
+    // The first and last rule, and one whose description has inline code,
+    // which the CLI colors when color is on.
+    const sample = new Set([
+      rules[0],
+      rules[rules.length - 1],
+      rules.find((r) => r.description.includes('`')),
+    ]);
+    await Promise.all(
+      [...sample].map(async (rule) => {
+        if (!rule)
+          throw new Error('no rule with inline code in its description');
         const { ruleId, defaultSeverity, docsScope, description } = rule;
         const { stdout } = await execFileAsync(
           process.execPath,
@@ -664,10 +680,9 @@ describe('explain_rule', () => {
         expect(stdout).toContain(
           `${ruleId} (${defaultSeverity}, ${docsScope})\n\n${description}.\n`,
         );
-      }
-    };
-    await Promise.all(Array.from({ length: 4 }, worker));
-  }, 120_000);
+      }),
+    );
+  });
 
   it('rejects an id mermaid-lint explain rejects too', () => {
     const cli = spawnSync(process.execPath, [CLI_BIN, 'explain', 'nope'], {
