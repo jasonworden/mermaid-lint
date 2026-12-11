@@ -36,11 +36,11 @@ const DOCTOR_REJECTS = new Set([
  * Lint-run flags that have no meaning for a formatter: it reports no
  * findings, so it has no output format, severity or rule switches, and it
  * rewrites files, so it keeps no cache. `--fix` is a different operation.
+ * `--quiet` is shared: for fmt it silences the left-unformatted notes.
  */
 const FMT_REJECTS = new Set([
   '--fix',
   '--strict',
-  '--quiet',
   '--no-semantic',
   '--format',
   '--cache',

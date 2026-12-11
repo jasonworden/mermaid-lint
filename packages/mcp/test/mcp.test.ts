@@ -1493,6 +1493,7 @@ describe('formatMermaid', () => {
     expect(formatMermaid({ diagram: MESSY })).toEqual({
       formatted: 'flowchart TD\n    subgraph S\n        A-->B\n    end\n',
       changed: true,
+      skipped: [],
     });
   });
 
@@ -1512,6 +1513,23 @@ describe('formatMermaid', () => {
     expect(formatMermaid({ diagram: tidy })).toEqual({
       formatted: tidy,
       changed: false,
+      skipped: [],
+    });
+  });
+
+  it('lists a diagram it cannot lay out, with its line and reason', () => {
+    const doc = '# Doc\n\n```mermaid\ngraph TD\nend\n```\n';
+    expect(formatMermaid({ diagram: doc, path: 'a.md' })).toEqual({
+      formatted: doc,
+      changed: false,
+      skipped: [
+        {
+          line: 3,
+          reason: 'unbalanced-blocks',
+          message:
+            'its blocks do not balance (an `end` or `}` with nothing open, or a block never closed)',
+        },
+      ],
     });
   });
 
@@ -1525,16 +1543,38 @@ describe('formatMermaid', () => {
   });
 });
 
-/** What `mermaid-lint fmt` writes for `source` saved as `name` in `cwd`. */
-function cliFormat(cwd: string, source: string, name: string): string {
+/**
+ * What `mermaid-lint fmt` writes for `source` saved as `name` in `cwd`, and
+ * the blocks it notes on stderr as left unformatted.
+ */
+function cliFormatRun(
+  cwd: string,
+  source: string,
+  name: string,
+): { formatted: string; skipped: Array<{ line: number; message: string }> } {
   const file = join(cwd, name);
   mkdirSync(join(file, '..'), { recursive: true });
   writeFileSync(file, source);
-  spawnSync(process.execPath, [CLI_BIN, 'fmt', file], {
+  const { stderr } = spawnSync(process.execPath, [CLI_BIN, 'fmt', file], {
     cwd,
     encoding: 'utf8',
   });
-  return readFileSync(file, 'utf8');
+  const prefix = `note: ${file}:`;
+  const skipped = stderr
+    .split('\n')
+    .filter((l) => l.startsWith(prefix))
+    .map((l) => {
+      const [line, ...rest] = l
+        .slice(prefix.length)
+        .split(': left unformatted: ');
+      return { line: Number(line), message: rest.join('') };
+    });
+  return { formatted: readFileSync(file, 'utf8'), skipped };
+}
+
+/** What `mermaid-lint fmt` writes for `source` saved as `name` in `cwd`. */
+function cliFormat(cwd: string, source: string, name: string): string {
+  return cliFormatRun(cwd, source, name).formatted;
 }
 
 describe('format_mermaid parity with mermaid-lint fmt', () => {
@@ -1564,6 +1604,32 @@ describe('format_mermaid parity with mermaid-lint fmt', () => {
     expect(result.changed).toBe(expected !== source);
   });
 
+  const md = (body: string) => `# Doc\n\n\`\`\`mermaid\n${body}\`\`\`\n`;
+  it.each([
+    ['unbalanced blocks', md('flowchart TD\nA --> B\nend\n'), 'doc.md'],
+    ['an open string', md('sequenceDiagram\nA->>B: "hi\n'), 'doc.md'],
+    ['fence indent', '- x\n  ```mermaid\n  graph TD\nA\n  ```\n', 'doc.md'],
+    ['mixed line endings', '```mermaid\r\ngraph TD\nA\r\n```\n', 'doc.md'],
+    ['an unclosed fence', 'x\n```mermaid\ngraph TD\nA\n', 'doc.md'],
+    ['a .mmd file', 'graph TD\nend\n', 'flow.mmd'],
+    [
+      'a skipped block beside a formatted one',
+      `${MESSY_MD}\n${md('graph TD\nend\n')}`,
+      'doc.md',
+    ],
+  ])('reports the skips the CLI notes for %s', async (_, source, name) => {
+    const cwd = project();
+    const expected = cliFormatRun(cwd, source, name);
+    expect(expected.skipped).not.toEqual([]);
+
+    const result = await callFormat(cwd, { diagram: source, path: name });
+
+    expect(result.formatted).toBe(expected.formatted);
+    expect(
+      result.skipped.map(({ line, message }) => ({ line, message })),
+    ).toEqual(expected.skipped);
+  });
+
   it('treats a bare diagram with no path as the CLI treats a .mmd file', async () => {
     const cwd = project({ fmt: { indent: 2 } });
 
@@ -1590,6 +1656,7 @@ describe('MCP server format_mermaid', () => {
     expect(Object.keys(tool.outputSchema?.properties ?? {})).toEqual([
       'formatted',
       'changed',
+      'skipped',
       'config',
     ]);
     expect(tool.annotations).toMatchObject({

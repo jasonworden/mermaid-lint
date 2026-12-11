@@ -1,7 +1,11 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { formatBlockBody, formatText } from '../src/format.js';
+import {
+  formatBlockBody,
+  formatText,
+  formatTextWithReport,
+} from '../src/format.js';
 import { validateWithMermaidJS } from '../src/validate.js';
 
 const lines = (...ls: string[]) => ls.join('\n');
@@ -321,6 +325,105 @@ describe('formatText', () => {
  * of them: formatting is idempotent, changes nothing but whitespace, and leaves
  * mermaid's verdict where it was.
  */
+describe('formatTextWithReport', () => {
+  const md = (...body: string[]) =>
+    lines('# Doc', '', '```mermaid', ...body, '```', '');
+
+  it.each([
+    ['an end with nothing open', ['flowchart TD', 'A --> B', 'end']],
+    ['a subgraph never closed', ['flowchart TD', 'subgraph S', 'A']],
+    ['an else outside alt', ['sequenceDiagram', 'else x', 'A->>B: m']],
+    ['a state note never ended', ['stateDiagram-v2', 'note left of A', 'x']],
+  ])('reports unbalanced-blocks for %s', (_name, body) => {
+    const src = md(...body);
+    expect(formatTextWithReport(src)).toEqual({
+      text: src,
+      skipped: [{ line: 3, reason: 'unbalanced-blocks' }],
+    });
+  });
+
+  it('reports open-string for a stray quote', () => {
+    const src = md('sequenceDiagram', 'A->>B: say "hi', 'B->>A: ok');
+    expect(formatTextWithReport(src).skipped).toEqual([
+      { line: 3, reason: 'open-string' },
+    ]);
+  });
+
+  it("reports fence-indent for a line without the fence's indentation", () => {
+    const src = lines('- item', '  ```mermaid', '  graph TD', 'A-->B', '  ```');
+    expect(formatTextWithReport(src)).toEqual({
+      text: src,
+      skipped: [{ line: 2, reason: 'fence-indent' }],
+    });
+  });
+
+  it('reports mixed-line-endings in a fenced block and a .mmd file', () => {
+    const src = '```mermaid\r\ngraph TD\nA-->B\r\n```\n';
+    expect(formatTextWithReport(src)).toEqual({
+      text: src,
+      skipped: [{ line: 1, reason: 'mixed-line-endings' }],
+    });
+    const mmd = 'graph TD\r\nA-->B\n';
+    expect(formatTextWithReport(mmd, { path: 'a.mmd' })).toEqual({
+      text: mmd,
+      skipped: [{ line: 1, reason: 'mixed-line-endings' }],
+    });
+  });
+
+  it('reports unclosed-fence', () => {
+    const src = lines('text', '```mermaid', 'graph TD', 'A-->B', '');
+    expect(formatTextWithReport(src)).toEqual({
+      text: src,
+      skipped: [{ line: 2, reason: 'unclosed-fence' }],
+    });
+  });
+
+  it('reports a .mmd file at line 1', () => {
+    const src = 'flowchart TD\nA --> B\nend\n';
+    expect(formatTextWithReport(src, { path: 'a.mmd' }).skipped).toEqual([
+      { line: 1, reason: 'unbalanced-blocks' },
+    ]);
+  });
+
+  it('lists skips in document order and still formats the other blocks', () => {
+    const src = lines(
+      '```mermaid',
+      'graph TD',
+      'end',
+      '```',
+      '```mermaid',
+      'graph TD',
+      'A-->B',
+      '```',
+      '```mermaid',
+      'graph TD',
+      'A["x',
+      '```',
+    );
+    const report = formatTextWithReport(src);
+    expect(report.skipped).toEqual([
+      { line: 1, reason: 'unbalanced-blocks' },
+      { line: 9, reason: 'open-string' },
+    ]);
+    expect(report.text).toBe(formatText(src));
+    expect(report.text).toContain('\n    A-->B\n');
+  });
+
+  it.each([
+    ['an unbalanced pie', md('pie', 'end')],
+    ['a mindmap with mixed line endings', '```mermaid\r\nmindmap\n  a\r\n```'],
+    ['an unclosed kanban fence', lines('```mermaid', 'kanban', '  Todo')],
+    [
+      'a timeline lacking the indent',
+      lines('  ```mermaid', 'timeline', '  ```'),
+    ],
+    ['a formatted diagram', md('graph TD', '    A-->B')],
+    ['an empty block', md()],
+  ])('reports nothing for %s', (_name, src) => {
+    expect(formatTextWithReport(src).skipped).toEqual([]);
+  });
+});
+
 describe('formatter invariants', () => {
   const dir = join(import.meta.dirname, 'fixtures/parity/valid');
   const fixtures = readdirSync(dir)

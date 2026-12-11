@@ -138,3 +138,71 @@ describe('mermaid-lint fmt', () => {
     expect(r.stderr).toContain('no files matched the given paths\n');
   });
 });
+
+describe('mermaid-lint fmt notes', () => {
+  const md = (body: string) => `# Doc\n\n\`\`\`mermaid\n${body}\`\`\`\n`;
+
+  it.each([
+    [
+      'unbalanced blocks',
+      md('flowchart TD\nA --> B\nend\n'),
+      'a.md:3: left unformatted: its blocks do not balance (an `end` or `}` with nothing open, or a block never closed)',
+    ],
+    [
+      'an open string',
+      md('sequenceDiagram\nA->>B: say "hi\nB->>A: ok\n'),
+      'a.md:3: left unformatted: an odd number of `"` leaves a string open',
+    ],
+    [
+      "a line without the fence's indentation",
+      '- item\n  ```mermaid\n  graph TD\nA-->B\n  ```\n',
+      "a.md:2: left unformatted: a line lacks the fence's indentation",
+    ],
+    [
+      'mixed line endings',
+      '```mermaid\r\ngraph TD\nA-->B\r\n```\n',
+      'a.md:1: left unformatted: it mixes CRLF and LF line endings',
+    ],
+    [
+      'an unclosed fence',
+      'text\n```mermaid\ngraph TD\nA-->B\n',
+      'a.md:2: left unformatted: its fence is never closed',
+    ],
+  ])('notes a diagram left unformatted for %s', (_, src, note) => {
+    const dir = project({ 'a.md': src });
+    const r = run(['a.md'], dir);
+    expect(r.status).toBe(0);
+    expect(r.stderr).toBe(`note: ${note}\n`);
+    expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(src);
+  });
+
+  it('notes under --check without failing it', () => {
+    const dir = project({ 'a.md': md('graph TD\nend\n') });
+    const r = run(['--check', 'a.md'], dir);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe('');
+    expect(r.stderr).toMatch(/^note: a\.md:3: left unformatted: /);
+  });
+
+  it('--quiet suppresses the notes', () => {
+    const dir = project({ 'a.md': md('graph TD\nend\n') });
+    const r = run(['--quiet', 'a.md'], dir);
+    expect(r.status).toBe(0);
+    expect(r.stderr).toBe('');
+  });
+
+  it('notes a .mmd file at line 1, and stdin as <stdin>', () => {
+    const dir = project({ 'a.mmd': 'graph TD\nend\n' });
+    expect(run(['a.mmd'], dir).stderr).toMatch(
+      /^note: a\.mmd:1: left unformatted: its blocks/,
+    );
+    const r = run(['-'], dir, 'graph TD\nend\n');
+    expect(r.stdout).toBe('graph TD\nend\n');
+    expect(r.stderr).toMatch(/^note: <stdin>:1: left unformatted: its blocks/);
+  });
+
+  it('does not note a type fmt leaves alone', () => {
+    const dir = project({ 'a.md': md('mindmap\n  root\nend\n') });
+    expect(run(['a.md'], dir).stderr).toBe('');
+  });
+});

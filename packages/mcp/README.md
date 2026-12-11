@@ -163,14 +163,41 @@ Use it on diagrams you save in a project that runs `mermaid-lint fmt --check` in
 | `path` | `string` | Optional. The file the text is from, or will be written to, exactly as for [`validate_mermaid`](#path): it picks the project config and whether the text is one `.mmd` diagram or Markdown. |
 | `indent` | `number` or `"tab"` | Optional. One indentation level: 1 to 8 spaces, or `"tab"`. Defaults to the project config's `fmt.indent`, else 4. Leave it out to match the project. |
 
-It returns `{ formatted, changed }` (plus `config` when a project config was applied):
+It returns `{ formatted, changed, skipped }` (plus `config` when a project config was applied):
 
 ```json
 {
   "formatted": "flowchart TD\n    subgraph S\n        A --> B\n    end\n",
-  "changed": true
+  "changed": true,
+  "skipped": []
 }
 ```
+
+`skipped` lists each diagram left as it was because it could not be laid out safely, the same ones `mermaid-lint fmt` notes on stderr as `left unformatted`. Each has the `line` of its opening fence (1 for a bare diagram or `.mmd` file), a `reason` code, and a `message` with the reason in words:
+
+| `reason` | Why the diagram was left alone |
+| --- | --- |
+| `unbalanced-blocks` | An `end` or `}` with nothing open, or a block never closed. |
+| `open-string` | An odd number of `"` leaves a string open. |
+| `fence-indent` | A line of the fenced block lacks the fence's indentation. |
+| `mixed-line-endings` | The block mixes CRLF and LF line endings. |
+| `unclosed-fence` | The block's fence is never closed. |
+
+```json
+{
+  "formatted": "flowchart TD\nA --> B\nend\n",
+  "changed": false,
+  "skipped": [
+    {
+      "line": 1,
+      "reason": "unbalanced-blocks",
+      "message": "its blocks do not balance (an `end` or `}` with nothing open, or a block never closed)"
+    }
+  ]
+}
+```
+
+A diagram type the formatter does not lay out is left alone by design and is not listed. Fix what `reason` names and format again.
 
 It honors the [project config](#project-config) as the other tools do, found by the same search: `fences` decides which blocks are formatted and `fmt.indent` the width, as they do for `mermaid-lint fmt`, so `formatted` is what the CLI would write. It returns no verdict, since formatting cannot make a valid diagram invalid; validate as usual. Like the other tools it writes nothing and never opens the file at `path`.
 
