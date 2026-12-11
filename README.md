@@ -720,6 +720,8 @@ mermaid-lint works and why:
 
 - [Introducing mermaid-lint: Stop Shipping Broken Diagrams](https://jasonworden.com/blog/introducing-mermaid-lint/)
 - [How to Add Markdown and Mermaid Linting to an Astro Blog](https://jasonworden.com/blog/lint-markdown-and-mermaid-in-astro/)
+- [Introducing astro-mermaid-starter: An Astro Template for Sites Full of Diagrams](https://jasonworden.com/blog/introducing-astro-mermaid-starter/):
+  the same setup as a ready-to-use Astro template
 - [Trusting a Fast Parser That Disagrees With the Official One](https://jasonworden.com/blog/trusting-a-fast-parser/):
   how the Rust/WASM fast path is checked against mermaid.js
 - [Publishing to npm, the VS Code Marketplace and Open VSX Without Tokens](https://jasonworden.com/blog/publishing-without-tokens/):
