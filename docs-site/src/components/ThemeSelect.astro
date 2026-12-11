@@ -1,0 +1,152 @@
+---
+// Replaces Starlight's Dark/Light/Auto <select> with the sun/moon switch used
+// on jasonworden.com and astro-mermaid-starter (their ThemeToggle.astro), so
+// the three sites share one toggle. It keeps Starlight's own state: the theme
+// lives in <html data-theme> and in localStorage['starlight-theme'], which
+// Starlight's inlined ThemeProvider reads before first paint. Until a visitor
+// clicks, nothing is stored and the site follows the system theme.
+---
+
+<theme-toggle>
+  <button type="button" role="switch" aria-checked="false">
+    <span class="sr-only">Dark Theme</span>
+    <svg
+      aria-hidden="true"
+      class="sun"
+      fill="none"
+      focusable="false"
+      stroke-width="1.5"
+      viewBox="0 0 24 24"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        d="M12 18C15.3137 18 18 15.3137 18 12C18 8.68629 15.3137 6 12 6C8.68629 6 6 8.68629 6 12C6 15.3137 8.68629 18 12 18Z"
+        stroke="currentColor"
+        stroke-linecap="round"
+        stroke-linejoin="round"></path>
+      <path d="M22 12L23 12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+      ></path>
+      <path d="M12 2V1" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></path>
+      <path d="M12 23V22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+      ></path>
+      <path d="M20 20L19 19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+      ></path>
+      <path d="M20 4L19 5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+      ></path>
+      <path d="M4 20L5 19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+      ></path>
+      <path d="M4 4L5 5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+      ></path>
+      <path d="M1 12L2 12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+      ></path>
+    </svg>
+    <svg
+      aria-hidden="true"
+      class="moon"
+      fill="none"
+      focusable="false"
+      stroke="currentColor"
+      stroke-width="1.5"
+      viewBox="0 0 24 24"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path d="M0 0h24v24H0z" fill="none" stroke="none"></path>
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"
+      ></path>
+      <path d="M17 4a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2"></path>
+      <path d="M19 11h2m-1 -1v2"></path>
+    </svg>
+  </button>
+</theme-toggle>
+
+<style>
+  @layer starlight.components {
+    theme-toggle {
+      display: flex;
+    }
+    button {
+      position: relative;
+      width: 2.25rem;
+      height: 2.25rem;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--sl-color-text);
+      cursor: pointer;
+    }
+    button:hover {
+      color: var(--sl-color-text-accent);
+    }
+    svg {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 1.75rem;
+      height: 1.75rem;
+      transform: translate(-50%, -50%) scale(1);
+      opacity: 1;
+      transition:
+        transform 150ms cubic-bezier(0.4, 0, 0.2, 1),
+        opacity 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    :global([data-theme='dark']) .sun,
+    :global([data-theme='light']) .moon {
+      transform: translate(-50%, -50%) scale(0);
+      opacity: 0;
+    }
+  }
+</style>
+
+<script>
+  /** Starlight's key; its ThemeProvider reads it before first paint. */
+  const storageKey = 'starlight-theme';
+  const root = document.documentElement;
+  const lightModePref = matchMedia('(prefers-color-scheme: light)');
+
+  const isDark = () => root.dataset.theme === 'dark';
+
+  // Storage can be blocked (privacy settings, sandboxed frames).
+  function storedTheme(): string | null {
+    try {
+      return localStorage.getItem(storageKey) || null;
+    } catch {
+      return null;
+    }
+  }
+
+  // Visitors who never click keep following their system theme.
+  lightModePref.addEventListener('change', (e) => {
+    if (!storedTheme()) root.dataset.theme = e.matches ? 'light' : 'dark';
+  });
+
+  class ThemeToggle extends HTMLElement {
+    #observer: MutationObserver | null = null;
+
+    connectedCallback() {
+      const button = this.querySelector('button');
+      if (!button) return;
+      // aria-checked follows data-theme however it changed (this toggle, the
+      // other one in the mobile menu, or a system theme change).
+      const sync = () => button.setAttribute('aria-checked', String(isDark()));
+      sync();
+      this.#observer = new MutationObserver(sync);
+      this.#observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+      button.addEventListener('click', () => {
+        const theme = isDark() ? 'light' : 'dark';
+        root.dataset.theme = theme;
+        try {
+          localStorage.setItem(storageKey, theme);
+        } catch {
+          // Not saved; the choice lasts until the next page load.
+        }
+      });
+    }
+
+    disconnectedCallback() {
+      this.#observer?.disconnect();
+      this.#observer = null;
+    }
+  }
+
+  customElements.define('theme-toggle', ThemeToggle);
+</script>

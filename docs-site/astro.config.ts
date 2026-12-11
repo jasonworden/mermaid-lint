@@ -72,8 +72,12 @@ export default defineConfig({
       // The root README ships ```gitignore fences Shiki has no grammar for.
       expressiveCode: { shiki: { langAlias: { gitignore: 'text' } } },
       customCss: ['./src/styles/site.css'],
-      // The default content wrapper plus the Mermaid runtime.
-      components: { MarkdownContent: './src/components/MarkdownContent.astro' },
+      components: {
+        // The default content wrapper plus the Mermaid runtime.
+        MarkdownContent: './src/components/MarkdownContent.astro',
+        // The sun/moon switch from jasonworden.com and astro-mermaid-starter.
+        ThemeSelect: './src/components/ThemeSelect.astro',
+      },
     }),
   ],
 });
