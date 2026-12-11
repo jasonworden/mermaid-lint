@@ -8,15 +8,24 @@
     "docs-site:preview": "astro preview"
   },
   "dependencies": {
+    "@astrojs/markdown-remark": "7.4.0",
     "@astrojs/starlight": "0.43.2",
     "@mermaid-lint/core": "workspace:*",
     "astro": "7.5.0",
     "github-slugger": "2.0.0",
     "mdast-util-from-markdown": "2.1.0",
     "mdast-util-gfm": "3.1.0",
+    "mermaid": "12.4.1",
+    "mermaid-lightbox": "0.3.0",
     "micromark-extension-gfm": "3.0.0"
   },
   "devDependencies": {
-    "starlight-links-validator": "0.27.2"
+    "@types/mdast": "4.0.4",
+    "happy-dom": "21.0.4",
+    "rehype-stringify": "10.0.1",
+    "remark-parse": "11.0.0",
+    "remark-rehype": "11.1.2",
+    "starlight-links-validator": "0.27.2",
+    "unified": "11.0.5"
   }
 }

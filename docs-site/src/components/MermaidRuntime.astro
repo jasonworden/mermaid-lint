@@ -1,0 +1,23 @@
+---
+import { DARK_PALETTE, LIGHT_PALETTE } from '../mermaid/client/palette';
+// Copied from jasonworden/astro-mermaid-starter@4dfc151 (src/components/MermaidRuntime.astro); keep in step with it.
+// Client-side Mermaid runtime: renders `pre.mermaid` diagrams with a light/dark
+// palette (re-rendering on the theme toggle) and provides the enlarged-view
+// dialog, which the mermaid-lightbox library adds to the page when it has a
+// diagram. Include once on any page that may contain diagrams. The mermaid
+// library itself is imported only when the page has a diagram. The diagram
+// markup, its Enlarge button and caption are produced by remarkMermaidFigures
+// (src/mermaid/remark-mermaid-figures.ts).
+//
+// The palette is also written out as `--mermaid-*` CSS variables at build time,
+// so captions, subgraph titles and the lightbox in site.css use the diagram
+// colours without repeating them.
+import { paletteCss } from '../mermaid/client/palette-css';
+---
+
+<style is:inline set:html={paletteCss(LIGHT_PALETTE, DARK_PALETTE)}></style>
+
+<script>
+  import '../mermaid/client/theme';
+  import '../mermaid/client/interactions';
+</script>

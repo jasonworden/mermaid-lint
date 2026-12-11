@@ -1,10 +1,12 @@
 import { copyFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { unified } from '@astrojs/markdown-remark';
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import starlightLinksValidator from 'starlight-links-validator';
 import { contentSync } from './src/content-sync/integration.js';
 import { sidebar } from './src/content-sync/sync.js';
+import { remarkMermaidFigures } from './src/mermaid/remark-mermaid-figures.js';
 
 // The logo and favicon live with core's assets; they are served from there
 // rather than moved, so the root README's <img> keeps working.
@@ -12,10 +14,19 @@ const faviconPath = '../packages/core/assets/favicon.svg';
 
 export default defineConfig({
   site: 'https://docs.mermaidlint.com',
-  // Smartypants turns `--` in a heading into an en dash, which changes its id
-  // (`check-format-json`, not GitHub's `check---format-json`) and breaks every
-  // anchor the source Markdown links to. It would also mangle flags in prose.
-  markdown: { smartypants: false },
+  markdown: {
+    // The remark pipeline rather than Astro's default Sätteri one, because the
+    // Mermaid figures plugin is an async remark plugin (it asks mermaid.js
+    // whether each diagram parses). Starlight supports both.
+    processor: unified({
+      remarkPlugins: [remarkMermaidFigures],
+      // Smartypants turns `--` in a heading into an en dash, which changes its
+      // id (`check-format-json`, not GitHub's `check---format-json`) and breaks
+      // every anchor the source Markdown links to. It would also mangle flags
+      // in prose.
+      smartypants: false,
+    }),
+  },
   integrations: [
     contentSync(),
     {
@@ -51,6 +62,8 @@ export default defineConfig({
       // The root README ships ```gitignore fences Shiki has no grammar for.
       expressiveCode: { shiki: { langAlias: { gitignore: 'text' } } },
       customCss: ['./src/styles/site.css'],
+      // The default content wrapper plus the Mermaid runtime.
+      components: { MarkdownContent: './src/components/MarkdownContent.astro' },
     }),
   ],
 });
