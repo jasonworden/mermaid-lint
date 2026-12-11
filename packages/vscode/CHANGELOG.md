@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.15.0
+
+- Format Mermaid from the editor, with the same layout as `mermaid-lint fmt`
+  (whitespace only). Format Document, Format Selection, and format on save
+  work on `.mmd` files. In Markdown, the new **Mermaid Lint: Format Mermaid
+  diagrams in this file** command formats only the diagrams, whatever
+  formatter Markdown uses; turn on `mermaidLint.format.markdown` to register
+  the extension as a Markdown formatter too (off by default, so it never
+  competes with one you already use). Indentation comes from `fmt.indent` in
+  the mermaid-lint config file, so the editor agrees with
+  `mermaid-lint fmt --check`.
+
 ## 0.14.0
 
 - New diagnostic: a `<!-- mermaid-lint-disable-file -->` (or `-disable-file

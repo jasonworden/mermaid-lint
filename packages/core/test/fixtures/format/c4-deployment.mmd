@@ -1,0 +1,15 @@
+C4Deployment
+  Deployment_Node(mob, "Mobile", "iOS"){
+    Container(app, "App", "Xamarin")
+  }
+  Deployment_Node(dc, "DC", "Data") {
+    Deployment_Node(srv, "Server", "Ubuntu") {
+      Node_L(n1, "Node L") {
+        Container(w, "Web")
+      }
+    }
+    Node(n3, "Node") {
+      Container(api, "API")
+    }
+  }
+  Rel(app, api, "Calls")

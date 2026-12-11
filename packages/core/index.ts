@@ -63,8 +63,18 @@ export type {
 } from './src/config.js';
 export { fixBlockBody, fixText } from './src/fix.js';
 export type { FixOptions } from './src/fix.js';
-export { formatBlockBody, formatText } from './src/format.js';
-export type { FormatOptions } from './src/format.js';
+export {
+  FORMAT_SKIP_REASONS,
+  formatBlockBody,
+  formatText,
+  formatTextWithReport,
+} from './src/format.js';
+export type {
+  FormatOptions,
+  FormatReport,
+  FormatSkip,
+  FormatSkipReason,
+} from './src/format.js';
 export {
   RULE_IDS_EXCLUDED_FROM_ALL,
   SYNTAX_RULE_ID,

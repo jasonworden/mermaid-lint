@@ -87,6 +87,7 @@ const VALID: Record<Command, string[][]> = {
     ['--indent=tab'],
     ['--indent', '8', '--indent', '1'],
     ['--check', '--all', '--no-gitignore'],
+    ['--quiet', '--check'],
     ['--changed'],
     ['--since', 'origin/main'],
     ['--include', 'docs/**', '--exclude=x/**', '--ext', 'crv'],
@@ -149,7 +150,7 @@ const INVALID: Record<Command, string[][]> = {
   fmt: [
     ['--fix'],
     ['--strict'],
-    ['--quiet'],
+    ['--quiet=1'],
     ['--no-semantic'],
     ['--format', 'json'],
     ['--cache'],

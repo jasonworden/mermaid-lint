@@ -1,0 +1,40 @@
+classDiagram
+  direction LR
+  accTitle: Animals
+  accDescr {
+      Classes, members
+    and namespaces
+  }
+  namespace Zoo {
+    class Animal {
+      <<abstract>>
+      +String name
+      -int  age
+      #List~String~ tags
+      +makeSound()$ void
+      +move(int  distance)* bool
+    }
+    class Duck["Duck  label"] {
+      +swim()
+    }
+  }
+  class Square~Shape~{
+    List~int~ position
+    setPoints(List~int~ points)
+  }
+  class Empty {
+  }
+  class OneLine { +int x }
+  class Quoted["`**two**
+     lines`"]
+  Animal <|-- Duck : inherits
+  Animal "1" --> "*" Square : has many
+  Duck : +quack() void
+  <<interface>> Empty
+  note "a  general note"
+  note for Duck "can fly
+    and swim"
+  %% a comment
+  classDef foo fill:#f9f,stroke:#333
+  class Duck:::foo
+  style Animal fill:#f00

@@ -918,6 +918,31 @@ exports[`parseArgs characterization > fmt: parsed values > ["--indent=tab"] 1`] 
 }
 `;
 
+exports[`parseArgs characterization > fmt: parsed values > ["--quiet","--check"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "check": true,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "indent": null,
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": true,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+}
+`;
+
 exports[`parseArgs characterization > fmt: parsed values > ["--since","origin/main"] 1`] = `
 {
   "all": false,
@@ -1108,10 +1133,10 @@ exports[`parseArgs characterization > fmt: usage errors > ["--no-semantic"] 1`] 
 }
 `;
 
-exports[`parseArgs characterization > fmt: usage errors > ["--quiet"] 1`] = `
+exports[`parseArgs characterization > fmt: usage errors > ["--quiet=1"] 1`] = `
 {
   "status": 2,
-  "stderr": "--quiet is not supported by fmt",
+  "stderr": "unknown flag: --quiet=1",
 }
 `;
 

@@ -61,7 +61,7 @@ It returns `{ ok, errors, warnings, diagramCount, diagrams, engine }` (plus `con
   "warnings": [],
   "diagramCount": 1,
   "diagrams": [{ "type": "sequenceDiagram", "line": 1 }],
-  "engine": { "core": "0.64.0", "mermaid": "12.4.1", "merman": "0.12.2" }
+  "engine": { "core": "0.65.0", "mermaid": "12.4.1", "merman": "0.12.2" }
 }
 ```
 
@@ -153,7 +153,7 @@ It honors the [project config](#project-config) the way `validate_mermaid` does,
 
 ## The `format_mermaid` tool
 
-Lays out Mermaid source as [`mermaid-lint fmt`](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#formatting) does and returns the formatted text: blocks indented by nesting (flowchart subgraphs, sequence `alt`/`loop`/`par`/… blocks, state composites), trailing whitespace trimmed, and runs of blank lines collapsed. Only whitespace changes, so the diagram renders as before. Other diagram types, frontmatter, and text that spans lines are left alone.
+Lays out Mermaid source as [`mermaid-lint fmt`](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#formatting) does and returns the formatted text: blocks indented by nesting (flowchart subgraphs, sequence `alt`/`loop`/`par`/… blocks, state composites, class bodies and namespaces, `block-beta` blocks, ER entity bodies, C4 boundaries, requirement and element bodies), trailing whitespace trimmed, and runs of blank lines collapsed. Only whitespace changes, so the diagram renders as before. Other diagram types, frontmatter, and text that spans lines are left alone.
 
 Use it on diagrams you save in a project that runs `mermaid-lint fmt --check` in CI, so they pass it.
 
@@ -163,14 +163,42 @@ Use it on diagrams you save in a project that runs `mermaid-lint fmt --check` in
 | `path` | `string` | Optional. The file the text is from, or will be written to, exactly as for [`validate_mermaid`](#path): it picks the project config and whether the text is one `.mmd` diagram or Markdown. |
 | `indent` | `number` or `"tab"` | Optional. One indentation level: 1 to 8 spaces, or `"tab"`. Defaults to the project config's `fmt.indent`, else 4. Leave it out to match the project. |
 
-It returns `{ formatted, changed }` (plus `config` when a project config was applied):
+It returns `{ formatted, changed, skipped }` (plus `config` when a project config was applied):
 
 ```json
 {
   "formatted": "flowchart TD\n    subgraph S\n        A --> B\n    end\n",
-  "changed": true
+  "changed": true,
+  "skipped": []
 }
 ```
+
+`skipped` lists each diagram left as it was because it could not be laid out safely, the same ones `mermaid-lint fmt` notes on stderr as `left unformatted`. Each has the `line` of its opening fence (1 for a bare diagram or `.mmd` file), a `reason` code, and a `message` with the reason in words:
+
+| `reason` | Why the diagram was left alone |
+| --- | --- |
+| `unbalanced-blocks` | An `end` or `}` with nothing open, or a block never closed. |
+| `open-string` | An odd number of `"` leaves a string open. |
+| `fence-indent` | A line of the fenced block lacks the fence's indentation. |
+| `mixed-line-endings` | The block mixes CRLF and LF line endings. |
+| `unclosed-fence` | The block's fence is never closed. |
+| `inline-block` | A block-beta `block` or `end` shares a line with other statements, so it cannot be indented. |
+
+```json
+{
+  "formatted": "flowchart TD\nA --> B\nend\n",
+  "changed": false,
+  "skipped": [
+    {
+      "line": 1,
+      "reason": "unbalanced-blocks",
+      "message": "its blocks do not balance (an `end` or `}` with nothing open, or a block never closed)"
+    }
+  ]
+}
+```
+
+A diagram type the formatter does not lay out is left alone by design and is not listed. Fix what `reason` names and format again.
 
 It honors the [project config](#project-config) as the other tools do, found by the same search: `fences` decides which blocks are formatted and `fmt.indent` the width, as they do for `mermaid-lint fmt`, so `formatted` is what the CLI would write. It returns no verdict, since formatting cannot make a valid diagram invalid; validate as usual. Like the other tools it writes nothing and never opens the file at `path`.
 
