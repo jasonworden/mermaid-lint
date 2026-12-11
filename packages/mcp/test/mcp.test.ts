@@ -26,6 +26,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { describe, expect, it } from 'vitest';
 import { explainRules } from '../src/explain.js';
 import { type FixResult, fixMermaid } from '../src/fix.js';
+import { type FormatResult, formatMermaid } from '../src/format.js';
 import { createServer } from '../src/server.js';
 import { type ValidateResult, validateMermaid } from '../src/validate.js';
 
@@ -467,6 +468,7 @@ describe('MCP server', () => {
     expect(tools.map((t) => t.name).sort()).toEqual([
       'explain_rule',
       'fix_mermaid',
+      'format_mermaid',
       'validate_mermaid',
     ]);
     const tool = tools.find((t) => t.name === 'validate_mermaid');
@@ -529,6 +531,7 @@ describe('MCP server', () => {
     expect(instructions).toMatch(/every Mermaid diagram you write or edit/);
     expect(instructions).toMatch(/before you show or save it/);
     expect(instructions).toMatch(/call it again/);
+    expect(instructions).toContain('format_mermaid');
   });
 
   it('reports the versions of the engine behind every verdict', async () => {
@@ -1479,5 +1482,140 @@ describe('MCP server fix_mermaid', () => {
     } finally {
       await client.close();
     }
+  });
+});
+
+const MESSY = 'flowchart TD\nsubgraph S\nA-->B\nend\n';
+const MESSY_MD = `# Doc\n\n\`\`\`mermaid\n${MESSY}\`\`\`\n\n~~~mermaid\n${MESSY}~~~\n`;
+
+describe('formatMermaid', () => {
+  it('lays out a bare diagram with the default indent', () => {
+    expect(formatMermaid({ diagram: MESSY })).toEqual({
+      formatted: 'flowchart TD\n    subgraph S\n        A-->B\n    end\n',
+      changed: true,
+    });
+  });
+
+  it('takes indent from the input, then the config', () => {
+    const tidy2 = 'flowchart TD\n  subgraph S\n    A-->B\n  end\n';
+    expect(
+      formatMermaid({ diagram: MESSY }, { fmt: { indent: 2 } }).formatted,
+    ).toBe(tidy2);
+    expect(
+      formatMermaid({ diagram: MESSY, indent: 'tab' }, { fmt: { indent: 2 } })
+        .formatted,
+    ).toBe('flowchart TD\n\tsubgraph S\n\t\tA-->B\n\tend\n');
+  });
+
+  it('reports no change for formatted text', () => {
+    const tidy = formatMermaid({ diagram: MESSY }).formatted;
+    expect(formatMermaid({ diagram: tidy })).toEqual({
+      formatted: tidy,
+      changed: false,
+    });
+  });
+
+  it('takes the mode from the extension of path', () => {
+    expect(formatMermaid({ diagram: MESSY, path: 'notes.md' }).changed).toBe(
+      false,
+    );
+    expect(formatMermaid({ diagram: MESSY, path: 'flow.mmd' }).changed).toBe(
+      true,
+    );
+  });
+});
+
+/** What `mermaid-lint fmt` writes for `source` saved as `name` in `cwd`. */
+function cliFormat(cwd: string, source: string, name: string): string {
+  const file = join(cwd, name);
+  mkdirSync(join(file, '..'), { recursive: true });
+  writeFileSync(file, source);
+  spawnSync(process.execPath, [CLI_BIN, 'fmt', file], {
+    cwd,
+    encoding: 'utf8',
+  });
+  return readFileSync(file, 'utf8');
+}
+
+describe('format_mermaid parity with mermaid-lint fmt', () => {
+  async function callFormat(cwd: string, args: Record<string, unknown>) {
+    const client = await connect(cwd);
+    const response = await client.callTool({
+      name: 'format_mermaid',
+      arguments: args,
+    });
+    return response.structuredContent as FormatResult & { config?: string };
+  }
+
+  it.each([
+    ['a .mmd diagram', undefined, MESSY, 'flow.mmd'],
+    ['Markdown with both fence styles', undefined, MESSY_MD, 'doc.md'],
+    ['fences: ["backtick"]', { fences: ['backtick'] }, MESSY_MD, 'doc.md'],
+    ['fmt.indent: 2', { fmt: { indent: 2 } }, MESSY, 'flow.mmd'],
+    ['fmt.indent: "tab"', { fmt: { indent: 'tab' } }, MESSY_MD, 'doc.md'],
+    ['a formatted diagram', undefined, VALID, 'ok.mmd'],
+  ])('writes what the CLI writes for %s', async (_, config, source, name) => {
+    const cwd = project(config);
+    const expected = cliFormat(cwd, source, name);
+
+    const result = await callFormat(cwd, { diagram: source, path: name });
+
+    expect(result.formatted).toBe(expected);
+    expect(result.changed).toBe(expected !== source);
+  });
+
+  it('treats a bare diagram with no path as the CLI treats a .mmd file', async () => {
+    const cwd = project({ fmt: { indent: 2 } });
+
+    const result = await callFormat(cwd, { diagram: MESSY });
+
+    expect(result.formatted).toBe(cliFormat(cwd, MESSY, 'diagram.mmd'));
+    expect(result.config).toBe(join(cwd, '.mermaidlintrc.json'));
+  });
+});
+
+describe('MCP server format_mermaid', () => {
+  it('is listed as a read-only tool with typed input and output', async () => {
+    const client = await connect();
+    const { tools } = await client.listTools();
+    const tool = tools.find((t) => t.name === 'format_mermaid');
+    if (!tool) throw new Error('format_mermaid is not listed');
+
+    expect(tool.inputSchema.required).toEqual(['diagram']);
+    expect(Object.keys(tool.inputSchema.properties ?? {})).toEqual([
+      'diagram',
+      'path',
+      'indent',
+    ]);
+    expect(Object.keys(tool.outputSchema?.properties ?? {})).toEqual([
+      'formatted',
+      'changed',
+      'config',
+    ]);
+    expect(tool.annotations).toMatchObject({
+      readOnlyHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    });
+  });
+
+  it('rejects an indent out of range', async () => {
+    const client = await connect();
+    const response = await client.callTool({
+      name: 'format_mermaid',
+      arguments: { diagram: MESSY, indent: 9 },
+    });
+    expect(response.isError).toBe(true);
+  });
+
+  it('fails the call on an invalid fmt.indent in the config', async () => {
+    const client = await connect(project({ fmt: { indent: 0 } }));
+    const response = await client.callTool({
+      name: 'format_mermaid',
+      arguments: { diagram: MESSY },
+    });
+    expect(response.isError).toBe(true);
+    const [{ text }] = response.content as Array<{ text: string }>;
+    expect(text).toContain('fmt.indent must be');
   });
 });

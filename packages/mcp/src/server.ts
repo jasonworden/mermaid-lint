@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { loadProjectConfig } from './config.js';
 import { explainRules } from './explain.js';
 import { fixMermaid } from './fix.js';
+import { formatMermaid } from './format.js';
 import { validateMermaid } from './validate.js';
 
 const { version } = JSON.parse(
@@ -41,7 +42,7 @@ const diagnosticSchema = z.object({
  * everything needed to use it; this is the nudge to call it at all.
  */
 const INSTRUCTIONS =
-  "Use validate_mermaid to check Mermaid diagrams. Call it on every Mermaid diagram you write or edit, whether in a Markdown file, a .mmd file, or a reply, before you show or save it, and pass `path` when the diagram belongs in a file so the project's own config applies. Mermaid syntax is easy to get wrong in ways that only show when the diagram fails to render. When the result is not `ok`, fix what it reports and call it again until it is; fix_mermaid applies the fixes marked `fixable`.";
+  "Use validate_mermaid to check Mermaid diagrams. Call it on every Mermaid diagram you write or edit, whether in a Markdown file, a .mmd file, or a reply, before you show or save it, and pass `path` when the diagram belongs in a file so the project's own config applies. Mermaid syntax is easy to get wrong in ways that only show when the diagram fails to render. When the result is not `ok`, fix what it reports and call it again until it is; fix_mermaid applies the fixes marked `fixable`. If the project runs `mermaid-lint fmt --check`, pass diagrams you save through format_mermaid so they match its layout.";
 
 /**
  * Options for {@link createServer}.
@@ -73,8 +74,8 @@ export interface ServerOptions {
 }
 
 /**
- * Build an MCP server exposing the `validate_mermaid`, `fix_mermaid` and
- * `explain_rule` tools, with instructions telling the client when to call
+ * Build an MCP server exposing the `validate_mermaid`, `fix_mermaid`,
+ * `format_mermaid` and `explain_rule` tools, with instructions telling the client when to call
  * them. Connect it to a transport to serve it; the `mermaid-lint-mcp` bin
  * does so over stdio.
  *
@@ -266,6 +267,70 @@ export function createServer(options: ServerOptions = {}): McpServer {
       const found = await loadProjectConfig(path, options);
       const result = {
         ...(await fixMermaid({ diagram, path, strict }, found?.config)),
+        ...(found && { config: found.path }),
+      };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+        structuredContent: result,
+      };
+    },
+  );
+
+  // Formatting is its own tool too: whitespace layout, not a fix, so it never
+  // rides along with `fix_mermaid` or changes what `validate_mermaid` sees.
+  server.registerTool(
+    'format_mermaid',
+    {
+      title: 'Format Mermaid',
+      description:
+        "Lay out Mermaid diagram source as `mermaid-lint fmt` does and return the formatted text: blocks indented by nesting (flowchart subgraphs, sequence alt/loop/par/... blocks, state composites), trailing whitespace trimmed, and blank-line runs collapsed. Only whitespace changes, so the diagram renders as before; other diagram types, frontmatter, and multi-line text are left alone. The indent comes from `indent`, else the project config's `fmt.indent`, else 4, so the result passes the project's `mermaid-lint fmt --check`. Nothing is written: save `formatted` yourself. Returns `formatted` (the whole text) and `changed`.",
+      inputSchema: {
+        diagram: z
+          .string()
+          .describe(
+            'Mermaid source: a bare diagram, or Markdown containing fenced ```mermaid blocks.',
+          ),
+        path: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            'The file the text is from or will be written to, as for validate_mermaid: it picks the project config and whether the text is one `.mmd` diagram or Markdown. The file is neither read nor written.',
+          ),
+        indent: z
+          .union([z.number().int().min(1).max(8), z.literal('tab')])
+          .optional()
+          .describe(
+            'One indentation level: 1 to 8 spaces, or "tab". Defaults to the project config\'s `fmt.indent`, else 4. Leave it out to match the project\'s own formatting.',
+          ),
+      },
+      outputSchema: {
+        formatted: z
+          .string()
+          .describe(
+            'The whole formatted text; the input unchanged when it was already formatted.',
+          ),
+        changed: z
+          .boolean()
+          .describe('Whether `formatted` differs from the input.'),
+        config: z
+          .string()
+          .optional()
+          .describe(
+            'Path of the mermaid-lint config that was applied. Absent when the built-in defaults were used.',
+          ),
+      },
+      annotations: {
+        // It returns text and writes nothing.
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async ({ diagram, path, indent }) => {
+      const found = await loadProjectConfig(path, options);
+      const result = {
+        ...formatMermaid({ diagram, path, indent }, found?.config),
         ...(found && { config: found.path }),
       };
       return {
