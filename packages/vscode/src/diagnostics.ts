@@ -84,6 +84,24 @@ export function configErrorDiagnostic(
   );
 }
 
+/**
+ * The config error a document gets, scoped to documents with something to
+ * lint: a `.mmd` file, or a Markdown file with at least one Mermaid block
+ * (backtick or tilde fence; the config's own `fences` may be the invalid
+ * setting, so the CommonMark default is used). A Markdown file with no
+ * diagram gets none, so a bad config does not mark every note in the
+ * workspace.
+ */
+export async function configErrorDiagnostics(
+  path: string,
+  text: string,
+  message: string,
+): Promise<MermaidDiagnostic[]> {
+  const { extractMermaidBlocks } = await loadCore();
+  if (extractMermaidBlocks(path, text).length === 0) return [];
+  return [configErrorDiagnostic(text, message)];
+}
+
 export async function computeMermaidDiagnostics(
   path: string,
   text: string,

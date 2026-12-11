@@ -44,8 +44,11 @@ Standalone `.mmd` file (coverage the markdownlint rule can't provide):
   see [Formatting](#formatting).
 - **Config-aware** — respects your project's mermaid-lint config file
   (`.mermaidlintrc`, `mermaid-lint.config.js`, the `mermaidLint` key in
-  `package.json`, …). `strict`, `semantic`, per-rule `rules`, `fences`, and
-  `fmt.indent` settings all carry over from the CLI.
+  `package.json`, …). `strict`, `semantic`, per-rule `rules`, `fences`,
+  `fmt.indent` and `mermaid` settings all carry over from the CLI.
+- **Your project's mermaid** — with `"mermaid": "project"` in the config, a
+  diagram is judged by the `mermaid` your project installs, not the bundled
+  copy. See [Using your project's mermaid](#using-your-projects-mermaid).
 
 ## Formatting
 
@@ -113,6 +116,48 @@ enable), recognized fence markers (`fences`), and the formatter's indentation
 (`fmt.indent`) are all read from your project's
 mermaid-lint config file rather than a VS Code setting, so behavior matches
 `mermaid-lint` on the command line.
+
+An invalid value for any of these settings shows one
+`mermaid-lint config error: …` diagnostic on line 1 of each `.mmd` file and
+each Markdown file with a Mermaid block, in place of its other findings, as the
+CLI stops with a config error. Markdown files with no diagram are left alone.
+
+### Using your project's mermaid
+
+By default a diagram the fast parser rejects is judged by the `mermaid` the
+extension bundles. If your docs are rendered with a different 12.x, set
+`"mermaid": "project"` in the mermaid-lint config file (not a VS Code setting)
+so the verdict comes from the `mermaid` your project installs:
+
+```json
+{ "mermaid": "project" }
+```
+
+It is resolved from the config file's directory, walking up through
+`node_modules`. Another major, or no resolvable `mermaid`, is a config error on
+the file rather than a silent fall back to the bundled copy. For a version other
+than the bundled one, every diagram goes to `mermaid.parse()`, which is slower.
+See [Using your project's mermaid](https://github.com/jasonworden/mermaid-lint#using-your-projects-mermaid)
+in the main README for the full rules.
+
+### Workspace trust
+
+Loading your project's `mermaid`, like running a JavaScript config, runs code
+from the project, so the extension does it only when it is safe to:
+
+- **`"mermaid": "project"`** is honored only in a
+  [trusted workspace](https://code.visualstudio.com/docs/editing/workspaces/workspace-trust),
+  and only when the config file and the `mermaid` it resolves to are both
+  inside the file's workspace folder. Otherwise the bundled copy is used, and
+  a warning says why.
+- **JavaScript configs** (`mermaid-lint.config.js`, `.mermaidlintrc.cjs`, …)
+  are loaded only in a trusted workspace, and only from inside the workspace
+  folder: never from a parent directory, and never for a file outside every
+  workspace folder. Otherwise the defaults are used, and a warning names the
+  config that was skipped. JSON and YAML configs, and `package.json`'s
+  `mermaidLint` key, always load.
+
+Granting trust re-lints open files, so the setting takes effect at once.
 
 ## Commands
 

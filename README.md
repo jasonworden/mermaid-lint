@@ -290,7 +290,8 @@ error, rather than quietly using the bundled copy.
 - **VS Code:** honors it (and JavaScript configs) only in a trusted workspace,
   and only when the config file and the resolved `mermaid` are both inside the
   workspace folder. Otherwise it uses the bundled copy and defaults, with a
-  warning. An invalid value shows a config-error diagnostic.
+  warning. An invalid value shows a config-error diagnostic on each `.mmd`
+  file and each Markdown file with a Mermaid block.
 
 **Package managers.** Resolution uses Node's own algorithm from the base
 directory (`createRequire(base).resolve('mermaid')`), then loads the entry.

@@ -7,8 +7,20 @@
   instead of the bundled copy. Like a JavaScript config, this runs project
   code, so it applies only in a trusted workspace and only when the config
   file and the resolved `mermaid` are inside the workspace folder; otherwise
-  the extension uses the bundled copy with a warning. An invalid value shows a
-  config-error diagnostic.
+  the extension uses the bundled copy with a warning.
+- JavaScript configs (`mermaid-lint.config.js` and the like) are no longer run
+  in an untrusted workspace, from outside the workspace folder (a config found
+  in a parent directory, say), or for a file that is not in any workspace
+  folder. The extension uses the defaults instead and shows a warning saying
+  which config it skipped. JSON and YAML configs, and `package.json`'s
+  `mermaidLint` key, load as before.
+- An invalid value for any config setting (`mermaid`, `format`, `fences`,
+  `rules`, `fmt`, …) now shows one `mermaid-lint config error: …` diagnostic
+  on line 1, in place of the file's other findings, as the CLI stops with a
+  config error. Previously the extension linted with the invalid value. The
+  diagnostic appears only on `.mmd` files and on Markdown files that contain
+  at least one Mermaid block (a ```` ```mermaid ```` or `~~~mermaid` fence);
+  a Markdown file with no diagram gets none.
 
 ## 0.15.1
 

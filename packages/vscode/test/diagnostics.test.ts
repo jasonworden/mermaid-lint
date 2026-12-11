@@ -7,6 +7,7 @@ import { makeMermaidProject } from '../../core/test/helpers/mermaid-project.js';
 import {
   computeMermaidDiagnostics,
   configErrorDiagnostic,
+  configErrorDiagnostics,
 } from '../src/diagnostics.js';
 import { computeFix } from '../src/fix.js';
 
@@ -296,6 +297,45 @@ describe('configErrorDiagnostic', () => {
         'mermaid-lint config error: mermaid must be "bundled" or "project", got: "projct"',
       severity: 'error',
     });
+  });
+});
+
+describe('configErrorDiagnostics', () => {
+  const problem = 'format must be "text", "json", or "sarif", got: "xml"';
+
+  it('reports the config error on a Markdown file with a Mermaid block', async () => {
+    const diags = await configErrorDiagnostics(
+      'doc.md',
+      `# Title\n\n${VALID_MD}`,
+      problem,
+    );
+    expect(diags).toHaveLength(1);
+    expect(diags[0].message).toBe(`mermaid-lint config error: ${problem}`);
+  });
+
+  it('counts a tilde fence as a Mermaid block', async () => {
+    const diags = await configErrorDiagnostics(
+      'doc.md',
+      '~~~mermaid\nflowchart LR\n  A --> B\n~~~\n',
+      problem,
+    );
+    expect(diags).toHaveLength(1);
+  });
+
+  it('leaves a Markdown file with no Mermaid block alone', async () => {
+    expect(
+      await configErrorDiagnostics(
+        'doc.md',
+        '# Title\n\n```js\nconst a = 1;\n```\n',
+        problem,
+      ),
+    ).toEqual([]);
+  });
+
+  it('always reports it on a .mmd file', async () => {
+    expect(
+      await configErrorDiagnostics('diagram.mmd', WARN_MMD, problem),
+    ).toHaveLength(1);
   });
 });
 

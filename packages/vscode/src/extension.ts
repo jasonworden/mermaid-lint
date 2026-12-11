@@ -5,7 +5,7 @@ import { loadCore } from './core.js';
 import {
   type MermaidDiagnostic,
   computeMermaidDiagnostics,
-  configErrorDiagnostic,
+  configErrorDiagnostics,
 } from './diagnostics.js';
 import { computeFix } from './fix.js';
 import { computeFormatEdits } from './format.js';
@@ -154,12 +154,17 @@ export function activate(context: vscode.ExtensionContext): void {
     const cfg = await getConfig(doc);
     // An invalid setting is a config error, as in the CLI and MCP server:
     // one diagnostic on line 1, not a lint with a value silently ignored.
+    // Only on a document with a diagram, so a Markdown file with nothing to
+    // lint is left alone.
     const problem = (await loadCore()).validateConfig(cfg);
     if (problem) {
+      const diags = await configErrorDiagnostics(
+        doc.fileName,
+        doc.getText(),
+        problem,
+      );
       if (doc.version !== versionAtStart) return;
-      collection.set(doc.uri, [
-        toVscodeDiagnostic(configErrorDiagnostic(doc.getText(), problem)),
-      ]);
+      collection.set(doc.uri, diags.map(toVscodeDiagnostic));
       return;
     }
     const diags = await computeMermaidDiagnostics(doc.fileName, doc.getText(), {
