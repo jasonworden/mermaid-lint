@@ -206,8 +206,10 @@ CI (`.github/workflows/ci.yml`) has four jobs plus a gate and a deploy:
 - `quality`, run once on the Node in `.nvmrc`, holds every check that doesn't
   depend on the Node version, one step each: Biome (`pnpm lint`), typos,
   knip, actionlint + zizmor, build, `lint:mermaid`, and the docs site step
-  (type-check, build, Cloudflare safety check, and `docs-site/test/api.test.ts`,
-  which needs the built site and so runs nowhere else). Each step runs even if an earlier one failed
+  (build, then type-check, because the build generates the types the check
+  needs; then the Cloudflare safety check, and `docs-site/test/api.test.ts`,
+  which needs the built site and so runs nowhere else). Each step runs even if
+  an earlier one failed
   (`if: !cancelled() && steps.setup.outcome == 'success'`); `lint:mermaid` and
   the docs site build wait on the build step's outcome instead. Add a new
   version-independent check here, never to the test jobs.
