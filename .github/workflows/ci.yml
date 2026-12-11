@@ -51,6 +51,12 @@ jobs:
       - name: Build
         run: pnpm -r build
 
+      # Dogfood: the repo's own diagrams must pass mermaid-lint and be
+      # fmt-clean. Needs the build above for the CLI. .mermaidlintrc.json sets
+      # strict and ignores the deliberately broken test fixtures.
+      - name: Lint and fmt-check the repo's own diagrams
+        run: pnpm lint:mermaid
+
       # Prove the @mermaid-lint/core API reference still builds. The docs.yml
       # workflow deploys this output to Cloudflare Pages on push to main.
       # Build the API reference, then fail if the output gains a Cloudflare Pages

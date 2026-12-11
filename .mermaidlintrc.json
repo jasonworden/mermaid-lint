@@ -1,0 +1,8 @@
+{
+  "ignore": [
+    "packages/*/test/**",
+    "packages/vscode/demo/**",
+    "packages/vscode/e2e/**"
+  ],
+  "strict": true
+}

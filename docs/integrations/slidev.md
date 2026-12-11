@@ -33,8 +33,8 @@ This means the following work out of the box:
 `mermaid`, which matters because Slidev supports block options like
 ````md
 ```mermaid {theme: 'neutral', scale: 0.8}
-graph TD
-  A --> B
+flowchart TD
+    A --> B
 ```
 ````
 
