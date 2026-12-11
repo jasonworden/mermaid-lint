@@ -23,6 +23,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--all"] 1`] = `
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -51,6 +52,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--exclude=x"] 1`
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -80,6 +82,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--ext","crv,foo"
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -106,6 +109,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--format","markd
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -132,6 +136,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--format","merma
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -158,6 +163,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--format=badge"]
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -184,6 +190,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--help","--fix"]
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -210,6 +217,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--help"] 1`] = `
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -238,6 +246,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--include","-"] 
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -266,6 +275,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--include","--fi
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -295,6 +305,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--include","a","
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -321,6 +332,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--no-gitignore"]
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -347,6 +359,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["--no-semantic"] 
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -373,6 +386,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["-h"] 1`] = `
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -401,6 +415,7 @@ exports[`parseArgs characterization > doctor: parsed values > ["a.md"] 1`] = `
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -427,6 +442,7 @@ exports[`parseArgs characterization > doctor: parsed values > [] 1`] = `
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -703,6 +719,13 @@ exports[`parseArgs characterization > doctor: usage errors > ["--strict"] 1`] = 
 }
 `;
 
+exports[`parseArgs characterization > doctor: usage errors > ["--watch"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--watch is not supported by doctor",
+}
+`;
+
 exports[`parseArgs characterization > doctor: usage errors > ["a.md","-"] 1`] = `
 {
   "status": 2,
@@ -733,6 +756,7 @@ exports[`parseArgs characterization > fmt: parsed values > ["-"] 1`] = `
   "since": null,
   "stdin": true,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -759,6 +783,7 @@ exports[`parseArgs characterization > fmt: parsed values > ["--changed"] 1`] = `
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -785,6 +810,7 @@ exports[`parseArgs characterization > fmt: parsed values > ["--check","--all","-
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -811,6 +837,7 @@ exports[`parseArgs characterization > fmt: parsed values > ["--check","--diff"] 
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -837,6 +864,7 @@ exports[`parseArgs characterization > fmt: parsed values > ["--check"] 1`] = `
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -863,6 +891,7 @@ exports[`parseArgs characterization > fmt: parsed values > ["--diff"] 1`] = `
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -889,6 +918,7 @@ exports[`parseArgs characterization > fmt: parsed values > ["--help","--fix"] 1`
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -921,6 +951,7 @@ exports[`parseArgs characterization > fmt: parsed values > ["--include","docs/**
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -947,6 +978,7 @@ exports[`parseArgs characterization > fmt: parsed values > ["--indent","2"] 1`] 
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -973,6 +1005,7 @@ exports[`parseArgs characterization > fmt: parsed values > ["--indent","8","--in
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -999,6 +1032,7 @@ exports[`parseArgs characterization > fmt: parsed values > ["--indent=tab"] 1`] 
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1025,6 +1059,7 @@ exports[`parseArgs characterization > fmt: parsed values > ["--quiet","--check"]
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1051,6 +1086,7 @@ exports[`parseArgs characterization > fmt: parsed values > ["--since","origin/ma
   "since": "origin/main",
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1080,6 +1116,7 @@ exports[`parseArgs characterization > fmt: parsed values > ["a.md","b.mmd"] 1`] 
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1106,6 +1143,7 @@ exports[`parseArgs characterization > fmt: parsed values > [] 1`] = `
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1242,6 +1280,13 @@ exports[`parseArgs characterization > fmt: usage errors > ["--strict"] 1`] = `
 }
 `;
 
+exports[`parseArgs characterization > fmt: usage errors > ["--watch"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--watch is not supported by fmt",
+}
+`;
+
 exports[`parseArgs characterization > lint: parsed values > ["-","a.md"] 1`] = `
 {
   "all": false,
@@ -1267,6 +1312,7 @@ exports[`parseArgs characterization > lint: parsed values > ["-","a.md"] 1`] = `
   "since": null,
   "stdin": true,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1293,6 +1339,7 @@ exports[`parseArgs characterization > lint: parsed values > ["-"] 1`] = `
   "since": null,
   "stdin": true,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1319,6 +1366,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--all"] 1`] = `
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1345,6 +1393,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--cache"] 1`] = `
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1371,6 +1420,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--cache-location",
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1397,6 +1447,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--cache-location",
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1423,6 +1474,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--cache-location=.
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1449,6 +1501,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--changed"] 1`] = 
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1477,6 +1530,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--exclude","x/**"]
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1506,6 +1560,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--exclude=y/**","-
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1536,6 +1591,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--ext","a","--ext=
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1564,6 +1620,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--ext","crv"] 1`] 
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1594,6 +1651,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--ext=a,,b"] 1`] =
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1623,6 +1681,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--ext=crv,foo"] 1`
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1649,6 +1708,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--fix"] 1`] = `
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1675,6 +1735,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--format","json"] 
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1701,6 +1762,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--format","text","
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1727,6 +1789,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--format=sarif"] 1
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1753,6 +1816,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--help","--bogus"]
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1779,6 +1843,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--help","--format"
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1805,6 +1870,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--help"] 1`] = `
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1833,6 +1899,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--include","-"] 1`
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1861,6 +1928,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--include","--fix"
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1891,6 +1959,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--include","a","--
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1919,6 +1988,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--include","docs/*
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1947,6 +2017,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--include=docs/**"
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1973,6 +2044,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--no-gitignore"] 1
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -1999,6 +2071,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--no-semantic"] 1`
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -2025,6 +2098,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--quiet"] 1`] = `
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -2051,6 +2125,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--since","a","--si
   "since": "b",
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -2077,6 +2152,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--since","origin/m
   "since": "origin/main",
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -2103,6 +2179,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--since=HEAD~1"] 1
   "since": "HEAD~1",
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -2129,6 +2206,7 @@ exports[`parseArgs characterization > lint: parsed values > ["--since=a=b"] 1`] 
   "since": "a=b",
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -2155,6 +2233,117 @@ exports[`parseArgs characterization > lint: parsed values > ["--strict"] 1`] = `
   "since": null,
   "stdin": false,
   "strict": true,
+  "watch": false,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--watch","--changed"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": true,
+  "check": false,
+  "diff": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "indent": null,
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+  "watch": true,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--watch","--format","text"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "check": false,
+  "diff": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": "text",
+  "help": false,
+  "include": [],
+  "indent": null,
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+  "watch": true,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--watch","--strict","--quiet","a.md"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "check": false,
+  "diff": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "indent": null,
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [
+    "a.md",
+  ],
+  "quiet": true,
+  "since": null,
+  "stdin": false,
+  "strict": true,
+  "watch": true,
+}
+`;
+
+exports[`parseArgs characterization > lint: parsed values > ["--watch"] 1`] = `
+{
+  "all": false,
+  "cache": false,
+  "cacheLocation": ".mermaidlintcache",
+  "changed": false,
+  "check": false,
+  "diff": false,
+  "error": null,
+  "exclude": [],
+  "ext": [],
+  "fix": false,
+  "format": null,
+  "help": false,
+  "include": [],
+  "indent": null,
+  "noGitignore": false,
+  "noSemantic": false,
+  "paths": [],
+  "quiet": false,
+  "since": null,
+  "stdin": false,
+  "strict": false,
+  "watch": true,
 }
 `;
 
@@ -2183,6 +2372,7 @@ exports[`parseArgs characterization > lint: parsed values > ["-1"] 1`] = `
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -2211,6 +2401,7 @@ exports[`parseArgs characterization > lint: parsed values > ["-abc"] 1`] = `
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -2237,6 +2428,7 @@ exports[`parseArgs characterization > lint: parsed values > ["-h"] 1`] = `
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -2265,6 +2457,7 @@ exports[`parseArgs characterization > lint: parsed values > ["-hx"] 1`] = `
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -2293,6 +2486,7 @@ exports[`parseArgs characterization > lint: parsed values > ["-q"] 1`] = `
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -2322,6 +2516,7 @@ exports[`parseArgs characterization > lint: parsed values > ["a.md","--all","b.m
   "since": null,
   "stdin": true,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -2351,6 +2546,7 @@ exports[`parseArgs characterization > lint: parsed values > ["a.md","b.md"] 1`] 
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -2377,6 +2573,7 @@ exports[`parseArgs characterization > lint: parsed values > [] 1`] = `
   "since": null,
   "stdin": false,
   "strict": false,
+  "watch": false,
 }
 `;
 
@@ -2611,6 +2808,13 @@ exports[`parseArgs characterization > lint: usage errors > ["--format=badge"] 1`
 }
 `;
 
+exports[`parseArgs characterization > lint: usage errors > ["--format=sarif","--watch"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--watch reports in text; it cannot be combined with --format sarif",
+}
+`;
+
 exports[`parseArgs characterization > lint: usage errors > ["--help=1"] 1`] = `
 {
   "status": 2,
@@ -2713,6 +2917,41 @@ exports[`parseArgs characterization > lint: usage errors > ["--since=main","--ch
 {
   "status": 2,
   "stderr": "--changed and --since cannot be combined (--changed is --since HEAD)",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--watch","-"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--watch cannot read stdin (-): it watches files",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--watch","--cache"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--watch cannot be combined with --cache",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--watch","--fix"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--watch cannot be combined with --fix",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--watch","--format","json"] 1`] = `
+{
+  "status": 2,
+  "stderr": "--watch reports in text; it cannot be combined with --format json",
+}
+`;
+
+exports[`parseArgs characterization > lint: usage errors > ["--watch=1"] 1`] = `
+{
+  "status": 2,
+  "stderr": "unknown flag: --watch=1",
 }
 `;
 
