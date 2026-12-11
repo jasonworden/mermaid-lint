@@ -51,6 +51,11 @@ const FMT_REJECTS = new Set([
 /** fmt's own flags, which mean nothing to lint or doctor. */
 const FMT_ONLY = new Set(['--check', '--diff', '--indent']);
 /**
+ * `--watch` belongs to the lint run alone: doctor is a one-off report, and
+ * fmt, check and fix rewrite or gate files rather than report as you edit.
+ */
+const LINT_ONLY = new Set(['--watch']);
+/**
  * Flags `check` has no use for. It never fixes, so no `--fix`, and it reads
  * `fmt.indent` from the config as `fmt --check` does, with no `--indent` of
  * its own. `--check` is what it always does; `--diff` shows each file that
@@ -71,10 +76,10 @@ const FIX_REJECTS = new Set([
 ]);
 const REJECTS: Record<Command, ReadonlySet<string>> = {
   lint: FMT_ONLY,
-  doctor: new Set([...DOCTOR_REJECTS, ...FMT_ONLY]),
-  fmt: FMT_REJECTS,
-  check: CHECK_REJECTS,
-  fix: FIX_REJECTS,
+  doctor: new Set([...DOCTOR_REJECTS, ...FMT_ONLY, ...LINT_ONLY]),
+  fmt: new Set([...FMT_REJECTS, ...LINT_ONLY]),
+  check: new Set([...CHECK_REJECTS, ...LINT_ONLY]),
+  fix: new Set([...FIX_REJECTS, ...LINT_ONLY]),
 };
 
 export interface Args {
@@ -105,6 +110,8 @@ export interface Args {
    * is absent, so the config file's `fmt.indent` (or the default) applies.
    */
   indent: number | 'tab' | null;
+  /** lint: keep running and re-lint each watched file when it changes. */
+  watch: boolean;
 }
 
 /**
@@ -122,6 +129,7 @@ const OPTIONS = {
   fix: { type: 'boolean' },
   changed: { type: 'boolean' },
   cache: { type: 'boolean' },
+  watch: { type: 'boolean' },
   check: { type: 'boolean' },
   diff: { type: 'boolean' },
   indent: { type: 'string' },
@@ -188,6 +196,7 @@ export function parseArgs(argv: string[], command: Command): Args {
     check: false,
     diff: false,
     indent: null,
+    watch: false,
   };
   const { values, tokens } = nodeParseArgs({
     args: argv,
@@ -278,6 +287,7 @@ export function parseArgs(argv: string[], command: Command): Args {
   args.fix = bool('fix');
   args.changed = bool('changed');
   args.cache = bool('cache');
+  args.watch = bool('watch');
   args.diff = bool('diff');
   args.check = bool('check') || args.diff;
   args.indent = parseIndent(str('indent')) ?? args.indent;
@@ -290,8 +300,27 @@ export function parseArgs(argv: string[], command: Command): Args {
   if (args.changed && args.since !== null) {
     args.error =
       '--changed and --since cannot be combined (--changed is --since HEAD)';
+  } else if (args.watch) {
+    args.error = watchConflict(args);
   }
   return args;
+}
+
+/**
+ * The lint flags `--watch` cannot run with, or `null`. Watch mode reports in
+ * text as files change, so it has no single JSON or SARIF document to print;
+ * it never rewrites files, since a fix on save would wake the watcher again;
+ * stdin has no file to watch; and every change is linted afresh, so it keeps
+ * no cache.
+ */
+function watchConflict(args: Args): string | null {
+  if (args.format === 'json' || args.format === 'sarif') {
+    return `--watch reports in text; it cannot be combined with --format ${args.format}`;
+  }
+  if (args.fix) return '--watch cannot be combined with --fix';
+  if (args.stdin) return '--watch cannot read stdin (-): it watches files';
+  if (args.cache) return '--watch cannot be combined with --cache';
+  return null;
 }
 
 export function expandGlobs(paths: string[]): string[] {
