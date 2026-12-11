@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
+import { SpawnBalancedSequencer } from './vitest.sequencer.js';
 
 export default defineConfig({
   resolve: {
@@ -12,5 +13,7 @@ export default defineConfig({
   test: {
     include: ['packages/*/test/**/*.test.ts'],
     exclude: ['packages/jest/**'],
+    // CI runs the suite as two `--shard`s; see vitest.sequencer.ts.
+    sequence: { sequencer: SpawnBalancedSequencer },
   },
 });

@@ -54,6 +54,10 @@ with the current LTS (Node 26), which covers what the operating system changes
 rather than what the Node version does: backslash path separators, and shells
 that hand glob patterns to the CLI unexpanded.
 
+Each of these jobs splits the test files across two runners (vitest's
+`--shard`), so every Node version and Windows appears as two checks. Together
+the two shards run the whole suite.
+
 ## When the supported range changes
 
 The minimum Node version is part of the packages' public contract, so **raising
