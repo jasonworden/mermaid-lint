@@ -11,8 +11,12 @@ Building and deployment are automated: the [`docs.yml`](../.github/workflows/doc
 workflow runs on every push to `main`, runs `pnpm -r build` and
 `pnpm docs-site:build`, and deploys `docs-site/dist` with
 `wrangler pages deploy`. The build is also exercised on every PR by the CI
-`Docs site build + Cloudflare Pages safety check` step, so a broken page, link,
-diagram or doc comment fails review.
+`Docs site build + Cloudflare Pages safety check` step. It type-checks the site,
+builds it, runs the safety check below and the API test, so a page that fails
+to render, a dead internal link or anchor, a type error or a reserved path at
+the root fails review. A source file missing from the manifest fails `pnpm test`,
+and a broken diagram is caught by `pnpm lint:mermaid`, not by this step (an
+invalid `mermaid` fence stays a code block on the site by design).
 
 This matches how [jasonworden.com](https://jasonworden.com) is deployed
 (`wrangler pages deploy` to a Cloudflare Pages project).

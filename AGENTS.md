@@ -33,30 +33,35 @@ these are *warnings*, opt-in via `strict`. See
 **`docs-site/` is not a package you publish.** It is a private Astro
 [Starlight](https://starlight.astro.build) app that builds
 [docs.mermaidlint.com](https://docs.mermaidlint.com) from the Markdown already
-in the repo (`pnpm docs-site:dev`, `pnpm docs-site:build`; the build needs
-`pnpm -r build` first, because it validates diagrams with the built core and
-reads core's source for the API reference under `/api/`). Its pages are
-generated into the gitignored `docs-site/src/content/docs/` from the manifest in
-`docs-site/src/content-sync/manifest.ts` (`PAGES`, `README_ALIASES`,
-`README_EXCLUDED`, `EXCLUDED_SOURCES`); only `index.mdx` is hand-written. A new
-`docs/*.md`, package README or root-README `##` section must be added to the
-manifest as a page, or to its exclude list: `docs-site/test/manifest.test.ts`
-(part of `pnpm test`) fails otherwise. Source Markdown stays plain GFM: no
-frontmatter, MDX or Starlight syntax, and the sync rewrites links by source
-offset. A valid `mermaid` fence is replaced by a rendered figure; one that
-core's validator rejects stays a code block. The files under
-`docs-site/src/mermaid/client/` and `docs-site/src/mermaid/mermaid-meta.ts` are
-copies from `jasonworden/astro-mermaid-starter` (see their provenance
-comments); keep them in step with it, and note that `biome.json` has an
-override for them. Build output (`docs-site/dist/`, `.astro/`), the copied
-images (`public/repo-assets/`) and the generated pages are left out of Biome,
-typos and the dogfood run (`biome.json`, `_typos.toml`,
-`.mermaidlintrc.json`); knip needs no entry for the site. After changing the remark plugin (not
-after editing docs), delete `docs-site/.astro/data-store.json` and restart
-`pnpm docs-site:dev`: Astro's dev content cache is keyed on the source, not the
-plugin. Astro 7 needs Node >= 22.23.4, above `engines.node`, so the site is
-built only on the `.nvmrc` Node (`quality` and `docs.yml`), never in the Node
-matrix.
+in the repo.
+
+- **Commands.** `pnpm docs-site:dev` and `pnpm docs-site:build`. The build needs
+  `pnpm -r build` first: it validates diagrams with the built core and reads
+  core's source for the API reference under `/api/`.
+- **Pages come from a manifest.** They are generated into the gitignored
+  `docs-site/src/content/docs/` from `docs-site/src/content-sync/manifest.ts`
+  (`PAGES`, `README_ALIASES`, `README_EXCLUDED`, `EXCLUDED_SOURCES`); only
+  `index.mdx` is hand-written. A new `docs/*.md`, package README or root-README
+  `##` section must be added there as a page, or to its exclude list:
+  `docs-site/test/manifest.test.ts` (part of `pnpm test`) fails otherwise.
+- **Source Markdown stays plain GFM.** No frontmatter, MDX or Starlight syntax;
+  the sync rewrites links by source offset. A valid `mermaid` fence is replaced
+  by a rendered figure; one that core's validator rejects stays a code block.
+- **The Mermaid client files are copies.** `docs-site/src/mermaid/client/` and
+  `docs-site/src/mermaid/mermaid-meta.ts` come from
+  `jasonworden/astro-mermaid-starter` (see their provenance comments); keep
+  them in step with it. `biome.json` has an override for the client files
+  (`docs-site/src/mermaid/client/**` and their tests).
+- **Ignores.** Build output (`docs-site/dist/`, `.astro/`), the copied images
+  (`public/repo-assets/`) and the generated pages are left out of Biome, typos
+  and the dogfood run (`biome.json`, `_typos.toml`, `.mermaidlintrc.json`);
+  knip needs no entry for the site.
+- **Dev gotcha.** After changing the remark plugin (not after editing docs),
+  delete `docs-site/.astro/data-store.json` and restart `pnpm docs-site:dev`:
+  Astro's dev content cache is keyed on the source, not the plugin.
+- **Node.** Astro 7 needs Node >= 22.23.4, above `engines.node`, so the site is
+  built only on the `.nvmrc` Node (`quality`, `release.yml` and `docs.yml`),
+  never in the Node matrix.
 
 **Integrations are thin.** They extract Mermaid blocks from the host's AST (or
 via core's extractor) and delegate to core's shared adapter —
@@ -200,8 +205,9 @@ CI (`.github/workflows/ci.yml`) has four jobs plus a gate:
 
 - `quality`, run once on the Node in `.nvmrc`, holds every check that doesn't
   depend on the Node version, one step each: Biome (`pnpm lint`), typos,
-  knip, actionlint + zizmor, build, `lint:mermaid`, and the docs site build +
-  Cloudflare safety check. Each step runs even if an earlier one failed
+  knip, actionlint + zizmor, build, `lint:mermaid`, and the docs site step
+  (type-check, build, Cloudflare safety check, and `docs-site/test/api.test.ts`,
+  which needs the built site and so runs nowhere else). Each step runs even if an earlier one failed
   (`if: !cancelled() && steps.setup.outcome == 'success'`); `lint:mermaid` and
   the docs site build wait on the build step's outcome instead. Add a new
   version-independent check here, never to the test jobs.

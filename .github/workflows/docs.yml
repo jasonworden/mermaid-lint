@@ -37,6 +37,8 @@ jobs:
         run: pnpm -r build
 
       - name: Build docs site
+        env:
+          ASTRO_TELEMETRY_DISABLED: 1
         run: pnpm docs-site:build
 
       # Block the deploy if the output has a Cloudflare Pages reserved path

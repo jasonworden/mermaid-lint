@@ -178,6 +178,8 @@ jobs:
 
       - name: Docs site build + Cloudflare Pages safety check
         if: steps.release-state.outputs.publish_state == 'unpublished'
+        env:
+          ASTRO_TELEMETRY_DISABLED: 1
         run: |
           pnpm docs-site:build
           node scripts/check-docs-cloudflare-safe.mjs docs-site/dist

@@ -39,7 +39,7 @@ function main(argv) {
   if (!existsSync(root)) {
     console.error(`docs directory not found: ${root}`);
     console.error(
-      'Build the docs first: pnpm --filter @mermaid-lint/core docs',
+      'Build the docs first: pnpm -r build && pnpm docs-site:build',
     );
     return 2;
   }
@@ -60,11 +60,12 @@ function main(argv) {
       'These get dropped from the static deploy (treated as Pages Functions / a Worker),',
     );
     console.error(
-      'so the affected pages render unstyled. Keep "router": "structure" in',
+      'so the affected pages render unstyled. The API reference must stay under',
     );
     console.error(
-      'packages/core/typedoc.json. See docs/cloudflare-docs-setup.md.',
+      '/api/ (docs-site/astro.config.ts) so nothing lands in a top-level functions/.',
     );
+    console.error('See docs/cloudflare-docs-setup.md.');
     return 1;
   }
 
