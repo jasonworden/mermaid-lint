@@ -267,8 +267,12 @@ function layoutBody(
 
     region = openRegion(trimmed, family);
     // A line that opens a text region keeps its tail: its trailing whitespace
-    // may be inside the string it opens.
-    const content = region ? line.trimStart() : trimmed;
+    // may be inside the string it opens. So does a flowchart subgraph header,
+    // whose trailing whitespace mermaid reads: `subgraph S ` gets a generated
+    // id instead of S, and `subgraph S [T] ` fails to parse (#283).
+    const keepsTail =
+      region !== null || (family === 'flowchart' && change.open);
+    const content = keepsTail ? line.trimStart() : trimmed;
     out.push(unit.repeat(level) + content);
 
     if (isHeader) seenHeader = true;

@@ -97,16 +97,8 @@ const TEXT_FIXTURES: [string, string][] = [
       'end',
     ),
   ],
-];
-
-/**
- * Render changes the formatter is known to make, each a bug to fix. They are
- * asserted to still differ, so the fix fails here until its entry is removed.
- */
-const KNOWN_CHANGES: [string, string][] = [
-  // Trailing spaces after a subgraph id make mermaid treat the id as a title
-  // and generate one (`subGraph0`), so `B --> S` links a new node S. Trimming
-  // them gives the subgraph the id S, and the edge now targets it.
+  // Trailing whitespace after a subgraph header makes mermaid generate the
+  // subgraph's id (`subGraph0`), so `B --> S` links a separate node S (#283).
   [
     'flowchart subgraph id followed by spaces',
     lines('flowchart TD', 'subgraph S  ', 'A', 'end', 'B --> S'),
@@ -269,13 +261,5 @@ describe('formatting never changes the render', () => {
       'the control render differs even with numbers masked',
     ).toBeNull();
     expect(firstDifference(mask(before), mask(after))).toBeNull();
-  });
-
-  it.each(KNOWN_CHANGES)('known change: %s', async (_name, body) => {
-    const formatted = formatBlockBody(body);
-    expect(formatted).not.toBe(body);
-    expect(
-      firstDifference(await render(body), await render(formatted)),
-    ).not.toBeNull();
   });
 });
