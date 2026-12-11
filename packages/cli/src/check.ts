@@ -148,15 +148,13 @@ export async function runCheck(argv: string[]): Promise<number> {
         : { formatted: false, line: firstChangedLine(text, formatted) };
     };
     const run = args.format === 'json' ? runJsonMode : runSarifMode;
-    const code = await run(
-      files,
-      rules,
-      strict,
-      fences,
+    // An unreadable file exits 2, as in check's text mode.
+    const code = await run(files, rules, strict, fences, {
       stdinEntry,
       cache,
       layout,
-    );
+      unreadableExitCode: 2,
+    });
     // JSON and SARIF keep stderr silent, as in the lint run.
     saveCache(false);
     return code;
