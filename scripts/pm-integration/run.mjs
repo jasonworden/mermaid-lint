@@ -1,0 +1,277 @@
+#!/usr/bin/env node
+// Installs the built CLI into a throwaway project with a real package manager
+// and checks that `"mermaid": "project"` finds the project's own mermaid the
+// way that manager lays it out.
+//
+//   npm       flat node_modules: the CLI runs and reports mermaid 12.4.1.
+//   pnpm      isolated node_modules: as npm; then, with mermaid dropped from
+//             the project's dependencies (so it is only core's transitive
+//             copy), the CLI must exit 2 rather than fall back to it.
+//   yarn-pnp  Yarn Berry Plug'n'Play: `yarn mermaid-lint` runs and reports
+//             12.4.1; a CLI run outside the PnP runtime must exit 2 and say to
+//             run it through yarn.
+//
+// Run `pnpm -r build` first: core and cli are packed from their dist with
+// `pnpm pack`, which rewrites `workspace:*` to real versions. Installing needs
+// the network. Every file it writes goes under os.tmpdir().
+//
+// Usage: node scripts/pm-integration/run.mjs <npm|pnpm|yarn-pnp>
+// Prints `ok <manager>` and exits 0, or prints what failed and exits 1.
+import { spawnSync } from 'node:child_process';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const FIXTURE = join(ROOT, 'scripts/pm-integration/fixture');
+const MERMAID = '12.4.1';
+// Yarn Berry comes from npm rather than corepack: Node 25 and later no longer
+// ship corepack, and CI runs Node 26. Pinned so a Yarn release can't move it.
+const YARN = '4.19.0';
+const MANAGERS = ['npm', 'pnpm', 'yarn-pnp'];
+
+const manager = process.argv[2];
+if (!MANAGERS.includes(manager)) {
+  console.error(
+    `usage: node scripts/pm-integration/run.mjs <${MANAGERS.join('|')}>`,
+  );
+  process.exit(2);
+}
+for (const pkg of ['core', 'cli']) {
+  if (!existsSync(join(ROOT, 'packages', pkg, 'dist'))) {
+    console.error(`packages/${pkg}/dist not found; run \`pnpm -r build\`.`);
+    process.exit(2);
+  }
+}
+
+// The real path: macOS's tmpdir is behind a symlink, and Yarn's PnP map
+// compares package paths as written.
+const work = realpathSync(
+  mkdtempSync(join(tmpdir(), `mermaid-lint-pm-${manager}-`)),
+);
+const project = join(work, 'project');
+const tarballs = join(work, 'tarballs');
+
+class Failure extends Error {}
+
+/** Run a command; return its result, never throwing on a non-zero exit. */
+function run(cmd, args, { cwd = project, env = process.env } = {}) {
+  const res = spawnSync(cmd, args, {
+    cwd,
+    env,
+    encoding: 'utf8',
+    // A hung install should fail the job, not ride out its timeout.
+    timeout: 10 * 60 * 1000,
+    shell: process.platform === 'win32',
+  });
+  if (res.error) throw new Failure(`${cmd} ${args.join(' ')}: ${res.error}`);
+  return res;
+}
+
+function describe(cmd, args, res) {
+  return [
+    `$ ${cmd} ${args.join(' ')}  (exit ${res.status})`,
+    `--- stdout\n${res.stdout}`,
+    `--- stderr\n${res.stderr}`,
+  ].join('\n');
+}
+
+/** Run a command that must succeed. */
+function must(cmd, args, opts) {
+  const res = run(cmd, args, opts);
+  if (res.status !== 0) {
+    throw new Failure(`command failed\n${describe(cmd, args, res)}`);
+  }
+  return res;
+}
+
+/** Installs reach the registry; retry a transient failure twice. */
+function install(cmd, args, opts) {
+  let res;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    res = run(cmd, args, opts);
+    if (res.status === 0) return res;
+    console.error(`install attempt ${attempt} failed (exit ${res.status})`);
+  }
+  throw new Failure(`install failed\n${describe(cmd, args, res)}`);
+}
+
+function pack(pkg) {
+  must('pnpm', ['pack', '--pack-destination', tarballs], {
+    cwd: join(ROOT, 'packages', pkg),
+  });
+  const file = readdirSync(tarballs).find((f) =>
+    f.startsWith(`mermaid-lint-${pkg}-`),
+  );
+  if (!file) throw new Failure(`pnpm pack wrote no tarball for ${pkg}`);
+  return `file:../tarballs/${file}`;
+}
+
+function writeManifest({ withMermaid }) {
+  const manifest = JSON.parse(
+    readFileSync(join(FIXTURE, 'package.json'), 'utf8'),
+  );
+  if (manifest.dependencies.mermaid !== MERMAID) {
+    throw new Failure(`fixture must pin mermaid ${MERMAID}`);
+  }
+  // JSON.stringify drops an undefined entry.
+  if (!withMermaid) manifest.dependencies.mermaid = undefined;
+  manifest.dependencies['@mermaid-lint/cli'] = specs.cli;
+  manifest.dependencies['@mermaid-lint/core'] = specs.core;
+  // The packed cli depends on core by version; point that at the tarball too,
+  // never at whatever the registry holds under the same number.
+  const pin = { '@mermaid-lint/core': specs.core };
+  if (manager === 'npm') manifest.overrides = pin;
+  if (manager === 'yarn-pnp') manifest.resolutions = pin;
+  writeFileSync(
+    join(project, 'package.json'),
+    `${JSON.stringify(manifest, null, 2)}\n`,
+  );
+}
+
+/** Run the installed CLI through the manager on the fixture diagram. */
+function lint(exec) {
+  const args = [
+    ...exec.args,
+    'mermaid-lint',
+    'diagram.mmd',
+    '--format',
+    'json',
+  ];
+  return { args, res: run(exec.cmd, args) };
+}
+
+function expectProjectMermaid(exec) {
+  const { args, res } = lint(exec);
+  if (res.status !== 0) {
+    throw new Failure(`expected exit 0\n${describe(exec.cmd, args, res)}`);
+  }
+  let report;
+  try {
+    report = JSON.parse(res.stdout);
+  } catch {
+    throw new Failure(`stdout is not JSON\n${describe(exec.cmd, args, res)}`);
+  }
+  if (report.versions?.mermaid !== MERMAID) {
+    throw new Failure(
+      `expected versions.mermaid ${MERMAID}, got ${report.versions?.mermaid}\n${describe(exec.cmd, args, res)}`,
+    );
+  }
+}
+
+function expectConfigError(cmd, args, res, needle) {
+  if (res.status !== 2 || !res.stderr.includes(needle)) {
+    throw new Failure(
+      `expected exit 2 with stderr containing ${JSON.stringify(needle)}\n${describe(cmd, args, res)}`,
+    );
+  }
+}
+
+let specs;
+
+function main() {
+  mkdirSync(tarballs);
+  specs = { core: pack('core'), cli: pack('cli') };
+  cpSync(FIXTURE, project, { recursive: true });
+  writeManifest({ withMermaid: true });
+
+  if (manager === 'npm') {
+    install('npm', ['install', '--no-audit', '--no-fund']);
+    expectProjectMermaid({ cmd: 'npm', args: ['exec', '--no', '--'] });
+    return;
+  }
+
+  if (manager === 'pnpm') {
+    // pnpm-workspace.yaml is where both pnpm 10 and 11 read settings (11
+    // ignores package.json's "pnpm" field). The isolated layout
+    // is pnpm's default, stated so a global setting can't hoist the transitive
+    // copy into node_modules/mermaid. CI makes pnpm default to a frozen
+    // lockfile, and this project has none.
+    writeFileSync(
+      join(project, 'pnpm-workspace.yaml'),
+      [
+        'nodeLinker: isolated',
+        'shamefullyHoist: false',
+        'overrides:',
+        `  '@mermaid-lint/core': '${specs.core}'`,
+        '',
+      ].join('\n'),
+    );
+    const pnpmInstall = ['install', '--no-frozen-lockfile'];
+    const exec = { cmd: 'pnpm', args: ['exec'] };
+    install('pnpm', pnpmInstall);
+    expectProjectMermaid(exec);
+
+    writeManifest({ withMermaid: false });
+    install('pnpm', pnpmInstall);
+    if (existsSync(join(project, 'node_modules/mermaid'))) {
+      throw new Failure('pnpm left node_modules/mermaid after it was dropped');
+    }
+    const { args, res } = lint(exec);
+    expectConfigError(
+      'pnpm',
+      args,
+      res,
+      'mermaid is set to "project", but no mermaid package resolves from',
+    );
+    return;
+  }
+
+  // yarn-pnp
+  const tool = join(work, 'yarn');
+  install('npm', [
+    'install',
+    '--prefix',
+    tool,
+    '--no-audit',
+    '--no-fund',
+    `@yarnpkg/cli-dist@${YARN}`,
+  ]);
+  const yarn = join(tool, 'node_modules/@yarnpkg/cli-dist/bin/yarn.js');
+  // An empty lockfile makes this directory its own Yarn project. Yarn turns
+  // immutable installs on under CI, which would refuse to write the lockfile.
+  writeFileSync(join(project, 'yarn.lock'), '');
+  writeFileSync(
+    join(project, '.yarnrc.yml'),
+    'nodeLinker: pnp\nenableImmutableInstalls: false\nenableTelemetry: false\n',
+  );
+  const env = { ...process.env, YARN_ENABLE_IMMUTABLE_INSTALLS: 'false' };
+  install(process.execPath, [yarn, 'install'], { env });
+  if (!existsSync(join(project, '.pnp.cjs'))) {
+    throw new Failure('yarn install wrote no .pnp.cjs');
+  }
+  expectProjectMermaid({ cmd: process.execPath, args: [yarn] });
+
+  // Outside the PnP runtime there is no node_modules to find mermaid in. The
+  // installed CLI lives in Yarn's zip cache, which plain node can't run, so
+  // this runs this checkout's build: a mermaid-lint installed elsewhere (a
+  // global install, say) linting a PnP project.
+  const cli = join(ROOT, 'packages/cli/dist/cli.js');
+  const args = [cli, 'diagram.mmd', '--format', 'json'];
+  // spawn skips undefined entries: no inherited `--require .pnp.cjs`.
+  const plainEnv = { ...process.env, NODE_OPTIONS: undefined };
+  const res = run(process.execPath, args, { env: plainEnv });
+  expectConfigError(process.execPath, args, res, "Under Yarn Plug'n'Play");
+}
+
+try {
+  main();
+  rmSync(work, { recursive: true, force: true });
+  console.log(`ok ${manager}`);
+} catch (err) {
+  if (!(err instanceof Failure)) throw err;
+  console.error(`FAIL ${manager}: ${err.message}`);
+  console.error(`(left ${work} for inspection)`);
+  process.exit(1);
+}

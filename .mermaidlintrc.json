@@ -2,7 +2,8 @@
   "ignore": [
     "packages/*/test/**",
     "packages/vscode/demo/**",
-    "packages/vscode/e2e/**"
+    "packages/vscode/e2e/**",
+    "scripts/pm-integration/fixture/**"
   ],
   "strict": true
 }
