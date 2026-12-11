@@ -112,9 +112,10 @@ CI (`.github/workflows/ci.yml`) has four jobs: a run-once `quality` job (lint �
 build → typedoc API-docs + Cloudflare safety check), a `test` job across a Node
 matrix (22/24/26), a single-Node `windows-latest` test job, and a single-Node
 VS Code e2e job — see [docs/node-support.md](docs/node-support.md) for why it's
-split this way. Both test jobs split the vitest files across runners
-(`--shard`, balanced by `vitest.sequencer.ts`): each Node version shows as two
-checks (`1/2`, `2/2`) and Windows as three. The Windows job is the only place `win32`-gated tests run, so a
+split this way. Only the Windows job splits the vitest files across runners
+(`--shard`, balanced by `vitest.sequencer.ts`), showing as two checks (`1/2`,
+`2/2`); each Node version is one check. A new push to a PR cancels that PR's
+older run. The Windows job is the only place `win32`-gated tests run, so a
 change to path handling, glob expansion, or discovery is not verified until it
 is green there. Run
 these locally before pushing. **Lint/format is [Biome](https://biomejs.dev), not
