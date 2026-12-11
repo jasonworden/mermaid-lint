@@ -11,11 +11,15 @@
     "build": "pnpm -r build",
     "pretest": "pnpm -r build",
     "test": "vitest run",
+    "test:mermaid13": "MERMAID_LINT_SPIKE_BACKEND=13 vitest run",
     "test:watch": "vitest",
     "lint": "biome check .",
     "bench": "node scripts/bench-semantic.mjs",
     "bench:types": "node scripts/bench-types.mjs",
     "probe:parity": "node scripts/parity-probe.mjs",
+    "probe:mermaid13": "node scripts/mermaid13-probe.mjs",
+    "probe:mermaid13-lsp": "node scripts/mermaid13-lsp-probe.mjs",
+    "bench:mermaid13": "node scripts/mermaid13-bench.mjs",
     "prepare": "husky || true"
   },
   "lint-staged": {
@@ -23,6 +27,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",
+    "@mermaid-js/language-server": "13.0.0-beta.5",
+    "@mermaid-js/language-service": "13.0.0-beta.5",
     "@types/node": "catalog:",
     "ajv": "^8.20.0",
     "husky": "^9.1.7",

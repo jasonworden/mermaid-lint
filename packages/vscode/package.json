@@ -74,6 +74,7 @@
   "scripts": {
     "build": "tsc --noEmit && node esbuild.mjs",
     "test:e2e": "node esbuild.mjs && node e2e/runTest.cjs",
+    "spike13:e2e": "node esbuild.mjs && node e2e/spike13/runSpike.cjs",
     "package": "bash scripts/package-vsix.sh"
   },
   "dependencies": {
@@ -86,6 +87,7 @@
     "esbuild": "^0.28.1",
     "glob": "^14.0.9",
     "ovsx": "^1.4.0",
+    "vscode-languageclient": "^9.0.1",
     "zora": "^6.0.4"
   }
 }

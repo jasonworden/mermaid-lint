@@ -9,6 +9,7 @@ import { RULE_DEFAULTS, type ResolvedRules } from './rules.js';
 import { type SemanticWarning, checkSemantics } from './semantic/index.js';
 import type { SuppressionIndex } from './suppress.js';
 import { detectDiagramType } from './type-detect.js';
+import { validateWithMermaid13 } from './validate13.js';
 
 export type { SemanticWarning };
 
@@ -945,6 +946,18 @@ export async function validateBlock(
 
   const warnings = checkSemantics(block, rules, index);
 
+  // SPIKE (#229): MERMAID_LINT_SPIKE_BACKEND=13 swaps both tiers for mermaid
+  // 13, so the existing suite can be run against it. Not a supported setting.
+  if (process.env.MERMAID_LINT_SPIKE_BACKEND === '13') {
+    const error = await mermaid13Error(body);
+    if (!error) return { ok: true, warnings };
+    return {
+      ok: false,
+      error,
+      warnings: withoutRestatements(body, error, warnings),
+    };
+  }
+
   const mermanResult = await validateWithMerman(body);
 
   if (mermanResult.valid && mermanVerdictIsTrustworthy(body)) {
@@ -964,4 +977,31 @@ export async function validateBlock(
     };
   }
   return { ok: true, warnings };
+}
+
+/**
+ * SPIKE (#229): mermaid 13's verdict on `body` as a {@link ValidationError},
+ * or `undefined` when it parses. The thinnest adapter that fits the type: no
+ * translation of messages, no suggestion, no fix.
+ */
+async function mermaid13Error(
+  body: string,
+): Promise<ValidationError | undefined> {
+  const result = await validateWithMermaid13(body);
+  if (result.ok) return undefined;
+  const { message, raw, line, col } = result.error;
+  // At the end of the text 13 reports the line after the last one, which for a
+  // fenced block is the closing fence. Pull it back onto the body.
+  // Counted with a loop, not `/\n+$/`: that regex backtracks quadratically on
+  // a body of many newlines.
+  let end = body.length;
+  while (end > 0 && body[end - 1] === '\n') end--;
+  const lines = body.slice(0, end).split('\n').length;
+  const clamped = line !== undefined && line > lines;
+  return {
+    message,
+    raw,
+    ...(line !== undefined ? { line: clamped ? lines : line } : {}),
+    ...(col !== undefined && !clamped ? { col } : {}),
+  };
 }
