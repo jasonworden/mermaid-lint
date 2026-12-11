@@ -266,12 +266,16 @@ Semantic findings are reported but never auto-changed.
 
 `mermaid-lint fmt` lays out diagrams so that a repo's diagrams look alike:
 
-- indents each block by how deeply it is nested: flowchart `subgraph … end`,
-  state `state X { … }`, and sequence `alt`/`loop`/`opt`/`par`/`critical`/
-  `break`/`rect`/`box … end`, with `else`/`and`/`option` level with their
-  block's opening line
-- trims trailing whitespace, except after a flowchart `subgraph` header, where
-  mermaid reads it (`subgraph S ` gets a generated id rather than `S`)
+- indents each block by how deeply it is nested, in these diagram types:
+  - `flowchart` / `graph`: `subgraph … end`
+  - `sequenceDiagram`: `alt`/`loop`/`opt`/`par`/`critical`/`break`/`rect`/
+    `box … end`, with `else`/`and`/`option` level with their block's opening
+    line
+  - `stateDiagram` / `stateDiagram-v2`: `state X { … }`
+  - `classDiagram` / `classDiagram-v2`: `class X { … }` and `namespace N { … }`
+- trims trailing whitespace, except where mermaid reads it: after a flowchart
+  `subgraph` header (`subgraph S ` gets a generated id rather than `S`), and on
+  a `classDiagram` `style` line
 - collapses runs of blank lines into one, and drops blank lines at the start
   and end of a diagram
 
@@ -289,8 +293,7 @@ did. `fmt` never rewrites the text of a statement: label spacing, arrows and
 quoting stay as you wrote them (`--fix` handles mechanical syntax fixes).
 It also leaves these byte for byte:
 
-- every diagram type other than `flowchart`, `graph`, `sequenceDiagram`, and
-  `stateDiagram` / `stateDiagram-v2`. Indentation is structure in some types
+- every diagram type not listed above. Indentation is structure in some types
   (mindmap, kanban, treeView, timeline), and the rest have not been checked yet.
 - frontmatter, and text that spans lines: a quoted label continued on the next
   line, `accDescr { … }`, a multi-line `%%{ … }%%` directive, and a state

@@ -16,7 +16,8 @@ import { detectDiagramType } from '../src/type-detect.js';
  * - `exact`: the renders are deterministic, so the SVGs must match byte for
  *   byte.
  * - `numbers`: the renders vary run to run (sequence diagrams number their
- *   actor lines from a counter that survives between renders), so every
+ *   actor lines, and class diagrams their node ids, from a counter that
+ *   survives between renders), so every
  *   number is masked before comparing. The original is also rendered twice as
  *   a control: if even that pair differs once masked, the type is not
  *   comparable and the test fails, rather than passing on a comparison that
@@ -31,6 +32,8 @@ const RENDER_CHECKS: Record<string, 'exact' | 'numbers'> = {
   stateDiagram: 'exact',
   'stateDiagram-v2': 'exact',
   sequenceDiagram: 'numbers',
+  classDiagram: 'numbers',
+  'classDiagram-v2': 'numbers',
 };
 
 const lines = (...ls: string[]) => ls.join('\n');
@@ -105,10 +108,20 @@ const TEXT_FIXTURES: [string, string][] = [
   ],
 ];
 
-const dir = join(import.meta.dirname, 'fixtures/parity/valid');
-const parity: [string, string][] = readdirSync(dir)
-  .filter((f) => f.endsWith('.mmd'))
-  .map((f) => [f, readFileSync(join(dir, f), 'utf8').replace(/\n+$/, '')]);
+// The parity fixtures, plus fixtures/format: diagrams written to exercise the
+// formatter's own constructs in each type it lays out.
+const parity: [string, string][] = [
+  'fixtures/parity/valid',
+  'fixtures/format',
+].flatMap((d) => {
+  const dir = join(import.meta.dirname, d);
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.mmd'))
+    .map((f): [string, string] => [
+      f,
+      readFileSync(join(dir, f), 'utf8').replace(/\n+$/, ''),
+    ]);
+});
 
 // Scramble the layout as format.test.ts does — strip or deepen indentation
 // and pad with blank lines — so the formatter has real re-indenting to do.
