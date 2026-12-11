@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { type DiscoverOptions, discoverFiles } from './discover.js';
 import { type Block, extractMermaidBlocks } from './extract.js';
 import { type Diagnostic, blockToDiagnostics } from './markdown-adapter.js';
+import { type MermaidSetting, mermaidSource } from './mermaid-source.js';
 import { type RulesConfig, resolveRules } from './rules.js';
 
 // Framework-agnostic building blocks shared by the test-runner adapters
@@ -14,6 +15,11 @@ import { type RulesConfig, resolveRules } from './rules.js';
 export interface LintFilesOptions extends DiscoverOptions {
   /** Per-rule severity overrides layered over the defaults (see `resolveRules`). */
   rules?: RulesConfig;
+  /**
+   * Which `mermaid` gives the verdict. `'project'` resolves the project's own
+   * copy from `process.cwd()`; the default is the copy core bundles.
+   */
+  mermaid?: MermaidSetting;
 }
 
 /** A single Mermaid block paired with every diagnostic core produced for it. */
@@ -50,20 +56,26 @@ export function collectMermaidBlocks(opts: DiscoverOptions = {}): Block[] {
  * findings (severity `warning` or `error`, per the resolved rules) are included.
  * Use {@link selectFailures} to apply a `strict` policy.
  *
- * @param opts - Discovery options plus optional per-rule severities.
+ * @param opts - Discovery options plus optional per-rule severities and
+ *   `mermaid` setting.
  * @returns One `{ block, diagnostics }` entry per Mermaid block.
+ * @throws `MermaidSourceError` if `opts.mermaid` is `'project'` and the
+ *   project's `mermaid` cannot be loaded.
  * @public
  */
 export async function lintMermaidFiles(
   opts: LintFilesOptions = {},
 ): Promise<MermaidBlockResult[]> {
-  const { rules, ...discoverOpts } = opts;
+  const { rules, mermaid, ...discoverOpts } = opts;
   const resolved = resolveRules({ rules });
+  const source = mermaidSource(mermaid, process.cwd());
   const blocks = collectMermaidBlocks(discoverOpts);
   return Promise.all(
     blocks.map(async (block) => ({
       block,
-      diagnostics: await blockToDiagnostics(block, resolved),
+      diagnostics: await blockToDiagnostics(block, resolved, {
+        mermaid: source,
+      }),
     })),
   );
 }

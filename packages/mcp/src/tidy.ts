@@ -2,6 +2,7 @@ import {
   FORMAT_SKIP_REASONS,
   type FormatChange,
   type MermaidLintConfig,
+  type MermaidSource,
   fixAndFormat,
 } from '@mermaid-lint/core';
 import type { FormatSkipped } from './format.js';
@@ -84,6 +85,8 @@ export interface TidyResult {
  *   core's `validateConfig`. Its `fences` decides which blocks are fixed and
  *   formatted and its `fmt.indent` the width, as for `mermaid-lint fix`; the
  *   rest applies to `validation` only.
+ * @param mermaid - The `mermaid` `validation` runs, as for
+ *   {@link validateMermaid}. Fixing and formatting never parse.
  * @returns The final text, where it changed, the blocks left unformatted,
  *   and the verdict on the text.
  * @public
@@ -91,6 +94,7 @@ export interface TidyResult {
 export async function tidyMermaid(
   input: TidyInput,
   config: MermaidLintConfig = {},
+  mermaid?: MermaidSource,
 ): Promise<TidyResult> {
   const { diagram, strict } = input;
   const path = documentPath(diagram, input.path);
@@ -108,6 +112,10 @@ export async function tidyMermaid(
       reason,
       message: FORMAT_SKIP_REASONS[reason],
     })),
-    validation: await validateMermaid({ diagram: text, path, strict }, config),
+    validation: await validateMermaid(
+      { diagram: text, path, strict },
+      config,
+      mermaid,
+    ),
   };
 }

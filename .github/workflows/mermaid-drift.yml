@@ -1,0 +1,43 @@
+name: mermaid drift
+
+# Weekly check that the latest mermaid 12.x still gives the parity fixtures
+# the verdicts core's pinned copy does. A project with `"mermaid": "project"`
+# validates with whatever 12.x it installs, so a new minor that changes a
+# verdict shows up here first. Informational: it never runs on pull requests
+# and is not a required check. A failure lists each fixture that drifted.
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # pnpm version comes from the "packageManager" field in package.json.
+      - uses: pnpm/action-setup@v6
+
+      # Node 26, the LTS every single-version job pins (see AGENTS.md).
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install
+
+      # The script imports core's dist.
+      - name: Build
+        run: pnpm --filter @mermaid-lint/core build
+
+      - name: Install the latest mermaid 12.x
+        run: npm install --prefix "$RUNNER_TEMP/mermaid" --no-audit --no-fund 'mermaid@^12'
+
+      - name: Check the parity fixtures for drift
+        run: pnpm drift:mermaid "$RUNNER_TEMP/mermaid"

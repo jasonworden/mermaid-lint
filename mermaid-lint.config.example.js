@@ -41,4 +41,7 @@ export default {
   // 'backtick' → ```mermaid … ```   'tilde' → ~~~mermaid … ~~~
   // Restrict to ['backtick'] to ignore tilde fences.
   // fences: ['backtick', 'tilde'],
+  // Which mermaid gives the verdict: 'bundled' (default, the copy mermaid-lint
+  // ships) or 'project' (the one your project installs; same major only).
+  // mermaid: 'bundled',
 };

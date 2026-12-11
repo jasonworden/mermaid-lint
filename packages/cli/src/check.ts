@@ -99,7 +99,7 @@ export async function runCheck(argv: string[]): Promise<number> {
   }
   const prepared = await prepareRun(args);
   if (typeof prepared === 'number') return prepared;
-  const { files, rules, strict, fences, stdinEntry } = prepared;
+  const { files, rules, strict, fences, mermaid, stdinEntry } = prepared;
   if (stdinEntry && files.length > 0) {
     // As for fmt: one document per run when it comes from stdin.
     process.stderr.write('error: - cannot be combined with paths for check\n');
@@ -114,6 +114,7 @@ export async function runCheck(argv: string[]): Promise<number> {
       ? openLintCache({
           location: args.cacheLocation,
           cliVersion: version,
+          mermaid,
           rules,
           fences,
         })
@@ -149,7 +150,7 @@ export async function runCheck(argv: string[]): Promise<number> {
     };
     const run = args.format === 'json' ? runJsonMode : runSarifMode;
     // An unreadable file exits 2, as in check's text mode.
-    const code = await run(files, rules, strict, fences, {
+    const code = await run(files, rules, strict, fences, mermaid, {
       stdinEntry,
       cache,
       layout,
@@ -186,7 +187,7 @@ export async function runCheck(argv: string[]): Promise<number> {
   ) => {
     printFindings(
       name,
-      await lintContent(path, text, rules, fences, fileCache),
+      await lintContent(path, text, rules, fences, mermaid, fileCache),
       showWarnings,
       counts,
     );

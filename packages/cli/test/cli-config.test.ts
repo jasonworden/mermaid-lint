@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { makeMermaidProject } from '../../core/test/helpers/mermaid-project.js';
 import { run, runWithStdin } from './cli-helpers.js';
 
 // The CLI suite is split across cli*.test.ts files by topic so vitest can run
@@ -431,5 +432,203 @@ describe('mermaid-lint CLI', () => {
   it('exits 2 when --exclude requires an argument', () => {
     const r = run(['--exclude'], '.');
     expect(r.status).toBe(2);
+  });
+  describe('"mermaid": "project"', () => {
+    const BROKEN = 'graph TD\n  A-->\n';
+    const NOTE =
+      'note: using project mermaid 12.9.0 (tested with 12.4.1); line numbers may be off where mermaid changed its preprocessing';
+
+    /** A stub-mermaid project holding a diagram the bundled parsers reject. */
+    async function project(
+      version: string,
+      setting: string | null = 'project',
+    ): Promise<string> {
+      const dir = await makeMermaidProject({ version });
+      writeFileSync(join(dir, 'a.mmd'), BROKEN);
+      if (setting !== null) {
+        writeFileSync(
+          join(dir, '.mermaidlintrc.json'),
+          JSON.stringify({ mermaid: setting }),
+        );
+      }
+      return dir;
+    }
+
+    it("validates with the project's mermaid", async () => {
+      const dir = await project('12.9.0');
+      expect(run(['a.mmd'], dir).status).toBe(0);
+    });
+
+    it('the same project without the setting uses the bundled mermaid', async () => {
+      const dir = await project('12.9.0', null);
+      expect(run(['a.mmd'], dir).status).toBe(1);
+    });
+
+    it('reports the project version in --format json', async () => {
+      const dir = await project('12.9.0');
+      const r = run(['--format', 'json', 'a.mmd'], dir);
+      expect(r.status).toBe(0);
+      expect(JSON.parse(r.stdout).versions.mermaid).toBe('12.9.0');
+    });
+
+    it('reports the bundled version in --format json when unset', async () => {
+      const dir = await project('12.9.0', null);
+      const r = run(['--format', 'json', 'a.mmd'], dir);
+      expect(JSON.parse(r.stdout).versions.mermaid).toBe('12.4.1');
+    });
+
+    it('notes a different version once on stderr', async () => {
+      const dir = await project('12.9.0');
+      const r = run(['a.mmd'], dir);
+      expect(r.stderr.split(NOTE)).toHaveLength(2);
+    });
+
+    it('does not note the tested version', async () => {
+      const dir = await project('12.4.1');
+      expect(run(['a.mmd'], dir).stderr).not.toContain('note: using');
+    });
+
+    it('does not note anything when the setting is unset', async () => {
+      const dir = await project('12.9.0', null);
+      expect(run(['a.mmd'], dir).stderr).not.toContain('note: using');
+    });
+
+    it('keeps stderr silent in --format json and sarif', async () => {
+      const dir = await project('12.9.0');
+      for (const format of ['json', 'sarif']) {
+        const r = run(['--format', format, 'a.mmd'], dir);
+        expect(r.stderr).toBe('');
+      }
+    });
+
+    it('refuses another major with a config error, before linting', async () => {
+      const dir = await project('11.4.0');
+      const r = run(['a.mmd'], dir);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain(
+        'config error: project mermaid 11.4.0 is not supported; mermaid-lint supports 12.x (tested with 12.4.1)',
+      );
+      expect(r.stderr).not.toContain('checked');
+    });
+
+    it('refuses a project with no mermaid installed', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      writeFileSync(join(dir, 'a.mmd'), BROKEN);
+      writeFileSync(
+        join(dir, '.mermaidlintrc.json'),
+        JSON.stringify({ mermaid: 'project' }),
+      );
+      const r = run(['a.mmd'], dir);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toMatch(/^config error: mermaid is set to "project"/);
+    });
+
+    it('rejects an unknown setting', async () => {
+      const dir = await project('12.9.0', 'nearby');
+      const r = run(['a.mmd'], dir);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain('config error:');
+    });
+
+    it("looks up mermaid from the config file's directory", async () => {
+      const root = await project('12.9.0');
+      const sub = join(root, 'sub');
+      mkdirSync(sub);
+      const r = run(['../a.mmd'], sub);
+      expect(r.status).toBe(0);
+      expect(r.stderr).toContain('note: using project mermaid 12.9.0');
+    });
+
+    describe('check and fix', () => {
+      it('check --format json validates with it and reports its version', async () => {
+        const dir = await project('12.9.0');
+        const r = run(['check', '--format', 'json', 'a.mmd'], dir);
+        expect(r.stderr).toBe('');
+        const json = JSON.parse(r.stdout);
+        expect(json.versions.mermaid).toBe('12.9.0');
+        expect(json.files[0].diagrams[0].ok).toBe(true);
+      });
+
+      it('check --format json reports the bundled version when unset', async () => {
+        const dir = await project('12.9.0', null);
+        const r = run(['check', '--format', 'json', 'a.mmd'], dir);
+        const json = JSON.parse(r.stdout);
+        expect(json.versions.mermaid).toBe('12.4.1');
+        expect(json.files[0].diagrams[0].ok).toBe(false);
+      });
+
+      it('check --format sarif validates with it, stderr silent', async () => {
+        const dir = await project('12.9.0');
+        const r = run(['check', '--format', 'sarif', 'a.mmd'], dir);
+        expect(r.stderr).toBe('');
+        const results = JSON.parse(r.stdout).runs[0].results as Array<{
+          ruleId: string;
+        }>;
+        expect(results.map((x) => x.ruleId)).not.toContain('mermaid-syntax');
+      });
+
+      it('check validates stdin with it', async () => {
+        const dir = await project('12.9.0');
+        const r = runWithStdin(['check', '--format', 'json', '-'], dir, BROKEN);
+        const json = JSON.parse(r.stdout);
+        expect(json.versions.mermaid).toBe('12.9.0');
+        expect(json.files[0].diagrams[0].ok).toBe(true);
+      });
+
+      it('check notes a different version once, even if the config sets format json', async () => {
+        const dir = await project('12.9.0');
+        writeFileSync(
+          join(dir, '.mermaidlintrc.json'),
+          JSON.stringify({ mermaid: 'project', format: 'json' }),
+        );
+        const r = run(['check', 'a.mmd'], dir);
+        expect(r.stderr.split(NOTE)).toHaveLength(2);
+        expect(r.stderr).not.toContain('failure');
+      });
+
+      it('check refuses another major before linting', async () => {
+        const dir = await project('11.4.0');
+        const r = run(['check', '--format', 'json', 'a.mmd'], dir);
+        expect(r.status).toBe(2);
+        expect(r.stdout).toBe('');
+        expect(r.stderr).toContain(
+          'config error: project mermaid 11.4.0 is not supported;',
+        );
+      });
+
+      it('fix --check and fix --diff validate what is left with it', async () => {
+        const dir = await project('12.9.0');
+        for (const flag of ['--check', '--diff']) {
+          const r = run(['fix', flag, 'a.mmd'], dir);
+          expect(r.stderr.split(NOTE)).toHaveLength(2);
+          expect(r.stderr).not.toContain('failure');
+        }
+        const unset = await project('12.9.0', null);
+        expect(run(['fix', '--check', 'a.mmd'], unset).stderr).toContain(
+          'failure',
+        );
+      });
+
+      it('fix validates stdin with it', async () => {
+        const dir = await project('12.9.0');
+        const r = runWithStdin(['fix', '-'], dir, BROKEN);
+        expect(r.stderr).not.toContain('failure');
+      });
+
+      it('fix refuses another major before fixing', async () => {
+        const dir = await project('11.4.0');
+        const r = run(['fix', '--check', 'a.mmd'], dir);
+        expect(r.status).toBe(2);
+        expect(r.stderr).toContain(
+          'config error: project mermaid 11.4.0 is not supported;',
+        );
+      });
+    });
+
+    it('fmt neither loads nor reports the project mermaid', async () => {
+      const dir = await project('11.4.0');
+      const r = run(['fmt', '--check', 'a.mmd'], dir);
+      expect(r.stderr).not.toContain('config error');
+    });
   });
 });

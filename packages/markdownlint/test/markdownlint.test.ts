@@ -14,6 +14,7 @@ vi.mock('@mermaid-lint/core', async (importActual) => {
 });
 
 import { lintMarkdown } from '@mermaid-lint/core';
+import { makeMermaidProject } from '../../core/test/helpers/mermaid-project.js';
 import mermaidRules, { all, recommended, rules } from '../index.js';
 
 /** Build a markdownlint config that enables exactly the given rules by name. */
@@ -165,6 +166,77 @@ describe('@mermaid-lint/markdownlint — fences config', () => {
       'mermaid-syntax': { fences: ['backtick'] },
     });
     expect(firedNames(result).has('mermaid-syntax')).toBe(true);
+  });
+});
+
+describe('@mermaid-lint/markdownlint — mermaid config', () => {
+  async function withRejectingProject<T>(run: () => Promise<T>): Promise<T> {
+    const dir = await makeMermaidProject({
+      version: '12.9.0',
+      accept: 'NEVER',
+    });
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    try {
+      return await run();
+    } finally {
+      cwd.mockRestore();
+    }
+  }
+
+  it('validates with the project mermaid when the syntax rule sets "project"', async () => {
+    const result = await withRejectingProject(() =>
+      lintWith(VALID, [rules.syntax], {
+        'mermaid-syntax': { mermaid: 'project' },
+      }),
+    );
+    expect(firedNames(result).has('mermaid-syntax')).toBe(true);
+  });
+
+  it('stays on the bundled mermaid when unset or "bundled"', async () => {
+    for (const config of [{}, { mermaid: 'bundled' }]) {
+      const result = await withRejectingProject(() =>
+        lintWith(VALID, [rules.syntax], { 'mermaid-syntax': config }),
+      );
+      expect(result['test.md']).toHaveLength(0);
+    }
+  });
+
+  it('rejects an invalid value rather than falling back to bundled', async () => {
+    await expect(
+      withRejectingProject(() =>
+        lintWith(VALID, [rules.syntax], {
+          'mermaid-syntax': { mermaid: 'Project' },
+        }),
+      ),
+    ).rejects.toThrow(
+      'mermaid-syntax: mermaid must be "bundled" or "project", got: "Project"',
+    );
+    await expect(
+      withRejectingProject(() =>
+        lintWith(VALID, [rules['duplicate-ids']], {
+          'mermaid-duplicate-ids': { mermaid: 'local' },
+        }),
+      ),
+    ).rejects.toThrow(
+      'mermaid-duplicate-ids: mermaid must be "bundled" or "project", got: "local"',
+    );
+  });
+
+  it('keeps one validation per setting for the same file', async () => {
+    vi.mocked(lintMarkdown).mockClear();
+    const result = await withRejectingProject(() =>
+      lintWith(VALID, [rules.syntax, rules['duplicate-ids']], {
+        'mermaid-syntax': { mermaid: 'project' },
+      }),
+    );
+    // The syntax rule reports under the project mermaid; duplicate-ids has no
+    // option, so it validates (once) on its own sub-key.
+    expect(firedNames(result).has('mermaid-syntax')).toBe(true);
+    expect(vi.mocked(lintMarkdown)).toHaveBeenCalledTimes(2);
+    const settings = vi
+      .mocked(lintMarkdown)
+      .mock.calls.map(([, , options]) => options?.mermaid?.from);
+    expect(settings.sort()).toEqual(['bundled', 'project']);
   });
 });
 

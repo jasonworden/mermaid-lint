@@ -2,7 +2,7 @@
   "name": "mermaid-lint-vscode",
   "displayName": "Mermaid Lint",
   "description": "Live Mermaid diagram validation — inline squiggles, hover, and quick-fixes in Markdown fenced blocks (.md, .markdown) and standalone .mmd files.",
-  "version": "0.15.1",
+  "version": "0.16.0",
   "private": true,
   "license": "MIT",
   "publisher": "mermaid-lint",
@@ -32,6 +32,12 @@
   "main": "./dist/extension.cjs",
   "files": ["dist"],
   "activationEvents": ["onLanguage:markdown", "onLanguage:mermaid"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "In an untrusted workspace, JavaScript config files are not loaded and \"mermaid\": \"project\" is ignored (the bundled mermaid is used)."
+    }
+  },
   "contributes": {
     "languages": [
       {

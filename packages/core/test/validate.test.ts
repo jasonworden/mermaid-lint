@@ -1,11 +1,15 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Block } from '../src/extract.js';
+import { MermaidSourceError } from '../src/mermaid-source.js';
 import { detectDiagramType } from '../src/type-detect.js';
 import {
   mapParserMessageLines,
   validateBlock,
   validateWithMermaidJS,
 } from '../src/validate.js';
+import { makeMermaidProject } from './helpers/mermaid-project.js';
 
 function makeBlock(body: string): Block {
   return {
@@ -1142,5 +1146,62 @@ describe('mapParserMessageLines', () => {
   it('does not rewrite `on line N` in any other module sentence', () => {
     const msg = 'Something else went wrong on line 3';
     expect(mapParserMessageLines(msg, (n) => n + 4)).toBe(msg);
+  });
+});
+
+describe('caller-supplied mermaid source', () => {
+  const project = (baseDir: string) => ({ from: 'project', baseDir }) as const;
+
+  it('project mermaid can accept what bundled rejects', async () => {
+    const src = project(
+      await makeMermaidProject({ version: '12.9.0', accept: 'A-->' }),
+    );
+    expect(
+      await validateWithMermaidJS('graph TD\n  A-->', { mermaid: src }),
+    ).toEqual({ ok: true });
+    expect((await validateWithMermaidJS('graph TD\n  A-->')).ok).toBe(false);
+  });
+
+  it('project mermaid can reject what bundled and merman accept', async () => {
+    const src = project(
+      await makeMermaidProject({ version: '12.9.0', accept: 'NEVER' }),
+    );
+    const result = await validateBlock(
+      makeBlock('graph TD\n  A-->B'),
+      undefined,
+      undefined,
+      { mermaid: src },
+    );
+    expect(result.ok).toBe(false);
+  });
+
+  it('exact bundled version keeps the fast path', async () => {
+    const src = project(
+      await makeMermaidProject({ version: '12.4.1', accept: 'NEVER' }),
+    );
+    const result = await validateBlock(
+      makeBlock('graph TD\n  A-->B'),
+      undefined,
+      undefined,
+      { mermaid: src },
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it('leaves structural checks to run without loading mermaid', async () => {
+    const missing = project(join(tmpdir(), 'mermaid-lint-no-such-project'));
+    const result = await validateBlock(makeBlock('   '), undefined, undefined, {
+      mermaid: missing,
+    });
+    expect(result.ok).toBe(false);
+  });
+
+  it('propagates a MermaidSourceError', async () => {
+    const missing = project(join(tmpdir(), 'mermaid-lint-no-such-project'));
+    await expect(
+      validateBlock(makeBlock('graph TD\n  A-->B'), undefined, undefined, {
+        mermaid: missing,
+      }),
+    ).rejects.toBeInstanceOf(MermaidSourceError);
   });
 });

@@ -1,6 +1,7 @@
 import {
   type Diagnostic,
   type MermaidLintConfig,
+  type MermaidSource,
   extractMermaidBlocks,
   lintDocument,
   resolveRules,
@@ -114,6 +115,9 @@ export function documentPath(text: string, path?: string): string {
  * @param config - A project's mermaid-lint config, already checked with
  *   core's `validateConfig`. Its `rules`, `semantic`, `fences` and `strict`
  *   apply as they do in the CLI; the default is the built-in rule severities.
+ * @param mermaid - The `mermaid` the parser fallback runs: the project's, when
+ *   the config opts in and the caller has checked the trust gate. Defaults to
+ *   the bundled one.
  * @returns The verdict, its diagnostics split by severity, and the diagrams
  *   that were checked.
  * @public
@@ -121,6 +125,7 @@ export function documentPath(text: string, path?: string): string {
 export async function validateMermaid(
   input: ValidateInput,
   config: MermaidLintConfig = {},
+  mermaid?: MermaidSource,
 ): Promise<ValidateResult> {
   const { diagram } = input;
   const strict = input.strict ?? config.strict ?? false;
@@ -128,7 +133,7 @@ export async function validateMermaid(
   const { blocks, document } = await lintDocument(
     path,
     diagram,
-    { fences: config.fences },
+    { fences: config.fences, mermaid },
     resolveRules({
       rules: config.rules,
       semantic: config.semantic === false ? false : undefined,

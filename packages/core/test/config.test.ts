@@ -182,6 +182,8 @@ describe('validateConfig', () => {
     ).toBeUndefined();
     expect(validateConfig({ fmt: { indent: 'tab' } })).toBeUndefined();
     expect(validateConfig({ fmt: {} })).toBeUndefined();
+    expect(validateConfig({ mermaid: 'project' })).toBeUndefined();
+    expect(validateConfig({ mermaid: 'bundled' })).toBeUndefined();
   });
 
   // A config file is untyped: these are what a user can actually write.
@@ -197,6 +199,10 @@ describe('validateConfig', () => {
     [
       { fences: 'backtick' },
       'fences must be an array of "backtick" and/or "tilde"',
+    ],
+    [
+      { mermaid: 'local' },
+      'mermaid must be "bundled" or "project", got: "local"',
     ],
     [{ rules: 'strict' }, 'rules must be an object'],
     [{ fmt: 2 }, 'fmt must be an object'],

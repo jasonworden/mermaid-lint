@@ -3,6 +3,12 @@ import { explainParseError } from './explain/index.js';
 import { parseRawError } from './explain/parse-raw.js';
 import type { Block } from './extract.js';
 import { locateHeader } from './header.js';
+import {
+  BUNDLED,
+  type MermaidLike,
+  type MermaidSource,
+  loadMermaid,
+} from './mermaid-source.js';
 import { validateWithMerman } from './merman.js';
 import { parsedLineToBodyLine } from './preprocess.js';
 import { RULE_DEFAULTS, type ResolvedRules } from './rules.js';
@@ -96,41 +102,23 @@ export type ValidationResult =
   | { ok: true; warnings: SemanticWarning[] }
   | { ok: false; error: ValidationError; warnings: SemanticWarning[] };
 
-// mermaid calls DOMPurify.sanitize during parse for some diagram types.
-// DOMPurify requires a DOM window at module-evaluation time, so we bootstrap
-// jsdom lazily before the first mermaid import via a dynamic import chain.
-let _mermaidPromise: Promise<unknown> | null = null;
-
-async function loadMermaid(): Promise<unknown> {
-  if (!globalThis.window) {
-    const { JSDOM } = await import('jsdom');
-    const { window } = new JSDOM('');
-    Object.defineProperty(globalThis, 'window', {
-      value: window,
-      writable: true,
-      configurable: true,
-    });
-    Object.defineProperty(globalThis, 'document', {
-      value: window.document,
-      writable: true,
-      configurable: true,
-    });
-    // sequenceDiagram `box` parser references bare `Option` (HTMLOptionElement),
-    // which jsdom attaches to window but not globalThis.
-    Object.defineProperty(globalThis, 'Option', {
-      value: (window as unknown as Window & typeof globalThis).Option,
-      writable: true,
-      configurable: true,
-    });
-  }
-  const { default: mermaid } = await import('mermaid');
-  mermaid.initialize({ startOnLoad: false, securityLevel: 'loose' });
-  return mermaid;
+/**
+ * Options for {@link validateWithMermaidJS} and {@link validateBlock}.
+ *
+ * @public
+ */
+export interface ValidateOptions {
+  /**
+   * Which `mermaid` gives the verdict (see `mermaidSource`). Defaults to the
+   * copy core bundles. Anything but the exact bundled version also turns off
+   * the merman fast path, since merman's verdicts were only checked against
+   * that one.
+   */
+  mermaid?: MermaidSource;
 }
 
-function getMermaid(): Promise<unknown> {
-  if (!_mermaidPromise) _mermaidPromise = loadMermaid();
-  return _mermaidPromise;
+function getMermaid(source: MermaidSource): Promise<MermaidLike> {
+  return loadMermaid(source).then((l) => l.mermaid);
 }
 
 /**
@@ -418,12 +406,13 @@ function jisonPosition(
 const MAX_BISECT_LINES = 1000;
 
 /** The message mermaid rejects `body` with, or `undefined` if it accepts it. */
-async function parseMessage(body: string): Promise<string | undefined> {
+async function parseMessage(
+  body: string,
+  source: MermaidSource,
+): Promise<string | undefined> {
   try {
-    const mermaid = await getMermaid();
-    await (
-      mermaid as { parse(text: string, opts: object): Promise<unknown> }
-    ).parse(body, { suppressErrors: false });
+    const mermaid = await getMermaid(source);
+    await mermaid.parse(body, { suppressErrors: false });
     return undefined;
   } catch (err: unknown) {
     const e = err as Record<string, unknown>;
@@ -461,6 +450,7 @@ async function parseMessage(body: string): Promise<string | undefined> {
 async function bisectedLine(
   body: string,
   message: string,
+  source: MermaidSource,
 ): Promise<number | undefined> {
   if (message.startsWith(ECHOES_BODY)) return undefined;
   const lines = body.split('\n');
@@ -472,7 +462,9 @@ async function bisectedLine(
   let hi = lines.length;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
-    if ((await parseMessage(lines.slice(0, mid).join('\n'))) === message)
+    if (
+      (await parseMessage(lines.slice(0, mid).join('\n'), source)) === message
+    )
       hi = mid;
     else lo = mid + 1;
   }
@@ -518,12 +510,13 @@ function refineColumn(
 
 async function runMermaidValidation(
   body: string,
+  source: MermaidSource,
 ): Promise<{ ok: true } | { ok: false; error: ValidationError }> {
+  // Outside the try: a source that cannot load is the caller's problem to
+  // report, not a verdict on this diagram.
+  const mermaid = await getMermaid(source);
   try {
-    const mermaid = await getMermaid();
-    await (
-      mermaid as { parse(text: string, opts: object): Promise<unknown> }
-    ).parse(body, { suppressErrors: false });
+    await mermaid.parse(body, { suppressErrors: false });
     return { ok: true as const };
   } catch (err: unknown) {
     const e = err as Record<string, unknown>;
@@ -554,7 +547,9 @@ async function runMermaidValidation(
     // on the last real line, where the missing terminator belongs.
     const toBody = (n: number) => parsedLineToBodyLine(body, n);
     const line =
-      found === undefined ? await bisectedLine(body, raw) : toBody(found.line);
+      found === undefined
+        ? await bisectedLine(body, raw, source)
+        : toBody(found.line);
 
     // `raw` inherits what `message` used to do: it is the only field left
     // carrying mermaid's citations, so it is the only one mapped. Mapped once,
@@ -600,19 +595,23 @@ async function runMermaidValidation(
 }
 
 /**
- * Validate raw diagram source with the bundled mermaid.js parser, the
- * authoritative engine for error location and final verdict. Boots a jsdom
- * window lazily on first call. Returns a syntax error without semantic
- * warnings; use {@link validateBlock} for the full pipeline.
+ * Validate raw diagram source with mermaid.js (the bundled copy unless
+ * `options.mermaid` names another), the authoritative engine for error
+ * location and final verdict. Boots a jsdom window lazily on first call.
+ * Returns a syntax error without semantic warnings; use {@link validateBlock}
+ * for the full pipeline.
  *
  * @param body - Raw Mermaid diagram source.
+ * @param options - Which `mermaid` to parse with (see {@link ValidateOptions}).
  * @returns `{ ok: true }` if mermaid.js parses it, else `{ ok: false, error }`.
+ * @throws `MermaidSourceError` if `options.mermaid` cannot be loaded.
  * @public
  */
 export async function validateWithMermaidJS(
   body: string,
+  options: ValidateOptions = {},
 ): Promise<{ ok: true } | { ok: false; error: ValidationError }> {
-  return runMermaidValidation(body);
+  return runMermaidValidation(body, options.mermaid ?? BUNDLED);
 }
 
 /**
@@ -915,13 +914,19 @@ function withoutRestatements(
  *   to {@link RULE_DEFAULTS}.
  * @param index - Suppression index to consult for semantic findings. Forwarded
  *   to {@link checkSemantics}.
+ * @param options - Which `mermaid` gives the verdict (see
+ *   {@link ValidateOptions}). Any version but the bundled one skips the fast
+ *   path, so mermaid.js decides every block. Structural defects are reported
+ *   without loading it.
  * @returns A {@link ValidationResult} carrying the verdict and any warnings.
+ * @throws `MermaidSourceError` if `options.mermaid` cannot be loaded.
  * @public
  */
 export async function validateBlock(
   block: Block,
   rules: ResolvedRules = RULE_DEFAULTS,
   index?: SuppressionIndex,
+  options: ValidateOptions = {},
 ): Promise<ValidationResult> {
   const { body } = block;
 
@@ -945,9 +950,21 @@ export async function validateBlock(
 
   const warnings = checkSemantics(block, rules, index);
 
+  // A project source is loaded before merman runs, so an unusable one fails
+  // every block, not only those merman happens to reject. The bundled copy
+  // stays lazy: a block merman settles never imports it.
+  const source = options.mermaid ?? BUNDLED;
+  const matchesBundled =
+    source.from === 'bundled' || (await loadMermaid(source)).matchesBundled;
   const mermanResult = await validateWithMerman(body);
 
-  if (mermanResult.valid && mermanVerdictIsTrustworthy(body)) {
+  // merman's acceptances were only checked against the bundled mermaid, so
+  // any other version decides every block itself.
+  if (
+    matchesBundled &&
+    mermanResult.valid &&
+    mermanVerdictIsTrustworthy(body)
+  ) {
     // Fast path: merman confirmed valid — skip mermaid.js entirely
     return { ok: true, warnings };
   }
@@ -955,7 +972,7 @@ export async function validateBlock(
   // Any non-valid result (parse error, unsupported type, panic) —
   // fall back to mermaid.js which is authoritative for error location and final verdict.
   // If mermaid.js accepts it, trust mermaid.js (merman may be stricter on edge cases).
-  const mermaidResult = await runMermaidValidation(body);
+  const mermaidResult = await runMermaidValidation(body, source);
   if (!mermaidResult.ok) {
     return {
       ok: false,
