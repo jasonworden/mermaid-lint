@@ -151,7 +151,9 @@ GitHub template with this setup already wired together. It includes:
 - CI that runs the same checks
 
 It also renders diagrams with light and dark themes and a zoomable view, and has a gallery of
-14 diagram types. Use it to start a new Astro site, or as a reference for wiring an existing one.
+14 diagram types, which you can browse on the live demo at
+[astro.mermaidlint.com](https://astro.mermaidlint.com). Use it to start a new Astro site, or as a
+reference for wiring an existing one.
 [Introducing astro-mermaid-starter](https://jasonworden.com/blog/introducing-astro-mermaid-starter/)
 walks through what it includes and how to scaffold a site from it.
 
