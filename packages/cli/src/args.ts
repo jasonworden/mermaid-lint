@@ -11,8 +11,6 @@ export type Command = 'lint' | 'doctor' | 'fmt' | 'check' | 'fix';
 
 const FORMATS: Record<'lint' | 'doctor' | 'check', readonly string[]> = {
   lint: ['text', 'json', 'sarif'],
-  // Parsed as lint's, so `--format json` reaches runCheck, which turns it
-  // down with its own message: check reports text only for now.
   check: ['text', 'json', 'sarif'],
   doctor: ['text', 'json', 'mermaid', 'badge', 'markdown'],
 };
@@ -53,30 +51,23 @@ const FMT_REJECTS = new Set([
 /** fmt's own flags, which mean nothing to lint or doctor. */
 const FMT_ONLY = new Set(['--check', '--diff', '--indent']);
 /**
- * Flags `check` has no use for. It never writes, so neither `--fix` nor a
- * cache, and it reads `fmt.indent` from the config as `fmt --check` does,
- * with no `--indent` of its own. It checks files, not stdin.
+ * Flags `check` has no use for. It never fixes, so no `--fix`, and it reads
+ * `fmt.indent` from the config as `fmt --check` does, with no `--indent` of
+ * its own. `--check` is what it always does; `--diff` shows each file that
+ * would be reformatted as fmt --diff shows it. `--cache` caches its lint, as
+ * the lint run's does.
  */
-const CHECK_REJECTS = new Set([
-  '--fix',
-  '--cache',
-  '--cache-location',
-  '-',
-  ...FMT_ONLY,
-]);
+const CHECK_REJECTS = new Set(['--fix', '--check', '--indent']);
 /**
  * Flags `fix` has no use for. It is `--fix` itself, so it takes no `--fix`;
- * it always writes, so no `--check` or `--diff`; it reports in text, and it
- * rewrites files, so it keeps no cache. It fixes files, not stdin.
+ * it reports in text, and it rewrites files, so it keeps no cache.
+ * `--check` and `--diff` make it a dry run, as they make fmt one.
  */
 const FIX_REJECTS = new Set([
   '--fix',
-  '--check',
-  '--diff',
   '--format',
   '--cache',
   '--cache-location',
-  '-',
 ]);
 const REJECTS: Record<Command, ReadonlySet<string>> = {
   lint: FMT_ONLY,

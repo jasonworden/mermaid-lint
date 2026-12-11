@@ -1,0 +1,17 @@
+gantt
+  title A Gantt Diagram
+  accTitle: Release plan
+  accDescr: Two sections of tasks
+  dateFormat YYYY-MM-DD
+  axisFormat %m/%d
+  tickInterval 1week
+  excludes weekends
+  todayMarker off
+  section Section
+    A task :a1, 2014-01-01, 30d
+    Another task :after a1, 20d
+  section Another
+    Task in Another :crit, active, 2014-01-12, 12d
+    another task : 24d
+    Milestone : milestone, m1, 2014-02-20, 0d
+  click a1 href "https://example.com"

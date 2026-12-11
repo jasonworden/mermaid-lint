@@ -6,15 +6,17 @@ import { describe, expect, it } from 'vitest';
 
 const BIN = resolve(import.meta.dirname, '../dist/cli.js');
 
-function cli(args: string[], cwd: string) {
+function cli(args: string[], cwd: string, input?: string) {
   const { NO_COLOR: _, FORCE_COLOR: __, ...inherited } = process.env;
   return spawnSync(process.execPath, [BIN, ...args], {
     cwd,
+    input,
     encoding: 'utf8',
     env: { ...inherited, NO_COLOR: '1', FORCE_COLOR: '0' },
   });
 }
-const run = (args: string[], cwd: string) => cli(['fix', ...args], cwd);
+const run = (args: string[], cwd: string, input?: string) =>
+  cli(['fix', ...args], cwd, input);
 
 function project(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-fix-'));
@@ -132,20 +134,16 @@ describe('mermaid-lint fix', () => {
     );
   });
 
-  it.each([
-    ['--fix'],
-    ['--check'],
-    ['--diff'],
-    ['--format=json'],
-    ['--cache'],
-    ['-'],
-  ])('rejects %s as a usage error', (flag) => {
-    const dir = project({ 'flow.mmd': BOTH_MMD });
-    const r = run([flag, 'flow.mmd'], dir);
-    expect(r.status).toBe(2);
-    expect(r.stderr).toContain('is not supported by fix');
-    expect(readFileSync(join(dir, 'flow.mmd'), 'utf8')).toBe(BOTH_MMD);
-  });
+  it.each([['--fix'], ['--format=json'], ['--cache']])(
+    'rejects %s as a usage error',
+    (flag) => {
+      const dir = project({ 'flow.mmd': BOTH_MMD });
+      const r = run([flag, 'flow.mmd'], dir);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain('is not supported by fix');
+      expect(readFileSync(join(dir, 'flow.mmd'), 'utf8')).toBe(BOTH_MMD);
+    },
+  );
 
   it('exits 2 when no files are found', () => {
     const r = run(['nothing-*.md'], project({}));
@@ -158,5 +156,119 @@ describe('mermaid-lint fix', () => {
     expect(readFileSync(join(dir, 'flow.mmd'), 'utf8')).toBe(
       'flowchart TD\nsubgraph S\nA --> B\nend\n',
     );
+  });
+
+  describe('stdin (-)', () => {
+    it.each([
+      ['a bare diagram', BOTH_MMD, BOTH_FIXED_MMD],
+      ['Markdown', md(BOTH_MMD), md(BOTH_FIXED_MMD)],
+    ])('writes %s, fixed and formatted, to stdout', (_, src, out) => {
+      const dir = project({});
+      const r = run(['-'], dir, src);
+      expect(r.status).toBe(0);
+      expect(r.stdout).toBe(out);
+      expect(r.stderr).toContain('fixed <stdin>');
+    });
+
+    it('writes an already clean document back unchanged', () => {
+      const r = run(['-'], project({}), BOTH_FIXED_MMD);
+      expect(r.status).toBe(0);
+      expect(r.stdout).toBe(BOTH_FIXED_MMD);
+      expect(r.stderr).toContain('fixed nothing');
+    });
+
+    it('reports what is left on stderr, keeping stdout the document', () => {
+      const src = 'flowchart TD\nsubgraph S\nA -> B\nend\nC -->\n';
+      const r = run(['-'], project({}), src);
+      expect(r.status).toBe(1);
+      expect(r.stdout).toBe(
+        'flowchart TD\n    subgraph S\n        A --> B\n    end\n    C -->\n',
+      );
+      expect(r.stderr).toMatch(/<stdin>:5:\d+: parse error/);
+    });
+
+    it('cannot be combined with paths', () => {
+      const dir = project({ 'flow.mmd': BOTH_MMD });
+      const r = run(['-', 'flow.mmd'], dir, BOTH_MMD);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain('- cannot be combined with paths for fix');
+      expect(readFileSync(join(dir, 'flow.mmd'), 'utf8')).toBe(BOTH_MMD);
+    });
+
+    it('with --check, prints nothing on stdout and exits 1', () => {
+      const r = run(['--check', '-'], project({}), BOTH_MMD);
+      expect(r.status).toBe(1);
+      expect(r.stdout).toBe('');
+      expect(r.stderr).toContain('<stdin> would be fixed');
+    });
+
+    it('with --diff, prints the diff on stdout', () => {
+      const r = run(['--diff', '-'], project({}), BOTH_MMD);
+      expect(r.status).toBe(1);
+      expect(r.stdout).toContain('--- <stdin>\n+++ <stdin>\n');
+      expect(r.stdout).toContain('-A -> B\n');
+      expect(r.stdout).toContain('+        A --> B\n');
+    });
+  });
+
+  describe('--check and --diff (dry run)', () => {
+    it.each([
+      ['.mmd', 'flow.mmd', BOTH_MMD],
+      ['fenced Markdown', 'doc.md', md(BOTH_MMD)],
+    ])(
+      '--check lists a %s file fix would change, writing nothing',
+      (_, name, src) => {
+        const dir = project({ [name]: src });
+        const r = run(['--check', name], dir);
+        expect(r.status).toBe(1);
+        expect(r.stdout).toBe(`${name}\n`);
+        expect(r.stderr).toContain(
+          '1 file would be fixed; run mermaid-lint fix',
+        );
+        expect(readFileSync(join(dir, name), 'utf8')).toBe(src);
+      },
+    );
+
+    it('--diff prints what fix would write, and only that, on stdout', () => {
+      const dir = project({ 'flow.mmd': BOTH_MMD });
+      const r = run(['--diff', 'flow.mmd'], dir);
+      expect(r.status).toBe(1);
+      expect(r.stdout).toBe(
+        [
+          '--- flow.mmd',
+          '+++ flow.mmd',
+          '@@ -1,4 +1,4 @@',
+          ' flowchart TD',
+          '-subgraph S',
+          '-A -> B',
+          '-end',
+          '+    subgraph S',
+          '+        A --> B',
+          '+    end',
+          '',
+        ].join('\n'),
+      );
+      expect(readFileSync(join(dir, 'flow.mmd'), 'utf8')).toBe(BOTH_MMD);
+    });
+
+    it('--check exits 0 and prints nothing when nothing would change', () => {
+      const dir = project({ 'flow.mmd': BOTH_FIXED_MMD });
+      const r = run(['--check', 'flow.mmd'], dir);
+      expect(r.status).toBe(0);
+      expect(r.stdout).toBe('');
+      expect(r.stderr).toContain('nothing to fix');
+    });
+
+    it('reports what would be left at its line in the text fix would write', () => {
+      const src = 'flowchart TD\nsubgraph S\nA -> B\nend\nC -->\n';
+      const dir = project({ 'flow.mmd': src });
+      const check = run(['--check', 'flow.mmd'], dir);
+      const diff = run(['--diff', 'flow.mmd'], dir);
+      expect(check.stdout).toMatch(/flow\.mmd:5:\d+: parse error/);
+      // --diff keeps stdout for the diff, so findings move to stderr.
+      expect(diff.stderr).toMatch(/flow\.mmd:5:\d+: parse error/);
+      expect(diff.stdout).not.toContain('parse error');
+      expect(readFileSync(join(dir, 'flow.mmd'), 'utf8')).toBe(src);
+    });
   });
 });

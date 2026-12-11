@@ -6,7 +6,7 @@ import {
 } from '@mermaid-lint/core';
 import chalk from 'chalk';
 import { parseArgs } from './args.js';
-import { type DiffStyle, unifiedDiff } from './diff.js';
+import { DIFF_STYLE, unifiedDiff } from './diff.js';
 import { prepareRun } from './setup.js';
 
 export function printFmtHelp(
@@ -16,10 +16,12 @@ export function printFmtHelp(
 
 Lay out Mermaid diagrams: indent blocks by nesting, trim trailing whitespace,
 and collapse runs of blank lines. Only whitespace changes, so a formatted
-diagram renders as the original did. Formats flowchart, graph,
+diagram renders as the original did. Indents flowchart, graph,
 sequenceDiagram, stateDiagram, classDiagram, block-beta, erDiagram, C4 and
-requirementDiagram; every other diagram type, frontmatter and multi-line text
-are left as they are. A diagram fmt cannot lay out safely (unbalanced blocks,
+requirementDiagram. Only trims and collapses gantt, journey, pie, gitGraph,
+quadrantChart, xychart-beta, sankey-beta, packet-beta, architecture-beta and
+radar-beta, which have no nesting. Every other diagram type, frontmatter and
+multi-line text are left as they are. A diagram fmt cannot lay out safely (unbalanced blocks,
 an open string, a block-beta block or end sharing a line, a fenced block
 lacking the fence's indentation or mixing CRLF and LF, an unclosed fence) is
 left as it is, with a "note: <file>:<line>: left unformatted: <reason>" on
@@ -48,14 +50,6 @@ Exit codes (a diagram left unformatted is not a failure):
   2  usage error, stdin combined with paths, or no files found
 `);
 }
-
-/** `--diff` output on stdout, colored as git colors a diff on a terminal. */
-const DIFF_STYLE: DiffStyle = {
-  header: (s) => chalk.bold(s),
-  hunk: (s) => chalk.cyan(s),
-  removed: (s) => chalk.red(s),
-  added: (s) => chalk.green(s),
-};
 
 /** What a fmt run did, for the summary line. */
 interface FmtTally {
@@ -120,7 +114,7 @@ export async function runFmt(argv: string[]): Promise<number> {
     return 2;
   }
 
-  const prepared = await prepareRun(args, false);
+  const prepared = await prepareRun(args, { validates: false });
   if (typeof prepared === 'number') return prepared;
   const { files, fences, stdinEntry } = prepared;
   if (stdinEntry && files.length > 0) {

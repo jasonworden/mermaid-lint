@@ -83,11 +83,16 @@ async function readStdin(): Promise<string> {
  * With `validates` (the default), a project `mermaid` is loaded here, before
  * any file is linted, so one that cannot be used ends the run with a config
  * error instead of failing on the first diagram. A command that never
- * validates (`fmt`) passes `false`.
+ * validates (`fmt`) passes `false`. `configFormat` is for the lint run, the
+ * only command that honors the config file's `format`: it decides, with
+ * `--format`, whether stderr must stay silent.
  */
 export async function prepareRun(
   args: Args,
-  validates = true,
+  {
+    validates = true,
+    configFormat = false,
+  }: { validates?: boolean; configFormat?: boolean } = {},
 ): Promise<PreparedRun | number> {
   let stdinContent: string | undefined;
   if (args.stdin) {
@@ -127,7 +132,7 @@ export async function prepareRun(
     try {
       const loaded = await loadMermaid(mermaid);
       // JSON and SARIF keep stderr silent; `versions.mermaid` says it there.
-      const format = args.format ?? config.format;
+      const format = args.format ?? (configFormat ? config.format : undefined);
       const quiet = format === 'json' || format === 'sarif';
       if (!loaded.matchesBundled && !quiet) {
         process.stderr.write(

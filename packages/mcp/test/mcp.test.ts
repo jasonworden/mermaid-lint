@@ -35,6 +35,7 @@ import {
   formatMermaid,
 } from '../src/format.js';
 import { createServer } from '../src/server.js';
+import { type TidyResult, tidyMermaid } from '../src/tidy.js';
 import { type ValidateResult, validateMermaid } from '../src/validate.js';
 
 const VALID = 'flowchart LR\n  A --> B\n';
@@ -476,6 +477,7 @@ describe('MCP server', () => {
       'explain_rule',
       'fix_mermaid',
       'format_mermaid',
+      'tidy_mermaid',
       'validate_mermaid',
     ]);
     const tool = tools.find((t) => t.name === 'validate_mermaid');
@@ -1574,6 +1576,31 @@ describe('MCP server fix_mermaid', () => {
       });
     });
 
+    it('tidy_mermaid reports the project mermaid verdict', async () => {
+      const { dir } = await stubProject('12.2.0', 'ACCEPT');
+      const client = await connect(dir, true);
+      const accepted = await call(client, 'tidy_mermaid', {
+        diagram: `${BROKEN}%% ACCEPT\n`,
+      });
+      expect(accepted.structuredContent).toMatchObject({
+        validation: { ok: true },
+      });
+      const rejected = await call(client, 'tidy_mermaid', { diagram: BROKEN });
+      expect(rejected.structuredContent).toMatchObject({
+        validation: { ok: false },
+      });
+    });
+
+    it('tidy_mermaid refuses without --allow-js-config, as it validates', async () => {
+      const { dir, file } = await stubProject('12.2.0', GRAPH);
+      const response = await call(await connect(dir), 'tidy_mermaid', {
+        diagram: GRAPH,
+      });
+      expect(errorText(response)).toContain(
+        `config error: ${file} sets "mermaid": "project"`,
+      );
+    });
+
     it('gives each call its own project mermaid', async () => {
       const root = project();
       const yes = await stubProject('12.2.0', '');
@@ -2064,5 +2091,510 @@ describe('validate_mermaid formatting status', () => {
     expect(result.formatHint).toContain('format_mermaid');
     expect(result.ok).toBe(true);
     expect(result.errors).toEqual([]);
+  });
+});
+
+/**
+ * What `mermaid-lint fix` writes for `source` saved as `name` in `cwd`, and
+ * the blocks it notes on stderr as left unformatted.
+ */
+function cliFixRun(
+  cwd: string,
+  source: string,
+  name: string,
+  flags: string[] = [],
+): { text: string; skipped: Array<{ line: number; message: string }> } {
+  const file = join(cwd, name);
+  mkdirSync(join(file, '..'), { recursive: true });
+  writeFileSync(file, source);
+  const { stderr } = spawnSync(
+    process.execPath,
+    [CLI_BIN, 'fix', ...flags, file],
+    { cwd, encoding: 'utf8' },
+  );
+  const prefix = `note: ${file}:`;
+  const skipped = stderr
+    .split('\n')
+    .filter((l) => l.startsWith(prefix))
+    .map((l) => {
+      const [line, ...rest] = l
+        .slice(prefix.length)
+        .split(': left unformatted: ');
+      return { line: Number(line), message: rest.join('') };
+    });
+  return { text: readFileSync(file, 'utf8'), skipped };
+}
+
+const MESSY_ARROWS = 'flowchart TD\nsubgraph S\nA -> B\nend\n';
+const MESSY_ARROWS_MD = `# Doc\n\n\`\`\`mermaid\n${MESSY_ARROWS}\`\`\`\n\n~~~mermaid\n${MESSY_ARROWS}~~~\n`;
+
+describe('tidyMermaid', () => {
+  it('fixes, then lays out, a bare diagram', async () => {
+    const result = await tidyMermaid({ diagram: MESSY_ARROWS });
+
+    expect(result.text).toBe(
+      'flowchart TD\n    subgraph S\n        A --> B\n    end\n',
+    );
+    expect(result.changed).toBe(true);
+    expect(applyFormatChanges(MESSY_ARROWS, result.changes)).toBe(result.text);
+    expect(result.skipped).toEqual([]);
+    expect(result.validation).toMatchObject({ ok: true, ...ONE_FLOWCHART });
+  });
+
+  it('gives changes in input lines when it closes a fence', async () => {
+    const diagram = 'x\n```mermaid\nflowchart TD\nsubgraph S\nA -> B\nend\n';
+
+    const result = await tidyMermaid({ diagram, path: 'doc.md' });
+
+    expect(result.text).toBe(
+      'x\n```mermaid\nflowchart TD\n    subgraph S\n        A --> B\n    end\n```\n',
+    );
+    expect(applyFormatChanges(diagram, result.changes)).toBe(result.text);
+  });
+
+  it('is fixMermaid then formatMermaid', async () => {
+    const config: MermaidLintConfig = {
+      fences: ['tilde'],
+      fmt: { indent: 'tab' },
+    };
+    const input = { diagram: MESSY_ARROWS_MD, path: 'doc.md' };
+    const { fixed } = await fixMermaid(input, config);
+
+    const result = await tidyMermaid(input, config);
+
+    expect(result.text).toBe(
+      formatMermaid({ ...input, diagram: fixed }, config).formatted,
+    );
+  });
+
+  it('takes indent from the input, then the config', async () => {
+    const two = await tidyMermaid({ diagram: MESSY_ARROWS, indent: 2 });
+    const tab = await tidyMermaid(
+      { diagram: MESSY_ARROWS },
+      { fmt: { indent: 'tab' } },
+    );
+
+    expect(two.text).toBe('flowchart TD\n  subgraph S\n    A --> B\n  end\n');
+    expect(tab.text).toBe('flowchart TD\n\tsubgraph S\n\t\tA --> B\n\tend\n');
+  });
+
+  it('still fixes a block it leaves unformatted, and lists it', async () => {
+    const diagram = 'flowchart TD\nA -> B\nend\n';
+
+    const result = await tidyMermaid({ diagram, path: 'f.mmd' });
+
+    expect(result.text).toBe('flowchart TD\nA --> B\nend\n');
+    expect(result.skipped).toMatchObject([
+      { line: 1, reason: 'unbalanced-blocks' },
+    ]);
+  });
+
+  it('leaves to the verdict what it cannot fix, under strict', async () => {
+    const broken = await tidyMermaid({ diagram: BROKEN });
+    expect(broken.validation.ok).toBe(false);
+
+    const loop = 'flowchart LR\n  A -> A\n';
+    expect((await tidyMermaid({ diagram: loop })).validation.ok).toBe(true);
+    expect(
+      (await tidyMermaid({ diagram: loop, strict: true })).validation.ok,
+    ).toBe(false);
+  });
+
+  it('returns the input unchanged when there is nothing to do', async () => {
+    const diagram = 'flowchart LR\n    A --> B\n';
+
+    const result = await tidyMermaid({ diagram });
+
+    expect(result).toMatchObject({
+      text: diagram,
+      changed: false,
+      changes: [],
+    });
+  });
+});
+
+describe('tidy_mermaid parity with mermaid-lint fix', () => {
+  async function callTidy(cwd: string, args: Record<string, unknown>) {
+    const client = await connect(cwd);
+    const response = await client.callTool({
+      name: 'tidy_mermaid',
+      arguments: args,
+    });
+    return response.structuredContent as TidyResult & { config?: string };
+  }
+
+  const md = (body: string) => `# Doc\n\n\`\`\`mermaid\n${body}\`\`\`\n`;
+  it.each([
+    ['a .mmd flowchart', undefined, MESSY_ARROWS, 'flow.mmd'],
+    ['a .mmd sequence diagram', undefined, COLONS, 'seq.mmd'],
+    ['Markdown with both fence styles', undefined, MESSY_ARROWS_MD, 'doc.md'],
+    ['an unclosed fence', undefined, `${md(MESSY)}\n${UNCLOSED}`, 'doc.md'],
+    [
+      'fences: ["backtick"]',
+      { fences: ['backtick'] },
+      MESSY_ARROWS_MD,
+      'doc.md',
+    ],
+    ['fences: ["tilde"]', { fences: ['tilde'] }, MESSY_ARROWS_MD, 'doc.md'],
+    ['fmt.indent: 2', { fmt: { indent: 2 } }, MESSY_ARROWS, 'flow.mmd'],
+    [
+      'fmt.indent: "tab"',
+      { fmt: { indent: 'tab' } },
+      MESSY_ARROWS_MD,
+      'doc.md',
+    ],
+    ['a tidy diagram', undefined, 'flowchart LR\n    A --> B\n', 'ok.mmd'],
+    ['an unfixable diagram', undefined, BROKEN, 'broken.mmd'],
+    [
+      'a block it leaves unformatted',
+      undefined,
+      `${MESSY_ARROWS_MD}\n${md('graph TD\nA -> B\nend\n')}`,
+      'doc.md',
+    ],
+  ])('writes what the CLI writes for %s', async (_, config, source, name) => {
+    const cwd = project(config);
+    const expected = cliFixRun(cwd, source, name);
+
+    const result = await callTidy(cwd, { diagram: source, path: name });
+
+    expect(result.text).toBe(expected.text);
+    expect(result.changed).toBe(expected.text !== source);
+    expect(applyFormatChanges(source, result.changes)).toBe(expected.text);
+    expect(result.changes.length > 0).toBe(result.changed);
+    expect(
+      result.skipped.map(({ line, message }) => ({ line, message })),
+    ).toEqual(expected.skipped);
+  });
+
+  it.each([
+    [2, ['--indent', '2']],
+    ['tab', ['--indent', 'tab']],
+  ] as const)(
+    'writes what the CLI writes with indent %s',
+    async (indent, flags) => {
+      const cwd = project({ fmt: { indent: 8 } });
+      const expected = cliFixRun(cwd, MESSY_ARROWS_MD, 'doc.md', [...flags]);
+
+      const result = await callTidy(cwd, {
+        diagram: MESSY_ARROWS_MD,
+        path: 'doc.md',
+        indent,
+      });
+
+      expect(result.text).toBe(expected.text);
+    },
+  );
+
+  it('writes what the CLI writes in the package path points into', async () => {
+    const root = project();
+    const pkg = join(root, 'packages', 'docs');
+    mkdirSync(pkg, { recursive: true });
+    writeFileSync(
+      join(pkg, '.mermaidlintrc.json'),
+      JSON.stringify({ fences: ['backtick'], fmt: { indent: 2 } }),
+    );
+    const expected = cliFixRun(pkg, MESSY_ARROWS_MD, 'README.md');
+
+    const result = await callTidy(root, {
+      diagram: MESSY_ARROWS_MD,
+      path: 'packages/docs/README.md',
+    });
+
+    expect(result.text).toBe(expected.text);
+    expect(result.config).toBe(join(pkg, '.mermaidlintrc.json'));
+  });
+
+  it('treats a bare diagram with no path as the CLI treats a .mmd file', async () => {
+    const cwd = project({ fmt: { indent: 2 } });
+
+    const result = await callTidy(cwd, { diagram: MESSY_ARROWS });
+
+    expect(result.text).toBe(cliFixRun(cwd, MESSY_ARROWS, 'diagram.mmd').text);
+  });
+
+  it('leaves text that passes mermaid-lint check', async () => {
+    const cwd = project();
+    const { text } = await callTidy(cwd, {
+      diagram: MESSY_ARROWS_MD,
+      path: 'doc.md',
+    });
+    const file = join(cwd, 'doc.md');
+    writeFileSync(file, text);
+
+    const { status } = spawnSync(process.execPath, [CLI_BIN, 'check', file], {
+      cwd,
+      encoding: 'utf8',
+    });
+
+    expect(status).toBe(0);
+  });
+});
+
+describe('MCP server tidy_mermaid', () => {
+  it('is listed as a read-only tool with typed input and output', async () => {
+    const client = await connect();
+    const { tools } = await client.listTools();
+    const tool = tools.find((t) => t.name === 'tidy_mermaid');
+    if (!tool) throw new Error('tidy_mermaid is not listed');
+
+    expect(tool.inputSchema.required).toEqual(['diagram']);
+    expect(Object.keys(tool.inputSchema.properties ?? {})).toEqual([
+      'diagram',
+      'path',
+      'indent',
+      'strict',
+    ]);
+    expect(Object.keys(tool.outputSchema?.properties ?? {})).toEqual([
+      'text',
+      'changed',
+      'changes',
+      'skipped',
+      'validation',
+      'config',
+    ]);
+    expect(tool.annotations).toMatchObject({
+      readOnlyHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    });
+  });
+
+  it('returns the result as structured content and as JSON text', async () => {
+    const client = await connect();
+    const response = await client.callTool({
+      name: 'tidy_mermaid',
+      arguments: { diagram: MESSY_ARROWS },
+    });
+
+    const expected = await tidyMermaid({ diagram: MESSY_ARROWS });
+    expect(response.isError).toBeFalsy();
+    expect(response.structuredContent).toEqual(expected);
+    const [{ text }] = response.content as Array<{ text: string }>;
+    expect(JSON.parse(text)).toEqual(expected);
+  });
+
+  it('is pointed to by the instructions and the other tools', async () => {
+    const client = await connect();
+    const { tools } = await client.listTools();
+    const describe = (name: string) =>
+      tools.find((t) => t.name === name)?.description;
+
+    expect(client.getInstructions()).toMatch(/tidy_mermaid[^.]*in one call/);
+    expect(describe('fix_mermaid')).toContain('tidy_mermaid');
+    expect(describe('validate_mermaid')).toContain('tidy_mermaid');
+    expect(FORMAT_HINT).toContain('tidy_mermaid');
+  });
+
+  it('applies the project config and names it', async () => {
+    const cwd = project({
+      rules: { 'no-self-loop': 'error' },
+      fmt: { indent: 2 },
+    });
+    const client = await connect(cwd);
+    const response = await client.callTool({
+      name: 'tidy_mermaid',
+      arguments: { diagram: 'flowchart LR\nsubgraph S\nA -> A\nend\n' },
+    });
+
+    expect(response.structuredContent).toMatchObject({
+      text: 'flowchart LR\n  subgraph S\n    A --> A\n  end\n',
+      validation: { ok: false, errors: [{ ruleId: 'no-self-loop' }] },
+      config: join(cwd, '.mermaidlintrc.json'),
+    });
+  });
+
+  it('fails the call on an invalid config, as validate_mermaid does', async () => {
+    const client = await connect(project({ fmt: { indent: 0 } }));
+    const response = await client.callTool({
+      name: 'tidy_mermaid',
+      arguments: { diagram: ARROWS },
+    });
+
+    expect(response.isError).toBe(true);
+    const [{ text }] = response.content as Array<{ text: string }>;
+    expect(text).toContain('fmt.indent must be');
+  });
+
+  it('rejects an indent out of range', async () => {
+    const client = await connect();
+    const response = await client.callTool({
+      name: 'tidy_mermaid',
+      arguments: { diagram: MESSY, indent: 0 },
+    });
+    expect(response.isError).toBe(true);
+  });
+
+  it('does not run a JavaScript config unless allowed', async () => {
+    const { cwd, file, ran } = jsProject();
+    const refused = await (await connect(cwd)).callTool({
+      name: 'tidy_mermaid',
+      arguments: { diagram: ARROWS },
+    });
+    expect(refused.isError).toBe(true);
+    expect(existsSync(ran)).toBe(false);
+
+    const allowed = await (await connect(cwd, true)).callTool({
+      name: 'tidy_mermaid',
+      arguments: { diagram: ARROWS },
+    });
+    expect(allowed.structuredContent).toMatchObject({ config: file });
+  });
+
+  it('is served by the bin over stdio', async () => {
+    const client = new Client({ name: 'test', version: '0.0.0' });
+    await client.connect(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: [MCP_BIN],
+        cwd: project(),
+      }),
+    );
+    try {
+      const response = await client.callTool({
+        name: 'tidy_mermaid',
+        arguments: { diagram: MESSY_ARROWS },
+      });
+      expect(response.structuredContent).toMatchObject({
+        text: 'flowchart TD\n    subgraph S\n        A --> B\n    end\n',
+        changed: true,
+      });
+    } finally {
+      await client.close();
+    }
+  });
+});
+
+describe('MCP server rule resources', () => {
+  it('lists the index and one resource per rule, in order', async () => {
+    const client = await connect();
+    const { resources } = await client.listResources();
+
+    expect(resources.map((r) => r.uri)).toEqual([
+      'mermaid-lint://rules',
+      ...ALL_RULE_IDS.map((id) => `mermaid-lint://rules/${id}`),
+    ]);
+    for (const resource of resources) {
+      expect(resource.mimeType).toBe('text/markdown');
+    }
+    const [, first] = resources;
+    expect(first).toMatchObject({
+      name: ALL_RULE_IDS[0],
+      description: explainRule(ALL_RULE_IDS[0]).description,
+    });
+
+    const { resourceTemplates } = await client.listResourceTemplates();
+    expect(resourceTemplates.map((t) => t.uriTemplate)).toEqual([
+      'mermaid-lint://rules/{ruleId}',
+    ]);
+  });
+
+  it("reads one rule as Markdown, from core's explainRule data", async () => {
+    const client = await connect();
+    const ruleId = 'no-self-loop';
+    const { defaultSeverity, docsScope, description } = explainRule(ruleId);
+    const { contents } = await client.readResource({
+      uri: `mermaid-lint://rules/${ruleId}`,
+    });
+
+    expect(contents).toHaveLength(1);
+    const [content] = contents;
+    expect(content).toMatchObject({
+      uri: `mermaid-lint://rules/${ruleId}`,
+      mimeType: 'text/markdown',
+    });
+    const text = String(content.text);
+    expect(text).toMatch(new RegExp(`^# ${ruleId}\n`));
+    expect(text).toContain(`Default severity: \`${defaultSeverity}\``);
+    expect(text).toContain(`Diagram types: ${docsScope}`);
+    expect(text).toContain(`${description}.`);
+  });
+
+  it('reads the index, linking every rule', async () => {
+    const client = await connect();
+    const { contents } = await client.readResource({
+      uri: 'mermaid-lint://rules',
+    });
+    const text = String(contents[0].text);
+
+    expect(text).toMatch(/^# mermaid-lint rules\n/);
+    for (const ruleId of ALL_RULE_IDS) {
+      const { defaultSeverity, description } = explainRule(ruleId);
+      expect(text).toContain(
+        `- [${ruleId}](mermaid-lint://rules/${ruleId}) (\`${defaultSeverity}\`;`,
+      );
+      expect(text).toContain(`${description}.\n`);
+    }
+  });
+
+  it('fails to read an unknown rule, naming the valid ids', async () => {
+    const client = await connect();
+    await expect(
+      client.readResource({ uri: 'mermaid-lint://rules/no-such-rule' }),
+    ).rejects.toThrow(/unknown rule id "no-such-rule"/);
+  });
+
+  it('completes rule ids in the template', async () => {
+    const client = await connect();
+    const { completion } = await client.complete({
+      ref: { type: 'ref/resource', uri: 'mermaid-lint://rules/{ruleId}' },
+      argument: { name: 'ruleId', value: 'no-self' },
+    });
+    expect(completion.values).toEqual(
+      ALL_RULE_IDS.filter((id) => id.startsWith('no-self')),
+    );
+    expect(completion.values).toContain('no-self-loop');
+  });
+});
+
+describe('MCP server tidy_diagram prompt', () => {
+  async function prompt(args: Record<string, string>): Promise<string> {
+    const client = await connect();
+    const { messages } = await client.getPrompt({
+      name: 'tidy_diagram',
+      arguments: args,
+    });
+    expect(messages).toHaveLength(1);
+    expect(messages[0].role).toBe('user');
+    const { content } = messages[0];
+    if (content.type !== 'text') throw new Error('expected a text message');
+    return content.text;
+  }
+
+  it('lists tidy_diagram with optional diagram and path arguments', async () => {
+    const client = await connect();
+    const { prompts } = await client.listPrompts();
+
+    expect(prompts.map((p) => p.name)).toEqual(['tidy_diagram']);
+    expect(prompts[0].arguments).toEqual([
+      expect.objectContaining({ name: 'diagram', required: false }),
+      expect.objectContaining({ name: 'path', required: false }),
+    ]);
+  });
+
+  it('points at tidy_mermaid and stops only on ok and formatted', async () => {
+    const text = await prompt({ diagram: MESSY_ARROWS });
+
+    expect(text).toContain('tidy_mermaid');
+    expect(text).toContain('validate_mermaid');
+    expect(text).toContain('`ok: true` and `formatted: true`');
+    expect(text).toContain('mermaid-lint://rules/<ruleId>');
+    expect(text.endsWith(`\`\`\`text\n${MESSY_ARROWS}\`\`\`\n`)).toBe(true);
+  });
+
+  it('fences Markdown with a longer fence than its own', async () => {
+    const markdown = '# Doc\n\n```mermaid\nflowchart LR\n  A -> B\n```\n';
+    const text = await prompt({ diagram: markdown, path: 'docs/a.md' });
+
+    expect(text).toContain('`path` set to `docs/a.md`');
+    expect(text).toContain('Save the final text to `docs/a.md`');
+    expect(text.endsWith(`\`\`\`\`text\n${markdown}\`\`\`\`\n`)).toBe(true);
+  });
+
+  it('asks the model to read the file when given only a path', async () => {
+    const text = await prompt({ path: 'docs/flow.mmd' });
+
+    expect(text).toContain('the Mermaid diagrams in `docs/flow.mmd`');
+    expect(text).toContain("read the file's whole text first");
+    expect(text).not.toContain('```');
   });
 });

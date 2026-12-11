@@ -266,18 +266,26 @@ It writes nothing.
 npx mermaid-lint check
 npx mermaid-lint check --since origin/main   # only files changed on this branch
 npx mermaid-lint check --strict              # warnings fail too
+npx mermaid-lint check --diff                # show the layout fmt would apply
+pbpaste | npx mermaid-lint check -           # check stdin
 ```
 
 For each file it prints the lint findings first, exactly as `mermaid-lint`
 prints them, then `<file>: would reformat` when `fmt` would change it. A
 diagram `fmt` leaves unformatted (a `%% mermaid-lint-fmt: off` line, unbalanced
 blocks) is noted on stderr, as `fmt` notes it, and is not a failure. One
-summary line ends the run on stderr:
+summary line ends the run on stderr. With `--diff`, a file that would be
+reformatted is shown as the unified diff `fmt --diff` would print for it, in
+place of its `would reformat` line, so a CI log shows what to change without a
+local run. The summary line ends the run on stderr either way:
 
 ```text
 checked 14 diagrams in 9 files — 1 failure, 2 files would be reformatted
 run mermaid-lint fix to fix what can be fixed and reformat
 ```
+
+`-` reads stdin as a lint run does (a bare diagram, or Markdown) and reports
+it as `<stdin>`; it cannot be combined with paths.
 
 It takes lint's file selection (paths, globs, `--include`, `--exclude`,
 `--ext`, `--all`, `--no-gitignore`, `--changed`, `--since`) and `--strict`,
@@ -290,12 +298,24 @@ nothing changed, it exits `0` with `no changed files to check`.
 |---|---|
 | `0` | every diagram valid and every file formatted |
 | `1` | a lint failure (a parse error, an error-severity rule, or a warning under `--strict`), or a file that would be reformatted |
-| `2` | a usage error, a file that cannot be read, no files found, or (`--changed` / `--since`) not a git repo, an unknown ref, or no merge base |
+| `2` | a usage error, stdin combined with paths, a file that cannot be read, no files found, or (`--changed` / `--since`) not a git repo, an unknown ref, or no merge base |
 
-It prints text only: `--format json` and `--format sarif` exit `2` with `check
-supports text output only for now`. For machine-readable output, run
-`mermaid-lint --format json` and `fmt --check` separately. It has no `--fix`
-and does not read stdin.
+`--format json` and `--format sarif` write the lint run's
+[JSON report](json-output.md#check---format-json) or
+[SARIF log](sarif-output.md#check---format-sarif), with the layout check
+added: a `formatted` field per file in JSON, and a `mermaid-format` result per
+file that would be reformatted in SARIF. stderr stays silent, as in the lint
+run, and `--diff` cannot be combined with either. The config file's `format`
+does not apply to `check`; pass `--format`. It has no `--fix`,
+no `--indent` (the layout check reads `fmt.indent` from the config, as `fmt
+--check` does).
+
+`--cache` (and `--cache-location`) caches the lint as the lint run's
+`--cache` does, in the same file, so a `check --cache` and a `mermaid-lint
+--cache` run reuse each other's results. Only the lint is cached: the layout
+check is plain string work, so it runs on every file every time and can never
+replay a stale verdict, such as one from before an `fmt.indent` change. Stdin
+is never cached.
 
 ## Autofix
 
@@ -316,6 +336,8 @@ the result.
 ```bash
 npx mermaid-lint fix
 npx mermaid-lint fix --since origin/main
+npx mermaid-lint fix --diff                  # dry run: show what it would write
+pbpaste | npx mermaid-lint fix - | pbcopy    # fix stdin, write the result to stdout
 ```
 
 Fixes come first and the layout last. `--fix` never changes a line count, which
@@ -330,13 +352,24 @@ can fix, and warnings) at their lines and columns in the formatted file, as
 each file it rewrote, and a summary on stderr. Running it again changes
 nothing.
 
+`--check` makes it a dry run: it writes nothing, lists the files it would
+change, and exits `1` if there are any. `--diff` (which implies `--check`)
+prints one unified diff per file instead, covering the fixes and the layout
+together. Either way, what would be left is reported at its lines in the text
+`fix` would write.
+
+`-` fixes stdin as a lint run reads it (a bare diagram, or Markdown) and writes
+the whole result to stdout, changed or not; it cannot be combined with paths.
+Whenever stdout carries a document or a diff (`-`, `--diff`), what is left to
+report goes to stderr instead, so stdout can be piped as it is.
+
 It takes lint's file selection, `--strict`, `--quiet`, `--no-semantic`, and
 `fmt`'s `--indent` (which overrides the config's `fmt.indent`). It exits `0`
 when nothing is left to report, `1` when findings remain that fail the lint
-run (or warnings, under `--strict`), and `2` for a usage error, a file that
-cannot be read or written, or no files found. It has no `--check` (that is
-`check`), no `--format`, and does not read stdin; `--fix` and `fmt` each still
-work on their own.
+run (or warnings, under `--strict`) or, with `--check` or `--diff`, a file
+would change, and `2` for a usage error, stdin combined with paths, a file that
+cannot be read or written, or no files found. It has no `--format`; `--fix`
+and `fmt` each still work on their own.
 
 ## Formatting
 
@@ -359,10 +392,19 @@ work on their own.
     deployment nodes such as `Deployment_Node(…) { … }`
   - `requirementDiagram`: `requirement x { … }` (and its variants such as
     `functionalRequirement`) and `element y { … }`
+- leaves the indentation of these diagram types, which have no nesting, as it
+  is, and only cleans up trailing whitespace and blank lines: `gantt`,
+  `journey`, `pie`, `gitGraph`, `quadrantChart`, `xychart-beta` / `xychart`,
+  `sankey-beta` / `sankey`, `packet-beta` / `packet`, `architecture-beta` and
+  `radar-beta`
 - trims trailing whitespace, except where mermaid reads it: after a flowchart
   `subgraph` header (`subgraph S ` gets a generated id rather than `S`), on a
   flowchart `linkStyle` line, on a `classDiagram` `style` line, on an
-  `erDiagram` `classDef` or `style` line, and on a C4 `title` line
+  `erDiagram` `classDef` or `style` line, on a C4 `title` line, on a `gantt` or
+  `journey` `title` or `section` line, and on a `gantt` setting that takes the
+  rest of its line (`dateFormat`, `axisFormat`, `tickInterval`, `includes`,
+  `excludes`, `todayMarker`, `accDescription`): `todayMarker off ` draws the
+  marker
 - collapses runs of blank lines into one, and drops blank lines at the start
   and end of a diagram
 
@@ -382,7 +424,8 @@ quoting stay as you wrote them (`--fix` handles mechanical syntax fixes).
 It also leaves these byte for byte:
 
 - every diagram type not listed above. Indentation is structure in some types
-  (mindmap, kanban, treeView, timeline), and the rest have not been checked yet.
+  (mindmap, kanban, treeView, timeline, ishikawa), and the rest have not been
+  checked yet.
 - frontmatter, and text that spans lines: a quoted label continued on the next
   line, `accDescr { … }`, a multi-line `%%{ … }%%` directive, and a state
   `note … end note`

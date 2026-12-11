@@ -26,6 +26,12 @@ const DOCS_URL = `${REPO_URL}/blob/main/docs`;
  */
 export const SARIF_SYNTAX_RULE_ID = 'mermaid-syntax';
 
+/**
+ * The SARIF rule id for a file `fmt` would reformat, reported by `check`
+ * only. It matches the markdownlint rule for the same finding.
+ */
+export const SARIF_FMT_RULE_ID = 'mermaid-format';
+
 /** The artifact URI stdin input is reported under. */
 export const STDIN_URI = 'stdin';
 
@@ -42,6 +48,11 @@ export interface SarifFileInput {
   /** The path as the CLI reports it (`<stdin>` for stdin). */
   path: string;
   diagnostics: Diagnostic[];
+  /**
+   * `check` only: the first line fmt would change, when it would reformat
+   * the file.
+   */
+  reformatLine?: number;
 }
 
 export interface SarifReadError {
@@ -56,7 +67,16 @@ function defaultConfiguration(
   return { level: severity === 'error' ? 'error' : 'warning' };
 }
 
-function sarifRules(): SarifRule[] {
+const FMT_RULE: SarifRule = {
+  id: SARIF_FMT_RULE_ID,
+  shortDescription: {
+    text: 'A file whose Mermaid diagrams mermaid-lint fmt would lay out differently',
+  },
+  helpUri: `${DOCS_URL}/cli.md#formatting`,
+  defaultConfiguration: { level: 'error' },
+};
+
+function sarifRules(layoutChecked: boolean): SarifRule[] {
   return [
     {
       id: SARIF_SYNTAX_RULE_ID,
@@ -75,6 +95,7 @@ function sarifRules(): SarifRule[] {
         defaultConfiguration: defaultConfiguration(defaultSeverity),
       };
     }),
+    ...(layoutChecked ? [FMT_RULE] : []),
   ];
 }
 
@@ -107,13 +128,15 @@ export function buildSarif(opts: {
   cwd: string;
   files: SarifFileInput[];
   readErrors: SarifReadError[];
+  /** `check`: list the fmt rule, and report files fmt would reformat. */
+  layoutChecked?: boolean;
 }): object {
-  const rules = sarifRules();
+  const rules = sarifRules(opts.layoutChecked ?? false);
   const ruleIndex = new Map(rules.map((r, i) => [r.id, i]));
 
-  const results = opts.files.flatMap(({ path, diagnostics }) => {
+  const results = opts.files.flatMap(({ path, diagnostics, reformatLine }) => {
     const uri = artifactUri(path, opts.cwd);
-    return diagnostics.map((d) => {
+    const findings = diagnostics.map((d) => {
       const syntax = d.ruleId === SYNTAX_RULE_ID;
       const ruleId = syntax ? SARIF_SYNTAX_RULE_ID : d.ruleId;
       const index = ruleIndex.get(ruleId);
@@ -140,6 +163,26 @@ export function buildSarif(opts: {
         ...(Object.keys(properties).length > 0 ? { properties } : {}),
       };
     });
+    if (reformatLine === undefined) return findings;
+    return [
+      ...findings,
+      {
+        ruleId: SARIF_FMT_RULE_ID,
+        ruleIndex: ruleIndex.get(SARIF_FMT_RULE_ID),
+        level: 'error',
+        message: {
+          text: 'mermaid-lint fmt would reformat this file; run mermaid-lint fix (or mermaid-lint fmt) to lay it out',
+        },
+        locations: [
+          {
+            physicalLocation: {
+              artifactLocation: { uri },
+              region: { startLine: Math.max(1, reformatLine), startColumn: 1 },
+            },
+          },
+        ],
+      },
+    ];
   });
 
   return {

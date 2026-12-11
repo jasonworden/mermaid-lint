@@ -7,7 +7,13 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, relative, resolve, sep } from 'node:path';
-import type { Diagnostic } from '@mermaid-lint/core';
+import {
+  type Diagnostic,
+  type FenceMarker,
+  type MermaidSource,
+  type ResolvedRules,
+  getEngineVersions,
+} from '@mermaid-lint/core';
 import type { SuppressionCounts } from './stats.js';
 
 /**
@@ -88,6 +94,36 @@ export function hashContent(text: string): string {
  */
 export function cacheKey(settings: unknown): string {
   return sha256(canonicalJson(settings));
+}
+
+/**
+ * Open the `--cache` file a lint run (or `check`) reads and writes. The key
+ * covers everything outside a file that decides its diagnostics; `--strict`,
+ * `--quiet` and `--format` only decide how they are shown, so the cache holds
+ * results from before them. `check` shares it: it caches only the lint, and
+ * redoes its (cheap) layout check every run.
+ */
+export function openLintCache(options: {
+  location: string;
+  cliVersion: string;
+  /** The `mermaid` the run validates with: its version is part of the key. */
+  mermaid: MermaidSource;
+  rules: ResolvedRules;
+  fences: readonly FenceMarker[];
+}): LintCache {
+  return LintCache.load(
+    options.location,
+    cacheKey({
+      versions: {
+        cli: options.cliVersion,
+        ...getEngineVersions(options.mermaid),
+      },
+      mermaidSource: options.mermaid.from,
+      node: process.versions.node,
+      rules: options.rules,
+      fences: options.fences,
+    }),
+  );
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> =>

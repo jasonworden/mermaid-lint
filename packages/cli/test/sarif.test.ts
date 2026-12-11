@@ -248,4 +248,57 @@ describe('--format sarif', () => {
     expect(c.status).toBe(2);
     expect(c.stderr).toContain('"text", "json", or "sarif"');
   });
+
+  describe('check --format sarif', () => {
+    const MESSY = 'flowchart TD\nsubgraph S\nA --> B\nend\n';
+    const CLEAN = 'flowchart LR\n    A --> B\n';
+
+    it('adds a schema-valid mermaid-format result at the first changed line', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-check-sarif-'));
+      writeFileSync(join(dir, 'a.mmd'), MESSY);
+      writeFileSync(join(dir, 'b.mmd'), CLEAN);
+      const r = run(['check', '--format', 'sarif', 'a.mmd', 'b.mmd'], dir);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toBe('');
+      const sarif = expectValidSarif(r.stdout);
+      const [runLog] = sarif.runs;
+      const rules = runLog.tool.driver.rules.map((x: { id: string }) => x.id);
+      expect(rules).toContain('mermaid-format');
+      expect(runLog.results).toHaveLength(1);
+      const [result] = runLog.results;
+      expect(result.ruleId).toBe('mermaid-format');
+      expect(result.level).toBe('error');
+      expect(rules[result.ruleIndex]).toBe('mermaid-format');
+      expect(result.locations[0].physicalLocation).toEqual({
+        artifactLocation: { uri: 'a.mmd' },
+        region: { startLine: 2, startColumn: 1 },
+      });
+    });
+
+    it('keeps the lint results, and exits 0 when all is valid and formatted', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-check-sarif-'));
+      writeFileSync(join(dir, 'b.mmd'), CLEAN);
+      const r = run(['check', '--format', 'sarif', 'b.mmd'], dir);
+      expect(r.status).toBe(0);
+      expect(expectValidSarif(r.stdout).runs[0].results).toEqual([]);
+
+      writeFileSync(join(dir, 'bad.mmd'), 'flowchart LR\n    A -> B\n');
+      const bad = run(['check', '--format', 'sarif', 'bad.mmd'], dir);
+      expect(bad.status).toBe(1);
+      const results = expectValidSarif(bad.stdout).runs[0].results;
+      expect(results.map((x: { ruleId: string }) => x.ruleId)).toEqual([
+        'mermaid-syntax',
+      ]);
+    });
+
+    it('lists no mermaid-format rule in the lint run', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-check-sarif-'));
+      writeFileSync(join(dir, 'a.mmd'), MESSY);
+      const r = run(['--format', 'sarif', 'a.mmd'], dir);
+      const rules = JSON.parse(r.stdout).runs[0].tool.driver.rules.map(
+        (x: { id: string }) => x.id,
+      );
+      expect(rules).not.toContain('mermaid-format');
+    });
+  });
 });

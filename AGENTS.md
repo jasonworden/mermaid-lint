@@ -21,13 +21,13 @@ these are *warnings*, opt-in via `strict`. See
 | Package | What it is |
 |---|---|
 | `@mermaid-lint/core` | The engine: extraction, validation, semantic checks, discovery, config, autofix. Everything else depends on it. |
-| `@mermaid-lint/cli` | `mermaid-lint` command — scans files / stdin, `--fix`, text, JSON, or SARIF output, `fmt` (whitespace-only layout of flowchart, sequence, and state diagrams), `check` (lint then `fmt --check` in one pass, for CI and pre-commit), `fix` (`--fix` then `fmt`, written; CLI-only), and `doctor` (a read-only repo report). |
+| `@mermaid-lint/cli` | `mermaid-lint` command — scans files / stdin, `--fix`, text, JSON, or SARIF output, `fmt` (whitespace-only layout: indentation by nesting in flowchart, sequence, state, class, block, ER, C4 and requirement diagrams, trimming only in the types with no nesting), `check` (lint then `fmt --check` in one pass, for CI and pre-commit), `fix` (`--fix` then `fmt`, written; CLI-only), and `doctor` (a read-only repo report). |
 | `@mermaid-lint/markdownlint` | markdownlint async custom rules — one per check (`mermaid-syntax` + `mermaid-<rule-id>`); `recommended`/`all` bundles. `mermaid-syntax` also emits `fixInfo`, so `markdownlint-cli2 --fix` mechanically corrects blocks (arrows, missing colons) via core's `fixBlockBody`. |
 | `@mermaid-lint/remark` | remark-lint plugin (`strict` + per-rule `rules` options). remark has no lint-fixer API, so autofix ships as a **separate transformer** `remarkMermaidFix` (mutates `Code` node values via core's `fixBlockBody`); takes effect on `remark --output`. |
 | `@mermaid-lint/textlint` | textlint rule (`strict` + per-rule `rules` options); also a **fixer** (`{ linter, fixer }`), so `textlint --fix` mechanically corrects blocks via core's `fixBlockBody` (whole-node `replaceText`). |
 | `@mermaid-lint/jest` / `@mermaid-lint/vitest` | Test-runner adapters: `defineMermaidTests` (with `strict`/`rules`) + `lintMermaidFiles`. |
 | `@mermaid-lint/prettier-plugin` | Prettier 3 plugin (`packages/prettier`): declares a `mermaid` language (`.mmd`, alias `mermaid`), so Prettier's Markdown printer hands it every `mermaid` fence. A thin transport over core's `formatBlockBody` / `formatText`, like `fmt` and `format_mermaid`; reads the config as the MCP server does (JavaScript configs off unless `mermaidLintAllowJsConfig`). Tests hold it to the built CLI's `fmt`. |
-| `@mermaid-lint/mcp` | MCP server (`mermaid-lint-mcp` bin, stdio) with `validate_mermaid`, `fix_mermaid`, `format_mermaid` and `explain_rule`. A thin transport over core; see [MCP server](#mcp-server-packagesmcp) below. |
+| `@mermaid-lint/mcp` | MCP server (`mermaid-lint-mcp` bin, stdio) with `validate_mermaid`, `fix_mermaid`, `format_mermaid`, `tidy_mermaid` and `explain_rule` tools, rule-doc resources and a `tidy_diagram` prompt. A thin transport over core; see [MCP server](#mcp-server-packagesmcp) below. |
 | `mermaid-lint-vscode` | VS Code extension — inline squiggles, hover, quick-fix; honors config `strict`/`semantic`/`rules`/`fences`. |
 
 **Integrations are thin.** They extract Mermaid blocks from the host's AST (or
@@ -56,7 +56,7 @@ core's formatter, never the lint adapter.
   `registry.ts`; its tests go in the matching `test/semantic/<diagram>.test.ts`.
 - `markdown-adapter.ts` — `blockToDiagnostics` / `lintMarkdown` / `lintDocument` (the shared API; `lintDocument` returns per-block plus document-level findings and is what the CLI uses).
 - `config.ts` — `.mermaidlintrc` / config-file loading (`findConfig` / `loadConfig`) and `validateConfig`, the one check of config values every integration shares.
-- `fix.ts` — `--fix` autofixer. `format.ts` — `mermaid-lint fmt`: whitespace-only layout, free to change line counts, so never wired into the host fixers. `discover.ts` — file discovery. `type-detect.ts` — diagram-type sniffing.
+- `fix.ts` — `--fix` autofixer. `fix-and-format.ts` — `fixAndFormat`, the two in order, for `mermaid-lint fix` and MCP `tidy_mermaid`. `format.ts` — `mermaid-lint fmt`: whitespace-only layout, free to change line counts, so never wired into the host fixers. `discover.ts` — file discovery. `type-detect.ts` — diagram-type sniffing.
 
 ### MCP server (`packages/mcp/`)
 
@@ -71,9 +71,22 @@ core's formatter, never the lint adapter.
   calls core's `formatText` exactly as `mermaid-lint fmt` does (same `fences`,
   same mode, indent from the call, then the config's `fmt.indent`) and returns
   the whole text and `changed`, with no verdict; `validate_mermaid` reports
-  whether that call would change anything as `formatted`. `explain_rule`
+  whether that call would change anything as `formatted`. `tidyMermaid`
+  calls core's `fixAndFormat`, the very function `mermaid-lint fix` calls
+  (`fixText`, then `formatTextWithReport`; same `fences`, mode and indent),
+  and returns the final text, `changed`, `changes` in input lines (as
+  `formatMermaid`'s, the fixes included), `skipped`, and `validateMermaid`'s
+  verdict on the text; it writes nothing, and it is a tool of its own rather
+  than a flag on `fix_mermaid`, so each tool keeps one behavior. `explain_rule`
   returns core's `explainRule` data for one rule id, or every rule when given
   none. Tests hold the tools to the built CLI's output.
+- **Resources and prompt.** Each rule's `explainRule` data is also a
+  `text/markdown` resource (`mermaid-lint://rules/<id>`, listed from a
+  template, plus the index `mermaid-lint://rules`), rendered in
+  `resources.ts`. The `tidy_diagram` prompt (`prompt.ts`) is text only: it
+  tells the model to use `tidy_mermaid`, then fix the rest by hand, until
+  `validate_mermaid` reports `ok` and `formatted` both true. Neither holds
+  logic or data of its own; a rule change belongs in core.
 - **`validate_mermaid` is validation only.** Any autofix or normalization ships
   as its own tool, never as an option or mode of this one. *Reporting* is not
   a change, so the result may say what another tool would do: its `formatted`
@@ -260,8 +273,9 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
   preserving and limited to syntax-only fixes so markdownlint, remark, and
   textlint can map fixes back to source correctly. `mermaid-lint fix` runs it
   (through `fixText`) and then `fmt`, in that order, so the layout is applied
-  to fixed text; since `fmt` changes line counts, that command stays CLI-only
-  and is never wired into the host fixers.
+  to fixed text; both steps live in core's `fixAndFormat`
+  (`fix-and-format.ts`), which the MCP `tidy_mermaid` tool calls too. Since
+  `fmt` changes line counts, neither is ever wired into the host fixers.
 - **When validation behavior changes, update core first and test both surfaces.**
   For extraction, line mapping, or diagnostics, cover fenced Markdown and
   standalone `.mmd` flows whenever they could differ.

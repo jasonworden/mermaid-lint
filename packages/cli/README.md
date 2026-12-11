@@ -62,14 +62,17 @@ summary line on stderr (`formatted 3 of 14 diagrams in 2 files`). See
 exits `0` when everything is valid and formatted, `1` on a lint failure or a
 file that would be reformatted, and `2` for usage and IO errors or no files
 found. It takes lint's file selection and `--strict`, `--quiet` and
-`--no-semantic`, writes nothing, and prints text only. Put it in CI and
+`--no-semantic`, plus `--diff` (show the layout `fmt` would apply) and `-`
+(check stdin) and `--cache` (shared with the lint run's), writes nothing, and with `--format json` or `--format sarif`
+writes the lint run's report with the layout check added. Put it in CI and
 pre-commit (the `mermaid-lint-check` hook) so formatting is not left out. See
 [docs/cli.md](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#check).
 
 `mermaid-lint fix` clears what `check` fails on: it applies `--fix`'s
 mechanical corrections, then `fmt`'s layout, writes the result, and reports
 what is left (errors only a person can fix) at its lines in the written file.
-A second run changes nothing. See
+A second run changes nothing. `--check` and `--diff` make it a dry run, and
+`-` fixes stdin and writes the result to stdout. See
 [docs/cli.md](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#mermaid-lint-fix).
 
 ## Configuration

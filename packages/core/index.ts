@@ -49,7 +49,12 @@ export type {
   MermaidBlockResult,
 } from './src/lint-files.js';
 export { detectDiagramType } from './src/type-detect.js';
-export { isKnownDiagramType } from './src/explain/diagram-types.js';
+export {
+  DIAGRAM_TYPE_INFO,
+  getDiagramTypeInfo,
+  isKnownDiagramType,
+} from './src/explain/diagram-types.js';
+export type { DiagramTypeInfo } from './src/explain/diagram-types.js';
 export {
   MermaidSourceError,
   isMermaidSetting,
@@ -76,6 +81,8 @@ export type {
 } from './src/config.js';
 export { fixBlockBody, fixText } from './src/fix.js';
 export type { FixOptions } from './src/fix.js';
+export { fixAndFormat } from './src/fix-and-format.js';
+export { type LineEdit, diffLines } from './src/line-diff.js';
 export {
   FMT_OFF_DIRECTIVE,
   FORMAT_SKIP_REASONS,

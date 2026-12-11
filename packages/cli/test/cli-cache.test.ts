@@ -310,5 +310,36 @@ describe('mermaid-lint CLI', () => {
       const after = run(['--cache', 'a.mmd'], dir);
       expect(after.status).toBe(1);
     });
+    it('check --cache does not replay results across a project mermaid version change', async () => {
+      const dir = await makeMermaidProject({ version: '12.9.0' });
+      writeFileSync(join(dir, 'a.mmd'), 'graph TD\n  A-->\n');
+      writeFileSync(
+        join(dir, '.mermaidlintrc.json'),
+        JSON.stringify({ mermaid: 'project' }),
+      );
+      const ok = (r: ReturnType<typeof run>) =>
+        JSON.parse(r.stdout).files[0].diagrams[0].ok as boolean;
+      const check = () =>
+        run(['check', '--cache', '--format', 'json', 'a.mmd'], dir);
+      expect(ok(check())).toBe(true);
+      expect(ok(check())).toBe(true);
+
+      // Another version, rejecting what the first accepted.
+      const pkg = join(dir, 'node_modules', 'mermaid');
+      writeFileSync(
+        join(pkg, 'package.json'),
+        JSON.stringify({
+          name: 'mermaid',
+          version: '12.9.1',
+          type: 'module',
+          exports: { '.': { default: './index.mjs' } },
+        }),
+      );
+      writeFileSync(
+        join(pkg, 'index.mjs'),
+        "export default { initialize() {}, async parse() { throw Object.assign(new Error('Parse error on line 1:\\nstub'), { hash: { loc: { first_line: 1, first_column: 0 } } }); } };\n",
+      );
+      expect(ok(check())).toBe(false);
+    });
   });
 });

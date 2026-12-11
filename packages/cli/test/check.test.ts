@@ -1,15 +1,22 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const BIN = resolve(import.meta.dirname, '../dist/cli.js');
 
-function run(args: string[], cwd: string) {
+function run(args: string[], cwd: string, input?: string) {
   const { NO_COLOR: _, FORCE_COLOR: __, ...inherited } = process.env;
   return spawnSync(process.execPath, [BIN, 'check', ...args], {
     cwd,
+    input,
     encoding: 'utf8',
     env: { ...inherited, NO_COLOR: '1', FORCE_COLOR: '0' },
   });
@@ -185,35 +192,20 @@ describe('mermaid-lint check', () => {
     },
   );
 
-  it.each([['json'], ['sarif']])(
-    'refuses --format %s with exit 2',
-    (format) => {
-      const dir = project({ 'a.mmd': CLEAN_MMD });
-      const r = run(['--format', format, 'a.mmd'], dir);
-      expect(r.status).toBe(2);
-      expect(r.stderr).toBe('check supports text output only for now\n');
-      expect(r.stdout).toBe('');
-    },
-  );
-
   it('accepts --format text', () => {
     const dir = project({ 'a.mmd': CLEAN_MMD });
     expect(run(['--format', 'text', 'a.mmd'], dir).status).toBe(0);
   });
 
-  it.each([
-    ['--fix'],
-    ['--check'],
-    ['--diff'],
-    ['--cache'],
-    ['--indent=2'],
-    ['-'],
-  ])('rejects %s as a usage error', (flag) => {
-    const dir = project({ 'a.mmd': CLEAN_MMD });
-    const r = run([flag, 'a.mmd'], dir);
-    expect(r.status).toBe(2);
-    expect(r.stderr).toContain('is not supported by check');
-  });
+  it.each([['--fix'], ['--check'], ['--indent=2']])(
+    'rejects %s as a usage error',
+    (flag) => {
+      const dir = project({ 'a.mmd': CLEAN_MMD });
+      const r = run([flag, 'a.mmd'], dir);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain('is not supported by check');
+    },
+  );
 
   it('exits 0 for --changed when only ignored files changed', () => {
     const dir = project({
@@ -243,5 +235,252 @@ describe('mermaid-lint check', () => {
 
     expect(r.status).toBe(1);
     expect(r.stdout).toBe('new.md: would reformat\n');
+  });
+
+  describe('stdin (-)', () => {
+    it.each([
+      ['a bare diagram', CLEAN_MMD, MESSY_MMD, BROKEN_MMD],
+      ['Markdown', CLEAN_MD, MESSY_MD, BROKEN_MD],
+    ])('checks %s as <stdin>', (_, clean, messy, broken) => {
+      const dir = project({});
+      expect(run(['-'], dir, clean).status).toBe(0);
+
+      const m = run(['-'], dir, messy);
+      expect(m.status).toBe(1);
+      expect(m.stdout).toBe('<stdin>: would reformat\n');
+
+      const b = run(['-'], dir, broken);
+      expect(b.status).toBe(1);
+      expect(b.stdout).toMatch(/^<stdin>:\d+:\d+: parse error/);
+    });
+
+    it('cannot be combined with paths', () => {
+      const dir = project({ 'a.mmd': CLEAN_MMD });
+      const r = run(['-', 'a.mmd'], dir, CLEAN_MMD);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain('- cannot be combined with paths for check');
+    });
+  });
+
+  describe('--diff', () => {
+    it('prints the diff fmt --diff prints, in place of "would reformat"', () => {
+      const dir = project({ 'a.mmd': MESSY_MMD });
+      const r = run(['--diff', 'a.mmd'], dir);
+      const fmt = spawnSync(process.execPath, [BIN, 'fmt', '--diff', 'a.mmd'], {
+        cwd: dir,
+        encoding: 'utf8',
+        env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' },
+      });
+      expect(r.status).toBe(1);
+      expect(r.stdout).toBe(fmt.stdout);
+      expect(r.stdout).not.toContain('would reformat');
+      expect(readFileSync(join(dir, 'a.mmd'), 'utf8')).toBe(MESSY_MMD);
+    });
+
+    it('prints the lint findings first, then the diff', () => {
+      const dir = project({ 'a.md': BOTH_MD });
+      const r = run(['--diff', 'a.md'], dir);
+      expect(r.status).toBe(1);
+      const parse = r.stdout.indexOf('parse error');
+      const diff = r.stdout.indexOf('--- a.md\n+++ a.md\n');
+      expect(parse).toBeGreaterThanOrEqual(0);
+      expect(diff).toBeGreaterThan(parse);
+    });
+
+    it('prints nothing extra for a formatted file', () => {
+      const dir = project({ 'a.mmd': CLEAN_MMD });
+      const r = run(['--diff', 'a.mmd'], dir);
+      expect(r.status).toBe(0);
+      expect(r.stdout).toBe('');
+    });
+
+    it('diffs stdin as <stdin>', () => {
+      const r = run(['--diff', '-'], project({}), MESSY_MMD);
+      expect(r.status).toBe(1);
+      expect(r.stdout).toContain('--- <stdin>\n+++ <stdin>\n');
+    });
+  });
+
+  // chmod cannot make a file unreadable on Windows, or to root.
+  it
+    .skipIf(process.platform === 'win32' || process.getuid?.() === 0)
+    .each([['text'], ['json'], ['sarif']])(
+    'exits 2 on a file it cannot read with --format %s',
+    (format) => {
+      const dir = project({ 'a.mmd': CLEAN_MMD, 'locked.mmd': CLEAN_MMD });
+      chmodSync(join(dir, 'locked.mmd'), 0o000);
+      const r = run(['--format', format, 'a.mmd', 'locked.mmd'], dir);
+      expect(r.status).toBe(2);
+    },
+  );
+
+  describe('--format json', () => {
+    const json = (args: string[], dir: string, input?: string) => {
+      const r = run(['--format', 'json', ...args], dir, input);
+      return { ...r, report: JSON.parse(r.stdout) };
+    };
+
+    it('is the lint run JSON, plus formatted and reformat', () => {
+      const dir = project({ 'a.mmd': MESSY_MMD, 'b.mmd': CLEAN_MMD });
+      const lint = spawnSync(
+        process.execPath,
+        [BIN, '--format', 'json', 'a.mmd', 'b.mmd'],
+        { cwd: dir, encoding: 'utf8' },
+      );
+      const r = json(['a.mmd', 'b.mmd'], dir);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toBe('');
+      const expected = JSON.parse(lint.stdout);
+      expected.files[0].formatted = false;
+      expected.files[1].formatted = true;
+      expected.summary.reformat = 1;
+      expect(r.report).toEqual(expected);
+    });
+
+    it('exits 0 when every file is valid and formatted', () => {
+      const r = json(['a.mmd'], project({ 'a.mmd': CLEAN_MMD }));
+      expect(r.status).toBe(0);
+      expect(r.report.summary.reformat).toBe(0);
+    });
+
+    it('exits 1 on a lint failure alone', () => {
+      const r = json(['a.mmd'], project({ 'a.mmd': BROKEN_MMD }));
+      expect(r.status).toBe(1);
+      expect(r.report.files[0].formatted).toBe(true);
+      expect(r.report.summary.errors).toBe(1);
+    });
+
+    it('reports stdin as <stdin>', () => {
+      const r = json(['-'], project({}), MESSY_MD);
+      expect(r.status).toBe(1);
+      expect(r.report.files[0]).toMatchObject({
+        path: '<stdin>',
+        formatted: false,
+      });
+    });
+
+    it('applies fmt.indent from the config', () => {
+      const twoSpace = 'flowchart TD\n  subgraph S\n    A --> B\n  end\n';
+      const dir = project({
+        'a.mmd': twoSpace,
+        '.mermaidlintrc.json': '{ "fmt": { "indent": 2 } }',
+      });
+      expect(json(['a.mmd'], dir).report.files[0].formatted).toBe(true);
+    });
+
+    it('cannot be combined with --diff', () => {
+      const r = run(
+        ['--format', 'json', '--diff', 'a.mmd'],
+        project({ 'a.mmd': MESSY_MMD }),
+      );
+      expect(r.status).toBe(2);
+      expect(r.stdout).toBe('');
+      expect(r.stderr).toContain(
+        '--diff cannot be combined with --format json',
+      );
+    });
+
+    it('reports an empty, parseable result when nothing changed', () => {
+      const dir = project({ 'a.mmd': CLEAN_MMD });
+      git(dir, 'init', '-q');
+      git(dir, 'add', '.');
+      git(dir, 'commit', '-q', '--no-verify', '-m', 'init');
+      const r = json(['--changed'], dir);
+      expect(r.status).toBe(0);
+      expect(r.report.files).toEqual([]);
+      expect(r.report.summary.reformat).toBe(0);
+    });
+  });
+  describe('--cache', () => {
+    const CACHE = '.mermaidlintcache';
+    /** Rewrite every stored message, so a replayed lint is recognizable. */
+    function poison(dir: string): void {
+      const path = join(dir, CACHE);
+      const data = JSON.parse(readFileSync(path, 'utf8'));
+      for (const entry of Object.values(data.files) as Array<{
+        blocks: Array<{ diagnostics: Array<{ message: string }> }>;
+      }>) {
+        for (const block of entry.blocks) {
+          for (const d of block.diagnostics) d.message = 'FROM-THE-CACHE';
+        }
+      }
+      writeFileSync(path, JSON.stringify(data));
+    }
+
+    it('writes the cache, and replays the lint for unchanged files', () => {
+      const dir = project({ 'a.mmd': BROKEN_MMD });
+      const first = run(['--cache', 'a.mmd'], dir);
+      expect(existsSync(join(dir, CACHE))).toBe(true);
+      poison(dir);
+      const second = run(['--cache', 'a.mmd'], dir);
+      expect(second.status).toBe(first.status);
+      expect(second.stdout).toContain('FROM-THE-CACHE');
+    });
+
+    it('shares the lint run cache', () => {
+      const dir = project({ 'a.mmd': BROKEN_MMD });
+      spawnSync(process.execPath, [BIN, '--cache', 'a.mmd'], { cwd: dir });
+      poison(dir);
+      expect(run(['--cache', 'a.mmd'], dir).stdout).toContain('FROM-THE-CACHE');
+    });
+
+    it('prints the same output with and without the cache', () => {
+      const dir = project({ 'a.md': BOTH_MD, 'b.mmd': CLEAN_MMD });
+      const plain = run(['a.md', 'b.mmd'], dir);
+      run(['--cache', 'a.md', 'b.mmd'], dir);
+      const cached = run(['--cache', 'a.md', 'b.mmd'], dir);
+      expect(cached.status).toBe(plain.status);
+      expect(cached.stdout).toBe(plain.stdout);
+    });
+
+    it('re-lints a file whose contents changed', () => {
+      const dir = project({ 'a.mmd': BROKEN_MMD });
+      run(['--cache', 'a.mmd'], dir);
+      poison(dir);
+      writeFileSync(join(dir, 'a.mmd'), CLEAN_MMD);
+      const r = run(['--cache', 'a.mmd'], dir);
+      expect(r.status).toBe(0);
+      expect(r.stdout).not.toContain('FROM-THE-CACHE');
+    });
+
+    it('never caches the layout check: an fmt.indent change shows on a hit', () => {
+      const twoSpace = 'flowchart TD\n  subgraph S\n    A --> B\n  end\n';
+      const dir = project({
+        'a.mmd': twoSpace,
+        '.mermaidlintrc.json': '{ "fmt": { "indent": 2 } }',
+      });
+      expect(run(['--cache', 'a.mmd'], dir).status).toBe(0);
+      writeFileSync(
+        join(dir, '.mermaidlintrc.json'),
+        '{ "fmt": { "indent": 4 } }',
+      );
+      const r = run(['--cache', 'a.mmd'], dir);
+      expect(r.status).toBe(1);
+      expect(r.stdout).toContain('a.mmd: would reformat');
+    });
+
+    it('caches the lint in JSON and SARIF mode too, keeping stderr silent', () => {
+      const dir = project({ 'a.mmd': BROKEN_MMD });
+      run(['--cache', 'a.mmd'], dir);
+      poison(dir);
+      for (const format of ['json', 'sarif']) {
+        const r = run(['--cache', '--format', format, 'a.mmd'], dir);
+        expect(r.stderr).toBe('');
+        expect(r.stdout).toContain('FROM-THE-CACHE');
+      }
+    });
+
+    it('never caches stdin', () => {
+      const dir = project({});
+      run(['--cache', '-'], dir, BROKEN_MMD);
+      expect(existsSync(join(dir, CACHE))).toBe(false);
+    });
+
+    it('honors --cache-location', () => {
+      const dir = project({ 'a.mmd': CLEAN_MMD });
+      run(['--cache', '--cache-location', 'here.cache', 'a.mmd'], dir);
+      expect(existsSync(join(dir, 'here.cache'))).toBe(true);
+      expect(existsSync(join(dir, CACHE))).toBe(false);
+    });
   });
 });

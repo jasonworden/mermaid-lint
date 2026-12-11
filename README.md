@@ -61,7 +61,7 @@ and [textlint](#textlint) all gain Mermaid validation via a mermaid-lint rule.
 | [`@mermaid-lint/textlint`](packages/textlint) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/textlint.svg)](https://www.npmjs.com/package/@mermaid-lint/textlint) | textlint rule (async) |
 | [`@mermaid-lint/vitest`](packages/vitest) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/vitest.svg)](https://www.npmjs.com/package/@mermaid-lint/vitest) | Vitest adapter |
 | [`@mermaid-lint/prettier-plugin`](packages/prettier) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/prettier-plugin.svg)](https://www.npmjs.com/package/@mermaid-lint/prettier-plugin) | Prettier plugin — formats `mermaid` fences and `.mmd` files with `mermaid-lint fmt`'s layout |
-| [`@mermaid-lint/mcp`](packages/mcp) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/mcp.svg)](https://www.npmjs.com/package/@mermaid-lint/mcp) | MCP server — `validate_mermaid`, `fix_mermaid` and `format_mermaid` tools for AI coding agents |
+| [`@mermaid-lint/mcp`](packages/mcp) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/mcp.svg)](https://www.npmjs.com/package/@mermaid-lint/mcp) | MCP server — `validate_mermaid`, `fix_mermaid`, `format_mermaid` and `tidy_mermaid` tools for AI coding agents |
 | [`@mermaid-lint/jest`](packages/jest) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/jest.svg)](https://www.npmjs.com/package/@mermaid-lint/jest) | Jest adapter |
 | [`@mermaid-lint/core`](packages/core) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/core.svg)](https://www.npmjs.com/package/@mermaid-lint/core) | Core utilities (extract, validate, discover) — [API docs](https://docs.mermaidlint.com) |
 | [`mermaid-lint-vscode`](packages/vscode) | [![VS Code Marketplace](https://img.shields.io/badge/Marketplace-VS%20Code-007ACC?logo=visualstudiocode)](https://marketplace.visualstudio.com/items?itemName=mermaid-lint.mermaid-lint-vscode) [![Open VSX](https://img.shields.io/open-vsx/v/mermaid-lint/mermaid-lint-vscode.svg?label=Open%20VSX)](https://open-vsx.org/extension/mermaid-lint/mermaid-lint-vscode) | VS Code extension — live squiggles in Markdown (`.md`, `.markdown`) blocks + standalone `.mmd` files |
@@ -83,9 +83,12 @@ badge). It exits `0` whenever it produces a report, and always reports on every
 discovered file (no `--changed`, `--since`, or `--cache`). See
 [Doctor](docs/cli.md#doctor).
 
-Run `npx mermaid-lint fmt` to lay out diagrams: indent blocks by nesting, trim
-trailing whitespace, and collapse blank lines, in flowchart, sequence, and
-state diagrams. Only whitespace changes, so diagrams render as before. Use
+Run `npx mermaid-lint fmt` to lay out diagrams: indent blocks by nesting in
+flowchart, sequence, state, class, block, ER, C4 and requirement diagrams, and
+trim trailing whitespace and collapse blank lines in those and in the types
+with no nesting (gantt, journey, pie, gitGraph, quadrant, XY, Sankey, packet,
+architecture and radar charts). Only whitespace changes, so diagrams render as
+before. Use
 `fmt --check` in CI (`fmt --diff` also prints what would change), or
 `mermaid-lint check`, which runs the lint and `fmt --check` in one pass;
 `mermaid-lint fix` applies `--fix` and then `fmt`, the one fix for both. Like the
@@ -239,8 +242,10 @@ package your project installs:
 - **Slower, and a note.** For any version other than the bundled one the fast
   parser is skipped and every diagram goes to `mermaid.parse()`. The CLI
   prints one line on stderr (`note: using project mermaid X (tested with 12.4.1); line numbers may be off where mermaid changed its preprocessing`),
-  except under `--format json` or `sarif`. `--format json` reports the version
-  in use as `versions.mermaid`, and `mermaid-lint doctor` shows it.
+  except under `--format json` or `sarif`. `--format json` (of the lint run and
+  of `check`) reports the version in use as `versions.mermaid`, and
+  `mermaid-lint doctor` shows it. `check` and `fix` validate with it too, and
+  `--cache` keeps its results apart by version.
 - **Formatting never uses it.** `fmt`, the Prettier plugin and the MCP
   `format_mermaid` tool are whitespace-only and never load `mermaid`.
 
@@ -438,7 +443,7 @@ To enable every check (including the higher-false-positive `no-orphan-nodes` and
 `prefer-explicit-participants`), spread the `all` bundle:
 
 ```js
-import mermaid from '@mermaid-lint/markdownlint';
+import * as mermaid from '@mermaid-lint/markdownlint';
 export default { config: { default: true }, customRules: [...mermaid.all] };
 ```
 
@@ -597,16 +602,22 @@ when the agent passes its `path`), and returns `{ ok, errors, warnings }` with
 a line, column, and rule for each finding, plus how many diagrams it checked,
 their types, and whether `format_mermaid` would change the text. A separate `fix_mermaid` tool applies the fixes
 `mermaid-lint --fix` makes and returns the corrected text, what changed, and
-the verdict on the result, and `format_mermaid` lays a diagram out as
-`mermaid-lint fmt` does; neither writes anything.
+the verdict on the result, `format_mermaid` lays a diagram out as
+`mermaid-lint fmt` does, and `tidy_mermaid` does both in one call, returning
+what `mermaid-lint fix` writes and the verdict on it; none of them writes
+anything.
 
 ```bash
 claude mcp add mermaid-lint -- npx -y @mermaid-lint/mcp
 ```
 
 Any other MCP client takes the same command (`npx -y @mermaid-lint/mcp`) in its
-`mcpServers` config. A third tool, `explain_rule`, tells the agent what a
-reported rule is for: the same data as `mermaid-lint explain <rule-id>`. See
+`mcpServers` config. Another tool, `explain_rule`, tells the agent what a
+reported rule is for: the same data as `mermaid-lint explain <rule-id>`. The
+same data is served as resources (`mermaid-lint://rules` and
+`mermaid-lint://rules/<rule-id>`), and a `tidy_diagram` prompt asks the model
+to make a diagram or file valid and formatted with these tools, stopping only
+when `validate_mermaid` reports `ok` and `formatted`. See
 [packages/mcp](packages/mcp) for each tool's input and output.
 
 ## How it works
@@ -782,6 +793,11 @@ pin is what makes the table above a guarantee instead of an observation.
 
 `no-experimental` picks up every `*-beta` type automatically, so those warn
 without any per-type wiring.
+
+The keywords in this table, with a readable name and a mermaid.js.org syntax
+page for each, are exported from `@mermaid-lint/core` as `DIAGRAM_TYPE_INFO`
+and `getDiagramTypeInfo(keyword)`, for sites that caption each diagram by its
+type; see the [core README](packages/core/README.md#type-detection).
 
 ## Performance
 

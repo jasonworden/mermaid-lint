@@ -39,9 +39,12 @@ so the layout is `fmt`'s:
 - **Only whitespace changes**: indentation by block nesting, trailing
   whitespace, and runs of blank lines. A formatted diagram renders as the
   original did.
-- **Only the diagram types `fmt` lays out** (flowchart, sequence, state,
-  class, block, ER, C4 and requirement diagrams). Every other type is left
-  byte for byte.
+- **Only the diagram types `fmt` lays out**: flowchart, sequence, state,
+  class, block, ER, C4 and requirement diagrams are indented by nesting;
+  gantt, journey, pie, gitGraph, quadrantChart, xychart, sankey, packet,
+  architecture and radar diagrams, which have no nesting, only have trailing
+  whitespace and blank lines cleaned up. Every other type is left byte for
+  byte.
 - A diagram **`fmt` declines** (blocks that do not balance, a string left
   open, an inline block-beta `block`) is left as it is, and so is one with a
   **`%% mermaid-lint-fmt: off`** line.

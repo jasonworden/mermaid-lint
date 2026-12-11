@@ -21,8 +21,11 @@ no files found. Both checks always run, so one run reports everything. It
 writes nothing; when it fails, `mermaid-lint fix` applies the mechanical
 fixes and the layout in one run, and reports what is left to fix by hand. It takes lint's file
 selection (`--since`, `--changed`, paths, globs), `--strict`, `--quiet` and
-`--no-semantic`, and prints text only. For JSON or SARIF, run `mermaid-lint`
-with `--format` alongside `fmt --check`. See [cli.md](cli.md#check).
+`--no-semantic`. Add `--diff` to print the layout change `fmt` would make,
+rather than just `would reformat`, so the CI log shows what to change.
+`--format json` and `--format sarif` report the layout check too (see
+[GitHub code scanning](#github-code-scanning-sarif) below). See
+[cli.md](cli.md#check).
 
 ## Non-JavaScript projects (Python / Go / Rust / …)
 
@@ -59,7 +62,7 @@ repository and pin a release tag:
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/jasonworden/mermaid-lint
-    rev: v0.69.0
+    rev: v0.71.0
     hooks:
       - id: mermaid-lint-check
 ```
@@ -92,7 +95,7 @@ Use one `fmt` hook, not both:
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/jasonworden/mermaid-lint
-    rev: v0.69.0
+    rev: v0.71.0
     hooks:
       - id: mermaid-lint
       - id: mermaid-lint-fmt # or mermaid-lint-fmt-write, to rewrite instead
@@ -111,7 +114,7 @@ repos:
         name: Validate Mermaid diagrams
         language: node
         entry: mermaid-lint
-        additional_dependencies: ['@mermaid-lint/cli@0.69.0']
+        additional_dependencies: ['@mermaid-lint/cli@0.71.0']
         files: \.(md|mdx|markdown|mmd)$
 ```
 
@@ -262,7 +265,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npx mermaid-lint --format sarif > mermaid-lint.sarif
+      - run: npx mermaid-lint check --format sarif > mermaid-lint.sarif
       - uses: github/codeql-action/upload-sarif@v3
         if: ${{ !cancelled() }}
         with:
@@ -270,6 +273,9 @@ jobs:
           category: mermaid-lint
 ```
 
-The SARIF shape is described in [sarif-output.md](sarif-output.md).
+`check --format sarif` reports the lint findings and, as `mermaid-format`
+alerts, the files `fmt` would reformat. To leave formatting out of code
+scanning, run `npx mermaid-lint --format sarif` instead. The SARIF shape is
+described in [sarif-output.md](sarif-output.md).
 Any other CI that can upload a file to a SARIF consumer (GitLab, Azure DevOps,
 SonarQube, …) can use the same command.

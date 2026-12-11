@@ -12,8 +12,8 @@ npx mermaid-lint --format json --all
 
 ```json
 {
-  "version": "0.69.0",
-  "versions": { "core": "0.69.0", "mermaid": "12.4.1", "merman": "0.12.2" },
+  "version": "0.71.0",
+  "versions": { "core": "0.71.0", "mermaid": "12.4.1", "merman": "0.12.2" },
   "files": [
     {
       "path": "docs/api.md",
@@ -47,6 +47,7 @@ see [Changed in 0.62.0](#changed-in-0620).
 - **`versions`** — the parsers behind the verdicts: `core`, `mermaid` and `merman`.
   `mermaid` is the copy the run used, so with `"mermaid": "project"` in the
   config it is the project's own version rather than the bundled one.
+  `mermaid-lint check --format json` reports it too.
 - **`files[]`** — one entry per scanned file, including files with no diagrams and files that could not be read.
   - **`path`** — the file path.
   - **`diagrams[]`** — one entry per Mermaid block in the file.
@@ -123,6 +124,22 @@ For GitHub code scanning and other SARIF consumers, `--format sarif` reports
 the same findings as SARIF 2.1.0 instead. Its shape is documented in
 [sarif-output.md](sarif-output.md).
 
+## check --format json
+
+`mermaid-lint check --format json` writes this same report, with two fields
+added for the layout check `check` runs alongside the lint:
+
+- **`files[].formatted`** — `true` when [`fmt`](cli.md#formatting) would leave
+  the file as it is, `false` when it would reformat it. Absent for a file that
+  cannot be read.
+- **`summary.reformat`** — how many files `fmt` would reformat.
+
+The exit code is `check`'s: `1` on a lint failure or a file that would be
+reformatted. As in the lint run, stderr stays silent, and with `--changed` or
+`--since` and nothing changed the report is empty but still parseable. `--diff`
+cannot be combined with it. The lint run's report never carries these two
+fields.
+
 ## Example: fail CI on errors (any language)
 
 ```bash
@@ -145,7 +162,7 @@ if out['summary']['errors']:
 
 ```json
 {
-  "version": "0.69.0",
+  "version": "0.71.0",
   "files": { "scanned": 18, "withDiagrams": 4, "unreadable": 0 },
   "diagrams": 5,
   "types": { "flowchart": 3, "graph": 1, "timeline": 1 },
