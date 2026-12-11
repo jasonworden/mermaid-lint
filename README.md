@@ -6,6 +6,8 @@ Validate Mermaid diagrams embedded in Markdown files. Uses the official `mermaid
 
 **[jasonworden.com/mermaid-lint](http://jasonworden.com/mermaid-lint)**
 
+The full documentation is at [docs.mermaidlint.com](https://docs.mermaidlint.com).
+
 [![npm version](https://img.shields.io/npm/v/@mermaid-lint/cli.svg)](https://www.npmjs.com/package/@mermaid-lint/cli)
 [![npm downloads](https://img.shields.io/npm/dm/@mermaid-lint/cli.svg)](https://www.npmjs.com/package/@mermaid-lint/cli)
 [![CI](https://github.com/jasonworden/mermaid-lint/actions/workflows/ci.yml/badge.svg)](https://github.com/jasonworden/mermaid-lint/actions/workflows/ci.yml)
@@ -36,7 +38,7 @@ The exit code is non-zero on failure, so it drops straight into CI or a pre-comm
 - **Lint pipeline** — [remark](#remark) · [markdownlint](#markdownlint) · [textlint](#textlint)
 - **Formatter** — [Prettier plugin](#prettier): `mermaid-lint fmt`'s layout on `prettier --write`
 - **CI** — [GitHub Action](#github-actions) with inline PR annotations
-- **Library** — [`@mermaid-lint/core`](https://docs.mermaidlint.com): the programmatic API, with full reference docs at [docs.mermaidlint.com](https://docs.mermaidlint.com)
+- **Library** — `@mermaid-lint/core`: the programmatic API, with the full [API reference](https://docs.mermaidlint.com/api/)
 
 ## Why mermaid-lint
 

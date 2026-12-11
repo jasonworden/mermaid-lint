@@ -1,16 +1,17 @@
 #!/usr/bin/env node
-// Guard the generated API docs against Cloudflare Pages reserved-path collisions.
+// Guard the built docs site against Cloudflare Pages reserved-path collisions.
 //
 // Cloudflare Pages treats a top-level `functions/` directory as Pages Functions
 // (server-side code) and a top-level `_worker.js` as an advanced-mode Worker.
 // Either one makes `wrangler pages deploy` drop those paths from the static
 // asset upload — the pages then 404 and fall back to the unstyled SPA index.
 //
-// TypeDoc's default "kind" router emits members into per-kind dirs (functions/,
-// classes/, …), so `functions/` lands at the deploy root and breaks. We use the
-// "structure" router (see packages/core/typedoc.json) to avoid it. This script
-// fails the build if a reserved entry ever reappears at the docs root, so a
-// config regression is caught in CI instead of silently shipping broken docs.
+// The Starlight site (docs-site/) puts the core API reference under /api/ via
+// starlight-typedoc, so its per-kind folders (functions/, classes/, …) sit
+// below that and nothing lands at the root. This script fails the build if a
+// reserved entry ever reappears at the root of the built site (docs-site/dist),
+// so a config regression is caught in CI instead of silently shipping broken
+// docs.
 //
 // Usage: node scripts/check-docs-cloudflare-safe.mjs <docs-dir>
 

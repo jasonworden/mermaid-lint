@@ -1,7 +1,8 @@
 name: docs
 
-# Build the @mermaid-lint/core API reference (typedoc) and deploy the static
-# HTML to Cloudflare Pages at https://docs.mermaidlint.com.
+# Build the Starlight docs site (docs-site/, including the @mermaid-lint/core
+# API reference under /api/) and deploy the static HTML to Cloudflare Pages at
+# https://docs.mermaidlint.com.
 #
 # One-time setup (Cloudflare dashboard + repo secrets) is documented in
 # docs/cloudflare-docs-setup.md. The apex mermaidlint.com redirect is handled
@@ -30,18 +31,21 @@ jobs:
       # pnpm, Node from .nvmrc (the latest LTS), and a frozen install.
       - uses: ./.github/actions/setup
 
-      - name: Build core
-        run: pnpm --filter @mermaid-lint/core build
+      # The site validates each Mermaid diagram with the built core and reads
+      # core's source for the API reference, so build every package first.
+      - name: Build packages
+        run: pnpm -r build
 
-      # Generate the API reference, then block the deploy if the output has a
-      # Cloudflare Pages reserved path (e.g. a top-level functions/ dir).
-      - name: Generate API docs (typedoc) + Cloudflare Pages safety check
-        run: |
-          pnpm --filter @mermaid-lint/core docs
-          node scripts/check-docs-cloudflare-safe.mjs packages/core/docs
+      - name: Build docs site
+        run: pnpm docs-site:build
+
+      # Block the deploy if the output has a Cloudflare Pages reserved path
+      # (e.g. a top-level functions/ dir).
+      - name: Cloudflare Pages safety check
+        run: node scripts/check-docs-cloudflare-safe.mjs docs-site/dist
 
       - name: Deploy to Cloudflare Pages
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm dlx wrangler@4.99.0 pages deploy packages/core/docs --project-name mermaid-lint-docs --branch main
+        run: pnpm dlx wrangler@4.99.0 pages deploy docs-site/dist --project-name mermaid-lint-docs --branch main

@@ -99,15 +99,16 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pnpm lint:mermaid
 
-      # Prove the @mermaid-lint/core API reference still builds. The docs.yml
-      # workflow deploys this output to Cloudflare Pages on push to main.
-      # Build the API reference, then fail if the output gains a Cloudflare Pages
-      # reserved path (e.g. a top-level functions/ dir) that would break the deploy.
-      - name: API docs build + Cloudflare Pages safety check (typedoc)
+      # Prove the docs site (including the @mermaid-lint/core API reference)
+      # still builds. The docs.yml workflow deploys this output to Cloudflare
+      # Pages on push to main. Build it, then fail if the output gains a
+      # Cloudflare Pages reserved path (e.g. a top-level functions/ dir) that
+      # would break the deploy.
+      - name: Docs site build + Cloudflare Pages safety check
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          pnpm --filter @mermaid-lint/core docs
-          node scripts/check-docs-cloudflare-safe.mjs packages/core/docs
+          pnpm docs-site:build
+          node scripts/check-docs-cloudflare-safe.mjs docs-site/dist
 
   # Runtime test matrix. Proves the published packages actually run on every
   # Node we declare support for (engines.node ">=22.12.0"), not just the LTS the
