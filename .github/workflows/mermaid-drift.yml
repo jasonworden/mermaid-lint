@@ -18,26 +18,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-
-      # pnpm version comes from the "packageManager" field in package.json.
-      - uses: pnpm/action-setup@v6
-
-      # Node 26, the LTS every single-version job pins (see AGENTS.md).
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: '26'
-          cache: 'pnpm'
+          persist-credentials: false
 
-      - name: Install dependencies
-        run: pnpm install
+      # Node from .nvmrc, the latest LTS every single-version job runs.
+      - uses: ./.github/actions/setup
 
       # The script imports core's dist.
       - name: Build
         run: pnpm --filter @mermaid-lint/core build
 
+      # Outside the lockfile on purpose: the job exists to try whatever 12.x is
+      # newest, which a lockfile would freeze.
       - name: Install the latest mermaid 12.x
-        run: npm install --prefix "$RUNNER_TEMP/mermaid" --no-audit --no-fund 'mermaid@^12'
+        run: npm install --prefix "$RUNNER_TEMP/mermaid" --no-audit --no-fund 'mermaid@^12' # zizmor: ignore[adhoc-packages]
 
       - name: Check the parity fixtures for drift
         run: pnpm drift:mermaid "$RUNNER_TEMP/mermaid"

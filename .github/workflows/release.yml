@@ -15,9 +15,8 @@ on:
       - 'packages/vitest/package.json'
   workflow_dispatch:
 
-permissions:
-  contents: write # push the release tag, create the GitHub Release
-  id-token: write # mint the OIDC token npm trusted publishing exchanges
+# Nothing by default; each job below asks for what it needs.
+permissions: {}
 
 concurrency:
   group: npm-release
@@ -27,11 +26,16 @@ jobs:
   release:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the release tag, create the GitHub Release
+      id-token: write # mint the OIDC token npm trusted publishing exchanges
     env:
       NPM_REGISTRY: https://registry.npmjs.org
     steps:
-      - uses: actions/checkout@v7
-        with:
+      # Keeps the checkout's credentials, unlike every other checkout here:
+      # "Create and push release tag" below pushes with them.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: # zizmor: ignore[artipacked]
           fetch-depth: 0
 
       # pnpm version comes from the "packageManager" field in package.json.
@@ -43,9 +47,12 @@ jobs:
       # the pnpm store is never created, and setup-node's post-run cache save
       # fails the job on the missing path. Releases are rare enough that a
       # cold install costs little.
-      - uses: actions/setup-node@v7
+      #
+      # Set up inline rather than with .github/actions/setup: that action always
+      # installs, and this job installs only when there is something to publish.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26'
+          node-version-file: '.nvmrc'
           registry-url: 'https://registry.npmjs.org'
 
       - name: Inspect release state
@@ -127,8 +134,10 @@ jobs:
 
       - name: Guard against partial npm publish state
         if: steps.release-state.outputs.publish_state == 'partial'
+        env:
+          VERSION: ${{ steps.release-state.outputs.version }}
         run: |
-          echo "Some but not all @mermaid-lint packages are already published at ${{ steps.release-state.outputs.version }}." >&2
+          echo "Some but not all @mermaid-lint packages are already published at ${VERSION}." >&2
           echo "Resolve the partial publish manually before rerunning release.yml." >&2
           exit 1
 
@@ -149,7 +158,7 @@ jobs:
 
       - name: Install dependencies
         if: steps.release-state.outputs.publish_state == 'unpublished'
-        run: pnpm install
+        run: pnpm install --frozen-lockfile
 
       - name: Lint
         if: steps.release-state.outputs.publish_state == 'unpublished'
@@ -189,19 +198,22 @@ jobs:
 
       - name: Create and push release tag
         if: steps.release-state.outputs.tag_exists != 'true'
+        env:
+          TAG: ${{ steps.release-state.outputs.tag }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "${{ steps.release-state.outputs.tag }}" -m "Release ${{ steps.release-state.outputs.tag }}"
-          git push origin "${{ steps.release-state.outputs.tag }}"
+          git tag -a "${TAG}" -m "Release ${TAG}"
+          git push origin "${TAG}"
 
       - name: Create GitHub Release
         if: steps.release-state.outputs.release_exists != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release-state.outputs.tag }}
         run: |
-          gh release create "${{ steps.release-state.outputs.tag }}" \
-            --title "${{ steps.release-state.outputs.tag }}" \
+          gh release create "${TAG}" \
+            --title "${TAG}" \
             --generate-notes \
             --verify-tag
 
@@ -228,7 +240,9 @@ jobs:
       MCP_REGISTRY: https://registry.modelcontextprotocol.io
       NPM_REGISTRY: https://registry.npmjs.org
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Inspect MCP registry state
         id: mcp-state
@@ -257,16 +271,18 @@ jobs:
       # so wait until the version the release job published is visible there.
       - name: Wait for the npm package
         if: steps.mcp-state.outputs.listed == 'false'
+        env:
+          VERSION: ${{ steps.mcp-state.outputs.version }}
         run: |
           set -euo pipefail
           for _ in $(seq 1 30); do
-            if npm view "@mermaid-lint/mcp@${{ steps.mcp-state.outputs.version }}" mcpName \
+            if npm view "@mermaid-lint/mcp@${VERSION}" mcpName \
               --registry="${NPM_REGISTRY}" 2>/dev/null | grep -q .; then
               exit 0
             fi
             sleep 10
           done
-          echo "@mermaid-lint/mcp@${{ steps.mcp-state.outputs.version }} with an mcpName never appeared on npm." >&2
+          echo "@mermaid-lint/mcp@${VERSION} with an mcpName never appeared on npm." >&2
           exit 1
 
       - name: Install cosign

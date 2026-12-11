@@ -23,18 +23,12 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-
-      # pnpm version comes from the "packageManager" field in package.json.
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: '26'
-          cache: 'pnpm'
+          persist-credentials: false
 
-      - name: Install dependencies
-        run: pnpm install
+      # pnpm, Node from .nvmrc (the latest LTS), and a frozen install.
+      - uses: ./.github/actions/setup
 
       - name: Build core
         run: pnpm --filter @mermaid-lint/core build

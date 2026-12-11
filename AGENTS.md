@@ -153,6 +153,10 @@ pnpm --filter @mermaid-lint/jest test          # jest adapter suite
 pnpm --filter mermaid-lint-vscode test:e2e     # VS Code extension-host e2e (needs a display)
 pnpm lint                                       # biome check . (lint + format)
 pnpm lint:mermaid                               # our own CLI on the repo's diagrams: `check` (lint + fmt --check; needs build)
+pnpm lint:spelling                              # typos (config: _typos.toml)
+pnpm lint:unused                                # knip: unused files, dependencies, exports (config: knip.json)
+pnpm lint:workflows                             # actionlint + zizmor on .github (config: .github/zizmor.yml)
+brew bundle                                     # installs typos, actionlint and zizmor (not on npm; see Brewfile)
 ```
 
 **If a script stops with `ERR_PNPM_VERIFY_DEPS_BEFORE_RUN`, run `pnpm install`.**
@@ -164,30 +168,78 @@ read like a semantic regression. This matters most in a long-lived checkout that
 advances by `git pull` between installs. To bypass it deliberately (a patched
 `node_modules`, say), pass `--no-verify-deps-before-run`.
 
-CI (`.github/workflows/ci.yml`) has five jobs: a run-once `quality` job (lint →
-build → `lint:mermaid` → typedoc API-docs + Cloudflare safety check), a `test` job across a Node
-matrix (22/24/26), a single-Node `windows-latest` test job, a single-Node
-VS Code e2e job, and a single-Node `pm-integration` job that installs the packed
-CLI with npm, pnpm and Yarn PnP and checks `"mermaid": "project"` through each
-(`pnpm test:pm <npm|pnpm|yarn-pnp>`; needs a build and the network) — see
-[docs/node-support.md](docs/node-support.md) for why it's split this way. A
-separate weekly workflow, `mermaid-drift.yml`, runs the parity fixtures against
-the latest mermaid 12.x (`pnpm drift:mermaid <dir>`); it never runs on pull
-requests. Only the Windows job splits the vitest files across runners
-(`--shard`, balanced by `vitest.sequencer.ts`), showing as two checks (`1/2`,
-`2/2`); each Node version is one check. A new push to a PR cancels that PR's
-older run. The Windows job is the only place `win32`-gated tests run, so a
-change to path handling, glob expansion, or discovery is not verified until it
-is green there. Run
-these locally before pushing. **Lint/format is [Biome](https://biomejs.dev), not
-ESLint** — and run the repo's pinned binaries rather than `npx`; see
-[docs/package-manager.md](docs/package-manager.md).
+CI (`.github/workflows/ci.yml`) has four jobs plus a gate:
+
+- `quality`, run once on the Node in `.nvmrc`, holds every check that doesn't
+  depend on the Node version, one step each: Biome (`pnpm lint`), typos,
+  knip, actionlint + zizmor, build, `lint:mermaid`, and the typedoc API docs +
+  Cloudflare safety check. Each step runs even if an earlier one failed
+  (`if: !cancelled() && steps.setup.outcome == 'success'`); `lint:mermaid` and
+  typedoc wait on the build step's outcome instead. Add a new
+  version-independent check here, never to the test jobs.
+- `test (node-22|24|26)`, a Node matrix that only installs, builds and runs the
+  vitest and jest suites: it proves `engines.node`.
+- `test (windows, 1/2|2/2)`, the same suites on `windows-latest` and the
+  `.nvmrc` Node.
+- `e2e (vscode-stable|min)`, the VS Code extension host.
+- `pm-integration (npm|pnpm|yarn-pnp)`, which installs the packed CLI with
+  each package manager and checks `"mermaid": "project"` through it
+  (`pnpm test:pm <npm|pnpm|yarn-pnp>`; needs a build and the network). It is
+  not part of the gate, so a registry outage can't block a merge.
+- `test`, the aggregate gate over `quality`, the matrix and Windows. It is the
+  **single required check** in the branch ruleset; keep its name.
+
+A separate weekly workflow, `mermaid-drift.yml`, runs the parity fixtures
+against the latest mermaid 12.x (`pnpm drift:mermaid <dir>`); it never runs on
+pull requests. See [docs/node-support.md](docs/node-support.md) for why it's
+split this way.
+Only the Windows job splits the vitest files across runners (`--shard`,
+balanced by `vitest.sequencer.ts`), showing as two checks (`1/2`, `2/2`); each
+Node version is one check. A new push to a PR cancels that PR's older run. The
+Windows job is the only place `win32`-gated tests run, so a change to path
+handling, glob expansion, or discovery is not verified until it is green there.
+Run these locally before pushing; [CONTRIBUTING.md](CONTRIBUTING.md#checks)
+maps each CI step to its local command. **Lint/format is
+[Biome](https://biomejs.dev), not ESLint** — and run the repo's pinned binaries
+rather than `npx`; see [docs/package-manager.md](docs/package-manager.md).
+
+Workflow rules:
+
+- **Every job installs through `.github/actions/setup`**: pnpm from
+  `packageManager`, Node from `.nvmrc` (a `node-version` input for the matrix),
+  `pnpm install --frozen-lockfile`, and a pnpm store cache that the publishing
+  workflows turn off (`cache: 'false'`). `release.yml` sets up inline instead,
+  because it installs only when there is something to publish and needs
+  `registry-url`; its actions are pinned the same way.
+- **Pin every `uses:` to a full commit SHA with a `# vX.Y.Z` comment.**
+  Dependabot (`.github/dependabot.yml`) bumps actions and npm dependencies
+  weekly, after a 7-day cooldown. typos, zizmor and actionlint are not on npm:
+  bump their pinned versions in `ci.yml`'s `quality` job by hand (actionlint
+  with its SHA-256).
+- **Checkouts set `persist-credentials: false`**, except `release.yml`'s
+  `release` job, which pushes the release tag with them.
+- **No `${{ ... }}` expressions inside `run:` scripts.** Pass step outputs and
+  other values through `env:` and use `"${VAR}"` (PowerShell: `$env:VAR`);
+  zizmor flags interpolation as template injection.
+- **Ignores need a reason.** typos ignores go in `_typos.toml`, zizmor ones in
+  `.github/zizmor.yml` or an inline `# zizmor: ignore[...]` comment, knip ones
+  in `knip.json`. Current knip ignores: `dompurify` (declared by
+  core but loaded only by mermaid, never imported by our code), `unified` in remark
+  (a dev dependency satisfying its own peer dependency), `@vscode/vsce` and
+  `ovsx` (run by `scripts/package-vsix.sh` and `publish-vscode.yml`, not
+  imported), `mermaid-lint.config.example.js` (documentation), and the
+  `recommended`/`default` duplicate export in markdownlint (both are API).
+  knip ignores exports used in their own file; a package's public API is
+  whatever its `exports`/`bin` reach.
+- **PR titles** use Conventional Commits (`feat(cli): ...` scopes allowed);
+  PRs are squash-merged, so the title is the commit on `main`.
+  `pr-title.yml` checks it.
 
 ## Conventions
 
 - **Match the surrounding code** — comment density, naming, and idioms vary a
   little per package; follow the file you're in.
-- **Commits:** Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`…).
+- **Commits and PR titles:** Conventional Commits (`feat:`, `fix(cli):`, `chore:`, `docs:`…); the `pr-title` check enforces it on PR titles.
 - **Versioning:** the `@mermaid-lint/*` packages move in **lockstep**; bump them
   together (minor for features, patch for fixes). `mermaid-lint-vscode` versions
   on its own track. `.github/workflows/release.yml` publishes when a version
@@ -243,9 +295,10 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
   the floor mermaid 12 itself declares); CI's
   `test` matrix (Node 22/24/26) fails the lower legs if you use a newer API.
   Single-version jobs (`quality`, the Windows test job, `e2e`,
-  `pm-integration`, and the `docs`, `release` and `mermaid-drift` workflows)
-  pin the latest LTS (Node 26); move them all together when the next LTS lands,
-  along with `.nvmrc`, and add newer Node lines to the matrix as they ship. The consumer-facing support statement lives in
+  `pm-integration`, and the `docs`, `release`, `publish-vscode` and
+  `mermaid-drift` workflows) run the latest LTS (Node 26) from `.nvmrc`; when
+  the next LTS lands, change `.nvmrc` and add the new line to the matrix. The
+  consumer-facing support statement lives in
   [docs/node-support.md](docs/node-support.md) — keep it in sync.
 - **merman is pinned to an exact version, and loaded around its public entry.**
   Every `@mermanjs/web*` release after 0.7 refuses to initialize outside a

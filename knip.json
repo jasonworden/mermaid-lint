@@ -1,0 +1,24 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreBinaries": ["actionlint", "typos", "zizmor"],
+  "ignoreExportsUsedInFile": true,
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.mjs"],
+      "ignore": ["mermaid-lint.config.example.js"]
+    },
+    "packages/core": {
+      "ignoreDependencies": ["dompurify"]
+    },
+    "packages/remark": {
+      "ignoreDependencies": ["unified"]
+    },
+    "packages/vscode": {
+      "entry": ["e2e/suite/*.cjs"],
+      "ignoreDependencies": ["@vscode/vsce", "ovsx"]
+    }
+  },
+  "ignoreIssues": {
+    "packages/markdownlint/index.ts": ["duplicates"]
+  }
+}

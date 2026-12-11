@@ -16,9 +16,8 @@ on:
       - 'packages/vscode/package.json'
   workflow_dispatch:
 
-permissions:
-  contents: read
-  id-token: write # mint the OIDC token the Marketplace and Open VSX exchange
+# Nothing by default; the job asks for what it needs.
+permissions: {}
 
 concurrency:
   group: vscode-publish
@@ -28,18 +27,19 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # mint the OIDC token the Marketplace and Open VSX exchange
     steps:
-      - uses: actions/checkout@v7
-
-      # pnpm version comes from the "packageManager" field in package.json.
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: '26'
+          persist-credentials: false
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      # pnpm, Node from .nvmrc (the latest LTS), and a frozen install. No pnpm
+      # store cache: a publish should never restore one another run wrote.
+      - uses: ./.github/actions/setup
+        with:
+          cache: 'false'
 
       - name: Inspect registry state
         id: state

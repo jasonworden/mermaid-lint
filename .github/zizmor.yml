@@ -1,0 +1,12 @@
+# zizmor config: https://docs.zizmor.sh/configuration/
+# Prefer fixing a finding. When one must stay, ignore it here or with an inline
+# `# zizmor: ignore[<audit>]` comment on the line, and say why.
+rules:
+  # It asks for the `$/.github/actions/setup` self-repository syntax, which actionlint does not
+  # accept yet. `./.github/actions/setup` works the same here: checkout runs first in every job.
+  self-repository:
+    ignore:
+      - ci.yml
+      - docs.yml
+      - publish-vscode.yml
+      - mermaid-drift.yml

@@ -1,0 +1,20 @@
+name: pr-title
+
+# Pull requests are squash-merged, so the title becomes the commit message on main. It must use a
+# Conventional Commits prefix (feat:, fix:, docs:, chore:, ...).
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  pull-requests: read # read the pull request's title
+
+jobs:
+  conventional-commits:
+    name: conventional commits
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
