@@ -1,27 +1,298 @@
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { posix } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import GithubSlugger from 'github-slugger';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { gfmFromMarkdown } from 'mdast-util-gfm';
 import { gfm } from 'micromark-extension-gfm';
+import {
+  PAGES,
+  type PageEntry,
+  README_ALIASES,
+  README_EXCLUDED,
+} from './manifest.js';
+
+/** The slice of an mdast node these transforms read. */
+interface MdNode {
+  type: string;
+  value?: string;
+  url?: string;
+  depth?: number;
+  children?: MdNode[];
+  position?: { start: { offset?: number }; end: { offset?: number } };
+}
+
+const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+const GITHUB = 'https://github.com/jasonworden/mermaid-lint';
+const EXTERNAL = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
+const IMAGE_EXT = /\.(?:png|svg|gif|jpe?g|webp)$/i;
 
 /** Parses with GFM so tables and autolinks do not change node boundaries. */
-function parse(markdown: string) {
+function parse(markdown: string): MdNode {
   return fromMarkdown(markdown, {
     extensions: [gfm()],
     mdastExtensions: [gfmFromMarkdown()],
-  });
+  }) as unknown as MdNode;
+}
+
+const startOf = (n: MdNode) => n.position?.start.offset ?? 0;
+const endOf = (n: MdNode) => n.position?.end.offset ?? 0;
+
+/** Plain text of a node, as GitHub sees it when it slugs a heading. */
+function textOf(node: MdNode): string {
+  if (node.children) return node.children.map(textOf).join('');
+  return node.value ?? '';
+}
+
+/** A top-level `##` heading and the offset where its section begins. */
+function h2Sections(markdown: string) {
+  const top = parse(markdown).children ?? [];
+  const out: { text: string; start: number; end: number }[] = [];
+  for (const [i, node] of top.entries()) {
+    if (node.type !== 'heading' || node.depth !== 2) continue;
+    const first = node.children?.[0];
+    const last = node.children?.at(-1);
+    const next = top
+      .slice(i + 1)
+      .find((n) => n.type === 'heading' && n.depth === 2);
+    out.push({
+      text: first && last ? markdown.slice(startOf(first), endOf(last)) : '',
+      start: startOf(node),
+      end: next ? startOf(next) : markdown.length,
+    });
+  }
+  return out;
 }
 
 /** Texts of the top-level `##` headings; fenced `## ` lines are not headings. */
 export function listH2(markdown: string): string[] {
-  const out: string[] = [];
-  for (const node of parse(markdown).children) {
-    if (node.type !== 'heading' || node.depth !== 2) continue;
-    const start = node.children[0]?.position?.start.offset;
-    const end = node.children.at(-1)?.position?.end.offset;
-    out.push(
-      start === undefined || end === undefined
-        ? ''
-        : markdown.slice(start, end),
+  return h2Sections(markdown).map((s) => s.text);
+}
+
+/** The named `##` sections, concatenated in the order given. */
+export function sliceSections(
+  markdown: string,
+  headings: string[],
+  source: string,
+): string {
+  const sections = h2Sections(markdown);
+  const parts = headings.map((heading) => {
+    const found = sections.find((s) => s.text === heading);
+    if (!found) throw new Error(`${source}: no "## ${heading}" section`);
+    return markdown.slice(found.start, found.end).trimEnd();
+  });
+  return `${parts.join('\n\n')}\n`;
+}
+
+/** True for a node that holds only images, badges or raw `<img>`. */
+function isImageOnly(node: MdNode): boolean {
+  if (node.type === 'html') return /^\s*<img\b/i.test(node.value ?? '');
+  if (node.type !== 'paragraph') return false;
+  const onlyImages = (n: MdNode): boolean => {
+    if (n.type === 'image' || n.type === 'imageReference') return true;
+    if (n.type === 'html') return /^<img\b/i.test(n.value ?? '');
+    if (n.type === 'text') return (n.value ?? '').trim() === '';
+    if (n.type === 'break') return true;
+    if (n.type === 'link' || n.type === 'linkReference') {
+      return (n.children ?? []).every(onlyImages);
+    }
+    return false;
+  };
+  return (node.children ?? []).every(onlyImages);
+}
+
+/** Drops the leading `# H1` and any directly following nodes that hold only images, badges or raw <img>. */
+export function stripDocHeader(markdown: string): string {
+  const top = parse(markdown).children ?? [];
+  const [h1] = top;
+  if (!h1 || h1.type !== 'heading' || h1.depth !== 1) return markdown;
+  let end = endOf(h1);
+  for (const node of top.slice(1)) {
+    if (!isImageOnly(node)) break;
+    end = endOf(node);
+  }
+  return markdown.slice(end).replace(/^\s*\n/, '');
+}
+
+export type LinkTarget =
+  | { kind: 'site'; url: string }
+  | { kind: 'github'; url: string }
+  | { kind: 'asset'; url: string; repoPath: string }
+  | { kind: 'keep' };
+
+/** Which `##` section (null: before the first) owns each README heading slug. */
+let readmeOwners: Map<string, string | null> | undefined;
+
+function readmeOwnerOf(anchor: string): string | null | undefined {
+  if (!readmeOwners) {
+    const markdown = readFileSync(`${REPO_ROOT}README.md`, 'utf8');
+    const slugger = new GithubSlugger();
+    readmeOwners = new Map();
+    let owner: string | null = null;
+    const visit = (node: MdNode) => {
+      if (node.type === 'heading') {
+        const slug = slugger.slug(textOf(node));
+        if (!readmeOwners?.has(slug)) readmeOwners?.set(slug, owner);
+      }
+      for (const child of node.children ?? []) visit(child);
+    };
+    for (const node of parse(markdown).children ?? []) {
+      if (node.type === 'heading' && node.depth === 2) {
+        const first = node.children?.[0];
+        const last = node.children?.at(-1);
+        owner =
+          first && last ? markdown.slice(startOf(first), endOf(last)) : '';
+      }
+      visit(node);
+    }
+  }
+  return readmeOwners.get(anchor);
+}
+
+const site = (url: string): LinkTarget => ({ kind: 'site', url });
+const github = (
+  kind: 'blob' | 'tree',
+  path: string,
+  anchor: string,
+): LinkTarget => ({
+  kind: 'github',
+  url: `${GITHUB}/${kind}/main/${path}${anchor ? `#${anchor}` : ''}`,
+});
+
+/** Where a link into the root README's `anchor` lands on the site. */
+function readmeAnchor(
+  anchor: string,
+  page: PageEntry,
+  broken: Error,
+): LinkTarget {
+  if (!anchor) return site('/');
+  const owner = readmeOwnerOf(anchor);
+  if (owner === undefined) throw broken;
+  if (owner === null) return site('/');
+  const home = PAGES.find(
+    (p) => p.source === 'README.md' && p.sections?.includes(owner),
+  );
+  if (home) {
+    return site(
+      home.slug === page.slug ? `#${anchor}` : `/${home.slug}/#${anchor}`,
     );
   }
-  return out;
+  const alias = README_ALIASES[owner];
+  if (alias !== undefined) return site(alias === '' ? '/' : `/${alias}/`);
+  if (README_EXCLUDED.includes(owner))
+    return github('blob', 'README.md', anchor);
+  throw broken;
+}
+
+export function resolveLink(href: string, page: PageEntry): LinkTarget {
+  if (EXTERNAL.test(href)) return { kind: 'keep' };
+  const broken = new Error(`${page.source}: broken link ${href}`);
+  const hash = href.indexOf('#');
+  const rawPath = hash < 0 ? href : href.slice(0, hash);
+  const anchor = hash < 0 ? '' : href.slice(hash + 1);
+
+  if (rawPath === '') {
+    if (page.source === 'README.md') return readmeAnchor(anchor, page, broken);
+    return { kind: 'keep' };
+  }
+
+  let path = rawPath;
+  try {
+    path = decodeURI(rawPath);
+  } catch {
+    // keep the raw path
+  }
+  const target = path.startsWith('/')
+    ? posix.normalize(path.slice(1))
+    : posix.join(posix.dirname(page.source), path);
+  const clean = posix.normalize(target).replace(/\/$/, '');
+  if (clean.startsWith('..')) throw broken;
+
+  if (clean === 'README.md') return readmeAnchor(anchor, page, broken);
+  const whole = PAGES.find((p) => p.source === clean && !p.sections);
+  if (whole) return site(`/${whole.slug}/${anchor ? `#${anchor}` : ''}`);
+
+  const onDisk = `${REPO_ROOT}${clean}`;
+  if (!existsSync(onDisk)) throw broken;
+  if (statSync(onDisk).isDirectory()) return github('tree', clean, anchor);
+  if (IMAGE_EXT.test(clean)) {
+    return { kind: 'asset', url: `/repo-assets/${clean}`, repoPath: clean };
+  }
+  return github('blob', clean, anchor);
+}
+
+interface Edit {
+  start: number;
+  end: number;
+  text: string;
+}
+
+/** Rewrites every link, image, definition and raw `<img src>`/`<a href>` URL. Returns the text and the assets to copy. */
+export function rewriteLinks(
+  markdown: string,
+  page: PageEntry,
+): { markdown: string; assets: string[] } {
+  const edits: Edit[] = [];
+  const assets = new Set<string>();
+
+  /** Replaces the URL found by `find` when the link needs rewriting. */
+  const retarget = (href: string, find: () => number) => {
+    const target = resolveLink(href, page);
+    if (target.kind === 'keep') return;
+    if (target.kind === 'asset') assets.add(target.repoPath);
+    const start = find();
+    edits.push({ start, end: start + href.length, text: target.url });
+  };
+
+  const locate = (node: MdNode, marker: string, from: number) => {
+    const url = node.url ?? '';
+    const at = markdown.indexOf(marker, from);
+    const start = at < 0 ? -1 : markdown.indexOf(url, at + marker.length);
+    if (start < 0 || start >= endOf(node)) {
+      throw new Error(`${page.source}: cannot locate the URL ${url}`);
+    }
+    return start;
+  };
+
+  const visit = (node: MdNode) => {
+    const url = node.url;
+    if (url && node.type === 'link') {
+      const last = node.children?.at(-1);
+      retarget(url, () =>
+        locate(node, '](', last ? endOf(last) : startOf(node)),
+      );
+    } else if (url && node.type === 'image') {
+      retarget(url, () => locate(node, '](', startOf(node)));
+    } else if (url && node.type === 'definition') {
+      retarget(url, () => locate(node, ']:', startOf(node)));
+    } else if (node.type === 'html') {
+      const base = startOf(node);
+      const raw = markdown.slice(base, endOf(node));
+      for (const m of raw.matchAll(/\b(?:src|href)\s*=\s*(["'])(.*?)\1/gi)) {
+        const value = m[2] ?? '';
+        const valueStart = base + m.index + m[0].length - value.length - 1;
+        retarget(value, () => valueStart);
+      }
+    }
+    for (const child of node.children ?? []) visit(child);
+  };
+  visit(parse(markdown));
+
+  let out = markdown;
+  for (const e of edits.sort((a, b) => b.start - a.start)) {
+    out = out.slice(0, e.start) + e.text + out.slice(e.end);
+  }
+  return { markdown: out, assets: [...assets] };
+}
+
+/** Slice or strip, then rewrite. */
+export function renderPage(
+  sourceText: string,
+  page: PageEntry,
+): { body: string; assets: string[] } {
+  const text = page.sections
+    ? sliceSections(sourceText, page.sections, page.source)
+    : stripDocHeader(sourceText);
+  const { markdown, assets } = rewriteLinks(text, page);
+  return { body: markdown, assets };
 }

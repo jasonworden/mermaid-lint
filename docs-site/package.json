@@ -11,6 +11,7 @@
     "@astrojs/starlight": "0.43.2",
     "@mermaid-lint/core": "workspace:*",
     "astro": "7.5.0",
+    "github-slugger": "2.0.0",
     "mdast-util-from-markdown": "2.1.0",
     "mdast-util-gfm": "3.1.0",
     "micromark-extension-gfm": "3.0.0"

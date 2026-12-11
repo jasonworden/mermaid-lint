@@ -1,0 +1,234 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { PAGES, type PageEntry } from '../src/content-sync/manifest.js';
+import {
+  listH2,
+  renderPage,
+  resolveLink,
+  rewriteLinks,
+  sliceSections,
+  stripDocHeader,
+} from '../src/content-sync/transform.js';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const read = (rel: string) => readFileSync(root + rel, 'utf8');
+const page = (slug: string): PageEntry => {
+  const found = PAGES.find((p) => p.slug === slug);
+  if (!found) throw new Error(`no page ${slug}`);
+  return found;
+};
+
+const gettingStarted = page('getting-started');
+const cliPage = page('cli');
+const remarkPage = page('integrations/remark');
+const readmePage: PageEntry = {
+  source: 'README.md',
+  slug: 'readme-like',
+  title: 'README',
+  group: 'Start',
+};
+
+describe('listH2 and sliceSections', () => {
+  it('ignores ## lines and links inside fenced code', () => {
+    const md =
+      '## A\n\n```md\n## Not a heading\n[x](docs/cli.md)\n```\n\n## B\n\ntext\n';
+    expect(listH2(md)).toEqual(['A', 'B']);
+    expect(sliceSections(md, ['A'], 'README.md')).toContain('[x](docs/cli.md)');
+    expect(rewriteLinks(md, readmePage).markdown).toContain('[x](docs/cli.md)');
+  });
+
+  it('concatenates the named sections in the order given', () => {
+    const md = '# T\n\n## A\n\na\n\n## B\n\nb\n\n## C\n\nc\n';
+    expect(sliceSections(md, ['C', 'A'], 'README.md')).toBe(
+      '## C\n\nc\n\n## A\n\na\n',
+    );
+  });
+
+  it('throws naming the source and heading for a missing section', () => {
+    expect(() => sliceSections('## A\n', ['Nope'], 'README.md')).toThrow(
+      'README.md: no "## Nope" section',
+    );
+  });
+});
+
+describe('stripDocHeader', () => {
+  it('drops the H1 and the image-only nodes right after it', () => {
+    const md =
+      '# Pkg\n\n<img src="a.svg" width="64">\n\n[![b](https://x/y.svg)](https://x)\n\nIntro text.\n\n![late](z.png)\n';
+    expect(stripDocHeader(md)).toBe('Intro text.\n\n![late](z.png)\n');
+  });
+
+  it('keeps a document that does not start with an H1', () => {
+    expect(stripDocHeader('Intro\n\n# Later\n')).toBe('Intro\n\n# Later\n');
+  });
+});
+
+describe('resolveLink', () => {
+  it('sends a whole-file page to its slug and keeps the anchor', () => {
+    expect(resolveLink('docs/cli.md#watch-mode', gettingStarted)).toEqual({
+      kind: 'site',
+      url: '/cli/#watch-mode',
+    });
+    expect(resolveLink('cli.md', page('cli/json-output'))).toEqual({
+      kind: 'site',
+      url: '/cli/',
+    });
+  });
+
+  it('resolves relative paths against the directory of the source', () => {
+    expect(
+      resolveLink('../semantic-rules.md', page('integrations/astro')),
+    ).toEqual({
+      kind: 'site',
+      url: '/rules/',
+    });
+  });
+
+  it('sends a README anchor to the page or alias that owns the section', () => {
+    expect(resolveLink('#vitest', gettingStarted)).toEqual({
+      kind: 'site',
+      url: '/integrations/vitest/',
+    });
+    expect(resolveLink('#using-your-projects-mermaid', gettingStarted)).toEqual(
+      {
+        kind: 'site',
+        url: '/configuration/#using-your-projects-mermaid',
+      },
+    );
+    expect(resolveLink('../../README.md#configuration', remarkPage)).toEqual({
+      kind: 'site',
+      url: '/configuration/#configuration',
+    });
+  });
+
+  it('keeps an anchor on the current page and sends no anchor to the landing page', () => {
+    expect(resolveLink('#configuration', page('configuration'))).toEqual({
+      kind: 'site',
+      url: '#configuration',
+    });
+    expect(resolveLink('../../README.md', remarkPage)).toEqual({
+      kind: 'site',
+      url: '/',
+    });
+  });
+
+  it('sends an excluded README section to GitHub', () => {
+    expect(resolveLink('#development', gettingStarted)).toEqual({
+      kind: 'github',
+      url: 'https://github.com/jasonworden/mermaid-lint/blob/main/README.md#development',
+    });
+  });
+
+  it('keeps an in-page anchor on a whole-file page', () => {
+    expect(resolveLink('#watch-mode', cliPage)).toEqual({ kind: 'keep' });
+  });
+
+  it('keeps absolute URLs, mailto: and protocol-relative links', () => {
+    for (const href of [
+      'https://example.com/x',
+      'mailto:a@b.c',
+      '//cdn.example.com/x',
+    ]) {
+      expect(resolveLink(href, cliPage)).toEqual({ kind: 'keep' });
+    }
+  });
+
+  it('maps images to assets, directories to tree and other files to blob', () => {
+    expect(resolveLink('packages/core/assets/favicon.svg', readmePage)).toEqual(
+      {
+        kind: 'asset',
+        url: '/repo-assets/packages/core/assets/favicon.svg',
+        repoPath: 'packages/core/assets/favicon.svg',
+      },
+    );
+    expect(resolveLink('packages/core/', readmePage)).toEqual({
+      kind: 'github',
+      url: 'https://github.com/jasonworden/mermaid-lint/tree/main/packages/core',
+    });
+    expect(resolveLink('packages/cli/README.md#install', readmePage)).toEqual({
+      kind: 'github',
+      url: 'https://github.com/jasonworden/mermaid-lint/blob/main/packages/cli/README.md#install',
+    });
+  });
+
+  it('throws by source and href on a link to a missing file', () => {
+    expect(() => resolveLink('docs/nope.md', readmePage)).toThrow(
+      'README.md: broken link docs/nope.md',
+    );
+  });
+});
+
+describe('rewriteLinks', () => {
+  it('rewrites links, images and definitions', () => {
+    const md =
+      'See [the CLI](docs/cli.md#fmt "title") and ![logo](packages/core/assets/favicon.svg).\n';
+    const out = rewriteLinks(md, readmePage);
+    expect(out.markdown).toBe(
+      'See [the CLI](/cli/#fmt "title") and ![logo](/repo-assets/packages/core/assets/favicon.svg).\n',
+    );
+    expect(out.assets).toEqual(['packages/core/assets/favicon.svg']);
+  });
+
+  it('rewrites reference definitions and raw <img>', () => {
+    const md =
+      '[a][r]\n\n<img src="packages/core/assets/favicon.svg" width="96">\n\n[r]: docs/cli.md#fmt\n';
+    const out = rewriteLinks(md, readmePage);
+    expect(out.markdown).toContain('[r]: /cli/#fmt');
+    expect(out.markdown).toContain(
+      'src="/repo-assets/packages/core/assets/favicon.svg"',
+    );
+    expect(out.assets).toEqual(['packages/core/assets/favicon.svg']);
+  });
+
+  it('rewrites href in raw <a> and leaves other attributes alone', () => {
+    const out = rewriteLinks(
+      '<a class="x" href="docs/cli.md">cli</a>\n',
+      readmePage,
+    );
+    expect(out.markdown).toBe('<a class="x" href="/cli/">cli</a>\n');
+  });
+
+  it('leaves everything but URLs byte-identical', () => {
+    const md = [
+      '| a | b |',
+      '| - | - |',
+      '| `x` | [ok](https://example.com) |',
+      '',
+      '- one',
+      '  - nested *em*   spaced',
+      '',
+      '<details>',
+      '<summary>More</summary>',
+      '',
+      'body',
+      '</details>',
+      '',
+    ].join('\n');
+    const out = rewriteLinks(md, readmePage);
+    expect(out.markdown).toBe(md);
+    expect(out.assets).toEqual([]);
+  });
+
+  it('rewrites several links on one line without shifting offsets', () => {
+    const out = rewriteLinks(
+      '[a](docs/cli.md) [b](docs/json-output.md#x)\n',
+      readmePage,
+    );
+    expect(out.markdown).toBe('[a](/cli/) [b](/cli/json-output/#x)\n');
+  });
+});
+
+describe('renderPage', () => {
+  it('slices a README page and rewrites its links', () => {
+    const { body } = renderPage(read('README.md'), page('configuration'));
+    expect(body.startsWith('## Configuration')).toBe(true);
+    expect(body).not.toContain('## Quick start');
+  });
+
+  it('renders every manifest page from the real repo without throwing', () => {
+    for (const p of PAGES) {
+      expect(() => renderPage(read(p.source), p)).not.toThrow();
+    }
+  });
+});

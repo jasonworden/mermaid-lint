@@ -62,6 +62,9 @@ importers:
       astro:
         specifier: 7.5.0
         version: 7.5.0(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)
+      github-slugger:
+        specifier: 2.0.0
+        version: 2.0.0
       mdast-util-from-markdown:
         specifier: 2.1.0
         version: 2.1.0
