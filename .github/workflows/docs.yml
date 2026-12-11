@@ -6,22 +6,30 @@ name: docs
 # One-time setup (Cloudflare dashboard + repo secrets) is documented in
 # docs/cloudflare-docs-setup.md. The apex mermaidlint.com redirect is handled
 # separately by the mermaidlint-redirect Worker and is unrelated to this job.
+#
+# It does not run on push. CI (ci.yml) calls it on a push to main, only after
+# the `test` gate and the e2e jobs pass, so a commit that fails CI never ships
+# its docs. workflow_dispatch stays for a manual deploy of the branch you pick.
 on:
-  push:
-    branches: [main]
+  workflow_call:
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: true
+      CLOUDFLARE_ACCOUNT_ID:
+        required: true
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Allow one concurrent deployment; let an in-flight run finish.
-concurrency:
-  group: cloudflare-pages-docs
-  cancel-in-progress: false
-
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # Allow one concurrent deployment; let an in-flight run finish. Set on the
+    # job rather than the workflow, so it means the same when CI calls it.
+    concurrency:
+      group: cloudflare-pages-docs
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
