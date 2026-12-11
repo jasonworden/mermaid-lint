@@ -35,6 +35,7 @@ const RENDER_CHECKS: Record<string, 'exact' | 'numbers'> = {
   'classDiagram-v2': 'numbers',
   block: 'numbers',
   'block-beta': 'numbers',
+  erDiagram: 'exact',
 };
 
 const lines = (...ls: string[]) => ls.join('\n');
