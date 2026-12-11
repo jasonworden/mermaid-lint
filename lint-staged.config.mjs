@@ -20,6 +20,6 @@ export default {
       );
       return [];
     }
-    return [`node ${cli} fmt --changed`, `node ${cli} --strict --changed`];
+    return [`node ${cli} fmt --changed`, `node ${cli} --changed`];
   },
 };

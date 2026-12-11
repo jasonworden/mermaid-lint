@@ -134,7 +134,7 @@ pnpm test                                      # vitest run (core, cli, adapters
 pnpm --filter @mermaid-lint/jest test          # jest adapter suite
 pnpm --filter mermaid-lint-vscode test:e2e     # VS Code extension-host e2e (needs a display)
 pnpm lint                                       # biome check . (lint + format)
-pnpm lint:mermaid                               # our own CLI on the repo's diagrams: --strict + fmt --check (needs build)
+pnpm lint:mermaid                               # our own CLI on the repo's diagrams: lint + fmt --check (needs build)
 ```
 
 **If a script stops with `ERR_PNPM_VERIFY_DEPS_BEFORE_RUN`, run `pnpm install`.**
@@ -348,10 +348,10 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
   upstream changes what it strips, that test fails rather than the numbers
   quietly rotting.
 - **We dogfood the CLI.** The pre-commit hook (`lint-staged.config.mjs`) runs
-  this checkout's built CLI, `fmt` then `--strict`, on changed Markdown and
+  this checkout's built CLI, `fmt` then lint, on changed Markdown and
   `.mmd` files, and CI's `quality` job runs `pnpm lint:mermaid` on all of them.
   The root `.mermaidlintrc.json` ignores the test fixtures and VS Code demo,
-  which are broken on purpose; a new deliberately broken diagram belongs under
+  which are broken on purpose, and sets `strict` so warnings fail too; a new deliberately broken diagram belongs under
   an ignored path, or behind a suppression directive in the docs. Keep `fmt`
   settings out of that file: the Prettier tests resolve config from the repo
   root and expect the defaults.

@@ -51,9 +51,9 @@ jobs:
       - name: Build
         run: pnpm -r build
 
-      # Dogfood: the repo's own diagrams must pass mermaid-lint (strict) and be
-      # fmt-clean. Needs the build above for the CLI; .mermaidlintrc.json
-      # ignores the deliberately broken test fixtures.
+      # Dogfood: the repo's own diagrams must pass mermaid-lint and be
+      # fmt-clean. Needs the build above for the CLI. .mermaidlintrc.json sets
+      # strict and ignores the deliberately broken test fixtures.
       - name: Lint and fmt-check the repo's own diagrams
         run: pnpm lint:mermaid
 
