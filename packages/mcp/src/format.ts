@@ -120,3 +120,46 @@ export function formatMermaid(
     })),
   };
 }
+
+/**
+ * Whether text is laid out as {@link formatMermaid} would lay it out, as
+ * `validate_mermaid` reports it.
+ *
+ * @public
+ */
+export interface FormatStatus {
+  /**
+   * `true` when `format_mermaid` would leave the text as it is, which is
+   * when `mermaid-lint fmt --check` passes on it.
+   */
+  formatted: boolean;
+  /** Present only when `formatted` is `false`: what to do about it. */
+  formatHint?: string;
+}
+
+/** The hint `validate_mermaid` gives when the text is not formatted. */
+export const FORMAT_HINT =
+  "format_mermaid would change this text's layout (indentation, trailing whitespace, blank lines). Pass it through format_mermaid before saving, so it passes `mermaid-lint fmt --check`.";
+
+/**
+ * Whether {@link formatMermaid} would change `input`, without changing it:
+ * the same `formatText` call, with the same `fences`, mode and indentation,
+ * so it agrees with `mermaid-lint fmt --check`. A block the formatter leaves
+ * unformatted (an off directive, unbalanced blocks) counts as formatted, as
+ * it does for `fmt --check`.
+ *
+ * @param input - The source, and the `path` that decides how it is read.
+ * @param config - The project's checked config; its `fences` and
+ *   `fmt.indent` apply.
+ * @returns `formatted`, and a hint naming `format_mermaid` when it is false.
+ * @public
+ */
+export function formatStatus(
+  input: Pick<FormatInput, 'diagram' | 'path'>,
+  config: MermaidLintConfig = {},
+): FormatStatus {
+  const { changed } = formatMermaid(input, config);
+  return changed
+    ? { formatted: false, formatHint: FORMAT_HINT }
+    : { formatted: true };
+}

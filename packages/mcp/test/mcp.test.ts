@@ -27,6 +27,7 @@ import { describe, expect, it } from 'vitest';
 import { explainRules } from '../src/explain.js';
 import { type FixResult, fixMermaid } from '../src/fix.js';
 import {
+  FORMAT_HINT,
   type FormatChange,
   type FormatResult,
   formatMermaid,
@@ -490,6 +491,8 @@ describe('MCP server', () => {
       'diagramCount',
       'diagrams',
       'engine',
+      'formatted',
+      'formatHint',
       'config',
     ]);
     expect(tool.outputSchema?.required).toEqual([
@@ -499,6 +502,7 @@ describe('MCP server', () => {
       'diagramCount',
       'diagrams',
       'engine',
+      'formatted',
     ]);
     expect(tool.annotations).toMatchObject({
       readOnlyHint: true,
@@ -517,6 +521,9 @@ describe('MCP server', () => {
     const expected = {
       ...(await validateMermaid({ diagram: BROKEN })),
       engine: getEngineVersions(),
+      // BROKEN ends a line in a space, which fmt trims.
+      formatted: false,
+      formatHint: FORMAT_HINT,
     };
     expect(response.structuredContent).toEqual(expected);
     // An invalid diagram is a successful validation, not a failed tool call.
@@ -536,6 +543,18 @@ describe('MCP server', () => {
     expect(instructions).toMatch(/before you show or save it/);
     expect(instructions).toMatch(/call it again/);
     expect(instructions).toContain('format_mermaid');
+    // The order: validate, fix, format.
+    expect(instructions).toMatch(
+      /validate_mermaid, then fix_mermaid[^.]*, then format_mermaid/,
+    );
+  });
+
+  it('tells fix_mermaid callers to format afterwards', async () => {
+    const client = await connect();
+    const { tools } = await client.listTools();
+    const fix = tools.find((t) => t.name === 'fix_mermaid');
+
+    expect(fix?.description).toMatch(/then call format_mermaid on `fixed`/);
   });
 
   it('reports the versions of the engine behind every verdict', async () => {
@@ -723,6 +742,9 @@ describe('MCP server in a project with a config', () => {
       warnings: [],
       ...ONE_FLOWCHART,
       engine: getEngineVersions(),
+      // VALID is indented 2; fmt's default is 4.
+      formatted: false,
+      formatHint: FORMAT_HINT,
     });
   });
 
@@ -847,6 +869,9 @@ describe('MCP server given a path', () => {
       warnings: [],
       ...ONE_FLOWCHART,
       engine: getEngineVersions(),
+      // VALID is indented 2; fmt's default is 4.
+      formatted: false,
+      formatHint: FORMAT_HINT,
       config: join(lax, '.mermaidlintrc.json'),
     });
   });
@@ -1121,6 +1146,9 @@ describe('mermaid-lint-mcp bin', () => {
       warnings: [],
       ...ONE_FLOWCHART,
       engine: getEngineVersions(),
+      // VALID is indented 2; fmt's default is 4.
+      formatted: false,
+      formatHint: FORMAT_HINT,
     });
   });
 
@@ -1789,5 +1817,97 @@ describe('MCP server format_mermaid', () => {
     expect(response.isError).toBe(true);
     const [{ text }] = response.content as Array<{ text: string }>;
     expect(text).toContain('fmt.indent must be');
+  });
+});
+
+/** Whether `mermaid-lint fmt --check` passes on `source` saved as `name`. */
+function cliFormatCheck(cwd: string, source: string, name: string): boolean {
+  const file = join(cwd, name);
+  mkdirSync(join(file, '..'), { recursive: true });
+  writeFileSync(file, source);
+  const { status } = spawnSync(
+    process.execPath,
+    [CLI_BIN, 'fmt', '--check', file],
+    { cwd, encoding: 'utf8' },
+  );
+  return status === 0;
+}
+
+describe('validate_mermaid formatting status', () => {
+  async function callValidate(cwd: string, args: Record<string, unknown>) {
+    const client = await connect(cwd);
+    const response = await client.callTool({
+      name: 'validate_mermaid',
+      arguments: args,
+    });
+    return response.structuredContent as ValidateResult & {
+      formatted: boolean;
+      formatHint?: string;
+    };
+  }
+
+  const TWO_SPACE = 'flowchart TD\nsubgraph S\n  A-->B\nend\n';
+  const TIDY = 'flowchart LR\n    A --> B\n';
+  it.each([
+    ['a messy .mmd diagram', undefined, MESSY, 'flow.mmd'],
+    ['a .mmd diagram indented 2', undefined, VALID, 'two.mmd'],
+    ['a formatted .mmd diagram', undefined, TIDY, 'ok.mmd'],
+    ['messy Markdown', undefined, MESSY_MD, 'doc.md'],
+    ['fences: ["backtick"]', { fences: ['backtick'] }, MESSY_MD, 'doc.md'],
+    [
+      'fmt.indent: 2, laid out at 2',
+      { fmt: { indent: 2 } },
+      TWO_SPACE,
+      'f.mmd',
+    ],
+    [
+      'fmt.indent: 4, laid out at 2',
+      { fmt: { indent: 4 } },
+      TWO_SPACE,
+      'f.mmd',
+    ],
+    ['fmt.indent: "tab"', { fmt: { indent: 'tab' } }, MESSY_MD, 'doc.md'],
+    ['an invalid diagram', undefined, BROKEN, 'broken.mmd'],
+    [
+      'a block fmt leaves unformatted',
+      undefined,
+      'graph TD\nsubgraph S\n   A\nend\n%% mermaid-lint-fmt: off\n',
+      'off.mmd',
+    ],
+  ])(
+    'agrees with mermaid-lint fmt --check on %s',
+    async (_, config, source, name) => {
+      const cwd = project(config);
+      const expected = cliFormatCheck(cwd, source, name);
+
+      const result = await callValidate(cwd, { diagram: source, path: name });
+
+      expect(result.formatted).toBe(expected);
+      expect(result.formatHint).toBe(expected ? undefined : FORMAT_HINT);
+    },
+  );
+
+  it('agrees with format_mermaid', async () => {
+    const cwd = project({ fmt: { indent: 2 } });
+    for (const diagram of [MESSY, VALID, TIDY, TWO_SPACE, MESSY_MD]) {
+      const client = await connect(cwd);
+      const format = await client.callTool({
+        name: 'format_mermaid',
+        arguments: { diagram },
+      });
+      const result = await callValidate(cwd, { diagram });
+      expect(result.formatted).toBe(
+        !(format.structuredContent as FormatResult).changed,
+      );
+    }
+  });
+
+  it('names format_mermaid in the hint and changes nothing else', async () => {
+    const cwd = project();
+    const result = await callValidate(cwd, { diagram: MESSY });
+
+    expect(result.formatHint).toContain('format_mermaid');
+    expect(result.ok).toBe(true);
+    expect(result.errors).toEqual([]);
   });
 });

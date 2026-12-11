@@ -486,8 +486,8 @@ Markdown around a fence gets in the way are listed in the
 diagram is checked while the agent writes it. It runs the same engine as the
 CLI, honors the project's [config](#configuration) (the one nearest the file,
 when the agent passes its `path`), and returns `{ ok, errors, warnings }` with
-a line, column, and rule for each finding, plus how many diagrams it checked
-and their types. A separate `fix_mermaid` tool applies the fixes
+a line, column, and rule for each finding, plus how many diagrams it checked,
+their types, and whether `format_mermaid` would change the text. A separate `fix_mermaid` tool applies the fixes
 `mermaid-lint --fix` makes and returns the corrected text, what changed, and
 the verdict on the result, and `format_mermaid` lays a diagram out as
 `mermaid-lint fmt` does; neither writes anything.
