@@ -119,6 +119,22 @@ For GitHub code scanning and other SARIF consumers, `--format sarif` reports
 the same findings as SARIF 2.1.0 instead. Its shape is documented in
 [sarif-output.md](sarif-output.md).
 
+## check --format json
+
+`mermaid-lint check --format json` writes this same report, with two fields
+added for the layout check `check` runs alongside the lint:
+
+- **`files[].formatted`** — `true` when [`fmt`](cli.md#formatting) would leave
+  the file as it is, `false` when it would reformat it. Absent for a file that
+  cannot be read.
+- **`summary.reformat`** — how many files `fmt` would reformat.
+
+The exit code is `check`'s: `1` on a lint failure or a file that would be
+reformatted. As in the lint run, stderr stays silent, and with `--changed` or
+`--since` and nothing changed the report is empty but still parseable. `--diff`
+cannot be combined with it. The lint run's report never carries these two
+fields.
+
 ## Example: fail CI on errors (any language)
 
 ```bash

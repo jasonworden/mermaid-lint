@@ -11,8 +11,6 @@ export type Command = 'lint' | 'doctor' | 'fmt' | 'check' | 'fix';
 
 const FORMATS: Record<'lint' | 'doctor' | 'check', readonly string[]> = {
   lint: ['text', 'json', 'sarif'],
-  // Parsed as lint's, so `--format json` reaches runCheck, which turns it
-  // down with its own message: check reports text only for now.
   check: ['text', 'json', 'sarif'],
   doctor: ['text', 'json', 'mermaid', 'badge', 'markdown'],
 };

@@ -78,3 +78,19 @@ npx mermaid-lint --format sarif --all > mermaid-lint.sarif
 - A file that cannot be read appears under `invocations[0].toolExecutionNotifications`,
   with `executionSuccessful: false`, rather than as a result.
 
+## check --format sarif
+
+`mermaid-lint check --format sarif` writes the same log, plus the layout check
+`check` runs alongside the lint:
+
+- `tool.driver.rules[]` ends with one more rule, **`mermaid-format`** (the
+  name the markdownlint, remark and textlint rule for the same finding uses),
+  at level `error`, since `check` fails on it.
+- Each file [`fmt`](cli.md#formatting) would reformat gets one `mermaid-format`
+  result, after the file's lint results, located at column 1 of the first line
+  `fmt` would change. Run `mermaid-lint fmt --diff` (or `check --diff`) to see
+  the whole change.
+
+The lint run's SARIF never lists `mermaid-format`. `--diff` cannot be combined
+with `--format sarif`.
+

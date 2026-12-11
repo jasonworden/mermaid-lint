@@ -1,9 +1,18 @@
 import { readFileSync } from 'node:fs';
-import { FORMAT_SKIP_REASONS, formatTextWithReport } from '@mermaid-lint/core';
+import {
+  FORMAT_SKIP_REASONS,
+  formatText,
+  formatTextWithReport,
+} from '@mermaid-lint/core';
 import chalk from 'chalk';
 import { parseArgs } from './args.js';
 import { DIFF_STYLE, unifiedDiff } from './diff.js';
 import { lintContent } from './lint-file.js';
+import {
+  type LayoutCheck,
+  runJsonMode,
+  runSarifMode,
+} from './machine-report.js';
 import { prepareRun } from './setup.js';
 import {
   createFindingCounts,
@@ -17,7 +26,7 @@ export const CHECK_FIX_HINT = 'mermaid-lint fix';
 export function printCheckHelp(
   out: NodeJS.WritableStream = process.stdout,
 ): void {
-  out.write(`Usage: mermaid-lint check [--diff] [--strict] [--quiet] [--no-semantic] [--all] [--changed | --since <ref>] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [paths...] [-]
+  out.write(`Usage: mermaid-lint check [--diff] [--format text|json|sarif] [--strict] [--quiet] [--no-semantic] [--all] [--changed | --since <ref>] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [paths...] [-]
 
 Lint every diagram, then check its layout as mermaid-lint fmt --check does,
 in one pass over one set of files: the check to run in CI and pre-commit.
@@ -45,7 +54,10 @@ on stderr, as fmt notes it, and is not a failure.
   --no-semantic      Disable all semantic rule checks.
   --all, --no-gitignore, --include, --exclude, --ext, --changed, --since
                      Choose files as for a lint run; see mermaid-lint --help.
-  --format text      The only output for now; json and sarif are refused.
+  --format json      The lint run's JSON report on stdout, plus each file's
+                     "formatted" and the summary's "reformat"; stderr is silent.
+  --format sarif     The lint run's SARIF, plus a "mermaid-format" result for
+                     each file fmt would reformat; stderr is silent.
 
 Exit codes:
   0  every diagram valid and every file formatted
@@ -54,6 +66,15 @@ Exit codes:
      files found, or
      (--changed / --since) not a git repo, unknown ref, or no merge base
 `);
+}
+
+/** The 1-based first line at which two texts differ. */
+export function firstChangedLine(before: string, after: string): number {
+  const a = before.split('\n');
+  const b = after.split('\n');
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  return i + 1;
 }
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
@@ -69,13 +90,6 @@ export async function runCheck(argv: string[]): Promise<number> {
     printCheckHelp(process.stderr);
     return 2;
   }
-  // Text only for now, so json or sarif can be added later without changing
-  // what a run that asks for them does today in a breaking way.
-  if (args.format !== null && args.format !== 'text') {
-    process.stderr.write('check supports text output only for now\n');
-    return 2;
-  }
-
   const prepared = await prepareRun(args);
   if (typeof prepared === 'number') return prepared;
   const { files, rules, strict, fences, stdinEntry } = prepared;
@@ -83,6 +97,26 @@ export async function runCheck(argv: string[]): Promise<number> {
     // As for fmt: one document per run when it comes from stdin.
     process.stderr.write('error: - cannot be combined with paths for check\n');
     return 2;
+  }
+  const fmtOptions = { fences, indent: prepared.fmtIndent };
+  if (args.diff && (args.format === 'json' || args.format === 'sarif')) {
+    process.stderr.write(
+      `error: --diff cannot be combined with --format ${args.format}\n`,
+    );
+    return 2;
+  }
+  // The config's `format` belongs to the lint run; check reads only --format.
+  if (args.format === 'json' || args.format === 'sarif') {
+    // As the lint run's: stderr stays silent, and nothing changed is an
+    // empty, still-parseable report.
+    const layout: LayoutCheck = (path, text) => {
+      const formatted = formatText(text, { ...fmtOptions, path });
+      return formatted === text
+        ? { formatted: true }
+        : { formatted: false, line: firstChangedLine(text, formatted) };
+    };
+    const run = args.format === 'json' ? runJsonMode : runSarifMode;
+    return run(files, rules, strict, fences, stdinEntry, undefined, layout);
   }
   // Nothing changed is a clean run, as in the lint run, but say so.
   if (prepared.changedSince !== undefined && files.length === 0) {
@@ -94,7 +128,6 @@ export async function runCheck(argv: string[]): Promise<number> {
   // As in the lint run: under --strict a warning is a failure, so it shows.
   const showWarnings = !quiet || strict;
   const counts = createFindingCounts();
-  const fmtOptions = { fences, indent: prepared.fmtIndent };
   let reformat = 0;
   let unformatted = 0;
   let unreadable = 0;
