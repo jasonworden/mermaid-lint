@@ -1,0 +1,33 @@
+{
+  "name": "@mermaid-lint/mcp",
+  "version": "0.58.0",
+  "type": "module",
+  "description": "MCP server exposing authoritative Mermaid validation to AI coding agents",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jasonworden/mermaid-lint.git",
+    "directory": "packages/mcp"
+  },
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "mermaid-lint-mcp": "./dist/cli.js"
+  },
+  "files": ["dist", "index.ts"],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@mermaid-lint/core": "workspace:*",
+    "@modelcontextprotocol/server": "2.5.0",
+    "zod": "^4.6.7"
+  }
+}

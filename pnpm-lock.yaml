@@ -123,6 +123,18 @@ importers:
         specifier: ^0.24.2
         version: 0.24.2
 
+  packages/mcp:
+    dependencies:
+      '@mermaid-lint/core':
+        specifier: workspace:*
+        version: link:../core
+      '@modelcontextprotocol/server':
+        specifier: 2.5.0
+        version: 2.5.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   packages/remark:
     dependencies:
       '@mermaid-lint/core':
