@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { createServer } from './server.js';
 
 const USAGE = `Usage: mermaid-lint-mcp [--allow-js-config]
@@ -35,11 +35,16 @@ try {
   process.exit(2);
 }
 
-try {
-  await createServer({ allowJsConfig }).connect(new StdioServerTransport());
-} catch (err) {
+// serveStdio picks the protocol era from the client's opening message and
+// serves both: 2025-era clients (an `initialize` request) and 2026-07-28 ones.
+const report = (err: unknown): void => {
   process.stderr.write(
     `mermaid-lint-mcp: ${err instanceof Error ? err.message : String(err)}\n`,
   );
+};
+try {
+  serveStdio(() => createServer({ allowJsConfig }), { onerror: report });
+} catch (err) {
+  report(err);
   process.exit(1);
 }
