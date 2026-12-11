@@ -32,6 +32,8 @@ const DIRECTIVE_CLOSE_RE = /\}%%/;
  * One upstream escape hatch is not modeled: past `maxTextSize` mermaid falls
  * back to the comment-stripped text for these types, with a logged warning.
  */
+// Reflects the bundled mermaid; a project mermaid that opts more types in
+// relies on the CLI's note that line numbers may drift (no public API says).
 const PRESERVES_COMMENTS: ReadonlySet<string> = new Set([
   'agentflow',
   'agentflow-beta',

@@ -8,6 +8,7 @@ import {
   lintDocument,
   lintMarkdown,
 } from '../index.js';
+import { makeMermaidProject } from './helpers/mermaid-project.js';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 
@@ -1442,5 +1443,24 @@ describe('lintDocument', () => {
         ...r.document,
       ]);
     }
+  });
+});
+
+describe('lintMarkdown with a project mermaid', () => {
+  it("reports the project mermaid's rejection at the body line, in file coordinates", async () => {
+    const baseDir = await makeMermaidProject({
+      version: '12.9.0',
+      accept: 'NEVER',
+    });
+    const md = '# Title\n\n```mermaid\ngraph TD\n  A-->B\n```\n';
+    const diags = await lintMarkdown('a.md', md, {
+      mermaid: { from: 'project', baseDir },
+    });
+    // `graph` also draws a semantic `prefer-flowchart` warning.
+    const syntax = diags.filter((d) => d.ruleId === 'mermaid');
+    expect(syntax).toHaveLength(1);
+    expect(syntax[0].severity).toBe('error');
+    // The stub cites line 1 of the body, which is file line 4.
+    expect(syntax[0].line).toBe(4);
   });
 });

@@ -164,11 +164,16 @@ read like a semantic regression. This matters most in a long-lived checkout that
 advances by `git pull` between installs. To bypass it deliberately (a patched
 `node_modules`, say), pass `--no-verify-deps-before-run`.
 
-CI (`.github/workflows/ci.yml`) has four jobs: a run-once `quality` job (lint →
+CI (`.github/workflows/ci.yml`) has five jobs: a run-once `quality` job (lint →
 build → `lint:mermaid` → typedoc API-docs + Cloudflare safety check), a `test` job across a Node
-matrix (22/24/26), a single-Node `windows-latest` test job, and a single-Node
-VS Code e2e job — see [docs/node-support.md](docs/node-support.md) for why it's
-split this way. Only the Windows job splits the vitest files across runners
+matrix (22/24/26), a single-Node `windows-latest` test job, a single-Node
+VS Code e2e job, and a single-Node `pm-integration` job that installs the packed
+CLI with npm, pnpm and Yarn PnP and checks `"mermaid": "project"` through each
+(`pnpm test:pm <npm|pnpm|yarn-pnp>`; needs a build and the network) — see
+[docs/node-support.md](docs/node-support.md) for why it's split this way. A
+separate weekly workflow, `mermaid-drift.yml`, runs the parity fixtures against
+the latest mermaid 12.x (`pnpm drift:mermaid <dir>`); it never runs on pull
+requests. Only the Windows job splits the vitest files across runners
 (`--shard`, balanced by `vitest.sequencer.ts`), showing as two checks (`1/2`,
 `2/2`); each Node version is one check. A new push to a PR cancels that PR's
 older run. The Windows job is the only place `win32`-gated tests run, so a
@@ -237,10 +242,10 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
   packages must stay compatible with `package.json` `engines.node` (`>=22.12.0`,
   the floor mermaid 12 itself declares); CI's
   `test` matrix (Node 22/24/26) fails the lower legs if you use a newer API.
-  Single-version jobs (`quality`, the Windows test job, `e2e`, and the `docs` and
-  `release` workflows) pin the latest LTS (Node 26); move them all together when
-  the next LTS lands, along with `.nvmrc`, and add newer Node lines to the matrix
-  as they ship. The consumer-facing support statement lives in
+  Single-version jobs (`quality`, the Windows test job, `e2e`,
+  `pm-integration`, and the `docs`, `release` and `mermaid-drift` workflows)
+  pin the latest LTS (Node 26); move them all together when the next LTS lands,
+  along with `.nvmrc`, and add newer Node lines to the matrix as they ship. The consumer-facing support statement lives in
   [docs/node-support.md](docs/node-support.md) — keep it in sync.
 - **merman is pinned to an exact version, and loaded around its public entry.**
   Every `@mermanjs/web*` release after 0.7 refuses to initialize outside a

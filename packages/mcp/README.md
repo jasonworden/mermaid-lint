@@ -61,7 +61,7 @@ It returns `{ ok, errors, warnings, diagramCount, diagrams, engine, formatted }`
   "warnings": [],
   "diagramCount": 1,
   "diagrams": [{ "type": "sequenceDiagram", "line": 1 }],
-  "engine": { "core": "0.70.1", "mermaid": "12.4.1", "merman": "0.12.2" },
+  "engine": { "core": "0.71.1", "mermaid": "12.4.1", "merman": "0.12.2" },
   "formatted": true
 }
 ```
@@ -358,6 +358,15 @@ claude mcp add mermaid-lint -- npx -y @mermaid-lint/mcp --allow-js-config
 ```
 
 The flag lives in your own MCP client config, so a repository cannot turn it on for itself. It covers the project the server was started in: a call whose `path` resolves (symlinks included) outside that directory fails with a `config error` if the config found there is JavaScript, because the agent picks `path` and you did not. With it set, the config is executed inside the server process exactly as the CLI executes it; Node caches the module, so restart the server to pick up an edit to one.
+
+### A project's own `mermaid`
+
+A config can set `"mermaid": "project"` to validate with the `mermaid` installed in that project's `node_modules`, instead of the version the package bundles. Loading it runs that package's code, so the server treats it like a JavaScript config:
+
+- **It needs `--allow-js-config`.** Without the flag, a call fails with a `config error` naming the config file and the flag to add, or the setting to remove.
+- **It covers only the project the server was started in.** A call whose `path` resolves outside the server's directory fails with a `config error`, even with the flag, because the agent picks `path` and you did not.
+- **Each call uses its own project's `mermaid`.** The config is found per call, so two projects under one server each get their own verdict, and `validate_mermaid`'s `engine.mermaid` reports the version that ran. `fix_mermaid` and `tidy_mermaid` return a `validation` verdict, so they validate with it too, and need the flag as `validate_mermaid` does. A project `mermaid` that is missing, broken, or not a supported major version fails the call with a `config error: …`.
+- **`format_mermaid` is exempt.** Formatting never calls mermaid, so it ignores the setting: it works without the flag, for a `path` outside the server's directory, and with a missing or unsupported project `mermaid`, as `mermaid-lint fmt` does.
 
 ## Why it calls core instead of running the CLI
 

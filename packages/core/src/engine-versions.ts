@@ -2,6 +2,11 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  BUNDLED,
+  type MermaidSource,
+  mermaidVersion,
+} from './mermaid-source.js';
 
 const _require = createRequire(import.meta.url);
 
@@ -14,7 +19,7 @@ const _require = createRequire(import.meta.url);
 export interface EngineVersions {
   /** `@mermaid-lint/core`. */
   core: string;
-  /** The installed `mermaid`. */
+  /** The `mermaid` that gives the verdict: the bundled copy, or the project's. */
   mermaid: string;
   /** The installed `@mermanjs/web-analysis` (the WASM fast path). */
   merman: string;
@@ -29,8 +34,10 @@ export interface EngineVersions {
  * the package does export and climbs. Matching on `name` stops a nested
  * `package.json` (some packages ship one per `dist/` subdirectory) from being
  * mistaken for the package's own.
+ *
+ * @internal
  */
-function versionAbove(start: string, name: string): string {
+export function versionAbove(start: string, name: string): string {
   let dir = dirname(start);
   for (;;) {
     try {
@@ -49,26 +56,45 @@ function versionAbove(start: string, name: string): string {
   }
 }
 
-let _versions: EngineVersions | undefined;
+/** One entry per source: `'bundled'`, or a project source's `baseDir`. */
+const _versions = new Map<string, EngineVersions>();
 
 /**
  * The installed versions of core, mermaid, and merman, resolved from where
  * core itself loads them — so a caller in another package sees the copies
- * core runs, not whatever its own `node_modules` holds.
+ * core runs, not whatever its own `node_modules` holds. With a project
+ * `source`, `mermaid` is that project's version instead; nothing is imported
+ * to learn it.
  *
  * For keying caches of lint results: a diagnostic is only reproducible while
  * all three stay the same.
  *
+ * Each source's versions are read once and cached for the life of the
+ * process, as `loadMermaid` caches the module it imports: a long-lived
+ * process (the MCP server, the VS Code extension) keeps reporting the project
+ * version it first read, even after that project's `mermaid` is upgraded,
+ * until it restarts.
+ *
+ * @param source - Which `mermaid` to report. Defaults to the bundled copy.
+ * @throws `MermaidSourceError` if a project `source` does not resolve or is
+ *   the wrong major.
  * @public
  */
-export function getEngineVersions(): EngineVersions {
-  _versions ??= {
-    core: versionAbove(fileURLToPath(import.meta.url), '@mermaid-lint/core'),
-    mermaid: versionAbove(_require.resolve('mermaid'), 'mermaid'),
-    merman: versionAbove(
-      _require.resolve('@mermanjs/web-analysis/wasm'),
-      '@mermanjs/web-analysis',
-    ),
-  };
-  return _versions;
+export function getEngineVersions(
+  source: MermaidSource = BUNDLED,
+): EngineVersions {
+  const key = source.from === 'bundled' ? 'bundled' : source.baseDir;
+  let versions = _versions.get(key);
+  if (!versions) {
+    versions = {
+      core: versionAbove(fileURLToPath(import.meta.url), '@mermaid-lint/core'),
+      mermaid: mermaidVersion(source),
+      merman: versionAbove(
+        _require.resolve('@mermanjs/web-analysis/wasm'),
+        '@mermanjs/web-analysis',
+      ),
+    };
+    _versions.set(key, versions);
+  }
+  return versions;
 }

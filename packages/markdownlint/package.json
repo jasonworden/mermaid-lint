@@ -1,6 +1,6 @@
 {
   "name": "@mermaid-lint/markdownlint",
-  "version": "0.70.1",
+  "version": "0.71.1",
   "type": "module",
   "description": "markdownlint async custom rule for Mermaid diagram validation",
   "repository": {
@@ -29,6 +29,7 @@
     "@mermaid-lint/core": "workspace:*"
   },
   "devDependencies": {
+    "@types/node": "catalog:",
     "markdownlint": "^0.42.2",
     "markdownlint-cli2": "^0.24.2"
   }

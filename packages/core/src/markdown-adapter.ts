@@ -4,6 +4,7 @@ import {
   bodyLineToFileLine,
   extractMermaidBlocks,
 } from './extract.js';
+import type { MermaidSource } from './mermaid-source.js';
 import { RULE_DEFAULTS, type ResolvedRules, type RuleId } from './rules.js';
 import {
   type Directive,
@@ -13,7 +14,25 @@ import {
   parseFileDirectives,
   unusedFileDirectives,
 } from './suppress.js';
-import { mapParserMessageLines, validateBlock } from './validate.js';
+import {
+  type ValidateOptions,
+  mapParserMessageLines,
+  validateBlock,
+} from './validate.js';
+
+/**
+ * Options for {@link lintDocument} and {@link lintMarkdown}: which fences to
+ * read, and which `mermaid` gives the verdict.
+ *
+ * @public
+ */
+export interface LintOptions extends ExtractOptions {
+  /**
+   * Which `mermaid` gives the verdict (see `mermaidSource`). Defaults to the
+   * copy core bundles.
+   */
+  mermaid?: MermaidSource;
+}
 
 /**
  * Diagnostic severity: a syntax `error` or a semantic `warning`.
@@ -259,14 +278,17 @@ function directiveDiagnostics(
  * @param block - The block to validate.
  * @param rules - Resolved per-rule severities for the semantic pass. Defaults
  *   to {@link RULE_DEFAULTS}.
+ * @param options - Which `mermaid` gives the verdict (see `ValidateOptions`).
  * @returns Diagnostics with document-absolute line/column coordinates.
+ * @throws `MermaidSourceError` if `options.mermaid` cannot be loaded.
  * @public
  */
 export async function blockToDiagnostics(
   block: Block,
   rules: ResolvedRules = RULE_DEFAULTS,
+  options: ValidateOptions = {},
 ): Promise<Diagnostic[]> {
-  return (await blockDiagnostics(block, rules)).diagnostics;
+  return (await blockDiagnostics(block, rules, options)).diagnostics;
 }
 
 /**
@@ -289,13 +311,14 @@ export async function blockToDiagnostics(
 async function blockDiagnostics(
   block: Block,
   rules: ResolvedRules,
+  options: ValidateOptions,
 ): Promise<{
   diagnostics: Diagnostic[];
   usedFileDirectives: ReadonlySet<Directive>;
 }> {
   const bodyLines = block.body.split('\n');
   const index = buildSuppressionIndex(bodyLines, block.fileDirectives);
-  const result = await validateBlock(block, rules, index);
+  const result = await validateBlock(block, rules, index, options);
   const diagnostics: Diagnostic[] = [];
 
   // Filter on body-relative lines — the same space directives are parsed in —
@@ -422,22 +445,25 @@ export interface DocumentLintResult {
  *
  * @param path - Source path (a `.mmd` extension switches to whole-file mode).
  * @param text - Document contents.
- * @param options - Fence markers to recognize (see {@link ExtractOptions}).
+ * @param options - Fence markers to recognize, and which `mermaid` gives the
+ *   verdict (see {@link LintOptions}).
  * @param rules - Resolved per-rule severities for the semantic pass. Defaults
  *   to {@link RULE_DEFAULTS}.
  * @returns Per-block diagnostics and the document-level findings, all with
  *   absolute coordinates.
+ * @throws `MermaidSourceError` if `options.mermaid` cannot be loaded.
  * @public
  */
 export async function lintDocument(
   path: string,
   text: string,
-  options: ExtractOptions = {},
+  options: LintOptions = {},
   rules: ResolvedRules = RULE_DEFAULTS,
 ): Promise<DocumentLintResult> {
-  const blocks = extractMermaidBlocks(path, text, options);
+  const { mermaid, ...extractOptions } = options;
+  const blocks = extractMermaidBlocks(path, text, extractOptions);
   const perBlock = await Promise.all(
-    blocks.map((block) => blockDiagnostics(block, rules)),
+    blocks.map((block) => blockDiagnostics(block, rules, { mermaid })),
   );
   const document: Diagnostic[] = [];
   // Mirrors extract.ts: a `.mmd` file is a whole-file diagram, not Markdown,
@@ -518,16 +544,18 @@ export async function lintDocument(
  *
  * @param path - Source path (a `.mmd` extension switches to whole-file mode).
  * @param text - Document contents.
- * @param options - Fence markers to recognize (see {@link ExtractOptions}).
+ * @param options - Fence markers to recognize, and which `mermaid` gives the
+ *   verdict (see {@link LintOptions}).
  * @param rules - Resolved per-rule severities for the semantic pass. Defaults
  *   to {@link RULE_DEFAULTS}.
  * @returns Every diagnostic across all blocks, with absolute coordinates.
+ * @throws `MermaidSourceError` if `options.mermaid` cannot be loaded.
  * @public
  */
 export async function lintMarkdown(
   path: string,
   text: string,
-  options: ExtractOptions = {},
+  options: LintOptions = {},
   rules: ResolvedRules = RULE_DEFAULTS,
 ): Promise<Diagnostic[]> {
   const { blocks, document } = await lintDocument(path, text, options, rules);

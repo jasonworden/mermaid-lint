@@ -39,7 +39,11 @@ const fileDirective = (rule: string) =>
 
 const funFacts = (t: Tally) => funFactParts(t).map(factText);
 const report = (t: Tally, staleKnown = true) =>
-  buildReport(t, { version: '9.9.9', staleKnown });
+  buildReport(t, {
+    version: '9.9.9',
+    mermaid: { version: '12.4.1', source: 'bundled', tested: '12.4.1' },
+    staleKnown,
+  });
 const text = (r: DoctorReport) => stripVTControlCharacters(formatText(r));
 
 describe('buildReport', () => {
@@ -183,6 +187,7 @@ describe('formatText', () => {
     expect(text(report(t))).toBe(
       [
         '🩺 3 diagrams in 2 files (3 files scanned)',
+        'mermaid 12.4.1 (bundled, tested with 12.4.1)',
         '',
         'types',
         '  flowchart        ████████████████ 2',
@@ -257,7 +262,7 @@ describe('formatText', () => {
 
   it('has only the summary line for an empty tally', () => {
     expect(text(report(createTally()))).toBe(
-      '🩺 0 diagrams in 0 files (0 files scanned)\n',
+      '🩺 0 diagrams in 0 files (0 files scanned)\nmermaid 12.4.1 (bundled, tested with 12.4.1)\n',
     );
   });
 });

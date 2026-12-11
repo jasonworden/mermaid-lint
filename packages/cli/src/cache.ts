@@ -10,6 +10,7 @@ import { dirname, relative, resolve, sep } from 'node:path';
 import {
   type Diagnostic,
   type FenceMarker,
+  type MermaidSource,
   type ResolvedRules,
   getEngineVersions,
 } from '@mermaid-lint/core';
@@ -105,13 +106,19 @@ export function cacheKey(settings: unknown): string {
 export function openLintCache(options: {
   location: string;
   cliVersion: string;
+  /** The `mermaid` the run validates with: its version is part of the key. */
+  mermaid: MermaidSource;
   rules: ResolvedRules;
   fences: readonly FenceMarker[];
 }): LintCache {
   return LintCache.load(
     options.location,
     cacheKey({
-      versions: { cli: options.cliVersion, ...getEngineVersions() },
+      versions: {
+        cli: options.cliVersion,
+        ...getEngineVersions(options.mermaid),
+      },
+      mermaidSource: options.mermaid.from,
       node: process.versions.node,
       rules: options.rules,
       fences: options.fences,

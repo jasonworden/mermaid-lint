@@ -1,13 +1,14 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   collectMermaidBlocks,
   lintMermaidFiles,
   selectFailures,
 } from '../src/lint-files.js';
 import type { Diagnostic } from '../src/markdown-adapter.js';
+import { makeMermaidProject } from './helpers/mermaid-project.js';
 
 function writeMd(content: string): string {
   const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
@@ -116,5 +117,24 @@ describe('selectFailures', () => {
 
   it('defaults strict to false', () => {
     expect(selectFailures([warnDiag])).toHaveLength(0);
+  });
+});
+
+describe('lintMermaidFiles with mermaid: project', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("resolves the project's mermaid from process.cwd()", async () => {
+    const baseDir = await makeMermaidProject({
+      version: '12.9.0',
+      accept: 'NEVER',
+    });
+    vi.spyOn(process, 'cwd').mockReturnValue(baseDir);
+    const paths = [writeMd(VALID)];
+    // Bundled mermaid and merman both accept it; the stub rejects everything.
+    expect((await lintMermaidFiles({ paths }))[0].diagnostics).toEqual([]);
+    const [result] = await lintMermaidFiles({ paths, mermaid: 'project' });
+    expect(result.diagnostics.map((d) => d.severity)).toEqual(['error']);
   });
 });

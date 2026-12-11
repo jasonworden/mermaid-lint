@@ -1,6 +1,6 @@
 {
   "name": "@mermaid-lint/textlint",
-  "version": "0.70.1",
+  "version": "0.71.1",
   "type": "module",
   "description": "textlint rule for Mermaid diagram validation",
   "repository": {
@@ -29,6 +29,7 @@
     "@mermaid-lint/core": "workspace:*"
   },
   "devDependencies": {
+    "@types/node": "catalog:",
     "@textlint/kernel": "^15.0.0",
     "@textlint/textlint-plugin-markdown": "^15.0.0",
     "@textlint/types": "^15.0.0"

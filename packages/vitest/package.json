@@ -1,6 +1,6 @@
 {
   "name": "@mermaid-lint/vitest",
-  "version": "0.70.1",
+  "version": "0.71.1",
   "type": "module",
   "description": "Vitest adapter for mermaid-lint",
   "repository": {
@@ -29,6 +29,7 @@
     "@mermaid-lint/core": "workspace:*"
   },
   "devDependencies": {
+    "@types/node": "catalog:",
     "vitest": "catalog:"
   }
 }

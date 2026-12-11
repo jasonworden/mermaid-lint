@@ -1,6 +1,8 @@
 import { TextlintKernel } from '@textlint/kernel';
 import markdownPlugin from '@textlint/textlint-plugin-markdown';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { makeMermaidProject } from '../../core/test/helpers/mermaid-project.js';
+
 import rule from '../index.js';
 
 const kernel = new TextlintKernel();
@@ -245,5 +247,34 @@ describe('@mermaid-lint/textlint — fmt option (report-only)', () => {
 
   it('textlint --fix never formats', async () => {
     expect(await fix(UNFORMATTED, { fmt: true })).toBe(UNFORMATTED);
+  });
+});
+
+describe('@mermaid-lint/textlint — mermaid option', () => {
+  const md = '```mermaid\nflowchart LR\n  A --> B\n```\n';
+  async function messagesWith(mermaid: unknown) {
+    const dir = await makeMermaidProject({
+      version: '12.9.0',
+      accept: 'NEVER',
+    });
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    try {
+      return (await lint(md, { mermaid })).messages;
+    } finally {
+      cwd.mockRestore();
+    }
+  }
+
+  it('validates with the project mermaid when set to "project"', async () => {
+    expect((await messagesWith('project')).length).toBeGreaterThan(0);
+  });
+  it('stays on the bundled mermaid when unset or "bundled"', async () => {
+    expect(await messagesWith(undefined)).toHaveLength(0);
+    expect(await messagesWith('bundled')).toHaveLength(0);
+  });
+  it('rejects an invalid value rather than falling back to bundled', async () => {
+    await expect(messagesWith('Project')).rejects.toThrow(
+      '@mermaid-lint/textlint: mermaid must be "bundled" or "project", got: "Project"',
+    );
   });
 });

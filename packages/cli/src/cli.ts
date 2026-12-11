@@ -3,7 +3,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import {
   type Diagnostic,
+  type EngineVersions,
   type FenceMarker,
+  type MermaidSource,
   type ResolvedRules,
   SYNTAX_RULE_ID,
   explainRule,
@@ -102,6 +104,7 @@ async function runTextMode(
   rules: ResolvedRules,
   strict: boolean,
   fences: readonly FenceMarker[],
+  mermaid: MermaidSource,
   fix: boolean,
   stdinEntry?: StdinEntry,
   cache?: LintCache,
@@ -122,7 +125,14 @@ async function runTextMode(
     fileCache?: LintCache,
     lintPath = filePath,
   ) => {
-    const result = await lintContent(lintPath, text, rules, fences, fileCache);
+    const result = await lintContent(
+      lintPath,
+      text,
+      rules,
+      fences,
+      mermaid,
+      fileCache,
+    );
     addFile(tally, filePath, result);
     printFindings(filePath, result, showWarnings, counts);
   };
@@ -286,9 +296,9 @@ async function main(argv: string[]): Promise<number> {
     return 2;
   }
 
-  const prepared = await prepareRun(args);
+  const prepared = await prepareRun(args, { configFormat: true });
   if (typeof prepared === 'number') return prepared;
-  const { files, rules, strict, fences, stdinEntry } = prepared;
+  const { files, rules, strict, fences, mermaid, stdinEntry } = prepared;
   const format = args.format ?? prepared.configFormat ?? 'text';
 
   // Nothing changed is a clean run, not a missing-files error — but say so,
@@ -296,8 +306,10 @@ async function main(argv: string[]): Promise<number> {
   // stderr silent and reports an empty, still-parseable result instead, and
   // so does SARIF mode: code-scanning uploads expect a log on every run.
   if (prepared.changedSince !== undefined && files.length === 0) {
-    if (format === 'json') return runJsonMode([], rules, strict, fences);
-    if (format === 'sarif') return runSarifMode([], rules, strict, fences);
+    if (format === 'json')
+      return runJsonMode([], rules, strict, fences, mermaid);
+    if (format === 'sarif')
+      return runSarifMode([], rules, strict, fences, mermaid);
     process.stderr.write('no changed files to lint\n');
     return 0;
   }
@@ -333,6 +345,7 @@ async function main(argv: string[]): Promise<number> {
       ? openLintCache({
           location: args.cacheLocation,
           cliVersion: version,
+          mermaid,
           rules,
           fences,
         })
@@ -340,9 +353,12 @@ async function main(argv: string[]): Promise<number> {
 
   const exitCode =
     format === 'json'
-      ? await runJsonMode(files, rules, strict, fences, { stdinEntry, cache })
+      ? await runJsonMode(files, rules, strict, fences, mermaid, {
+          stdinEntry,
+          cache,
+        })
       : format === 'sarif'
-        ? await runSarifMode(files, rules, strict, fences, {
+        ? await runSarifMode(files, rules, strict, fences, mermaid, {
             stdinEntry,
             cache,
           })
@@ -352,6 +368,7 @@ async function main(argv: string[]): Promise<number> {
             rules,
             strict,
             fences,
+            mermaid,
             args.fix,
             stdinEntry,
             cache,
