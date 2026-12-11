@@ -133,6 +133,78 @@ describe('syncContent', () => {
   });
 });
 
+describe('syncContent record', () => {
+  const entry: PageEntry = {
+    source: 'docs/r.md',
+    slug: 'r',
+    title: 'R',
+    group: 'Start',
+  };
+  /** Seeds `<case>/docs/.generated.json` by hand, then runs a sync. */
+  const seeded = (name: string, record: string) => {
+    const repo = join(tmp, `${name}-repo`);
+    mkdirSync(join(repo, 'docs'), { recursive: true });
+    writeFileSync(join(repo, 'docs', 'r.md'), '# R\n\nbody\n');
+    const root = join(tmp, name);
+    const out = join(root, 'docs');
+    mkdirSync(join(out, 'api'), { recursive: true });
+    writeFileSync(join(out, '.generated.json'), record);
+    writeFileSync(join(out, 'index.mdx'), 'landing');
+    writeFileSync(join(out, 'api', 'x.md'), 'typedoc');
+    writeFileSync(join(root, 'outside.md'), 'outside');
+    mkdirSync(join(root, 'x'));
+    const run = () =>
+      syncContent({
+        repoRoot: repo,
+        outDir: out,
+        assetsDir: join(root, 'assets'),
+        pages: [entry],
+      });
+    return { root, out, run };
+  };
+
+  it('ignores a file entry that escapes outDir', () => {
+    const { root, run } = seeded(
+      'escape-file',
+      JSON.stringify({ files: ['../outside.md'], dirs: [] }),
+    );
+    run();
+    expect(readFileSync(join(root, 'outside.md'), 'utf8')).toBe('outside');
+  });
+
+  it('ignores entries naming index.mdx or a file it never wrote', () => {
+    const { out, run } = seeded(
+      'protected',
+      JSON.stringify({ files: ['index.mdx', 'api/x'], dirs: [] }),
+    );
+    run();
+    expect(readFileSync(join(out, 'index.mdx'), 'utf8')).toBe('landing');
+  });
+
+  it('ignores directory entries that point outside outDir', () => {
+    const { root, run } = seeded(
+      'escape-dir',
+      JSON.stringify({ files: [], dirs: ['..', '../x', '/'] }),
+    );
+    run();
+    expect(existsSync(join(root, 'x'))).toBe(true);
+    expect(existsSync(join(root, 'outside.md'))).toBe(true);
+  });
+
+  it('survives non-string entries and invalid JSON', () => {
+    for (const [name, record] of [
+      ['bad-types', JSON.stringify({ files: [1, null, {}], dirs: [1, null] })],
+      ['bad-shape', JSON.stringify([1, 2])],
+      ['bad-json', '{not json'],
+    ] as const) {
+      const { out, run } = seeded(name, record);
+      expect(run().pages).toBe(1);
+      expect(existsSync(join(out, 'r.md'))).toBe(true);
+      expect(existsSync(join(out, 'api', 'x.md'))).toBe(true);
+    }
+  });
+});
+
 describe('sidebar', () => {
   it('has one group per GROUPS entry that has pages, in GROUPS order, with every page once', () => {
     const groups = sidebar() as {

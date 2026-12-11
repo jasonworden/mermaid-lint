@@ -7,7 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, isAbsolute, join, relative } from 'node:path';
 import type { StarlightUserConfig } from '@astrojs/starlight/types';
 import { GROUPS, PAGES, type PageEntry } from './manifest.js';
 import { renderPage } from './transform.js';
@@ -51,12 +51,32 @@ interface SyncRecord {
   dirs: string[];
 }
 
+/**
+ * A recorded path is trusted only if it is a relative POSIX path that stays
+ * inside `outDir` and is not a file the sync never writes (`index.mdx`, the
+ * record). The record is a plain file anyone can edit, so anything else is
+ * ignored rather than deleted.
+ */
+function safeEntry(outDir: string, entry: unknown): entry is string {
+  if (typeof entry !== 'string' || entry === '' || entry.includes('\\')) {
+    return false;
+  }
+  if (entry.startsWith('/') || /^[a-z]:/i.test(entry)) return false;
+  const segments = entry.split('/');
+  if (segments.some((s) => s === '' || s === '.' || s === '..')) return false;
+  if (entry === 'index.mdx' || entry === RECORD) return false;
+  const inside = relative(outDir, join(outDir, entry));
+  return inside !== '' && !inside.startsWith('..') && !isAbsolute(inside);
+}
+
 function readRecord(outDir: string): SyncRecord {
   try {
     const parsed = JSON.parse(readFileSync(join(outDir, RECORD), 'utf8'));
+    const list = (value: unknown) =>
+      Array.isArray(value) ? value.filter((e) => safeEntry(outDir, e)) : [];
     return {
-      files: Array.isArray(parsed.files) ? parsed.files : [],
-      dirs: Array.isArray(parsed.dirs) ? parsed.dirs : [],
+      files: list(parsed?.files).filter((f: string) => f.endsWith('.md')),
+      dirs: list(parsed?.dirs),
     };
   } catch {
     return { files: [], dirs: [] };
