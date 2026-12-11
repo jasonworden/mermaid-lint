@@ -77,6 +77,8 @@ export default defineConfig({
         MarkdownContent: './src/components/MarkdownContent.astro',
         // The sun/moon switch from jasonworden.com and astro-mermaid-starter.
         ThemeSelect: './src/components/ThemeSelect.astro',
+        // The GitHub link opens in a new tab.
+        SocialIcons: './src/components/SocialIcons.astro',
       },
     }),
   ],
