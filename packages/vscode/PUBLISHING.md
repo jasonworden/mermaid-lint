@@ -108,8 +108,8 @@ until a publish is attempted:
 
 A trusted publisher can only be attached to a package that already exists on
 npm, so a new package's first version has to be published by hand, with 2FA,
-before the release that introduces it. `@mermaid-lint/mcp` was added this way.
-In order:
+before the release that introduces it. `@mermaid-lint/mcp` and
+`@mermaid-lint/prettier-plugin` were added this way. In order:
 
 1. **Publish the first version at the version already on npm, not the one the
    release will publish.** `release.yml` counts how many of the packages exist
