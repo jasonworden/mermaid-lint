@@ -28,20 +28,6 @@ describe('mermaidSource', () => {
 });
 
 describe('loadMermaid', () => {
-  // pnpm runs scripts with NODE_PATH pointing at its hoisted store, which holds
-  // a mermaid, so "no mermaid resolves" needs Node's global paths emptied.
-  const savedNodePath = process.env.NODE_PATH;
-  const initPaths = () =>
-    (Module as unknown as { _initPaths(): void })._initPaths();
-  beforeEach(() => {
-    Reflect.deleteProperty(process.env, 'NODE_PATH');
-    initPaths();
-  });
-  afterEach(() => {
-    if (savedNodePath !== undefined) process.env.NODE_PATH = savedNodePath;
-    initPaths();
-  });
-
   it('loads the bundled mermaid', async () => {
     const loaded = await loadMermaid(BUNDLED);
     expect(loaded.version).toBe('12.4.1');
@@ -91,6 +77,27 @@ describe('loadMermaid', () => {
       ),
     );
     expect(err.message).not.toContain('Plug');
+  });
+
+  it('ignores a mermaid found only through NODE_PATH', async () => {
+    const saved = process.env.NODE_PATH;
+    const initPaths = () =>
+      (Module as unknown as { _initPaths(): void })._initPaths();
+    const global = await makeMermaidProject({ version: '12.9.0' });
+    const empty = await realpath(
+      await mkdtemp(join(tmpdir(), 'mermaid-lint-')),
+    );
+    process.env.NODE_PATH = join(global, 'node_modules');
+    initPaths();
+    try {
+      const err = await loadMermaid(project(empty)).catch((e) => e);
+      expect(err).toBeInstanceOf(MermaidSourceError);
+      expect(err.message).toMatch(/no mermaid package resolves/);
+    } finally {
+      if (saved === undefined) Reflect.deleteProperty(process.env, 'NODE_PATH');
+      else process.env.NODE_PATH = saved;
+      initPaths();
+    }
   });
 
   it('adds a Plug and Play hint when a .pnp.cjs is present', async () => {

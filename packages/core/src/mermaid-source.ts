@@ -80,21 +80,42 @@ function hasPnpFile(dir: string): boolean {
   }
 }
 
+function noMermaid(baseDir: string): MermaidSourceError {
+  const pnp =
+    process.versions.pnp === undefined && hasPnpFile(baseDir)
+      ? " Under Yarn Plug'n'Play, run mermaid-lint through yarn (for example `yarn mermaid-lint`)."
+      : '';
+  return new MermaidSourceError(
+    `mermaid is set to "project", but no mermaid package resolves from ${baseDir}.${pnp}`,
+  );
+}
+
+/**
+ * The nearest ancestor of `dir` with its own `node_modules/mermaid`. Resolving
+ * with `createRequire` alone would also search Node's global paths
+ * (`NODE_PATH`, which pnpm points at its hoisted store), finding a mermaid the
+ * project does not own.
+ */
+function ownerOfMermaid(dir: string): string | undefined {
+  for (let d = dir; ; d = dirname(d)) {
+    if (existsSync(join(d, 'node_modules', 'mermaid', 'package.json'))) {
+      return d;
+    }
+    if (dirname(d) === d) return undefined;
+  }
+}
+
 function resolveEntry(source: MermaidSource): string {
   if (source.from === 'bundled') return _require.resolve('mermaid');
   const { baseDir } = source;
+  // Under Plug'n'Play there is no node_modules; the runtime patches resolution.
+  const from =
+    process.versions.pnp === undefined ? ownerOfMermaid(baseDir) : baseDir;
+  if (from === undefined) throw noMermaid(baseDir);
   try {
-    return createRequire(join(baseDir, '__mermaid_lint__.js')).resolve(
-      'mermaid',
-    );
+    return createRequire(join(from, '__mermaid_lint__.js')).resolve('mermaid');
   } catch {
-    const pnp =
-      process.versions.pnp === undefined && hasPnpFile(baseDir)
-        ? " Under Yarn Plug'n'Play, run mermaid-lint through yarn (for example `yarn mermaid-lint`)."
-        : '';
-    throw new MermaidSourceError(
-      `mermaid is set to "project", but no mermaid package resolves from ${baseDir}.${pnp}`,
-    );
+    throw noMermaid(baseDir);
   }
 }
 
