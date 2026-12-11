@@ -100,12 +100,13 @@ jobs:
         run: pnpm lint:mermaid
 
       # Prove the docs site (including the @mermaid-lint/core API reference)
-      # still builds. The docs.yml workflow deploys this output to Cloudflare
-      # Pages on push to main. astro build does not type-check and the
-      # recursive build skips the site, so type-check it first. Build it, then
-      # fail if the output gains a Cloudflare Pages reserved path (e.g. a
-      # top-level functions/ dir) that would break the deploy, and run the API
-      # test, which needs the built site and so never runs in the test jobs.
+      # still builds. The deploy-docs job below deploys this output to
+      # Cloudflare Pages on a push to main, once CI passes. astro build does
+      # not type-check and the recursive build skips the site, so type-check it
+      # first. Build it, then fail if the output gains a Cloudflare Pages
+      # reserved path (e.g. a top-level functions/ dir) that would break the
+      # deploy, and run the API test, which needs the built site and so never
+      # runs in the test jobs.
       - name: Docs site build + Cloudflare Pages safety check
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
@@ -299,3 +300,19 @@ jobs:
         run: xvfb-run -a pnpm --filter mermaid-lint-vscode test:e2e
         env:
           VSCODE_TEST_VERSION: ${{ matrix.vscode }}
+
+  # Deploys the @mermaid-lint/core API reference to docs.mermaidlint.com
+  # through docs.yml, on a push to main only, and only once the `test` gate
+  # and both e2e legs pass, so a commit that fails CI never ships its docs.
+  # pm-integration is left out for the reason it is left out of the gate: a
+  # registry outage should not hold back a deploy either.
+  deploy-docs:
+    name: deploy docs
+    needs: [test, e2e]
+    if: >-
+      ${{ github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && needs.test.result == 'success' && needs.e2e.result == 'success' }}
+    uses: ./.github/workflows/docs.yml
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

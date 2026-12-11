@@ -201,7 +201,7 @@ read like a semantic regression. This matters most in a long-lived checkout that
 advances by `git pull` between installs. To bypass it deliberately (a patched
 `node_modules`, say), pass `--no-verify-deps-before-run`.
 
-CI (`.github/workflows/ci.yml`) has four jobs plus a gate:
+CI (`.github/workflows/ci.yml`) has four jobs plus a gate and a deploy:
 
 - `quality`, run once on the Node in `.nvmrc`, holds every check that doesn't
   depend on the Node version, one step each: Biome (`pnpm lint`), typos,
@@ -222,6 +222,11 @@ CI (`.github/workflows/ci.yml`) has four jobs plus a gate:
   not part of the gate, so a registry outage can't block a merge.
 - `test`, the aggregate gate over `quality`, the matrix and Windows. It is the
   **single required check** in the branch ruleset; keep its name.
+- `deploy docs`, on a push to `main` only: calls `docs.yml` (a reusable
+  workflow, also runnable by hand) to build and deploy the docs site to
+  docs.mermaidlint.com once `test` and `e2e` pass, so a commit that fails CI
+  never ships its docs. It skips on pull requests; keep the deploy here rather
+  than giving `docs.yml` a `push` trigger of its own.
 
 A separate weekly workflow, `mermaid-drift.yml`, runs the parity fixtures
 against the latest mermaid 12.x (`pnpm drift:mermaid <dir>`); it never runs on

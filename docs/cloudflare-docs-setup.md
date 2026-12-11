@@ -8,9 +8,13 @@ through `starlight-typedoc`, under `/api/`. It is published to
 **https://docs.mermaidlint.com**.
 
 Building and deployment are automated: the [`docs.yml`](../.github/workflows/docs.yml)
-workflow runs on every push to `main`, runs `pnpm -r build` and
-`pnpm docs-site:build`, and deploys `docs-site/dist` with
-`wrangler pages deploy`. The build is also exercised on every PR by the CI
+workflow runs `pnpm -r build` and `pnpm docs-site:build`, and deploys
+`docs-site/dist` with `wrangler pages deploy`. It does not run on push by
+itself: CI's `deploy docs` job (in [`ci.yml`](../.github/workflows/ci.yml))
+calls it on a push to `main`, and only after the `test` gate and the e2e jobs
+pass, so a commit that fails CI never ships its docs.
+
+The build is also exercised on every PR by the CI
 `Docs site build + Cloudflare Pages safety check` step. It type-checks the site,
 builds it, runs the safety check below and the API test, so a page that fails
 to render, a dead internal link or anchor, a type error or a reserved path at
@@ -42,8 +46,22 @@ they can't be done from a PR.
    **`docs.mermaidlint.com`**. Cloudflare adds the CNAME automatically since the
    `mermaidlint.com` zone is on this account.
 
-After that, every push to `main` redeploys the docs. Trigger a manual run any
-time from the Actions tab ("docs" workflow → Run workflow).
+After that, every push to `main` that passes CI redeploys the docs. Trigger a
+manual run any time from the Actions tab ("docs" workflow → Run workflow).
+
+## Checking a deploy
+
+A push to `main` deploys in CI's `deploy docs / deploy` job, at the end of the
+`CI` run for that commit:
+
+```sh
+gh run list --workflow ci.yml --branch main --limit 1
+gh run view <run-id> --json jobs --jq '.jobs[] | select(.name | startswith("deploy docs")) | {name, conclusion}'
+```
+
+A `success` there means wrangler uploaded the docs. If `CI` failed, the job is
+skipped and the site keeps the last good deploy. To confirm the new site is
+live, open `https://docs.mermaidlint.com/`, `/cli/` and `/api/`.
 
 ## Gotcha: the `functions/` directory is reserved
 
