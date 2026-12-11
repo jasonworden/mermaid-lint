@@ -123,6 +123,7 @@ npm install @mermaid-lint/core
 | --- | --- | --- |
 | `formatText` | `(src, opts?) => string` | Lay out every Mermaid diagram in a document (indentation by nesting, trailing whitespace, blank lines). Whitespace only; see [Formatting](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#formatting). |
 | `formatBlockBody` | `(body, opts?) => string` | The same for one diagram body. May change the line count, unlike `fixBlockBody`. |
+| `fixAndFormat` | `(src, opts?) => FormatReport` | `fixText`, then `formatTextWithReport`: what `mermaid-lint fix` writes, and the MCP `tidy_mermaid` tool returns. Its `changes` are in lines of `src` and include the fixes. |
 | `FormatOptions` | `interface` | `{ indent? }`: spaces (default `4`) or `'tab'`. `formatText` also takes `path?` and `fences?`. |
 
 ### Fences

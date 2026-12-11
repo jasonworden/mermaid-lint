@@ -1,10 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import {
-  FORMAT_SKIP_REASONS,
-  type FenceMarker,
-  fixText,
-  formatTextWithReport,
-} from '@mermaid-lint/core';
+import { FORMAT_SKIP_REASONS, fixAndFormat } from '@mermaid-lint/core';
 import chalk from 'chalk';
 import { parseArgs } from './args.js';
 import { DIFF_STYLE, unifiedDiff } from './diff.js';
@@ -58,26 +53,6 @@ Exit codes:
 }
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
-
-/**
- * Apply `--fix`'s mechanical fixes, then `fmt`'s layout, to one document.
- *
- * In this order because `fixText` keeps line counts, as markdownlint, remark
- * and textlint need of it, while `fmt` is free to change them: formatting
- * last lays out the fixed text, and nothing has to map lines through a
- * layout change.
- */
-export function fixAndFormat(
-  text: string,
-  options: {
-    path: string;
-    fences: readonly FenceMarker[];
-    indent?: number | 'tab';
-  },
-) {
-  const fixed = fixText(text, { path: options.path, fences: options.fences });
-  return formatTextWithReport(fixed, options);
-}
 
 export async function runFix(argv: string[]): Promise<number> {
   const args = parseArgs(argv, 'fix');

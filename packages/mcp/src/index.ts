@@ -12,6 +12,8 @@ export type {
   FormatStatus,
 } from './format.js';
 export type { FixChange, FixInput, FixResult } from './fix.js';
+export { tidyMermaid } from './tidy.js';
+export type { TidyInput, TidyResult } from './tidy.js';
 export { validateMermaid } from './validate.js';
 export type {
   ValidateInput,

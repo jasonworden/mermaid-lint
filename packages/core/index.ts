@@ -63,6 +63,8 @@ export type {
 } from './src/config.js';
 export { fixBlockBody, fixText } from './src/fix.js';
 export type { FixOptions } from './src/fix.js';
+export { fixAndFormat } from './src/fix-and-format.js';
+export { type LineEdit, diffLines } from './src/line-diff.js';
 export {
   FMT_OFF_DIRECTIVE,
   FORMAT_SKIP_REASONS,

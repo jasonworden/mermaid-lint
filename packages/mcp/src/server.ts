@@ -10,6 +10,7 @@ import { loadProjectConfig } from './config.js';
 import { explainRules } from './explain.js';
 import { fixMermaid } from './fix.js';
 import { formatMermaid, formatStatus } from './format.js';
+import { tidyMermaid } from './tidy.js';
 import { validateMermaid } from './validate.js';
 
 const { version } = JSON.parse(
@@ -40,13 +41,83 @@ const diagnosticSchema = z.object({
     .describe('True when `mermaid-lint --fix` writes exactly `suggestion`.'),
 });
 
+/** A validate_mermaid verdict, as fix_mermaid and tidy_mermaid return it. */
+const validationSchema = z.object({
+  ok: z.boolean(),
+  errors: z.array(diagnosticSchema),
+  warnings: z.array(diagnosticSchema),
+  diagramCount: z.number(),
+  diagrams: z.array(z.object({ type: z.string(), line: z.number() })),
+});
+
+/**
+ * `changes` as format_mermaid and tidy_mermaid report them: `result` names
+ * the field that holds the whole new text, and `runs` says how the changes
+ * are grouped.
+ */
+const formatChangesSchema = (result: string, runs: string) =>
+  z
+    .array(
+      z.object({
+        startLine: z
+          .number()
+          .int()
+          .describe('1-based first changed line of the input.'),
+        endLine: z
+          .number()
+          .int()
+          .describe('1-based last changed line of the input, inclusive.'),
+        formattedStartLine: z
+          .number()
+          .int()
+          .describe(
+            `1-based line of \`${result}\` where the run begins, even when \`lines\` is empty.`,
+          ),
+        lines: z
+          .array(z.string())
+          .describe(
+            `The lines that replace startLine..endLine in \`${result}\`; fewer when blank lines were dropped, and none when the run was only removed.`,
+          ),
+      }),
+    )
+    .describe(
+      `Where the text changed, in order: ${runs}. Line numbers are of the input, not \`${result}\`, since formatting can drop lines. Replacing each run with its \`lines\`, last first, gives \`${result}\`. Empty when nothing changed.`,
+    );
+
+/** `skipped` as format_mermaid and tidy_mermaid report them. */
+const formatSkippedSchema = z
+  .array(
+    z.object({
+      line: z
+        .number()
+        .int()
+        .describe(
+          "1-based line of the block's opening fence; 1 for a bare diagram.",
+        ),
+      reason: z
+        .enum(
+          Object.keys(FORMAT_SKIP_REASONS) as [
+            FormatSkipReason,
+            ...FormatSkipReason[],
+          ],
+        )
+        .describe('Why the block was left as it was.'),
+      message: z
+        .string()
+        .describe('The reason in words, as `mermaid-lint fmt` prints it.'),
+    }),
+  )
+  .describe(
+    'Diagrams left unformatted though their type is one fmt lays out, because they could not be laid out safely. Empty when there are none. Other diagram types are left alone by design and are not listed.',
+  );
+
 /**
  * Sent to the client at initialization. Clients differ in whether they show
  * server instructions to the model, so the tool's own description still says
  * everything needed to use it; this is the nudge to call it at all.
  */
 const INSTRUCTIONS =
-  "Use validate_mermaid to check Mermaid diagrams. Call it on every Mermaid diagram you write or edit, whether in a Markdown file, a .mmd file, or a reply, before you show or save it, and pass `path` when the diagram belongs in a file so the project's own config applies. Mermaid syntax is easy to get wrong in ways that only show when the diagram fails to render. When the result is not `ok`, fix what it reports and call it again until it is; fix_mermaid applies the fixes marked `fixable`. Work in this order: validate_mermaid, then fix_mermaid when it reports `fixable` errors, then format_mermaid, which lays the text out as `mermaid-lint fmt` does. validate_mermaid's `formatted` says whether that last step would change anything; when it is false, pass the text through format_mermaid before you save it, so it passes the project's `mermaid-lint fmt --check`.";
+  "Use validate_mermaid to check Mermaid diagrams. Call it on every Mermaid diagram you write or edit, whether in a Markdown file, a .mmd file, or a reply, before you show or save it, and pass `path` when the diagram belongs in a file so the project's own config applies. Mermaid syntax is easy to get wrong in ways that only show when the diagram fails to render. When the result is not `ok`, fix what it reports and call it again until it is; fix_mermaid applies the fixes marked `fixable`. Work in this order: validate_mermaid, then fix_mermaid when it reports `fixable` errors, then format_mermaid, which lays the text out as `mermaid-lint fmt` does. tidy_mermaid makes both of those last steps in one call, as `mermaid-lint fix` does, and returns the finished text with the verdict on it: use it when you want the text ready to save. validate_mermaid's `formatted` says whether formatting would change anything; when it is false, pass the text through tidy_mermaid (or format_mermaid) before you save it, so it passes the project's `mermaid-lint check`.";
 
 /**
  * Options for {@link createServer}.
@@ -79,7 +150,7 @@ export interface ServerOptions {
 
 /**
  * Build an MCP server exposing the `validate_mermaid`, `fix_mermaid`,
- * `format_mermaid` and `explain_rule` tools, with instructions telling the client when to call
+ * `format_mermaid`, `tidy_mermaid` and `explain_rule` tools, with instructions telling the client when to call
  * them. Connect it to a transport to serve it; the `mermaid-lint-mcp` bin
  * does so over stdio.
  *
@@ -103,7 +174,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: 'Validate Mermaid',
       description:
-        'Check whether Mermaid diagram source is valid. Runs the same engine as the mermaid-lint CLI, with mermaid.js itself as the authority on syntax, and applies the mermaid-lint config of the project when there is one. Call it on every Mermaid diagram you write or edit, before showing or saving it, and pass `path` when the diagram belongs in a file. Returns `ok`, plus `errors` (syntax errors and failing semantic rules) and `warnings` (the diagram parses but likely renders wrong), each with a line, column, rule and message, and `diagramCount` and `diagrams`, which say what was checked. Fix what is reported and call again until `ok` is true. If `diagramCount` is 0, no diagram was found in the text and `ok` means nothing: check the fences and `path`. Also returns `formatted`, whether the text is already laid out as format_mermaid would lay it out, and when it is not, a `formatHint` naming format_mermaid; call format_mermaid before saving. That is only reported: this tool never changes the text.',
+        'Check whether Mermaid diagram source is valid. Runs the same engine as the mermaid-lint CLI, with mermaid.js itself as the authority on syntax, and applies the mermaid-lint config of the project when there is one. Call it on every Mermaid diagram you write or edit, before showing or saving it, and pass `path` when the diagram belongs in a file. Returns `ok`, plus `errors` (syntax errors and failing semantic rules) and `warnings` (the diagram parses but likely renders wrong), each with a line, column, rule and message, and `diagramCount` and `diagrams`, which say what was checked. Fix what is reported and call again until `ok` is true. If `diagramCount` is 0, no diagram was found in the text and `ok` means nothing: check the fences and `path`. Also returns `formatted`, whether the text is already laid out as format_mermaid would lay it out, and when it is not, a `formatHint` naming the tools that would; call tidy_mermaid (fixes and layout, the finished text) or format_mermaid (layout only) before saving. That is only reported: this tool never changes the text.',
       inputSchema: {
         diagram: z
           .string()
@@ -173,7 +244,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
           .string()
           .optional()
           .describe(
-            'Present only when `formatted` is false: a reminder to pass the text through format_mermaid before saving.',
+            'Present only when `formatted` is false: a reminder to pass the text through tidy_mermaid or format_mermaid before saving.',
           ),
         config: z
           .string()
@@ -212,7 +283,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: 'Fix Mermaid',
       description:
-        "Apply mermaid-lint's autofixer to Mermaid diagram source and return the corrected text. Makes exactly the fixes `mermaid-lint --fix` makes, under the project's `fences` config: flowchart `->` arrows become `-->`, sequence messages missing a colon get one, and an unclosed fence is closed. Use it when `validate_mermaid` reports an error with `fixable: true`, then call format_mermaid on `fixed`: fixes leave the layout as it was, and format_mermaid lays the text out as `mermaid-lint fmt` does. Nothing is written: save `fixed` yourself. Returns `fixed` (the whole corrected text), `changed`, `changes` (each line rewritten or added), and `validation`, the `validate_mermaid` verdict on `fixed`; errors it cannot fix are still reported there, so fix those by hand.",
+        "Apply mermaid-lint's autofixer to Mermaid diagram source and return the corrected text. Makes exactly the fixes `mermaid-lint --fix` makes, under the project's `fences` config: flowchart `->` arrows become `-->`, sequence messages missing a colon get one, and an unclosed fence is closed. Use it when `validate_mermaid` reports an error with `fixable: true`, then call format_mermaid on `fixed`: fixes leave the layout as it was, and format_mermaid lays the text out as `mermaid-lint fmt` does. To get the finished text in one call instead, use tidy_mermaid, which makes these fixes and that layout together. Nothing is written: save `fixed` yourself. Returns `fixed` (the whole corrected text), `changed`, `changes` (each line rewritten or added), and `validation`, the `validate_mermaid` verdict on `fixed`; errors it cannot fix are still reported there, so fix those by hand.",
       inputSchema: {
         diagram: z
           .string()
@@ -256,17 +327,9 @@ export function createServer(options: ServerOptions = {}): McpServer {
             }),
           )
           .describe('Each line that was rewritten or added, in order.'),
-        validation: z
-          .object({
-            ok: z.boolean(),
-            errors: z.array(diagnosticSchema),
-            warnings: z.array(diagnosticSchema),
-            diagramCount: z.number(),
-            diagrams: z.array(z.object({ type: z.string(), line: z.number() })),
-          })
-          .describe(
-            'What validate_mermaid returns for `fixed`, with lines of `fixed`.',
-          ),
+        validation: validationSchema.describe(
+          'What validate_mermaid returns for `fixed`, with lines of `fixed`.',
+        ),
         config: z
           .string()
           .optional()
@@ -331,60 +394,11 @@ export function createServer(options: ServerOptions = {}): McpServer {
         changed: z
           .boolean()
           .describe('Whether `formatted` differs from the input.'),
-        changes: z
-          .array(
-            z.object({
-              startLine: z
-                .number()
-                .int()
-                .describe('1-based first changed line of the input.'),
-              endLine: z
-                .number()
-                .int()
-                .describe('1-based last changed line of the input, inclusive.'),
-              formattedStartLine: z
-                .number()
-                .int()
-                .describe(
-                  '1-based line of `formatted` where the run begins, even when `lines` is empty.',
-                ),
-              lines: z
-                .array(z.string())
-                .describe(
-                  'The lines that replace startLine..endLine in `formatted`; fewer when blank lines were dropped, and none when the run was only removed.',
-                ),
-            }),
-          )
-          .describe(
-            'Where the text changed, in order: at most one run per diagram, from its first changed line to its last. Line numbers are of the input, not `formatted`, since formatting can drop lines. Replacing each run with its `lines`, last first, gives `formatted`. Empty when nothing changed.',
-          ),
-        skipped: z
-          .array(
-            z.object({
-              line: z
-                .number()
-                .int()
-                .describe(
-                  "1-based line of the block's opening fence; 1 for a bare diagram.",
-                ),
-              reason: z
-                .enum(
-                  Object.keys(FORMAT_SKIP_REASONS) as [
-                    FormatSkipReason,
-                    ...FormatSkipReason[],
-                  ],
-                )
-                .describe('Why the block was left as it was.'),
-              message: z
-                .string()
-                .describe(
-                  'The reason in words, as `mermaid-lint fmt` prints it.',
-                ),
-            }),
-          )
-          .describe(
-            'Diagrams left unformatted though their type is one fmt lays out, because they could not be laid out safely. Empty when there are none. Other diagram types are left alone by design and are not listed.',
-          ),
+        changes: formatChangesSchema(
+          'formatted',
+          'at most one run per diagram, from its first changed line to its last',
+        ),
+        skipped: formatSkippedSchema,
         config: z
           .string()
           .optional()
@@ -403,6 +417,85 @@ export function createServer(options: ServerOptions = {}): McpServer {
       const found = await loadProjectConfig(path, options);
       const result = {
         ...formatMermaid({ diagram, path, indent }, found?.config),
+        ...(found && { config: found.path }),
+      };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+        structuredContent: result,
+      };
+    },
+  );
+
+  // Fixing and formatting together, as `mermaid-lint fix` does: its own tool
+  // rather than an option of either, so each tool keeps one behavior.
+  server.registerTool(
+    'tidy_mermaid',
+    {
+      title: 'Fix and format Mermaid',
+      description:
+        "Fix and format Mermaid diagram source in one call and return the finished text, exactly what `mermaid-lint fix` writes: first the mechanical fixes fix_mermaid makes (flowchart `->` arrows become `-->`, sequence messages missing a colon get one, an unclosed fence is closed), then the layout format_mermaid makes, under the project's `fences` and `fmt.indent` config. Use it when you want the text ready to save, so it passes the project's `mermaid-lint check` except for errors only a person can fix. Nothing is written: save `text` yourself. Returns `text` (the whole fixed and formatted text), `changed`, `changes` (each changed run as input lines `startLine`..`endLine` and the `lines` replacing them, the fixes included), `skipped` (diagrams left unformatted, as format_mermaid lists them; their fixes are still made), and `validation`, the `validate_mermaid` verdict on `text`; fix what it still reports by hand.",
+      inputSchema: {
+        diagram: z
+          .string()
+          .describe(
+            'Mermaid source: a bare diagram, or Markdown containing fenced ```mermaid blocks.',
+          ),
+        path: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            'The file the text is from or will be written to, as for validate_mermaid: it picks the project config and whether the text is one `.mmd` diagram or Markdown. The file is neither read nor written.',
+          ),
+        indent: z
+          .union([z.number().int().min(1).max(8), z.literal('tab')])
+          .optional()
+          .describe(
+            'One indentation level: 1 to 8 spaces, or "tab". Defaults to the project config\'s `fmt.indent`, else 4. Leave it out to match the project\'s own formatting.',
+          ),
+        strict: z
+          .boolean()
+          .optional()
+          .describe(
+            "Treat warnings as failures in `validation`. Defaults to the project config's `strict`, else false. It changes no fix and no layout.",
+          ),
+      },
+      outputSchema: {
+        text: z
+          .string()
+          .describe(
+            'The whole fixed and formatted text; the input unchanged when there was nothing to do.',
+          ),
+        changed: z.boolean().describe('Whether `text` differs from the input.'),
+        changes: formatChangesSchema(
+          'text',
+          'one run per diagram, from its first changed line to its last, except that a fixed line away from the layout changes is a run of its own',
+        ),
+        skipped: formatSkippedSchema,
+        validation: validationSchema.describe(
+          'What validate_mermaid returns for `text`, with lines of `text`.',
+        ),
+        config: z
+          .string()
+          .optional()
+          .describe(
+            'Path of the mermaid-lint config that was applied. Absent when the built-in defaults were used.',
+          ),
+      },
+      annotations: {
+        // It returns text and writes nothing.
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async ({ diagram, path, indent, strict }) => {
+      const found = await loadProjectConfig(path, options);
+      const result = {
+        ...(await tidyMermaid(
+          { diagram, path, indent, strict },
+          found?.config,
+        )),
         ...(found && { config: found.path }),
       };
       return {

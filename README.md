@@ -61,7 +61,7 @@ and [textlint](#textlint) all gain Mermaid validation via a mermaid-lint rule.
 | [`@mermaid-lint/textlint`](packages/textlint) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/textlint.svg)](https://www.npmjs.com/package/@mermaid-lint/textlint) | textlint rule (async) |
 | [`@mermaid-lint/vitest`](packages/vitest) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/vitest.svg)](https://www.npmjs.com/package/@mermaid-lint/vitest) | Vitest adapter |
 | [`@mermaid-lint/prettier-plugin`](packages/prettier) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/prettier-plugin.svg)](https://www.npmjs.com/package/@mermaid-lint/prettier-plugin) | Prettier plugin — formats `mermaid` fences and `.mmd` files with `mermaid-lint fmt`'s layout |
-| [`@mermaid-lint/mcp`](packages/mcp) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/mcp.svg)](https://www.npmjs.com/package/@mermaid-lint/mcp) | MCP server — `validate_mermaid`, `fix_mermaid` and `format_mermaid` tools for AI coding agents |
+| [`@mermaid-lint/mcp`](packages/mcp) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/mcp.svg)](https://www.npmjs.com/package/@mermaid-lint/mcp) | MCP server — `validate_mermaid`, `fix_mermaid`, `format_mermaid` and `tidy_mermaid` tools for AI coding agents |
 | [`@mermaid-lint/jest`](packages/jest) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/jest.svg)](https://www.npmjs.com/package/@mermaid-lint/jest) | Jest adapter |
 | [`@mermaid-lint/core`](packages/core) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/core.svg)](https://www.npmjs.com/package/@mermaid-lint/core) | Core utilities (extract, validate, discover) — [API docs](https://docs.mermaidlint.com) |
 | [`mermaid-lint-vscode`](packages/vscode) | [![VS Code Marketplace](https://img.shields.io/badge/Marketplace-VS%20Code-007ACC?logo=visualstudiocode)](https://marketplace.visualstudio.com/items?itemName=mermaid-lint.mermaid-lint-vscode) [![Open VSX](https://img.shields.io/open-vsx/v/mermaid-lint/mermaid-lint-vscode.svg?label=Open%20VSX)](https://open-vsx.org/extension/mermaid-lint/mermaid-lint-vscode) | VS Code extension — live squiggles in Markdown (`.md`, `.markdown`) blocks + standalone `.mmd` files |
@@ -503,15 +503,17 @@ when the agent passes its `path`), and returns `{ ok, errors, warnings }` with
 a line, column, and rule for each finding, plus how many diagrams it checked,
 their types, and whether `format_mermaid` would change the text. A separate `fix_mermaid` tool applies the fixes
 `mermaid-lint --fix` makes and returns the corrected text, what changed, and
-the verdict on the result, and `format_mermaid` lays a diagram out as
-`mermaid-lint fmt` does; neither writes anything.
+the verdict on the result, `format_mermaid` lays a diagram out as
+`mermaid-lint fmt` does, and `tidy_mermaid` does both in one call, returning
+what `mermaid-lint fix` writes and the verdict on it; none of them writes
+anything.
 
 ```bash
 claude mcp add mermaid-lint -- npx -y @mermaid-lint/mcp
 ```
 
 Any other MCP client takes the same command (`npx -y @mermaid-lint/mcp`) in its
-`mcpServers` config. A third tool, `explain_rule`, tells the agent what a
+`mcpServers` config. Another tool, `explain_rule`, tells the agent what a
 reported rule is for: the same data as `mermaid-lint explain <rule-id>`. See
 [packages/mcp](packages/mcp) for each tool's input and output.
 
