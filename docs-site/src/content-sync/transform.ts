@@ -204,9 +204,10 @@ export function resolveLink(
   href: string,
   page: PageEntry,
   readme?: string,
+  repoRoot: string = REPO_ROOT,
 ): LinkTarget {
   const readmeText = () =>
-    readme ?? readFileSync(`${REPO_ROOT}README.md`, 'utf8');
+    readme ?? readFileSync(`${repoRoot}README.md`, 'utf8');
   if (EXTERNAL.test(href)) return { kind: 'keep' };
   const broken = new Error(`${page.source}: broken link ${href}`);
   const hash = href.indexOf('#');
@@ -236,7 +237,7 @@ export function resolveLink(
   const whole = PAGES.find((p) => p.source === clean && !p.sections);
   if (whole) return site(`/${whole.slug}/${anchor ? `#${anchor}` : ''}`);
 
-  const onDisk = `${REPO_ROOT}${clean}`;
+  const onDisk = `${repoRoot}${clean}`;
   if (!existsSync(onDisk)) throw broken;
   if (statSync(onDisk).isDirectory()) return github('tree', clean, anchor);
   if (IMAGE_EXT.test(clean)) {
@@ -255,13 +256,14 @@ interface Edit {
 export function rewriteLinks(
   markdown: string,
   page: PageEntry,
+  repoRoot?: string,
 ): { markdown: string; assets: string[] } {
   const edits: Edit[] = [];
   const assets = new Set<string>();
 
   /** Replaces the URL found by `find` when the link needs rewriting. */
   const retarget = (href: string, find: () => number) => {
-    const target = resolveLink(href, page);
+    const target = resolveLink(href, page, undefined, repoRoot);
     if (target.kind === 'keep') return;
     if (target.kind === 'asset') assets.add(target.repoPath);
     const start = find();
@@ -368,6 +370,7 @@ function withDefinitions(slice: string, source: string, page: PageEntry) {
 export function renderPage(
   sourceText: string,
   page: PageEntry,
+  repoRoot?: string,
 ): { body: string; assets: string[] } {
   const text = page.sections
     ? withDefinitions(
@@ -376,6 +379,6 @@ export function renderPage(
         page,
       )
     : stripDocHeader(sourceText);
-  const { markdown, assets } = rewriteLinks(text, page);
+  const { markdown, assets } = rewriteLinks(text, page, repoRoot);
   return { body: markdown, assets };
 }
