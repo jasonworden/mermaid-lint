@@ -64,6 +64,7 @@ export type {
 export { fixBlockBody, fixText } from './src/fix.js';
 export type { FixOptions } from './src/fix.js';
 export {
+  FMT_OFF_DIRECTIVE,
   FORMAT_SKIP_REASONS,
   formatBlockBody,
   formatText,

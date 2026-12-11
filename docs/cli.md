@@ -314,6 +314,8 @@ It also leaves these byte for byte:
 - an unclosed fence, a fenced block whose lines lack the fence's indentation,
   and a block that mixes CRLF and LF line endings. Otherwise each block keeps
   its line endings.
+- a diagram with a `%% mermaid-lint-fmt: off` line anywhere in it (see
+  [Turning formatting off](#turning-formatting-off-for-one-diagram))
 
 When `fmt` declines a whole diagram of a type it formats, for one of the last
 two reasons or because a stray `"` leaves a string open, it says so on stderr,
@@ -326,10 +328,34 @@ note: docs/a.md:12: left unformatted: its blocks do not balance (an `end` or `}`
 ```
 
 The reasons are unbalanced blocks, an odd number of `"` leaving a string open,
-a line lacking the fence's indentation, mixed CRLF and LF line endings, and an
-unclosed fence. A note is not a failure: it changes no exit code, with or
+a line lacking the fence's indentation, mixed CRLF and LF line endings, an
+unclosed fence, and a `%% mermaid-lint-fmt: off` line. A note is not a failure: it changes no exit code, with or
 without `--check`. `--quiet` silences the notes. Other diagram types are left
 alone by design and get no note.
+
+### Turning formatting off for one diagram
+
+To keep `fmt` away from a hand-tuned diagram without excluding its whole file,
+put a `%%` comment reading `mermaid-lint-fmt: off` on a line of its own
+anywhere in the diagram, beside any
+[lint suppression directives](../README.md#semantic-rules). Text after `off`
+is yours, for a reason:
+
+````markdown
+```mermaid
+flowchart LR
+  %% mermaid-lint-fmt: off -- columns aligned by hand
+  A  -->  B
+```
+````
+
+`fmt` then leaves that diagram byte for byte, with or without `--check`, and
+notes it like any other diagram left unformatted (`left unformatted: formatting
+is turned off by a ...`), so `--quiet` hides the note. It covers the whole
+diagram; there is no directive for part of one. The `format_mermaid` MCP tool,
+VS Code's Format Document, and the markdownlint, remark and textlint
+unformatted-diagram rules all honor it too. A diagram of a type `fmt` does not
+lay out is left alone anyway, so its directive gets no note.
 
 A run ends with a summary line on stderr, as the lint run does. Writing:
 
@@ -397,7 +423,8 @@ The formatter is also in the core API as `formatText` and `formatBlockBody`;
 `formatTextWithReport` returns the text, the number of Mermaid blocks found
 (`diagrams`) and changed (`formatted`), and the blocks left unformatted, each
 with its `line` and a `reason` code (`unbalanced-blocks`, `open-string`,
-`fence-indent`, `mixed-line-endings`, `unclosed-fence`, `inline-block`), and
+`fence-indent`, `mixed-line-endings`, `unclosed-fence`, `inline-block`,
+`disabled`), and
 `FORMAT_SKIP_REASONS` holds the text the CLI prints for each.
 Unlike `fixBlockBody` it can change a diagram's line count, so it is not wired
 into the markdownlint, remark, or textlint fixers.

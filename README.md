@@ -514,6 +514,11 @@ flowchart LR
 
 `<rules>` is a space- or comma-separated list of rule ids, or `all`.
 
+To keep [`mermaid-lint fmt`](docs/cli.md#turning-formatting-off-for-one-diagram)
+from laying out one diagram, put `%% mermaid-lint-fmt: off` on a line of its
+own anywhere in it. It turns off formatting, not linting, for the whole
+diagram.
+
 **Directives must sit below any YAML frontmatter.** Mermaid only recognizes
 frontmatter at the very start of a diagram, so a comment above it breaks
 rendering:

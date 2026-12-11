@@ -1556,6 +1556,23 @@ describe('formatMermaid', () => {
     });
   });
 
+  it('lists a diagram that turns formatting off, and leaves it alone', () => {
+    const doc = '```mermaid\ngraph TD\n%% mermaid-lint-fmt: off\n  A\n```\n';
+    expect(formatMermaid({ diagram: doc, path: 'a.md' })).toEqual({
+      formatted: doc,
+      changed: false,
+      changes: [],
+      skipped: [
+        {
+          line: 1,
+          reason: 'disabled',
+          message:
+            'formatting is turned off by a `%% mermaid-lint-fmt: off` line',
+        },
+      ],
+    });
+  });
+
   it('gives changed runs in input lines when blocks grow and shrink', () => {
     const doc = [
       '# Doc', //                   1
@@ -1689,6 +1706,16 @@ describe('format_mermaid parity with mermaid-lint fmt', () => {
     ['mixed line endings', '```mermaid\r\ngraph TD\nA\r\n```\n', 'doc.md'],
     ['an unclosed fence', 'x\n```mermaid\ngraph TD\nA\n', 'doc.md'],
     ['a .mmd file', 'graph TD\nend\n', 'flow.mmd'],
+    [
+      'mermaid-lint-fmt: off in Markdown',
+      md('graph TD\n%% mermaid-lint-fmt: off\nsubgraph S\n   A\nend\n'),
+      'doc.md',
+    ],
+    [
+      'mermaid-lint-fmt: off in a .mmd file',
+      'graph TD\nsubgraph S\n   A\nend\n%% mermaid-lint-fmt: off\n',
+      'flow.mmd',
+    ],
     [
       'a skipped block beside a formatted one',
       `${MESSY_MD}\n${md('graph TD\nend\n')}`,

@@ -184,6 +184,11 @@ describe('mermaid-lint fmt notes', () => {
       'text\n```mermaid\ngraph TD\nA-->B\n',
       'a.md:2: left unformatted: its fence is never closed',
     ],
+    [
+      'a mermaid-lint-fmt: off line',
+      md('flowchart TD\n%% mermaid-lint-fmt: off\nsubgraph S\n      A\nend\n'),
+      'a.md:3: left unformatted: formatting is turned off by a `%% mermaid-lint-fmt: off` line',
+    ],
   ])('notes a diagram left unformatted for %s', (_, src, note) => {
     const dir = project({ 'a.md': src });
     const r = run(['a.md'], dir);
@@ -219,6 +224,21 @@ describe('mermaid-lint fmt notes', () => {
     const r = run(['-'], dir, 'graph TD\nend\n');
     expect(r.stdout).toBe('graph TD\nend\n');
     expect(r.stderr).toMatch(/^note: <stdin>:1: left unformatted: its blocks/);
+  });
+
+  it('leaves a .mmd file with mermaid-lint-fmt: off alone, quietly under --quiet', () => {
+    const src =
+      'sequenceDiagram\n%% mermaid-lint-fmt: off\nloop x\nA->>B: m\nend\n';
+    const dir = project({ 'a.mmd': src });
+    const r = run(['--check', '--quiet', 'a.mmd'], dir);
+    expect(r.status).toBe(0);
+    expect(r.stderr).toBe(
+      '1 diagram in 1 file — 0 formatted, 1 diagram left unformatted\n',
+    );
+    expect(run(['a.mmd'], dir).stderr).toMatch(
+      /^note: a\.mmd:1: left unformatted: formatting is turned off/,
+    );
+    expect(readFileSync(join(dir, 'a.mmd'), 'utf8')).toBe(src);
   });
 
   it('does not note a type fmt leaves alone', () => {

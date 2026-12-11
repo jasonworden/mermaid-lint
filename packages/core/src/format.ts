@@ -74,6 +74,8 @@ export interface FormatOptions {
  * - `unclosed-fence`: the block's fence is never closed
  * - `inline-block`: a block-beta `block` or `end` shares a line with other
  *   statements, so the line cannot be placed at one depth
+ * - `disabled`: the diagram turns formatting off with a
+ *   `%% mermaid-lint-fmt: off` line ({@link FMT_OFF_DIRECTIVE})
  *
  * @public
  */
@@ -83,7 +85,8 @@ export type FormatSkipReason =
   | 'fence-indent'
   | 'mixed-line-endings'
   | 'unclosed-fence'
-  | 'inline-block';
+  | 'inline-block'
+  | 'disabled';
 
 /**
  * A short description of each {@link FormatSkipReason}, as `mermaid-lint fmt`
@@ -100,7 +103,32 @@ export const FORMAT_SKIP_REASONS: Readonly<Record<FormatSkipReason, string>> = {
   'unclosed-fence': 'its fence is never closed',
   'inline-block':
     'a `block` or `end` shares a line with other statements, so it cannot be indented',
+  disabled: 'formatting is turned off by a `%% mermaid-lint-fmt: off` line',
 };
+
+/**
+ * The comment that keeps `fmt` away from one diagram: a body line reading
+ * `%% mermaid-lint-fmt: off`, anywhere in the diagram. Text after `off` is a
+ * free-form reason. The whole diagram is then left byte for byte and reported
+ * as skipped with reason `disabled`; there is no way to turn formatting off
+ * for only part of a diagram.
+ *
+ * @public
+ */
+export const FMT_OFF_DIRECTIVE = '%% mermaid-lint-fmt: off';
+
+const FMT_OFF_RE = /^\s*%%\s*mermaid-lint-fmt\s*:\s*off(?:\s|$)/;
+
+/**
+ * Whether a diagram body of a type `fmt` lays out turns formatting off with
+ * {@link FMT_OFF_DIRECTIVE}. A type it does not lay out is left alone anyway,
+ * so its directive is not reported.
+ */
+function formattingDisabled(body: string): boolean {
+  return (
+    isFormattable(body) && body.split('\n').some((l) => FMT_OFF_RE.test(l))
+  );
+}
 
 /**
  * A Mermaid block {@link formatTextWithReport} left as it was, though its
@@ -345,7 +373,8 @@ function braceBlock(trimmed: string): DepthChange {
  * `style`, an ER `classDef` or `style`, a C4 `title`). A body whose blocks
  * do not balance (an `end` or `}` with nothing open, or a block left open), or
  * that has a line it cannot place at one depth, is returned unchanged rather
- * than half-formatted.
+ * than half-formatted, as is one that turns formatting off with
+ * {@link FMT_OFF_DIRECTIVE}.
  *
  * Unlike {@link fixBlockBody}, this may change the number of lines, so it is
  * not for hosts that map fixes back line by line.
@@ -375,6 +404,7 @@ function layoutBody(
 ): { text: string } | { skip: FormatSkipReason } {
   const family = FAMILIES[detectDiagramType(body)];
   if (!family) return { text: body };
+  if (formattingDisabled(body)) return { skip: 'disabled' };
   const unit = indentUnit(opts);
 
   const lines = body.split('\n');
@@ -462,7 +492,8 @@ export function formatText(
  * {@link formatText}, also listing each Mermaid block it left unformatted
  * though it lays out that block's diagram type: its blocks do not balance, a
  * string is left open, its lines lack the fence's indentation, it mixes CRLF
- * and LF, or its fence is never closed. A block of a type the formatter does
+ * and LF, its fence is never closed, or it turns formatting off with
+ * {@link FMT_OFF_DIRECTIVE}. A block of a type the formatter does
  * not lay out is not listed: leaving it alone is by design, not a skip.
  *
  * @param src - Original document contents.
@@ -489,6 +520,7 @@ export function formatTextWithReport(
       ...unchanged,
       skipped: [{ line: 1, reason }],
     });
+    if (formattingDisabled(src.replace(/\r/g, ''))) return skip('disabled');
     const srcLines = src.split('\n');
     const eol = lineEnding(srcLines);
     if (eol === null) {
@@ -592,8 +624,10 @@ function formatFenced(
   opts?: FormatOptions,
 ): { lines: string[] } | { skip: FormatSkipReason } {
   const unchanged = { lines: bodyLines };
+  const loose = looseBody(bodyLines, prefix);
+  if (formattingDisabled(loose)) return { skip: 'disabled' };
   const decline = (reason: FormatSkipReason) =>
-    isFormattable(looseBody(bodyLines, prefix)) ? { skip: reason } : unchanged;
+    isFormattable(loose) ? { skip: reason } : unchanged;
   const crCount = bodyLines.filter((l) => l.endsWith('\r')).length;
   if (crCount !== 0 && crCount !== bodyLines.length) {
     return decline('mixed-line-endings');

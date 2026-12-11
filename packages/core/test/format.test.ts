@@ -2,6 +2,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  FMT_OFF_DIRECTIVE,
+  FORMAT_SKIP_REASONS,
   formatBlockBody,
   formatText,
   formatTextWithReport,
@@ -531,6 +533,105 @@ describe('formatTextWithReport', () => {
       text: src,
       skipped: [{ line: 3, reason: 'inline-block' }],
       changes: [],
+    });
+  });
+
+  describe('the mermaid-lint-fmt: off directive', () => {
+    it('leaves a fenced diagram byte for byte and reports it disabled', () => {
+      const src = lines(
+        '```mermaid',
+        'flowchart TD',
+        '%% mermaid-lint-fmt: off',
+        'subgraph S',
+        '      A --> B   ',
+        'end',
+        '',
+        '',
+        '```',
+        '',
+        '```mermaid',
+        'flowchart TD',
+        'subgraph T',
+        'C --> D',
+        'end',
+        '```',
+        '',
+      );
+      const report = formatTextWithReport(src);
+      expect(report.skipped).toEqual([{ line: 1, reason: 'disabled' }]);
+      expect(report.diagrams).toBe(2);
+      expect(report.formatted).toBe(1);
+      expect(report.text.split('\n').slice(0, 9)).toEqual(
+        src.split('\n').slice(0, 9),
+      );
+      expect(report.text).toContain('    subgraph T\n        C --> D\n    end');
+    });
+
+    it('applies to a .mmd file, wherever the line sits', () => {
+      const src =
+        'sequenceDiagram\nloop x\nA->>B: m\nend\n%% mermaid-lint-fmt: off -- hand-tuned\n';
+      expect(formatTextWithReport(src, { path: 'a.mmd' })).toMatchObject({
+        text: src,
+        skipped: [{ line: 1, reason: 'disabled' }],
+        formatted: 0,
+        changes: [],
+      });
+    });
+
+    it('wins over a reason the block would otherwise be declined for', () => {
+      const src = lines(
+        '```mermaid',
+        'flowchart TD',
+        '%% mermaid-lint-fmt: off',
+        'end',
+        '```',
+      );
+      expect(formatTextWithReport(src).skipped).toEqual([
+        { line: 1, reason: 'disabled' },
+      ]);
+    });
+
+    it('is honored by formatBlockBody and formatText', () => {
+      const body =
+        'flowchart TD\n  %%   mermaid-lint-fmt :off\nsubgraph S\nA\nend';
+      expect(formatBlockBody(body)).toBe(body);
+      const md = `\`\`\`mermaid\n${body}\n\`\`\`\n`;
+      expect(formatText(md)).toBe(md);
+    });
+
+    it('is not reported for a type fmt does not lay out', () => {
+      const src = lines(
+        '```mermaid',
+        'pie',
+        '%% mermaid-lint-fmt: off',
+        '"a": 1',
+        '```',
+      );
+      expect(formatTextWithReport(src).skipped).toEqual([]);
+    });
+
+    it.each([
+      '%% mermaid-lint-fmt: on',
+      '%% mermaid-lint-fmt: offset',
+      '%% mermaid-lint-fmt',
+      'A --> B %% mermaid-lint-fmt: off',
+    ])('ignores %j', (line) => {
+      const src = lines(
+        '```mermaid',
+        'flowchart TD',
+        line,
+        'subgraph S',
+        'A',
+        'end',
+        '```',
+      );
+      const report = formatTextWithReport(src);
+      expect(report.skipped).toEqual([]);
+      expect(report.text).toContain('    A');
+    });
+
+    it('has a message for the CLI and MCP', () => {
+      expect(FORMAT_SKIP_REASONS.disabled).toContain(FMT_OFF_DIRECTIVE);
     });
   });
 
