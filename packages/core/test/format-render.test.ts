@@ -36,6 +36,11 @@ const RENDER_CHECKS: Record<string, 'exact' | 'numbers'> = {
   block: 'numbers',
   'block-beta': 'numbers',
   erDiagram: 'exact',
+  C4Context: 'exact',
+  C4Container: 'exact',
+  C4Component: 'exact',
+  C4Dynamic: 'exact',
+  C4Deployment: 'exact',
 };
 
 const lines = (...ls: string[]) => ls.join('\n');

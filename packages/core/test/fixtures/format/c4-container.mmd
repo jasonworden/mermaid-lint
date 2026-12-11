@@ -1,0 +1,8 @@
+C4Container
+  title Container diagram
+  Person(customer, Customer, "A customer")
+  Container_Boundary(c1, "Internet Banking") {
+    Container(spa, "SPA", "JavaScript", "The app")
+    ContainerDb(db, "Database", "SQL", "Stores")
+  }
+  Rel(customer, spa, "Uses", "HTTPS")

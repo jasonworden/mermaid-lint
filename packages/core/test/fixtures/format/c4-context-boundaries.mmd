@@ -1,0 +1,17 @@
+C4Context
+  title System  Context
+  Enterprise_Boundary(b0, "BankBoundary0") {
+    Person(customerA, "Banking Customer A", "A customer of the bank.")
+    System(SystemAA, "Internet Banking System", "Allows customers.")
+    Enterprise_Boundary(b1, "BankBoundary") {
+      SystemDb_Ext(SystemE, "Mainframe", "Stores all.")
+      System_Boundary(b2, "BankBoundary2") {
+        System(SystemA, "Banking System A")
+      }
+    }
+  }
+  %% a comment
+  BiRel(customerA, SystemAA, "Uses")
+  Rel(SystemAA, SystemE, "Uses")
+  UpdateElementStyle(customerA, $fontColor="red")
+  UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
