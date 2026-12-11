@@ -141,16 +141,23 @@ describe('DIAGRAM_TYPE_INFO', () => {
       Object.fromEntries(DIAGRAM_TYPE_INFO.map((i) => [i.keyword, i.docsSlug])),
     ).toMatchInlineSnapshot(`
       {
+        "C4Component": "c4",
+        "C4Container": "c4",
         "C4Context": "c4",
+        "C4Deployment": "c4",
+        "C4Dynamic": "c4",
         "agentflow": "agentflow",
         "agentflow-beta": "agentflow",
         "architecture-beta": "architecture",
+        "block": "block",
         "block-beta": "block",
         "classDiagram": "classDiagram",
+        "classDiagram-v2": "classDiagram",
         "cynefin-beta": "cynefin",
         "erDiagram": "entityRelationshipDiagram",
         "eventmodeling": "eventmodeling",
         "flowchart": "flowchart",
+        "flowchart-elk": "flowchart",
         "gantt": "gantt",
         "gitGraph": "gitgraph",
         "graph": "flowchart",
@@ -209,6 +216,25 @@ describe('DIAGRAM_TYPE_INFO', () => {
 });
 
 describe('getDiagramTypeInfo', () => {
+  // Header aliases mermaid's own detectors accept (C4's five headers,
+  // classDiagram-v2, flowchart-elk, block(-beta)), which the formatter
+  // also lays out: each must resolve, or a renderer falls back to a
+  // generic label for a diagram mermaid renders.
+  it.each([
+    ['C4Context', 'C4Context'],
+    ['C4Container', 'C4Context'],
+    ['C4Component', 'C4Context'],
+    ['C4Dynamic', 'C4Context'],
+    ['C4Deployment', 'C4Context'],
+    ['classDiagram-v2', 'classDiagram'],
+    ['flowchart-elk TD', 'flowchart'],
+    ['block', 'block'],
+    ['block-beta', 'block'],
+  ])('resolves the %s header to type %s', (header, type) => {
+    const info = getDiagramTypeInfo(detectDiagramType(`${header}\n`));
+    expect(info?.type).toBe(type);
+  });
+
   it('labels a detected diagram', () => {
     const info = getDiagramTypeInfo(
       detectDiagramType('sequenceDiagram\n  A->>B: hi'),
