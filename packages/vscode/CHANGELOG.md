@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- The quick-fix (*Fix auto-fixable Mermaid issues*) now follows the
+  mermaid-lint config's `fences`, as diagnostics, formatting and
+  `mermaid-lint --fix` already did. With `fences: ["backtick"]` it no longer
+  rewrites a `~~~mermaid` block the linter ignores, and under the default
+  config it is now offered for files whose diagrams use `~~~mermaid` (or
+  `` ``` mermaid `` with a space), which it previously skipped.
+
 ## 0.15.0
 
 - Format Mermaid from the editor, with the same layout as `mermaid-lint fmt`
