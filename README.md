@@ -691,6 +691,11 @@ pin is what makes the table above a guarantee instead of an observation.
 `no-experimental` picks up every `*-beta` type automatically, so those warn
 without any per-type wiring.
 
+The keywords in this table, with a readable name and a mermaid.js.org syntax
+page for each, are exported from `@mermaid-lint/core` as `DIAGRAM_TYPE_INFO`
+and `getDiagramTypeInfo(keyword)`, for sites that caption each diagram by its
+type; see the [core README](packages/core/README.md#type-detection).
+
 ## Performance
 
 The Rust/WASM fast path avoids the fixed mermaid.js + jsdom startup cost for
