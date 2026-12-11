@@ -15,7 +15,7 @@
 # repo root, which can't resolve the root's pnpm `catalog:` dev dependencies.
 #
 # `check` (lint, then fmt --check, in one run) exists from @mermaid-lint/cli
-# 0.69.0. It is the one to recommend: pre-commit can't chain two commands in
+# 0.68.0. It is the one to recommend: pre-commit can't chain two commands in
 # one hook, and lint without the fmt hook is easy to set up by mistake.
 - id: mermaid-lint-check
   name: mermaid-lint check

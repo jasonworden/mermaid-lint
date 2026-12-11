@@ -83,7 +83,7 @@ the width, so every formatter run agrees). Add `args: [--diff]` to the
 rather than only the file names, so a failed commit shows the fix without a
 local `fmt` run.
 
-`mermaid-lint-check` needs a `rev:` of `v0.69.0` or later, and the `fmt` hooks
+`mermaid-lint-check` needs a `rev:` of `v0.68.0` or later, and the `fmt` hooks
 `v0.64.0` or later. To enforce only one of lint and format, or to rewrite
 files rather than fail, use the separate hooks instead of `mermaid-lint-check`.
 Use one `fmt` hook, not both:
