@@ -15,13 +15,14 @@ export function printFmtHelp(
 Lay out Mermaid diagrams: indent blocks by nesting, trim trailing whitespace,
 and collapse runs of blank lines. Only whitespace changes, so a formatted
 diagram renders as the original did. Formats flowchart, graph,
-sequenceDiagram, stateDiagram and classDiagram; every other diagram type,
-frontmatter and multi-line text are left as they are. A diagram fmt cannot
-lay out safely (unbalanced blocks, an open string, a fenced block lacking the
-fence's indentation or mixing CRLF and LF, an unclosed fence) is left as it
-is, with a "note: <file>:<line>: left unformatted: <reason>" on stderr. Files
-are found as mermaid-lint finds them, and the config file's "files",
-"ignore", "extensions" and "fences" apply.
+sequenceDiagram, stateDiagram, classDiagram and block-beta; every other
+diagram type, frontmatter and multi-line text are left as they are. A diagram
+fmt cannot lay out safely (unbalanced blocks, an open string, a block-beta
+block or end sharing a line, a fenced block lacking the fence's indentation
+or mixing CRLF and LF, an unclosed fence) is left as it is, with a
+"note: <file>:<line>: left unformatted: <reason>" on stderr. Files are found
+as mermaid-lint finds them, and the config file's "files", "ignore",
+"extensions" and "fences" apply.
 
   paths              Files or glob patterns to format. Overrides default discovery.
   -                  Read from stdin, as a lint run does (a bare diagram, or

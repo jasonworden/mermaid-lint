@@ -273,6 +273,9 @@ Semantic findings are reported but never auto-changed.
     line
   - `stateDiagram` / `stateDiagram-v2`: `state X { … }`
   - `classDiagram` / `classDiagram-v2`: `class X { … }` and `namespace N { … }`
+  - `block-beta` / `block`: `block … end` and `block:id … end`. A diagram with
+    `block` or `end` anywhere but at the start of a line that opens a block, or
+    alone on the line that closes one, is left alone (`inline-block`)
 - trims trailing whitespace, except where mermaid reads it: after a flowchart
   `subgraph` header (`subgraph S ` gets a generated id rather than `S`), and on
   a `classDiagram` `style` line
@@ -339,7 +342,7 @@ error, or when no files are found.
 The formatter is also in the core API as `formatText` and `formatBlockBody`;
 `formatTextWithReport` returns the text and the blocks left unformatted, each
 with its `line` and a `reason` code (`unbalanced-blocks`, `open-string`,
-`fence-indent`, `mixed-line-endings`, `unclosed-fence`), and
+`fence-indent`, `mixed-line-endings`, `unclosed-fence`, `inline-block`), and
 `FORMAT_SKIP_REASONS` holds the text the CLI prints for each.
 Unlike `fixBlockBody` it can change a diagram's line count, so it is not wired
 into the markdownlint, remark, or textlint fixers.
