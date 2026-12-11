@@ -392,10 +392,19 @@ and `fmt` each still work on their own.
     deployment nodes such as `Deployment_Node(…) { … }`
   - `requirementDiagram`: `requirement x { … }` (and its variants such as
     `functionalRequirement`) and `element y { … }`
+- leaves the indentation of these diagram types, which have no nesting, as it
+  is, and only cleans up trailing whitespace and blank lines: `gantt`,
+  `journey`, `pie`, `gitGraph`, `quadrantChart`, `xychart-beta` / `xychart`,
+  `sankey-beta` / `sankey`, `packet-beta` / `packet`, `architecture-beta` and
+  `radar-beta`
 - trims trailing whitespace, except where mermaid reads it: after a flowchart
   `subgraph` header (`subgraph S ` gets a generated id rather than `S`), on a
   flowchart `linkStyle` line, on a `classDiagram` `style` line, on an
-  `erDiagram` `classDef` or `style` line, and on a C4 `title` line
+  `erDiagram` `classDef` or `style` line, on a C4 `title` line, on a `gantt` or
+  `journey` `title` or `section` line, and on a `gantt` setting that takes the
+  rest of its line (`dateFormat`, `axisFormat`, `tickInterval`, `includes`,
+  `excludes`, `todayMarker`, `accDescription`): `todayMarker off ` draws the
+  marker
 - collapses runs of blank lines into one, and drops blank lines at the start
   and end of a diagram
 
@@ -415,7 +424,8 @@ quoting stay as you wrote them (`--fix` handles mechanical syntax fixes).
 It also leaves these byte for byte:
 
 - every diagram type not listed above. Indentation is structure in some types
-  (mindmap, kanban, treeView, timeline), and the rest have not been checked yet.
+  (mindmap, kanban, treeView, timeline, ishikawa), and the rest have not been
+  checked yet.
 - frontmatter, and text that spans lines: a quoted label continued on the next
   line, `accDescr { … }`, a multi-line `%%{ … }%%` directive, and a state
   `note … end note`

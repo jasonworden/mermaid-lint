@@ -16,10 +16,12 @@ export function printFmtHelp(
 
 Lay out Mermaid diagrams: indent blocks by nesting, trim trailing whitespace,
 and collapse runs of blank lines. Only whitespace changes, so a formatted
-diagram renders as the original did. Formats flowchart, graph,
+diagram renders as the original did. Indents flowchart, graph,
 sequenceDiagram, stateDiagram, classDiagram, block-beta, erDiagram, C4 and
-requirementDiagram; every other diagram type, frontmatter and multi-line text
-are left as they are. A diagram fmt cannot lay out safely (unbalanced blocks,
+requirementDiagram. Only trims and collapses gantt, journey, pie, gitGraph,
+quadrantChart, xychart-beta, sankey-beta, packet-beta, architecture-beta and
+radar-beta, which have no nesting. Every other diagram type, frontmatter and
+multi-line text are left as they are. A diagram fmt cannot lay out safely (unbalanced blocks,
 an open string, a block-beta block or end sharing a line, a fenced block
 lacking the fence's indentation or mixing CRLF and LF, an unclosed fence) is
 left as it is, with a "note: <file>:<line>: left unformatted: <reason>" on

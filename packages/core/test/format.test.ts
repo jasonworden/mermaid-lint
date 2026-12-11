@@ -218,7 +218,8 @@ describe('formatBlockBody', () => {
     ['kanban', lines('kanban', '  Todo', '    t1[Write docs]')],
     ['mindmap', lines('mindmap', '  root', '    child')],
     ['treeView-beta', lines('treeView-beta', '    "root"', '        "src"')],
-    ['journey', lines('journey', '   title Day', '  section Work')],
+    ['timeline', lines('timeline', '  title Day  ', '', '', '  2024 : a  ')],
+    ['ishikawa', lines('ishikawa', '  Effect  ', '', '', '    Cause  ')],
     ['misplaced frontmatter', lines('', '---', 'title: x', '---', 'graph TD')],
   ])('passes %s through untouched', (_name, input) => {
     expect(formatBlockBody(input)).toBe(input);
@@ -397,6 +398,110 @@ describe('formatBlockBody', () => {
         '    e - satisfies -> r',
       ),
     );
+  });
+
+  it.each([
+    ['pie', lines('pie showData  ', '  title Pets ', '', '', '  "Dogs" : 3\t')],
+    ['gitGraph', lines('gitGraph  ', '  commit  ', '', '', '    branch b  ')],
+    [
+      'quadrantChart',
+      lines('quadrantChart', '  title T  ', '', '', '  A: [0.1, 0.2]  '),
+    ],
+    ['xychart', lines('xychart', '  title "T"  ', '', '', '  bar [1, 2]  ')],
+    [
+      'xychart-beta',
+      lines('xychart-beta', '  x-axis [a]  ', '', '', '  line [1]  '),
+    ],
+    ['sankey', lines('sankey', 'A,B,10  ', '', '', 'B,C,5\t')],
+    ['sankey-beta', lines('sankey-beta', 'A,B,10  ', '', '', 'B,C,5 ')],
+    ['packet', lines('packet', '  0-7: "a"  ', '', '', '  8-15: "b"  ')],
+    ['packet-beta', lines('packet-beta', '0-7: "a"  ', '', '', '+8: "b"  ')],
+    [
+      'architecture-beta',
+      lines(
+        'architecture-beta',
+        '  service a(server)[A]  ',
+        '',
+        '',
+        'a:L -- R:a ',
+      ),
+    ],
+    [
+      'radar-beta',
+      lines('radar-beta', '  axis a, b, c  ', '', '', '  curve x{1, 2, 3} '),
+    ],
+    [
+      'gantt',
+      lines('gantt', '  A task :a1, 2014-01-01, 3d  ', '', '', '  B :2d\t'),
+    ],
+    [
+      'journey',
+      lines('journey', '  Make tea: 5: Me  ', '', '', '    Sit: 3: Me '),
+    ],
+  ])('trims and collapses %s without re-indenting', (_name, input) => {
+    const lines = input.split('\n');
+    expect(formatBlockBody(input)).toBe(
+      [lines[0], lines[1], '', lines[4]].map((l) => l.trimEnd()).join('\n'),
+    );
+  });
+
+  it('drops blank lines at either end of a type it does not re-indent', () => {
+    expect(formatBlockBody(lines('', '  ', 'pie', '"a" : 1', '', '\t'))).toBe(
+      lines('pie', '"a" : 1'),
+    );
+  });
+
+  it('keeps the indentation of a type it does not re-indent, even if mixed', () => {
+    const input = lines('gitGraph', 'commit', '\t  branch b', '        commit');
+    expect(formatBlockBody(input)).toBe(input);
+  });
+
+  // gantt and journey read these keywords' arguments to the end of the line,
+  // trailing whitespace and all, into the render.
+  it.each([
+    'title A Gantt Diagram  ',
+    'TITLE upper  ',
+    'section Section ',
+    'dateFormat YYYY-MM-DD ',
+    'axisFormat %m/%d  ',
+    'tickInterval 1week ',
+    'includes 2014-01-02 ',
+    'excludes weekends\t',
+    'todayMarker off  ',
+    'accDescription text ',
+  ])('keeps the trailing whitespace of gantt %j', (stmt) => {
+    const input = lines('gantt', `  ${stmt}`, '  A task :a1, 2014-01-01, 3d  ');
+    expect(formatBlockBody(input)).toBe(
+      lines('gantt', `  ${stmt}`, '  A task :a1, 2014-01-01, 3d'),
+    );
+  });
+
+  it.each(['title My working day  ', 'section Go to work\t'])(
+    'keeps the trailing whitespace of journey %j',
+    (stmt) => {
+      const input = lines('journey', stmt, '  Make tea: 5: Me  ');
+      expect(formatBlockBody(input)).toBe(
+        lines('journey', stmt, '  Make tea: 5: Me'),
+      );
+    },
+  );
+
+  it('leaves a multi-line quoted field alone in a type it does not re-indent', () => {
+    const input = lines('sankey-beta', '"multi  ', 'line  ",B,10  ', 'B,C,5  ');
+    expect(formatBlockBody(input)).toBe(
+      lines('sankey-beta', '"multi  ', 'line  ",B,10  ', 'B,C,5'),
+    );
+  });
+
+  it('keeps frontmatter and honors the off directive in a type it does not re-indent', () => {
+    expect(
+      formatBlockBody(lines('---', 'title: t  ', '---', 'pie  ', '"a" : 1  ')),
+    ).toBe(lines('---', 'title: t  ', '---', 'pie', '"a" : 1'));
+    const off = lines('pie  ', '%% mermaid-lint-fmt: off', '"a" : 1  ');
+    expect(formatBlockBody(off)).toBe(off);
+    expect(formatTextWithReport(off, { path: 'a.mmd' }).skipped).toEqual([
+      { line: 1, reason: 'disabled' },
+    ]);
   });
 
   it('treats a single-line subgraph as opening nothing', () => {
@@ -602,9 +707,9 @@ describe('formatTextWithReport', () => {
     it('is not reported for a type fmt does not lay out', () => {
       const src = lines(
         '```mermaid',
-        'pie',
+        'mindmap',
         '%% mermaid-lint-fmt: off',
-        '"a": 1',
+        '  root',
         '```',
       );
       expect(formatTextWithReport(src).skipped).toEqual([]);
