@@ -1,6 +1,7 @@
 const path = require('node:path');
 const vscode = require('vscode');
 const { test } = require('zora');
+const { executeCommand } = require('./host.cjs');
 
 // The workspace runTest.cjs opens; its .mermaidlintrc leaves `fences` at the
 // default (backtick and tilde).
@@ -19,12 +20,13 @@ test('mermaid-lint-vscode quick-fix (real VS Code host)', async (t) => {
     const line = doc.getText().split('\n').indexOf('  A -> B');
     // The other suites run alongside this one, opening editors and setting
     // off their own code-action requests; while they do, the host now and
-    // then answers without this provider's action. Ask again briefly, as the
-    // formatting suite does for its provider.
+    // then answers without this provider's action, or cancels the request
+    // (which `executeCommand` from host.cjs retries). Ask again briefly, as
+    // the formatting suite does for its provider.
     let fix;
     for (let i = 0; i < 25 && !fix; i++) {
       const actions =
-        (await vscode.commands.executeCommand(
+        (await executeCommand(
           'vscode.executeCodeActionProvider',
           uri,
           new vscode.Range(line, 0, line, 0),

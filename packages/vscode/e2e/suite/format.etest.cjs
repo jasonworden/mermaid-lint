@@ -1,6 +1,7 @@
 const path = require('node:path');
 const vscode = require('vscode');
 const { test } = require('zora');
+const { executeCommand } = require('./host.cjs');
 
 // The workspace runTest.cjs opens; its .mermaidlintrc sets fmt.indent to 2.
 const FIXTURE_DIR = path.join(__dirname, '..', 'fixtures', 'fmt');
@@ -15,7 +16,7 @@ async function open(name) {
 
 async function formatEdits(doc) {
   return (
-    (await vscode.commands.executeCommand(
+    (await executeCommand(
       'vscode.executeFormatDocumentProvider',
       doc.uri,
       OPTIONS,
