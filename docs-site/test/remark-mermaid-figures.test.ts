@@ -40,14 +40,13 @@ const decode = (text: string) =>
   text.replace(/&#x[0-9A-F]+;/gi, (ref) => ENTITIES[ref] ?? ref);
 
 describe('remarkMermaidFigures', () => {
-  it('keeps the code block and adds a figure after it', async () => {
+  it('replaces the code block with a figure', async () => {
     const html = await render(
       '```mermaid\nflowchart TD\n  A --> B\n```\n',
       async () => true,
     );
-    expect(html).toMatch(
-      /<pre><code class="language-mermaid">[\s\S]*<\/code><\/pre>\s*<div class="mermaid-figure not-content">/,
-    );
+    expect(html).toContain('<div class="mermaid-figure not-content">');
+    expect(html).not.toContain('<code class="language-mermaid">');
     expect(html).toContain(
       '<pre class="mermaid" data-diagram="flowchart TD\n  A --> B">',
     );
@@ -70,7 +69,24 @@ describe('remarkMermaidFigures', () => {
       async () => false,
     );
     expect(html).not.toContain('mermaid-figure');
-    expect(html).toContain('language-mermaid');
+    expect(html).toContain('<code class="language-mermaid">');
+  });
+
+  it('replaces only the valid fences, in source order', async () => {
+    const good = 'flowchart TD\n  A --> B';
+    const bad = 'flowchart TD\n  A --';
+    const html = await render(
+      `\`\`\`mermaid\n${good}\n\`\`\`\n\ntext\n\n\`\`\`mermaid\n${bad}\n\`\`\`\n`,
+      async (source) => source === good,
+    );
+    expect(html.match(/class="mermaid-figure/g)).toHaveLength(1);
+    expect(html.match(/<code class="language-mermaid">/g)).toHaveLength(1);
+    expect(html.indexOf('mermaid-figure')).toBeLessThan(
+      html.indexOf('<p>text</p>'),
+    );
+    expect(html.indexOf('<p>text</p>')).toBeLessThan(
+      html.indexOf('<code class="language-mermaid">'),
+    );
   });
 
   it('keeps indentation that is syntax, including inside a list item', async () => {
@@ -80,6 +96,8 @@ describe('remarkMermaidFigures', () => {
       async () => true,
     );
     expect(decode(textOf(html, 'pre.mermaid'))).toBe(src);
+    const attribute = /<pre class="mermaid" data-diagram="([^"]*)"/.exec(html);
+    expect(decode(attribute?.[1] ?? '')).toBe(src);
   });
 
   it('escapes the source in the attribute and the text', async () => {

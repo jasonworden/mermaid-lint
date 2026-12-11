@@ -35,7 +35,7 @@ const element = (
     children,
   }) as unknown as RootContent;
 
-/** The `div.mermaid-figure` and `p.mermaid-caption` that follow a diagram's code block. */
+/** The `div.mermaid-figure` and `p.mermaid-caption` that replace a diagram's code block. */
 function figureNodes(source: string): RootContent[] {
   const { label, docUrl, article, before, keyword, after } =
     diagramMeta(source);
@@ -96,19 +96,20 @@ function collect(
 }
 
 /**
- * After each valid ```mermaid fence, add a `<pre class="mermaid">` that
+ * Replace each valid ```mermaid fence with a `<pre class="mermaid">` that
  * mermaid.js renders on the client (see `client/theme.ts`), wrapped with its
  * lightbox Enlarge button in a `.mermaid-figure`, and a generic caption
- * generated from the diagram's type. The fence itself stays, so Starlight's
- * code block still shows the source. The raw source is stashed in
- * `data-diagram` so the theme toggle can re-render diagrams without a reload.
+ * generated from the diagram's type. The source is no longer shown as a code
+ * block. A fence that does not parse is left alone and renders as an ordinary
+ * code block (the docs show broken examples on purpose). The raw source is
+ * stashed in `data-diagram` so the theme toggle can re-render diagrams without
+ * a reload.
  *
  * Re-expressed from the starter's Sätteri plugin (`src/plugins/mermaid.ts` in
  * jasonworden/astro-mermaid-starter@4dfc151): the markup is built from mdast
  * nodes with `hName`/`hProperties`, so remark-rehype escapes the source in both
  * places, and the caption is generated here rather than hand-written. Unlike
- * the starter, which replaces the fence, this one keeps it and is async, to ask
- * mermaid.js whether the diagram parses.
+ * the starter, this one is async, to ask mermaid.js whether the diagram parses.
  */
 export function remarkMermaidFigures(
   options: MermaidFiguresOptions = {},
@@ -119,13 +120,13 @@ export function remarkMermaidFigures(
     const valid: boolean[] = [];
     // One at a time: each check can load mermaid.js's parser for the diagram's type.
     for (const { code } of found) valid.push(await isValid(code.value));
-    // Last first, so an insert never moves a node still to be handled.
+    // Last first, so a replacement never moves a node still to be handled.
     for (let i = found.length - 1; i >= 0; i--) {
       if (!valid[i]) continue;
       const { parent, code } = found[i];
       parent.children.splice(
-        parent.children.indexOf(code) + 1,
-        0,
+        parent.children.indexOf(code),
+        1,
         ...(figureNodes(code.value) as Parent['children']),
       );
     }
