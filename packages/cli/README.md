@@ -1,5 +1,7 @@
 # @mermaid-lint/cli
 
+<img src="https://raw.githubusercontent.com/jasonworden/mermaid-lint/main/packages/core/assets/favicon.svg" alt="" width="64" align="right">
+
 Validate Mermaid diagrams embedded in Markdown files. Uses the official `mermaid.parse()` API — catches real syntax errors, not just missing diagram-type keywords.
 
 **[Full docs and examples →](https://github.com/jasonworden/mermaid-lint)**

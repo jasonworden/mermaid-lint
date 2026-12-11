@@ -1,5 +1,7 @@
 # @mermaid-lint/prettier-plugin
 
+<img src="https://raw.githubusercontent.com/jasonworden/mermaid-lint/main/packages/core/assets/favicon.svg" alt="" width="64" align="right">
+
 A [Prettier](https://prettier.io) 3 plugin that lays out Mermaid diagrams the
 way [`mermaid-lint fmt`](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#formatting)
 does: `mermaid` code fences in Markdown, and standalone `.mmd` files. If your

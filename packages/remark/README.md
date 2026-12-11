@@ -1,5 +1,7 @@
 # @mermaid-lint/remark
 
+<img src="https://raw.githubusercontent.com/jasonworden/mermaid-lint/main/packages/core/assets/favicon.svg" alt="" width="64" align="right">
+
 [remark-lint](https://github.com/remarkjs/remark-lint) plugin that validates Mermaid diagrams in Markdown using the official `mermaid.parse()` API — catches real syntax errors, not just missing diagram-type keywords.
 
 **[Full docs and examples →](https://github.com/jasonworden/mermaid-lint)**

@@ -1,5 +1,7 @@
 # @mermaid-lint/textlint
 
+<img src="https://raw.githubusercontent.com/jasonworden/mermaid-lint/main/packages/core/assets/favicon.svg" alt="" width="64" align="right">
+
 A [textlint](https://textlint.org) rule that validates ` ```mermaid ` blocks as part of a textlint run. Uses the official `mermaid.parse()` API — catches real syntax errors, not just missing diagram-type keywords.
 
 textlint awaits a Promise returned from a rule, so — unlike ESLint, whose rules are synchronous — it runs the **full** async validator (merman + mermaid.js), the same engine the CLI uses.

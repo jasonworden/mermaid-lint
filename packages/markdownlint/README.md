@@ -1,5 +1,7 @@
 # @mermaid-lint/markdownlint
 
+<img src="https://raw.githubusercontent.com/jasonworden/mermaid-lint/main/packages/core/assets/favicon.svg" alt="" width="64" align="right">
+
 [markdownlint](https://github.com/DavidAnson/markdownlint) **async custom rules** that validate Mermaid diagrams as part of your existing markdownlint run — in CI, on the command line, and inline in VS Code. Uses the official `mermaid.parse()` API, so it catches real syntax errors, not just missing diagram-type keywords — plus opt-in semantic checks (self-loops, duplicate ids, orphan nodes, …).
 
 **[Full docs and examples →](https://github.com/jasonworden/mermaid-lint)**
