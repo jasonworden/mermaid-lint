@@ -13,7 +13,11 @@ export default defineConfig({
   test: {
     include: ['packages/*/test/**/*.test.ts'],
     exclude: ['packages/jest/**'],
-    // CI runs the suite as two `--shard`s; see vitest.sequencer.ts.
+    // CI runs the suite as `--shard`s; see vitest.sequencer.ts.
     sequence: { sequencer: SpawnBalancedSequencer },
+    // Many CLI tests start the CLI several times in a row, and each start
+    // loads mermaid.js: about 1.3s on a Windows runner, so a four-process test
+    // overran vitest's 5s default there. This still fails a hung test fast.
+    testTimeout: 20_000,
   },
 });
