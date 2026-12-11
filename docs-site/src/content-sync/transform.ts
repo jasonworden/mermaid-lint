@@ -86,7 +86,9 @@ export function sliceSections(
 
 /** True for a node that holds only images, badges or raw `<img>`. */
 function isImageOnly(node: MdNode): boolean {
-  if (node.type === 'html') return /^\s*<img\b/i.test(node.value ?? '');
+  if (node.type === 'html') {
+    return /^\s*(?:<img\b[^>]*>\s*)+$/i.test(node.value ?? '');
+  }
   if (node.type !== 'paragraph') return false;
   const onlyImages = (n: MdNode): boolean => {
     if (n.type === 'image' || n.type === 'imageReference') return true;
@@ -120,33 +122,45 @@ export type LinkTarget =
   | { kind: 'asset'; url: string; repoPath: string }
   | { kind: 'keep' };
 
-/** Which `##` section (null: before the first) owns each README heading slug. */
-let readmeOwners: Map<string, string | null> | undefined;
-
-function readmeOwnerOf(anchor: string): string | null | undefined {
-  if (!readmeOwners) {
-    const markdown = readFileSync(`${REPO_ROOT}README.md`, 'utf8');
-    const slugger = new GithubSlugger();
-    readmeOwners = new Map();
-    let owner: string | null = null;
-    const visit = (node: MdNode) => {
-      if (node.type === 'heading') {
-        const slug = slugger.slug(textOf(node));
-        if (!readmeOwners?.has(slug)) readmeOwners?.set(slug, owner);
-      }
-      for (const child of node.children ?? []) visit(child);
-    };
-    for (const node of parse(markdown).children ?? []) {
-      if (node.type === 'heading' && node.depth === 2) {
-        const first = node.children?.[0];
-        const last = node.children?.at(-1);
-        owner =
-          first && last ? markdown.slice(startOf(first), endOf(last)) : '';
-      }
-      visit(node);
+/**
+ * Which `##` section (null: before the first) owns each heading slug of a
+ * README's text. Built from the text given, so an edited README is never stale.
+ */
+export function readmeOwnersFrom(markdown: string): Map<string, string | null> {
+  const owners = new Map<string, string | null>();
+  const slugger = new GithubSlugger();
+  let owner: string | null = null;
+  const visit = (node: MdNode) => {
+    if (node.type === 'heading') {
+      const slug = slugger.slug(textOf(node));
+      if (!owners.has(slug)) owners.set(slug, owner);
     }
+    for (const child of node.children ?? []) visit(child);
+  };
+  for (const node of parse(markdown).children ?? []) {
+    if (node.type === 'heading' && node.depth === 2) {
+      const first = node.children?.[0];
+      const last = node.children?.at(-1);
+      owner = first && last ? markdown.slice(startOf(first), endOf(last)) : '';
+    }
+    visit(node);
   }
-  return readmeOwners.get(anchor);
+  return owners;
+}
+
+let ownersCache:
+  | { text: string; owners: Map<string, string | null> }
+  | undefined;
+
+/** The owners map for `text`, rebuilt only when the README text changes. */
+function readmeOwnerOf(
+  anchor: string,
+  text: string,
+): string | null | undefined {
+  if (ownersCache?.text !== text) {
+    ownersCache = { text, owners: readmeOwnersFrom(text) };
+  }
+  return ownersCache.owners.get(anchor);
 }
 
 const site = (url: string): LinkTarget => ({ kind: 'site', url });
@@ -164,9 +178,10 @@ function readmeAnchor(
   anchor: string,
   page: PageEntry,
   broken: Error,
+  readme: string,
 ): LinkTarget {
   if (!anchor) return site('/');
-  const owner = readmeOwnerOf(anchor);
+  const owner = readmeOwnerOf(anchor, readme);
   if (owner === undefined) throw broken;
   if (owner === null) return site('/');
   const home = PAGES.find(
@@ -184,7 +199,14 @@ function readmeAnchor(
   throw broken;
 }
 
-export function resolveLink(href: string, page: PageEntry): LinkTarget {
+/** `readme` is the root README's text; it defaults to the file on disk. */
+export function resolveLink(
+  href: string,
+  page: PageEntry,
+  readme?: string,
+): LinkTarget {
+  const readmeText = () =>
+    readme ?? readFileSync(`${REPO_ROOT}README.md`, 'utf8');
   if (EXTERNAL.test(href)) return { kind: 'keep' };
   const broken = new Error(`${page.source}: broken link ${href}`);
   const hash = href.indexOf('#');
@@ -192,7 +214,8 @@ export function resolveLink(href: string, page: PageEntry): LinkTarget {
   const anchor = hash < 0 ? '' : href.slice(hash + 1);
 
   if (rawPath === '') {
-    if (page.source === 'README.md') return readmeAnchor(anchor, page, broken);
+    if (page.source === 'README.md')
+      return readmeAnchor(anchor, page, broken, readmeText());
     return { kind: 'keep' };
   }
 
@@ -208,7 +231,8 @@ export function resolveLink(href: string, page: PageEntry): LinkTarget {
   const clean = posix.normalize(target).replace(/\/$/, '');
   if (clean.startsWith('..')) throw broken;
 
-  if (clean === 'README.md') return readmeAnchor(anchor, page, broken);
+  if (clean === 'README.md')
+    return readmeAnchor(anchor, page, broken, readmeText());
   const whole = PAGES.find((p) => p.source === clean && !p.sections);
   if (whole) return site(`/${whole.slug}/${anchor ? `#${anchor}` : ''}`);
 
@@ -268,8 +292,11 @@ export function rewriteLinks(
     } else if (node.type === 'html') {
       const base = startOf(node);
       const raw = markdown.slice(base, endOf(node));
-      for (const m of raw.matchAll(/\b(?:src|href)\s*=\s*(["'])(.*?)\1/gi)) {
+      for (const m of raw.matchAll(
+        /(?<![\w:-])(?:src|href)\s*=\s*(["'])(.*?)\1/gi,
+      )) {
         const value = m[2] ?? '';
+        if (value === '') continue;
         const valueStart = base + m.index + m[0].length - value.length - 1;
         retarget(value, () => valueStart);
       }
@@ -285,13 +312,69 @@ export function rewriteLinks(
   return { markdown: out, assets: [...assets] };
 }
 
+/** Every `[text][label]` that stayed literal text because `label` has no definition. */
+function undefinedReference(markdown: string): string | undefined {
+  let found: string | undefined;
+  const visit = (node: MdNode) => {
+    if (node.type === 'text' && found === undefined) {
+      found = /\[[^\]]*\]\[([^\]]+)\]/.exec(node.value ?? '')?.[1];
+    }
+    for (const child of node.children ?? []) visit(child);
+  };
+  visit(parse(markdown));
+  return found;
+}
+
+/**
+ * The slice, plus the reference definitions it uses that sit in other
+ * sections of the source (appended, so they are rewritten like any other).
+ */
+function withDefinitions(slice: string, source: string, page: PageEntry) {
+  const defs = new Map<string, string>();
+  const collect = (text: string) => {
+    for (const node of parse(text).children ?? []) {
+      if (node.type === 'definition') {
+        const id = (node as MdNode & { identifier?: string }).identifier ?? '';
+        defs.set(id, text.slice(startOf(node), endOf(node)));
+      }
+    }
+  };
+  collect(source);
+  const inSlice = new Set<string>();
+  for (const node of parse(slice).children ?? []) {
+    if (node.type === 'definition') {
+      inSlice.add((node as MdNode & { identifier?: string }).identifier ?? '');
+    }
+  }
+  const missing = [...defs].filter(([id]) => !inSlice.has(id));
+  const candidate = `${slice}\n${missing.map(([, raw]) => raw).join('\n\n')}\n`;
+  const used = new Set<string>();
+  const visit = (node: MdNode) => {
+    if (node.type === 'linkReference' || node.type === 'imageReference') {
+      used.add((node as MdNode & { identifier?: string }).identifier ?? '');
+    }
+    for (const child of node.children ?? []) visit(child);
+  };
+  visit(parse(candidate));
+  const unresolved = undefinedReference(candidate);
+  if (unresolved !== undefined) {
+    throw new Error(`${page.source}: undefined reference [${unresolved}]`);
+  }
+  const extra = missing.filter(([id]) => used.has(id)).map(([, raw]) => raw);
+  return extra.length ? `${slice}\n${extra.join('\n')}\n` : slice;
+}
+
 /** Slice or strip, then rewrite. */
 export function renderPage(
   sourceText: string,
   page: PageEntry,
 ): { body: string; assets: string[] } {
   const text = page.sections
-    ? sliceSections(sourceText, page.sections, page.source)
+    ? withDefinitions(
+        sliceSections(sourceText, page.sections, page.source),
+        sourceText,
+        page,
+      )
     : stripDocHeader(sourceText);
   const { markdown, assets } = rewriteLinks(text, page);
   return { body: markdown, assets };

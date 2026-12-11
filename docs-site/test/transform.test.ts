@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { PAGES, type PageEntry } from '../src/content-sync/manifest.js';
 import {
   listH2,
+  readmeOwnersFrom,
   renderPage,
   resolveLink,
   rewriteLinks,
@@ -230,5 +231,54 @@ describe('renderPage', () => {
     for (const p of PAGES) {
       expect(() => renderPage(read(p.source), p)).not.toThrow();
     }
+  });
+});
+
+describe('review fixes', () => {
+  it('resolves README anchors against the README text it is given', () => {
+    const before = '# T\n\n## Configuration\n\n### Old\n';
+    const after = '# T\n\n## Configuration\n\n### New\n';
+    expect(readmeOwnersFrom(before).has('new')).toBe(false);
+    expect(readmeOwnersFrom(after).get('new')).toBe('Configuration');
+    expect(() => resolveLink('#new', gettingStarted, before)).toThrow(
+      'broken link #new',
+    );
+    expect(resolveLink('#new', gettingStarted, after)).toEqual({
+      kind: 'site',
+      url: '/configuration/#new',
+    });
+  });
+
+  const sectioned: PageEntry = {
+    source: 'README.md',
+    sections: ['A'],
+    slug: 'a',
+    title: 'A',
+    group: 'Start',
+  };
+
+  it('pulls in a definition that sits in another section, rewritten', () => {
+    const md =
+      '## A\n\nSee [the CLI][cli].\n\n## B\n\ntext\n\n[cli]: docs/cli.md#fmt\n[unused]: docs/cli.md\n';
+    const { body } = renderPage(md, sectioned);
+    expect(body).toContain('[cli]: /cli/#fmt');
+    expect(body).not.toContain('[unused]');
+    expect(body).not.toContain('## B');
+  });
+
+  it('throws when a used reference has no definition anywhere', () => {
+    expect(() => renderPage('## A\n\nSee [x][nope].\n', sectioned)).toThrow(
+      'README.md: undefined reference [nope]',
+    );
+  });
+
+  it('does not strip prose that follows a lone <img> line', () => {
+    const md = '# T\n\n<img src="a.svg">\nProse right after.\n';
+    expect(stripDocHeader(md)).toBe(md.slice(md.indexOf('<img')));
+  });
+
+  it('leaves data-src and empty src alone in raw HTML', () => {
+    const md = '<img data-src="docs/cli.md" src="" alt="x">\n';
+    expect(rewriteLinks(md, readmePage).markdown).toBe(md);
   });
 });
