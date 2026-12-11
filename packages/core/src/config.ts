@@ -1,5 +1,6 @@
 import { lilconfig } from 'lilconfig';
 import { type FenceMarker, isFenceMarker } from './fences.js';
+import type { MermaidSetting } from './mermaid-source.js';
 import { type RulesConfig, isRuleSeverity } from './rules.js';
 
 const FORMATS: readonly string[] = ['text', 'json', 'sarif'];
@@ -39,6 +40,12 @@ export interface MermaidLintConfig {
    * CommonMark. Restrict to e.g. `["backtick"]` to ignore tilde fences.
    */
   fences?: FenceMarker[];
+  /**
+   * Which `mermaid` gives the verdict: `"bundled"` (the default), the copy
+   * mermaid-lint ships, or `"project"`, the one the linted project installs.
+   * A project copy must share the bundled major version.
+   */
+  mermaid?: MermaidSetting;
   /**
    * Settings for `mermaid-lint fmt` (and anything else that formats with
    * `formatText`, such as the MCP server's `format_mermaid`), so every
@@ -159,7 +166,7 @@ export async function loadConfig(cwd?: string): Promise<MermaidLintConfig> {
 
 /**
  * Check the values of a loaded config that decide a lint run: `format`,
- * `fences` and `rules`. A config file is untyped input, so a value can be
+ * `fences`, `mermaid`, `rules` and `fmt`. A config file is untyped input, so a value can be
  * anything despite what {@link MermaidLintConfig} declares.
  *
  * Every integration that honors a project config reports the same problem in
@@ -171,7 +178,10 @@ export async function loadConfig(cwd?: string): Promise<MermaidLintConfig> {
  * @public
  */
 export function validateConfig(config: MermaidLintConfig): string | undefined {
-  const { format, fences, rules, fmt } = config as Record<string, unknown>;
+  const { format, fences, mermaid, rules, fmt } = config as Record<
+    string,
+    unknown
+  >;
   if (format !== undefined && !FORMATS.includes(format as string)) {
     return `format must be "text", "json", or "sarif", got: "${format}"`;
   }
@@ -180,6 +190,9 @@ export function validateConfig(config: MermaidLintConfig): string | undefined {
     !(Array.isArray(fences) && fences.every(isFenceMarker))
   ) {
     return 'fences must be an array of "backtick" and/or "tilde"';
+  }
+  if (mermaid !== undefined && mermaid !== 'bundled' && mermaid !== 'project') {
+    return `mermaid must be "bundled" or "project", got: "${mermaid}"`;
   }
   if (rules !== undefined) {
     if (typeof rules !== 'object' || rules === null) {
