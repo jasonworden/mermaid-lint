@@ -139,13 +139,13 @@ versions.
 
 ## Pull request titles
 
-Pull requests are squash-merged, so the title becomes the commit message on
-`main`. It must use a [Conventional Commits](https://www.conventionalcommits.org/)
-type, with an optional scope: `feat: ...`, `fix(cli): ...`, `docs: ...`,
-`chore(ci): ...`, `refactor: ...`, `test: ...`. The `pr-title` workflow checks
-it on every edit and push. When a pull request has a single commit, GitHub
-offers that commit's message instead of the title, so give the commit a
-conventional message too.
+Pull requests are squash-merged (the only merge method enabled), and the squash
+commit always takes the pull request title, so the title becomes the commit
+message on `main`. It must use a
+[Conventional Commits](https://www.conventionalcommits.org/) type, with an
+optional scope: `feat: ...`, `fix(cli): ...`, `docs: ...`, `chore(ci): ...`,
+`refactor: ...`, `test: ...`. The `pr-title` workflow checks it on every edit
+and push.
 
 ## Reporting problems
 
