@@ -51,9 +51,27 @@ runs the `@mermaid-lint/cli` version released with it.
 |---|---|---|
 | `mermaid-lint` | `mermaid-lint` | parse errors and error-severity rules |
 | `mermaid-lint-strict` | `mermaid-lint --strict` | the above, plus warnings |
+| `mermaid-lint-fmt` | `mermaid-lint fmt --check` | diagrams that [`fmt`](cli.md#formatting) would change; lists the files and writes nothing |
+| `mermaid-lint-fmt-write` | `mermaid-lint fmt` | rewrites the files that need it; pre-commit then fails the commit because files changed, so you review and stage them |
 
-Both hooks check `.md`, `.mdx`, `.markdown`, and `.mmd` files. Extra CLI flags
-go in `args:` (for example `args: [--no-semantic]`).
+Every hook checks `.md`, `.mdx`, `.markdown`, and `.mmd` files. Extra CLI flags
+go in `args:` (for example `args: [--no-semantic]`, or `args: [--indent, '2']`
+on a `fmt` hook, though the config file's `fmt.indent` is the better place for
+the width, so every formatter run agrees).
+
+The `fmt` hooks need a `rev:` of `v0.64.0` or later. Lint and format are
+separate hooks, so a repo can enforce either or both. Use one `fmt` hook, not
+both:
+
+```yaml
+# .pre-commit-config.yaml
+repos:
+  - repo: https://github.com/jasonworden/mermaid-lint
+    rev: v0.64.0
+    hooks:
+      - id: mermaid-lint
+      - id: mermaid-lint-fmt # or mermaid-lint-fmt-write, to rewrite instead
+```
 
 pre-commit releases before 4.7.0 can't install the hook: they run a plain
 `npm install` in the root of this repository, which is a pnpm workspace. On an
@@ -138,6 +156,34 @@ for the full rules.
 
 See [mermaid-lint-action](https://github.com/jasonworden/mermaid-lint-action)
 for full options and inline PR annotation support.
+
+### Check diagram formatting
+
+`fmt --check` writes nothing; it lists the files whose diagrams
+[`fmt`](cli.md#formatting) would change and exits `1`, so the job fails until
+someone runs `npx mermaid-lint fmt` and commits the result:
+
+```yaml
+name: mermaid-fmt
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  mermaid-fmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx mermaid-lint fmt --check
+```
+
+It takes the same file selection as the lint run (paths, globs, `--since`), and
+reads the indentation width from the config file's `fmt.indent`, so set it
+there rather than as `--indent` in the workflow.
 
 ### GitHub code scanning (SARIF)
 
