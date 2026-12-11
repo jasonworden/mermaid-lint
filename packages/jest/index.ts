@@ -26,6 +26,13 @@ export interface MermaidTestOptions extends LintFilesOptions {
  */
 export function defineMermaidTests(opts: MermaidTestOptions = {}): void {
   const { strict = false, rules, mermaid, ...discoverOpts } = opts;
+  // Checked up front: an unknown value would otherwise validate with the
+  // bundled copy while the user believes their project's mermaid decided.
+  if (mermaid !== undefined && !isMermaidSetting(mermaid)) {
+    throw new Error(
+      `@mermaid-lint/jest: mermaid must be "bundled" or "project", got: ${JSON.stringify(mermaid)}`,
+    );
+  }
   const resolved = resolveRules({ rules });
   const blocks = collectMermaidBlocks(discoverOpts);
 
@@ -37,10 +44,7 @@ export function defineMermaidTests(opts: MermaidTestOptions = {}): void {
     test.each(blocks)('$path:$line is valid', async (block) => {
       const diagnostics = await blockToDiagnostics(block, resolved, {
         // Read at lint time: the project is wherever the tests run.
-        mermaid: mermaidSource(
-          isMermaidSetting(mermaid) ? mermaid : undefined,
-          process.cwd(),
-        ),
+        mermaid: mermaidSource(mermaid, process.cwd()),
       });
       const failures = selectFailures(diagnostics, strict);
       if (failures.length > 0) {

@@ -114,25 +114,37 @@ export default {
 ## Configuration: mermaid
 
 By default a diagram the fast parser rejects is checked against the `mermaid`
-this package ships. `mermaid-syntax` also accepts `mermaid: 'project'`, which
-checks it against the `mermaid` installed in the directory markdownlint runs
-from (the current working directory), so a diagram is judged by the version
-your docs are rendered with. The option is not read from `.mermaidlintrc`, and
-an unrecognized value is ignored, as an invalid `fences` is. If no usable
-`mermaid` is found, linting fails with an error that says so.
+this package ships. Each rule that reports from validation (all but
+`mermaid-format`) also accepts `mermaid: 'project'`, which checks it against
+the `mermaid` installed in the directory markdownlint runs from (the current
+working directory), so a diagram is judged by the version your docs are
+rendered with. The option is not read from `.mermaidlintrc`. Any value other
+than `'bundled'` or `'project'` is an error (`mermaid-syntax: mermaid must be
+"bundled" or "project", got: "Project"`), not a silent fall back to the bundled
+copy. If no usable `mermaid` is found, linting fails with an error that says so.
+
+Set it on every rule you register, so they all judge with the project's copy:
 
 ```js
+// .markdownlint-cli2.mjs
+import mermaid from '@mermaid-lint/markdownlint';
+
 export default {
   customRules: ['@mermaid-lint/markdownlint'],
   config: {
-    'mermaid-syntax': { mermaid: 'project' },
+    default: true,
+    // { 'mermaid-syntax': { mermaid: 'project' }, 'mermaid-duplicate-ids': ... }
+    ...Object.fromEntries(
+      mermaid.map((rule) => [rule.names[0], { mermaid: 'project' }]),
+    ),
   },
 };
 ```
 
-Every rule that reports from validation accepts `mermaid` (all but
-`mermaid-format`); a rule without it validates against the bundled copy, so set
-it on each rule that should use the project's.
+The option is per rule: a rule without it validates against the bundled copy,
+so setting it only on `mermaid-syntax` leaves the semantic rules running a
+second, bundled validation of the same file. (Use `mermaid.all` in place of
+`mermaid` above if you register every rule.)
 
 ## Reporting unformatted diagrams (`mermaid-format`)
 

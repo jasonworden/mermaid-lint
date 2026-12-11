@@ -252,10 +252,16 @@ Where `mermaid` is looked up depends on the surface:
 | markdownlint, remark, textlint, Jest, Vitest | the adapter's own option; `.mermaidlintrc` is not read | `process.cwd()` |
 
 ```js
-// markdownlint (.markdownlint-cli2.mjs): per-rule config
+// markdownlint (.markdownlint-cli2.mjs): per-rule config, on every rule
+import mermaid from '@mermaid-lint/markdownlint';
 export default {
   customRules: ['@mermaid-lint/markdownlint'],
-  config: { 'mermaid-syntax': { mermaid: 'project' } },
+  config: {
+    default: true,
+    ...Object.fromEntries(
+      mermaid.map((rule) => [rule.names[0], { mermaid: 'project' }]),
+    ),
+  },
 };
 
 // remark: plugin option
@@ -268,8 +274,13 @@ export default {
 defineMermaidTests({ mermaid: 'project' });
 ```
 
-markdownlint takes the option per rule: set it on every `mermaid-*` rule that
-should judge with the project's copy, since a rule without it uses the bundled one.
+markdownlint takes the option per rule, which is why the example sets it on
+every registered rule (`mermaid.all` in place of `mermaid` if you register them
+all): a rule without it uses the bundled copy, so setting it only on
+`mermaid-syntax` leaves the semantic rules running a second, bundled validation.
+
+Every adapter rejects a value other than `'bundled'` or `'project'` with an
+error, rather than quietly using the bundled copy.
 
 **Trust.** Resolving a project's `mermaid` runs that package's code.
 

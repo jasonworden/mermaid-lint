@@ -201,13 +201,25 @@ describe('@mermaid-lint/markdownlint — mermaid config', () => {
     }
   });
 
-  it('ignores an invalid value, as an invalid fences value is', async () => {
-    const result = await withRejectingProject(() =>
-      lintWith(VALID, [rules.syntax], {
-        'mermaid-syntax': { mermaid: 'local' },
-      }),
+  it('rejects an invalid value rather than falling back to bundled', async () => {
+    await expect(
+      withRejectingProject(() =>
+        lintWith(VALID, [rules.syntax], {
+          'mermaid-syntax': { mermaid: 'Project' },
+        }),
+      ),
+    ).rejects.toThrow(
+      'mermaid-syntax: mermaid must be "bundled" or "project", got: "Project"',
     );
-    expect(result['test.md']).toHaveLength(0);
+    await expect(
+      withRejectingProject(() =>
+        lintWith(VALID, [rules['duplicate-ids']], {
+          'mermaid-duplicate-ids': { mermaid: 'local' },
+        }),
+      ),
+    ).rejects.toThrow(
+      'mermaid-duplicate-ids: mermaid must be "bundled" or "project", got: "local"',
+    );
   });
 
   it('keeps one validation per setting for the same file', async () => {

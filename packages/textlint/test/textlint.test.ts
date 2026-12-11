@@ -272,7 +272,9 @@ describe('@mermaid-lint/textlint — mermaid option', () => {
     expect(await messagesWith(undefined)).toHaveLength(0);
     expect(await messagesWith('bundled')).toHaveLength(0);
   });
-  it('ignores an invalid value', async () => {
-    expect(await messagesWith('local')).toHaveLength(0);
+  it('rejects an invalid value rather than falling back to bundled', async () => {
+    await expect(messagesWith('Project')).rejects.toThrow(
+      '@mermaid-lint/textlint: mermaid must be "bundled" or "project", got: "Project"',
+    );
   });
 });

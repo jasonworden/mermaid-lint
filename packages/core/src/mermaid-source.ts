@@ -14,8 +14,8 @@ export type MermaidSetting = 'bundled' | 'project';
 
 /**
  * Whether `value` is a {@link MermaidSetting}. For adapters whose option
- * arrives untyped from a linter's config, so a typo falls back to the bundled
- * copy rather than silently selecting the project one.
+ * arrives untyped from a linter's config, so they can reject a typo rather
+ * than quietly validating with the bundled copy.
  *
  * @public
  */

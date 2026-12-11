@@ -375,7 +375,9 @@ describe('@mermaid-lint/remark — mermaid option', () => {
     expect(await lintWith(undefined)).toEqual([]);
     expect(await lintWith('bundled')).toEqual([]);
   });
-  it('ignores an invalid value', async () => {
-    expect(await lintWith('local')).toEqual([]);
+  it('rejects an invalid value rather than falling back to bundled', async () => {
+    expect((await lintWith('Project')).join('\n')).toContain(
+      'remark-lint:mermaid: mermaid must be "bundled" or "project", got: "Project"',
+    );
   });
 });

@@ -42,7 +42,7 @@ defineMermaidTests({ extensions: ['crv'] }); // discover extra extensions
 | `extensions` | `string[]` | Extra file extensions to discover (beyond `.md`/`.mdx`/`.markdown`/`.mmd`). |
 | `strict` | `boolean` | Also fail on `warning`-severity semantic findings (default: errors only). |
 | `rules` | `object` | Per-rule severity overrides, e.g. `{ 'no-orphan-nodes': 'error' }`. |
-| `mermaid` | `'bundled' \| 'project'` | Which `mermaid` gives the verdict when the fast parser rejects a diagram. `'project'` uses the `mermaid` installed in the current working directory's project, so a diagram is checked against the version your docs are rendered with (default `'bundled'`). |
+| `mermaid` | `'bundled' \| 'project'` | Which `mermaid` gives the verdict when the fast parser rejects a diagram. `'project'` uses the `mermaid` installed in the current working directory's project, so a diagram is checked against the version your docs are rendered with (default `'bundled'`). Any other value throws when the tests are defined. |
 
 ## Semantic checks
 

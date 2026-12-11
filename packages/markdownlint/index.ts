@@ -56,14 +56,21 @@ function readFences(config: unknown): FenceMarker[] | undefined {
 
 /**
  * Read an optional `mermaid` setting from a rule's markdownlint config, e.g.
- * `{ "mermaid-syntax": { "mermaid": "project" } }`. Like `fences`, an invalid
- * value is ignored, so a typo falls back to the bundled mermaid rather than
- * silently selecting the project one.
+ * `{ "mermaid-syntax": { "mermaid": "project" } }`. Unlike a bad `fences`
+ * value, a bad `mermaid` throws: falling back to the bundled copy would let a
+ * typo such as `"Project"` lint with it while the user believes their own
+ * `mermaid` decided.
  */
-function readMermaid(config: unknown): MermaidSetting | undefined {
+function readMermaid(
+  ruleName: string,
+  config: unknown,
+): MermaidSetting | undefined {
   if (typeof config !== 'object' || config === null) return undefined;
   const { mermaid } = config as { mermaid?: unknown };
-  return isMermaidSetting(mermaid) ? mermaid : undefined;
+  if (mermaid === undefined || isMermaidSetting(mermaid)) return mermaid;
+  throw new Error(
+    `${ruleName}: mermaid must be "bundled" or "project", got: ${JSON.stringify(mermaid)}`,
+  );
 }
 
 // Shared, memoized validation. markdownlint invokes each registered rule's
@@ -223,7 +230,7 @@ function makeRule(name: string, ruleId: string, description: string): Rule {
         params.name,
         params.lines,
         fences,
-        readMermaid(params.config),
+        readMermaid(name, params.config),
       );
       reportMatching(diagnostics, ruleId, params.lines, onError);
     },
@@ -411,7 +418,7 @@ const syntaxRule: Rule = {
       params.name,
       params.lines,
       fences,
-      readMermaid(params.config),
+      readMermaid('mermaid-syntax', params.config),
     );
     const fixes = computeBlockFixes(params.name, params.lines, fences);
 

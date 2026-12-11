@@ -56,6 +56,18 @@ function readFmt(fmt: Options['fmt']): FormatOptions | undefined {
   return fmt;
 }
 
+/**
+ * The `mermaid` option, checked. An unknown value throws rather than falling
+ * back to the bundled copy, which would lint with it while the user believes
+ * their own `mermaid` decided.
+ */
+function readMermaid(mermaid: unknown): MermaidSetting | undefined {
+  if (mermaid === undefined || isMermaidSetting(mermaid)) return mermaid;
+  throw new Error(
+    `remark-lint:mermaid: mermaid must be "bundled" or "project", got: ${JSON.stringify(mermaid)}`,
+  );
+}
+
 const remarkLintMermaid = lintRule<Root, Options>(
   {
     origin: 'remark-lint:mermaid',
@@ -66,10 +78,7 @@ const remarkLintMermaid = lintRule<Root, Options>(
     const resolved = resolveRules({ rules });
     const fmt = readFmt(options.fmt);
     // Read at lint time: the project is wherever the linter runs.
-    const mermaid = mermaidSource(
-      isMermaidSetting(options.mermaid) ? options.mermaid : undefined,
-      process.cwd(),
-    );
+    const mermaid = mermaidSource(readMermaid(options.mermaid), process.cwd());
     const source = String(file.value ?? '');
     const sourceLines = source.split('\n');
     let fmtFrom = 0; // 0-based start of the text since the last block ended

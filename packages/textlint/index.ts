@@ -58,6 +58,18 @@ function readFmt(fmt: Options['fmt']): FormatOptions | undefined {
 }
 
 /**
+ * The `mermaid` option, checked. An unknown value throws rather than falling
+ * back to the bundled copy, which would lint with it while the user believes
+ * their own `mermaid` decided.
+ */
+function readMermaid(mermaid: unknown): MermaidSetting | undefined {
+  if (mermaid === undefined || isMermaidSetting(mermaid)) return mermaid;
+  throw new Error(
+    `@mermaid-lint/textlint: mermaid must be "bundled" or "project", got: ${JSON.stringify(mermaid)}`,
+  );
+}
+
+/**
  * textlint rule that validates Mermaid code blocks. Unlike ESLint, textlint
  * awaits a Promise returned from a node handler, so the rule can run core's
  * fully async validator (merman + mermaid.js) — see issue #39 for the ESLint
@@ -77,10 +89,7 @@ const reporter: TextlintRuleReporter<Options> = (context, options = {}) => {
   const resolved = resolveRules({ rules: options?.rules });
   const fmt = readFmt(options?.fmt);
   // Read at lint time: the project is wherever the linter runs.
-  const mermaid = mermaidSource(
-    isMermaidSetting(options?.mermaid) ? options.mermaid : undefined,
-    process.cwd(),
-  );
+  const mermaid = mermaidSource(readMermaid(options?.mermaid), process.cwd());
   // textlint calls the reporter once per file and visits code blocks in
   // document order, so this tracks where the previous Mermaid block ended.
   let fmtFrom = 0;
