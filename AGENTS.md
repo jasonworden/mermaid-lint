@@ -134,6 +134,7 @@ pnpm test                                      # vitest run (core, cli, adapters
 pnpm --filter @mermaid-lint/jest test          # jest adapter suite
 pnpm --filter mermaid-lint-vscode test:e2e     # VS Code extension-host e2e (needs a display)
 pnpm lint                                       # biome check . (lint + format)
+pnpm lint:mermaid                               # our own CLI on the repo's diagrams: lint + fmt --check (needs build)
 ```
 
 **If a script stops with `ERR_PNPM_VERIFY_DEPS_BEFORE_RUN`, run `pnpm install`.**
@@ -146,7 +147,7 @@ advances by `git pull` between installs. To bypass it deliberately (a patched
 `node_modules`, say), pass `--no-verify-deps-before-run`.
 
 CI (`.github/workflows/ci.yml`) has four jobs: a run-once `quality` job (lint →
-build → typedoc API-docs + Cloudflare safety check), a `test` job across a Node
+build → `lint:mermaid` → typedoc API-docs + Cloudflare safety check), a `test` job across a Node
 matrix (22/24/26), a single-Node `windows-latest` test job, and a single-Node
 VS Code e2e job — see [docs/node-support.md](docs/node-support.md) for why it's
 split this way. Only the Windows job splits the vitest files across runners
@@ -346,6 +347,14 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
   drift guard that asks mermaid for the shift rather than hardcoding it — if
   upstream changes what it strips, that test fails rather than the numbers
   quietly rotting.
+- **We dogfood the CLI.** The pre-commit hook (`lint-staged.config.mjs`) runs
+  this checkout's built CLI, `fmt` then lint, on changed Markdown and
+  `.mmd` files, and CI's `quality` job runs `pnpm lint:mermaid` on all of them.
+  The root `.mermaidlintrc.json` ignores the test fixtures and VS Code demo,
+  which are broken on purpose, and sets `strict` so warnings fail too; a new deliberately broken diagram belongs under
+  an ignored path, or behind a suppression directive in the docs. Keep `fmt`
+  settings out of that file: the Prettier tests resolve config from the repo
+  root and expect the defaults.
 - **Don't skip hooks** (`--no-verify`); if husky/lint-staged blocks, fix the cause.
 - **API docs (Cloudflare Pages):** keep `"router": "structure"` in
   `packages/core/typedoc.json`. The default `kind` router emits a top-level

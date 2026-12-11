@@ -141,9 +141,9 @@ to carry a screen-reader name:
 
 ```mermaid
 flowchart LR
-  accTitle: Checkout flow
-  accDescr: A customer adds items to the cart, then pays.
-  Cart --> Pay
+    accTitle: Checkout flow
+    accDescr: A customer adds items to the cart, then pays.
+    Cart --> Pay
 ```
 
 mermaid writes `accTitle` into the SVG as its `<title>`. A visible `title`
@@ -189,9 +189,9 @@ directive requires a reason after `:`.
 
 ```mermaid
 flowchart LR
-  A[Start] --> B[End]
-%% mermaid-lint-disable-next-line duplicate-ids: ids collide upstream
-  A[Also Start] --> C[End]
+    A[Start] --> B[End]
+    %% mermaid-lint-disable-next-line duplicate-ids: ids collide upstream
+    A[Also Start] --> C[End]
 ```
 
 See the [README directive table](../README.md#semantic-rules) for every form.
