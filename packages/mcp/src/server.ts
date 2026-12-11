@@ -1,5 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { getEngineVersions } from '@mermaid-lint/core';
+import {
+  FORMAT_SKIP_REASONS,
+  type FormatSkipReason,
+  getEngineVersions,
+} from '@mermaid-lint/core';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { loadProjectConfig } from './config.js';
@@ -283,7 +287,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: 'Format Mermaid',
       description:
-        "Lay out Mermaid diagram source as `mermaid-lint fmt` does and return the formatted text: blocks indented by nesting (flowchart subgraphs, sequence alt/loop/par/... blocks, state composites), trailing whitespace trimmed, and blank-line runs collapsed. Only whitespace changes, so the diagram renders as before; other diagram types, frontmatter, and multi-line text are left alone. The indent comes from `indent`, else the project config's `fmt.indent`, else 4, so the result passes the project's `mermaid-lint fmt --check`. Nothing is written: save `formatted` yourself. Returns `formatted` (the whole text) and `changed`.",
+        "Lay out Mermaid diagram source as `mermaid-lint fmt` does and return the formatted text: blocks indented by nesting (flowchart subgraphs, sequence alt/loop/par/... blocks, state composites), trailing whitespace trimmed, and blank-line runs collapsed. Only whitespace changes, so the diagram renders as before; other diagram types, frontmatter, and multi-line text are left alone. The indent comes from `indent`, else the project config's `fmt.indent`, else 4, so the result passes the project's `mermaid-lint fmt --check`. Nothing is written: save `formatted` yourself. Returns `formatted` (the whole text), `changed`, and `skipped`: the diagrams left unformatted because they could not be laid out safely (unbalanced blocks, an open string, a fence problem), each with its line and reason.",
       inputSchema: {
         diagram: z
           .string()
@@ -313,6 +317,33 @@ export function createServer(options: ServerOptions = {}): McpServer {
         changed: z
           .boolean()
           .describe('Whether `formatted` differs from the input.'),
+        skipped: z
+          .array(
+            z.object({
+              line: z
+                .number()
+                .int()
+                .describe(
+                  "1-based line of the block's opening fence; 1 for a bare diagram.",
+                ),
+              reason: z
+                .enum(
+                  Object.keys(FORMAT_SKIP_REASONS) as [
+                    FormatSkipReason,
+                    ...FormatSkipReason[],
+                  ],
+                )
+                .describe('Why the block was left as it was.'),
+              message: z
+                .string()
+                .describe(
+                  'The reason in words, as `mermaid-lint fmt` prints it.',
+                ),
+            }),
+          )
+          .describe(
+            'Diagrams left unformatted though their type is one fmt lays out, because they could not be laid out safely. Empty when there are none. Other diagram types are left alone by design and are not listed.',
+          ),
         config: z
           .string()
           .optional()

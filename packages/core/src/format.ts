@@ -43,6 +43,68 @@ export interface FormatOptions {
   indent?: number | 'tab';
 }
 
+/**
+ * Why `fmt` left a Mermaid block as it was rather than lay it out:
+ *
+ * - `unbalanced-blocks`: an `end` or `}` with nothing open, or a block (or a
+ *   multi-line construct such as `accDescr {` or a state `note`) never closed
+ * - `open-string`: an odd number of `"` leaves a string open to the end
+ * - `fence-indent`: a line of a fenced block lacks the fence's indentation
+ * - `mixed-line-endings`: the block (or `.mmd` file) mixes CRLF and LF
+ * - `unclosed-fence`: the block's fence is never closed
+ *
+ * @public
+ */
+export type FormatSkipReason =
+  | 'unbalanced-blocks'
+  | 'open-string'
+  | 'fence-indent'
+  | 'mixed-line-endings'
+  | 'unclosed-fence';
+
+/**
+ * A short description of each {@link FormatSkipReason}, as `mermaid-lint fmt`
+ * prints it after `left unformatted: `.
+ *
+ * @public
+ */
+export const FORMAT_SKIP_REASONS: Readonly<Record<FormatSkipReason, string>> = {
+  'unbalanced-blocks':
+    'its blocks do not balance (an `end` or `}` with nothing open, or a block never closed)',
+  'open-string': 'an odd number of `"` leaves a string open',
+  'fence-indent': "a line lacks the fence's indentation",
+  'mixed-line-endings': 'it mixes CRLF and LF line endings',
+  'unclosed-fence': 'its fence is never closed',
+};
+
+/**
+ * A Mermaid block {@link formatTextWithReport} left as it was, though its
+ * diagram type is one the formatter lays out.
+ *
+ * @public
+ */
+export interface FormatSkip {
+  /**
+   * 1-based line of the block in the document: its opening fence, or 1 for a
+   * `.mmd` file.
+   */
+  line: number;
+  /** Why it was left alone. */
+  reason: FormatSkipReason;
+}
+
+/**
+ * The result of {@link formatTextWithReport}.
+ *
+ * @public
+ */
+export interface FormatReport {
+  /** The formatted text, as {@link formatText} returns it. */
+  text: string;
+  /** The blocks left unformatted, in document order. */
+  skipped: FormatSkip[];
+}
+
 function indentUnit(opts?: FormatOptions): string {
   const indent = opts?.indent ?? 4;
   return indent === 'tab' ? '\t' : ' '.repeat(indent);
@@ -59,24 +121,31 @@ function indentUnit(opts?: FormatOptions): string {
  * stray quote as an open string only means the formatter declines to touch the
  * lines after it.
  */
-type Region = { until: (trimmed: string) => boolean } | null;
+type Region = {
+  until: (trimmed: string) => boolean;
+  /** Left open at the end, why the body is declined. */
+  reason: FormatSkipReason;
+} | null;
 
 function openRegion(trimmed: string, family: Family): Region {
   if (trimmed.startsWith('%%{') && !trimmed.includes('}%%')) {
-    return { until: (t) => t.includes('}%%') };
+    return { until: (t) => t.includes('}%%'), reason: 'unbalanced-blocks' };
   }
   if (/^accDescr\s*\{/.test(trimmed) && !trimmed.includes('}')) {
-    return { until: (t) => t.includes('}') };
+    return { until: (t) => t.includes('}'), reason: 'unbalanced-blocks' };
   }
   if (
     family === 'state' &&
     /^note\s+(?:left|right)\s+of\s/i.test(trimmed) &&
     !trimmed.includes(':')
   ) {
-    return { until: (t) => /^end\s+note\b/i.test(t) };
+    return {
+      until: (t) => /^end\s+note\b/i.test(t),
+      reason: 'unbalanced-blocks',
+    };
   }
   if (!trimmed.startsWith('%%') && countQuotes(trimmed) % 2 === 1) {
-    return { until: (t) => countQuotes(t) % 2 === 1 };
+    return { until: (t) => countQuotes(t) % 2 === 1, reason: 'open-string' };
   }
   return null;
 }
@@ -138,8 +207,25 @@ function depthChange(
  * @public
  */
 export function formatBlockBody(body: string, opts?: FormatOptions): string {
+  const laid = layoutBody(body, opts);
+  return 'text' in laid ? laid.text : body;
+}
+
+/** Whether `fmt` lays out a body of this diagram type at all. */
+function isFormattable(body: string): boolean {
+  return FAMILIES[detectDiagramType(body)] !== undefined;
+}
+
+/**
+ * {@link formatBlockBody}, saying why when it declines a body whose type it
+ * lays out. A type it does not lay out comes back as `{ text: body }`.
+ */
+function layoutBody(
+  body: string,
+  opts?: FormatOptions,
+): { text: string } | { skip: FormatSkipReason } {
   const family = FAMILIES[detectDiagramType(body)];
-  if (!family) return body;
+  if (!family) return { text: body };
   const unit = indentUnit(opts);
 
   const lines = body.split('\n');
@@ -172,10 +258,10 @@ export function formatBlockBody(body: string, opts?: FormatOptions): string {
       ? { close: false, open: false, branch: false }
       : depthChange(trimmed, family);
     if (change.close) {
-      if (depth === 0) return body;
+      if (depth === 0) return { skip: 'unbalanced-blocks' };
       depth--;
     }
-    if (change.branch && depth === 0) return body;
+    if (change.branch && depth === 0) return { skip: 'unbalanced-blocks' };
     const level =
       seenHeader && !isHeader ? 1 + depth - (change.branch ? 1 : 0) : 0;
 
@@ -188,8 +274,9 @@ export function formatBlockBody(body: string, opts?: FormatOptions): string {
     if (isHeader) seenHeader = true;
     if (change.open) depth++;
   }
-  if (depth !== 0 || region) return body;
-  return out.join('\n');
+  if (region) return { skip: region.reason };
+  if (depth !== 0) return { skip: 'unbalanced-blocks' };
+  return { text: out.join('\n') };
 }
 
 /**
@@ -200,7 +287,8 @@ export function formatBlockBody(body: string, opts?: FormatOptions): string {
  * Text outside Mermaid blocks is never touched. A fenced block keeps its fence
  * lines and the fence's indentation prefix; one whose lines do not all carry
  * that prefix, an unclosed fence, and a block mixing CRLF and LF are left as
- * they are. A block's line endings are preserved.
+ * they are. A block's line endings are preserved. To learn which blocks were
+ * left alone, and why, use {@link formatTextWithReport}.
  *
  * @param src - Original document contents.
  * @param opts - Path, fence markers and indentation.
@@ -211,9 +299,37 @@ export function formatText(
   src: string,
   opts?: FormatOptions & { path?: string; fences?: readonly FenceMarker[] },
 ): string {
+  return formatTextWithReport(src, opts).text;
+}
+
+/**
+ * {@link formatText}, also listing each Mermaid block it left unformatted
+ * though it lays out that block's diagram type: its blocks do not balance, a
+ * string is left open, its lines lack the fence's indentation, it mixes CRLF
+ * and LF, or its fence is never closed. A block of a type the formatter does
+ * not lay out is not listed: leaving it alone is by design, not a skip.
+ *
+ * @param src - Original document contents.
+ * @param opts - Path, fence markers and indentation.
+ * @returns The formatted text and the skipped blocks, in document order.
+ * @public
+ */
+export function formatTextWithReport(
+  src: string,
+  opts?: FormatOptions & { path?: string; fences?: readonly FenceMarker[] },
+): FormatReport {
+  const skipped: FormatSkip[] = [];
   if (opts?.path?.endsWith('.mmd')) {
+    const skip = (reason: FormatSkipReason): FormatReport => ({
+      text: src,
+      skipped: [{ line: 1, reason }],
+    });
     const eol = lineEnding(src.split('\n'));
-    if (eol === null) return src;
+    if (eol === null) {
+      return isFormattable(src.replace(/\r/g, ''))
+        ? skip('mixed-line-endings')
+        : { text: src, skipped };
+    }
     const normalized = eol === '\r\n' ? src.replace(/\r\n/g, '\n') : src;
     // A loop, not /\n+$/: that regex is quadratic on a long run of newlines
     // followed by anything else (js/polynomial-redos).
@@ -221,13 +337,17 @@ export function formatText(
     while (end > 0 && normalized[end - 1] === '\n') end--;
     const trailing = end < normalized.length;
     const body = normalized.slice(0, end);
-    const formatted = formatBlockBody(body, opts);
-    if (formatted === body) return src;
-    return (formatted + (trailing ? '\n' : '')).replace(/\n/g, eol);
+    const laid = layoutBody(body, opts);
+    if ('skip' in laid) return skip(laid.skip);
+    if (laid.text === body) return { text: src, skipped };
+    return {
+      text: (laid.text + (trailing ? '\n' : '')).replace(/\n/g, eol),
+      skipped,
+    };
   }
 
   const openRe = makeFenceOpenRe(opts?.fences ?? ALL_FENCE_MARKERS);
-  if (!openRe) return src;
+  if (!openRe) return { text: src, skipped };
   const lines = src.split('\n');
   const result: string[] = [];
   let i = 0;
@@ -236,6 +356,7 @@ export function formatText(
     result.push(lines[i]);
     i++;
     if (!m) continue;
+    const line = i; // the opening fence, 1-based
     const prefix = m[1];
     const closeRe = makeFenceCloseRe(prefix, m[2]);
     const start = i;
@@ -243,14 +364,23 @@ export function formatText(
     const bodyLines = lines.slice(start, i);
     if (i >= lines.length) {
       // Unclosed: leave it for --fix, which knows how to close it.
+      if (isFormattable(looseBody(bodyLines, prefix))) {
+        skipped.push({ line, reason: 'unclosed-fence' });
+      }
       result.push(...bodyLines);
       continue;
     }
-    result.push(...formatFenced(bodyLines, prefix, opts));
+    const fenced = formatFenced(bodyLines, prefix, opts);
+    if ('skip' in fenced) {
+      skipped.push({ line, reason: fenced.skip });
+      result.push(...bodyLines);
+    } else {
+      result.push(...fenced.lines);
+    }
     result.push(lines[i]); // the closing fence
     i++;
   }
-  return result.join('\n');
+  return { text: result.join('\n'), skipped };
 }
 
 /** `'\r\n'` or `'\n'` if every line ending in `lines` agrees, else `null`. */
@@ -264,25 +394,47 @@ function lineEnding(lines: string[]): '\r\n' | '\n' | null {
   return crlf === ended.length ? '\r\n' : null;
 }
 
+/**
+ * A fenced block's body as best it can be read when it cannot be formatted,
+ * only to tell its diagram type: CRs dropped, and the fence's indentation
+ * removed where a line has it.
+ */
+function looseBody(bodyLines: string[], prefix: string): string {
+  return bodyLines
+    .map((raw) => {
+      const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
+      return line.startsWith(prefix) ? line.slice(prefix.length) : line;
+    })
+    .join('\n');
+}
+
 function formatFenced(
   bodyLines: string[],
   prefix: string,
   opts?: FormatOptions,
-): string[] {
+): { lines: string[] } | { skip: FormatSkipReason } {
+  const unchanged = { lines: bodyLines };
+  const decline = (reason: FormatSkipReason) =>
+    isFormattable(looseBody(bodyLines, prefix)) ? { skip: reason } : unchanged;
   const crCount = bodyLines.filter((l) => l.endsWith('\r')).length;
-  if (crCount !== 0 && crCount !== bodyLines.length) return bodyLines;
+  if (crCount !== 0 && crCount !== bodyLines.length) {
+    return decline('mixed-line-endings');
+  }
   const cr = crCount === 0 ? '' : '\r';
   const stripped: string[] = [];
   for (const raw of bodyLines) {
     const line = cr ? raw.slice(0, -1) : raw;
     if (line.startsWith(prefix)) stripped.push(line.slice(prefix.length));
     else if (line.trim().length === 0) stripped.push('');
-    else return bodyLines;
+    else return decline('fence-indent');
   }
   const body = stripped.join('\n');
-  const formatted = formatBlockBody(body, opts);
-  if (formatted === body) return bodyLines;
-  return formatted
-    .split('\n')
-    .map((l) => (l.length === 0 ? cr : `${prefix}${l}${cr}`));
+  const laid = layoutBody(body, opts);
+  if ('skip' in laid) return laid;
+  if (laid.text === body) return unchanged;
+  return {
+    lines: laid.text
+      .split('\n')
+      .map((l) => (l.length === 0 ? cr : `${prefix}${l}${cr}`)),
+  };
 }

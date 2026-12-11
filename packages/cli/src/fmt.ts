@@ -1,19 +1,27 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { formatText } from '@mermaid-lint/core';
+import {
+  FORMAT_SKIP_REASONS,
+  type FormatSkip,
+  formatTextWithReport,
+} from '@mermaid-lint/core';
 import { parseArgs } from './args.js';
 import { prepareRun } from './setup.js';
 
 export function printFmtHelp(
   out: NodeJS.WritableStream = process.stdout,
 ): void {
-  out.write(`Usage: mermaid-lint fmt [--check] [--indent <n|tab>] [--all] [--changed | --since <ref>] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [paths...] [-]
+  out.write(`Usage: mermaid-lint fmt [--check] [--indent <n|tab>] [--quiet] [--all] [--changed | --since <ref>] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [paths...] [-]
 
 Lay out Mermaid diagrams: indent blocks by nesting, trim trailing whitespace,
 and collapse runs of blank lines. Only whitespace changes, so a formatted
 diagram renders as the original did. Formats flowchart, graph,
 sequenceDiagram and stateDiagram; every other diagram type, frontmatter and
-multi-line text are left as they are. Files are found as mermaid-lint finds
-them, and the config file's "files", "ignore", "extensions" and "fences" apply.
+multi-line text are left as they are. A diagram fmt cannot lay out safely
+(unbalanced blocks, an open string, a fenced block lacking the fence's
+indentation or mixing CRLF and LF, an unclosed fence) is left as it is, with a
+"note: <file>:<line>: left unformatted: <reason>" on stderr. Files are found as
+mermaid-lint finds them, and the config file's "files", "ignore", "extensions"
+and "fences" apply.
 
   paths              Files or glob patterns to format. Overrides default discovery.
   -                  Read from stdin, as a lint run does (a bare diagram, or
@@ -23,10 +31,11 @@ them, and the config file's "files", "ignore", "extensions" and "fences" apply.
                      1 if there are any.
   --indent <n|tab>   One indentation level: 1 to 8 spaces, or tab. Overrides the
                      config file's "fmt": { "indent": ... } (default: 4).
+  --quiet            Do not print a note for each diagram left unformatted.
   --all, --no-gitignore, --include, --exclude, --ext, --changed, --since
                      Choose files as for a lint run; see mermaid-lint --help.
 
-Exit codes:
+Exit codes (a diagram left unformatted is not a failure):
   0  nothing to do, or every file written (or, with --check, already formatted)
   1  --check found files that would change, or a file could not be read or
      written
@@ -51,6 +60,14 @@ export async function runFmt(argv: string[]): Promise<number> {
   const { files, fences, stdinEntry } = prepared;
   // --indent, then the config file's fmt.indent, then formatText's default.
   const opts = { fences, indent: args.indent ?? prepared.fmtIndent };
+  const note = (file: string, skipped: readonly FormatSkip[]) => {
+    if (args.quiet) return;
+    for (const { line, reason } of skipped) {
+      process.stderr.write(
+        `note: ${file}:${line}: left unformatted: ${FORMAT_SKIP_REASONS[reason]}\n`,
+      );
+    }
+  };
 
   if (stdinEntry) {
     if (files.length > 0) {
@@ -60,10 +77,11 @@ export async function runFmt(argv: string[]): Promise<number> {
       return 2;
     }
     // A bare diagram is formatted as one, as the lint run reads it.
-    const formatted = formatText(stdinEntry.content, {
-      ...opts,
-      path: stdinEntry.lintPath,
-    });
+    const { text: formatted, skipped } = formatTextWithReport(
+      stdinEntry.content,
+      { ...opts, path: stdinEntry.lintPath },
+    );
+    note('<stdin>', skipped);
     if (args.check) {
       if (formatted === stdinEntry.content) return 0;
       process.stderr.write('<stdin> would be reformatted\n');
@@ -85,7 +103,11 @@ export async function runFmt(argv: string[]): Promise<number> {
       failed++;
       continue;
     }
-    const formatted = formatText(content, { ...opts, path: file });
+    const { text: formatted, skipped } = formatTextWithReport(content, {
+      ...opts,
+      path: file,
+    });
+    note(file, skipped);
     if (formatted === content) continue;
     changed++;
     if (args.check) {
