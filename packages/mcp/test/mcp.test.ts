@@ -1601,6 +1601,38 @@ describe('MCP server fix_mermaid', () => {
       }
     });
 
+    describe('format_mermaid never loads the project mermaid', () => {
+      it('works without --allow-js-config', async () => {
+        const { dir } = await stubProject('12.2.0', '');
+        const response = await call(await connect(dir), 'format_mermaid', {
+          diagram: VALID,
+        });
+        expect(response.isError).toBeFalsy();
+      });
+
+      it('works through a path outside the server directory', async () => {
+        const { dir } = await stubProject('12.2.0', '');
+        const response = await call(
+          await connect(project(), true),
+          'format_mermaid',
+          { diagram: VALID, path: join(dir, 'doc.mmd') },
+        );
+        expect(response.isError).toBeFalsy();
+      });
+
+      it('works with an unsupported project mermaid', async () => {
+        const { dir } = await stubProject('11.4.0', '');
+        const response = await call(
+          await connect(dir, true),
+          'format_mermaid',
+          {
+            diagram: VALID,
+          },
+        );
+        expect(response.isError).toBeFalsy();
+      });
+    });
+
     it('rejects a project mermaid below the supported major', async () => {
       const { dir } = await stubProject('11.4.0', '');
       const response = await call(
