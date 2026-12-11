@@ -1,0 +1,96 @@
+# Agent guide — docs site (`docs-site/`)
+
+Rules for the private Astro [Starlight](https://starlight.astro.build) app that
+builds [docs.mermaidlint.com](https://docs.mermaidlint.com). The root
+[AGENTS.md](../AGENTS.md) still applies; this adds to it. Never published, so a
+change here needs no version bump.
+
+## Commands (from the repo root)
+
+```sh
+pnpm -r build                        # first: the site validates diagrams with the built core
+pnpm docs-site:dev                   # dev server
+pnpm docs-site:build                 # build into docs-site/dist/
+pnpm exec tsc --noEmit -p docs-site  # type-check; needs the .astro/ types a build or dev run makes
+pnpm vitest run docs-site/test       # tests; built-site.test.ts skips without dist/
+```
+
+- **Node >= 22.23.4** (Astro 7), above the repo's `engines.node`: use `.nvmrc`.
+  CI builds the site only on that Node, never in the Node matrix.
+- **`package.json` holds only `docs-site:*` scripts**, which the root forwards
+  to; `test/scaffold.test.ts` checks the list.
+
+## Dependencies
+
+- **One lockfile: the root `pnpm-lock.yaml`.** The site is a workspace member
+  and uses core as `workspace:*`, so no lockfile, `.npmrc` or install of its
+  own. Add from the root: `pnpm --filter mermaid-lint-docs-site add -E <pkg>`.
+- **Exact pins only** (`1.2.3`, `workspace:*`, `catalog:`); the scaffold test
+  fails on a range.
+- **`mermaid` stays on core's exact version**, so the site renders what core
+  validated. Dependabot bumps it in its own group; the rest of the toolchain
+  moves in the `docs-site` group.
+
+## Content
+
+- **Pages come from `src/content-sync/manifest.ts`.** The repo's Markdown is
+  synced into the gitignored `src/content/docs/`; only `index.mdx` is
+  hand-written. A new `docs/*.md`, package README or root-README `##` section
+  needs an entry there or `test/manifest.test.ts` fails.
+- **Source Markdown stays plain GFM** (no frontmatter, MDX or Starlight
+  syntax): it also renders on GitHub and npm, and the sync rewrites links by
+  source offset.
+- **Mermaid fences become figures** (`src/mermaid/remark-mermaid-figures.ts`)
+  when core's validator accepts them; a rejected one stays a visible code block.
+- **Smartypants stays off**: it changes heading ids and breaks anchors.
+  `starlight-links-validator` fails the build on a broken internal link.
+
+## Copied code and overrides
+
+- **`src/mermaid/client/` and `src/mermaid/mermaid-meta.ts` are copies** from
+  `jasonworden/astro-mermaid-starter`; each file's first line names the commit.
+  Change them there first, then copy them here and update that line.
+- **Starlight overrides** (`components` in `astro.config.ts`):
+  `MarkdownContent` (adds the Mermaid runtime), `ThemeSelect` (the sun/moon
+  switch shared with jasonworden.com and astro-mermaid-starter),
+  `SocialIcons` and `EditLink` (open in a new tab).
+- **An override replaces Starlight's component outright**, so upstream fixes
+  stop arriving. On a Starlight bump, diff each one against
+  `node_modules/@astrojs/starlight/components/` and carry over what changed.
+- **`ThemeSelect` keeps Starlight's theme contract**: `<html data-theme>` and
+  `localStorage['starlight-theme']`, which Starlight reads before first paint
+  and the Mermaid re-render watches. Don't rename either.
+
+## External links
+
+Every link to another host opens in a new tab with `rel="noopener"`.
+`src/rehype-external-links.ts` does it for content; links rendered outside the
+content set it themselves (the `SocialIcons` and `EditLink` overrides, the
+hero's `attrs` in `index.mdx`). A new component that renders an external link
+must set both attributes; `test/built-site.test.ts` checks every built link.
+
+## Tests and CI
+
+- `test/` (except `built-site.test.ts`) runs in `pnpm test`, in the Node matrix
+  and on Windows. `test/mermaid-client/` covers the copied client in happy-dom.
+- `test/built-site.test.ts` checks `dist/`: the API reference, reserved paths
+  and links. It runs in CI's `quality` job after the site build, type-check and
+  Cloudflare check. A new built-output check goes there; never write a test
+  that builds the site itself.
+- Look at a UI change in `pnpm docs-site:dev`: both themes and a narrow
+  viewport (the mobile menu renders its own copy of the header controls).
+- **Deploy only through `ci.yml`**: its `deploy docs` job calls `docs.yml` on a
+  push to `main` once CI passes. Don't give `docs.yml` its own `push` trigger.
+- **Nothing at the root of `dist/` as `functions/` or `_worker.js`**: Cloudflare
+  Pages reserves both and silently drops them. starlight-typedoc's `functions/`
+  stays under `/api/`. See
+  [docs/cloudflare-docs-setup.md](../docs/cloudflare-docs-setup.md).
+
+## Gotchas
+
+- After changing the remark plugin, delete `.astro/data-store.json` and restart
+  the dev server: Astro's dev content cache is keyed on the source, not the
+  plugin.
+- `dist/`, `.astro/`, `public/repo-assets/` and the generated pages are
+  ignored by Biome, typos and the dogfood run (`biome.json`, `_typos.toml`,
+  `.mermaidlintrc.json`). A new generated path needs the same.

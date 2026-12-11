@@ -33,37 +33,17 @@ these are *warnings*, opt-in via `strict`. See
 **`docs-site/` is not a package you publish.** It is a private Astro
 [Starlight](https://starlight.astro.build) app that builds
 [docs.mermaidlint.com](https://docs.mermaidlint.com) from the Markdown already
-in the repo.
+in the repo (`pnpm docs-site:dev`, `pnpm docs-site:build`; both need
+`pnpm -r build` first). Its own rules are in
+[docs-site/AGENTS.md](docs-site/AGENTS.md). Two of them bind changes outside
+the site:
 
-- **Commands.** `pnpm docs-site:dev` and `pnpm docs-site:build`. The build needs
-  `pnpm -r build` first: it validates diagrams with the built core and reads
-  core's source for the API reference under `/api/`.
-- **Pages come from a manifest.** They are generated into the gitignored
-  `docs-site/src/content/docs/` from `docs-site/src/content-sync/manifest.ts`
-  (`PAGES`, `README_ALIASES`, `README_EXCLUDED`, `EXCLUDED_SOURCES`); only
-  `index.mdx` is hand-written. A new `docs/*.md`, package README or root-README
-  `##` section must be added there as a page, or to its exclude list:
-  `docs-site/test/manifest.test.ts` (part of `pnpm test`) fails otherwise.
-- **Source Markdown stays plain GFM.** No frontmatter, MDX or Starlight syntax;
-  the sync rewrites links by source offset. A valid `mermaid` fence is replaced
-  by a rendered figure, with its source behind the lightbox's source button (the
-  fence moves into a hidden `.mermaid-source` block that Expressive Code
-  highlights); one that core's validator rejects stays a visible code block.
-- **The Mermaid client files are copies.** `docs-site/src/mermaid/client/` and
-  `docs-site/src/mermaid/mermaid-meta.ts` come from
-  `jasonworden/astro-mermaid-starter` (see their provenance comments); keep
-  them in step with it. `biome.json` has an override for the client files
-  (`docs-site/src/mermaid/client/**` and their tests).
-- **Ignores.** Build output (`docs-site/dist/`, `.astro/`), the copied images
-  (`public/repo-assets/`) and the generated pages are left out of Biome, typos
-  and the dogfood run (`biome.json`, `_typos.toml`, `.mermaidlintrc.json`);
-  knip needs no entry for the site.
-- **Dev gotcha.** After changing the remark plugin (not after editing docs),
-  delete `docs-site/.astro/data-store.json` and restart `pnpm docs-site:dev`:
-  Astro's dev content cache is keyed on the source, not the plugin.
-- **Node.** Astro 7 needs Node >= 22.23.4, above `engines.node`, so the site is
-  built only on the `.nvmrc` Node (`quality`, `release.yml` and `docs.yml`),
-  never in the Node matrix.
+- **A new `docs/*.md`, package README or root-README `##` section needs a
+  manifest entry.** Add it to `docs-site/src/content-sync/manifest.ts` as a
+  page or to an exclude list; `docs-site/test/manifest.test.ts` (part of
+  `pnpm test`) fails otherwise.
+- **Source Markdown stays plain GFM.** No frontmatter, MDX or Starlight
+  syntax: the same files render on GitHub and npm.
 
 **Integrations are thin.** They extract Mermaid blocks from the host's AST (or
 via core's extractor) and delegate to core's shared adapter —
@@ -209,7 +189,7 @@ CI (`.github/workflows/ci.yml`) has four jobs plus a gate and a deploy:
   depend on the Node version, one step each: Biome (`pnpm lint`), typos,
   knip, actionlint + zizmor, build, `lint:mermaid`, and the docs site step
   (build, then type-check, because the build generates the types the check
-  needs; then the Cloudflare safety check, and `docs-site/test/api.test.ts`,
+  needs; then the Cloudflare safety check, and `docs-site/test/built-site.test.ts`,
   which needs the built site and so runs nowhere else). Each step runs even if
   an earlier one failed
   (`if: !cancelled() && steps.setup.outcome == 'success'`); `lint:mermaid` and
@@ -332,7 +312,8 @@ Workflow rules:
   never fix a failed release by adding a token secret.
 - **Read the closest `AGENTS.md` first.** When editing inside a package or
   subdirectory, follow the nearest guide before this root one; `packages/vscode/AGENTS.md`
-  is especially important for extension work.
+  is especially important for extension work, and `docs-site/AGENTS.md` for
+  the docs site.
 - **Keep published packages on the declared runtime floor.** Code in published
   packages must stay compatible with `package.json` `engines.node` (`>=22.12.0`,
   the floor mermaid 12 itself declares); CI's
