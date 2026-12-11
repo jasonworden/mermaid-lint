@@ -38,6 +38,7 @@ npx mermaid-lint doctor                 # report on the repo's diagrams (see Doc
 npx mermaid-lint fmt                    # lay out diagrams: indentation, blank lines (see Formatting below)
 npx mermaid-lint fmt --check            # in CI: exit 1 if any diagram needs formatting
 npx mermaid-lint check                  # in CI: lint, then fmt --check, in one run (see Check below)
+npx mermaid-lint fix                    # --fix, then fmt, written in place: the fix for what check reports
 ```
 
 ## Stdin
@@ -275,7 +276,7 @@ summary line ends the run on stderr:
 
 ```text
 checked 14 diagrams in 9 files — 1 failure, 2 files would be reformatted
-run mermaid-lint fmt to reformat
+run mermaid-lint fix to fix what can be fixed and reformat
 ```
 
 It takes lint's file selection (paths, globs, `--include`, `--exclude`,
@@ -305,6 +306,37 @@ and does not read stdin.
 - Close unclosed Markdown code fences when the CLI owns the file rewrite.
 
 Semantic findings are reported but never auto-changed.
+
+### `mermaid-lint fix`
+
+`mermaid-lint fix` is the one command for what [`check`](#check) reports: it
+applies `--fix`'s corrections, then [`fmt`](#formatting)'s layout, and writes
+the result.
+
+```bash
+npx mermaid-lint fix
+npx mermaid-lint fix --since origin/main
+```
+
+Fixes come first and the layout last. `--fix` never changes a line count, which
+the markdownlint, remark and textlint fixers depend on, while `fmt` is free to;
+laying out the fixed text means no line has to be mapped through a layout
+change. The same reason keeps `fix` out of those hosts' fixers: it is
+CLI-only.
+
+It then lints the text it wrote and prints what is left (errors only a person
+can fix, and warnings) at their lines and columns in the formatted file, as
+`mermaid-lint` would print them on a second run. It prints `fixed: <file>` for
+each file it rewrote, and a summary on stderr. Running it again changes
+nothing.
+
+It takes lint's file selection, `--strict`, `--quiet`, `--no-semantic`, and
+`fmt`'s `--indent` (which overrides the config's `fmt.indent`). It exits `0`
+when nothing is left to report, `1` when findings remain that fail the lint
+run (or warnings, under `--strict`), and `2` for a usage error, a file that
+cannot be read or written, or no files found. It has no `--check` (that is
+`check`), no `--format`, and does not read stdin; `--fix` and `fmt` each still
+work on their own.
 
 ## Formatting
 

@@ -87,7 +87,8 @@ Run `npx mermaid-lint fmt` to lay out diagrams: indent blocks by nesting, trim
 trailing whitespace, and collapse blank lines, in flowchart, sequence, and
 state diagrams. Only whitespace changes, so diagrams render as before. Use
 `fmt --check` in CI (`fmt --diff` also prints what would change), or
-`mermaid-lint check`, which runs the lint and `fmt --check` in one pass. Like the
+`mermaid-lint check`, which runs the lint and `fmt --check` in one pass;
+`mermaid-lint fix` applies `--fix` and then `fmt`, the one fix for both. Like the
 lint run, it ends with a summary line on stderr. See
 [Formatting](docs/cli.md#formatting). markdownlint, remark, and textlint can
 also report unformatted diagrams through an opt-in, report-only rule

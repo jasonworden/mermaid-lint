@@ -21,7 +21,7 @@ these are *warnings*, opt-in via `strict`. See
 | Package | What it is |
 |---|---|
 | `@mermaid-lint/core` | The engine: extraction, validation, semantic checks, discovery, config, autofix. Everything else depends on it. |
-| `@mermaid-lint/cli` | `mermaid-lint` command — scans files / stdin, `--fix`, text, JSON, or SARIF output, `fmt` (whitespace-only layout of flowchart, sequence, and state diagrams), `check` (lint then `fmt --check` in one pass, for CI and pre-commit), and `doctor` (a read-only repo report). |
+| `@mermaid-lint/cli` | `mermaid-lint` command — scans files / stdin, `--fix`, text, JSON, or SARIF output, `fmt` (whitespace-only layout of flowchart, sequence, and state diagrams), `check` (lint then `fmt --check` in one pass, for CI and pre-commit), `fix` (`--fix` then `fmt`, written; CLI-only), and `doctor` (a read-only repo report). |
 | `@mermaid-lint/markdownlint` | markdownlint async custom rules — one per check (`mermaid-syntax` + `mermaid-<rule-id>`); `recommended`/`all` bundles. `mermaid-syntax` also emits `fixInfo`, so `markdownlint-cli2 --fix` mechanically corrects blocks (arrows, missing colons) via core's `fixBlockBody`. |
 | `@mermaid-lint/remark` | remark-lint plugin (`strict` + per-rule `rules` options). remark has no lint-fixer API, so autofix ships as a **separate transformer** `remarkMermaidFix` (mutates `Code` node values via core's `fixBlockBody`); takes effect on `remark --output`. |
 | `@mermaid-lint/textlint` | textlint rule (`strict` + per-rule `rules` options); also a **fixer** (`{ linter, fixer }`), so `textlint --fix` mechanically corrects blocks via core's `fixBlockBody` (whole-node `replaceText`). |
@@ -253,7 +253,10 @@ ESLint** — and run the repo's pinned binaries rather than `npx`; see
   `private` (Marketplace, not npm) but still ships a README.
 - **Treat `fixBlockBody` as a mechanical contract.** Keep it line-count
   preserving and limited to syntax-only fixes so markdownlint, remark, and
-  textlint can map fixes back to source correctly.
+  textlint can map fixes back to source correctly. `mermaid-lint fix` runs it
+  (through `fixText`) and then `fmt`, in that order, so the layout is applied
+  to fixed text; since `fmt` changes line counts, that command stays CLI-only
+  and is never wired into the host fixers.
 - **When validation behavior changes, update core first and test both surfaces.**
   For extraction, line mapping, or diagnostics, cover fenced Markdown and
   standalone `.mmd` flows whenever they could differ.

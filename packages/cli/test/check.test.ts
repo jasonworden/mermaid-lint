@@ -39,6 +39,8 @@ function git(cwd: string, ...args: string[]) {
   );
 }
 
+/** The one command check names to clear what it found. */
+const HINT = 'run mermaid-lint fix to fix what can be fixed and reformat';
 const md = (body: string) => `# Doc\n\n\`\`\`mermaid\n${body}\`\`\`\n`;
 /** Valid and formatted. */
 const CLEAN_MMD = 'flowchart LR\n    A --> B\n';
@@ -66,6 +68,7 @@ describe('mermaid-lint check', () => {
       expect(r.stderr).toContain(
         'checked 1 diagram in 1 file — all valid and formatted',
       );
+      expect(r.stderr).not.toContain(HINT);
     });
 
     it('exits 1 on a lint error alone', () => {
@@ -75,6 +78,7 @@ describe('mermaid-lint check', () => {
       expect(r.stdout).toMatch(new RegExp(`^${name}:\\d+:\\d+: parse error:`));
       expect(r.stdout).not.toContain('would reformat');
       expect(r.stderr).toContain('— 1 failure\n');
+      expect(r.stderr).toContain(HINT);
     });
 
     it('exits 1 on a file that would reformat alone, and writes nothing', () => {
@@ -83,7 +87,7 @@ describe('mermaid-lint check', () => {
       expect(r.status).toBe(1);
       expect(r.stdout).toBe(`${name}: would reformat\n`);
       expect(r.stderr).toContain('— 1 file would be reformatted\n');
-      expect(r.stderr).toContain('run mermaid-lint fmt to reformat');
+      expect(r.stderr).toContain(HINT);
       expect(readFileSync(join(dir, name), 'utf8')).toBe(messy);
     });
 

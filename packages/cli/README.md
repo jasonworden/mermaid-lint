@@ -35,6 +35,7 @@ mermaid-lint fmt                    # lay out diagrams: indentation, blank lines
 mermaid-lint fmt --check            # exit 1 if any diagram needs formatting
 mermaid-lint fmt --diff             # as --check, and print what would change as a diff
 mermaid-lint check                  # lint, then fmt --check, in one run: the one for CI and pre-commit
+mermaid-lint fix                    # --fix, then fmt, written in place: the fix for what check reports
 ```
 
 **Exit codes:** `0` = all valid · `1` = validation failures (or warnings with `--strict`) · `2` = usage/IO error
@@ -64,6 +65,12 @@ found. It takes lint's file selection and `--strict`, `--quiet` and
 `--no-semantic`, writes nothing, and prints text only. Put it in CI and
 pre-commit (the `mermaid-lint-check` hook) so formatting is not left out. See
 [docs/cli.md](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#check).
+
+`mermaid-lint fix` clears what `check` fails on: it applies `--fix`'s
+mechanical corrections, then `fmt`'s layout, writes the result, and reports
+what is left (errors only a person can fix) at its lines in the written file.
+A second run changes nothing. See
+[docs/cli.md](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#mermaid-lint-fix).
 
 ## Configuration
 
