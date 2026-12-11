@@ -312,6 +312,31 @@ describe('formatBlockBody', () => {
     );
   });
 
+  it('indents ER entity bodies and keeps the tail of classDef and style', () => {
+    const input = lines(
+      'erDiagram',
+      'CUSTOMER {',
+      '  string name PK "the  name"  ',
+      '}',
+      '  A { string x }',
+      'classDef big fill:#f9f  ',
+      '   style A fill:#ccc ',
+      'class A big  ',
+    );
+    expect(formatBlockBody(input)).toBe(
+      lines(
+        'erDiagram',
+        '    CUSTOMER {',
+        '        string name PK "the  name"',
+        '    }',
+        '    A { string x }',
+        '    classDef big fill:#f9f  ',
+        '    style A fill:#ccc ',
+        '    class A big',
+      ),
+    );
+  });
+
   it('treats a single-line subgraph as opening nothing', () => {
     const input = lines('flowchart TD', 'subgraph S; A; end', 'B');
     expect(formatBlockBody(input)).toBe(
