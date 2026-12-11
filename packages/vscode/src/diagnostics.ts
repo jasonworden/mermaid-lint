@@ -65,6 +65,25 @@ function makeDiag(
   };
 }
 
+/**
+ * A config problem (an invalid setting, or a project mermaid that cannot be
+ * loaded) as the one diagnostic a document gets: an error on line 1, as the
+ * CLI and MCP server stop with a config error rather than lint.
+ */
+export function configErrorDiagnostic(
+  text: string,
+  message: string,
+): MermaidDiagnostic {
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  return makeDiag(
+    lines,
+    1,
+    undefined,
+    `mermaid-lint config error: ${message}`,
+    'error',
+  );
+}
+
 export async function computeMermaidDiagnostics(
   path: string,
   text: string,
@@ -96,15 +115,7 @@ export async function computeMermaidDiagnostics(
     );
   } catch (err: unknown) {
     if (!(err instanceof MermaidSourceError)) throw err;
-    return [
-      makeDiag(
-        lines,
-        1,
-        undefined,
-        `mermaid-lint config error: ${err.message}`,
-        'error',
-      ),
-    ];
+    return [configErrorDiagnostic(text, err.message)];
   }
 
   const out = diagnostics.map((d) => {

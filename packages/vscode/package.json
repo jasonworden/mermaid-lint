@@ -35,7 +35,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "In an untrusted workspace, \"mermaid\": \"project\" is ignored and the bundled mermaid is used."
+      "description": "In an untrusted workspace, JavaScript config files are not loaded and \"mermaid\": \"project\" is ignored (the bundled mermaid is used)."
     }
   },
   "contributes": {

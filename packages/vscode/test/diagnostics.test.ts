@@ -1,9 +1,13 @@
 import { mkdtemp, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { validateConfig } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import { makeMermaidProject } from '../../core/test/helpers/mermaid-project.js';
-import { computeMermaidDiagnostics } from '../src/diagnostics.js';
+import {
+  computeMermaidDiagnostics,
+  configErrorDiagnostic,
+} from '../src/diagnostics.js';
 import { computeFix } from '../src/fix.js';
 
 // Valid + invalid fixtures. The invalid body has an unterminated edge label
@@ -274,6 +278,24 @@ describe('computeMermaidDiagnostics — project mermaid', () => {
     expect(diags).toHaveLength(1);
     expect(diags[0]).toMatchObject({ startLine: 0, severity: 'error' });
     expect(diags[0].message).toMatch(/^mermaid-lint config error: /);
+  });
+});
+
+describe('configErrorDiagnostic', () => {
+  it('reports an invalid "mermaid" setting as one error on line 1', () => {
+    const problem = validateConfig({ mermaid: 'projct' } as never);
+    expect(problem).toBeDefined();
+    expect(
+      configErrorDiagnostic(`# Title\n\n${VALID_MD}`, problem ?? ''),
+    ).toEqual({
+      startLine: 0,
+      startCol: 0,
+      endLine: 0,
+      endCol: 7,
+      message:
+        'mermaid-lint config error: mermaid must be "bundled" or "project", got: "projct"',
+      severity: 'error',
+    });
   });
 });
 

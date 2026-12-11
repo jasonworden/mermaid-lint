@@ -5,10 +5,15 @@ import { loadCore } from './core.js';
 import {
   type MermaidDiagnostic,
   computeMermaidDiagnostics,
+  configErrorDiagnostic,
 } from './diagnostics.js';
 import { computeFix } from './fix.js';
 import { computeFormatEdits } from './format.js';
-import { resolveWorkspaceMermaid } from './mermaid-trust.js';
+import {
+  findMermaidOwner,
+  jsConfigRefusal,
+  resolveWorkspaceMermaid,
+} from './mermaid-trust.js';
 
 const SOURCE = 'mermaid-lint';
 const FIX_ACTION_TITLE = 'Fix auto-fixable Mermaid issues';
@@ -52,55 +57,79 @@ export function activate(context: vscode.ExtensionContext): void {
     rules?: RulesConfig;
     fmt?: { indent?: number | 'tab' };
     mermaid?: MermaidSetting;
-    /** Directory of the config file, where a project's mermaid is found. */
-    configDir?: string;
+    /** The config file, whose directory is where a project's mermaid is found. */
+    configPath?: string;
   };
 
-  // Per-folder config cache; cleared when a config file changes.
+  // A warning is shown once per workspace folder and message.
+  const warned = new Set<string>();
+  function warnOnce(folderKey: string, message: string): void {
+    const key = `${folderKey}\n${message}`;
+    if (warned.has(key)) return;
+    warned.add(key);
+    void vscode.window.showWarningMessage(message);
+  }
+
+  // Per-folder config cache; cleared when a config file changes or trust is
+  // granted.
   const configCache = new Map<string, Promise<FolderConfig>>();
   function getConfig(doc: vscode.TextDocument): Promise<FolderConfig> {
     const folder = vscode.workspace.getWorkspaceFolder(doc.uri);
     const key = folder?.uri.fsPath ?? '';
     let cached = configCache.get(key);
     if (!cached) {
-      // Reach findConfig through the dynamic-import bridge so the bundle never
-      // statically require()s the ESM-only core (which would crash at load).
-      // A JavaScript config runs the project's code, so an untrusted workspace
-      // never loads one (findConfig refuses it, and the catch below falls back
-      // to defaults); granting trust clears this cache.
-      cached = loadCore()
-        .then(({ findConfig }) =>
-          findConfig(folder?.uri.fsPath, {
-            javascript: vscode.workspace.isTrusted,
-          }),
-        )
-        .then(
-          (found): FolderConfig =>
-            found ? { ...found.config, configDir: dirname(found.path) } : {},
-        )
-        .catch(() => ({}));
+      cached = loadFolderConfig(folder?.uri.fsPath).catch(() => ({}));
       configCache.set(key, cached);
     }
     return cached;
   }
 
+  // Reach findConfig through the dynamic-import bridge so the bundle never
+  // statically require()s the ESM-only core (which would crash at load).
+  // A JavaScript config runs the project's code, so the first search refuses
+  // one; it is loaded only from inside a trusted folder (the search walks up
+  // past the folder), and otherwise defaults are used, with a warning.
+  async function loadFolderConfig(
+    folder: string | undefined,
+  ): Promise<FolderConfig> {
+    const { findConfig, JavaScriptConfigError } = await loadCore();
+    let found: Awaited<ReturnType<typeof findConfig>>;
+    try {
+      found = await findConfig(folder, { javascript: false });
+    } catch (err: unknown) {
+      if (!(err instanceof JavaScriptConfigError)) throw err;
+      const refusal = jsConfigRefusal(
+        err.path,
+        folder,
+        vscode.workspace.isTrusted,
+      );
+      if (refusal) {
+        warnOnce(folder ?? '', refusal);
+        return {};
+      }
+      found = await findConfig(folder);
+    }
+    return found ? { ...found.config, configPath: found.path } : {};
+  }
+
   // "mermaid": "project" runs the project's code, so it is honored only in a
-  // trusted workspace. An untrusted one validates with the bundled copy and
-  // says so, once per workspace folder.
-  const warnedUntrusted = new Set<string>();
+  // trusted workspace, from a config (and a mermaid) inside the file's
+  // workspace folder. Otherwise the bundled copy is used, with a warning.
   async function mermaidFor(doc: vscode.TextDocument, cfg: FolderConfig) {
     const { getEngineVersions } = await loadCore();
-    const { source, warning } = resolveWorkspaceMermaid(
-      cfg.mermaid,
-      cfg.configDir,
-      vscode.workspace.isTrusted,
-      getEngineVersions().mermaid,
-    );
-    const key = vscode.workspace.getWorkspaceFolder(doc.uri)?.uri.fsPath ?? '';
-    if (warning && !warnedUntrusted.has(key)) {
-      warnedUntrusted.add(key);
-      void vscode.window.showWarningMessage(warning);
-    }
+    const folder = vscode.workspace.getWorkspaceFolder(doc.uri)?.uri.fsPath;
+    const { source, warning } = resolveWorkspaceMermaid({
+      setting: cfg.mermaid,
+      configPath: cfg.configPath,
+      folder,
+      trusted: vscode.workspace.isTrusted,
+      bundledVersion: getEngineVersions().mermaid,
+      mermaidOwner:
+        cfg.mermaid === 'project' && cfg.configPath
+          ? findMermaidOwner(dirname(cfg.configPath))
+          : undefined,
+    });
+    if (warning) warnOnce(folder ?? '', warning);
     return source;
   }
 
@@ -123,6 +152,16 @@ export function activate(context: vscode.ExtensionContext): void {
     }
     const versionAtStart = doc.version;
     const cfg = await getConfig(doc);
+    // An invalid setting is a config error, as in the CLI and MCP server:
+    // one diagnostic on line 1, not a lint with a value silently ignored.
+    const problem = (await loadCore()).validateConfig(cfg);
+    if (problem) {
+      if (doc.version !== versionAtStart) return;
+      collection.set(doc.uri, [
+        toVscodeDiagnostic(configErrorDiagnostic(doc.getText(), problem)),
+      ]);
+      return;
+    }
     const diags = await computeMermaidDiagnostics(doc.fileName, doc.getText(), {
       semantic: cfg.semantic,
       strict: cfg.strict,
