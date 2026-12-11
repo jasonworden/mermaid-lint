@@ -4,7 +4,7 @@
 
 It runs the same engine as the `mermaid-lint` CLI, with mermaid.js itself as the authority on syntax, so the tool and the CLI give the same verdict for the same diagram.
 
-**[Full docs and examples →](https://github.com/jasonworden/mermaid-lint)**
+**[Full docs and examples →](https://github.com/jasonworden/mermaid-lint)** · Why it's built this way: [Let Your Agent Check Its Own Mermaid Diagrams](https://jasonworden.com/blog/mermaid-lint-mcp-server/)
 
 ## Setup
 

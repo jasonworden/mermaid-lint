@@ -264,7 +264,8 @@ Semantic findings are reported but never auto-changed.
 
 ## Formatting
 
-`mermaid-lint fmt` lays out diagrams so that a repo's diagrams look alike:
+`mermaid-lint fmt` lays out diagrams so that a repo's diagrams look alike
+([why it changes only whitespace](https://jasonworden.com/blog/formatting-mermaid-diagrams/)):
 
 - indents each block by how deeply it is nested, in these diagram types:
   - `flowchart` / `graph`: `subgraph … end`

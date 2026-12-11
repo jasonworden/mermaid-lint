@@ -63,7 +63,8 @@ credential scoped to that one package, and attaches a provenance attestation.
 pnpm 10 does none of the OIDC work itself, so the runner's **npm** must be
 11.5.1 or newer (and Node 22.14 or newer) — the workflow checks this before it
 installs anything. See npm's [trusted publishers](https://docs.npmjs.com/trusted-publishers)
-documentation.
+documentation, and [Publishing to npm, the VS Code Marketplace and Open VSX Without Tokens](https://jasonworden.com/blog/publishing-without-tokens/)
+for why this repo dropped tokens and a walkthrough of all three registries.
 
 Three things have to hold for a publish to succeed, and npm checks none of them
 until a publish is attempted:

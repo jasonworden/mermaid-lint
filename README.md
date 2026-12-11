@@ -685,6 +685,22 @@ types the fast path under-checks (class and mindmap diagrams among them).
 See [docs/performance.md](docs/performance.md) for benchmarks, parser-accuracy
 checks, and reproduction steps.
 
+## Further reading
+
+Posts on [jasonworden.com](https://jasonworden.com/blog/) about how
+mermaid-lint works and why:
+
+- [Introducing mermaid-lint: Stop Shipping Broken Diagrams](https://jasonworden.com/blog/introducing-mermaid-lint/)
+- [How to Add Markdown and Mermaid Linting to an Astro Blog](https://jasonworden.com/blog/lint-markdown-and-mermaid-in-astro/)
+- [Trusting a Fast Parser That Disagrees With the Official One](https://jasonworden.com/blog/trusting-a-fast-parser/):
+  how the Rust/WASM fast path is checked against mermaid.js
+- [Publishing to npm, the VS Code Marketplace and Open VSX Without Tokens](https://jasonworden.com/blog/publishing-without-tokens/):
+  the trusted-publishing setup this repo releases with
+- [Let Your Agent Check Its Own Mermaid Diagrams](https://jasonworden.com/blog/mermaid-lint-mcp-server/):
+  the MCP server
+- [A Mermaid Formatter That Only Touches Whitespace](https://jasonworden.com/blog/formatting-mermaid-diagrams/):
+  `mermaid-lint fmt` and the Prettier plugin
+
 ## Development
 
 ```bash

@@ -111,6 +111,9 @@ the pipeline reports any of the invalid ones as clean, which is what happens
 when merman accepts a diagram that mermaid.js rejects and nothing double-checks
 it.
 
+[Trusting a Fast Parser That Disagrees With the Official One](https://jasonworden.com/blog/trusting-a-fast-parser/)
+walks through how these checks were built and what they found.
+
 That fixture set is small. Before changing the pinned merman version, run the
 wider differential probe:
 

@@ -137,7 +137,8 @@ If you want the shortest path to a good Astro setup today:
 A concrete example of this pattern is
 [jasonworden/jasonworden.github.io#45](https://github.com/jasonworden/jasonworden.github.io/pull/45),
 which moved Mermaid validation into the Markdown lint flow instead of keeping a
-separate diagram-only check.
+separate diagram-only check. The whole setup is written up in
+[How to Add Markdown and Mermaid Linting to an Astro Blog](https://jasonworden.com/blog/lint-markdown-and-mermaid-in-astro/).
 
 ## Future follow-up
 
