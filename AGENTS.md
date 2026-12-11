@@ -70,11 +70,16 @@ core's formatter, never the lint adapter.
   and `validateMermaid`'s verdict on it; it writes nothing. `formatMermaid`
   calls core's `formatText` exactly as `mermaid-lint fmt` does (same `fences`,
   same mode, indent from the call, then the config's `fmt.indent`) and returns
-  the whole text and `changed`, with no verdict. `explain_rule`
+  the whole text and `changed`, with no verdict; `validate_mermaid` reports
+  whether that call would change anything as `formatted`. `explain_rule`
   returns core's `explainRule` data for one rule id, or every rule when given
   none. Tests hold the tools to the built CLI's output.
 - **`validate_mermaid` is validation only.** Any autofix or normalization ships
-  as its own tool, never as an option or mode of this one.
+  as its own tool, never as an option or mode of this one. *Reporting* is not
+  a change, so the result may say what another tool would do: its `formatted`
+  (and `formatHint`) says whether `format_mermaid` would change the text,
+  computed with `formatStatus` in `format.ts` (the same `formatText` call), and
+  it never changes the text or its verdict.
 - **Config.** Every tool that reads a diagram finds it per call through
   `loadProjectConfig` in `config.ts` (core's `findConfig`, checked with
   `validateConfig`, as the CLI does), so they never disagree about which
