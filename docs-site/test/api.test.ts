@@ -5,29 +5,23 @@ import { describe, expect, it } from 'vitest';
 
 const dist = fileURLToPath(new URL('../dist', import.meta.url));
 
-function findHtmlMentioning(dir: string, needle: string): string[] {
-  const hits: string[] = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) hits.push(...findHtmlMentioning(full, needle));
-    else if (
-      entry.name.endsWith('.html') &&
-      readFileSync(full, 'utf8').includes(needle)
-    )
-      hits.push(full);
-  }
-  return hits;
-}
-
 // Needs `pnpm docs-site:build`; skipped on a checkout that has not built the site.
 describe('core API reference', () => {
   it.skipIf(!existsSync(dist))(
     'publishes core functions under /api/ and nothing reserved at the root',
     () => {
-      expect(existsSync(join(dist, 'api'))).toBe(true);
-      expect(
-        findHtmlMentioning(join(dist, 'api'), 'checkSemantics'),
-      ).not.toEqual([]);
+      const page = join(
+        dist,
+        'api',
+        'functions',
+        'checksemantics',
+        'index.html',
+      );
+      expect(existsSync(page)).toBe(true);
+      expect(readFileSync(page, 'utf8')).toContain('checkSemantics');
+      const overview = join(dist, 'api', 'index.html');
+      expect(existsSync(overview)).toBe(true);
+      expect(readFileSync(overview, 'utf8')).toContain('@mermaid-lint/core');
       expect(existsSync(join(dist, 'functions'))).toBe(false);
       expect(existsSync(join(dist, '_worker.js'))).toBe(false);
     },

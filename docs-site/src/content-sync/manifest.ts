@@ -115,7 +115,7 @@ export const PAGES: PageEntry[] = [
   // under api/, which it owns, so this page lives outside that folder.
   {
     source: 'packages/core/README.md',
-    slug: 'core',
+    slug: 'api',
     title: '@mermaid-lint/core',
     group: 'API',
   },
