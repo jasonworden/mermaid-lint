@@ -386,7 +386,18 @@ describe('docs consistency', () => {
     const docs = readRepoFile('docs/ci-and-precommit.md');
 
     const hookIds = [...hooks.matchAll(/^- id:\s*(\S+)/gm)].map((m) => m[1]);
-    expect(hookIds).toEqual(['mermaid-lint', 'mermaid-lint-strict']);
+    expect(hookIds).toEqual([
+      'mermaid-lint',
+      'mermaid-lint-strict',
+      'mermaid-lint-fmt',
+      'mermaid-lint-fmt-write',
+    ]);
+    // Every hook id is documented in the hook table.
+    for (const id of hookIds) {
+      expect(docs, `docs/ci-and-precommit.md lists ${id}`).toContain(
+        `| \`${id}\` |`,
+      );
+    }
 
     const pins = [
       ...`${hooks}\n${docs}`.matchAll(/'@mermaid-lint\/cli@([^']+)'/g),

@@ -29,3 +29,22 @@
   additional_dependencies: ['@mermaid-lint/cli@0.64.0']
   files: \.(md|mdx|markdown|mmd)$
   minimum_pre_commit_version: '4.7.0'
+# `fmt` exists from @mermaid-lint/cli 0.64.0. The check hook writes nothing;
+# the -write hook is opt-in and rewrites the files, which pre-commit then
+# reports as modified so the commit stops for you to stage them.
+- id: mermaid-lint-fmt
+  name: mermaid-lint fmt (check)
+  description: Fail and list Markdown and .mmd files whose Mermaid diagrams need formatting.
+  language: node
+  entry: mermaid-lint fmt --check
+  additional_dependencies: ['@mermaid-lint/cli@0.64.0']
+  files: \.(md|mdx|markdown|mmd)$
+  minimum_pre_commit_version: '4.7.0'
+- id: mermaid-lint-fmt-write
+  name: mermaid-lint fmt
+  description: Format the Mermaid diagrams in Markdown and .mmd files in place.
+  language: node
+  entry: mermaid-lint fmt
+  additional_dependencies: ['@mermaid-lint/cli@0.64.0']
+  files: \.(md|mdx|markdown|mmd)$
+  minimum_pre_commit_version: '4.7.0'
