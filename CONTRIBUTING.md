@@ -92,7 +92,8 @@ version), and `pnpm install --frozen-lockfile`, so CI fails when
 `package.json` and `pnpm-lock.yaml` disagree instead of resolving afresh. If
 you change a dependency, commit the updated lockfile.
 
-The other workflows: `docs.yml` deploys the API reference on `main`,
+The other workflows: `docs.yml` deploys the API reference (CI's `deploy docs`
+job calls it on a push to `main` once every other job it needs has passed),
 `release.yml` and `publish-vscode.yml` publish (see
 [packages/vscode/PUBLISHING.md](packages/vscode/PUBLISHING.md)), and
 `pr-title.yml` checks pull request titles.
