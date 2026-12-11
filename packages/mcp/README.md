@@ -234,6 +234,19 @@ claude mcp add mermaid-lint -- npx -y @mermaid-lint/mcp --allow-js-config
 
 The flag lives in your own MCP client config, so a repository cannot turn it on for itself. It covers the project the server was started in: a call whose `path` resolves (symlinks included) outside that directory fails with a `config error` if the config found there is JavaScript, because the agent picks `path` and you did not. With it set, the config is executed inside the server process exactly as the CLI executes it; Node caches the module, so restart the server to pick up an edit to one.
 
+## Why it calls core instead of running the CLI
+
+The server imports `@mermaid-lint/core` and calls the functions the CLI calls (`lintDocument`, `fixText`, `explainRule`, `findConfig`, `validateConfig`) in its own process. It does not run the `mermaid-lint` command. This is a deliberate choice, made for four reasons:
+
+- **Speed.** Loading mermaid.js is the slow part of checking a diagram. The server loads it once and keeps it for the whole session, while a CLI process would load it again on every call, and agents call these tools often.
+- **The same verdict without the extra hop.** The CLI and the server already run the same core code, so running the CLI would add a process and a JSON parse but no extra agreement. Tests hold the two together instead: they compare the tools' results with the built CLI's `--format json` and `--fix` output.
+- **No dependency on CLI output.** A wrapper would break whenever the CLI's JSON fields, exit codes or stdin handling change. Calling core is checked by the TypeScript compiler.
+- **The server decides what config code runs.** It passes `javascript: false` to `findConfig` unless started with `--allow-js-config`, and it never runs a JavaScript config for a `path` outside its directory. A wrapper would have to express each of those rules as CLI flags and trust the CLI to keep honoring them.
+
+It is a separate package, not a `mermaid-lint mcp` subcommand, so the MCP SDK is not installed with every copy of the CLI (in pre-commit hooks and CI, say).
+
+A CLI feature the server lacks gets its own tool calling the same core function, as `fix_mermaid` does for `--fix` and `format_mermaid` for `fmt`, rather than a call out to the CLI.
+
 ## Programmatic use
 
 ```ts
