@@ -20,4 +20,51 @@ describe('experimental diagram-specific rules', () => {
     const b = block('block-beta\n  a["A"]', 'block-beta');
     expect(only(b, 'block-no-blocks')).toEqual([]);
   });
+
+  // #337: every body here parses in mermaid and yields at least one leaf block.
+  it.each([
+    ['several blocks on one line', 'block-beta\n  columns 3\n  a b c'],
+    ['a round shape', 'block-beta\n  a("rounded")'],
+    ['a circle shape', 'block-beta\n  b(("circle"))'],
+    ['a diamond shape', 'block-beta\n  c{"diamond"}'],
+    [
+      'other shapes',
+      'block-beta\n  a(["s"]) b[["sub"]] c[("db")] d>"flag"] e{{"hex"}} f[/"p"/]',
+    ],
+    [
+      'labelled blocks with an edge',
+      'block-beta\n  a["one"] b["two"]\n  a --> b',
+    ],
+    ['edge endpoints only', 'block-beta\n  a --> b'],
+    ['an edge with a label', 'block-beta\n  a -- "x" --> b'],
+    ['a block arrow', 'block-beta\n  blockArrowId<["Label"]>(right)'],
+    ['widths', 'block-beta\n  a:2 b["B"]:1'],
+    ['blocks beside spaces', 'block-beta\n  a space b'],
+    ['numeric ids', 'block-beta\n  1 2'],
+    ['a block inside a group', 'block-beta\n  block:g:2\n    x\n  end'],
+    ['a block on the group line', 'block-beta\n  block:g x end'],
+    ['a block on the header line', 'block-beta columns 1 a'],
+  ])('does not flag block-beta with %s', (_, body) => {
+    expect(only(block(body, 'block-beta'), 'block-no-blocks')).toEqual([]);
+  });
+
+  // Each of these parses in mermaid and yields no leaf block at all.
+  it.each([
+    ['only columns and spaces', 'block-beta\n  columns 3\n  space\n  space:2'],
+    ['columns auto', 'block-beta\n  columns auto'],
+    ['an empty group', 'block-beta\n  block:g:2\n    columns 2\n  end'],
+    [
+      'nested empty groups',
+      'block-beta\n  block:g\n    block:h\n      columns 1\n    end\n  end',
+    ],
+    ['an anonymous empty group', 'block-beta\n  block\n    columns 1\n  end'],
+    ['only a classDef', 'block-beta\n  columns 1\n  classDef c fill:#f00'],
+    ['only a comment', 'block-beta\n  %% a b c\n  columns 1'],
+    [
+      'words in frontmatter above the header',
+      '---\ntitle: a b\n---\nblock-beta\n  columns 1',
+    ],
+  ])('flags block-beta with %s', (_, body) => {
+    expect(only(block(body, 'block-beta'), 'block-no-blocks')).toHaveLength(1);
+  });
 });
