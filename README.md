@@ -32,6 +32,7 @@ The exit code is non-zero on failure, so it drops straight into CI or a pre-comm
 - **Editor** — [VS Code extension](#vs-code-extension): live squiggles as you type, for both ` ```mermaid ` blocks and standalone `.mmd` files
 - **Tests** — [Vitest](#vitest) / [Jest](#jest) adapters: fail your test run on a broken diagram
 - **Lint pipeline** — [remark](#remark) · [markdownlint](#markdownlint) · [textlint](#textlint)
+- **Formatter** — [Prettier plugin](#prettier): `mermaid-lint fmt`'s layout on `prettier --write`
 - **CI** — [GitHub Action](#github-actions) with inline PR annotations
 - **Library** — [`@mermaid-lint/core`](https://docs.mermaidlint.com): the programmatic API, with full reference docs at [docs.mermaidlint.com](https://docs.mermaidlint.com)
 
@@ -59,6 +60,7 @@ and [textlint](#textlint) all gain Mermaid validation via a mermaid-lint rule.
 | [`@mermaid-lint/markdownlint`](packages/markdownlint) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/markdownlint.svg)](https://www.npmjs.com/package/@mermaid-lint/markdownlint) | markdownlint async custom rule |
 | [`@mermaid-lint/textlint`](packages/textlint) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/textlint.svg)](https://www.npmjs.com/package/@mermaid-lint/textlint) | textlint rule (async) |
 | [`@mermaid-lint/vitest`](packages/vitest) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/vitest.svg)](https://www.npmjs.com/package/@mermaid-lint/vitest) | Vitest adapter |
+| [`@mermaid-lint/prettier-plugin`](packages/prettier) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/prettier-plugin.svg)](https://www.npmjs.com/package/@mermaid-lint/prettier-plugin) | Prettier plugin — formats `mermaid` fences and `.mmd` files with `mermaid-lint fmt`'s layout |
 | [`@mermaid-lint/mcp`](packages/mcp) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/mcp.svg)](https://www.npmjs.com/package/@mermaid-lint/mcp) | MCP server — `validate_mermaid`, `fix_mermaid` and `format_mermaid` tools for AI coding agents |
 | [`@mermaid-lint/jest`](packages/jest) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/jest.svg)](https://www.npmjs.com/package/@mermaid-lint/jest) | Jest adapter |
 | [`@mermaid-lint/core`](packages/core) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/core.svg)](https://www.npmjs.com/package/@mermaid-lint/core) | Core utilities (extract, validate, discover) — [API docs](https://docs.mermaidlint.com) |
@@ -88,7 +90,8 @@ state diagrams. Only whitespace changes, so diagrams render as before. Use
 lint run, it ends with a summary line on stderr. See
 [Formatting](docs/cli.md#formatting). markdownlint, remark, and textlint can
 also report unformatted diagrams through an opt-in, report-only rule
-(`mermaid-format`, or the `fmt` option).
+(`mermaid-format`, or the `fmt` option), and the [Prettier plugin](#prettier)
+formats with the same layout.
 
 See [docs/cli.md](docs/cli.md) for discovery modes, linting only changed files
 (`--changed` / `--since <ref>`), glob flags, stdin, JSON
@@ -455,6 +458,27 @@ defineMermaidTests()
 Requires `NODE_OPTIONS=--experimental-vm-modules` (Jest + native ESM).
 
 Both fail a test on any **syntax error** or `error`-severity semantic finding (e.g. a duplicate id); pass `strict: true` to also fail on warnings, or `rules` to tune individual checks. Need the results without registering tests? Call `lintMermaidFiles(opts)`. Full options in the [vitest](packages/vitest) / [jest](packages/jest) READMEs.
+
+## Prettier
+
+`@mermaid-lint/prettier-plugin` lays out `mermaid` fences in Markdown, and
+`.mmd` files, with [`mermaid-lint fmt`](docs/cli.md#formatting)'s layout when
+Prettier runs, so a repo that already formats with Prettier needs no second
+tool:
+
+```bash
+npm install --save-dev prettier @mermaid-lint/prettier-plugin
+```
+
+```json
+{ "plugins": ["@mermaid-lint/prettier-plugin"] }
+```
+
+It reads the project's [config](#configuration) (`fmt.indent`, and `fences:
+[]`) the way the CLI does, leaves the diagrams `fmt` declines alone, and
+agrees with `fmt --check`; the few cases where Prettier's handling of the
+Markdown around a fence gets in the way are listed in the
+[package README](packages/prettier/README.md#where-it-cant-match-fmt).
 
 ## MCP server (AI agents)
 

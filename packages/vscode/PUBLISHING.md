@@ -69,9 +69,9 @@ Three things have to hold for a publish to succeed, and npm checks none of them
 until a publish is attempted:
 
 1. **Each package has its own trusted publisher on npmjs.com.** It is configured
-   per package, not per scope or organization. For all eight
-   (`@mermaid-lint/core`, `cli`, `jest`, `markdownlint`, `mcp`, `remark`,
-   `textlint`, `vitest`), under *Package → Settings → Trusted publishing → GitHub Actions*:
+   per package, not per scope or organization. For all nine
+   (`@mermaid-lint/core`, `cli`, `jest`, `markdownlint`, `mcp`,
+   `prettier-plugin`, `remark`, `textlint`, `vitest`), under *Package → Settings → Trusted publishing → GitHub Actions*:
 
    | Field | Value |
    |---|---|
@@ -115,7 +115,7 @@ In order:
    release will publish.** `release.yml` counts how many of the packages exist
    at the new version and refuses to run when that is some but not all of them
    (the partial-publish guard). A hand-published copy at the new version makes
-   it one of eight and trips the guard. Published at the current version, the
+   it one of nine and trips the guard. Published at the current version, the
    new package is simply unpublished at the next one, like the rest.
 2. **Make sure its `@mermaid-lint/core` dependency names a version that is on
    npm.** `pnpm publish` rewrites `workspace:*` to whatever version the
