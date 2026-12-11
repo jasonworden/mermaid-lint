@@ -295,6 +295,19 @@ describe('mermaid-lint check', () => {
     });
   });
 
+  // chmod cannot make a file unreadable on Windows, or to root.
+  it
+    .skipIf(process.platform === 'win32' || process.getuid?.() === 0)
+    .each([['text'], ['json'], ['sarif']])(
+    'exits 2 on a file it cannot read with --format %s',
+    (format) => {
+      const dir = project({ 'a.mmd': CLEAN_MMD, 'locked.mmd': CLEAN_MMD });
+      chmodSync(join(dir, 'locked.mmd'), 0o000);
+      const r = run(['--format', format, 'a.mmd', 'locked.mmd'], dir);
+      expect(r.status).toBe(2);
+    },
+  );
+
   describe('--format json', () => {
     const json = (args: string[], dir: string, input?: string) => {
       const r = run(['--format', 'json', ...args], dir, input);

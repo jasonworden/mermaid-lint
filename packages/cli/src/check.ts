@@ -116,7 +116,12 @@ export async function runCheck(argv: string[]): Promise<number> {
         : { formatted: false, line: firstChangedLine(text, formatted) };
     };
     const run = args.format === 'json' ? runJsonMode : runSarifMode;
-    return run(files, rules, strict, fences, stdinEntry, undefined, layout);
+    // An unreadable file exits 2, as in check's text mode.
+    return run(files, rules, strict, fences, {
+      stdinEntry,
+      layout,
+      unreadableExitCode: 2,
+    });
   }
   // Nothing changed is a clean run, as in the lint run, but say so.
   if (prepared.changedSince !== undefined && files.length === 0) {

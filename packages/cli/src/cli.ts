@@ -345,9 +345,12 @@ async function main(argv: string[]): Promise<number> {
 
   const exitCode =
     format === 'json'
-      ? await runJsonMode(files, rules, strict, fences, stdinEntry, cache)
+      ? await runJsonMode(files, rules, strict, fences, { stdinEntry, cache })
       : format === 'sarif'
-        ? await runSarifMode(files, rules, strict, fences, stdinEntry, cache)
+        ? await runSarifMode(files, rules, strict, fences, {
+            stdinEntry,
+            cache,
+          })
         : await runTextMode(
             files,
             args.quiet,
