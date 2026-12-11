@@ -55,28 +55,26 @@ const FMT_ONLY = new Set(['--check', '--diff', '--indent']);
 /**
  * Flags `check` has no use for. It never writes, so neither `--fix` nor a
  * cache, and it reads `fmt.indent` from the config as `fmt --check` does,
- * with no `--indent` of its own. It checks files, not stdin.
+ * with no `--indent` of its own. `--check` is what it always does; `--diff`
+ * shows each file that would be reformatted as fmt --diff shows it.
  */
 const CHECK_REJECTS = new Set([
   '--fix',
   '--cache',
   '--cache-location',
-  '-',
-  ...FMT_ONLY,
+  '--check',
+  '--indent',
 ]);
 /**
  * Flags `fix` has no use for. It is `--fix` itself, so it takes no `--fix`;
- * it always writes, so no `--check` or `--diff`; it reports in text, and it
- * rewrites files, so it keeps no cache. It fixes files, not stdin.
+ * it reports in text, and it rewrites files, so it keeps no cache.
+ * `--check` and `--diff` make it a dry run, as they make fmt one.
  */
 const FIX_REJECTS = new Set([
   '--fix',
-  '--check',
-  '--diff',
   '--format',
   '--cache',
   '--cache-location',
-  '-',
 ]);
 const REJECTS: Record<Command, ReadonlySet<string>> = {
   lint: FMT_ONLY,

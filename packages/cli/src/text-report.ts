@@ -19,29 +19,31 @@ export const createFindingCounts = (): FindingCounts => ({
 });
 
 /**
- * Print one file's findings to stdout as the lint run's text mode does, and
- * add them to `counts`: each block's parse error or findings in order, then
- * the document's. A warning is counted always, and printed only when
- * `showWarnings` is set.
+ * Print one file's findings as the lint run's text mode does, and add them to
+ * `counts`: each block's parse error or findings in order, then the
+ * document's. A warning is counted always, and printed only when
+ * `showWarnings` is set. They go to stdout unless `out` says otherwise: a
+ * command whose stdout carries a document or a diff sends them to stderr.
  */
 export function printFindings(
   filePath: string,
   { blocks, document }: Pick<CachedFile, 'blocks' | 'document'>,
   showWarnings: boolean,
   counts: FindingCounts,
+  out: NodeJS.WritableStream = process.stdout,
 ): void {
   // A non-syntax finding: an "error"-severity one fails the run like a parse
   // error; a warning only counts (and prints unless --quiet).
   const reportFinding = (d: Diagnostic) => {
     if (d.severity === 'error') {
       counts.failures++;
-      process.stdout.write(
+      out.write(
         `${chalk.bold(filePath)}:${d.line}:${d.column}: ${chalk.red('error:')} ${d.ruleId}: ${d.message}\n`,
       );
     } else {
       counts.warnings++;
       if (showWarnings) {
-        process.stdout.write(
+        out.write(
           `${chalk.bold(filePath)}:${d.line}:${d.column}: ${chalk.yellow('warning:')} ${d.ruleId}: ${d.message}\n`,
         );
       }
@@ -54,11 +56,11 @@ export function printFindings(
         counts.failures++;
         const msg = d.message.replace(/\s*\n\s*/g, ' | ');
         const fixableSuffix = d.fixable ? ' (fixable with --fix)' : '';
-        process.stdout.write(
+        out.write(
           `${chalk.bold(filePath)}:${d.line}:${d.column}: ${chalk.red('parse error:')} ${msg}${fixableSuffix}\n`,
         );
         if (d.suggestion !== undefined) {
-          process.stdout.write(`  did you mean: ${d.suggestion}\n`);
+          out.write(`  did you mean: ${d.suggestion}\n`);
         }
       } else {
         reportFinding(d);

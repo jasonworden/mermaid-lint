@@ -21,8 +21,10 @@ no files found. Both checks always run, so one run reports everything. It
 writes nothing; when it fails, `mermaid-lint fix` applies the mechanical
 fixes and the layout in one run, and reports what is left to fix by hand. It takes lint's file
 selection (`--since`, `--changed`, paths, globs), `--strict`, `--quiet` and
-`--no-semantic`, and prints text only. For JSON or SARIF, run `mermaid-lint`
-with `--format` alongside `fmt --check`. See [cli.md](cli.md#check).
+`--no-semantic`, and prints text only. Add `--diff` to print the layout change
+`fmt` would make, rather than just `would reformat`, so the CI log shows what
+to change. For JSON or SARIF, run `mermaid-lint` with `--format` alongside
+`fmt --check`. See [cli.md](cli.md#check).
 
 ## Non-JavaScript projects (Python / Go / Rust / …)
 
