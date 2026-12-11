@@ -538,9 +538,9 @@ Suppress rules with directives. A reason after `:` is required.
 
 ```mermaid
 flowchart LR
-  A[Start] --> B[End]
-%% mermaid-lint-disable-next-line duplicate-ids: ids collide upstream
-  A[Also Start] --> C[End]
+    A[Start] --> B[End]
+    %% mermaid-lint-disable-next-line duplicate-ids: ids collide upstream
+    A[Also Start] --> C[End]
 ```
 
 | Directive | Scope |
