@@ -14,7 +14,14 @@ import { detectDiagramType } from './type-detect.js';
  * what re-indenting does to the render. A family is added only once a probe has
  * rendered its diagrams re-indented and found the SVG unchanged.
  */
-type Family = 'flowchart' | 'sequence' | 'state' | 'class' | 'block' | 'er';
+type Family =
+  | 'flowchart'
+  | 'sequence'
+  | 'state'
+  | 'class'
+  | 'block'
+  | 'er'
+  | 'c4';
 
 const FAMILIES: Record<string, Family> = {
   flowchart: 'flowchart',
@@ -27,6 +34,11 @@ const FAMILIES: Record<string, Family> = {
   block: 'block',
   'block-beta': 'block',
   erDiagram: 'er',
+  C4Context: 'c4',
+  C4Container: 'c4',
+  C4Component: 'c4',
+  C4Dynamic: 'c4',
+  C4Deployment: 'c4',
 };
 
 /** Sequence blocks closed by `end`. */
@@ -172,11 +184,13 @@ function countQuotes(s: string): number {
  * formatter keeps it (beside the cases `layoutBody` handles itself). Under
  * `securityLevel: 'loose'` a class `style` line carries its trailing spaces
  * into the SVG's style attribute, and an ER `classDef` or `style` line with
- * trailing spaces styles its entities differently from the trimmed line.
+ * trailing spaces styles its entities differently from the trimmed line. A C4
+ * `title` keeps its trailing spaces in the SVG's text.
  */
 function tailRenders(trimmed: string, family: Family): boolean {
   if (family === 'class') return /^style\s/.test(trimmed);
   if (family === 'er') return /^(?:classDef|style)\s/.test(trimmed);
+  if (family === 'c4') return /^title\s/.test(trimmed);
   return false;
 }
 
@@ -212,6 +226,7 @@ function depthChange(trimmed: string, family: Family): DepthChange | null {
       };
     case 'class':
     case 'er':
+    case 'c4':
       return braceBlock(trimmed);
     case 'block':
       return blockBetaBlock(trimmed);
@@ -233,7 +248,8 @@ function blockBetaBlock(trimmed: string): DepthChange | null {
 }
 
 /**
- * `{ … }` blocks (class bodies and namespaces, ER attribute bodies): a line ending in `{` opens one,
+ * `{ … }` blocks (class bodies and namespaces, ER attribute bodies, C4
+ * boundaries and deployment nodes): a line ending in `{` opens one,
  * and a line that is only `}` closes it. A brace anywhere else moves nothing, so
  * a one-line `class A { +x }` stays one statement, and one that leaves a block
  * open or closes one twice makes the formatter decline.
@@ -254,9 +270,9 @@ function braceBlock(trimmed: string): DepthChange {
  * the text of a statement — so the formatted diagram renders as the original
  * does. A leading YAML frontmatter block and multi-line text constructs are
  * kept byte for byte, as is every diagram type other than flowchart, graph,
- * sequenceDiagram, stateDiagram, classDiagram, block-beta and erDiagram, and
- * the trailing whitespace of a line where it renders (a class `style`, an ER
- * `classDef` or `style`). A body whose blocks
+ * sequenceDiagram, stateDiagram, classDiagram, block-beta, erDiagram and the C4
+ * types, and the trailing whitespace of a line where it renders (a class
+ * `style`, an ER `classDef` or `style`, a C4 `title`). A body whose blocks
  * do not balance (an `end` or `}` with nothing open, or a block left open), or
  * that has a line it cannot place at one depth, is returned unchanged rather
  * than half-formatted.

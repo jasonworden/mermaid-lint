@@ -71,8 +71,8 @@ export interface FormatResult {
  * or written: the caller decides what to do with `formatted`.
  *
  * Only whitespace changes (indentation by block nesting, trailing
- * whitespace, blank-line runs), in flowchart, sequence, state, class, block
- * and ER diagrams; the formatted text renders as the input does. No verdict
+ * whitespace, blank-line runs), in flowchart, sequence, state, class, block,
+ * ER and C4 diagrams; the formatted text renders as the input does. No verdict
  * is returned: formatting cannot make a valid diagram invalid, so validate
  * before or after as usual. A diagram the formatter cannot lay out safely is left as
  * it is and listed in `skipped`, as the CLI notes it.

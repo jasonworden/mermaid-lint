@@ -337,6 +337,29 @@ describe('formatBlockBody', () => {
     );
   });
 
+  it('indents C4 boundaries and keeps the tail of a title', () => {
+    const input = lines(
+      'C4Context',
+      'title System  Context  ',
+      'Enterprise_Boundary(b0, "Bank") {',
+      'System_Boundary(b1, "Inner"){',
+      '      System(a, "A")  ',
+      '}',
+      '}',
+    );
+    expect(formatBlockBody(input)).toBe(
+      lines(
+        'C4Context',
+        '    title System  Context  ',
+        '    Enterprise_Boundary(b0, "Bank") {',
+        '        System_Boundary(b1, "Inner"){',
+        '            System(a, "A")',
+        '        }',
+        '    }',
+      ),
+    );
+  });
+
   it('treats a single-line subgraph as opening nothing', () => {
     const input = lines('flowchart TD', 'subgraph S; A; end', 'B');
     expect(formatBlockBody(input)).toBe(

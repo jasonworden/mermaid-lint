@@ -277,9 +277,13 @@ Semantic findings are reported but never auto-changed.
     `block` or `end` anywhere but at the start of a line that opens a block, or
     alone on the line that closes one, is left alone (`inline-block`)
   - `erDiagram`: entity attribute bodies `ENTITY { … }`
+  - `C4Context` / `C4Container` / `C4Component` / `C4Dynamic` /
+    `C4Deployment`: boundaries such as `System_Boundary(…) { … }` and
+    deployment nodes such as `Deployment_Node(…) { … }`
 - trims trailing whitespace, except where mermaid reads it: after a flowchart
   `subgraph` header (`subgraph S ` gets a generated id rather than `S`), on a
-  `classDiagram` `style` line, and on an `erDiagram` `classDef` or `style` line
+  `classDiagram` `style` line, on an `erDiagram` `classDef` or `style` line, and
+  on a C4 `title` line
 - collapses runs of blank lines into one, and drops blank lines at the start
   and end of a diagram
 
