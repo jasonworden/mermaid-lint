@@ -194,6 +194,7 @@ It returns `{ formatted, changed, changes, skipped }` (plus `config` when a proj
 | `mixed-line-endings` | The block mixes CRLF and LF line endings. |
 | `unclosed-fence` | The block's fence is never closed. |
 | `inline-block` | A block-beta `block` or `end` shares a line with other statements, so it cannot be indented. |
+| `disabled` | The diagram has a `%% mermaid-lint-fmt: off` line, so it is left as written on purpose. |
 
 ```json
 {
