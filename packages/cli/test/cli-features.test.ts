@@ -371,6 +371,14 @@ describe('mermaid-lint CLI', () => {
       expect(r.stdout).toBe('');
     });
 
+    it('fmt exits 0 with a message when nothing changed', () => {
+      const repo = makeRepo();
+      const r = run(['fmt', '--changed'], repo);
+      expect(r.status).toBe(0);
+      expect(r.stderr).toBe('no changed files to format\n');
+      expect(r.stdout).toBe('');
+    });
+
     it('emits valid, empty JSON when nothing changed', () => {
       const repo = makeRepo();
       const r = run(['--changed', '--format', 'json'], repo);

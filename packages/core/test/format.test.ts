@@ -518,7 +518,7 @@ describe('formatTextWithReport', () => {
     ['a state note never ended', ['stateDiagram-v2', 'note left of A', 'x']],
   ])('reports unbalanced-blocks for %s', (_name, body) => {
     const src = md(...body);
-    expect(formatTextWithReport(src)).toEqual({
+    expect(formatTextWithReport(src)).toMatchObject({
       text: src,
       skipped: [{ line: 3, reason: 'unbalanced-blocks' }],
       changes: [],
@@ -527,7 +527,7 @@ describe('formatTextWithReport', () => {
 
   it('reports inline-block for a block-beta end sharing a line', () => {
     const src = md('block-beta', 'block', 'a end');
-    expect(formatTextWithReport(src)).toEqual({
+    expect(formatTextWithReport(src)).toMatchObject({
       text: src,
       skipped: [{ line: 3, reason: 'inline-block' }],
       changes: [],
@@ -543,7 +543,7 @@ describe('formatTextWithReport', () => {
 
   it("reports fence-indent for a line without the fence's indentation", () => {
     const src = lines('- item', '  ```mermaid', '  graph TD', 'A-->B', '  ```');
-    expect(formatTextWithReport(src)).toEqual({
+    expect(formatTextWithReport(src)).toMatchObject({
       text: src,
       skipped: [{ line: 2, reason: 'fence-indent' }],
       changes: [],
@@ -552,13 +552,13 @@ describe('formatTextWithReport', () => {
 
   it('reports mixed-line-endings in a fenced block and a .mmd file', () => {
     const src = '```mermaid\r\ngraph TD\nA-->B\r\n```\n';
-    expect(formatTextWithReport(src)).toEqual({
+    expect(formatTextWithReport(src)).toMatchObject({
       text: src,
       skipped: [{ line: 1, reason: 'mixed-line-endings' }],
       changes: [],
     });
     const mmd = 'graph TD\r\nA-->B\n';
-    expect(formatTextWithReport(mmd, { path: 'a.mmd' })).toEqual({
+    expect(formatTextWithReport(mmd, { path: 'a.mmd' })).toMatchObject({
       text: mmd,
       skipped: [{ line: 1, reason: 'mixed-line-endings' }],
       changes: [],
@@ -567,7 +567,7 @@ describe('formatTextWithReport', () => {
 
   it('reports unclosed-fence', () => {
     const src = lines('text', '```mermaid', 'graph TD', 'A-->B', '');
-    expect(formatTextWithReport(src)).toEqual({
+    expect(formatTextWithReport(src)).toMatchObject({
       text: src,
       skipped: [{ line: 2, reason: 'unclosed-fence' }],
       changes: [],
@@ -617,6 +617,57 @@ describe('formatTextWithReport', () => {
     ['an empty block', md()],
   ])('reports nothing for %s', (_name, src) => {
     expect(formatTextWithReport(src).skipped).toEqual([]);
+  });
+
+  it('counts the Mermaid blocks found and the ones it changed', () => {
+    const src = lines(
+      '```mermaid',
+      'graph TD',
+      'A-->B',
+      '```',
+      '```mermaid',
+      'graph TD',
+      '    A-->B',
+      '```',
+      '```mermaid',
+      'graph TD',
+      'end',
+      '```',
+      '```mermaid',
+      'pie',
+      '```',
+      '```js',
+      'x',
+      '```',
+      '```mermaid',
+      'graph TD',
+    );
+    expect(formatTextWithReport(src)).toMatchObject({
+      diagrams: 5,
+      formatted: 1,
+    });
+    expect(formatTextWithReport('# none\n')).toMatchObject({
+      diagrams: 0,
+      formatted: 0,
+    });
+    expect(formatTextWithReport(src, { fences: [] })).toMatchObject({
+      diagrams: 0,
+      formatted: 0,
+    });
+  });
+
+  it('counts a .mmd file as one diagram', () => {
+    const mmd = (text: string) => formatTextWithReport(text, { path: 'a.mmd' });
+    expect(mmd('graph TD\nA-->B\n')).toMatchObject({
+      diagrams: 1,
+      formatted: 1,
+    });
+    expect(mmd('graph TD\n    A-->B\n')).toMatchObject({
+      diagrams: 1,
+      formatted: 0,
+    });
+    expect(mmd('graph TD\nend\n')).toMatchObject({ diagrams: 1, formatted: 0 });
+    expect(mmd('')).toMatchObject({ diagrams: 1, formatted: 0 });
   });
 });
 

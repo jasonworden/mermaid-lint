@@ -6,11 +6,24 @@ import { describe, expect, it } from 'vitest';
 
 const BIN = resolve(import.meta.dirname, '../dist/cli.js');
 
-function run(args: string[], cwd: string, input?: string) {
+// Color off unless a test turns it on, whatever the environment running the
+// suite says.
+const NO_COLOR = { NO_COLOR: '1', FORCE_COLOR: '0' };
+// Without NO_COLOR: Node 22 warns on stderr when both are set.
+const COLOR = { FORCE_COLOR: '1' };
+
+function run(
+  args: string[],
+  cwd: string,
+  input?: string,
+  env: Record<string, string> = NO_COLOR,
+) {
+  const { NO_COLOR: _, FORCE_COLOR: __, ...inherited } = process.env;
   return spawnSync(process.execPath, [BIN, 'fmt', ...args], {
     cwd,
     encoding: 'utf8',
     input,
+    env: { ...inherited, ...env },
   });
 }
 
@@ -33,7 +46,9 @@ describe('mermaid-lint fmt', () => {
     const dir = project({ 'a.md': MESSY_MD, 'b.mmd': TIDY_MMD });
     const r = run(['a.md', 'b.mmd'], dir);
     expect(r.status).toBe(0);
-    expect(r.stderr).toBe('formatted: a.md\n');
+    expect(r.stderr).toBe(
+      'formatted: a.md\nformatted 1 of 2 diagrams in 1 file\n',
+    );
     expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(TIDY_MD);
     expect(readFileSync(join(dir, 'b.mmd'), 'utf8')).toBe(TIDY_MMD);
   });
@@ -54,6 +69,7 @@ describe('mermaid-lint fmt', () => {
     const r = run(['--check', 'a.md'], dir);
     expect(r.status).toBe(0);
     expect(r.stdout).toBe('');
+    expect(r.stderr).toBe('1 diagram in 1 file — all formatted\n');
   });
 
   it('--indent sets the indentation', () => {
@@ -172,7 +188,9 @@ describe('mermaid-lint fmt notes', () => {
     const dir = project({ 'a.md': src });
     const r = run(['a.md'], dir);
     expect(r.status).toBe(0);
-    expect(r.stderr).toBe(`note: ${note}\n`);
+    expect(r.stderr).toBe(
+      `note: ${note}\n1 diagram in 1 file — 0 formatted, 1 diagram left unformatted\n`,
+    );
     expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(src);
   });
 
@@ -184,11 +202,13 @@ describe('mermaid-lint fmt notes', () => {
     expect(r.stderr).toMatch(/^note: a\.md:3: left unformatted: /);
   });
 
-  it('--quiet suppresses the notes', () => {
+  it('--quiet suppresses the notes but not the summary', () => {
     const dir = project({ 'a.md': md('graph TD\nend\n') });
     const r = run(['--quiet', 'a.md'], dir);
     expect(r.status).toBe(0);
-    expect(r.stderr).toBe('');
+    expect(r.stderr).toBe(
+      '1 diagram in 1 file — 0 formatted, 1 diagram left unformatted\n',
+    );
   });
 
   it('notes a .mmd file at line 1, and stdin as <stdin>', () => {
@@ -203,6 +223,95 @@ describe('mermaid-lint fmt notes', () => {
 
   it('does not note a type fmt leaves alone', () => {
     const dir = project({ 'a.md': md('mindmap\n  root\nend\n') });
-    expect(run(['a.md'], dir).stderr).toBe('');
+    expect(run(['a.md'], dir).stderr).toBe(
+      '1 diagram in 1 file — all formatted\n',
+    );
+  });
+});
+
+describe('mermaid-lint fmt summary', () => {
+  const md = (body: string) => `# Doc\n\n\`\`\`mermaid\n${body}\`\`\`\n`;
+  const UNBALANCED = md('graph TD\nend\n');
+
+  it('counts what it wrote, and what it left unformatted', () => {
+    const dir = project({
+      'a.md': MESSY_MD + MESSY_MD,
+      'b.mmd': 'graph TD\nA-->B\n',
+      'c.md': UNBALANCED,
+      'd.mmd': TIDY_MMD,
+    });
+    const r = run(['--quiet', 'a.md', 'b.mmd', 'c.md', 'd.mmd'], dir);
+    expect(r.status).toBe(0);
+    expect(r.stderr).toBe(
+      'formatted: a.md\nformatted: b.mmd\nformatted 3 of 5 diagrams in 2 files, 1 diagram left unformatted\n',
+    );
+  });
+
+  it('says all formatted when a write run has nothing to do', () => {
+    const dir = project({ 'a.md': TIDY_MD, 'b.mmd': TIDY_MMD });
+    const r = run(['a.md', 'b.mmd'], dir);
+    expect(r.status).toBe(0);
+    expect(r.stderr).toBe('2 diagrams in 2 files — all formatted\n');
+  });
+
+  it('--check, dirty, counts files and diagrams left unformatted', () => {
+    const dir = project({
+      'a.md': MESSY_MD,
+      'b.md': MESSY_MD,
+      'c.md': UNBALANCED,
+    });
+    const r = run(['--check', '--quiet', 'a.md', 'b.md', 'c.md'], dir);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toBe('a.md\nb.md\n');
+    expect(r.stderr).toBe(
+      '2 files would be reformatted, 1 diagram left unformatted; run mermaid-lint fmt\n',
+    );
+  });
+
+  it('says when it found no diagrams', () => {
+    const dir = project({ 'a.md': '# Doc\n', 'b.md': '# Doc\n' });
+    const r = run(['a.md', 'b.md'], dir);
+    expect(r.status).toBe(0);
+    expect(r.stderr).toBe('found no Mermaid diagrams in 2 files\n');
+    expect(run(['--check', 'a.md'], dir).stderr).toBe(
+      'found no Mermaid diagrams in 1 file\n',
+    );
+  });
+
+  it('summarizes stdin as one file, after the document on stdout', () => {
+    const dir = project({});
+    const r = run(['-'], dir, MESSY_MD);
+    expect(r.stdout).toBe(TIDY_MD);
+    expect(r.stderr).toBe('formatted 1 of 1 diagram in 1 file\n');
+    expect(run(['--check', '-'], dir, TIDY_MD).stderr).toBe(
+      '1 diagram in 1 file — all formatted\n',
+    );
+  });
+
+  it('colors the labels and the summary when color is on', () => {
+    const color = COLOR;
+    const dir = project({ 'a.md': MESSY_MD, 'c.md': UNBALANCED });
+    const check = run(['--check', 'a.md', 'c.md'], dir, undefined, color);
+    expect(check.stderr).toContain('\u001b[36mnote:\u001b[39m c.md:3:');
+    expect(check.stderr).toContain(
+      '\u001b[31m1 file would be reformatted\u001b[39m, \u001b[33m1 diagram left unformatted\u001b[39m; run mermaid-lint fmt\n',
+    );
+    // stdout is the file list scripts read: never colored.
+    expect(check.stdout).toBe('a.md\n');
+    const write = run(['a.md'], dir, undefined, color);
+    expect(write.stderr).toContain('\u001b[32mformatted:\u001b[39m a.md\n');
+    expect(write.stderr).toContain(
+      '\u001b[32mformatted 1 of 1 diagram\u001b[39m in 1 file\n',
+    );
+    const clean = run(['--check', 'a.md'], dir, undefined, color);
+    expect(clean.stderr).toBe(
+      '1 diagram in 1 file — \u001b[32mall formatted\u001b[39m\n',
+    );
+  });
+
+  it('prints no color codes with color off', () => {
+    const dir = project({ 'a.md': MESSY_MD, 'c.md': UNBALANCED });
+    const r = run(['--check', 'a.md', 'c.md'], dir);
+    expect(r.stderr).not.toContain('\u001b[');
   });
 });
