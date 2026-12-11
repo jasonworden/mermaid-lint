@@ -1,6 +1,6 @@
 import { copyFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { unified } from '@astrojs/markdown-remark';
+import { type RehypePlugin, unified } from '@astrojs/markdown-remark';
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import starlightLinksValidator from 'starlight-links-validator';
@@ -8,19 +8,25 @@ import starlightTypeDoc, { typeDocSidebarGroup } from 'starlight-typedoc';
 import { contentSync } from './src/content-sync/integration.js';
 import { sidebar } from './src/content-sync/sync.js';
 import { remarkMermaidFigures } from './src/mermaid/remark-mermaid-figures.js';
+import { rehypeExternalLinks } from './src/rehype-external-links.js';
+
+const site = 'https://docs.mermaidlint.com';
 
 // The logo and favicon live with core's assets; they are served from there
 // rather than moved, so the root README's <img> keeps working.
 const faviconPath = '../packages/core/assets/favicon.svg';
 
 export default defineConfig({
-  site: 'https://docs.mermaidlint.com',
+  site,
   markdown: {
     // The remark pipeline rather than Astro's default Sätteri one, because the
     // Mermaid figures plugin is an async remark plugin (it asks mermaid.js
     // whether each diagram parses). Starlight supports both.
     processor: unified({
       remarkPlugins: [remarkMermaidFigures],
+      // External links open in a new tab. The cast: the plugin types only the
+      // hast it reads, rather than depending on @types/hast.
+      rehypePlugins: [[rehypeExternalLinks as RehypePlugin, { site }]],
       // Smartypants turns `--` in a heading into an en dash, which changes its
       // id (`check-format-json`, not GitHub's `check---format-json`) and breaks
       // every anchor the source Markdown links to. It would also mangle flags
@@ -77,8 +83,10 @@ export default defineConfig({
         MarkdownContent: './src/components/MarkdownContent.astro',
         // The sun/moon switch from jasonworden.com and astro-mermaid-starter.
         ThemeSelect: './src/components/ThemeSelect.astro',
-        // The GitHub link opens in a new tab.
+        // The GitHub link and "Edit page" open in a new tab, like every
+        // external link in the content (rehype-external-links.ts).
         SocialIcons: './src/components/SocialIcons.astro',
+        EditLink: './src/components/EditLink.astro',
       },
     }),
   ],
