@@ -13,7 +13,7 @@ import {
 } from '@mermaid-lint/core';
 import chalk from 'chalk';
 import { parseArgs } from './args.js';
-import { LintCache, cacheKey } from './cache.js';
+import { type LintCache, openLintCache } from './cache.js';
 import { runCheck } from './check.js';
 import { runDoctor } from './doctor.js';
 import { runFix } from './fix.js';
@@ -327,20 +327,15 @@ async function main(argv: string[]): Promise<number> {
   }
 
   // `--fix` rewrites files mid-run, and stdin has no file to key on: both
-  // bypass the cache (a stdin-only run neither reads nor writes it). The key covers everything outside a file that decides
-  // its diagnostics; `--strict`, `--quiet`, and `--format` only decide how
-  // they are shown, so the cache holds results from before them.
+  // bypass the cache (a stdin-only run neither reads nor writes it).
   const cache =
     args.cache && !args.fix && files.length > 0
-      ? LintCache.load(
-          args.cacheLocation,
-          cacheKey({
-            versions: { cli: version, ...getEngineVersions() },
-            node: process.versions.node,
-            rules,
-            fences,
-          }),
-        )
+      ? openLintCache({
+          location: args.cacheLocation,
+          cliVersion: version,
+          rules,
+          fences,
+        })
       : undefined;
 
   const exitCode =

@@ -6,12 +6,14 @@ import {
 } from '@mermaid-lint/core';
 import chalk from 'chalk';
 import { parseArgs } from './args.js';
+import { openLintCache } from './cache.js';
 import { DIFF_STYLE, unifiedDiff } from './diff.js';
 import { lintContent } from './lint-file.js';
 import {
   type LayoutCheck,
   runJsonMode,
   runSarifMode,
+  version,
 } from './machine-report.js';
 import { prepareRun } from './setup.js';
 import {
@@ -26,7 +28,7 @@ export const CHECK_FIX_HINT = 'mermaid-lint fix';
 export function printCheckHelp(
   out: NodeJS.WritableStream = process.stdout,
 ): void {
-  out.write(`Usage: mermaid-lint check [--diff] [--format text|json|sarif] [--strict] [--quiet] [--no-semantic] [--all] [--changed | --since <ref>] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [paths...] [-]
+  out.write(`Usage: mermaid-lint check [--diff] [--format text|json|sarif] [--cache] [--cache-location <path>] [--strict] [--quiet] [--no-semantic] [--all] [--changed | --since <ref>] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [paths...] [-]
 
 Lint every diagram, then check its layout as mermaid-lint fmt --check does,
 in one pass over one set of files: the check to run in CI and pre-commit.
@@ -58,6 +60,11 @@ on stderr, as fmt notes it, and is not a failure.
                      "formatted" and the summary's "reformat"; stderr is silent.
   --format sarif     The lint run's SARIF, plus a "mermaid-format" result for
                      each file fmt would reformat; stderr is silent.
+  --cache            Skip linting files unchanged since the last --cache run (of
+                     check or mermaid-lint), sharing the lint run's cache. The
+                     layout check always runs.
+  --cache-location <path>
+                     Where --cache keeps its file (default: .mermaidlintcache).
 
 Exit codes:
   0  every diagram valid and every file formatted
@@ -99,6 +106,31 @@ export async function runCheck(argv: string[]): Promise<number> {
     return 2;
   }
   const fmtOptions = { fences, indent: prepared.fmtIndent };
+  // The lint run's cache, shared with it: only the lint is cached. The layout
+  // check is cheap string work, so it runs every time and can never replay a
+  // stale verdict (after an fmt.indent change, say). Stdin is never cached.
+  const cache =
+    args.cache && files.length > 0
+      ? openLintCache({
+          location: args.cacheLocation,
+          cliVersion: version,
+          rules,
+          fences,
+        })
+      : undefined;
+  /** Write the cache; a failure costs the next run its speed, not its result. */
+  const saveCache = (warn: boolean) => {
+    try {
+      cache?.save();
+    } catch (err: unknown) {
+      if (warn) {
+        const msg = err instanceof Error ? err.message : String(err);
+        process.stderr.write(
+          `warning: cannot write cache ${args.cacheLocation}: ${msg}\n`,
+        );
+      }
+    }
+  };
   if (args.diff && (args.format === 'json' || args.format === 'sarif')) {
     process.stderr.write(
       `error: --diff cannot be combined with --format ${args.format}\n`,
@@ -117,11 +149,15 @@ export async function runCheck(argv: string[]): Promise<number> {
     };
     const run = args.format === 'json' ? runJsonMode : runSarifMode;
     // An unreadable file exits 2, as in check's text mode.
-    return run(files, rules, strict, fences, {
+    const code = await run(files, rules, strict, fences, {
       stdinEntry,
+      cache,
       layout,
       unreadableExitCode: 2,
     });
+    // JSON and SARIF keep stderr silent, as in the lint run.
+    saveCache(false);
+    return code;
   }
   // Nothing changed is a clean run, as in the lint run, but say so.
   if (prepared.changedSince !== undefined && files.length === 0) {
@@ -142,10 +178,15 @@ export async function runCheck(argv: string[]): Promise<number> {
    * reported; `path` decides how it is read (`<stdin>.mmd` for a bare
    * diagram on stdin), as in the lint run.
    */
-  const checkDocument = async (name: string, path: string, text: string) => {
+  const checkDocument = async (
+    name: string,
+    path: string,
+    text: string,
+    fileCache?: typeof cache,
+  ) => {
     printFindings(
       name,
-      await lintContent(path, text, rules, fences),
+      await lintContent(path, text, rules, fences, fileCache),
       showWarnings,
       counts,
     );
@@ -182,8 +223,9 @@ export async function runCheck(argv: string[]): Promise<number> {
       printUnreadable(file, err);
       continue;
     }
-    await checkDocument(file, file, text);
+    await checkDocument(file, file, text, cache);
   }
+  saveCache(true);
   const documents = files.length + (stdinEntry ? 1 : 0);
 
   const { blocks, failures, warnings } = counts;

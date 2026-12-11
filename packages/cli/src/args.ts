@@ -51,18 +51,13 @@ const FMT_REJECTS = new Set([
 /** fmt's own flags, which mean nothing to lint or doctor. */
 const FMT_ONLY = new Set(['--check', '--diff', '--indent']);
 /**
- * Flags `check` has no use for. It never writes, so neither `--fix` nor a
- * cache, and it reads `fmt.indent` from the config as `fmt --check` does,
- * with no `--indent` of its own. `--check` is what it always does; `--diff`
- * shows each file that would be reformatted as fmt --diff shows it.
+ * Flags `check` has no use for. It never fixes, so no `--fix`, and it reads
+ * `fmt.indent` from the config as `fmt --check` does, with no `--indent` of
+ * its own. `--check` is what it always does; `--diff` shows each file that
+ * would be reformatted as fmt --diff shows it. `--cache` caches its lint, as
+ * the lint run's does.
  */
-const CHECK_REJECTS = new Set([
-  '--fix',
-  '--cache',
-  '--cache-location',
-  '--check',
-  '--indent',
-]);
+const CHECK_REJECTS = new Set(['--fix', '--check', '--indent']);
 /**
  * Flags `fix` has no use for. It is `--fix` itself, so it takes no `--fix`;
  * it reports in text, and it rewrites files, so it keeps no cache.
