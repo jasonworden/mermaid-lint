@@ -3,7 +3,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import {
   type Diagnostic,
+  type EngineVersions,
   type FenceMarker,
+  type MermaidSource,
   type ResolvedRules,
   SYNTAX_RULE_ID,
   explainRule,
@@ -74,6 +76,8 @@ interface FileResult {
 
 interface JsonOutput {
   version: string;
+  /** The parsers behind the verdicts; `mermaid` is the one used. */
+  versions: EngineVersions;
   files: FileResult[];
   summary: {
     files: number;
@@ -153,6 +157,7 @@ async function runTextMode(
   rules: ResolvedRules,
   strict: boolean,
   fences: readonly FenceMarker[],
+  mermaid: MermaidSource,
   fix: boolean,
   stdinEntry?: StdinEntry,
   cache?: LintCache,
@@ -173,7 +178,14 @@ async function runTextMode(
     fileCache?: LintCache,
     lintPath = filePath,
   ) => {
-    const result = await lintContent(lintPath, text, rules, fences, fileCache);
+    const result = await lintContent(
+      lintPath,
+      text,
+      rules,
+      fences,
+      mermaid,
+      fileCache,
+    );
     addFile(tally, filePath, result);
     printFindings(filePath, result, showWarnings, counts);
   };
@@ -257,6 +269,7 @@ async function runJsonMode(
   rules: ResolvedRules,
   strict: boolean,
   fences: readonly FenceMarker[],
+  mermaid: MermaidSource,
   stdinEntry?: StdinEntry,
   cache?: LintCache,
 ): Promise<number> {
@@ -280,6 +293,7 @@ async function runJsonMode(
       text,
       rules,
       fences,
+      mermaid,
       fileCache,
     );
     const toWarning = (d: Diagnostic) => ({
@@ -380,6 +394,7 @@ async function runJsonMode(
 
   const output: JsonOutput = {
     version,
+    versions: getEngineVersions(mermaid),
     files: fileResults,
     summary: {
       files: fileResults.length,
@@ -401,6 +416,7 @@ async function runSarifMode(
   rules: ResolvedRules,
   strict: boolean,
   fences: readonly FenceMarker[],
+  mermaid: MermaidSource,
   stdinEntry?: StdinEntry,
   cache?: LintCache,
 ): Promise<number> {
@@ -422,6 +438,7 @@ async function runSarifMode(
       text,
       rules,
       fences,
+      mermaid,
       fileCache,
     );
     // Each diagram's findings, then the document-level ones, at the
@@ -557,7 +574,7 @@ async function main(argv: string[]): Promise<number> {
 
   const prepared = await prepareRun(args);
   if (typeof prepared === 'number') return prepared;
-  const { files, rules, strict, fences, stdinEntry } = prepared;
+  const { files, rules, strict, fences, mermaid, stdinEntry } = prepared;
   const format = args.format ?? prepared.configFormat ?? 'text';
 
   // Nothing changed is a clean run, not a missing-files error — but say so,
@@ -565,8 +582,10 @@ async function main(argv: string[]): Promise<number> {
   // stderr silent and reports an empty, still-parseable result instead, and
   // so does SARIF mode: code-scanning uploads expect a log on every run.
   if (prepared.changedSince !== undefined && files.length === 0) {
-    if (format === 'json') return runJsonMode([], rules, strict, fences);
-    if (format === 'sarif') return runSarifMode([], rules, strict, fences);
+    if (format === 'json')
+      return runJsonMode([], rules, strict, fences, mermaid);
+    if (format === 'sarif')
+      return runSarifMode([], rules, strict, fences, mermaid);
     process.stderr.write('no changed files to lint\n');
     return 0;
   }
@@ -604,7 +623,8 @@ async function main(argv: string[]): Promise<number> {
       ? LintCache.load(
           args.cacheLocation,
           cacheKey({
-            versions: { cli: version, ...getEngineVersions() },
+            versions: { cli: version, ...getEngineVersions(mermaid) },
+            mermaidSource: mermaid.from,
             node: process.versions.node,
             rules,
             fences,
@@ -614,15 +634,32 @@ async function main(argv: string[]): Promise<number> {
 
   const exitCode =
     format === 'json'
-      ? await runJsonMode(files, rules, strict, fences, stdinEntry, cache)
+      ? await runJsonMode(
+          files,
+          rules,
+          strict,
+          fences,
+          mermaid,
+          stdinEntry,
+          cache,
+        )
       : format === 'sarif'
-        ? await runSarifMode(files, rules, strict, fences, stdinEntry, cache)
+        ? await runSarifMode(
+            files,
+            rules,
+            strict,
+            fences,
+            mermaid,
+            stdinEntry,
+            cache,
+          )
         : await runTextMode(
             files,
             args.quiet,
             rules,
             strict,
             fences,
+            mermaid,
             args.fix,
             stdinEntry,
             cache,

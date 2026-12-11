@@ -1,13 +1,18 @@
+import { dirname } from 'node:path';
 import {
   ALL_FENCE_MARKERS,
   ChangedFilesError,
   type FenceMarker,
+  type MermaidSource,
+  MermaidSourceError,
   type ResolvedRules,
   detectDiagramType,
   discoverFiles,
   extractMermaidBlocks,
+  findConfig,
   isKnownDiagramType,
-  loadConfig,
+  loadMermaid,
+  mermaidSource,
   resolveRules,
   validateConfig,
 } from '@mermaid-lint/core';
@@ -46,6 +51,11 @@ export interface PreparedRun {
   rules: ResolvedRules;
   fences: readonly FenceMarker[];
   strict: boolean;
+  /**
+   * Which `mermaid` the parser fallback runs: the config's `mermaid` setting,
+   * resolved from the config file's directory.
+   */
+  mermaid: MermaidSource;
   /** The config file's `fmt.indent`; only fmt honors it. */
   fmtIndent?: number | 'tab';
   /** The config file's `format`; only the lint run honors it. */
@@ -69,8 +79,16 @@ async function readStdin(): Promise<string> {
  * Reads stdin and the config file, validates the config, resolves rules, and
  * discovers files. Returns an exit code instead when it has already printed
  * why the run cannot go ahead.
+ *
+ * With `validates` (the default), a project `mermaid` is loaded here, before
+ * any file is linted, so one that cannot be used ends the run with a config
+ * error instead of failing on the first diagram. A command that never
+ * validates (`fmt`) passes `false`.
  */
-export async function prepareRun(args: Args): Promise<PreparedRun | number> {
+export async function prepareRun(
+  args: Args,
+  validates = true,
+): Promise<PreparedRun | number> {
   let stdinContent: string | undefined;
   if (args.stdin) {
     if (process.stdin.isTTY) {
@@ -90,12 +108,37 @@ export async function prepareRun(args: Args): Promise<PreparedRun | number> {
     return 2;
   }
 
-  const config = await loadConfig();
+  const found = await findConfig();
+  const config = found?.config ?? {};
 
   const configProblem = validateConfig(config);
   if (configProblem !== undefined) {
     process.stderr.write(`config error: ${configProblem}\n`);
     return 2;
+  }
+
+  // A project's mermaid is looked up from the config file's directory, so a
+  // run from a subdirectory finds the same one as a run from the root.
+  const mermaid = mermaidSource(
+    config.mermaid,
+    found ? dirname(found.path) : process.cwd(),
+  );
+  if (validates && mermaid.from === 'project') {
+    try {
+      const loaded = await loadMermaid(mermaid);
+      // JSON and SARIF keep stderr silent; `versions.mermaid` says it there.
+      const format = args.format ?? config.format;
+      const quiet = format === 'json' || format === 'sarif';
+      if (!loaded.matchesBundled && !quiet) {
+        process.stderr.write(
+          `note: using project mermaid ${loaded.version} (tested with ${loaded.bundledVersion}); line numbers may be off where mermaid changed its preprocessing\n`,
+        );
+      }
+    } catch (err: unknown) {
+      if (!(err instanceof MermaidSourceError)) throw err;
+      process.stderr.write(`config error: ${err.message}\n`);
+      return 2;
+    }
   }
 
   const fences: readonly FenceMarker[] = config.fences ?? ALL_FENCE_MARKERS;
@@ -171,6 +214,7 @@ export async function prepareRun(args: Args): Promise<PreparedRun | number> {
     rules,
     fences,
     strict,
+    mermaid,
     configFormat: config.format,
     fmtIndent: config.fmt?.indent,
     stdinEntry,

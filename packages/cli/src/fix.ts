@@ -81,7 +81,7 @@ export async function runFix(argv: string[]): Promise<number> {
 
   const prepared = await prepareRun(args);
   if (typeof prepared === 'number') return prepared;
-  const { files, rules, strict, fences } = prepared;
+  const { files, rules, strict, fences, mermaid } = prepared;
   // Nothing changed is a clean run, as in the lint run, but say so.
   if (prepared.changedSince !== undefined && files.length === 0) {
     process.stderr.write('no changed files to fix\n');
@@ -130,7 +130,7 @@ export async function runFix(argv: string[]): Promise<number> {
     // What is left, at its lines in the text as written.
     printFindings(
       file,
-      await lintContent(file, report.text, rules, fences),
+      await lintContent(file, report.text, rules, fences, mermaid),
       showWarnings,
       counts,
     );

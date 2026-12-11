@@ -1,6 +1,7 @@
 import {
   type DocumentLintResult,
   type FenceMarker,
+  type MermaidSource,
   type ResolvedRules,
   lintDocument,
   parseBodyDirectives,
@@ -63,6 +64,7 @@ export async function lintContent(
   text: string,
   rules: ResolvedRules,
   fences: readonly FenceMarker[],
+  mermaid: MermaidSource,
   cache?: LintCache,
 ): Promise<CachedFile> {
   const hash = cache ? hashContent(text) : '';
@@ -71,7 +73,7 @@ export async function lintContent(
   const result = summarizeDocument(
     filePath,
     text,
-    await lintDocument(filePath, text, { fences }, rules),
+    await lintDocument(filePath, text, { fences, mermaid }, rules),
   );
   cache?.set(filePath, hash, result);
   return result;

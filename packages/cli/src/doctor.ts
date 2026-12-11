@@ -1,4 +1,10 @@
 import { readFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import {
+  type MermaidSource,
+  getEngineVersions,
+  loadMermaid,
+} from '@mermaid-lint/core';
 import chalk from 'chalk';
 import { type DoctorFormat, parseArgs } from './args.js';
 import { lintContent } from './lint-file.js';
@@ -24,6 +30,14 @@ export const factText = (f: Fact): string =>
 /** The JSON form writes each fact as {@link factText}. */
 export interface DoctorReport {
   version: string;
+  /** The `mermaid` behind the verdicts, and the version it was tested with. */
+  mermaid: {
+    version: string;
+    source: 'bundled' | 'project';
+    /** Where a project's `mermaid` was loaded from. */
+    from?: string;
+    tested: string;
+  };
   files: { scanned: number; withDiagrams: number; unreadable: number };
   diagrams: number;
   types: Record<string, number>;
@@ -55,10 +69,15 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export function buildReport(
   t: Tally,
-  opts: { version: string; staleKnown: boolean },
+  opts: {
+    version: string;
+    mermaid: DoctorReport['mermaid'];
+    staleKnown: boolean;
+  },
 ): DoctorReport {
   return {
     version: opts.version,
+    mermaid: opts.mermaid,
     files: {
       scanned: t.filesScanned,
       withDiagrams: t.filesWithDiagrams,
@@ -149,6 +168,9 @@ export function formatText(r: DoctorReport): string {
   const sections: string[][] = [
     [
       `🩺 ${chalk.bold(plural(r.diagrams, 'diagram'))} in ${plural(r.files.withDiagrams, 'file')} (${plural(r.files.scanned, 'file')} scanned)`,
+      chalk.dim(
+        `mermaid ${r.mermaid.version} (${r.mermaid.source}, tested with ${r.mermaid.tested})`,
+      ),
     ],
   ];
   if (r.diagrams > 0) {
@@ -363,6 +385,23 @@ Exit codes:
 `);
 }
 
+/** Which `mermaid` this run used, from where, and what core was tested with. */
+async function describeMermaid(
+  source: MermaidSource,
+): Promise<DoctorReport['mermaid']> {
+  const tested = getEngineVersions().mermaid;
+  if (source.from === 'bundled') {
+    return { version: tested, source: 'bundled', tested };
+  }
+  const loaded = await loadMermaid(source);
+  return {
+    version: loaded.version,
+    source: 'project',
+    from: dirname(loaded.entry),
+    tested,
+  };
+}
+
 export async function runDoctor(
   argv: string[],
   version: string,
@@ -382,7 +421,7 @@ export async function runDoctor(
 
   const prepared = await prepareRun(args);
   if (typeof prepared === 'number') return prepared;
-  const { files, rules, fences } = prepared;
+  const { files, rules, fences, mermaid } = prepared;
 
   const progress = format === 'text' && !!process.stderr.isTTY;
   const tally = createTally();
@@ -399,11 +438,12 @@ export async function runDoctor(
     }
     // The lint run's own per-file path, without a cache: doctor counts what
     // the lint run reports, and never reads or writes a --cache file.
-    addFile(tally, file, await lintContent(file, text, rules, fences));
+    addFile(tally, file, await lintContent(file, text, rules, fences, mermaid));
   }
 
   const report = buildReport(tally, {
     version,
+    mermaid: await describeMermaid(mermaid),
     staleKnown: rules['suppression-unused'] !== 'off',
   });
   const formatters = {

@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { makeMermaidProject } from '../../core/test/helpers/mermaid-project.js';
 import { run, runWithStdin } from './cli-helpers.js';
 
 // The CLI suite is split across cli*.test.ts files by topic so vitest can run
@@ -279,6 +280,35 @@ describe('mermaid-lint CLI', () => {
       const r = run(['--help'], '.');
       expect(r.stdout).toContain('--cache ');
       expect(r.stdout).toContain('--cache-location <path>');
+    });
+    it('does not replay results across a project mermaid version change', async () => {
+      const dir = await makeMermaidProject({ version: '12.9.0' });
+      writeFileSync(join(dir, 'a.mmd'), 'graph TD\n  A-->\n');
+      writeFileSync(
+        join(dir, '.mermaidlintrc.json'),
+        JSON.stringify({ mermaid: 'project' }),
+      );
+      const first = run(['--cache', 'a.mmd'], dir);
+      expect(first.status).toBe(0);
+      expect(run(['--cache', 'a.mmd'], dir).status).toBe(0);
+
+      // Another version, rejecting what the first accepted.
+      const pkg = join(dir, 'node_modules', 'mermaid');
+      writeFileSync(
+        join(pkg, 'package.json'),
+        JSON.stringify({
+          name: 'mermaid',
+          version: '12.9.1',
+          type: 'module',
+          exports: { '.': { default: './index.mjs' } },
+        }),
+      );
+      writeFileSync(
+        join(pkg, 'index.mjs'),
+        "export default { initialize() {}, async parse() { throw Object.assign(new Error('Parse error on line 1:\\nstub'), { hash: { loc: { first_line: 1, first_column: 0 } } }); } };\n",
+      );
+      const after = run(['--cache', 'a.mmd'], dir);
+      expect(after.status).toBe(1);
     });
   });
 });

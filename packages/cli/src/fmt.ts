@@ -120,7 +120,7 @@ export async function runFmt(argv: string[]): Promise<number> {
     return 2;
   }
 
-  const prepared = await prepareRun(args);
+  const prepared = await prepareRun(args, false);
   if (typeof prepared === 'number') return prepared;
   const { files, fences, stdinEntry } = prepared;
   if (stdinEntry && files.length > 0) {

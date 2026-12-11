@@ -70,7 +70,7 @@ export async function runCheck(argv: string[]): Promise<number> {
 
   const prepared = await prepareRun(args);
   if (typeof prepared === 'number') return prepared;
-  const { files, rules, strict, fences } = prepared;
+  const { files, rules, strict, fences, mermaid } = prepared;
   // Nothing changed is a clean run, as in the lint run, but say so.
   if (prepared.changedSince !== undefined && files.length === 0) {
     process.stderr.write('no changed files to check\n');
@@ -99,7 +99,7 @@ export async function runCheck(argv: string[]): Promise<number> {
     }
     printFindings(
       file,
-      await lintContent(file, text, rules, fences),
+      await lintContent(file, text, rules, fences, mermaid),
       showWarnings,
       counts,
     );

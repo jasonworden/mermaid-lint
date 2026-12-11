@@ -50,8 +50,16 @@ export type {
 } from './src/lint-files.js';
 export { detectDiagramType } from './src/type-detect.js';
 export { isKnownDiagramType } from './src/explain/diagram-types.js';
-export { MermaidSourceError, mermaidSource } from './src/mermaid-source.js';
-export type { MermaidSetting, MermaidSource } from './src/mermaid-source.js';
+export {
+  MermaidSourceError,
+  loadMermaid,
+  mermaidSource,
+} from './src/mermaid-source.js';
+export type {
+  LoadedMermaid,
+  MermaidSetting,
+  MermaidSource,
+} from './src/mermaid-source.js';
 export { getEngineVersions } from './src/engine-versions.js';
 export type { EngineVersions } from './src/engine-versions.js';
 export {

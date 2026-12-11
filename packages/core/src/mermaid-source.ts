@@ -56,6 +56,8 @@ export type MermaidLike = {
 export interface LoadedMermaid {
   mermaid: MermaidLike;
   version: string;
+  /** The file `mermaid` was imported from. */
+  entry: string;
   bundledVersion: string;
   /** Whether this is the version core was tested against. */
   matchesBundled: boolean;
@@ -193,6 +195,7 @@ async function load(entry: string, version: string): Promise<LoadedMermaid> {
   return {
     mermaid,
     version,
+    entry,
     bundledVersion: bundledVersion(),
     matchesBundled: version === bundledVersion(),
   };

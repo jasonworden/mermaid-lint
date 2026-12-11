@@ -13,6 +13,7 @@ npx mermaid-lint --format json --all
 ```json
 {
   "version": "0.68.0",
+  "versions": { "core": "0.68.0", "mermaid": "12.4.1", "merman": "0.12.2" },
   "files": [
     {
       "path": "docs/api.md",
@@ -43,6 +44,9 @@ see [Changed in 0.62.0](#changed-in-0620).
 ## Fields
 
 - **`version`** — the mermaid-lint version that produced the report.
+- **`versions`** — the parsers behind the verdicts: `core`, `mermaid` and `merman`.
+  `mermaid` is the copy the run used, so with `"mermaid": "project"` in the
+  config it is the project's own version rather than the bundled one.
 - **`files[]`** — one entry per scanned file, including files with no diagrams and files that could not be read.
   - **`path`** — the file path.
   - **`diagrams[]`** — one entry per Mermaid block in the file.
