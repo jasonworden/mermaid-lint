@@ -50,9 +50,11 @@ Standalone `.mmd` file (coverage the markdownlint rule can't provide):
 ## Formatting
 
 The extension formats Mermaid with the same engine as `mermaid-lint fmt`:
-it re-indents flowchart, sequence, and state diagrams by block nesting, trims
-trailing whitespace, and collapses blank lines. It changes whitespace only, and
-leaves other diagram types as they are. Format Selection works too, and formats
+it re-indents flowchart, sequence, state, class, block, ER, C4 and requirement
+diagrams by block nesting, trims trailing whitespace, and collapses blank
+lines; in the types with no nesting (gantt, journey, pie, gitGraph, quadrant,
+XY, Sankey, packet, architecture and radar charts) it only trims and collapses.
+It changes whitespace only, and leaves other diagram types as they are. Format Selection works too, and formats
 every diagram the selection touches.
 
 Indentation comes from `fmt.indent` in your mermaid-lint config file (1–8

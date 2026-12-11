@@ -80,9 +80,11 @@ export interface FormatResult {
  * result is what `fmt --check` in the project's CI expects. Nothing is read
  * or written: the caller decides what to do with `formatted`.
  *
- * Only whitespace changes (indentation by block nesting, trailing
- * whitespace, blank-line runs), in flowchart, sequence, state, class, block,
- * ER, C4 and requirement diagrams; the formatted text renders as the input does. No verdict
+ * Only whitespace changes: indentation by block nesting in flowchart,
+ * sequence, state, class, block, ER, C4 and requirement diagrams, and
+ * trailing whitespace and blank-line runs in those and in the types with no
+ * nesting (gantt, journey, pie, gitGraph, quadrant, XY, Sankey, packet,
+ * architecture, radar); the formatted text renders as the input does. No verdict
  * is returned: formatting cannot make a valid diagram invalid, so validate
  * before or after as usual. A diagram the formatter cannot lay out safely is left as
  * it is and listed in `skipped`, as the CLI notes it.
