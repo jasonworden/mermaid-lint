@@ -140,12 +140,20 @@ which moved Mermaid validation into the Markdown lint flow instead of keeping a
 separate diagram-only check. The whole setup is written up in
 [How to Add Markdown and Mermaid Linting to an Astro Blog](https://jasonworden.com/blog/lint-markdown-and-mermaid-in-astro/).
 
+## Starter template
+
+[`jasonworden/astro-mermaid-starter`](https://github.com/jasonworden/astro-mermaid-starter) is a
+GitHub template with this setup already wired together. It includes:
+
+- `markdownlint-cli2` with `@mermaid-lint/markdownlint`
+- Prettier with `@mermaid-lint/prettier-plugin`
+- ESLint, `astro check`, and Vitest unit and built-output tests, all behind one `pnpm verify`
+- CI that runs the same checks
+
+It also renders diagrams with light and dark themes and a zoomable view, and has a gallery of
+14 diagram types. Use it to start a new Astro site, or as a reference for wiring an existing one.
+
 ## Future follow-up
 
-Two improvements would make the Astro story even better, but they are future
-work rather than today's recommendation:
-
-- a starter Astro template repo with Prettier, ESLint, Playwright,
-  `markdownlint-cli2`, and `mermaid-lint` already wired together
-- a more turnkey Astro recipe or integration package that pairs a rendering
-  strategy with the recommended lint/verify scripts out of the box
+A more turnkey Astro recipe or integration package that pairs a rendering strategy with the
+recommended lint and verify scripts out of the box would make the Astro story even better.
