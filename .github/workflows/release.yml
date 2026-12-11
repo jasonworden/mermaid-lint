@@ -9,6 +9,7 @@ on:
       - 'packages/jest/package.json'
       - 'packages/markdownlint/package.json'
       - 'packages/mcp/package.json'
+      - 'packages/prettier/package.json'
       - 'packages/remark/package.json'
       - 'packages/textlint/package.json'
       - 'packages/vitest/package.json'
@@ -61,6 +62,7 @@ jobs:
             'packages/jest/package.json',
             'packages/markdownlint/package.json',
             'packages/mcp/package.json',
+            'packages/prettier/package.json',
             'packages/remark/package.json',
             'packages/textlint/package.json',
             'packages/vitest/package.json',
@@ -107,6 +109,7 @@ jobs:
           @mermaid-lint/jest
           @mermaid-lint/markdownlint
           @mermaid-lint/mcp
+          @mermaid-lint/prettier-plugin
           @mermaid-lint/remark
           @mermaid-lint/textlint
           @mermaid-lint/vitest

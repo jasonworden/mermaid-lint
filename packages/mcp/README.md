@@ -61,7 +61,7 @@ It returns `{ ok, errors, warnings, diagramCount, diagrams, engine }` (plus `con
   "warnings": [],
   "diagramCount": 1,
   "diagrams": [{ "type": "sequenceDiagram", "line": 1 }],
-  "engine": { "core": "0.66.0", "mermaid": "12.4.1", "merman": "0.12.2" }
+  "engine": { "core": "0.67.0", "mermaid": "12.4.1", "merman": "0.12.2" }
 }
 ```
 

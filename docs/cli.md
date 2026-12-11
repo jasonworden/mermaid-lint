@@ -353,9 +353,11 @@ flowchart LR
 notes it like any other diagram left unformatted (`left unformatted: formatting
 is turned off by a ...`), so `--quiet` hides the note. It covers the whole
 diagram; there is no directive for part of one. The `format_mermaid` MCP tool,
-VS Code's Format Document, and the markdownlint, remark and textlint
-unformatted-diagram rules all honor it too. A diagram of a type `fmt` does not
-lay out is left alone anyway, so its directive gets no note.
+VS Code's Format Document, the
+[Prettier plugin](../packages/prettier/README.md), and the markdownlint,
+remark and textlint unformatted-diagram rules all honor it too. A diagram of
+a type `fmt` does not lay out is left alone anyway, so its directive gets no
+note.
 
 A run ends with a summary line on stderr, as the lint run does. Writing:
 
