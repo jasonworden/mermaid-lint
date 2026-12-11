@@ -95,6 +95,23 @@ npm install @mermaid-lint/core
 | --- | --- | --- |
 | `detectDiagramType` | `(body) => string` | Detect a diagram's type keyword (e.g. `'flowchart'`), or `'unknown'`. |
 | `isKnownDiagramType` | `(word) => boolean` | Whether a keyword is exactly a Mermaid diagram type (case-sensitive, no typo tolerance). With `detectDiagramType`, tells a bare diagram from other text. |
+| `DIAGRAM_TYPE_INFO` | `readonly DiagramTypeInfo[]` | One entry per header keyword Mermaid recognizes, aliases included (`graph`, `stateDiagram`, `agentflow-beta`, ...). |
+| `getDiagramTypeInfo` | `(keyword) => DiagramTypeInfo \| undefined` | The entry for one header keyword (case-sensitive), or `undefined`, as for `detectDiagramType`'s `'unknown'`. |
+| `DiagramTypeInfo` | `interface` | `{ keyword, type, label, docsSlug }`: the keyword, the canonical type its aliases share (`stateDiagram-v2` → `stateDiagram`), a readable name (`'state diagram'`), and its syntax page, `https://mermaid.js.org/syntax/<docsSlug>.html`. |
+
+To label a rendered diagram and link to its syntax docs without keeping your own table:
+
+```ts
+import { detectDiagramType, getDiagramTypeInfo } from '@mermaid-lint/core';
+
+const info = getDiagramTypeInfo(detectDiagramType(body));
+if (info) {
+  const caption = `A ${info.label} in Mermaid`;
+  const href = `https://mermaid.js.org/syntax/${info.docsSlug}.html`;
+}
+```
+
+The table matches the mermaid release core pins, and a test pins every `docsSlug` to that release's syntax pages.
 
 ### Engine versions
 
