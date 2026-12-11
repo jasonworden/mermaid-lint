@@ -5,6 +5,7 @@ export const GROUPS = [
   'Rules',
   'Concepts',
   'Project',
+  'API',
 ] as const;
 export type Group = (typeof GROUPS)[number];
 
@@ -110,6 +111,14 @@ export const PAGES: PageEntry[] = [
   doc('performance.md', 'concepts/performance', 'Performance', 'Concepts'),
   doc('node-support.md', 'concepts/node-support', 'Node support', 'Concepts'),
   doc('release-history.md', 'release-history', 'Release history', 'Project'),
+  // The API group's overview. starlight-typedoc generates the reference pages
+  // under api/, which it owns, so this page lives outside that folder.
+  {
+    source: 'packages/core/README.md',
+    slug: 'core',
+    title: '@mermaid-lint/core',
+    group: 'API',
+  },
 ];
 
 /** Root README `##` heading text → slug ('' is the landing page). */
@@ -138,6 +147,4 @@ export const EXCLUDED_SOURCES: string[] = [
   'docs/integrations/README.md',
   'docs/integrations/AGENTS.md',
   'packages/cli/README.md',
-  // Becomes the API intro page.
-  'packages/core/README.md',
 ];

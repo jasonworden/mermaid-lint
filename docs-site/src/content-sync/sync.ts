@@ -155,13 +155,26 @@ export function syncContent(opts: SyncOptions): {
   return { pages: files.size, assets: assets.size };
 }
 
-/** One sidebar group per `GROUPS` entry that has pages, items in `PAGES` order. */
-export function sidebar(): NonNullable<StarlightUserConfig['sidebar']> {
+type SidebarItem = Extract<
+  NonNullable<StarlightUserConfig['sidebar']>[number],
+  object
+>;
+
+/**
+ * One sidebar group per `GROUPS` entry that has pages, items in `PAGES` order.
+ * `apiItems` (the starlight-typedoc group) follows the pages of the `API` group.
+ */
+export function sidebar(
+  apiItems: SidebarItem[] = [],
+): NonNullable<StarlightUserConfig['sidebar']> {
   return GROUPS.flatMap((group) => {
-    const items = PAGES.filter((p) => p.group === group).map((p) => ({
-      label: p.title,
-      slug: p.slug,
-    }));
+    const items: SidebarItem[] = PAGES.filter((p) => p.group === group).map(
+      (p) => ({
+        label: p.title,
+        slug: p.slug,
+      }),
+    );
+    if (group === 'API') items.push(...apiItems);
     return items.length > 0 ? [{ label: group, items }] : [];
   });
 }

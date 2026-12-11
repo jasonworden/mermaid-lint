@@ -223,4 +223,14 @@ describe('sidebar', () => {
     }
     expect(groups.flatMap((g) => g.items).length).toBe(PAGES.length);
   });
+
+  it('appends the extra API items after the API group pages', () => {
+    const extra = { label: 'Reference', items: [] };
+    const groups = sidebar([extra]) as { label: string; items: object[] }[];
+    const api = groups.find((g) => g.label === 'API');
+    expect(api?.items.at(-1)).toBe(extra);
+    expect(api?.items.length).toBe(
+      PAGES.filter((p) => p.group === 'API').length + 1,
+    );
+  });
 });

@@ -4,6 +4,7 @@ import { unified } from '@astrojs/markdown-remark';
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import starlightLinksValidator from 'starlight-links-validator';
+import starlightTypeDoc, { typeDocSidebarGroup } from 'starlight-typedoc';
 import { contentSync } from './src/content-sync/integration.js';
 import { sidebar } from './src/content-sync/sync.js';
 import { remarkMermaidFigures } from './src/mermaid/remark-mermaid-figures.js';
@@ -57,8 +58,17 @@ export default defineConfig({
           href: 'https://github.com/jasonworden/mermaid-lint',
         },
       ],
-      sidebar: sidebar(),
-      plugins: [starlightLinksValidator()],
+      sidebar: sidebar([typeDocSidebarGroup]),
+      plugins: [
+        starlightLinksValidator(),
+        starlightTypeDoc({
+          entryPoints: ['../packages/core/index.ts'],
+          tsconfig: '../packages/core/tsconfig.json',
+          output: 'api',
+          sidebar: { label: 'Reference', collapsed: true },
+          typeDoc: { excludeInternal: true },
+        }),
+      ],
       // The root README ships ```gitignore fences Shiki has no grammar for.
       expressiveCode: { shiki: { langAlias: { gitignore: 'text' } } },
       customCss: ['./src/styles/site.css'],

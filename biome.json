@@ -8,7 +8,6 @@
       "**/.worktrees",
       "**/dist",
       "**/.vscode-test",
-      "packages/core/docs",
       "docs-site/.astro",
       "docs-site/public/repo-assets",
       "docs-site/src/content/docs",

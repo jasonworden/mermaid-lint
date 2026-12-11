@@ -46,7 +46,7 @@ then 404 and fall back to the unstyled SPA index.
 TypeDoc's default `kind` router emits members into per-kind folders
 (`functions/`, `classes/`, …), so `functions/` lands at the deploy root and
 breaks every function page. We therefore set **`"router": "structure"`** in
-[`packages/core/typedoc.json`](../packages/core/typedoc.json), which uses a flat
+`packages/core/typedoc.json`, which uses a flat
 layout (`checkSemantics.html`, etc.) with no reserved directory.
 
 [`scripts/check-docs-cloudflare-safe.mjs`](../scripts/check-docs-cloudflare-safe.mjs)
