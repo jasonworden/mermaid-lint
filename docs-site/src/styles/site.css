@@ -87,12 +87,6 @@ pre.mermaid svg {
 .mermaid-figure:has(+ .mermaid-caption) {
   padding-bottom: 0.5rem;
 }
-/* The source the lightbox's source button shows under a diagram. mermaid-lightbox
-   puts it 0.5rem below; give it the room jasonworden.com does, so it reads as
-   its own block rather than part of the diagram. */
-.mermaid-figure > .mermaid-source {
-  margin-top: 1.5rem;
-}
 .mermaid-caption {
   margin-top: 0;
   text-align: center;
