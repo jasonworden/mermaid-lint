@@ -41,6 +41,7 @@ const RENDER_CHECKS: Record<string, 'exact' | 'numbers'> = {
   C4Component: 'exact',
   C4Dynamic: 'exact',
   C4Deployment: 'exact',
+  requirementDiagram: 'exact',
 };
 
 const lines = (...ls: string[]) => ls.join('\n');
@@ -112,6 +113,17 @@ const TEXT_FIXTURES: [string, string][] = [
   [
     'flowchart subgraph id followed by spaces',
     lines('flowchart TD', 'subgraph S  ', 'A', 'end', 'B --> S'),
+  ],
+  // mermaid keeps a linkStyle's trailing spaces in the edge's style.
+  [
+    'flowchart linkStyle followed by spaces',
+    lines(
+      'flowchart TD',
+      'subgraph S',
+      'A --> B',
+      'linkStyle 0 stroke:#f00  ',
+      'end',
+    ),
   ],
 ];
 

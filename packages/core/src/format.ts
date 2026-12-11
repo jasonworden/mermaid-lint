@@ -21,7 +21,8 @@ type Family =
   | 'class'
   | 'block'
   | 'er'
-  | 'c4';
+  | 'c4'
+  | 'requirement';
 
 const FAMILIES: Record<string, Family> = {
   flowchart: 'flowchart',
@@ -39,6 +40,7 @@ const FAMILIES: Record<string, Family> = {
   C4Component: 'c4',
   C4Dynamic: 'c4',
   C4Deployment: 'c4',
+  requirementDiagram: 'requirement',
 };
 
 /** Sequence blocks closed by `end`. */
@@ -185,9 +187,11 @@ function countQuotes(s: string): number {
  * `securityLevel: 'loose'` a class `style` line carries its trailing spaces
  * into the SVG's style attribute, and an ER `classDef` or `style` line with
  * trailing spaces styles its entities differently from the trimmed line. A C4
- * `title` keeps its trailing spaces in the SVG's text.
+ * `title` keeps its trailing spaces in the SVG's text, and a flowchart
+ * `linkStyle` keeps them in its edge's style, at any security level.
  */
 function tailRenders(trimmed: string, family: Family): boolean {
+  if (family === 'flowchart') return /^linkStyle\s/.test(trimmed);
   if (family === 'class') return /^style\s/.test(trimmed);
   if (family === 'er') return /^(?:classDef|style)\s/.test(trimmed);
   if (family === 'c4') return /^title\s/.test(trimmed);
@@ -227,6 +231,7 @@ function depthChange(trimmed: string, family: Family): DepthChange | null {
     case 'class':
     case 'er':
     case 'c4':
+    case 'requirement':
       return braceBlock(trimmed);
     case 'block':
       return blockBetaBlock(trimmed);
@@ -249,7 +254,7 @@ function blockBetaBlock(trimmed: string): DepthChange | null {
 
 /**
  * `{ … }` blocks (class bodies and namespaces, ER attribute bodies, C4
- * boundaries and deployment nodes): a line ending in `{` opens one,
+ * boundaries and deployment nodes, requirement and element bodies): a line ending in `{` opens one,
  * and a line that is only `}` closes it. A brace anywhere else moves nothing, so
  * a one-line `class A { +x }` stays one statement, and one that leaves a block
  * open or closes one twice makes the formatter decline.
@@ -270,8 +275,8 @@ function braceBlock(trimmed: string): DepthChange {
  * the text of a statement — so the formatted diagram renders as the original
  * does. A leading YAML frontmatter block and multi-line text constructs are
  * kept byte for byte, as is every diagram type other than flowchart, graph,
- * sequenceDiagram, stateDiagram, classDiagram, block-beta, erDiagram and the C4
- * types, and the trailing whitespace of a line where it renders (a class
+ * sequenceDiagram, stateDiagram, classDiagram, block-beta, erDiagram, the C4
+ * types and requirementDiagram, and the trailing whitespace of a line where it renders (a class
  * `style`, an ER `classDef` or `style`, a C4 `title`). A body whose blocks
  * do not balance (an `end` or `}` with nothing open, or a block left open), or
  * that has a line it cannot place at one depth, is returned unchanged rather

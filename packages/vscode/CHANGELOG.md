@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.15.0
 
 - Format Mermaid from the editor, with the same layout as `mermaid-lint fmt`
   (whitespace only). Format Document, Format Selection, and format on save

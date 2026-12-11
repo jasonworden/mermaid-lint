@@ -222,6 +222,16 @@ describe('formatBlockBody', () => {
     expect(formatBlockBody(input)).toBe(input);
   });
 
+  it.each([
+    ['an index', 'linkStyle 0 stroke:#f00  '],
+    ['default', 'linkStyle default stroke:#f00\t'],
+  ])('keeps the trailing whitespace of a linkStyle with %s', (_, stmt) => {
+    const input = lines('flowchart TD', 'A --> B', stmt);
+    expect(formatBlockBody(input)).toBe(
+      lines('flowchart TD', '    A --> B', `    ${stmt}`),
+    );
+  });
+
   // mermaid reads trailing whitespace after a subgraph header: `subgraph S `
   // gets a generated id rather than S, and `subgraph S [T] ` fails to parse.
   it.each([
@@ -356,6 +366,33 @@ describe('formatBlockBody', () => {
         '            System(a, "A")',
         '        }',
         '    }',
+      ),
+    );
+  });
+
+  it('indents requirement and element bodies', () => {
+    const input = lines(
+      'requirementDiagram',
+      'requirement r {',
+      'id: 1',
+      '      text: the  text  ',
+      '}',
+      '  element e {',
+      'type: t',
+      '}',
+      'e - satisfies -> r',
+    );
+    expect(formatBlockBody(input)).toBe(
+      lines(
+        'requirementDiagram',
+        '    requirement r {',
+        '        id: 1',
+        '        text: the  text',
+        '    }',
+        '    element e {',
+        '        type: t',
+        '    }',
+        '    e - satisfies -> r',
       ),
     );
   });

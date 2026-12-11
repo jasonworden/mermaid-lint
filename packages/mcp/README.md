@@ -61,7 +61,7 @@ It returns `{ ok, errors, warnings, diagramCount, diagrams, engine }` (plus `con
   "warnings": [],
   "diagramCount": 1,
   "diagrams": [{ "type": "sequenceDiagram", "line": 1 }],
-  "engine": { "core": "0.64.0", "mermaid": "12.4.1", "merman": "0.12.2" }
+  "engine": { "core": "0.65.0", "mermaid": "12.4.1", "merman": "0.12.2" }
 }
 ```
 
@@ -153,7 +153,7 @@ It honors the [project config](#project-config) the way `validate_mermaid` does,
 
 ## The `format_mermaid` tool
 
-Lays out Mermaid source as [`mermaid-lint fmt`](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#formatting) does and returns the formatted text: blocks indented by nesting (flowchart subgraphs, sequence `alt`/`loop`/`par`/… blocks, state composites, class bodies and namespaces, `block-beta` blocks, ER entity bodies, C4 boundaries), trailing whitespace trimmed, and runs of blank lines collapsed. Only whitespace changes, so the diagram renders as before. Other diagram types, frontmatter, and text that spans lines are left alone.
+Lays out Mermaid source as [`mermaid-lint fmt`](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#formatting) does and returns the formatted text: blocks indented by nesting (flowchart subgraphs, sequence `alt`/`loop`/`par`/… blocks, state composites, class bodies and namespaces, `block-beta` blocks, ER entity bodies, C4 boundaries, requirement and element bodies), trailing whitespace trimmed, and runs of blank lines collapsed. Only whitespace changes, so the diagram renders as before. Other diagram types, frontmatter, and text that spans lines are left alone.
 
 Use it on diagrams you save in a project that runs `mermaid-lint fmt --check` in CI, so they pass it.
 
