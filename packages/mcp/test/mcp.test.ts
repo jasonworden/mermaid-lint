@@ -1,5 +1,6 @@
 import { execFile, spawnSync } from 'node:child_process';
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -24,6 +25,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { describe, expect, it } from 'vitest';
+import { makeMermaidProject } from '../../core/test/helpers/mermaid-project.js';
 import { explainRules } from '../src/explain.js';
 import { type FixResult, fixMermaid } from '../src/fix.js';
 import {
@@ -1491,6 +1493,127 @@ describe('MCP server fix_mermaid', () => {
       arguments: { diagram: ARROWS },
     });
     expect(allowed.structuredContent).toMatchObject({ config: file });
+  });
+
+  describe('"mermaid": "project"', () => {
+    const SETTING = { mermaid: 'project' };
+
+    /** A stub-mermaid project whose config opts in; `accept` sets its verdict. */
+    async function stubProject(version: string, accept: string) {
+      const dir = await makeMermaidProject({ version, accept });
+      const file = join(dir, '.mermaidlintrc.json');
+      writeFileSync(file, JSON.stringify(SETTING));
+      return { dir, file };
+    }
+
+    /** `validate_mermaid` for a diagram only the stub can disagree with. */
+    const GRAPH = 'gantt\n  title x\n  section s\n  t :a1, 2024-01-01, 1d\n';
+
+    function call(client: Client, name: string, args: Record<string, unknown>) {
+      return client.callTool({ name, arguments: args });
+    }
+
+    function errorText(response: Awaited<ReturnType<typeof call>>): string {
+      expect(response.isError).toBe(true);
+      return (response.content as Array<{ text: string }>)[0].text;
+    }
+
+    it('refuses without --allow-js-config', async () => {
+      const { dir, file } = await stubProject('12.2.0', GRAPH);
+      const response = await call(await connect(dir), 'validate_mermaid', {
+        diagram: GRAPH,
+      });
+      expect(errorText(response)).toBe(
+        `config error: ${file} sets "mermaid": "project", which loads code from that project's node_modules. This server does that only when started with --allow-js-config. Ask the user to add that flag to the server's arguments in their MCP client config if they trust this project, or to remove the setting.`,
+      );
+    });
+
+    it('refuses a path outside the server directory, even with the flag', async () => {
+      const { file } = await stubProject('12.2.0', GRAPH);
+      const response = await call(
+        await connect(project(), true),
+        'validate_mermaid',
+        { diagram: GRAPH, path: join(file, '..', 'doc.md') },
+      );
+      expect(errorText(response)).toBe(
+        `config error: ${file} sets "mermaid": "project", and \`path\` is outside the directory the server was started in. --allow-js-config only covers projects reached from inside that directory. Ask the user to start the server in that project.`,
+      );
+    });
+
+    it('validates with the project mermaid and reports its version', async () => {
+      const { dir } = await stubProject('12.2.0', 'ACCEPT');
+      const client = await connect(dir, true);
+      const rejected = await call(client, 'validate_mermaid', {
+        diagram: BROKEN,
+      });
+      expect(rejected.structuredContent).toMatchObject({
+        ok: false,
+        engine: { mermaid: '12.2.0' },
+      });
+      const accepted = await call(client, 'validate_mermaid', {
+        diagram: `${BROKEN}%% ACCEPT\n`,
+      });
+      expect(accepted.structuredContent).toMatchObject({
+        ok: true,
+        engine: { mermaid: '12.2.0' },
+      });
+    });
+
+    it('fix_mermaid reports the project mermaid verdict', async () => {
+      const { dir } = await stubProject('12.2.0', 'ACCEPT');
+      const client = await connect(dir, true);
+      const accepted = await call(client, 'fix_mermaid', {
+        diagram: `${BROKEN}%% ACCEPT\n`,
+      });
+      expect(accepted.structuredContent).toMatchObject({
+        validation: { ok: true },
+      });
+      const rejected = await call(client, 'fix_mermaid', { diagram: BROKEN });
+      expect(rejected.structuredContent).toMatchObject({
+        validation: { ok: false },
+      });
+    });
+
+    it('gives each call its own project mermaid', async () => {
+      const root = project();
+      const yes = await stubProject('12.2.0', '');
+      const no = await stubProject('12.2.1', 'NEVER-PRESENT');
+      cpSync(yes.dir, join(root, 'yes'), { recursive: true });
+      cpSync(no.dir, join(root, 'no'), { recursive: true });
+      const client = await connect(root, true);
+      const verdict = async (name: string) => {
+        const response = await call(client, 'validate_mermaid', {
+          diagram: BROKEN,
+          path: join(root, name, 'doc.mmd'),
+        });
+        if (response.isError) throw new Error(JSON.stringify(response.content));
+        return response.structuredContent;
+      };
+      for (const _ of [1, 2]) {
+        expect(await verdict('yes')).toMatchObject({
+          ok: true,
+          engine: { mermaid: '12.2.0' },
+        });
+        expect(await verdict('no')).toMatchObject({
+          ok: false,
+          engine: { mermaid: '12.2.1' },
+        });
+      }
+    });
+
+    it('rejects a project mermaid below the supported major', async () => {
+      const { dir } = await stubProject('11.4.0', '');
+      const response = await call(
+        await connect(dir, true),
+        'validate_mermaid',
+        {
+          diagram: VALID,
+        },
+      );
+      expect(errorText(response)).toContain(
+        'config error: project mermaid 11.4.0 is not supported;',
+      );
+    });
   });
 
   it('is served by the bin over stdio', async () => {

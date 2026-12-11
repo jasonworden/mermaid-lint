@@ -191,8 +191,12 @@ export function createServer(options: ServerOptions = {}): McpServer {
     async ({ diagram, path, strict }) => {
       const found = await loadProjectConfig(path, options);
       const result = {
-        ...(await validateMermaid({ diagram, path, strict }, found?.config)),
-        engine: getEngineVersions(),
+        ...(await validateMermaid(
+          { diagram, path, strict },
+          found?.config,
+          found?.mermaid,
+        )),
+        engine: getEngineVersions(found?.mermaid),
         // Read-only: whether format_mermaid would change the text, so a clean
         // verdict still says when formatting is left to do.
         ...formatStatus({ diagram, path }, found?.config),
@@ -284,7 +288,11 @@ export function createServer(options: ServerOptions = {}): McpServer {
     async ({ diagram, path, strict }) => {
       const found = await loadProjectConfig(path, options);
       const result = {
-        ...(await fixMermaid({ diagram, path, strict }, found?.config)),
+        ...(await fixMermaid(
+          { diagram, path, strict },
+          found?.config,
+          found?.mermaid,
+        )),
         ...(found && { config: found.path }),
       };
       return {

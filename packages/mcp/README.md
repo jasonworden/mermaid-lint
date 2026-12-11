@@ -280,6 +280,14 @@ claude mcp add mermaid-lint -- npx -y @mermaid-lint/mcp --allow-js-config
 
 The flag lives in your own MCP client config, so a repository cannot turn it on for itself. It covers the project the server was started in: a call whose `path` resolves (symlinks included) outside that directory fails with a `config error` if the config found there is JavaScript, because the agent picks `path` and you did not. With it set, the config is executed inside the server process exactly as the CLI executes it; Node caches the module, so restart the server to pick up an edit to one.
 
+### A project's own `mermaid`
+
+A config can set `"mermaid": "project"` to validate with the `mermaid` installed in that project's `node_modules`, instead of the version the package bundles. Loading it runs that package's code, so the server treats it like a JavaScript config:
+
+- **It needs `--allow-js-config`.** Without the flag, a call fails with a `config error` naming the config file and the flag to add, or the setting to remove.
+- **It covers only the project the server was started in.** A call whose `path` resolves outside the server's directory fails with a `config error`, even with the flag, because the agent picks `path` and you did not.
+- **Each call uses its own project's `mermaid`.** The config is found per call, so two projects under one server each get their own verdict, and `validate_mermaid`'s `engine.mermaid` (and `fix_mermaid`'s `validation`) report the version that ran. A project `mermaid` that is missing, broken, or not a supported major version fails the call with a `config error: …`.
+
 ## Why it calls core instead of running the CLI
 
 The server imports `@mermaid-lint/core` and calls the functions the CLI calls (`lintDocument`, `fixText`, `explainRule`, `findConfig`, `validateConfig`) in its own process. It does not run the `mermaid-lint` command. This is a deliberate choice, made for four reasons:

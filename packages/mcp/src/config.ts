@@ -11,7 +11,11 @@ import {
 import {
   JavaScriptConfigError,
   type MermaidLintConfig,
+  type MermaidSource,
+  MermaidSourceError,
   findConfig,
+  loadMermaid,
+  mermaidSource,
   validateConfig,
 } from '@mermaid-lint/core';
 
@@ -50,8 +54,9 @@ export interface ConfigLookup {
  *
  * @param path - The call's `path` input: a place, never a file to read.
  * @param options - The server's directory and JavaScript-config consent.
- * @returns The config and where it came from, or `undefined` for the
- *   built-in defaults.
+ * @returns The config, where it came from, and the `mermaid` the call
+ *   validates with, or `undefined` for the built-in defaults (which use the
+ *   bundled one).
  * @throws An `Error` whose message starts `config error: ` when the config
  *   cannot be read, is JavaScript the server may not run, or holds invalid
  *   values. The SDK reports it as a tool error carrying that message.
@@ -59,7 +64,10 @@ export interface ConfigLookup {
 export async function loadProjectConfig(
   path: string | undefined,
   options: ConfigLookup,
-): Promise<{ path: string; config: MermaidLintConfig } | undefined> {
+): Promise<
+  | { path: string; config: MermaidLintConfig; mermaid: MermaidSource }
+  | undefined
+> {
   // The file is only a place: where its package's config would be found
   // and what kind of file it is. It is never opened, and may lie outside
   // the directory the server was started in.
@@ -101,5 +109,29 @@ export async function loadProjectConfig(
   if (found && problem !== undefined) {
     throw new Error(`config error: ${problem} (${found.path})`);
   }
-  return found;
+  if (!found) return undefined;
+  const wanted = mermaidSource(found.config.mermaid, dirname(found.path));
+  if (wanted.from === 'project') {
+    // `"mermaid": "project"` runs code from the project's node_modules, so
+    // it is held to the same two limits as a JavaScript config.
+    if (options.allowJsConfig !== true) {
+      throw new Error(
+        `config error: ${found.path} sets "mermaid": "project", which loads code from that project's node_modules. This server does that only when started with --allow-js-config. Ask the user to add that flag to the server's arguments in their MCP client config if they trust this project, or to remove the setting.`,
+      );
+    }
+    if (outside) {
+      throw new Error(
+        `config error: ${found.path} sets "mermaid": "project", and \`path\` is outside the directory the server was started in. --allow-js-config only covers projects reached from inside that directory. Ask the user to start the server in that project.`,
+      );
+    }
+    // Load it now, so a project mermaid that is missing, too old or broken
+    // fails the call here rather than as a parse error mid-lint.
+    try {
+      await loadMermaid(wanted);
+    } catch (err: unknown) {
+      if (!(err instanceof MermaidSourceError)) throw err;
+      throw new Error(`config error: ${err.message}`);
+    }
+  }
+  return { ...found, mermaid: wanted };
 }
