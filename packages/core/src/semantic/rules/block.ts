@@ -1,19 +1,48 @@
 import type { Rule } from '../types.js';
 
-const BLOCK_DECL_RE = /^\s*[A-Za-z_][\w-]*(?:\s*\[[^\]]*])?(?::\d+)?\s*$/;
+/** Lines that only style blocks; the ids they name declare nothing. */
+const STYLE_LINE_RE = /^(?:classDef|class|style)\b/;
+/** Quoted labels, on shapes and edges alike; their words are not ids. */
+const STRING_RE = /"[^"]*"/g;
+/** `columns 3` / `columns auto`: a layout setting, not a block. */
+const COLUMNS_RE = /\bcolumns\s+(?:\d+|auto)\b/g;
+/** A group header, `block`, `block:id` or `block:id:2`: a group, not a leaf. */
+const GROUP_RE = /\bblock\b(?::\w+)?/g;
+/** Width suffixes (`a:2`, `space:3`), so the digits are not read as ids. */
+const WIDTH_RE = /:\d+/g;
+const ID_RE = /\w+/g;
+/** Words left over that mermaid reads as keywords rather than block ids. */
+const KEYWORDS = new Set(['end', 'space']);
+
+/**
+ * Whether any leaf block is declared. mermaid makes a block of every id a line
+ * names — several per line (`a b c`), in any shape (`a("x")`, `c{"y"}`), and
+ * at either end of an edge — so this tokenizes each line rather than matching
+ * one declaration per line (#337). Groups, `space` and `columns` render no
+ * block of their own, so a diagram made only of them still renders empty.
+ */
+function declaresBlock(lines: string[], headerLine: number): boolean {
+  for (let i = Math.max(headerLine - 1, 0); i < lines.length; i++) {
+    let line = lines[i].trim();
+    // The header may carry content after the keyword: `block-beta columns 1 a`.
+    if (i === headerLine - 1) line = line.replace(/^\S+/, '');
+    if (line.startsWith('%%') || STYLE_LINE_RE.test(line)) continue;
+    const ids = line
+      .replace(STRING_RE, ' ')
+      .replace(COLUMNS_RE, ' ')
+      .replace(GROUP_RE, ' ')
+      .replace(WIDTH_RE, ' ')
+      .match(ID_RE);
+    if (ids?.some((id) => !KEYWORDS.has(id))) return true;
+  }
+  return false;
+}
 
 export const blockNoBlocks: Rule = {
   id: 'block-no-blocks',
   appliesTo: (block) => block.type === 'block-beta',
   evaluate: ({ lines, headerLine }) => {
-    if (
-      lines.some((line) => {
-        const trimmed = line.trim();
-        return trimmed !== 'block-beta' && BLOCK_DECL_RE.test(trimmed);
-      })
-    ) {
-      return [];
-    }
+    if (declaresBlock(lines, headerLine)) return [];
     return [
       {
         message:
