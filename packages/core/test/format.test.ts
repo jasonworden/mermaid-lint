@@ -201,6 +201,11 @@ describe('formatBlockBody', () => {
     ['a subgraph never closed', lines('flowchart TD', 'subgraph S', 'A')],
     ['an else outside alt', lines('sequenceDiagram', 'else x', 'A->>B: m')],
     ['an unclosed string', lines('flowchart TD', 'A["open', 'B --> C')],
+    [
+      'a class body closed mid-line',
+      lines('classDiagram', 'class A {', '+x }'),
+    ],
+    ['a stray class brace', lines('classDiagram', 'class A', '}')],
   ])('returns the body unchanged for %s', (_name, input) => {
     expect(formatBlockBody(input)).toBe(input);
   });
@@ -209,7 +214,7 @@ describe('formatBlockBody', () => {
     ['kanban', lines('kanban', '  Todo', '    t1[Write docs]')],
     ['mindmap', lines('mindmap', '  root', '    child')],
     ['treeView-beta', lines('treeView-beta', '    "root"', '        "src"')],
-    ['classDiagram', lines('classDiagram', '   class A', '')],
+    ['journey', lines('journey', '   title Day', '  section Work')],
     ['misplaced frontmatter', lines('', '---', 'title: x', '---', 'graph TD')],
   ])('passes %s through untouched', (_name, input) => {
     expect(formatBlockBody(input)).toBe(input);
@@ -243,6 +248,40 @@ describe('formatBlockBody', () => {
       );
     },
   );
+
+  it('indents class bodies and namespaces by braces', () => {
+    const input = lines(
+      'classDiagram',
+      'namespace Zoo {',
+      'class Animal {',
+      '      <<abstract>>',
+      '+String name',
+      '}',
+      '  class Duck { +swim() }',
+      '}',
+      'Animal <|-- Duck',
+    );
+    expect(formatBlockBody(input)).toBe(
+      lines(
+        'classDiagram',
+        '    namespace Zoo {',
+        '        class Animal {',
+        '            <<abstract>>',
+        '            +String name',
+        '        }',
+        '        class Duck { +swim() }',
+        '    }',
+        '    Animal <|-- Duck',
+      ),
+    );
+  });
+
+  it('keeps the trailing whitespace of a class style line', () => {
+    const input = lines('classDiagram', 'class A  ', '  style A fill:#f00  ');
+    expect(formatBlockBody(input)).toBe(
+      lines('classDiagram', '    class A', '    style A fill:#f00  '),
+    );
+  });
 
   it('treats a single-line subgraph as opening nothing', () => {
     const input = lines('flowchart TD', 'subgraph S; A; end', 'B');
@@ -454,10 +493,14 @@ describe('formatTextWithReport', () => {
 });
 
 describe('formatter invariants', () => {
-  const dir = join(import.meta.dirname, 'fixtures/parity/valid');
-  const fixtures = readdirSync(dir)
-    .filter((f) => f.endsWith('.mmd'))
-    .map((f) => [f, readFileSync(join(dir, f), 'utf8').replace(/\n+$/, '')]);
+  // The parity fixtures, plus fixtures/format: diagrams written to exercise
+  // the formatter's own constructs in each type it lays out.
+  const fixtures = ['fixtures/parity/valid', 'fixtures/format'].flatMap((d) => {
+    const dir = join(import.meta.dirname, d);
+    return readdirSync(dir)
+      .filter((f) => f.endsWith('.mmd'))
+      .map((f) => [f, readFileSync(join(dir, f), 'utf8').replace(/\n+$/, '')]);
+  });
   // Scramble the layout: strip or deepen indentation and pad with blanks.
   const messy = fixtures.map(([f, body]) => [
     `${f} (scrambled)`,

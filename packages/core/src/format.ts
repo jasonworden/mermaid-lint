@@ -11,9 +11,10 @@ import { detectDiagramType } from './type-detect.js';
  * The diagram families the formatter knows how to lay out. Every other type
  * passes through byte for byte: indentation is structure in some of them
  * (mindmap, kanban, treeView, timeline), and for the rest nobody has checked
- * what re-indenting does to the render.
+ * what re-indenting does to the render. A family is added only once a probe has
+ * rendered its diagrams re-indented and found the SVG unchanged.
  */
-type Family = 'flowchart' | 'sequence' | 'state';
+type Family = 'flowchart' | 'sequence' | 'state' | 'class';
 
 const FAMILIES: Record<string, Family> = {
   flowchart: 'flowchart',
@@ -21,6 +22,8 @@ const FAMILIES: Record<string, Family> = {
   sequenceDiagram: 'sequence',
   stateDiagram: 'state',
   'stateDiagram-v2': 'state',
+  classDiagram: 'class',
+  'classDiagram-v2': 'class',
 };
 
 /** Sequence blocks closed by `end`. */
@@ -156,6 +159,16 @@ function countQuotes(s: string): number {
   return n;
 }
 
+/**
+ * Whether a statement's trailing whitespace is part of what renders, so the
+ * formatter keeps it (beside the cases `layoutBody` handles itself). Under
+ * `securityLevel: 'loose'` a class `style` line carries its trailing spaces
+ * into the SVG's style attribute.
+ */
+function tailRenders(trimmed: string, family: Family): boolean {
+  return family === 'class' && /^style\s/.test(trimmed);
+}
+
 /** How a structural line moves the depth: before it is printed, and after. */
 function depthChange(
   trimmed: string,
@@ -183,7 +196,27 @@ function depthChange(
         open: /^state\s.*\{$/.test(trimmed),
         branch: false,
       };
+    case 'class':
+      return braceBlock(trimmed);
   }
+}
+
+/**
+ * `{ … }` blocks (class bodies and namespaces): a line ending in `{` opens one,
+ * and a line that is only `}` closes it. A brace anywhere else moves nothing, so
+ * a one-line `class A { +x }` stays one statement, and one that leaves a block
+ * open or closes one twice makes the formatter decline.
+ */
+function braceBlock(trimmed: string): {
+  close: boolean;
+  open: boolean;
+  branch: boolean;
+} {
+  return {
+    close: trimmed === '}',
+    open: trimmed.endsWith('{') && !/^accDescr\s*\{/.test(trimmed),
+    branch: false,
+  };
 }
 
 /**
@@ -194,9 +227,10 @@ function depthChange(
  * the text of a statement — so the formatted diagram renders as the original
  * does. A leading YAML frontmatter block and multi-line text constructs are
  * kept byte for byte, as is every diagram type other than flowchart, graph,
- * sequenceDiagram and stateDiagram. A body whose blocks do not balance (an
- * `end` or `}` with nothing open, or a block left open) is returned unchanged
- * rather than half-formatted.
+ * sequenceDiagram, stateDiagram and classDiagram, and the trailing whitespace
+ * of a line where it renders (a class `style`). A body whose blocks do not
+ * balance (an `end` or `}` with nothing open, or a block left open) is
+ * returned unchanged rather than half-formatted.
  *
  * Unlike {@link fixBlockBody}, this may change the number of lines, so it is
  * not for hosts that map fixes back line by line.
@@ -271,7 +305,9 @@ function layoutBody(
     // whose trailing whitespace mermaid reads: `subgraph S ` gets a generated
     // id instead of S, and `subgraph S [T] ` fails to parse (#283).
     const keepsTail =
-      region !== null || (family === 'flowchart' && change.open);
+      region !== null ||
+      (family === 'flowchart' && change.open) ||
+      tailRenders(trimmed, family);
     const content = keepsTail ? line.trimStart() : trimmed;
     out.push(unit.repeat(level) + content);
 
