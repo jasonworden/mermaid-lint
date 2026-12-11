@@ -1,6 +1,6 @@
 # @mermaid-lint/mcp
 
-[Model Context Protocol](https://modelcontextprotocol.io) server for [mermaid-lint](https://github.com/jasonworden/mermaid-lint). Gives AI coding agents (Claude Code, Cursor, VS Code, …) a `validate_mermaid` tool, so they can check a Mermaid diagram as they write it instead of handing you one that fails to render, and a [`fix_mermaid`](#the-fix_mermaid-tool) tool that applies the fixes `mermaid-lint --fix` makes, a [`format_mermaid`](#the-format_mermaid-tool) tool that lays a diagram out as `mermaid-lint fmt` does, a [`tidy_mermaid`](#the-tidy_mermaid-tool) tool that does both in one call as `mermaid-lint fix` does, and an [`explain_rule`](#the-explain_rule-tool) tool that says what a reported rule is for.
+[Model Context Protocol](https://modelcontextprotocol.io) server for [mermaid-lint](https://github.com/jasonworden/mermaid-lint). Gives AI coding agents (Claude Code, Cursor, VS Code, …) a `validate_mermaid` tool, so they can check a Mermaid diagram as they write it instead of handing you one that fails to render, and a [`fix_mermaid`](#the-fix_mermaid-tool) tool that applies the fixes `mermaid-lint --fix` makes, a [`format_mermaid`](#the-format_mermaid-tool) tool that lays a diagram out as `mermaid-lint fmt` does, a [`tidy_mermaid`](#the-tidy_mermaid-tool) tool that does both in one call as `mermaid-lint fix` does, and an [`explain_rule`](#the-explain_rule-tool) tool that says what a reported rule is for. For clients that show them, it also serves each rule's documentation as a [resource](#rule-resources) and a [`tidy_diagram`](#the-tidy_diagram-prompt) prompt.
 
 It runs the same engine as the `mermaid-lint` CLI, with mermaid.js itself as the authority on syntax, so the tool and the CLI give the same verdict for the same diagram.
 
@@ -61,7 +61,7 @@ It returns `{ ok, errors, warnings, diagramCount, diagrams, engine, formatted }`
   "warnings": [],
   "diagramCount": 1,
   "diagrams": [{ "type": "sequenceDiagram", "line": 1 }],
-  "engine": { "core": "0.69.0", "mermaid": "12.4.1", "merman": "0.12.2" },
+  "engine": { "core": "0.70.0", "mermaid": "12.4.1", "merman": "0.12.2" },
   "formatted": true
 }
 ```
@@ -297,6 +297,39 @@ An unknown `ruleId` fails the call with a tool error that lists the valid ids, a
 
 `ruleId` is optional so that one call can show an agent every rule, for instance before it writes a config, without knowing an id first. The list is short and the output stays the same shape either way.
 
+## Rule resources
+
+The same rule data as `explain_rule`, as [MCP resources](https://modelcontextprotocol.io/specification/latest/server/resources) a client can list, show and attach, each `text/markdown`:
+
+| URI | What it holds |
+| --- | --- |
+| `mermaid-lint://rules` | Every rule, in order, with its default severity and diagram types, linking to its own resource. |
+| `mermaid-lint://rules/<ruleId>` | One rule: its default severity, the diagram types it checks, and what it catches and why. One is listed for each rule, from the template `mermaid-lint://rules/{ruleId}`, which also completes rule ids. |
+
+```markdown
+# no-self-loop
+
+- Default severity: `warn`
+- Diagram types: flowchart / graph / swimlane-beta / agentflow
+
+A node with an edge to itself (`A --> A`); almost always unintentional.
+
+A project's config can change the severity, or turn the rule off, under `rules`; validate_mermaid reports the severity that applies. The same data as `mermaid-lint explain no-self-loop` and the explain_rule tool.
+```
+
+Like `explain_rule`, they describe a rule's defaults, not the project config. Reading an unknown id fails with an error that lists the valid ids. The text is rendered from core's `explainRule`; there is no rule data of the server's own.
+
+## The `tidy_diagram` prompt
+
+A [prompt](https://modelcontextprotocol.io/specification/latest/server/prompts) a client can offer the user (as a slash command, say) that asks the model to make a diagram or file valid and formatted with this server's tools. It takes two optional arguments:
+
+| Argument | Description |
+| --- | --- |
+| `diagram` | Mermaid source: a bare diagram, or Markdown with fenced blocks. It is appended to the message in a fence longer than any of its own. |
+| `path` | The file the diagram is in or will be saved to. Given alone, the model is asked to read the file itself. |
+
+The message tells the model to call [`tidy_mermaid`](#the-tidy_mermaid-tool) for the fixed and formatted text, fix what its `validation` still reports by hand (pointing it at `explain_rule` and the rule resources), and call `validate_mermaid` on the result, stopping only when it reports `ok` and `formatted` both true, then save or show the text. The prompt calls no tool itself and has no logic of its own.
+
 ## Server instructions
 
 At initialization the server sends the client a short instruction: call `validate_mermaid` on every Mermaid diagram you write or edit, before showing or saving it, pass `path` when the diagram belongs in a file, and call again after fixing what it reports. It spells out the order: `validate_mermaid`, then `fix_mermaid` for errors marked `fixable`, then `format_mermaid`, which `validate_mermaid`'s `formatted` says is needed when it is `false`, and it names `tidy_mermaid` as the one call that makes both of the last two steps and returns the text ready to save. `fix_mermaid`'s own description also says to call `format_mermaid` on its result, or `tidy_mermaid` instead. Clients differ in whether they pass server instructions to the model, so the tool's own description carries the same guidance.
@@ -345,6 +378,9 @@ A CLI feature the server lacks gets its own tool calling the same core function,
 import {
   createServer,
   explainRules,
+  ruleDocument,
+  rulesIndexDocument,
+  tidyPromptText,
   fixMermaid,
   formatMermaid,
   formatStatus,
@@ -373,6 +409,11 @@ await validateMermaid({ diagram, path: 'docs/architecture.md' });
 // What a rule is for, or every rule when given no id (throws on an unknown id):
 explainRules('no-self-loop');
 explainRules();
+
+// The Markdown the rule resources serve, and the tidy_diagram prompt's text:
+ruleDocument('no-self-loop');
+rulesIndexDocument();
+tidyPromptText({ path: 'docs/flow.mmd' });
 
 // With a config of your own (the second argument; nothing is read from disk):
 await validateMermaid({ diagram }, { rules: { 'no-self-loop': 'error' } });

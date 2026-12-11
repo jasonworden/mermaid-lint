@@ -517,7 +517,11 @@ claude mcp add mermaid-lint -- npx -y @mermaid-lint/mcp
 
 Any other MCP client takes the same command (`npx -y @mermaid-lint/mcp`) in its
 `mcpServers` config. Another tool, `explain_rule`, tells the agent what a
-reported rule is for: the same data as `mermaid-lint explain <rule-id>`. See
+reported rule is for: the same data as `mermaid-lint explain <rule-id>`. The
+same data is served as resources (`mermaid-lint://rules` and
+`mermaid-lint://rules/<rule-id>`), and a `tidy_diagram` prompt asks the model
+to make a diagram or file valid and formatted with these tools, stopping only
+when `validate_mermaid` reports `ok` and `formatted`. See
 [packages/mcp](packages/mcp) for each tool's input and output.
 
 ## How it works

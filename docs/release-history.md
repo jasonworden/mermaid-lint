@@ -27,6 +27,7 @@ timeline TD
   v0.62 : breaking change to --format json, which now uses core's diagnostic field names (ruleId, column, warning)
   v0.68 : mermaid-lint check (lint + fmt --check in one run) and mermaid-lint fix (--fix, then fmt)
   v0.69 : check and fix gain stdin, --diff, check --format json/sarif and --cache; MCP tidy_mermaid (fix, then format, in one call)
+  v0.70 : fmt trims whitespace in diagram types with no nesting (gantt, pie, gitGraph, ...); MCP rule resources and a tidy_diagram prompt
 ```
 
 The `v0.9` milestone refers to the `remark` plugin surface in the
