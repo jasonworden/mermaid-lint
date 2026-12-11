@@ -21,7 +21,7 @@ npx mermaid-lint --format sarif --all > mermaid-lint.sarif
       "tool": {
         "driver": {
           "name": "mermaid-lint",
-          "version": "0.65.0",
+          "version": "0.66.0",
           "informationUri": "https://github.com/jasonworden/mermaid-lint",
           "rules": [
             { "id": "mermaid-syntax", "shortDescription": { "text": "..." },

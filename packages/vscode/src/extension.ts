@@ -148,7 +148,8 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
   );
 
-  // Quick-fix: apply core's fixText to the whole document.
+  // Quick-fix: apply core's fixText to the whole document, with the project
+  // config's `fences`, as `mermaid-lint --fix` does.
   context.subscriptions.push(
     vscode.languages.registerCodeActionsProvider(
       [
@@ -157,12 +158,13 @@ export function activate(context: vscode.ExtensionContext): void {
       ],
       {
         async provideCodeActions(doc) {
-          const text = doc.getText();
-          // Cheap guard: avoid loading core for Markdown files with no Mermaid.
-          if (!doc.fileName.endsWith('.mmd') && !text.includes('```mermaid')) {
-            return [];
-          }
-          const fixed = await computeFix(doc.fileName, text);
+          // No text guard here: core's fixText finds the blocks with the
+          // config's fences (tilde included), and diagnostics have already
+          // loaded core for any Markdown file that is open.
+          const cfg = await getConfig(doc);
+          const fixed = await computeFix(doc.fileName, doc.getText(), {
+            fences: cfg.fences,
+          });
           if (fixed === null) return [];
           const action = new vscode.CodeAction(
             FIX_ACTION_TITLE,
