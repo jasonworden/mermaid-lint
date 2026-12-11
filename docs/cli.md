@@ -300,9 +300,13 @@ nothing changed, it exits `0` with `no changed files to check`.
 | `1` | a lint failure (a parse error, an error-severity rule, or a warning under `--strict`), or a file that would be reformatted |
 | `2` | a usage error, stdin combined with paths, a file that cannot be read, no files found, or (`--changed` / `--since`) not a git repo, an unknown ref, or no merge base |
 
-It prints text only: `--format json` and `--format sarif` exit `2` with `check
-supports text output only for now`. For machine-readable output, run
-`mermaid-lint --format json` and `fmt --check` separately. It has no `--fix`,
+`--format json` and `--format sarif` write the lint run's
+[JSON report](json-output.md#check---format-json) or
+[SARIF log](sarif-output.md#check---format-sarif), with the layout check
+added: a `formatted` field per file in JSON, and a `mermaid-format` result per
+file that would be reformatted in SARIF. stderr stays silent, as in the lint
+run, and `--diff` cannot be combined with either. The config file's `format`
+does not apply to `check`; pass `--format`. It has no `--fix`,
 no `--indent` (the layout check reads `fmt.indent` from the config, as `fmt
 --check` does), and no `--cache`.
 

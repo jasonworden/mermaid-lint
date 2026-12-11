@@ -186,17 +186,6 @@ describe('mermaid-lint check', () => {
     },
   );
 
-  it.each([['json'], ['sarif']])(
-    'refuses --format %s with exit 2',
-    (format) => {
-      const dir = project({ 'a.mmd': CLEAN_MMD });
-      const r = run(['--format', format, 'a.mmd'], dir);
-      expect(r.status).toBe(2);
-      expect(r.stderr).toBe('check supports text output only for now\n');
-      expect(r.stdout).toBe('');
-    },
-  );
-
   it('accepts --format text', () => {
     const dir = project({ 'a.mmd': CLEAN_MMD });
     expect(run(['--format', 'text', 'a.mmd'], dir).status).toBe(0);
@@ -303,6 +292,97 @@ describe('mermaid-lint check', () => {
       const r = run(['--diff', '-'], project({}), MESSY_MMD);
       expect(r.status).toBe(1);
       expect(r.stdout).toContain('--- <stdin>\n+++ <stdin>\n');
+    });
+  });
+
+  // chmod cannot make a file unreadable on Windows, or to root.
+  it
+    .skipIf(process.platform === 'win32' || process.getuid?.() === 0)
+    .each([['text'], ['json'], ['sarif']])(
+    'exits 2 on a file it cannot read with --format %s',
+    (format) => {
+      const dir = project({ 'a.mmd': CLEAN_MMD, 'locked.mmd': CLEAN_MMD });
+      chmodSync(join(dir, 'locked.mmd'), 0o000);
+      const r = run(['--format', format, 'a.mmd', 'locked.mmd'], dir);
+      expect(r.status).toBe(2);
+    },
+  );
+
+  describe('--format json', () => {
+    const json = (args: string[], dir: string, input?: string) => {
+      const r = run(['--format', 'json', ...args], dir, input);
+      return { ...r, report: JSON.parse(r.stdout) };
+    };
+
+    it('is the lint run JSON, plus formatted and reformat', () => {
+      const dir = project({ 'a.mmd': MESSY_MMD, 'b.mmd': CLEAN_MMD });
+      const lint = spawnSync(
+        process.execPath,
+        [BIN, '--format', 'json', 'a.mmd', 'b.mmd'],
+        { cwd: dir, encoding: 'utf8' },
+      );
+      const r = json(['a.mmd', 'b.mmd'], dir);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toBe('');
+      const expected = JSON.parse(lint.stdout);
+      expected.files[0].formatted = false;
+      expected.files[1].formatted = true;
+      expected.summary.reformat = 1;
+      expect(r.report).toEqual(expected);
+    });
+
+    it('exits 0 when every file is valid and formatted', () => {
+      const r = json(['a.mmd'], project({ 'a.mmd': CLEAN_MMD }));
+      expect(r.status).toBe(0);
+      expect(r.report.summary.reformat).toBe(0);
+    });
+
+    it('exits 1 on a lint failure alone', () => {
+      const r = json(['a.mmd'], project({ 'a.mmd': BROKEN_MMD }));
+      expect(r.status).toBe(1);
+      expect(r.report.files[0].formatted).toBe(true);
+      expect(r.report.summary.errors).toBe(1);
+    });
+
+    it('reports stdin as <stdin>', () => {
+      const r = json(['-'], project({}), MESSY_MD);
+      expect(r.status).toBe(1);
+      expect(r.report.files[0]).toMatchObject({
+        path: '<stdin>',
+        formatted: false,
+      });
+    });
+
+    it('applies fmt.indent from the config', () => {
+      const twoSpace = 'flowchart TD\n  subgraph S\n    A --> B\n  end\n';
+      const dir = project({
+        'a.mmd': twoSpace,
+        '.mermaidlintrc.json': '{ "fmt": { "indent": 2 } }',
+      });
+      expect(json(['a.mmd'], dir).report.files[0].formatted).toBe(true);
+    });
+
+    it('cannot be combined with --diff', () => {
+      const r = run(
+        ['--format', 'json', '--diff', 'a.mmd'],
+        project({ 'a.mmd': MESSY_MMD }),
+      );
+      expect(r.status).toBe(2);
+      expect(r.stdout).toBe('');
+      expect(r.stderr).toContain(
+        '--diff cannot be combined with --format json',
+      );
+    });
+
+    it('reports an empty, parseable result when nothing changed', () => {
+      const dir = project({ 'a.mmd': CLEAN_MMD });
+      git(dir, 'init', '-q');
+      git(dir, 'add', '.');
+      git(dir, 'commit', '-q', '--no-verify', '-m', 'init');
+      const r = json(['--changed'], dir);
+      expect(r.status).toBe(0);
+      expect(r.report.files).toEqual([]);
+      expect(r.report.summary.reformat).toBe(0);
     });
   });
 });
