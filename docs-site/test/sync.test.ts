@@ -30,6 +30,8 @@ beforeAll(() => {
   mkdirSync(join(outDir, 'old-dir'));
   writeFileSync(join(outDir, 'old-dir', 'gone.md'), 'old');
   writeFileSync(join(outDir, 'index.mdx'), 'landing');
+  mkdirSync(join(outDir, 'api'));
+  writeFileSync(join(outDir, 'api', 'x.md'), 'typedoc');
   result = syncContent({ repoRoot, outDir, assetsDir });
 });
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -72,10 +74,62 @@ describe('syncContent', () => {
     );
   });
 
-  it('removes stale generated pages but keeps index.mdx', () => {
-    expect(existsSync(join(outDir, 'stale.md'))).toBe(false);
-    expect(existsSync(join(outDir, 'old-dir'))).toBe(false);
+  it('keeps index.mdx and hand-written files, including under api/', () => {
     expect(readFileSync(join(outDir, 'index.mdx'), 'utf8')).toBe('landing');
+    expect(readFileSync(join(outDir, 'stale.md'), 'utf8')).toBe('old');
+    expect(readFileSync(join(outDir, 'old-dir', 'gone.md'), 'utf8')).toBe(
+      'old',
+    );
+    expect(readFileSync(join(outDir, 'api', 'x.md'), 'utf8')).toBe('typedoc');
+  });
+
+  it('removes a page it wrote earlier once its manifest entry is gone', () => {
+    const repo = join(tmp, 'repo2');
+    mkdirSync(join(repo, 'docs'), { recursive: true });
+    for (const n of ['a', 'b']) {
+      writeFileSync(join(repo, 'docs', `${n}.md`), `# ${n}\n\nbody ${n}\n`);
+    }
+    const out = join(tmp, 'two-run-docs');
+    mkdirSync(join(out, 'api'), { recursive: true });
+    writeFileSync(join(out, 'api', 'keep.md'), 'typedoc');
+    writeFileSync(join(out, 'hand.md'), 'hand');
+    const entry = (n: string, slug: string): PageEntry => ({
+      source: `docs/${n}.md`,
+      slug,
+      title: n,
+      group: 'Start',
+    });
+    const run = (pages: PageEntry[]) =>
+      syncContent({
+        repoRoot: repo,
+        outDir: out,
+        assetsDir: join(tmp, 'two-run-assets'),
+        pages,
+      });
+    run([entry('a', 'a'), entry('b', 'sub/b')]);
+    expect(existsSync(join(out, 'sub', 'b.md'))).toBe(true);
+    run([entry('a', 'a')]);
+    expect(existsSync(join(out, 'sub', 'b.md'))).toBe(false);
+    expect(existsSync(join(out, 'sub'))).toBe(false);
+    expect(existsSync(join(out, 'a.md'))).toBe(true);
+    expect(readFileSync(join(out, 'hand.md'), 'utf8')).toBe('hand');
+    expect(existsSync(join(out, 'api', 'keep.md'))).toBe(true);
+  });
+
+  it('quotes titles YAML would read as a boolean or number', () => {
+    const repo = join(tmp, 'repo3');
+    mkdirSync(join(repo, 'docs'), { recursive: true });
+    writeFileSync(join(repo, 'docs', 'y.md'), '# Y\n\nbody\n');
+    const out = join(tmp, 'yaml-docs');
+    syncContent({
+      repoRoot: repo,
+      outDir: out,
+      assetsDir: join(tmp, 'yaml-assets'),
+      pages: [{ source: 'docs/y.md', slug: 'y', title: 'Yes', group: 'Start' }],
+    });
+    expect(readFileSync(join(out, 'y.md'), 'utf8')).toMatch(
+      /^---\ntitle: "Yes"\n/,
+    );
   });
 });
 

@@ -7,7 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import type { StarlightUserConfig } from '@astrojs/starlight/types';
 import { GROUPS, PAGES, type PageEntry } from './manifest.js';
 import { renderPage } from './transform.js';
@@ -25,42 +25,52 @@ export interface SyncOptions {
   pages?: PageEntry[];
 }
 
-/** A YAML scalar: plain when safe, otherwise a JSON (double-quoted) string. */
+/** Plain scalars YAML would read as a boolean, null or number. */
+const YAML_NON_STRING =
+  /^(?:true|false|yes|no|on|off|y|n|null|~|[-+]?(?:\d[\d_]*\.?\d*|\.\d+)(?:e[-+]?\d+)?|0x[\da-f]+|0o[0-7]+|\.inf|\.nan)$/i;
+
+/** A YAML scalar: plain when plainly safe, otherwise a JSON (double-quoted) string. */
 function yamlScalar(value: string): string {
-  return /[:#]|^[\s\-?!&*>|%@`'"[\]{},]|\s$/.test(value)
-    ? JSON.stringify(value)
-    : value;
+  const risky =
+    /[:#]|^[\s\-?!&*>|%@`'"[\]{},]|\s$/.test(value) ||
+    YAML_NON_STRING.test(value);
+  return risky ? JSON.stringify(value) : value;
 }
 
 function frontmatter(page: PageEntry): string {
   return `---\ntitle: ${yamlScalar(page.title)}\neditUrl: ${EDIT_BASE}/${page.source}\n---\n`;
 }
 
-/** Every generated `.md` under `dir`, as absolute paths. */
-function listMarkdown(dir: string): string[] {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) return listMarkdown(path);
-    return entry.name.endsWith('.md') ? [path] : [];
-  });
+/** Name of the record of what the last sync wrote, inside `outDir`. */
+const RECORD = '.generated.json';
+
+interface SyncRecord {
+  /** Paths of written pages, relative to `outDir`, POSIX separators. */
+  files: string[];
+  /** Directories the sync created, relative to `outDir`. */
+  dirs: string[];
 }
 
-/** Removes `dir`'s empty subdirectories (never `dir` itself). */
-function pruneEmptyDirs(dir: string): void {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const path = join(dir, entry.name);
-    pruneEmptyDirs(path);
-    if (readdirSync(path).length === 0) rmSync(path, { recursive: true });
+function readRecord(outDir: string): SyncRecord {
+  try {
+    const parsed = JSON.parse(readFileSync(join(outDir, RECORD), 'utf8'));
+    return {
+      files: Array.isArray(parsed.files) ? parsed.files : [],
+      dirs: Array.isArray(parsed.dirs) ? parsed.dirs : [],
+    };
+  } catch {
+    return { files: [], dirs: [] };
   }
 }
 
 /**
  * Writes one `<outDir>/<slug>.md` per page and copies assets to
- * `<assetsDir>/<repoPath>`. Removes stale generated pages first; never touches
- * `index.mdx` (only `.md` files are generated). A page whose text did not
- * change is left alone, so the dev server does not reload for nothing.
+ * `<assetsDir>/<repoPath>`. Deletes only files it wrote itself: the paths of
+ * the previous run are kept in `<outDir>/.generated.json`, and exactly those no
+ * longer generated are removed (with directories it created, once empty).
+ * Anything else in `outDir`, such as `index.mdx`, is never touched. A page
+ * whose text did not change is left alone, so the dev server does not reload
+ * for nothing.
  */
 export function syncContent(opts: SyncOptions): {
   pages: number;
@@ -82,15 +92,39 @@ export function syncContent(opts: SyncOptions): {
   }
 
   mkdirSync(opts.outDir, { recursive: true });
-  for (const existing of listMarkdown(opts.outDir)) {
-    if (!files.has(existing)) rmSync(existing);
+  const previous = readRecord(opts.outDir);
+  const rel = (path: string) =>
+    relative(opts.outDir, path).replaceAll('\\', '/');
+  const current = new Set([...files.keys()].map(rel));
+  for (const old of previous.files) {
+    if (!current.has(old)) rmSync(join(opts.outDir, old), { force: true });
   }
-  pruneEmptyDirs(opts.outDir);
+  const dirs = new Set(previous.dirs);
   for (const [path, text] of files) {
     if (existsSync(path) && readFileSync(path, 'utf8') === text) continue;
+    for (
+      let dir = dirname(path);
+      dir !== opts.outDir && !existsSync(dir);
+      dir = dirname(dir)
+    ) {
+      dirs.add(rel(dir));
+    }
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, text);
   }
+  // Deepest first; only directories we created, and only once empty.
+  for (const dir of [...dirs].sort((a, b) => b.length - a.length)) {
+    const full = join(opts.outDir, dir);
+    if (existsSync(full) && readdirSync(full).length === 0) {
+      rmSync(full, { recursive: true });
+      dirs.delete(dir);
+    } else if (!existsSync(full)) dirs.delete(dir);
+  }
+  const record: SyncRecord = {
+    files: [...current].sort(),
+    dirs: [...dirs].sort(),
+  };
+  writeFileSync(join(opts.outDir, RECORD), `${JSON.stringify(record)}\n`);
 
   rmSync(opts.assetsDir, { recursive: true, force: true });
   for (const asset of assets) {
