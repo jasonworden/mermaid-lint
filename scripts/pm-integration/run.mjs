@@ -3,12 +3,17 @@
 // and checks that `"mermaid": "project"` finds the project's own mermaid the
 // way that manager lays it out.
 //
-//   npm       flat node_modules: the CLI runs and reports mermaid 12.4.1.
+// The fixture pins mermaid 12.4.0, one patch behind the 12.4.1 core bundles,
+// so a run that reports 12.4.0 used the project's copy. Every leg also checks
+// that each installed @mermaid-lint/core is the packed build of this checkout,
+// not the registry release with the same version number.
+//
+//   npm       flat node_modules: the CLI runs and reports mermaid 12.4.0.
 //   pnpm      isolated node_modules: as npm; then, with mermaid dropped from
 //             the project's dependencies (so it is only core's transitive
 //             copy), the CLI must exit 2 rather than fall back to it.
 //   yarn-pnp  Yarn Berry Plug'n'Play: `yarn mermaid-lint` runs and reports
-//             12.4.1; a CLI run outside the PnP runtime must exit 2 and say to
+//             12.4.0; a CLI run outside the PnP runtime must exit 2 and say to
 //             run it through yarn.
 //
 // Run `pnpm -r build` first: core and cli are packed from their dist with
@@ -29,13 +34,15 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const FIXTURE = join(ROOT, 'scripts/pm-integration/fixture');
-const MERMAID = '12.4.1';
+// Not core's bundled 12.4.1, so the reported version proves which copy ran.
+const MERMAID = '12.4.0';
 // Yarn Berry comes from npm rather than corepack: Node 25 and later no longer
 // ship corepack, and CI runs Node 26. Pinned so a Yarn release can't move it.
 const YARN = '4.19.0';
@@ -178,7 +185,104 @@ function expectConfigError(cmd, args, res, needle) {
   }
 }
 
+/**
+ * A hash of every file under a package's `dist`. Self-contained, so the yarn
+ * leg can inline its source into a script run under the PnP runtime, where
+ * `fs` reads straight out of Yarn's zip cache.
+ */
+function hashDist(pkgDir) {
+  const { createHash } = require('node:crypto');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const hash = createHash('sha256');
+  const walk = (dir, rel) => {
+    for (const name of fs.readdirSync(dir).sort()) {
+      const abs = path.join(dir, name);
+      if (fs.statSync(abs).isDirectory()) walk(abs, `${rel}${name}/`);
+      else hash.update(`${rel}${name}\0`).update(fs.readFileSync(abs));
+    }
+  };
+  walk(path.join(pkgDir, 'dist'), '');
+  return hash.digest('hex');
+}
+const require = createRequire(import.meta.url);
+
+/**
+ * Every real @mermaid-lint/core directory in a node_modules tree, nested
+ * copies and pnpm's .pnpm store included. Symlinks (pnpm's top level) are
+ * skipped: what they point at is found in the store.
+ */
+function installedCores(nodeModules, out = []) {
+  const dirs = (dir) =>
+    readdirSync(dir, { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name);
+  const visit = (dir, name) => {
+    if (name === '@mermaid-lint/core') out.push(dir);
+    const nested = join(dir, 'node_modules');
+    if (existsSync(nested)) installedCores(nested, out);
+  };
+  for (const name of dirs(nodeModules)) {
+    const dir = join(nodeModules, name);
+    if (name === '.pnpm') {
+      for (const entry of dirs(dir)) {
+        const nested = join(dir, entry, 'node_modules');
+        if (existsSync(nested)) installedCores(nested, out);
+      }
+    } else if (name.startsWith('@')) {
+      for (const pkg of dirs(dir)) visit(join(dir, pkg), `${name}/${pkg}`);
+    } else {
+      visit(dir, name);
+    }
+  }
+  return out;
+}
+
+/**
+ * Fail unless every installed @mermaid-lint/core has this checkout's dist.
+ * Core and cli carry the published version number, so a silently ignored
+ * override would install the registry's core and still pass otherwise.
+ */
+function expectPackedCore() {
+  const want = hashDist(join(ROOT, 'packages/core'));
+  let found;
+  if (manager === 'yarn-pnp') {
+    const probe = join(project, 'core-probe.cjs');
+    writeFileSync(
+      probe,
+      `${hashDist}
+const pnp = require('pnpapi');
+const out = [];
+for (const loc of pnp.getAllLocators()) {
+  if (loc.name !== '@mermaid-lint/core') continue;
+  const dir = pnp.getPackageInformation(loc).packageLocation;
+  out.push({ dir, hash: hashDist(dir) });
+}
+console.log(JSON.stringify(out));
+`,
+    );
+    const res = must(process.execPath, [yarnBin, 'node', probe]);
+    found = JSON.parse(res.stdout);
+    rmSync(probe);
+  } else {
+    found = installedCores(join(project, 'node_modules')).map((dir) => ({
+      dir,
+      hash: hashDist(dir),
+    }));
+  }
+  if (found.length === 0) {
+    throw new Failure('found no installed @mermaid-lint/core');
+  }
+  const stale = found.filter((c) => c.hash !== want);
+  if (stale.length > 0) {
+    throw new Failure(
+      `installed @mermaid-lint/core is not the packed build of this checkout (its dist differs):\n${stale.map((c) => `  ${c.dir}`).join('\n')}`,
+    );
+  }
+}
+
 let specs;
+let yarnBin;
 
 function main() {
   mkdirSync(tarballs);
@@ -188,6 +292,7 @@ function main() {
 
   if (manager === 'npm') {
     install('npm', ['install', '--no-audit', '--no-fund']);
+    expectPackedCore();
     expectProjectMermaid({ cmd: 'npm', args: ['exec', '--no', '--'] });
     return;
   }
@@ -211,6 +316,7 @@ function main() {
     const pnpmInstall = ['install', '--no-frozen-lockfile'];
     const exec = { cmd: 'pnpm', args: ['exec'] };
     install('pnpm', pnpmInstall);
+    expectPackedCore();
     expectProjectMermaid(exec);
 
     writeManifest({ withMermaid: false });
@@ -238,7 +344,8 @@ function main() {
     '--no-fund',
     `@yarnpkg/cli-dist@${YARN}`,
   ]);
-  const yarn = join(tool, 'node_modules/@yarnpkg/cli-dist/bin/yarn.js');
+  yarnBin = join(tool, 'node_modules/@yarnpkg/cli-dist/bin/yarn.js');
+  const yarn = yarnBin;
   // An empty lockfile makes this directory its own Yarn project. Yarn turns
   // immutable installs on under CI, which would refuse to write the lockfile.
   writeFileSync(join(project, 'yarn.lock'), '');
@@ -251,6 +358,7 @@ function main() {
   if (!existsSync(join(project, '.pnp.cjs'))) {
     throw new Failure('yarn install wrote no .pnp.cjs');
   }
+  expectPackedCore();
   expectProjectMermaid({ cmd: process.execPath, args: [yarn] });
 
   // Outside the PnP runtime there is no node_modules to find mermaid in. The
@@ -265,13 +373,17 @@ function main() {
   expectConfigError(process.execPath, args, res, "Under Yarn Plug'n'Play");
 }
 
+// Remove the work dir unless a check failed, which leaves it to inspect.
+let keep = false;
 try {
   main();
-  rmSync(work, { recursive: true, force: true });
   console.log(`ok ${manager}`);
 } catch (err) {
   if (!(err instanceof Failure)) throw err;
+  keep = true;
   console.error(`FAIL ${manager}: ${err.message}`);
   console.error(`(left ${work} for inspection)`);
-  process.exit(1);
+  process.exitCode = 1;
+} finally {
+  if (!keep) rmSync(work, { recursive: true, force: true });
 }
