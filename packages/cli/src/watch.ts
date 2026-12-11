@@ -114,9 +114,6 @@ export async function runWatch(opts: WatchOptions): Promise<number> {
     );
   };
 
-  for (const file of files) states.set(file, await lintFile(file));
-  report();
-
   // A file is watched through its directory, not by itself: an editor that
   // saves by writing a temporary file and renaming it over the original
   // replaces the file a per-file watcher was holding, and it hears nothing
@@ -124,7 +121,8 @@ export async function runWatch(opts: WatchOptions): Promise<number> {
   const byPath = new Map(files.map((file) => [resolve(file), file]));
   const timers = new Map<string, NodeJS.Timeout>();
   // One lint at a time, in the order changes settle, so reports never
-  // interleave and each one reflects every change before it.
+  // interleave and each one reflects every change before it. The first full
+  // lint heads the queue: a save made while it runs is re-linted after it.
   let queue = Promise.resolve();
   const relint = (file: string) => {
     queue = queue
@@ -164,6 +162,23 @@ export async function runWatch(opts: WatchOptions): Promise<number> {
       const msg = err instanceof Error ? err.message : String(err);
       process.stderr.write(`warning: cannot watch ${dir}: ${msg}\n`);
     }
+  }
+
+  // The watchers are open before the first lint reads anything and before
+  // the "watching" line is printed: inotify does not replay events from
+  // before a watch exists, so a save made during the first lint, or in
+  // answer to that line, would otherwise go unheard.
+  queue = queue.then(async () => {
+    for (const file of files) states.set(file, await lintFile(file));
+    report();
+  });
+  try {
+    await queue;
+  } catch (err: unknown) {
+    // As before the watchers opened first: a failed first lint ends the run.
+    for (const watcher of watchers) watcher.close();
+    for (const timer of timers.values()) clearTimeout(timer);
+    throw err;
   }
 
   return new Promise((resolveExit) => {
