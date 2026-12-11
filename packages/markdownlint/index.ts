@@ -2,14 +2,17 @@ import {
   ALL_RULE_IDS,
   type Diagnostic,
   type FenceMarker,
+  type FormatOptions,
   RULE_DEFAULTS,
   type ResolvedRules,
   type RuleId,
   bodyLineToFileLine,
   extractMermaidBlocks,
   fixBlockBody,
+  formatText,
   isFenceMarker,
   lintMarkdown,
+  validateConfig,
 } from '@mermaid-lint/core';
 import type { Rule, RuleOnError, RuleParams } from 'markdownlint';
 
@@ -419,6 +422,74 @@ const syntaxRule: Rule = {
   },
 };
 
+/**
+ * Read the `indent` of the `mermaid-format` rule's config, e.g.
+ * `{ "mermaid-format": { "indent": 2 } }`: the same values as `.mermaidlintrc`'s
+ * `fmt.indent`, checked by core's `validateConfig`. Unlike a bad `fences`
+ * value, a bad `indent` throws: falling back to the default would report every
+ * diagram laid out at the width the user asked for.
+ */
+function readIndent(config: unknown): FormatOptions['indent'] {
+  if (typeof config !== 'object' || config === null) return undefined;
+  const { indent } = config as { indent?: unknown };
+  const problem = validateConfig({ fmt: { indent } as FormatOptions });
+  if (problem) {
+    throw new Error(`mermaid-format: ${problem.replace(/^fmt\./, '')}`);
+  }
+  return indent as FormatOptions['indent'];
+}
+
+/**
+ * Report-only: the Mermaid blocks `mermaid-lint fmt` would change, one finding
+ * at each block's opening fence. It never offers `fixInfo`: formatting may
+ * change a block's line count, and markdownlint's fixer maps fixes back line
+ * by line (`fixBlockBody`'s contract), so the fix is `mermaid-lint fmt`.
+ *
+ * Whether a block would change is core's call, not this rule's: each block is
+ * handed to `formatText` with the document text since the previous block
+ * ended, so it is formatted, or left alone, exactly as `fmt` treats it in the
+ * whole document. Not in `recommended`; on in `all`.
+ */
+const formatRule: Rule = {
+  names: ['mermaid-format'],
+  description:
+    'Mermaid: diagram is not formatted as mermaid-lint fmt lays it out',
+  tags: ['mermaid-diagram', 'code'],
+  parser: 'none',
+  asynchronous: true,
+  function: async (params: RuleParams, onError: RuleOnError): Promise<void> => {
+    const fences = readFences(params.config);
+    const indent = readIndent(params.config);
+    const blocks = extractMermaidBlocks(
+      params.name,
+      params.lines.join('\n'),
+      fences ? { fences } : {},
+    );
+    let from = 0; // 0-based start of the text since the previous block ended
+    for (const block of blocks) {
+      if (block.body === '__UNCLOSED_FENCE__') break;
+      // The closing fence's 1-based line, which is also the slice's end.
+      const end =
+        block.line +
+        (block.body === '' ? 0 : block.body.split('\n').length) +
+        1;
+      const slice = params.lines.slice(from, end).join('\n');
+      from = end;
+      const opts = {
+        path: params.name,
+        fences,
+        ...(indent === undefined ? {} : { indent }),
+      };
+      if (formatText(slice, opts) === slice) continue;
+      onError({
+        lineNumber: block.line,
+        detail:
+          'Mermaid: this diagram is not formatted (run `mermaid-lint fmt`)',
+      });
+    }
+  },
+};
+
 const semanticRules = Object.fromEntries(
   ALL_RULE_IDS.map((id) => [
     id,
@@ -430,22 +501,28 @@ const semanticRules = Object.fromEntries(
  * Every rule, addressable by id for cherry-picking:
  * `rules.syntax`, `rules['no-self-loop']`, …
  */
-export const rules: { syntax: Rule } & Record<RuleId, Rule> = {
+export const rules: { syntax: Rule; format: Rule } & Record<RuleId, Rule> = {
   syntax: syntaxRule,
+  format: formatRule,
   ...semanticRules,
 };
 
-/** Syntax + every core rule, including the `off`-by-default ones. */
+/**
+ * Syntax + every core rule, including the `off`-by-default ones, + the
+ * report-only `mermaid-format`.
+ */
 export const all: Rule[] = [
   syntaxRule,
   ...ALL_RULE_IDS.map((id) => semanticRules[id]),
+  formatRule,
 ];
 
 /**
  * Syntax + every core rule whose default severity isn't `off` (i.e. core's
  * default-on set). Excludes the higher-false-positive `off`-by-default rules
- * (`no-orphan-nodes`, `prefer-explicit-participants`) — opt into those via `all`
- * or by registering them individually.
+ * (`no-orphan-nodes`, `prefer-explicit-participants`) and the report-only
+ * `mermaid-format` — opt into those via `all` or by registering them
+ * individually.
  */
 export const recommended: Rule[] = [
   syntaxRule,

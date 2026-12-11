@@ -1,11 +1,14 @@
 import {
   type Block,
+  type FormatOptions,
   type RulesConfig,
   blockToDiagnostics,
   detectDiagramType,
   fixBlockBody,
+  formatText,
   parseFileDirectives,
   resolveRules,
+  validateConfig,
 } from '@mermaid-lint/core';
 import type {
   TextlintFixableRuleModule,
@@ -22,6 +25,23 @@ export interface Options {
    * shape as the CLI's `rules` config key.
    */
   rules?: RulesConfig;
+  /**
+   * Also report each Mermaid block `mermaid-lint fmt` would change, at its
+   * opening fence. Off by default. `true` uses `fmt`'s default indent of 4
+   * spaces; `{ indent }` sets it (1 to 8 spaces, or `'tab'`), and should match
+   * your `.mermaidlintrc` `fmt.indent`, which this rule does not read.
+   * Report-only: `textlint --fix` never formats.
+   */
+  fmt?: boolean | FormatOptions;
+}
+
+/** The `fmt` option as formatter options, or `undefined` when it is off. */
+function readFmt(fmt: Options['fmt']): FormatOptions | undefined {
+  if (!fmt) return undefined;
+  if (fmt === true) return {};
+  const problem = validateConfig({ fmt });
+  if (problem) throw new Error(`@mermaid-lint/textlint: ${problem}`);
+  return fmt;
 }
 
 /**
@@ -34,13 +54,18 @@ export interface Options {
  * The rule is also a textlint **fixer**: `textlint --fix` applies the same
  * mechanical, meaning-preserving corrections as the CLI's `--fix` (normalizing
  * `->` arrows, inserting missing sequence-message colons) via core's shared
- * `fixBlockBody`. Semantic findings are never auto-changed.
+ * `fixBlockBody`. Semantic findings are never auto-changed, and the opt-in
+ * `fmt` report never carries a fix.
  */
 const reporter: TextlintRuleReporter<Options> = (context, options = {}) => {
   const { Syntax, RuleError, report, fixer, getSource, locator, getFilePath } =
     context;
   const strict = options?.strict ?? false;
   const resolved = resolveRules({ rules: options?.rules });
+  const fmt = readFmt(options?.fmt);
+  // textlint calls the reporter once per file and visits code blocks in
+  // document order, so this tracks where the previous Mermaid block ended.
+  let fmtFrom = 0;
 
   return {
     [Syntax.CodeBlock](node) {
@@ -53,6 +78,26 @@ const reporter: TextlintRuleReporter<Options> = (context, options = {}) => {
       // directives are computed once per block invocation (textlint has no
       // document-level hook here) but scan the full document each time.
       const fileDirectives = parseFileDirectives(getSource());
+
+      if (fmt) {
+        // Report-only, at the opening fence, and never with a `fix`:
+        // formatting can change a block's line count. Whether the block would
+        // change is core's call: `formatText` gets the document text since the
+        // previous block ended, so the block is formatted (or left alone)
+        // exactly as `mermaid-lint fmt` treats it in the whole file.
+        const end = node.loc.end.line;
+        const slice = getSource().split('\n').slice(fmtFrom, end).join('\n');
+        fmtFrom = end;
+        if (formatText(slice, fmt) !== slice) {
+          report(
+            node,
+            new RuleError(
+              'Mermaid: this diagram is not formatted (run `mermaid-lint fmt`)',
+              { padding: locator.at(0) },
+            ),
+          );
+        }
+      }
 
       const block: Block = {
         path: getFilePath() ?? '<text>',

@@ -54,6 +54,7 @@ Each check is its own markdownlint rule, named after the underlying
 | `mermaid-quadrant-missing-y-axis` | A quadrantChart has no y-axis label | ✅ |
 | `mermaid-no-orphan-nodes` | A node is declared but never connected | — (`all` only) |
 | `mermaid-prefer-explicit-participants` | Sequence participant used before being declared | — (`all` only) |
+| `mermaid-format` | Diagram `mermaid-lint fmt` would change (report-only; see [below](#reporting-unformatted-diagrams-mermaid-format)) | — (`all` only) |
 
 **Granularity comes from which rules you register**, not from a config map —
 markdownlint has no severity levels, so a rule simply reports (as an error) when
@@ -76,8 +77,8 @@ export default {
 ```
 
 Exports: the **default** export (= `recommended`), plus named `recommended`,
-`all`, and `rules` (a map keyed by `syntax` and each core rule id, e.g.
-`rules.syntax`, `rules['no-self-loop']`).
+`all`, and `rules` (a map keyed by `syntax`, `format` and each core rule id,
+e.g. `rules.syntax`, `rules.format`, `rules['no-self-loop']`).
 
 ## Disabling a rule
 
@@ -109,6 +110,38 @@ export default {
   },
 };
 ```
+
+## Reporting unformatted diagrams (`mermaid-format`)
+
+`mermaid-format` reports each Mermaid block that
+[`mermaid-lint fmt`](https://www.npmjs.com/package/@mermaid-lint/cli) would
+change, once, at the block's opening fence. It is off by default: it is not in
+`recommended`, so register it on its own or through `all`:
+
+```js
+// .markdownlint-cli2.mjs
+import mermaid from '@mermaid-lint/markdownlint';
+
+export default {
+  customRules: [...mermaid.recommended, mermaid.rules.format],
+  config: {
+    'mermaid-format': { indent: 2 }, // match your .mermaidlintrc fmt.indent
+  },
+};
+```
+
+It asks core's formatter whether a block would change, so a diagram `fmt`
+leaves alone (a type it does not lay out, or one it declines, such as a block
+whose `end`s do not balance) is never reported. `indent` is one level of
+indentation, 1 to 8 spaces or `"tab"` (default 4, as in `fmt`); the rule does
+not read `.mermaidlintrc`, so set it to the same `fmt.indent`. An invalid
+`indent` is an error rather than a fallback. It also takes `fences`, as every
+rule does.
+
+**Report only.** It never offers a fix, so `markdownlint-cli2 --fix` leaves the
+diagram as it is: formatting can change a block's line count, and
+markdownlint's fixer maps fixes line by line. Run `mermaid-lint fmt` to lay the
+diagram out.
 
 ## Autofix (`--fix`)
 

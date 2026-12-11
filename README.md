@@ -84,8 +84,11 @@ discovered file (no `--changed`, `--since`, or `--cache`). See
 Run `npx mermaid-lint fmt` to lay out diagrams: indent blocks by nesting, trim
 trailing whitespace, and collapse blank lines, in flowchart, sequence, and
 state diagrams. Only whitespace changes, so diagrams render as before. Use
-`fmt --check` in CI (`fmt --diff` also prints what would change). Like the lint run, it ends with a summary line on stderr.
-See [Formatting](docs/cli.md#formatting).
+`fmt --check` in CI (`fmt --diff` also prints what would change). Like the
+lint run, it ends with a summary line on stderr. See
+[Formatting](docs/cli.md#formatting). markdownlint, remark, and textlint can
+also report unformatted diagrams through an opt-in, report-only rule
+(`mermaid-format`, or the `fmt` option).
 
 See [docs/cli.md](docs/cli.md) for discovery modes, linting only changed files
 (`--changed` / `--since <ref>`), glob flags, stdin, JSON
@@ -240,6 +243,11 @@ config) — e.g. enable an off-by-default rule or silence one:
 ['@mermaid-lint/remark', { rules: { 'no-orphan-nodes': 'error', 'no-self-loop': 'off' } }]
 ```
 
+Set `fmt` (`true`, or `{ indent }` matching your config's `fmt.indent`) to also
+report each diagram [`mermaid-lint fmt`](docs/cli.md#formatting) would change. It is off by
+default and only reports; `remarkMermaidFix` never formats. See the
+[package README](packages/remark/README.md#reporting-unformatted-diagrams-fmt).
+
 ### Autofix
 
 remark has no lint-fixer API, so fixing ships as a **separate transformer**,
@@ -280,6 +288,7 @@ you opt into more or cherry-pick. See the
 | Standalone **`.mmd`** diagram files | ❌ | markdownlint only processes Markdown; it never invokes the rule on `.mmd`. Use the [VS Code extension](#vs-code-extension) for `.mmd` coverage in the editor. |
 | Zero-config editor setup | ❌ | requires the steps below (npm install + setting + workspace trust) |
 | **Autofix** via `markdownlint-cli2 --fix` | ✅ | `mermaid-syntax` applies the same mechanical corrections as the CLI's `--fix` (normalize `->` arrows, add missing sequence-message colons). Semantic rules never autofix. |
+| Unformatted diagrams | ✅ (opt-in) | `mermaid-format` reports each diagram [`mermaid-lint fmt`](docs/cli.md#formatting) would change. It is in `all`, not `recommended`, and never fixes; see the [package README](packages/markdownlint/README.md#reporting-unformatted-diagrams-mermaid-format). |
 
 ### Autofix (`--fix`)
 
@@ -392,6 +401,11 @@ npx textlint --fix "**/*.md"
 These corrections are meaning-preserving; semantic findings are reported but
 never auto-changed. (List-indented fences are a no-op — textlint de-indents the
 block body; use the CLI for those.)
+
+Set `fmt` (`true`, or `{ indent }` matching your config's `fmt.indent`) to also
+report each diagram [`mermaid-lint fmt`](docs/cli.md#formatting) would change. It is off by
+default and only reports; `textlint --fix` never formats. See the
+[package README](packages/textlint/README.md#reporting-unformatted-diagrams-fmt).
 
 > **Why textlint and not ESLint?** ESLint rules must be synchronous, so they
 > cannot run Mermaid's async parser. See the

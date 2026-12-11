@@ -284,3 +284,65 @@ describe('@mermaid-lint/remark — autofix (remarkMermaidFix)', () => {
     expect(out).not.toContain('-->');
   });
 });
+
+describe('@mermaid-lint/remark — fmt option (report-only)', () => {
+  const FORMATTED = '```mermaid\nflowchart LR\n    A --> B\n```\n';
+  const UNFORMATTED = '```mermaid\nflowchart LR\n  A --> B\n```\n';
+  // A stray `end` unbalances the blocks, so `fmt` declines the diagram.
+  const DECLINED = '```mermaid\nflowchart LR\n  A --> B\n  end\n```\n';
+  // `%% mermaid-lint-fmt: off` (#279) keeps `fmt` away from the diagram.
+  const DISABLED =
+    '```mermaid\nflowchart LR\n  %% mermaid-lint-fmt: off\n  A --> B\n```\n';
+  const NOT_FORMATTED = /not formatted.*mermaid-lint fmt/;
+
+  async function fmtMessages(markdown: string, fmt: unknown = true) {
+    const file = await remark()
+      .use(remarkLint)
+      .use(remarkLintMermaid, { fmt } as never)
+      .process(markdown);
+    return file.messages.filter((m) => NOT_FORMATTED.test(m.reason));
+  }
+
+  it('is off by default', async () => {
+    expect(await lint(UNFORMATTED)).toEqual([]);
+  });
+
+  it('reports nothing for a formatted block', async () => {
+    expect(await fmtMessages(FORMATTED)).toEqual([]);
+  });
+
+  it('reports an unformatted block once, at its opening fence', async () => {
+    const msgs = await fmtMessages(`# Title\n\n${FORMATTED}\n${UNFORMATTED}`);
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0].line).toBe(8);
+    expect(msgs[0].column).toBe(1);
+  });
+
+  it('reports nothing for a block fmt declines', async () => {
+    expect(await fmtMessages(DECLINED)).toEqual([]);
+  });
+
+  it('reports nothing for a block that turns formatting off', async () => {
+    expect(await fmtMessages(DISABLED)).toEqual([]);
+  });
+
+  it('honors indent', async () => {
+    expect(await fmtMessages(UNFORMATTED, { indent: 2 })).toEqual([]);
+    expect(await fmtMessages(FORMATTED, { indent: 'tab' })).toHaveLength(1);
+  });
+
+  it('rejects an invalid indent', async () => {
+    // unified-lint-rule turns the thrown error into a message on the file.
+    const file = await remark()
+      .use(remarkLint)
+      .use(remarkLintMermaid, { fmt: { indent: 0 } })
+      .process(FORMATTED);
+    expect(file.messages.map((m) => m.reason).join('\n')).toMatch(
+      /indent must be a number of spaces from 1 to 8/,
+    );
+  });
+
+  it('remarkMermaidFix never formats', async () => {
+    expect(await fix(UNFORMATTED)).toBe(UNFORMATTED);
+  });
+});

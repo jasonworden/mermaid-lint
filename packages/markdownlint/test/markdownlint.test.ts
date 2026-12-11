@@ -340,3 +340,81 @@ describe('@mermaid-lint/markdownlint — markdownlint-cli2 integration', () => {
     expect(results[0].lineNumber).toBe(3);
   });
 });
+
+describe('@mermaid-lint/markdownlint — mermaid-format (report-only)', () => {
+  const FORMATTED = '```mermaid\nflowchart LR\n    A --> B\n```\n';
+  const UNFORMATTED = '```mermaid\nflowchart LR\n  A --> B\n```\n';
+  // A stray `end` unbalances the blocks, so `fmt` declines the diagram.
+  const DECLINED = '```mermaid\nflowchart LR\n  A --> B\n  end\n```\n';
+  // `%% mermaid-lint-fmt: off` (#279) keeps `fmt` away from the diagram.
+  const DISABLED =
+    '```mermaid\nflowchart LR\n  %% mermaid-lint-fmt: off\n  A --> B\n```\n';
+  const NOT_FORMATTED = /not formatted.*mermaid-lint fmt/;
+
+  function formatErrors(result: LintResults) {
+    return result['test.md'].filter((e) =>
+      e.ruleNames.includes('mermaid-format'),
+    );
+  }
+
+  it('is in all but not in recommended', () => {
+    expect(rules.format.names).toEqual(['mermaid-format']);
+    expect(all).toContain(rules.format);
+    expect(recommended).not.toContain(rules.format);
+  });
+
+  it('reports nothing for a formatted block', async () => {
+    const result = await lintWith(FORMATTED, [rules.format]);
+    expect(result['test.md']).toHaveLength(0);
+  });
+
+  it('reports an unformatted block once, at its opening fence, with no fix', async () => {
+    const md = `# Title\n\n${FORMATTED}\n${UNFORMATTED}`;
+    const errors = formatErrors(await lintWith(md, [rules.format]));
+    expect(errors).toHaveLength(1);
+    expect(errors[0].lineNumber).toBe(8);
+    expect(errors[0].errorDetail).toMatch(NOT_FORMATTED);
+    expect(errors[0].fixInfo).toBeNull();
+  });
+
+  it('reports nothing for a block fmt declines', async () => {
+    const result = await lintWith(DECLINED, [rules.format]);
+    expect(result['test.md']).toHaveLength(0);
+  });
+
+  it('reports nothing for a block that turns formatting off', async () => {
+    const result = await lintWith(DISABLED, [rules.format]);
+    expect(result['test.md']).toHaveLength(0);
+  });
+
+  it('honors the indent option', async () => {
+    const result = await lintWith(UNFORMATTED, [rules.format], {
+      'mermaid-format': { indent: 2 },
+    });
+    expect(result['test.md']).toHaveLength(0);
+    const tabbed = await lintWith(FORMATTED, [rules.format], {
+      'mermaid-format': { indent: 'tab' },
+    });
+    expect(formatErrors(tabbed)).toHaveLength(1);
+  });
+
+  it('rejects an invalid indent', async () => {
+    await expect(
+      lintWith(FORMATTED, [rules.format], { 'mermaid-format': { indent: 9 } }),
+    ).rejects.toThrow(/indent must be a number of spaces from 1 to 8/);
+  });
+
+  it('honors the fences option', async () => {
+    const tilde = '~~~mermaid\nflowchart LR\n  A --> B\n~~~\n';
+    const result = await lintWith(tilde, [rules.format], {
+      'mermaid-format': { fences: ['backtick'] },
+    });
+    expect(result['test.md']).toHaveLength(0);
+    expect(formatErrors(await lintWith(tilde, [rules.format]))).toHaveLength(1);
+  });
+
+  it('markdownlint --fix leaves an unformatted block as it is', async () => {
+    const result = await lintWith(UNFORMATTED, [rules.format]);
+    expect(applyFixes(UNFORMATTED, result['test.md'])).toBe(UNFORMATTED);
+  });
+});
