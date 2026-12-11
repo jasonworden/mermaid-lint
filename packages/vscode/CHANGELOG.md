@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.16.1
+
+- New extension icon: a duster whose two swept heads make a mermaid tail,
+  redrawn as a vector so it stays sharp at small sizes.
+
 ## 0.16.0
 
 - Honor `"mermaid": "project"` in the mermaid-lint config: a diagram the fast
