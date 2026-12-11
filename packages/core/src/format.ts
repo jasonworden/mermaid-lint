@@ -198,7 +198,7 @@ export interface FormatReport {
  * share at each end, or `null` when they are the same. `beforeStart` and
  * `afterStart` are the 1-based lines where each begins in its document.
  */
-function changedRun(
+export function changedRun(
   before: string[],
   after: string[],
   beforeStart: number,

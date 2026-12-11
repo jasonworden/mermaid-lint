@@ -139,7 +139,7 @@ export interface FormatStatus {
 
 /** The hint `validate_mermaid` gives when the text is not formatted. */
 export const FORMAT_HINT =
-  "format_mermaid would change this text's layout (indentation, trailing whitespace, blank lines). Pass it through format_mermaid before saving, so it passes `mermaid-lint fmt --check`.";
+  "format_mermaid would change this text's layout (indentation, trailing whitespace, blank lines). Before saving, pass it through tidy_mermaid, which also makes fix_mermaid's fixes and returns the finished text as `mermaid-lint fix` writes it, or through format_mermaid for the layout alone, so it passes `mermaid-lint fmt --check`.";
 
 /**
  * Whether {@link formatMermaid} would change `input`, without changing it:
