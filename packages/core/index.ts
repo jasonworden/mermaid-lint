@@ -52,6 +52,7 @@ export { detectDiagramType } from './src/type-detect.js';
 export { isKnownDiagramType } from './src/explain/diagram-types.js';
 export {
   MermaidSourceError,
+  isMermaidSetting,
   loadMermaid,
   mermaidSource,
 } from './src/mermaid-source.js';

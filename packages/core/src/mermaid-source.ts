@@ -13,6 +13,17 @@ import { versionAbove } from './engine-versions.js';
 export type MermaidSetting = 'bundled' | 'project';
 
 /**
+ * Whether `value` is a {@link MermaidSetting}. For adapters whose option
+ * arrives untyped from a linter's config, so a typo falls back to the bundled
+ * copy rather than silently selecting the project one.
+ *
+ * @public
+ */
+export function isMermaidSetting(value: unknown): value is MermaidSetting {
+  return value === 'bundled' || value === 'project';
+}
+
+/**
  * A {@link MermaidSetting} resolved against a directory: where a project's
  * `mermaid` is looked up from.
  *

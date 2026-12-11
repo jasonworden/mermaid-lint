@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BUNDLED,
   MermaidSourceError,
+  isMermaidSetting,
   loadMermaid,
   mermaidSource,
   mermaidVersion,
@@ -24,6 +25,16 @@ describe('mermaidSource', () => {
     const s = mermaidSource('project', 'x');
     expect(s.from).toBe('project');
     expect(isAbsolute((s as { baseDir: string }).baseDir)).toBe(true);
+  });
+});
+
+describe('isMermaidSetting', () => {
+  it('accepts exactly the two settings', () => {
+    expect(isMermaidSetting('bundled')).toBe(true);
+    expect(isMermaidSetting('project')).toBe(true);
+    for (const v of ['local', '', undefined, null, true, 1, ['project']]) {
+      expect(isMermaidSetting(v)).toBe(false);
+    }
   });
 });
 

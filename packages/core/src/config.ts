@@ -1,6 +1,6 @@
 import { lilconfig } from 'lilconfig';
 import { type FenceMarker, isFenceMarker } from './fences.js';
-import type { MermaidSetting } from './mermaid-source.js';
+import { type MermaidSetting, isMermaidSetting } from './mermaid-source.js';
 import { type RulesConfig, isRuleSeverity } from './rules.js';
 
 const FORMATS: readonly string[] = ['text', 'json', 'sarif'];
@@ -191,7 +191,7 @@ export function validateConfig(config: MermaidLintConfig): string | undefined {
   ) {
     return 'fences must be an array of "backtick" and/or "tilde"';
   }
-  if (mermaid !== undefined && mermaid !== 'bundled' && mermaid !== 'project') {
+  if (mermaid !== undefined && !isMermaidSetting(mermaid)) {
     return `mermaid must be "bundled" or "project", got: "${mermaid}"`;
   }
   if (rules !== undefined) {

@@ -1,6 +1,8 @@
 import { remark } from 'remark';
 import remarkLint from 'remark-lint';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { makeMermaidProject } from '../../core/test/helpers/mermaid-project.js';
+
 import remarkLintMermaid, { remarkMermaidFix } from '../index.js';
 
 async function lint(markdown: string): Promise<string[]> {
@@ -344,5 +346,36 @@ describe('@mermaid-lint/remark — fmt option (report-only)', () => {
 
   it('remarkMermaidFix never formats', async () => {
     expect(await fix(UNFORMATTED)).toBe(UNFORMATTED);
+  });
+
+  describe('mermaid option', () => {
+    const md = '```mermaid\nflowchart LR\n  A --> B\n```\n';
+    async function lintWith(mermaid: unknown): Promise<string[]> {
+      const dir = await makeMermaidProject({
+        version: '12.9.0',
+        accept: 'NEVER',
+      });
+      const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir);
+      try {
+        const file = await remark()
+          .use(remarkLint)
+          .use(remarkLintMermaid, { mermaid } as never)
+          .process(md);
+        return file.messages.map((m) => m.reason);
+      } finally {
+        cwd.mockRestore();
+      }
+    }
+
+    it('validates with the project mermaid when set to "project"', async () => {
+      expect((await lintWith('project')).length).toBeGreaterThan(0);
+    });
+    it('stays on the bundled mermaid when unset or "bundled"', async () => {
+      expect(await lintWith(undefined)).toEqual([]);
+      expect(await lintWith('bundled')).toEqual([]);
+    });
+    it('ignores an invalid value', async () => {
+      expect(await lintWith('local')).toEqual([]);
+    });
   });
 });
