@@ -34,6 +34,7 @@ mermaid-lint doctor                 # report on the repo's diagrams: types, find
 mermaid-lint fmt                    # lay out diagrams: indentation, blank lines
 mermaid-lint fmt --check            # exit 1 if any diagram needs formatting
 mermaid-lint fmt --diff             # as --check, and print what would change as a diff
+mermaid-lint check                  # lint, then fmt --check, in one run: the one for CI and pre-commit
 ```
 
 **Exit codes:** `0` = all valid · `1` = validation failures (or warnings with `--strict`) · `2` = usage/IO error
@@ -54,6 +55,15 @@ file would change (`--diff` also prints the change as a unified diff); `--indent
 file's `fmt: { indent }` (default 4). Like the lint run, it ends with a
 summary line on stderr (`formatted 3 of 14 diagrams in 2 files`). See
 [docs/cli.md](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#formatting).
+
+`mermaid-lint check` lints every diagram, then checks its layout as `fmt
+--check` does, in one pass over one set of files, and always runs both. It
+exits `0` when everything is valid and formatted, `1` on a lint failure or a
+file that would be reformatted, and `2` for usage and IO errors or no files
+found. It takes lint's file selection and `--strict`, `--quiet` and
+`--no-semantic`, writes nothing, and prints text only. Put it in CI and
+pre-commit (the `mermaid-lint-check` hook) so formatting is not left out. See
+[docs/cli.md](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#check).
 
 ## Configuration
 

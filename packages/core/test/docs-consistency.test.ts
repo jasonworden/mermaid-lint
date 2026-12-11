@@ -387,6 +387,7 @@ describe('docs consistency', () => {
 
     const hookIds = [...hooks.matchAll(/^- id:\s*(\S+)/gm)].map((m) => m[1]);
     expect(hookIds).toEqual([
+      'mermaid-lint-check',
       'mermaid-lint',
       'mermaid-lint-strict',
       'mermaid-lint-fmt',

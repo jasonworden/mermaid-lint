@@ -37,6 +37,7 @@ npx mermaid-lint explain no-self-loop   # print a rule's default severity, scope
 npx mermaid-lint doctor                 # report on the repo's diagrams (see Doctor below)
 npx mermaid-lint fmt                    # lay out diagrams: indentation, blank lines (see Formatting below)
 npx mermaid-lint fmt --check            # in CI: exit 1 if any diagram needs formatting
+npx mermaid-lint check                  # in CI: lint, then fmt --check, in one run (see Check below)
 ```
 
 ## Stdin
@@ -251,6 +252,49 @@ including file-scope directives. It needs the `suppression-unused` rule: when
 that rule is `off`, or with `--no-semantic`, stale is unknown rather than zero.
 Unknown shows as `null` in JSON, is omitted from the text report, and shows as
 `—` in Markdown.
+
+## Check
+
+`mermaid-lint check` is the command for CI and pre-commit. It lints every
+diagram, then checks its layout as `fmt --check` does, over one set of files
+in one pass: each file is read once, linted, then laid out, one at a time.
+Both checks always run, even when lint fails, so one run reports everything.
+It writes nothing.
+
+```bash
+npx mermaid-lint check
+npx mermaid-lint check --since origin/main   # only files changed on this branch
+npx mermaid-lint check --strict              # warnings fail too
+```
+
+For each file it prints the lint findings first, exactly as `mermaid-lint`
+prints them, then `<file>: would reformat` when `fmt` would change it. A
+diagram `fmt` leaves unformatted (a `%% mermaid-lint-fmt: off` line, unbalanced
+blocks) is noted on stderr, as `fmt` notes it, and is not a failure. One
+summary line ends the run on stderr:
+
+```text
+checked 14 diagrams in 9 files — 1 failure, 2 files would be reformatted
+run mermaid-lint fmt to reformat
+```
+
+It takes lint's file selection (paths, globs, `--include`, `--exclude`,
+`--ext`, `--all`, `--no-gitignore`, `--changed`, `--since`) and `--strict`,
+`--quiet` and `--no-semantic`, and reads the config both commands read: `rules`,
+`semantic` and `strict` for the lint, `fmt.indent` for the layout, and `files`,
+`ignore`, `extensions` and `fences` for both. With `--changed` or `--since` and
+nothing changed, it exits `0` with `no changed files to check`.
+
+| Exit | Meaning |
+|---|---|
+| `0` | every diagram valid and every file formatted |
+| `1` | a lint failure (a parse error, an error-severity rule, or a warning under `--strict`), or a file that would be reformatted |
+| `2` | a usage error, a file that cannot be read, no files found, or (`--changed` / `--since`) not a git repo, an unknown ref, or no merge base |
+
+It prints text only: `--format json` and `--format sarif` exit `2` with `check
+supports text output only for now`. For machine-readable output, run
+`mermaid-lint --format json` and `fmt --check` separately. It has no `--fix`
+and does not read stdin.
 
 ## Autofix
 

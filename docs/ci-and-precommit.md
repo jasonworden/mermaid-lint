@@ -4,6 +4,25 @@ mermaid-lint only requires [Node.js ≥22.12](node-support.md) — it works in a
 project regardless of language. This page collects recipes for running it in CI
 and as a pre-commit hook.
 
+## One command: `mermaid-lint check`
+
+`mermaid-lint check` lints every diagram, then checks its layout as
+[`fmt --check`](cli.md#formatting) does, over one set of files in one run. It
+is the command to put in CI and pre-commit: wiring up `mermaid-lint` alone is
+easy to do and leaves formatting unchecked.
+
+```bash
+npx mermaid-lint check
+```
+
+It exits `0` when every diagram is valid and formatted, `1` when lint fails or
+a file would be reformatted, and `2` for a usage error, an unreadable file, or
+no files found. Both checks always run, so one run reports everything. It
+writes nothing; `mermaid-lint fmt` applies the layout. It takes lint's file
+selection (`--since`, `--changed`, paths, globs), `--strict`, `--quiet` and
+`--no-semantic`, and prints text only. For JSON or SARIF, run `mermaid-lint`
+with `--format` alongside `fmt --check`. See [cli.md](cli.md#check).
+
 ## Non-JavaScript projects (Python / Go / Rust / …)
 
 mermaid-lint runs via `npx` without adding it to your project's dependencies:
@@ -41,7 +60,7 @@ repos:
   - repo: https://github.com/jasonworden/mermaid-lint
     rev: v0.67.0
     hooks:
-      - id: mermaid-lint
+      - id: mermaid-lint-check
 ```
 
 `pre-commit autoupdate` moves `rev:` to the latest release. Each tag's hook
@@ -49,6 +68,7 @@ runs the `@mermaid-lint/cli` version released with it.
 
 | Hook id | Runs | Fails on |
 |---|---|---|
+| `mermaid-lint-check` | `mermaid-lint check` | everything `mermaid-lint` fails on, plus diagrams that [`fmt`](cli.md#formatting) would change; writes nothing. The one hook most repos need |
 | `mermaid-lint` | `mermaid-lint` | parse errors and error-severity rules |
 | `mermaid-lint-strict` | `mermaid-lint --strict` | the above, plus warnings |
 | `mermaid-lint-fmt` | `mermaid-lint fmt --check` | diagrams that [`fmt`](cli.md#formatting) would change; lists the files and writes nothing |
@@ -62,9 +82,10 @@ the width, so every formatter run agrees). Add `args: [--diff]` to the
 rather than only the file names, so a failed commit shows the fix without a
 local `fmt` run.
 
-The `fmt` hooks need a `rev:` of `v0.64.0` or later. Lint and format are
-separate hooks, so a repo can enforce either or both. Use one `fmt` hook, not
-both:
+`mermaid-lint-check` needs a `rev:` of `v0.68.0` or later, and the `fmt` hooks
+`v0.64.0` or later. To enforce only one of lint and format, or to rewrite
+files rather than fail, use the separate hooks instead of `mermaid-lint-check`.
+Use one `fmt` hook, not both:
 
 ```yaml
 # .pre-commit-config.yaml
@@ -150,6 +171,29 @@ for the full rules.
 
 ## GitHub Actions
 
+The simplest job runs `check`, which fails on lint errors and unformatted
+diagrams alike:
+
+```yaml
+name: mermaid
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  mermaid:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx mermaid-lint check
+```
+
+For inline PR annotations, use the action:
+
 ```yaml
 - uses: jasonworden/mermaid-lint-action@v1
   with:
@@ -162,7 +206,8 @@ for full options and inline PR annotation support.
 
 ### Check diagram formatting
 
-`fmt --check` writes nothing; it lists the files whose diagrams
+`mermaid-lint check` above already covers this. To check formatting on its
+own, or to print the changes as a diff, run `fmt --check`. It writes nothing; it lists the files whose diagrams
 [`fmt`](cli.md#formatting) would change and exits `1`, so the job fails until
 someone runs `npx mermaid-lint fmt` and commits the result:
 

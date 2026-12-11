@@ -7,14 +7,18 @@ import fg from 'fast-glob';
 export type LintFormat = 'text' | 'json' | 'sarif';
 export type DoctorFormat = 'text' | 'json' | 'mermaid' | 'badge' | 'markdown';
 
-export type Command = 'lint' | 'doctor' | 'fmt';
+export type Command = 'lint' | 'doctor' | 'fmt' | 'check';
 
-const FORMATS: Record<'lint' | 'doctor', readonly string[]> = {
+const FORMATS: Record<'lint' | 'doctor' | 'check', readonly string[]> = {
   lint: ['text', 'json', 'sarif'],
+  // Parsed as lint's, so `--format json` reaches runCheck, which turns it
+  // down with its own message: check reports text only for now.
+  check: ['text', 'json', 'sarif'],
   doctor: ['text', 'json', 'mermaid', 'badge', 'markdown'],
 };
 const FORMAT_ERRORS = {
   lint: '--format must be text, json, or sarif',
+  check: '--format must be text, json, or sarif',
   doctor: '--format must be text, json, mermaid, badge or markdown',
 };
 /**
@@ -48,10 +52,23 @@ const FMT_REJECTS = new Set([
 ]);
 /** fmt's own flags, which mean nothing to lint or doctor. */
 const FMT_ONLY = new Set(['--check', '--diff', '--indent']);
+/**
+ * Flags `check` has no use for. It never writes, so neither `--fix` nor a
+ * cache, and it reads `fmt.indent` from the config as `fmt --check` does,
+ * with no `--indent` of its own. It checks files, not stdin.
+ */
+const CHECK_REJECTS = new Set([
+  '--fix',
+  '--cache',
+  '--cache-location',
+  '-',
+  ...FMT_ONLY,
+]);
 const REJECTS: Record<Command, ReadonlySet<string>> = {
   lint: FMT_ONLY,
   doctor: new Set([...DOCTOR_REJECTS, ...FMT_ONLY]),
   fmt: FMT_REJECTS,
+  check: CHECK_REJECTS,
 };
 
 export interface Args {
@@ -178,8 +195,9 @@ export function parseArgs(argv: string[], command: Command): Args {
     if (token.kind === 'option-terminator') return 'unknown flag: --';
     if (token.kind === 'positional') {
       if (token.value !== '-') args.paths.push(token.value);
-      else if (command === 'doctor') return '- is not supported by doctor';
-      else args.stdin = true;
+      else if (command === 'doctor' || command === 'check') {
+        return `- is not supported by ${command}`;
+      } else args.stdin = true;
       return null;
     }
     const raw = argv[token.index];

@@ -13,7 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "biome check .",
-    "lint:mermaid": "node packages/cli/dist/cli.js && node packages/cli/dist/cli.js fmt --check",
+    "lint:mermaid": "node packages/cli/dist/cli.js check",
     "bench": "node scripts/bench-semantic.mjs",
     "bench:types": "node scripts/bench-types.mjs",
     "probe:parity": "node scripts/parity-probe.mjs",

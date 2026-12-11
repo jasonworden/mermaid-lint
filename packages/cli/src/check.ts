@@ -1,0 +1,152 @@
+import { readFileSync } from 'node:fs';
+import { FORMAT_SKIP_REASONS, formatTextWithReport } from '@mermaid-lint/core';
+import chalk from 'chalk';
+import { parseArgs } from './args.js';
+import { lintContent } from './lint-file.js';
+import { prepareRun } from './setup.js';
+import {
+  createFindingCounts,
+  printFindings,
+  printUnreadable,
+} from './text-report.js';
+
+/** The command `check` names as the way to clear what it found. */
+export const CHECK_FIX_HINT = 'mermaid-lint fmt';
+
+export function printCheckHelp(
+  out: NodeJS.WritableStream = process.stdout,
+): void {
+  out.write(`Usage: mermaid-lint check [--strict] [--quiet] [--no-semantic] [--all] [--changed | --since <ref>] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [paths...]
+
+Lint every diagram, then check its layout as mermaid-lint fmt --check does,
+in one pass over one set of files: the check to run in CI and pre-commit.
+Both checks always run, so one run reports everything. Files are found as
+mermaid-lint finds them, and the config file applies as it does to each
+command: "rules", "semantic" and "strict" to the lint, "fmt.indent" to the
+layout check, and "files", "ignore", "extensions" and "fences" to both.
+check writes nothing.
+
+For each file, its lint findings come first (as mermaid-lint prints them),
+then "<file>: would reformat" if fmt would change it. A diagram fmt leaves
+unformatted (a "%% mermaid-lint-fmt: off" line, unbalanced blocks) is noted
+on stderr, as fmt notes it, and is not a failure.
+
+  paths              Files or glob patterns to check. Overrides default discovery.
+  --strict           Warnings fail the run too.
+  --quiet            Print only failures and the summary: no warnings (unless
+                     --strict), no progress, no left-unformatted notes.
+  --no-semantic      Disable all semantic rule checks.
+  --all, --no-gitignore, --include, --exclude, --ext, --changed, --since
+                     Choose files as for a lint run; see mermaid-lint --help.
+  --format text      The only output for now; json and sarif are refused.
+
+Exit codes:
+  0  every diagram valid and every file formatted
+  1  a lint failure (as for mermaid-lint), or a file that would be reformatted
+  2  usage error, a file that cannot be read, no files found, or
+     (--changed / --since) not a git repo, unknown ref, or no merge base
+`);
+}
+
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+
+export async function runCheck(argv: string[]): Promise<number> {
+  const args = parseArgs(argv, 'check');
+  if (args.help) {
+    printCheckHelp();
+    return 0;
+  }
+  if (args.error) {
+    process.stderr.write(`${args.error}\n`);
+    printCheckHelp(process.stderr);
+    return 2;
+  }
+  // Text only for now, so json or sarif can be added later without changing
+  // what a run that asks for them does today in a breaking way.
+  if (args.format !== null && args.format !== 'text') {
+    process.stderr.write('check supports text output only for now\n');
+    return 2;
+  }
+
+  const prepared = await prepareRun(args);
+  if (typeof prepared === 'number') return prepared;
+  const { files, rules, strict, fences } = prepared;
+  // Nothing changed is a clean run, as in the lint run, but say so.
+  if (prepared.changedSince !== undefined && files.length === 0) {
+    process.stderr.write('no changed files to check\n');
+    return 0;
+  }
+
+  const quiet = args.quiet;
+  // As in the lint run: under --strict a warning is a failure, so it shows.
+  const showWarnings = !quiet || strict;
+  const counts = createFindingCounts();
+  const fmtOptions = { fences, indent: prepared.fmtIndent };
+  let reformat = 0;
+  let unformatted = 0;
+  let unreadable = 0;
+
+  // One pass, one file at a time: read it once, lint it, then lay it out.
+  for (const file of files) {
+    if (!quiet) process.stderr.write(chalk.dim(`checking ${file}\n`));
+    let text: string;
+    try {
+      text = readFileSync(file, 'utf8');
+    } catch (err: unknown) {
+      unreadable++;
+      printUnreadable(file, err);
+      continue;
+    }
+    printFindings(
+      file,
+      await lintContent(file, text, rules, fences),
+      showWarnings,
+      counts,
+    );
+    const report = formatTextWithReport(text, { ...fmtOptions, path: file });
+    unformatted += report.skipped.length;
+    if (!quiet) {
+      for (const { line, reason } of report.skipped) {
+        process.stderr.write(
+          `${chalk.cyan('note:')} ${file}:${line}: left unformatted: ${FORMAT_SKIP_REASONS[reason]}\n`,
+        );
+      }
+    }
+    if (report.text !== text) {
+      reformat++;
+      process.stdout.write(
+        `${chalk.bold(file)}: ${chalk.yellow('would reformat')}\n`,
+      );
+    }
+  }
+
+  const { blocks, failures, warnings } = counts;
+  const strictFailure = strict && warnings > 0;
+  const parts: string[] = [];
+  if (failures + unreadable > 0) {
+    parts.push(chalk.red(count(failures + unreadable, 'failure')));
+  }
+  if (showWarnings && warnings > 0) {
+    parts.push(chalk.yellow(count(warnings, 'warning')));
+  }
+  if (reformat > 0) {
+    parts.push(chalk.red(`${count(reformat, 'file')} would be reformatted`));
+  }
+  if (unformatted > 0) {
+    parts.push(
+      chalk.yellow(`${count(unformatted, 'diagram')} left unformatted`),
+    );
+  }
+  const failed = failures > 0 || strictFailure || reformat > 0;
+  if (parts.length === 0 || (!failed && unreadable === 0)) {
+    parts.unshift(chalk.green('all valid and formatted'));
+  }
+  process.stderr.write(
+    `checked ${count(blocks, 'diagram')} in ${count(files.length, 'file')} — ${parts.join(', ')}\n`,
+  );
+  if (reformat > 0) {
+    process.stderr.write(`run ${CHECK_FIX_HINT} to reformat\n`);
+  }
+  if (unreadable > 0) return 2;
+  return failed ? 1 : 0;
+}
