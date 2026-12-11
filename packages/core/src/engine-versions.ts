@@ -69,6 +69,12 @@ const _versions = new Map<string, EngineVersions>();
  * For keying caches of lint results: a diagnostic is only reproducible while
  * all three stay the same.
  *
+ * Each source's versions are read once and cached for the life of the
+ * process, as `loadMermaid` caches the module it imports: a long-lived
+ * process (the MCP server, the VS Code extension) keeps reporting the project
+ * version it first read, even after that project's `mermaid` is upgraded,
+ * until it restarts.
+ *
  * @param source - Which `mermaid` to report. Defaults to the bundled copy.
  * @throws `MermaidSourceError` if a project `source` does not resolve or is
  *   the wrong major.

@@ -138,7 +138,17 @@ function resolveSupported(source: MermaidSource): {
   version: string;
 } {
   const entry = resolveEntry(source);
-  const version = versionAbove(entry, 'mermaid');
+  let version: string;
+  try {
+    version = versionAbove(entry, 'mermaid');
+  } catch (err) {
+    // A config error like the others, not a crash: the package that resolves
+    // as `mermaid` has no package.json of mermaid's above its entry.
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new MermaidSourceError(
+      `cannot read the version of the project mermaid at ${entry}: ${msg}`,
+    );
+  }
   const bundled = bundledVersion();
   if (Number.parseInt(version, 10) !== Number.parseInt(bundled, 10)) {
     throw new MermaidSourceError(
@@ -161,7 +171,18 @@ export function mermaidVersion(source: MermaidSource): string {
 // mermaid calls DOMPurify.sanitize during parse for some diagram types.
 // DOMPurify requires a DOM window at module-evaluation time, so we bootstrap
 // jsdom lazily before the first mermaid import via a dynamic import chain.
-async function bootstrapDom(): Promise<void> {
+// Memoised: concurrent first loads (two project copies, say) would otherwise
+// each pass the `window` check before either awaits jsdom, and build two.
+let _dom: Promise<void> | undefined;
+function bootstrapDom(): Promise<void> {
+  _dom ??= createDom().catch((err: unknown) => {
+    _dom = undefined;
+    throw err;
+  });
+  return _dom;
+}
+
+async function createDom(): Promise<void> {
   if (globalThis.window) return;
   const { JSDOM } = await import('jsdom');
   const { window } = new JSDOM('');

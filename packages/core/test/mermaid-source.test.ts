@@ -162,4 +162,25 @@ describe('mermaidVersion', () => {
     const dir = await makeMermaidProject({ version: '11.4.0' });
     expect(() => mermaidVersion(project(dir))).toThrow(MermaidSourceError);
   });
+
+  it('throws a MermaidSourceError when the version cannot be read', async () => {
+    const dir = await makeMermaidProject({ version: '12.9.0' });
+    // A package that resolves as `mermaid` but whose package.json is not
+    // mermaid's: no version can be read from it.
+    await writeFile(
+      join(dir, 'node_modules', 'mermaid', 'package.json'),
+      JSON.stringify({
+        name: 'not-mermaid',
+        type: 'module',
+        exports: { '.': { default: './index.mjs' } },
+      }),
+    );
+    expect(() => mermaidVersion(project(dir))).toThrow(MermaidSourceError);
+    expect(() => mermaidVersion(project(dir))).toThrow(
+      /^cannot read the version of the project mermaid at .*index\.mjs: cannot find the package\.json of mermaid$/,
+    );
+    await expect(loadMermaid(project(dir))).rejects.toBeInstanceOf(
+      MermaidSourceError,
+    );
+  });
 });
