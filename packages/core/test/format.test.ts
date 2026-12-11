@@ -360,6 +360,33 @@ describe('formatBlockBody', () => {
     );
   });
 
+  it('indents requirement and element bodies', () => {
+    const input = lines(
+      'requirementDiagram',
+      'requirement r {',
+      'id: 1',
+      '      text: the  text  ',
+      '}',
+      '  element e {',
+      'type: t',
+      '}',
+      'e - satisfies -> r',
+    );
+    expect(formatBlockBody(input)).toBe(
+      lines(
+        'requirementDiagram',
+        '    requirement r {',
+        '        id: 1',
+        '        text: the  text',
+        '    }',
+        '    element e {',
+        '        type: t',
+        '    }',
+        '    e - satisfies -> r',
+      ),
+    );
+  });
+
   it('treats a single-line subgraph as opening nothing', () => {
     const input = lines('flowchart TD', 'subgraph S; A; end', 'B');
     expect(formatBlockBody(input)).toBe(
