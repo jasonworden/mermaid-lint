@@ -292,6 +292,7 @@ Semantic findings are reported but never auto-changed.
 ```bash
 npx mermaid-lint fmt                    # rewrite the files that need it
 npx mermaid-lint fmt --check            # write nothing; list them and exit 1
+npx mermaid-lint fmt --diff             # as --check, but print a unified diff of each
 npx mermaid-lint fmt --indent 2         # 1-8 spaces, or tab (default: 4, or config fmt.indent)
 npx mermaid-lint fmt --quiet            # no note for diagrams left unformatted (the summary stays)
 npx mermaid-lint fmt "docs/**/*.md"     # a glob or explicit paths
@@ -339,7 +340,26 @@ formatted 3 of 14 diagrams in 2 files, 1 diagram left unformatted
 ```
 
 With `--check`, the files that would change go to stdout, one per line, and
-the summary to stderr:
+the summary to stderr. With `--diff` (alone, or with `--check`, which it
+implies) stdout has a unified diff of each of those files instead, under the
+path the lint run would print (`<stdin>` for stdin), built from the same
+formatter output, so `patch -p0 < fmt.diff` applies it. Its exit codes are
+`--check`'s, and the notes and summary still go to stderr:
+
+```diff
+--- docs/flow.mmd
++++ docs/flow.mmd
+@@ -1,4 +1,4 @@
+ flowchart TD
+-subgraph S
+-A-->B
+-end
++    subgraph S
++        A-->B
++    end
+```
+
+The summary for `--check`:
 
 ```text
 14 diagrams in 6 files — all formatted
@@ -351,8 +371,9 @@ one where nothing changed (written or checked) says `… — all formatted`, or
 `… — 13 formatted, 1 diagram left unformatted`. `--quiet` hides the notes,
 not the summary, as the lint run's `--quiet` keeps its summary. On a color
 terminal the `formatted:` and `note:` labels and the summary are colored; set
-`NO_COLOR` (or `FORCE_COLOR`) as for the lint run. stdout, the `--check` file
-list or the stdin document, is never colored. With `--changed` or `--since`
+`NO_COLOR` (or `FORCE_COLOR`) as for the lint run. The `--check` file list and
+the stdin document on stdout are never colored; a `--diff` is, as git colors
+one, only when stdout is a color terminal. With `--changed` or `--since`
 and nothing changed, `fmt` prints `no changed files to format` and exits `0`.
 
 Text outside Mermaid blocks is never touched. Discovery, `--include`/
@@ -367,7 +388,8 @@ paths. `--fix`, `--strict`, `--no-semantic`, `--format`, `--cache`, and
 `--cache-location` are lint-run flags and are rejected as usage errors.
 
 `fmt` exits `0` when it has nothing to do or has written every file (with
-`--check`: when nothing would change), `1` when `--check` finds files that
+`--check` or `--diff`: when nothing would change), `1` when `--check` or
+`--diff` finds files that
 would change or a file cannot be read or written, and `2` on a usage or config
 error, or when no files are found.
 

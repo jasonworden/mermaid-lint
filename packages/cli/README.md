@@ -33,6 +33,7 @@ mermaid-lint explain no-self-loop   # print a rule's default severity, scope, an
 mermaid-lint doctor                 # report on the repo's diagrams: types, findings, suppressions
 mermaid-lint fmt                    # lay out diagrams: indentation, blank lines
 mermaid-lint fmt --check            # exit 1 if any diagram needs formatting
+mermaid-lint fmt --diff             # as --check, and print what would change as a diff
 ```
 
 **Exit codes:** `0` = all valid · `1` = validation failures (or warnings with `--strict`) · `2` = usage/IO error
@@ -49,7 +50,7 @@ or `--cache`). See [docs/cli.md](https://github.com/jasonworden/mermaid-lint/blo
 nesting, trims trailing whitespace, and collapses blank lines. Only whitespace
 changes, so diagrams render as before; frontmatter, multi-line text, and other
 diagram types are left alone. `--check` writes nothing and exits `1` if any
-file would change; `--indent <n|tab>` sets the width, overriding the config
+file would change (`--diff` also prints the change as a unified diff); `--indent <n|tab>` sets the width, overriding the config
 file's `fmt: { indent }` (default 4). Like the lint run, it ends with a
 summary line on stderr (`formatted 3 of 14 diagrams in 2 files`). See
 [docs/cli.md](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#formatting).

@@ -82,7 +82,7 @@ function printHelp(): void {
   process.stdout.write(`Usage: mermaid-lint [--all] [--changed | --since <ref>] [--quiet] [--strict] [--no-semantic] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [--format text|json|sarif] [--fix] [--cache] [--cache-location <path>] [paths...] [-]
        mermaid-lint explain <rule-id>
        mermaid-lint doctor [options] [paths...]
-       mermaid-lint fmt [--check] [--indent <n|tab>] [paths...] [-]
+       mermaid-lint fmt [--check] [--diff] [--indent <n|tab>] [paths...] [-]
 
   paths              Files or glob patterns to validate. Overrides default discovery.
   -                  Read from stdin: a bare diagram (cat file.mmd | mermaid-lint -)
