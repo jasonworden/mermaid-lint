@@ -270,7 +270,8 @@ Semantic findings are reported but never auto-changed.
   state `state X { … }`, and sequence `alt`/`loop`/`opt`/`par`/`critical`/
   `break`/`rect`/`box … end`, with `else`/`and`/`option` level with their
   block's opening line
-- trims trailing whitespace
+- trims trailing whitespace, except after a flowchart `subgraph` header, where
+  mermaid reads it (`subgraph S ` gets a generated id rather than `S`)
 - collapses runs of blank lines into one, and drops blank lines at the start
   and end of a diagram
 

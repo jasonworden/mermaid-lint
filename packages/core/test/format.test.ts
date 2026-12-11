@@ -215,6 +215,35 @@ describe('formatBlockBody', () => {
     expect(formatBlockBody(input)).toBe(input);
   });
 
+  // mermaid reads trailing whitespace after a subgraph header: `subgraph S `
+  // gets a generated id rather than S, and `subgraph S [T] ` fails to parse.
+  it.each([
+    ['a bare id', 'subgraph S  '],
+    ['a tab', 'subgraph S\t'],
+    ['a quoted title', 'subgraph "S" '],
+    ['an id and title', 'subgraph S [T]  '],
+  ])(
+    'keeps the trailing whitespace of a subgraph header with %s',
+    (_, header) => {
+      const input = lines(
+        'flowchart TD',
+        `  ${header}`,
+        'A  ',
+        'end',
+        'B --> S',
+      );
+      expect(formatBlockBody(input)).toBe(
+        lines(
+          'flowchart TD',
+          `    ${header}`,
+          '        A',
+          '    end',
+          '    B --> S',
+        ),
+      );
+    },
+  );
+
   it('treats a single-line subgraph as opening nothing', () => {
     const input = lines('flowchart TD', 'subgraph S; A; end', 'B');
     expect(formatBlockBody(input)).toBe(
