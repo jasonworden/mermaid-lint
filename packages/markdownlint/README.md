@@ -111,6 +111,29 @@ export default {
 };
 ```
 
+## Configuration: mermaid
+
+By default a diagram the fast parser rejects is checked against the `mermaid`
+this package ships. `mermaid-syntax` also accepts `mermaid: 'project'`, which
+checks it against the `mermaid` installed in the directory markdownlint runs
+from (the current working directory), so a diagram is judged by the version
+your docs are rendered with. The option is not read from `.mermaidlintrc`, and
+an unrecognized value is ignored, as an invalid `fences` is. If no usable
+`mermaid` is found, linting fails with an error that says so.
+
+```js
+export default {
+  customRules: ['@mermaid-lint/markdownlint'],
+  config: {
+    'mermaid-syntax': { mermaid: 'project' },
+  },
+};
+```
+
+Every rule that reports from validation accepts `mermaid` (all but
+`mermaid-format`); a rule without it validates against the bundled copy, so set
+it on each rule that should use the project's.
+
 ## Reporting unformatted diagrams (`mermaid-format`)
 
 `mermaid-format` reports each Mermaid block that

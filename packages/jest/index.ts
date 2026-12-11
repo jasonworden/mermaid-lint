@@ -3,6 +3,8 @@ import {
   type LintFilesOptions,
   blockToDiagnostics,
   collectMermaidBlocks,
+  isMermaidSetting,
+  mermaidSource,
   resolveRules,
   selectFailures,
 } from '@mermaid-lint/core';
@@ -23,7 +25,7 @@ export interface MermaidTestOptions extends LintFilesOptions {
  * collection phase; validation runs asynchronously inside each test.
  */
 export function defineMermaidTests(opts: MermaidTestOptions = {}): void {
-  const { strict = false, rules, ...discoverOpts } = opts;
+  const { strict = false, rules, mermaid, ...discoverOpts } = opts;
   const resolved = resolveRules({ rules });
   const blocks = collectMermaidBlocks(discoverOpts);
 
@@ -33,7 +35,13 @@ export function defineMermaidTests(opts: MermaidTestOptions = {}): void {
     });
 
     test.each(blocks)('$path:$line is valid', async (block) => {
-      const diagnostics = await blockToDiagnostics(block, resolved);
+      const diagnostics = await blockToDiagnostics(block, resolved, {
+        // Read at lint time: the project is wherever the tests run.
+        mermaid: mermaidSource(
+          isMermaidSetting(mermaid) ? mermaid : undefined,
+          process.cwd(),
+        ),
+      });
       const failures = selectFailures(diagnostics, strict);
       if (failures.length > 0) {
         const detail = failures.map((d) => d.message).join('; ');

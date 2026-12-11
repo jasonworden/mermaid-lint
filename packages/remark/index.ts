@@ -1,11 +1,14 @@
 import {
   type Block,
   type FormatOptions,
+  type MermaidSetting,
   type RulesConfig,
   blockToDiagnostics,
   detectDiagramType,
   fixBlockBody,
   formatText,
+  isMermaidSetting,
+  mermaidSource,
   parseFileDirectives,
   resolveRules,
   validateConfig,
@@ -32,6 +35,16 @@ export interface Options {
    * Report-only: {@link remarkMermaidFix} never formats.
    */
   fmt?: boolean | FormatOptions;
+  /**
+   * Which `mermaid` gives the verdict when the fast parser rejects a diagram:
+   * `'bundled'` (the default) is the copy this package ships, `'project'` is the
+   * `mermaid` installed in the directory the linter runs from (the current
+   * working directory when linting), so a diagram is checked against the
+   * version your docs are rendered with. An unrecognized value is ignored. It
+   * is not read from `.mermaidlintrc`. Linting throws if no usable project
+   * `mermaid` is found.
+   */
+  mermaid?: MermaidSetting;
 }
 
 /** The `fmt` option as formatter options, or `undefined` when it is off. */
@@ -52,6 +65,11 @@ const remarkLintMermaid = lintRule<Root, Options>(
     const { strict = false, rules } = options;
     const resolved = resolveRules({ rules });
     const fmt = readFmt(options.fmt);
+    // Read at lint time: the project is wherever the linter runs.
+    const mermaid = mermaidSource(
+      isMermaidSetting(options.mermaid) ? options.mermaid : undefined,
+      process.cwd(),
+    );
     const source = String(file.value ?? '');
     const sourceLines = source.split('\n');
     let fmtFrom = 0; // 0-based start of the text since the last block ended
@@ -93,7 +111,7 @@ const remarkLintMermaid = lintRule<Root, Options>(
         fileDirectives,
       };
       tasks.push(
-        blockToDiagnostics(block, resolved).then((diagnostics) => {
+        blockToDiagnostics(block, resolved, { mermaid }).then((diagnostics) => {
           for (const d of diagnostics) {
             // Syntax errors always report; semantic warnings only in strict mode.
             if (d.severity === 'error' || strict) {

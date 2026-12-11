@@ -50,6 +50,7 @@ rules: {
 | `strict` | `boolean` | `false` | Also report semantic warnings, not just syntax errors. |
 | `rules` | `Record<string, 'off' \| 'warn' \| 'error'>` | `{}` | Per-rule severity overrides, layered over the built-in defaults. |
 | `fmt` | `boolean \| { indent?: number \| 'tab' }` | `false` | Also report each diagram `mermaid-lint fmt` would change. Report-only. |
+| `mermaid` | `'bundled' \| 'project'` | `'bundled'` | Which `mermaid` gives the verdict when the fast parser rejects a diagram. `'project'` uses the `mermaid` installed in the directory the linter runs from, the current working directory. Not read from `.mermaidlintrc`. |
 
 ### Reporting unformatted diagrams (`fmt`)
 

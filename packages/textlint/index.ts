@@ -1,11 +1,14 @@
 import {
   type Block,
   type FormatOptions,
+  type MermaidSetting,
   type RulesConfig,
   blockToDiagnostics,
   detectDiagramType,
   fixBlockBody,
   formatText,
+  isMermaidSetting,
+  mermaidSource,
   parseFileDirectives,
   resolveRules,
   validateConfig,
@@ -33,6 +36,16 @@ export interface Options {
    * Report-only: `textlint --fix` never formats.
    */
   fmt?: boolean | FormatOptions;
+  /**
+   * Which `mermaid` gives the verdict when the fast parser rejects a diagram:
+   * `'bundled'` (the default) is the copy this package ships, `'project'` is the
+   * `mermaid` installed in the directory the linter runs from (the current
+   * working directory when linting), so a diagram is checked against the
+   * version your docs are rendered with. An unrecognized value is ignored. It
+   * is not read from `.mermaidlintrc`. Linting throws if no usable project
+   * `mermaid` is found.
+   */
+  mermaid?: MermaidSetting;
 }
 
 /** The `fmt` option as formatter options, or `undefined` when it is off. */
@@ -63,6 +76,11 @@ const reporter: TextlintRuleReporter<Options> = (context, options = {}) => {
   const strict = options?.strict ?? false;
   const resolved = resolveRules({ rules: options?.rules });
   const fmt = readFmt(options?.fmt);
+  // Read at lint time: the project is wherever the linter runs.
+  const mermaid = mermaidSource(
+    isMermaidSetting(options?.mermaid) ? options.mermaid : undefined,
+    process.cwd(),
+  );
   // textlint calls the reporter once per file and visits code blocks in
   // document order, so this tracks where the previous Mermaid block ended.
   let fmtFrom = 0;
@@ -109,68 +127,70 @@ const reporter: TextlintRuleReporter<Options> = (context, options = {}) => {
       };
 
       // Returning the Promise makes textlint wait for async validation.
-      return blockToDiagnostics(block, resolved).then((diagnostics) => {
-        const nodeSource = getSource(node);
-        const sourceLines = nodeSource.split('\n');
+      return blockToDiagnostics(block, resolved, { mermaid }).then(
+        (diagnostics) => {
+          const nodeSource = getSource(node);
+          const sourceLines = nodeSource.split('\n');
 
-        // Build the mechanical autofix once per block. fixBlockBody is
-        // line-count preserving, so swapping the corrected body back into the
-        // node's source (the body is a unique literal substring of it) yields a
-        // whole-node replacement that touches only diagram content — never the
-        // fences or surrounding Markdown. The function replacer avoids `$`
-        // being interpreted as a replacement pattern. If the body isn't a
-        // literal substring (e.g. an oddly-indented fence), the swap is a no-op
-        // and no fix is offered.
-        const fixedBody = fixBlockBody(body);
-        const newSource =
-          fixedBody === body
-            ? nodeSource
-            : nodeSource.replace(body, () => fixedBody);
-        const fixCommand =
-          newSource === nodeSource
-            ? undefined
-            : fixer.replaceText(node, newSource);
-        let fixAttached = false;
+          // Build the mechanical autofix once per block. fixBlockBody is
+          // line-count preserving, so swapping the corrected body back into the
+          // node's source (the body is a unique literal substring of it) yields a
+          // whole-node replacement that touches only diagram content — never the
+          // fences or surrounding Markdown. The function replacer avoids `$`
+          // being interpreted as a replacement pattern. If the body isn't a
+          // literal substring (e.g. an oddly-indented fence), the swap is a no-op
+          // and no fix is offered.
+          const fixedBody = fixBlockBody(body);
+          const newSource =
+            fixedBody === body
+              ? nodeSource
+              : nodeSource.replace(body, () => fixedBody);
+          const fixCommand =
+            newSource === nodeSource
+              ? undefined
+              : fixer.replaceText(node, newSource);
+          let fixAttached = false;
 
-        for (const d of diagnostics) {
-          if (d.severity !== 'error' && !strict) continue;
+          for (const d of diagnostics) {
+            if (d.severity !== 'error' && !strict) continue;
 
-          // Diagnostics carry absolute document lines; convert to a character
-          // index relative to this node's source (line 0 is the ```mermaid
-          // fence) so textlint's locator can place the report precisely.
-          const relLine = d.line - node.loc.start.line;
-          let index = 0;
-          for (let i = 0; i < relLine && i < sourceLines.length; i++) {
-            index += sourceLines[i].length + 1;
+            // Diagnostics carry absolute document lines; convert to a character
+            // index relative to this node's source (line 0 is the ```mermaid
+            // fence) so textlint's locator can place the report precisely.
+            const relLine = d.line - node.loc.start.line;
+            let index = 0;
+            for (let i = 0; i < relLine && i < sourceLines.length; i++) {
+              index += sourceLines[i].length + 1;
+            }
+            index += Math.max(d.column - 1, 0);
+
+            // Attach the autofix to the first syntax error (the only severity
+            // that mechanical fixes target); semantic findings carry no fix.
+            const attachFix =
+              fixCommand && !fixAttached && d.severity === 'error';
+            if (attachFix) fixAttached = true;
+            report(
+              node,
+              new RuleError(d.message, {
+                padding: locator.at(index),
+                ...(attachFix ? { fix: fixCommand } : {}),
+              }),
+            );
           }
-          index += Math.max(d.column - 1, 0);
 
-          // Attach the autofix to the first syntax error (the only severity
-          // that mechanical fixes target); semantic findings carry no fix.
-          const attachFix =
-            fixCommand && !fixAttached && d.severity === 'error';
-          if (attachFix) fixAttached = true;
-          report(
-            node,
-            new RuleError(d.message, {
-              padding: locator.at(index),
-              ...(attachFix ? { fix: fixCommand } : {}),
-            }),
-          );
-        }
-
-        // A fixable block whose validator surfaced no carryable error (rare):
-        // report a dedicated fixable finding so `--fix` still corrects it.
-        if (fixCommand && !fixAttached) {
-          report(
-            node,
-            new RuleError(
-              'Mermaid: auto-fixable syntax issue (run with --fix)',
-              { padding: locator.at(0), fix: fixCommand },
-            ),
-          );
-        }
-      });
+          // A fixable block whose validator surfaced no carryable error (rare):
+          // report a dedicated fixable finding so `--fix` still corrects it.
+          if (fixCommand && !fixAttached) {
+            report(
+              node,
+              new RuleError(
+                'Mermaid: auto-fixable syntax issue (run with --fix)',
+                { padding: locator.at(0), fix: fixCommand },
+              ),
+            );
+          }
+        },
+      );
     },
   };
 };

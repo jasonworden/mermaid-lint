@@ -248,31 +248,31 @@ describe('@mermaid-lint/textlint — fmt option (report-only)', () => {
   it('textlint --fix never formats', async () => {
     expect(await fix(UNFORMATTED, { fmt: true })).toBe(UNFORMATTED);
   });
+});
 
-  describe('mermaid option', () => {
-    const md = '```mermaid\nflowchart LR\n  A --> B\n```\n';
-    async function messagesWith(mermaid: unknown) {
-      const dir = await makeMermaidProject({
-        version: '12.9.0',
-        accept: 'NEVER',
-      });
-      const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir);
-      try {
-        return (await lint(md, { mermaid })).messages;
-      } finally {
-        cwd.mockRestore();
-      }
+describe('@mermaid-lint/textlint — mermaid option', () => {
+  const md = '```mermaid\nflowchart LR\n  A --> B\n```\n';
+  async function messagesWith(mermaid: unknown) {
+    const dir = await makeMermaidProject({
+      version: '12.9.0',
+      accept: 'NEVER',
+    });
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    try {
+      return (await lint(md, { mermaid })).messages;
+    } finally {
+      cwd.mockRestore();
     }
+  }
 
-    it('validates with the project mermaid when set to "project"', async () => {
-      expect((await messagesWith('project')).length).toBeGreaterThan(0);
-    });
-    it('stays on the bundled mermaid when unset or "bundled"', async () => {
-      expect(await messagesWith(undefined)).toHaveLength(0);
-      expect(await messagesWith('bundled')).toHaveLength(0);
-    });
-    it('ignores an invalid value', async () => {
-      expect(await messagesWith('local')).toHaveLength(0);
-    });
+  it('validates with the project mermaid when set to "project"', async () => {
+    expect((await messagesWith('project')).length).toBeGreaterThan(0);
+  });
+  it('stays on the bundled mermaid when unset or "bundled"', async () => {
+    expect(await messagesWith(undefined)).toHaveLength(0);
+    expect(await messagesWith('bundled')).toHaveLength(0);
+  });
+  it('ignores an invalid value', async () => {
+    expect(await messagesWith('local')).toHaveLength(0);
   });
 });
