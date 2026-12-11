@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- A duster whose two swept heads make a mermaid tail. -->
+  <defs>
+    <path id="head" d="M26 34V23C26 13 40 7 62 4C54 10 46 18 46 27V34Z" stroke-linejoin="round"/>
+    <g id="brush">
+      <use href="#head" fill="#e23d78" stroke="#e23d78" stroke-width="2"/>
+      <path d="M32.5 30V25C32.5 19 38 14 45 11M39.5 30V27C39.5 23 42 19 45.5 17" fill="none" stroke="#a81f55" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <!-- Cuts a gap around the front head out of the one behind it. -->
+    <mask id="gap">
+      <rect width="64" height="64" fill="#fff"/>
+      <use href="#head" fill="#000" stroke="#000" stroke-width="6.5"/>
+    </mask>
+  </defs>
+  <path d="M32 51V59" stroke="#0e9f8e" stroke-width="9" stroke-linecap="round"/>
+  <path d="M18 38H46V40A9 9 0 0 1 37 49H27A9 9 0 0 1 18 40Z" fill="#f08c00" stroke="#f08c00" stroke-width="2" stroke-linejoin="round"/>
+  <g mask="url(#gap)"><use href="#brush" transform="matrix(-1 0 0 1 64 0)"/></g>
+  <use href="#brush"/>
+</svg>

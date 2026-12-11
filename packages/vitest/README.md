@@ -1,5 +1,7 @@
 # @mermaid-lint/vitest
 
+<img src="https://raw.githubusercontent.com/jasonworden/mermaid-lint/main/packages/core/assets/favicon.svg" alt="" width="64" align="right">
+
 [Vitest](https://vitest.dev) adapter for [mermaid-lint](https://github.com/jasonworden/mermaid-lint). Turns every Mermaid diagram in your docs into a test — your suite fails if a diagram has a syntax error (or, with `strict`, a semantic warning like a self-loop or duplicate id). Uses the official `mermaid.parse()` API.
 
 **[Full docs and examples →](https://github.com/jasonworden/mermaid-lint)**

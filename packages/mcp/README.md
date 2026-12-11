@@ -1,5 +1,7 @@
 # @mermaid-lint/mcp
 
+<img src="https://raw.githubusercontent.com/jasonworden/mermaid-lint/main/packages/core/assets/favicon.svg" alt="" width="64" align="right">
+
 [Model Context Protocol](https://modelcontextprotocol.io) server for [mermaid-lint](https://github.com/jasonworden/mermaid-lint). Gives AI coding agents (Claude Code, Cursor, VS Code, …) a `validate_mermaid` tool, so they can check a Mermaid diagram as they write it instead of handing you one that fails to render, and a [`fix_mermaid`](#the-fix_mermaid-tool) tool that applies the fixes `mermaid-lint --fix` makes, a [`format_mermaid`](#the-format_mermaid-tool) tool that lays a diagram out as `mermaid-lint fmt` does, a [`tidy_mermaid`](#the-tidy_mermaid-tool) tool that does both in one call as `mermaid-lint fix` does, and an [`explain_rule`](#the-explain_rule-tool) tool that says what a reported rule is for. For clients that show them, it also serves each rule's documentation as a [resource](#rule-resources) and a [`tidy_diagram`](#the-tidy_diagram-prompt) prompt.
 
 It runs the same engine as the `mermaid-lint` CLI, with mermaid.js itself as the authority on syntax, so the tool and the CLI give the same verdict for the same diagram.

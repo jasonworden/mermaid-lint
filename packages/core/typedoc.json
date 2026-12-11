@@ -8,7 +8,7 @@
   "excludeInternal": true,
   "router": "structure",
   "hostedBaseUrl": "https://docs.mermaidlint.com/",
-  "favicon": "assets/favicon.png",
+  "favicon": "assets/favicon.svg",
   "customCss": "assets/typedoc.css",
   "customJs": "assets/typedoc.js",
   "lightHighlightTheme": "github-light",
