@@ -3,6 +3,7 @@ import { explainParseError } from './explain/index.js';
 import { parseRawError } from './explain/parse-raw.js';
 import type { Block } from './extract.js';
 import { locateHeader } from './header.js';
+import { BUNDLED, type MermaidLike, loadMermaid } from './mermaid-source.js';
 import { validateWithMerman } from './merman.js';
 import { parsedLineToBodyLine } from './preprocess.js';
 import { RULE_DEFAULTS, type ResolvedRules } from './rules.js';
@@ -96,41 +97,8 @@ export type ValidationResult =
   | { ok: true; warnings: SemanticWarning[] }
   | { ok: false; error: ValidationError; warnings: SemanticWarning[] };
 
-// mermaid calls DOMPurify.sanitize during parse for some diagram types.
-// DOMPurify requires a DOM window at module-evaluation time, so we bootstrap
-// jsdom lazily before the first mermaid import via a dynamic import chain.
-let _mermaidPromise: Promise<unknown> | null = null;
-
-async function loadMermaid(): Promise<unknown> {
-  if (!globalThis.window) {
-    const { JSDOM } = await import('jsdom');
-    const { window } = new JSDOM('');
-    Object.defineProperty(globalThis, 'window', {
-      value: window,
-      writable: true,
-      configurable: true,
-    });
-    Object.defineProperty(globalThis, 'document', {
-      value: window.document,
-      writable: true,
-      configurable: true,
-    });
-    // sequenceDiagram `box` parser references bare `Option` (HTMLOptionElement),
-    // which jsdom attaches to window but not globalThis.
-    Object.defineProperty(globalThis, 'Option', {
-      value: (window as unknown as Window & typeof globalThis).Option,
-      writable: true,
-      configurable: true,
-    });
-  }
-  const { default: mermaid } = await import('mermaid');
-  mermaid.initialize({ startOnLoad: false, securityLevel: 'loose' });
-  return mermaid;
-}
-
-function getMermaid(): Promise<unknown> {
-  if (!_mermaidPromise) _mermaidPromise = loadMermaid();
-  return _mermaidPromise;
+function getMermaid(): Promise<MermaidLike> {
+  return loadMermaid(BUNDLED).then((l) => l.mermaid);
 }
 
 /**
@@ -421,9 +389,7 @@ const MAX_BISECT_LINES = 1000;
 async function parseMessage(body: string): Promise<string | undefined> {
   try {
     const mermaid = await getMermaid();
-    await (
-      mermaid as { parse(text: string, opts: object): Promise<unknown> }
-    ).parse(body, { suppressErrors: false });
+    await mermaid.parse(body, { suppressErrors: false });
     return undefined;
   } catch (err: unknown) {
     const e = err as Record<string, unknown>;
@@ -521,9 +487,7 @@ async function runMermaidValidation(
 ): Promise<{ ok: true } | { ok: false; error: ValidationError }> {
   try {
     const mermaid = await getMermaid();
-    await (
-      mermaid as { parse(text: string, opts: object): Promise<unknown> }
-    ).parse(body, { suppressErrors: false });
+    await mermaid.parse(body, { suppressErrors: false });
     return { ok: true as const };
   } catch (err: unknown) {
     const e = err as Record<string, unknown>;

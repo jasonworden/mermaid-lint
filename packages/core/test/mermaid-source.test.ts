@@ -1,0 +1,147 @@
+import { mkdtemp, realpath, writeFile } from 'node:fs/promises';
+import Module from 'node:module';
+import { tmpdir } from 'node:os';
+import { isAbsolute, join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  BUNDLED,
+  MermaidSourceError,
+  loadMermaid,
+  mermaidSource,
+  mermaidVersion,
+} from '../src/mermaid-source.js';
+import { makeMermaidProject } from './helpers/mermaid-project.js';
+
+const project = (baseDir: string) => ({ from: 'project', baseDir }) as const;
+
+describe('mermaidSource', () => {
+  it('treats undefined and bundled as bundled', () => {
+    expect(mermaidSource(undefined, '.')).toEqual({ from: 'bundled' });
+    expect(mermaidSource('bundled', '.')).toEqual({ from: 'bundled' });
+  });
+
+  it('resolves a project baseDir to absolute', () => {
+    const s = mermaidSource('project', 'x');
+    expect(s.from).toBe('project');
+    expect(isAbsolute((s as { baseDir: string }).baseDir)).toBe(true);
+  });
+});
+
+describe('loadMermaid', () => {
+  // pnpm runs scripts with NODE_PATH pointing at its hoisted store, which holds
+  // a mermaid, so "no mermaid resolves" needs Node's global paths emptied.
+  const savedNodePath = process.env.NODE_PATH;
+  const initPaths = () =>
+    (Module as unknown as { _initPaths(): void })._initPaths();
+  beforeEach(() => {
+    Reflect.deleteProperty(process.env, 'NODE_PATH');
+    initPaths();
+  });
+  afterEach(() => {
+    if (savedNodePath !== undefined) process.env.NODE_PATH = savedNodePath;
+    initPaths();
+  });
+
+  it('loads the bundled mermaid', async () => {
+    const loaded = await loadMermaid(BUNDLED);
+    expect(loaded.version).toBe('12.4.1');
+    expect(loaded.matchesBundled).toBe(true);
+  });
+
+  it('loads a project mermaid of the same major', async () => {
+    const dir = await makeMermaidProject({ version: '12.9.0', accept: 'OK' });
+    const loaded = await loadMermaid(project(dir));
+    expect(loaded.version).toBe('12.9.0');
+    expect(loaded.matchesBundled).toBe(false);
+    expect(loaded.bundledVersion).toBe('12.4.1');
+    await expect(loaded.mermaid.parse('OK', {})).resolves.toBeDefined();
+  });
+
+  it('reports matchesBundled for a project on the bundled version', async () => {
+    const dir = await makeMermaidProject({ version: '12.4.1' });
+    expect((await loadMermaid(project(dir))).matchesBundled).toBe(true);
+  });
+
+  it('rejects another major', async () => {
+    const dir = await makeMermaidProject({ version: '11.4.0' });
+    const err = await loadMermaid(project(dir)).catch((e) => e);
+    expect(err).toBeInstanceOf(MermaidSourceError);
+    expect(err.name).toBe('MermaidSourceError');
+    expect(err.message).toBe(
+      'project mermaid 11.4.0 is not supported; mermaid-lint supports 12.x (tested with 12.4.1)',
+    );
+  });
+
+  it('accepts a 12.x prerelease and rejects a 13.x one', async () => {
+    const rc = await makeMermaidProject({ version: '12.5.0-rc.1' });
+    expect((await loadMermaid(project(rc))).version).toBe('12.5.0-rc.1');
+    const beta = await makeMermaidProject({ version: '13.0.0-beta.0' });
+    await expect(loadMermaid(project(beta))).rejects.toBeInstanceOf(
+      MermaidSourceError,
+    );
+  });
+
+  it('explains a project with no mermaid', async () => {
+    const dir = await realpath(await mkdtemp(join(tmpdir(), 'mermaid-lint-')));
+    const err = await loadMermaid(project(dir)).catch((e) => e);
+    expect(err).toBeInstanceOf(MermaidSourceError);
+    expect(err.message).toMatch(
+      new RegExp(
+        `^mermaid is set to "project", but no mermaid package resolves from ${dir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`,
+      ),
+    );
+    expect(err.message).not.toContain('Plug');
+  });
+
+  it('adds a Plug and Play hint when a .pnp.cjs is present', async () => {
+    const dir = await realpath(await mkdtemp(join(tmpdir(), 'mermaid-lint-')));
+    await writeFile(join(dir, '.pnp.cjs'), '');
+    const err = await loadMermaid(project(dir)).catch((e) => e);
+    expect(err).toBeInstanceOf(MermaidSourceError);
+    expect(
+      err.message.endsWith(
+        " Under Yarn Plug'n'Play, run mermaid-lint through yarn (for example `yarn mermaid-lint`).",
+      ),
+    ).toBe(true);
+  });
+
+  it('rejects a mermaid that does not export parse', async () => {
+    const dir = await makeMermaidProject({ version: '12.9.0', noParse: true });
+    const err = await loadMermaid(project(dir)).catch((e) => e);
+    expect(err).toBeInstanceOf(MermaidSourceError);
+    expect(err.message).toMatch(/does not export parse/);
+  });
+
+  it('rejects a mermaid that fails to initialize', async () => {
+    const dir = await makeMermaidProject({
+      version: '12.9.0',
+      throwOnInit: true,
+    });
+    const err = await loadMermaid(project(dir)).catch((e) => e);
+    expect(err).toBeInstanceOf(MermaidSourceError);
+    expect(err.message).toMatch(/failed to initialize/);
+  });
+
+  it('caches per resolved entry', async () => {
+    const a = await makeMermaidProject({ version: '12.9.0' });
+    const b = await makeMermaidProject({ version: '12.9.0' });
+    const a1 = await loadMermaid(project(a));
+    const a2 = await loadMermaid(project(a));
+    const b1 = await loadMermaid(project(b));
+    expect(a2.mermaid).toBe(a1.mermaid);
+    expect(b1.mermaid).not.toBe(a1.mermaid);
+  });
+});
+
+describe('mermaidVersion', () => {
+  it('reads the version without loading', async () => {
+    const dir = await makeMermaidProject({ version: '12.9.0' });
+    expect(mermaidVersion(project(dir))).toBe('12.9.0');
+    expect(mermaidVersion(BUNDLED)).toBe('12.4.1');
+  });
+
+  it('throws on an unsupported major', async () => {
+    const dir = await makeMermaidProject({ version: '11.4.0' });
+    expect(() => mermaidVersion(project(dir))).toThrow(MermaidSourceError);
+  });
+});

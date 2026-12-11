@@ -29,8 +29,10 @@ export interface EngineVersions {
  * the package does export and climbs. Matching on `name` stops a nested
  * `package.json` (some packages ship one per `dist/` subdirectory) from being
  * mistaken for the package's own.
+ *
+ * @internal
  */
-function versionAbove(start: string, name: string): string {
+export function versionAbove(start: string, name: string): string {
   let dir = dirname(start);
   for (;;) {
     try {
