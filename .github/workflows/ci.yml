@@ -110,16 +110,17 @@ jobs:
   # is enough: what differs here is the OS, so it pins the same LTS the other
   # single-version jobs do rather than tripling the slowest runner.
   test-windows:
-    name: test (windows, node-26, ${{ matrix.shard }}/2)
+    name: test (windows, node-26, ${{ matrix.shard }}/3)
     runs-on: windows-latest
     # Windows runners install and build noticeably slower than Ubuntu; still
     # bounded, for the same hung-vitest reason as the matrix legs.
     timeout-minutes: 15
-    # Sharded like the Linux legs; Windows is the slowest job, so it gains most.
+    # Sharded like the Linux legs, but three ways: Windows starts each CLI
+    # process more slowly and sets CI's wall clock, so it gets an extra runner.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       # Git for Windows checks text files out as CRLF by default. The fixtures
       # are committed as LF and several assertions count columns and compare
@@ -144,7 +145,7 @@ jobs:
         run: pnpm -r build
 
       - name: Test (vitest — core, cli, vitest adapter)
-        run: pnpm test --reporter=verbose --shard=${{ matrix.shard }}/2
+        run: pnpm test --reporter=verbose --shard=${{ matrix.shard }}/3
 
       # The package's own `test` script sets NODE_OPTIONS inline, which is POSIX
       # shell syntax; set it through the step instead and call jest directly.
@@ -156,7 +157,7 @@ jobs:
 
   # Aggregate gate. The branch ruleset requires a single "test" status check;
   # this job provides that stable context and passes only if the quality gate,
-  # every Node matrix leg and shard, and both Windows shards succeeded. `needs.<job>.result`
+  # every Node matrix leg and shard, and every Windows shard succeeded. `needs.<job>.result`
   # is "success" only when all of a matrix job's legs pass, so one check covers
   # the whole matrix.
   # if: always() ensures it runs (and can fail) even when a dependency fails,
