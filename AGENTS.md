@@ -30,6 +30,41 @@ these are *warnings*, opt-in via `strict`. See
 | `@mermaid-lint/mcp` | MCP server (`mermaid-lint-mcp` bin, stdio) with `validate_mermaid`, `fix_mermaid`, `format_mermaid`, `tidy_mermaid` and `explain_rule` tools, rule-doc resources and a `tidy_diagram` prompt. A thin transport over core; see [MCP server](#mcp-server-packagesmcp) below. |
 | `mermaid-lint-vscode` | VS Code extension — inline squiggles, hover, quick-fix; honors config `strict`/`semantic`/`rules`/`fences`. |
 
+**`docs-site/` is not a package you publish.** It is a private Astro
+[Starlight](https://starlight.astro.build) app that builds
+[docs.mermaidlint.com](https://docs.mermaidlint.com) from the Markdown already
+in the repo.
+
+- **Commands.** `pnpm docs-site:dev` and `pnpm docs-site:build`. The build needs
+  `pnpm -r build` first: it validates diagrams with the built core and reads
+  core's source for the API reference under `/api/`.
+- **Pages come from a manifest.** They are generated into the gitignored
+  `docs-site/src/content/docs/` from `docs-site/src/content-sync/manifest.ts`
+  (`PAGES`, `README_ALIASES`, `README_EXCLUDED`, `EXCLUDED_SOURCES`); only
+  `index.mdx` is hand-written. A new `docs/*.md`, package README or root-README
+  `##` section must be added there as a page, or to its exclude list:
+  `docs-site/test/manifest.test.ts` (part of `pnpm test`) fails otherwise.
+- **Source Markdown stays plain GFM.** No frontmatter, MDX or Starlight syntax;
+  the sync rewrites links by source offset. A valid `mermaid` fence is replaced
+  by a rendered figure, with its source behind the lightbox's source button (the
+  fence moves into a hidden `.mermaid-source` block that Expressive Code
+  highlights); one that core's validator rejects stays a visible code block.
+- **The Mermaid client files are copies.** `docs-site/src/mermaid/client/` and
+  `docs-site/src/mermaid/mermaid-meta.ts` come from
+  `jasonworden/astro-mermaid-starter` (see their provenance comments); keep
+  them in step with it. `biome.json` has an override for the client files
+  (`docs-site/src/mermaid/client/**` and their tests).
+- **Ignores.** Build output (`docs-site/dist/`, `.astro/`), the copied images
+  (`public/repo-assets/`) and the generated pages are left out of Biome, typos
+  and the dogfood run (`biome.json`, `_typos.toml`, `.mermaidlintrc.json`);
+  knip needs no entry for the site.
+- **Dev gotcha.** After changing the remark plugin (not after editing docs),
+  delete `docs-site/.astro/data-store.json` and restart `pnpm docs-site:dev`:
+  Astro's dev content cache is keyed on the source, not the plugin.
+- **Node.** Astro 7 needs Node >= 22.23.4, above `engines.node`, so the site is
+  built only on the `.nvmrc` Node (`quality`, `release.yml` and `docs.yml`),
+  never in the Node matrix.
+
 **Integrations are thin.** They extract Mermaid blocks from the host's AST (or
 via core's extractor) and delegate to core's shared adapter —
 `blockToDiagnostics(block)` / `lintMarkdown(path, text, opts)` in
@@ -172,10 +207,13 @@ CI (`.github/workflows/ci.yml`) has four jobs plus a gate and a deploy:
 
 - `quality`, run once on the Node in `.nvmrc`, holds every check that doesn't
   depend on the Node version, one step each: Biome (`pnpm lint`), typos,
-  knip, actionlint + zizmor, build, `lint:mermaid`, and the typedoc API docs +
-  Cloudflare safety check. Each step runs even if an earlier one failed
+  knip, actionlint + zizmor, build, `lint:mermaid`, and the docs site step
+  (build, then type-check, because the build generates the types the check
+  needs; then the Cloudflare safety check, and `docs-site/test/api.test.ts`,
+  which needs the built site and so runs nowhere else). Each step runs even if
+  an earlier one failed
   (`if: !cancelled() && steps.setup.outcome == 'success'`); `lint:mermaid` and
-  typedoc wait on the build step's outcome instead. Add a new
+  the docs site build wait on the build step's outcome instead. Add a new
   version-independent check here, never to the test jobs.
 - `test (node-22|24|26)`, a Node matrix that only installs, builds and runs the
   vitest and jest suites: it proves `engines.node`.
@@ -189,7 +227,7 @@ CI (`.github/workflows/ci.yml`) has four jobs plus a gate and a deploy:
 - `test`, the aggregate gate over `quality`, the matrix and Windows. It is the
   **single required check** in the branch ruleset; keep its name.
 - `deploy docs`, on a push to `main` only: calls `docs.yml` (a reusable
-  workflow, also runnable by hand) to deploy the API reference to
+  workflow, also runnable by hand) to build and deploy the docs site to
   docs.mermaidlint.com once `test` and `e2e` pass, so a commit that fails CI
   never ships its docs. It skips on pull requests; keep the deploy here rather
   than giving `docs.yml` a `push` trigger of its own.
@@ -441,11 +479,13 @@ Workflow rules:
   settings out of that file: the Prettier tests resolve config from the repo
   root and expect the defaults.
 - **Don't skip hooks** (`--no-verify`); if husky/lint-staged blocks, fix the cause.
-- **API docs (Cloudflare Pages):** keep `"router": "structure"` in
-  `packages/core/typedoc.json`. The default `kind` router emits a top-level
-  `functions/` dir, which collides with Cloudflare Pages' reserved Functions
-  directory and silently drops those pages from the deploy. CI enforces this via
-  `scripts/check-docs-cloudflare-safe.mjs`; see [docs/cloudflare-docs-setup.md](docs/cloudflare-docs-setup.md).
+- **Docs site (Cloudflare Pages):** nothing may land at the root of
+  `docs-site/dist/` as `functions/` or `_worker.js`: Cloudflare Pages reserves
+  both and silently drops those paths from the deploy. `starlight-typedoc`
+  writes the API reference under `/api/`, so its `functions/` folder sits at
+  `/api/functions/`; keep it there. CI, `release.yml` and `docs.yml` enforce
+  this by running `scripts/check-docs-cloudflare-safe.mjs docs-site/dist`; see
+  [docs/cloudflare-docs-setup.md](docs/cloudflare-docs-setup.md).
 
 ## More docs
 

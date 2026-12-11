@@ -1,5 +1,6 @@
 packages:
   - "packages/*"
+  - "docs-site"
 
 # Stop a stale node_modules from surfacing as unrelated test failures.
 verifyDepsBeforeRun: error

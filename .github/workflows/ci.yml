@@ -99,16 +99,23 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pnpm lint:mermaid
 
-      # Prove the @mermaid-lint/core API reference still builds. The
-      # deploy-docs job below deploys this output to Cloudflare Pages on a push
-      # to main, once CI passes.
-      # Build the API reference, then fail if the output gains a Cloudflare Pages
-      # reserved path (e.g. a top-level functions/ dir) that would break the deploy.
-      - name: API docs build + Cloudflare Pages safety check (typedoc)
+      # Prove the docs site (including the @mermaid-lint/core API reference)
+      # still builds. The deploy-docs job below deploys this output to
+      # Cloudflare Pages on a push to main, once CI passes. astro build does
+      # not type-check and the recursive build skips the site, so type-check it
+      # after the build, which generates the types the check needs. Then fail
+      # if the output gains a Cloudflare Pages reserved path (e.g. a top-level
+      # functions/ dir) that would break the deploy, and run the API test, which needs the built site and so never
+      # runs in the test jobs.
+      - name: Docs site build + Cloudflare Pages safety check
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          ASTRO_TELEMETRY_DISABLED: 1
         run: |
-          pnpm --filter @mermaid-lint/core docs
-          node scripts/check-docs-cloudflare-safe.mjs packages/core/docs
+          pnpm docs-site:build
+          pnpm exec tsc --noEmit -p docs-site
+          node scripts/check-docs-cloudflare-safe.mjs docs-site/dist
+          pnpm vitest run docs-site/test/api.test.ts
 
   # Runtime test matrix. Proves the published packages actually run on every
   # Node we declare support for (engines.node ">=22.12.0"), not just the LTS the

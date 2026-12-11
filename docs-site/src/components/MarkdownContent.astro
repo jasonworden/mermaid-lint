@@ -1,0 +1,9 @@
+---
+// Starlight override: the default content wrapper, then the Mermaid runtime,
+// so every Markdown page can show the figures remarkMermaidFigures adds.
+import Default from '@astrojs/starlight/components/MarkdownContent.astro';
+import MermaidRuntime from './MermaidRuntime.astro';
+---
+
+<Default {...Astro.props}><slot /></Default>
+<MermaidRuntime />

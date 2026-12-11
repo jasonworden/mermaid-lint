@@ -56,7 +56,7 @@ Run all of these before pushing. Each one is a step in CI, named as below.
 | Workflows ([actionlint](https://github.com/rhysd/actionlint), [zizmor](https://docs.zizmor.sh)) | `pnpm lint:workflows` | `quality` → Workflows (actionlint, zizmor) |
 | Build and typecheck | `pnpm -r build` | `quality` → Build; also every test job |
 | The repo's own diagrams | `pnpm lint:mermaid` (needs the build) | `quality` → Lint and fmt-check the repo's own diagrams |
-| API reference (typedoc) | `pnpm --filter @mermaid-lint/core docs` | `quality` → API docs build + Cloudflare Pages safety check |
+| Docs site | `pnpm docs-site:build` (needs the build), then `pnpm exec tsc --noEmit -p docs-site` and `pnpm vitest run docs-site/test/api.test.ts` | `quality` → Docs site build + Cloudflare Pages safety check |
 | Tests (vitest: core, cli, adapters) | `pnpm test` | `test (node-22)`, `test (node-24)`, `test (node-26)`, `test (windows, 1/2)` and `(2/2)` |
 | Tests (jest adapter) | `pnpm --filter @mermaid-lint/jest test` | the same jobs |
 | VS Code extension host | `pnpm --filter mermaid-lint-vscode test:e2e` (needs a display) | `e2e (vscode-stable)`, `e2e (vscode-min)` |
@@ -71,7 +71,7 @@ request and on `main`:
 
 - **`quality`** runs once, on the Node in `.nvmrc`, everything that doesn't
   depend on the Node version: Biome, typos, knip, actionlint and zizmor, the
-  build, `lint:mermaid` and the typedoc build. Each check is its own step and
+  build, `lint:mermaid` and the docs site build. Each check is its own step and
   runs even when an earlier one failed, so one run reports every failure by
   name. A check that needs the build is skipped when the build fails.
 - **`test (node-22)`, `test (node-24)`, `test (node-26)`** only install, build
@@ -92,9 +92,9 @@ version), and `pnpm install --frozen-lockfile`, so CI fails when
 `package.json` and `pnpm-lock.yaml` disagree instead of resolving afresh. If
 you change a dependency, commit the updated lockfile.
 
-The other workflows: `docs.yml` deploys the API reference (CI's `deploy docs`
-job calls it on a push to `main` once every other job it needs has passed),
-`release.yml` and `publish-vscode.yml` publish (see
+The other workflows: `docs.yml` builds and deploys the docs site (CI's
+`deploy docs` job calls it on a push to `main` once every other job it needs has
+passed), `release.yml` and `publish-vscode.yml` publish (see
 [packages/vscode/PUBLISHING.md](packages/vscode/PUBLISHING.md)), and
 `pr-title.yml` checks pull request titles.
 

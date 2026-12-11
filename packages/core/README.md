@@ -189,4 +189,4 @@ for (const block of blocks) {
 
 ## API reference
 
-Full generated API reference: https://docs.mermaidlint.com
+Full generated API reference: https://docs.mermaidlint.com/api/

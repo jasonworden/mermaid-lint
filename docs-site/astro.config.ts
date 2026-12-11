@@ -1,0 +1,79 @@
+import { copyFileSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { unified } from '@astrojs/markdown-remark';
+import starlight from '@astrojs/starlight';
+import { defineConfig } from 'astro/config';
+import starlightLinksValidator from 'starlight-links-validator';
+import starlightTypeDoc, { typeDocSidebarGroup } from 'starlight-typedoc';
+import { contentSync } from './src/content-sync/integration.js';
+import { sidebar } from './src/content-sync/sync.js';
+import { remarkMermaidFigures } from './src/mermaid/remark-mermaid-figures.js';
+
+// The logo and favicon live with core's assets; they are served from there
+// rather than moved, so the root README's <img> keeps working.
+const faviconPath = '../packages/core/assets/favicon.svg';
+
+export default defineConfig({
+  site: 'https://docs.mermaidlint.com',
+  markdown: {
+    // The remark pipeline rather than Astro's default Sätteri one, because the
+    // Mermaid figures plugin is an async remark plugin (it asks mermaid.js
+    // whether each diagram parses). Starlight supports both.
+    processor: unified({
+      remarkPlugins: [remarkMermaidFigures],
+      // Smartypants turns `--` in a heading into an en dash, which changes its
+      // id (`check-format-json`, not GitHub's `check---format-json`) and breaks
+      // every anchor the source Markdown links to. It would also mangle flags
+      // in prose.
+      smartypants: false,
+    }),
+  },
+  integrations: [
+    contentSync(),
+    {
+      name: 'mermaid-lint-favicon',
+      hooks: {
+        'astro:server:setup': ({ server }) => {
+          server.middlewares.use('/favicon.svg', (_req, res) => {
+            res.setHeader('Content-Type', 'image/svg+xml');
+            res.end(readFileSync(new URL(faviconPath, import.meta.url)));
+          });
+        },
+        'astro:build:done': ({ dir }) => {
+          copyFileSync(
+            new URL(faviconPath, import.meta.url),
+            fileURLToPath(new URL('favicon.svg', dir)),
+          );
+        },
+      },
+    },
+    starlight({
+      title: 'mermaid-lint',
+      logo: { src: faviconPath },
+      favicon: '/favicon.svg',
+      social: [
+        {
+          icon: 'github',
+          label: 'GitHub',
+          href: 'https://github.com/jasonworden/mermaid-lint',
+        },
+      ],
+      sidebar: sidebar([typeDocSidebarGroup]),
+      plugins: [
+        starlightLinksValidator(),
+        starlightTypeDoc({
+          entryPoints: ['../packages/core/index.ts'],
+          tsconfig: '../packages/core/tsconfig.json',
+          output: 'api',
+          sidebar: { label: 'Reference', collapsed: true },
+          typeDoc: { excludeInternal: true },
+        }),
+      ],
+      // The root README ships ```gitignore fences Shiki has no grammar for.
+      expressiveCode: { shiki: { langAlias: { gitignore: 'text' } } },
+      customCss: ['./src/styles/site.css'],
+      // The default content wrapper plus the Mermaid runtime.
+      components: { MarkdownContent: './src/components/MarkdownContent.astro' },
+    }),
+  ],
+});

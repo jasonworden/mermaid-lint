@@ -12,6 +12,8 @@
     "pretest": "pnpm -r build",
     "test": "vitest run",
     "test:watch": "vitest",
+    "docs-site:dev": "pnpm --filter mermaid-lint-docs-site docs-site:dev",
+    "docs-site:build": "pnpm --filter mermaid-lint-docs-site docs-site:build",
     "lint": "biome check .",
     "lint:mermaid": "node packages/cli/dist/cli.js check",
     "lint:spelling": "typos",

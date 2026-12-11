@@ -3,7 +3,11 @@
     "packages/*/test/**",
     "packages/vscode/demo/**",
     "packages/vscode/e2e/**",
-    "scripts/pm-integration/fixture/**"
+    "scripts/pm-integration/fixture/**",
+    "docs-site/.astro/**",
+    "docs-site/dist/**",
+    "docs-site/public/repo-assets/**",
+    "docs-site/src/content/docs/**"
   ],
   "strict": true
 }

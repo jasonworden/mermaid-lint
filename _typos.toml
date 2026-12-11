@@ -10,6 +10,12 @@ extend-exclude = [
   "packages/vscode/e2e/fixtures/",
   # vitest snapshots quote mermaid's parser output (token names like COMPOSIT_STATE).
   "**/__snapshots__/",
+  # The docs site's build output and the images it copies in. The pages it
+  # generates under docs-site/src/content/docs/ are skipped through
+  # .gitignore, which leaves its hand-written index.mdx checked.
+  "docs-site/.astro/",
+  "docs-site/dist/",
+  "docs-site/public/repo-assets/",
 ]
 
 [default]

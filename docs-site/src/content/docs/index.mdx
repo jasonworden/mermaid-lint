@@ -1,0 +1,56 @@
+---
+title: mermaid-lint
+description: Validate Mermaid diagrams embedded in Markdown files.
+template: splash
+hero:
+  tagline: Validate Mermaid diagrams embedded in Markdown files.
+  actions:
+    - text: View docs
+      link: /getting-started/
+      icon: right-arrow
+    - text: GitHub
+      link: https://github.com/jasonworden/mermaid-lint
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+```sh
+npm install -D @mermaid-lint/cli
+```
+
+<CardGrid>
+  <Card title="CLI" icon="terminal">
+    Scan files and stdin, fix, format and watch. [Read the CLI guide](/cli/).
+  </Card>
+  <Card title="Integrations" icon="puzzle">
+    markdownlint, remark, textlint, Prettier, Jest, Vitest, VS Code and MCP.
+    [See the integrations](/integrations/markdownlint/).
+  </Card>
+  <Card title="Rules" icon="list-format">
+    Every semantic check, with examples. [Browse the rules](/rules/).
+  </Card>
+  <Card title="API" icon="seti:json">
+    The `@mermaid-lint/core` engine. [Read the API reference](/api/).
+  </Card>
+</CardGrid>
+
+## Further reading
+
+Posts on [jasonworden.com](https://jasonworden.com/blog/) about how
+mermaid-lint works and why:
+
+- [Introducing mermaid-lint: Stop Shipping Broken Diagrams](https://jasonworden.com/blog/introducing-mermaid-lint/)
+- [How to Add Markdown and Mermaid Linting to an Astro Blog](https://jasonworden.com/blog/lint-markdown-and-mermaid-in-astro/)
+- [Introducing astro-mermaid-starter: An Astro Template for Sites Full of Diagrams](https://jasonworden.com/blog/introducing-astro-mermaid-starter/):
+  the same setup as a ready-to-use Astro template, with a live demo at
+  [astro.mermaidlint.com](https://astro.mermaidlint.com)
+- [Trusting a Fast Parser That Disagrees With the Official One](https://jasonworden.com/blog/trusting-a-fast-parser/):
+  how the Rust/WASM fast path is checked against mermaid.js
+- [Publishing to npm, the VS Code Marketplace and Open VSX Without Tokens](https://jasonworden.com/blog/publishing-without-tokens/):
+  the trusted-publishing setup this repo releases with
+- [Let Your Agent Check Its Own Mermaid Diagrams](https://jasonworden.com/blog/mermaid-lint-mcp-server/):
+  the MCP server
+- [A Mermaid Formatter That Only Touches Whitespace](https://jasonworden.com/blog/formatting-mermaid-diagrams/):
+  `mermaid-lint fmt` and the Prettier plugin

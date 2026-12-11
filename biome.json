@@ -8,7 +8,9 @@
       "**/.worktrees",
       "**/dist",
       "**/.vscode-test",
-      "packages/core/docs",
+      "docs-site/.astro",
+      "docs-site/public/repo-assets",
+      "docs-site/src/content/docs",
       "packages/cli/test/fixtures/sarif-schema-2.1.0.json"
     ]
   },
@@ -31,5 +33,19 @@
       "quoteStyle": "single",
       "trailingCommas": "all"
     }
-  }
+  },
+  "overrides": [
+    {
+      "include": [
+        "docs-site/src/mermaid/client/**",
+        "docs-site/test/mermaid-client/**"
+      ],
+      "linter": {
+        "rules": {
+          "complexity": { "noForEach": "off" },
+          "style": { "noNonNullAssertion": "off" }
+        }
+      }
+    }
+  ]
 }

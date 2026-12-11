@@ -71,6 +71,17 @@ updates:
           - textlint
           - '@textlint/*'
           - prettier
+      # The docs site toolchain (docs-site/): Astro, Starlight and its plugins
+      # move together. mermaid stays in its group above, because the site must
+      # match core's pin; typedoc stays in `typescript`, which already owns it.
+      docs-site:
+        patterns:
+          - astro
+          - '@astrojs/*'
+          - starlight-*
+          - typedoc-plugin-markdown
+          - mermaid-lightbox
+          - happy-dom
       tooling:
         patterns:
           - husky
