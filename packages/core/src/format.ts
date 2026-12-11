@@ -10,9 +10,13 @@ import { detectDiagramType } from './type-detect.js';
 /**
  * The diagram families the formatter knows how to lay out. Every other type
  * passes through byte for byte: indentation is structure in some of them
- * (mindmap, kanban, treeView, timeline), and for the rest nobody has checked
- * what re-indenting does to the render. A family is added only once a probe has
- * rendered its diagrams re-indented and found the SVG unchanged.
+ * (mindmap, kanban, treeView, timeline, ishikawa), and for the rest nobody has
+ * checked what formatting does to the render. A family is added only once a
+ * probe has rendered its diagrams formatted and found the SVG unchanged.
+ *
+ * The {@link LIGHT_FAMILIES} have no nesting to show, so they are never
+ * re-indented: the formatter only trims trailing whitespace and collapses
+ * runs of blank lines, and every line keeps the leading whitespace it has.
  */
 type Family =
   | 'flowchart'
@@ -22,7 +26,17 @@ type Family =
   | 'block'
   | 'er'
   | 'c4'
-  | 'requirement';
+  | 'requirement'
+  | 'gantt'
+  | 'journey'
+  | 'flat';
+
+/** The families laid out without re-indenting (see {@link Family}). */
+const LIGHT_FAMILIES: ReadonlySet<Family> = new Set<Family>([
+  'gantt',
+  'journey',
+  'flat',
+]);
 
 const FAMILIES: Record<string, Family> = {
   flowchart: 'flowchart',
@@ -41,6 +55,19 @@ const FAMILIES: Record<string, Family> = {
   C4Dynamic: 'c4',
   C4Deployment: 'c4',
   requirementDiagram: 'requirement',
+  gantt: 'gantt',
+  journey: 'journey',
+  pie: 'flat',
+  gitGraph: 'flat',
+  quadrantChart: 'flat',
+  xychart: 'flat',
+  'xychart-beta': 'flat',
+  sankey: 'flat',
+  'sankey-beta': 'flat',
+  packet: 'flat',
+  'packet-beta': 'flat',
+  'architecture-beta': 'flat',
+  'radar-beta': 'flat',
 };
 
 /** Sequence blocks closed by `end`. */
@@ -282,16 +309,34 @@ function countQuotes(s: string): number {
  * trailing spaces styles its entities differently from the trimmed line. A C4
  * `title` keeps its trailing spaces in the SVG's text, and a flowchart
  * `linkStyle` keeps them in its edge's style, at any security level.
+ *
+ * gantt and journey read a keyword's argument to the end of the line, so a
+ * `title` or `section` keeps its trailing spaces in the SVG's text, a gantt
+ * `axisFormat` in every tick label, and `todayMarker off  ` no longer turns
+ * the marker off. Every gantt keyword whose argument mermaid's lexer reads that
+ * way keeps its tail, matched as that lexer matches it (case-insensitively).
+ * Task lines do not: mermaid trims their data.
  */
 function tailRenders(trimmed: string, family: Family): boolean {
   if (family === 'flowchart') return /^linkStyle\s/.test(trimmed);
   if (family === 'class') return /^style\s/.test(trimmed);
   if (family === 'er') return /^(?:classDef|style)\s/.test(trimmed);
   if (family === 'c4') return /^title\s/.test(trimmed);
+  if (family === 'gantt') return GANTT_TAIL_RE.test(trimmed);
+  if (family === 'journey') return /^(?:title|section)\s/i.test(trimmed);
   return false;
 }
 
+const GANTT_TAIL_RE =
+  /^(?:title|section|dateFormat|axisFormat|tickInterval|includes|excludes|todayMarker|accDescription)\s/i;
+
 type DepthChange = { close: boolean; open: boolean; branch: boolean };
+
+const NO_DEPTH_CHANGE: DepthChange = {
+  close: false,
+  open: false,
+  branch: false,
+};
 
 /**
  * How a structural line moves the depth: before it is printed, and after.
@@ -299,8 +344,7 @@ type DepthChange = { close: boolean; open: boolean; branch: boolean };
  * `inline-block`), which makes it decline the diagram.
  */
 function depthChange(trimmed: string, family: Family): DepthChange | null {
-  if (trimmed.startsWith('%%'))
-    return { close: false, open: false, branch: false };
+  if (trimmed.startsWith('%%')) return NO_DEPTH_CHANGE;
   switch (family) {
     case 'flowchart':
       return {
@@ -328,6 +372,10 @@ function depthChange(trimmed: string, family: Family): DepthChange | null {
       return braceBlock(trimmed);
     case 'block':
       return blockBetaBlock(trimmed);
+    case 'gantt':
+    case 'journey':
+    case 'flat':
+      return NO_DEPTH_CHANGE;
   }
 }
 
@@ -366,11 +414,15 @@ function braceBlock(trimmed: string): DepthChange {
  *
  * Only leading whitespace, trailing whitespace and blank lines change — never
  * the text of a statement — so the formatted diagram renders as the original
- * does. A leading YAML frontmatter block and multi-line text constructs are
- * kept byte for byte, as is every diagram type other than flowchart, graph,
- * sequenceDiagram, stateDiagram, classDiagram, block-beta, erDiagram, the C4
- * types and requirementDiagram, and the trailing whitespace of a line where it renders (a class
- * `style`, an ER `classDef` or `style`, a C4 `title`). A body whose blocks
+ * does. flowchart, graph, sequenceDiagram, stateDiagram, classDiagram,
+ * block-beta, erDiagram, the C4 types and requirementDiagram are re-indented.
+ * gantt, journey, pie, gitGraph, quadrantChart, xychart-beta, sankey-beta,
+ * packet-beta, architecture-beta and radar-beta have no nesting, so they keep
+ * their indentation and only lose trailing whitespace and extra blank lines.
+ * Every other diagram type is kept byte for byte, as are a leading YAML
+ * frontmatter block, multi-line text constructs, and the trailing whitespace
+ * of a line where it renders (a class `style`, an ER `classDef` or `style`, a
+ * C4 `title`, a gantt or journey `title` or `section`). A body whose blocks
  * do not balance (an `end` or `}` with nothing open, or a block left open), or
  * that has a line it cannot place at one depth, is returned unchanged rather
  * than half-formatted, as is one that turns formatting off with
@@ -433,9 +485,7 @@ function layoutBody(
     pendingBlank = false;
 
     const isHeader = !seenHeader && !trimmed.startsWith('%%');
-    const change = isHeader
-      ? { close: false, open: false, branch: false }
-      : depthChange(trimmed, family);
+    const change = isHeader ? NO_DEPTH_CHANGE : depthChange(trimmed, family);
     if (!change) return { skip: 'inline-block' };
     if (change.close) {
       if (depth === 0) return { skip: 'unbalanced-blocks' };
@@ -454,8 +504,12 @@ function layoutBody(
       region !== null ||
       (family === 'flowchart' && change.open) ||
       tailRenders(trimmed, family);
-    const content = keepsTail ? line.trimStart() : trimmed;
-    out.push(unit.repeat(level) + content);
+    if (LIGHT_FAMILIES.has(family)) {
+      out.push(keepsTail ? line : line.trimEnd());
+    } else {
+      const content = keepsTail ? line.trimStart() : trimmed;
+      out.push(unit.repeat(level) + content);
+    }
 
     if (isHeader) seenHeader = true;
     if (change.open) depth++;

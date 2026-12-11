@@ -158,7 +158,7 @@ Fixes leave the layout as it was, so call [`format_mermaid`](#the-format_mermaid
 
 ## The `format_mermaid` tool
 
-Lays out Mermaid source as [`mermaid-lint fmt`](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#formatting) does and returns the formatted text: blocks indented by nesting (flowchart subgraphs, sequence `alt`/`loop`/`par`/… blocks, state composites, class bodies and namespaces, `block-beta` blocks, ER entity bodies, C4 boundaries, requirement and element bodies), trailing whitespace trimmed, and runs of blank lines collapsed. Only whitespace changes, so the diagram renders as before. Other diagram types, frontmatter, and text that spans lines are left alone.
+Lays out Mermaid source as [`mermaid-lint fmt`](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#formatting) does and returns the formatted text: blocks indented by nesting (flowchart subgraphs, sequence `alt`/`loop`/`par`/… blocks, state composites, class bodies and namespaces, `block-beta` blocks, ER entity bodies, C4 boundaries, requirement and element bodies), trailing whitespace trimmed, and runs of blank lines collapsed. Diagram types with no nesting (gantt, journey, pie, gitGraph, quadrantChart, xychart-beta, sankey-beta, packet-beta, architecture-beta, radar-beta) keep their indentation and only get the trimming and collapsing. Only whitespace changes, so the diagram renders as before. Other diagram types, frontmatter, and text that spans lines are left alone.
 
 Use it on diagrams you save in a project that runs `mermaid-lint fmt --check` in CI, so they pass it. `validate_mermaid`'s [`formatted`](#the-validate_mermaid-tool) says when it would change anything.
 

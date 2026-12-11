@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { formatBlockBody } from '../src/format.js';
 import { detectDiagramType } from '../src/type-detect.js';
 
@@ -16,11 +16,13 @@ import { detectDiagramType } from '../src/type-detect.js';
  * - `exact`: the renders are deterministic, so the SVGs must match byte for
  *   byte.
  * - `numbers`: the renders vary run to run (sequence diagrams number their
- *   actor lines, and class and block diagrams their node ids, from a counter
- *   that survives between renders), so every number is masked before
- *   comparing. The original is also rendered twice as a control: if even
- *   that pair differs once masked, the type is not comparable and the test
- *   fails, rather than passing on a comparison that proves nothing.
+ *   actor lines, and class, block and sankey diagrams their node ids, from a
+ *   counter that survives between renders), so every number is masked before
+ *   comparing. The original is rendered once first to warm the type up (an
+ *   architecture diagram's first render numbers one id fewer than the
+ *   rest), and once more after as a control: if even that pair differs once
+ *   masked, the type is not comparable and the test fails, rather than
+ *   passing on a comparison that proves nothing.
  *
  * A fixture whose type has no entry fails if the formatter changes it, so a
  * newly formatted type cannot ship without its render check.
@@ -42,6 +44,19 @@ const RENDER_CHECKS: Record<string, 'exact' | 'numbers'> = {
   C4Dynamic: 'exact',
   C4Deployment: 'exact',
   requirementDiagram: 'exact',
+  gantt: 'exact',
+  journey: 'exact',
+  pie: 'exact',
+  gitGraph: 'exact',
+  quadrantChart: 'exact',
+  xychart: 'exact',
+  'xychart-beta': 'exact',
+  sankey: 'numbers',
+  'sankey-beta': 'numbers',
+  packet: 'exact',
+  'packet-beta': 'exact',
+  'architecture-beta': 'numbers',
+  'radar-beta': 'exact',
 };
 
 const lines = (...ls: string[]) => ls.join('\n');
@@ -114,6 +129,57 @@ const TEXT_FIXTURES: [string, string][] = [
     'flowchart subgraph id followed by spaces',
     lines('flowchart TD', 'subgraph S  ', 'A', 'end', 'B --> S'),
   ],
+  // gantt and journey read a keyword's argument to the end of the line: a
+  // title or section keeps its trailing spaces in the SVG, an axisFormat in
+  // every tick, and `todayMarker off  ` draws the marker.
+  [
+    'gantt keywords followed by spaces',
+    lines(
+      'gantt',
+      'title A Gantt Diagram  ',
+      'dateFormat YYYY-MM-DD ',
+      'axisFormat %m/%d  ',
+      'todayMarker off  ',
+      '',
+      '',
+      'section Section  ',
+      '  A task :a1, 2014-01-01, 30d  ',
+      '  Another task :after a1, 20d\t',
+    ),
+  ],
+  [
+    'journey title and sections followed by spaces',
+    lines(
+      'journey',
+      'title My working day  ',
+      'section Go to work  ',
+      '  Make tea: 5: Me  ',
+      '',
+      '',
+      'section Go home\t',
+      '  Sit down: 3: Me ',
+    ),
+  ],
+  [
+    'pie multi-line quoted label',
+    lines(
+      'pie',
+      'title Pets  ',
+      '"Dogs  ',
+      '   and more  " : 3',
+      '"Cats" : 2  ',
+    ),
+  ],
+  // A whitespace-only line stops a sankey diagram rendering at all, so the
+  // padded and scrambled variants never render; this one does.
+  [
+    'sankey rows followed by spaces',
+    lines('sankey', 'A,B,10  ', '', '', 'B,C,5\t'),
+  ],
+  [
+    'sankey multi-line quoted field',
+    lines('sankey-beta', '"multi  ', 'line  ",B,10  ', '', '', 'B,C,5  '),
+  ],
   // mermaid keeps a linkStyle's trailing spaces in the edge's style.
   [
     'flowchart linkStyle followed by spaces',
@@ -150,6 +216,14 @@ const scramble = (body: string) =>
     .map((l, i) => (i % 2 ? `\t${l.trimStart()}  ` : l.trim()))
     .join('\n\n\n');
 
+// Pad every line with trailing whitespace and blank lines, keeping the
+// indentation: all the types fmt does not re-indent have to clean up.
+const pad = (body: string) =>
+  `\n${body
+    .split('\n')
+    .map((l, i) => `${l}${i % 2 ? '\t' : '   '}`)
+    .join('\n\n \n')}\n\n`;
+
 /** `[name, body, scrambled]`: an unscrambled fixture must render. */
 const CASES: [string, string, boolean][] = [
   ...parity,
@@ -157,6 +231,7 @@ const CASES: [string, string, boolean][] = [
 ].flatMap(([name, body]): [string, string, boolean][] => [
   [name, body, false],
   [`${name} (scrambled)`, scramble(body), true],
+  [`${name} (padded)`, pad(body), true],
 ]);
 
 type Mermaid = {
@@ -203,6 +278,30 @@ beforeAll(async () => {
   svgProto.getComputedTextLength = function (this: Element) {
     return (this.textContent?.length ?? 0) * 8;
   };
+  // architecture-beta lays out with cytoscape, which draws on a canvas jsdom
+  // does not have. A context whose every method does nothing is enough: the
+  // SVG comes from the layout, not from the canvas.
+  const inert: object = new Proxy(() => inert, {
+    get: () => inert,
+    apply: () => inert,
+  });
+  (
+    window.HTMLCanvasElement.prototype as unknown as {
+      getContext: () => object;
+    }
+  ).getContext = () =>
+    new Proxy(
+      {},
+      {
+        get: (_t, key) =>
+          key === 'measureText'
+            ? () => ({ width: 10 })
+            : typeof key === 'string' && /^(?:get|create)/.test(key)
+              ? () => inert
+              : () => undefined,
+        set: () => true,
+      },
+    );
   const mod = await import('mermaid');
   mermaid = mod.default as unknown as Mermaid;
   (mod.default as { initialize(c: object): void }).initialize({
@@ -273,16 +372,32 @@ describe('formatting never changes the render', () => {
     Object.hasOwn(RENDER_CHECKS, detectDiagramType(body)),
   );
 
+  // A type whose every case declines to render (scrambled ones may) would
+  // pass without a single comparison, so check that each was compared once.
+  const compared = new Set<string>();
+  let ran = 0;
+  afterAll(() => {
+    if (ran < checked.length) return; // a filtered run
+    expect(
+      Object.keys(RENDER_CHECKS).filter((t) => !compared.has(t)),
+      'types never compared on a render',
+    ).toEqual([]);
+  });
+
   it.each(checked)('%s', async (_name, body, scrambled) => {
+    ran++;
     const formatted = formatBlockBody(body);
     if (formatted === body) return;
+    const type = detectDiagramType(body);
+    if (RENDER_CHECKS[type] === 'numbers') await render(body);
     const before = await render(body);
     // A scrambled layout can be one mermaid rejects (trailing spaces after
     // some statements are a parse error); there is no render to keep.
     if (scrambled && before === null) return;
     expect(before, 'the fixture does not render').not.toBeNull();
     const after = await render(formatted);
-    if (RENDER_CHECKS[detectDiagramType(body)] === 'exact') {
+    compared.add(type);
+    if (RENDER_CHECKS[type] === 'exact') {
       expect(firstDifference(before, after)).toBeNull();
       return;
     }
