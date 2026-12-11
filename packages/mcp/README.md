@@ -1,6 +1,6 @@
 # @mermaid-lint/mcp
 
-[Model Context Protocol](https://modelcontextprotocol.io) server for [mermaid-lint](https://github.com/jasonworden/mermaid-lint). Gives AI coding agents (Claude Code, Cursor, VS Code, …) a `validate_mermaid` tool, so they can check a Mermaid diagram as they write it instead of handing you one that fails to render, and a [`fix_mermaid`](#the-fix_mermaid-tool) tool that applies the fixes `mermaid-lint --fix` makes, and an [`explain_rule`](#the-explain_rule-tool) tool that says what a reported rule is for.
+[Model Context Protocol](https://modelcontextprotocol.io) server for [mermaid-lint](https://github.com/jasonworden/mermaid-lint). Gives AI coding agents (Claude Code, Cursor, VS Code, …) a `validate_mermaid` tool, so they can check a Mermaid diagram as they write it instead of handing you one that fails to render, and a [`fix_mermaid`](#the-fix_mermaid-tool) tool that applies the fixes `mermaid-lint --fix` makes, a [`format_mermaid`](#the-format_mermaid-tool) tool that lays a diagram out as `mermaid-lint fmt` does, and an [`explain_rule`](#the-explain_rule-tool) tool that says what a reported rule is for.
 
 It runs the same engine as the `mermaid-lint` CLI, with mermaid.js itself as the authority on syntax, so the tool and the CLI give the same verdict for the same diagram.
 
@@ -61,7 +61,7 @@ It returns `{ ok, errors, warnings, diagramCount, diagrams, engine }` (plus `con
   "warnings": [],
   "diagramCount": 1,
   "diagrams": [{ "type": "sequenceDiagram", "line": 1 }],
-  "engine": { "core": "0.63.0", "mermaid": "12.4.1", "merman": "0.12.2" }
+  "engine": { "core": "0.64.0", "mermaid": "12.4.1", "merman": "0.12.2" }
 }
 ```
 
@@ -151,6 +151,29 @@ It honors the [project config](#project-config) the way `validate_mermaid` does,
 
 `fix_mermaid` writes nothing. Like `validate_mermaid`, it never opens the file at `path`; saving `fixed` is up to the agent, so the tool is marked read-only.
 
+## The `format_mermaid` tool
+
+Lays out Mermaid source as [`mermaid-lint fmt`](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#formatting) does and returns the formatted text: blocks indented by nesting (flowchart subgraphs, sequence `alt`/`loop`/`par`/… blocks, state composites), trailing whitespace trimmed, and runs of blank lines collapsed. Only whitespace changes, so the diagram renders as before. Other diagram types, frontmatter, and text that spans lines are left alone.
+
+Use it on diagrams you save in a project that runs `mermaid-lint fmt --check` in CI, so they pass it.
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `diagram` | `string` | Mermaid source: a bare diagram, or Markdown containing fenced `mermaid` blocks. |
+| `path` | `string` | Optional. The file the text is from, or will be written to, exactly as for [`validate_mermaid`](#path): it picks the project config and whether the text is one `.mmd` diagram or Markdown. |
+| `indent` | `number` or `"tab"` | Optional. One indentation level: 1 to 8 spaces, or `"tab"`. Defaults to the project config's `fmt.indent`, else 4. Leave it out to match the project. |
+
+It returns `{ formatted, changed }` (plus `config` when a project config was applied):
+
+```json
+{
+  "formatted": "flowchart TD\n    subgraph S\n        A --> B\n    end\n",
+  "changed": true
+}
+```
+
+It honors the [project config](#project-config) as the other tools do, found by the same search: `fences` decides which blocks are formatted and `fmt.indent` the width, as they do for `mermaid-lint fmt`, so `formatted` is what the CLI would write. It returns no verdict, since formatting cannot make a valid diagram invalid; validate as usual. Like the other tools it writes nothing and never opens the file at `path`.
+
 ## The `explain_rule` tool
 
 A diagnostic names its rule (`no-self-loop`, `duplicate-ids`, …). `explain_rule` says what that rule is for, with the same data as `mermaid-lint explain <rule-id>`.
@@ -184,16 +207,16 @@ An unknown `ruleId` fails the call with a tool error that lists the valid ids, a
 
 ## Server instructions
 
-At initialization the server sends the client a short instruction: call `validate_mermaid` on every Mermaid diagram you write or edit, before showing or saving it, pass `path` when the diagram belongs in a file, and call again after fixing what it reports (errors marked `fixable` can be applied with `fix_mermaid`). Clients differ in whether they pass server instructions to the model, so the tool's own description carries the same guidance.
+At initialization the server sends the client a short instruction: call `validate_mermaid` on every Mermaid diagram you write or edit, before showing or saving it, pass `path` when the diagram belongs in a file, and call again after fixing what it reports (errors marked `fixable` can be applied with `fix_mermaid`), and, in a project that runs `mermaid-lint fmt --check`, pass saved diagrams through `format_mermaid`. Clients differ in whether they pass server instructions to the model, so the tool's own description carries the same guidance.
 
 ## Project config
 
 The tool honors the project's [mermaid-lint config](https://github.com/jasonworden/mermaid-lint#configuration), so it gives the verdict `mermaid-lint` gives in that project:
 
 - **Where it looks:** from the directory of the call's [`path`](#path) upward, or from the server's working directory when the call gives none. It is the same search the CLI does from its own working directory. Agents start the server in the project root, so without a `path` this is the root's config. With no config, the built-in defaults apply.
-- **What it honors:** `rules`, `semantic`, `fences`, and `strict` (as the default when a call does not pass `strict`). File-selection keys (`files`, `ignore`, `extensions`) and `format` do not apply to a single diagram.
+- **What it honors:** `rules`, `semantic`, `fences`, `strict` (as the default when a call does not pass `strict`), and `fmt.indent` (for `format_mermaid`). File-selection keys (`files`, `ignore`, `extensions`) and `format` do not apply to a single diagram.
 - **Edits:** the config is looked up on every call, so a change to a JSON or rc config applies to the next call.
-- **A broken config** (unparseable, or an invalid `rules`, `fences` or `format` value) fails the call with a `config error: …` tool error, where the CLI exits 2, rather than falling back to defaults.
+- **A broken config** (unparseable, or an invalid `rules`, `fences`, `format` or `fmt` value) fails the call with a `config error: …` tool error, where the CLI exits 2, rather than falling back to defaults.
 
 ### JavaScript configs
 
@@ -218,6 +241,7 @@ import {
   createServer,
   explainRules,
   fixMermaid,
+  formatMermaid,
   validateMermaid,
 } from '@mermaid-lint/mcp';
 
@@ -227,6 +251,9 @@ const result = await validateMermaid({ diagram: 'flowchart LR\n  A --> B' });
 
 // The corrected text, what changed, and the verdict on the result:
 const { fixed, changes, validation } = await fixMermaid({ diagram: 'flowchart LR\n  A -> B' });
+
+// Laid out as `mermaid-lint fmt` would (synchronous; `indent` is optional):
+const { formatted, changed } = formatMermaid({ diagram, indent: 2 });
 
 // `path` only picks how the text is read here (`.mmd` or Markdown). The
 // config search it steers belongs to the server.
