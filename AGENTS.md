@@ -27,7 +27,7 @@ these are *warnings*, opt-in via `strict`. See
 | `@mermaid-lint/textlint` | textlint rule (`strict` + per-rule `rules` options); also a **fixer** (`{ linter, fixer }`), so `textlint --fix` mechanically corrects blocks via core's `fixBlockBody` (whole-node `replaceText`). |
 | `@mermaid-lint/jest` / `@mermaid-lint/vitest` | Test-runner adapters: `defineMermaidTests` (with `strict`/`rules`) + `lintMermaidFiles`. |
 | `@mermaid-lint/prettier-plugin` | Prettier 3 plugin (`packages/prettier`): declares a `mermaid` language (`.mmd`, alias `mermaid`), so Prettier's Markdown printer hands it every `mermaid` fence. A thin transport over core's `formatBlockBody` / `formatText`, like `fmt` and `format_mermaid`; reads the config as the MCP server does (JavaScript configs off unless `mermaidLintAllowJsConfig`). Tests hold it to the built CLI's `fmt`. |
-| `@mermaid-lint/mcp` | MCP server (`mermaid-lint-mcp` bin, stdio) with `validate_mermaid`, `fix_mermaid`, `format_mermaid`, `tidy_mermaid` and `explain_rule`. A thin transport over core; see [MCP server](#mcp-server-packagesmcp) below. |
+| `@mermaid-lint/mcp` | MCP server (`mermaid-lint-mcp` bin, stdio) with `validate_mermaid`, `fix_mermaid`, `format_mermaid`, `tidy_mermaid` and `explain_rule` tools, rule-doc resources and a `tidy_diagram` prompt. A thin transport over core; see [MCP server](#mcp-server-packagesmcp) below. |
 | `mermaid-lint-vscode` | VS Code extension — inline squiggles, hover, quick-fix; honors config `strict`/`semantic`/`rules`/`fences`. |
 
 **Integrations are thin.** They extract Mermaid blocks from the host's AST (or
@@ -80,6 +80,13 @@ core's formatter, never the lint adapter.
   than a flag on `fix_mermaid`, so each tool keeps one behavior. `explain_rule`
   returns core's `explainRule` data for one rule id, or every rule when given
   none. Tests hold the tools to the built CLI's output.
+- **Resources and prompt.** Each rule's `explainRule` data is also a
+  `text/markdown` resource (`mermaid-lint://rules/<id>`, listed from a
+  template, plus the index `mermaid-lint://rules`), rendered in
+  `resources.ts`. The `tidy_diagram` prompt (`prompt.ts`) is text only: it
+  tells the model to use `tidy_mermaid`, then fix the rest by hand, until
+  `validate_mermaid` reports `ok` and `formatted` both true. Neither holds
+  logic or data of its own; a rule change belongs in core.
 - **`validate_mermaid` is validation only.** Any autofix or normalization ships
   as its own tool, never as an option or mode of this one. *Reporting* is not
   a change, so the result may say what another tool would do: its `formatted`

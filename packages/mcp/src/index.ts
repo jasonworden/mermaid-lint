@@ -3,6 +3,15 @@ export type { ServerOptions } from './server.js';
 export { explainRules } from './explain.js';
 export type { ExplainResult, RuleExplanation } from './explain.js';
 export { fixMermaid } from './fix.js';
+export { TIDY_PROMPT_NAME, tidyPromptText } from './prompt.js';
+export type { TidyPromptArgs } from './prompt.js';
+export {
+  RULES_INDEX_URI,
+  RULE_URI_TEMPLATE,
+  ruleDocument,
+  ruleUri,
+  rulesIndexDocument,
+} from './resources.js';
 export { formatMermaid, formatStatus } from './format.js';
 export type {
   FormatChange,

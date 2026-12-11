@@ -2283,3 +2283,138 @@ describe('MCP server tidy_mermaid', () => {
     }
   });
 });
+
+describe('MCP server rule resources', () => {
+  it('lists the index and one resource per rule, in order', async () => {
+    const client = await connect();
+    const { resources } = await client.listResources();
+
+    expect(resources.map((r) => r.uri)).toEqual([
+      'mermaid-lint://rules',
+      ...ALL_RULE_IDS.map((id) => `mermaid-lint://rules/${id}`),
+    ]);
+    for (const resource of resources) {
+      expect(resource.mimeType).toBe('text/markdown');
+    }
+    const [, first] = resources;
+    expect(first).toMatchObject({
+      name: ALL_RULE_IDS[0],
+      description: explainRule(ALL_RULE_IDS[0]).description,
+    });
+
+    const { resourceTemplates } = await client.listResourceTemplates();
+    expect(resourceTemplates.map((t) => t.uriTemplate)).toEqual([
+      'mermaid-lint://rules/{ruleId}',
+    ]);
+  });
+
+  it("reads one rule as Markdown, from core's explainRule data", async () => {
+    const client = await connect();
+    const ruleId = 'no-self-loop';
+    const { defaultSeverity, docsScope, description } = explainRule(ruleId);
+    const { contents } = await client.readResource({
+      uri: `mermaid-lint://rules/${ruleId}`,
+    });
+
+    expect(contents).toHaveLength(1);
+    const [content] = contents;
+    expect(content).toMatchObject({
+      uri: `mermaid-lint://rules/${ruleId}`,
+      mimeType: 'text/markdown',
+    });
+    const text = String(content.text);
+    expect(text).toMatch(new RegExp(`^# ${ruleId}\n`));
+    expect(text).toContain(`Default severity: \`${defaultSeverity}\``);
+    expect(text).toContain(`Diagram types: ${docsScope}`);
+    expect(text).toContain(`${description}.`);
+  });
+
+  it('reads the index, linking every rule', async () => {
+    const client = await connect();
+    const { contents } = await client.readResource({
+      uri: 'mermaid-lint://rules',
+    });
+    const text = String(contents[0].text);
+
+    expect(text).toMatch(/^# mermaid-lint rules\n/);
+    for (const ruleId of ALL_RULE_IDS) {
+      const { defaultSeverity, description } = explainRule(ruleId);
+      expect(text).toContain(
+        `- [${ruleId}](mermaid-lint://rules/${ruleId}) (\`${defaultSeverity}\`;`,
+      );
+      expect(text).toContain(`${description}.\n`);
+    }
+  });
+
+  it('fails to read an unknown rule, naming the valid ids', async () => {
+    const client = await connect();
+    await expect(
+      client.readResource({ uri: 'mermaid-lint://rules/no-such-rule' }),
+    ).rejects.toThrow(/unknown rule id "no-such-rule"/);
+  });
+
+  it('completes rule ids in the template', async () => {
+    const client = await connect();
+    const { completion } = await client.complete({
+      ref: { type: 'ref/resource', uri: 'mermaid-lint://rules/{ruleId}' },
+      argument: { name: 'ruleId', value: 'no-self' },
+    });
+    expect(completion.values).toEqual(
+      ALL_RULE_IDS.filter((id) => id.startsWith('no-self')),
+    );
+    expect(completion.values).toContain('no-self-loop');
+  });
+});
+
+describe('MCP server tidy_diagram prompt', () => {
+  async function prompt(args: Record<string, string>): Promise<string> {
+    const client = await connect();
+    const { messages } = await client.getPrompt({
+      name: 'tidy_diagram',
+      arguments: args,
+    });
+    expect(messages).toHaveLength(1);
+    expect(messages[0].role).toBe('user');
+    const { content } = messages[0];
+    if (content.type !== 'text') throw new Error('expected a text message');
+    return content.text;
+  }
+
+  it('lists tidy_diagram with optional diagram and path arguments', async () => {
+    const client = await connect();
+    const { prompts } = await client.listPrompts();
+
+    expect(prompts.map((p) => p.name)).toEqual(['tidy_diagram']);
+    expect(prompts[0].arguments).toEqual([
+      expect.objectContaining({ name: 'diagram', required: false }),
+      expect.objectContaining({ name: 'path', required: false }),
+    ]);
+  });
+
+  it('points at tidy_mermaid and stops only on ok and formatted', async () => {
+    const text = await prompt({ diagram: MESSY_ARROWS });
+
+    expect(text).toContain('tidy_mermaid');
+    expect(text).toContain('validate_mermaid');
+    expect(text).toContain('`ok: true` and `formatted: true`');
+    expect(text).toContain('mermaid-lint://rules/<ruleId>');
+    expect(text.endsWith(`\`\`\`text\n${MESSY_ARROWS}\`\`\`\n`)).toBe(true);
+  });
+
+  it('fences Markdown with a longer fence than its own', async () => {
+    const markdown = '# Doc\n\n```mermaid\nflowchart LR\n  A -> B\n```\n';
+    const text = await prompt({ diagram: markdown, path: 'docs/a.md' });
+
+    expect(text).toContain('`path` set to `docs/a.md`');
+    expect(text).toContain('Save the final text to `docs/a.md`');
+    expect(text.endsWith(`\`\`\`\`text\n${markdown}\`\`\`\`\n`)).toBe(true);
+  });
+
+  it('asks the model to read the file when given only a path', async () => {
+    const text = await prompt({ path: 'docs/flow.mmd' });
+
+    expect(text).toContain('the Mermaid diagrams in `docs/flow.mmd`');
+    expect(text).toContain("read the file's whole text first");
+    expect(text).not.toContain('```');
+  });
+});

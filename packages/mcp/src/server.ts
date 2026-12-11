@@ -4,12 +4,23 @@ import {
   type FormatSkipReason,
   getEngineVersions,
 } from '@mermaid-lint/core';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import {
+  McpServer,
+  ResourceTemplate,
+} from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { loadProjectConfig } from './config.js';
 import { explainRules } from './explain.js';
 import { fixMermaid } from './fix.js';
 import { formatMermaid, formatStatus } from './format.js';
+import { TIDY_PROMPT_NAME, tidyPromptText } from './prompt.js';
+import {
+  RULES_INDEX_URI,
+  RULE_URI_TEMPLATE,
+  ruleDocument,
+  ruleUri,
+  rulesIndexDocument,
+} from './resources.js';
 import { tidyMermaid } from './tidy.js';
 import { validateMermaid } from './validate.js';
 
@@ -150,8 +161,10 @@ export interface ServerOptions {
 
 /**
  * Build an MCP server exposing the `validate_mermaid`, `fix_mermaid`,
- * `format_mermaid`, `tidy_mermaid` and `explain_rule` tools, with instructions telling the client when to call
- * them. Connect it to a transport to serve it; the `mermaid-lint-mcp` bin
+ * `format_mermaid`, `tidy_mermaid` and `explain_rule` tools, with instructions
+ * telling the client when to call them; each rule's documentation as a
+ * resource (`mermaid-lint://rules/<id>`, plus an index at
+ * `mermaid-lint://rules`); and the `tidy_diagram` prompt. Connect it to a transport to serve it; the `mermaid-lint-mcp` bin
  * does so over stdio.
  *
  * Each call looks the project's config up again, so an edit to it applies to
@@ -551,6 +564,97 @@ export function createServer(options: ServerOptions = {}): McpServer {
         structuredContent: { ...result },
       };
     },
+  );
+
+  // Rule docs as resources, for clients that show them: the same core data
+  // as explain_rule, rendered as Markdown.
+  server.registerResource(
+    'rules',
+    RULES_INDEX_URI,
+    {
+      title: 'mermaid-lint rules',
+      description:
+        'Every semantic rule mermaid-lint checks, with its default severity, the diagram types it checks, and a link to its own resource.',
+      mimeType: 'text/markdown',
+    },
+    (uri) => ({
+      contents: [
+        {
+          uri: uri.href,
+          mimeType: 'text/markdown',
+          text: rulesIndexDocument(),
+        },
+      ],
+    }),
+  );
+
+  server.registerResource(
+    'rule',
+    new ResourceTemplate(RULE_URI_TEMPLATE, {
+      list: () => ({
+        resources: explainRules().rules.map(({ ruleId, description }) => ({
+          uri: ruleUri(ruleId),
+          name: ruleId,
+          title: ruleId,
+          description,
+          mimeType: 'text/markdown',
+        })),
+      }),
+      complete: {
+        ruleId: (value) =>
+          explainRules()
+            .rules.map((r) => r.ruleId)
+            .filter((id) => id.startsWith(value)),
+      },
+    }),
+    {
+      title: 'mermaid-lint rule',
+      description:
+        "One semantic rule's documentation: its default severity, the diagram types it checks, and what it catches and why. The same data as explain_rule.",
+      mimeType: 'text/markdown',
+    },
+    (uri, { ruleId }) => ({
+      // An unknown id throws, naming the valid ids; the SDK reports it as an
+      // error.
+      contents: [
+        {
+          uri: uri.href,
+          mimeType: 'text/markdown',
+          text: ruleDocument(String(ruleId)),
+        },
+      ],
+    }),
+  );
+
+  server.registerPrompt(
+    TIDY_PROMPT_NAME,
+    {
+      title: 'Make a Mermaid diagram valid and formatted',
+      description:
+        "Ask the model to make a Mermaid diagram or file valid and formatted with this server's tools: tidy_mermaid for the fixed and formatted text, hand fixes for what is left, and validate_mermaid until it reports `ok` and `formatted` both true.",
+      argsSchema: {
+        diagram: z
+          .string()
+          .optional()
+          .describe(
+            'Mermaid source: a bare diagram, or Markdown containing fenced ```mermaid blocks.',
+          ),
+        path: z
+          .string()
+          .optional()
+          .describe(
+            'The file the diagram is in or will be saved to. Given alone, the model reads the file itself.',
+          ),
+      },
+    },
+    ({ diagram, path }) => ({
+      messages: [
+        {
+          role: 'user',
+          content: { type: 'text', text: tidyPromptText({ diagram, path }) },
+        },
+      ],
+    }),
   );
 
   return server;

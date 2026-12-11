@@ -1,0 +1,78 @@
+import { type RuleExplanation, explainRules } from './explain.js';
+
+/**
+ * URI of the resource that lists every rule.
+ *
+ * @public
+ */
+export const RULES_INDEX_URI = 'mermaid-lint://rules';
+
+/**
+ * URI template of the resource for one rule; `{ruleId}` is a rule id.
+ *
+ * @public
+ */
+export const RULE_URI_TEMPLATE = `${RULES_INDEX_URI}/{ruleId}`;
+
+/**
+ * URI of the resource for one rule.
+ *
+ * @param ruleId - A rule id, as a diagnostic's `ruleId` names it.
+ * @returns `mermaid-lint://rules/<ruleId>`.
+ * @public
+ */
+export function ruleUri(ruleId: string): string {
+  return `${RULES_INDEX_URI}/${ruleId}`;
+}
+
+function ruleMarkdown({
+  ruleId,
+  defaultSeverity,
+  docsScope,
+  description,
+}: RuleExplanation): string {
+  return `# ${ruleId}
+
+- Default severity: \`${defaultSeverity}\`
+- Diagram types: ${docsScope}
+
+${description}.
+
+A project's config can change the severity, or turn the rule off, under \`rules\`; validate_mermaid reports the severity that applies. The same data as \`mermaid-lint explain ${ruleId}\` and the explain_rule tool.
+`;
+}
+
+/**
+ * One rule's documentation as Markdown: what the `mermaid-lint://rules/<id>`
+ * resource holds. The data is core's `explainRule`, as the `explain_rule`
+ * tool returns it.
+ *
+ * @param ruleId - A rule id.
+ * @returns The rule's id, default severity, diagram types and description.
+ * @throws When `ruleId` is not a known rule; the message names the valid ids.
+ * @public
+ */
+export function ruleDocument(ruleId: string): string {
+  const [rule] = explainRules(ruleId).rules;
+  return ruleMarkdown(rule);
+}
+
+/**
+ * Every rule as a Markdown list, each linking to its own resource: what the
+ * `mermaid-lint://rules` resource holds.
+ *
+ * @returns The index, in `ALL_RULE_IDS` order.
+ * @public
+ */
+export function rulesIndexDocument(): string {
+  const items = explainRules().rules.map(
+    ({ ruleId, defaultSeverity, docsScope, description }) =>
+      `- [${ruleId}](${ruleUri(ruleId)}) (\`${defaultSeverity}\`; ${docsScope}): ${description}.`,
+  );
+  return `# mermaid-lint rules
+
+The semantic rules mermaid-lint checks, beyond syntax errors (which carry the rule id \`mermaid\`). Each lists its default severity and the diagram types it checks; a project's config can change either severity or turn a rule off. Read one rule at \`${RULE_URI_TEMPLATE}\`.
+
+${items.join('\n')}
+`;
+}
