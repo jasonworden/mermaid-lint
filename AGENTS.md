@@ -26,7 +26,7 @@ these are *warnings*, opt-in via `strict`. See
 | `@mermaid-lint/remark` | remark-lint plugin (`strict` + per-rule `rules` options). remark has no lint-fixer API, so autofix ships as a **separate transformer** `remarkMermaidFix` (mutates `Code` node values via core's `fixBlockBody`); takes effect on `remark --output`. |
 | `@mermaid-lint/textlint` | textlint rule (`strict` + per-rule `rules` options); also a **fixer** (`{ linter, fixer }`), so `textlint --fix` mechanically corrects blocks via core's `fixBlockBody` (whole-node `replaceText`). |
 | `@mermaid-lint/jest` / `@mermaid-lint/vitest` | Test-runner adapters: `defineMermaidTests` (with `strict`/`rules`) + `lintMermaidFiles`. |
-| `@mermaid-lint/mcp` | MCP server (`mermaid-lint-mcp` bin, stdio) with `validate_mermaid`, `fix_mermaid` and `explain_rule`. A thin transport over core; see [MCP server](#mcp-server-packagesmcp) below. |
+| `@mermaid-lint/mcp` | MCP server (`mermaid-lint-mcp` bin, stdio) with `validate_mermaid`, `fix_mermaid`, `format_mermaid` and `explain_rule`. A thin transport over core; see [MCP server](#mcp-server-packagesmcp) below. |
 | `mermaid-lint-vscode` | VS Code extension — inline squiggles, hover, quick-fix; honors config `strict`/`semantic`/`rules`/`fences`. |
 
 **Integrations are thin.** They extract Mermaid blocks from the host's AST (or
@@ -64,14 +64,18 @@ core's `extractMermaidBlocks`.
   diagnostics by severity and lists the blocks. `fixMermaid` calls core's
   `fixText` exactly as `mermaid-lint --fix` does (same `fences`, same
   `.mmd`-or-Markdown mode) and returns the corrected text, the changed lines,
-  and `validateMermaid`'s verdict on it; it writes nothing. `explain_rule`
+  and `validateMermaid`'s verdict on it; it writes nothing. `formatMermaid`
+  calls core's `formatText` exactly as `mermaid-lint fmt` does (same `fences`,
+  same mode, indent from the call, then the config's `fmt.indent`) and returns
+  the whole text and `changed`, with no verdict. `explain_rule`
   returns core's `explainRule` data for one rule id, or every rule when given
   none. Tests hold the tools to the built CLI's output.
 - **`validate_mermaid` is validation only.** Any autofix or normalization ships
   as its own tool, never as an option or mode of this one.
-- **Config.** Both tools find it per call through `loadProjectConfig` in
-  `config.ts` (core's `findConfig`, checked with `validateConfig`, as the CLI
-  does), so they never disagree about which config applies.
+- **Config.** Every tool that reads a diagram finds it per call through
+  `loadProjectConfig` in `config.ts` (core's `findConfig`, checked with
+  `validateConfig`, as the CLI does), so they never disagree about which
+  config applies.
 - **JavaScript configs never run by default.** The server starts in whatever
   project is open, so it passes `findConfig` `javascript: false` unless started
   with `--allow-js-config`; don't loosen that default. A `path` outside the
