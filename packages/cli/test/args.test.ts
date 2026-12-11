@@ -59,6 +59,10 @@ const VALID: Record<Command, string[][]> = {
     ['a.md', '--all', 'b.md', '-', '--quiet'],
     ['--help', '--bogus'],
     ['--help', '--format', 'bad'],
+    ['--watch'],
+    ['--watch', '--strict', '--quiet', 'a.md'],
+    ['--watch', '--changed'],
+    ['--watch', '--format', 'text'],
   ],
   doctor: [
     [],
@@ -149,6 +153,12 @@ const INVALID: Record<Command, string[][]> = {
     ['--format', 'bad', '--bogus'],
     ['--bogus', '--format', 'bad'],
     ['--include', 'a', '--bogus', '--include'],
+    ['--watch=1'],
+    ['--watch', '--format', 'json'],
+    ['--format=sarif', '--watch'],
+    ['--watch', '--fix'],
+    ['--watch', '-'],
+    ['--watch', '--cache'],
   ],
   fmt: [
     ['--fix'],
@@ -170,6 +180,7 @@ const INVALID: Record<Command, string[][]> = {
     ['--indent', '--check'],
     ['--bogus'],
     ['--changed', '--since', 'main'],
+    ['--watch'],
   ],
   doctor: [
     ['--check'],
@@ -212,6 +223,7 @@ const INVALID: Record<Command, string[][]> = {
     ['a.md', '-'],
     ['--all', '--strict', '--quiet'],
     ['--fix', '--help'],
+    ['--watch'],
   ],
 };
 

@@ -35,9 +35,10 @@ import {
   printFindings,
   printUnreadable,
 } from './text-report.js';
+import { runWatch } from './watch.js';
 
 function printHelp(): void {
-  process.stdout.write(`Usage: mermaid-lint [--all] [--changed | --since <ref>] [--quiet] [--strict] [--no-semantic] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [--format text|json|sarif] [--fix] [--cache] [--cache-location <path>] [paths...] [-]
+  process.stdout.write(`Usage: mermaid-lint [--all] [--changed | --since <ref>] [--quiet] [--strict] [--no-semantic] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [--format text|json|sarif] [--fix] [--cache] [--cache-location <path>] [--watch] [paths...] [-]
        mermaid-lint explain <rule-id>
        mermaid-lint doctor [options] [paths...]
        mermaid-lint fmt [--check] [--diff] [--indent <n|tab>] [paths...] [-]
@@ -88,6 +89,10 @@ function printHelp(): void {
   --cache-location <path>
                      Where --cache keeps its file (default: .mermaidlintcache
                      in the current directory). Add it to .gitignore.
+  --watch            Lint once, then keep running and re-lint each file when it
+                     is saved, reprinting the findings (text output only; not
+                     with --fix, --cache or -). Files and config are read at
+                     start: restart to pick up new files. Ctrl+C to exit.
   (config)           mermaid-lint.config.js / .mermaidlintrc / package.json#mermaidLint
 
 Exit codes:
@@ -312,6 +317,19 @@ async function main(argv: string[]): Promise<number> {
       return runSarifMode([], rules, strict, fences, mermaid);
     process.stderr.write('no changed files to lint\n');
     return 0;
+  }
+
+  // Watch mode prints text whatever the config's `format` says: there is no
+  // one JSON or SARIF document in a run that never ends.
+  if (args.watch) {
+    return runWatch({
+      files,
+      rules,
+      fences,
+      mermaid,
+      strict,
+      quiet: args.quiet,
+    });
   }
 
   if (args.fix) {
