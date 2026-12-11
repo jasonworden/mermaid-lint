@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { FORMAT_SKIP_REASONS, formatTextWithReport } from '@mermaid-lint/core';
 import chalk from 'chalk';
 import { parseArgs } from './args.js';
+import { DIFF_STYLE, unifiedDiff } from './diff.js';
 import { lintContent } from './lint-file.js';
 import { prepareRun } from './setup.js';
 import {
@@ -16,7 +17,7 @@ export const CHECK_FIX_HINT = 'mermaid-lint fix';
 export function printCheckHelp(
   out: NodeJS.WritableStream = process.stdout,
 ): void {
-  out.write(`Usage: mermaid-lint check [--strict] [--quiet] [--no-semantic] [--all] [--changed | --since <ref>] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [paths...]
+  out.write(`Usage: mermaid-lint check [--diff] [--strict] [--quiet] [--no-semantic] [--all] [--changed | --since <ref>] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [paths...] [-]
 
 Lint every diagram, then check its layout as mermaid-lint fmt --check does,
 in one pass over one set of files: the check to run in CI and pre-commit.
@@ -32,6 +33,12 @@ unformatted (a "%% mermaid-lint-fmt: off" line, unbalanced blocks) is noted
 on stderr, as fmt notes it, and is not a failure.
 
   paths              Files or glob patterns to check. Overrides default discovery.
+  -                  Check stdin, as a lint run reads it (a bare diagram, or
+                     Markdown), reported as <stdin>. Cannot be combined with
+                     paths.
+  --diff             For each file that would be reformatted, print the unified
+                     diff fmt would apply (as mermaid-lint fmt --diff prints
+                     it) in place of "<file>: would reformat".
   --strict           Warnings fail the run too.
   --quiet            Print only failures and the summary: no warnings (unless
                      --strict), no progress, no left-unformatted notes.
@@ -43,7 +50,8 @@ on stderr, as fmt notes it, and is not a failure.
 Exit codes:
   0  every diagram valid and every file formatted
   1  a lint failure (as for mermaid-lint), or a file that would be reformatted
-  2  usage error, a file that cannot be read, no files found, or
+  2  usage error, stdin combined with paths, a file that cannot be read, no
+     files found, or
      (--changed / --since) not a git repo, unknown ref, or no merge base
 `);
 }
@@ -70,7 +78,12 @@ export async function runCheck(argv: string[]): Promise<number> {
 
   const prepared = await prepareRun(args);
   if (typeof prepared === 'number') return prepared;
-  const { files, rules, strict, fences } = prepared;
+  const { files, rules, strict, fences, stdinEntry } = prepared;
+  if (stdinEntry && files.length > 0) {
+    // As for fmt: one document per run when it comes from stdin.
+    process.stderr.write('error: - cannot be combined with paths for check\n');
+    return 2;
+  }
   // Nothing changed is a clean run, as in the lint run, but say so.
   if (prepared.changedSince !== undefined && files.length === 0) {
     process.stderr.write('no changed files to check\n');
@@ -86,6 +99,40 @@ export async function runCheck(argv: string[]): Promise<number> {
   let unformatted = 0;
   let unreadable = 0;
 
+  /**
+   * Check one document: lint it, then lay it out. `name` is how it is
+   * reported; `path` decides how it is read (`<stdin>.mmd` for a bare
+   * diagram on stdin), as in the lint run.
+   */
+  const checkDocument = async (name: string, path: string, text: string) => {
+    printFindings(
+      name,
+      await lintContent(path, text, rules, fences),
+      showWarnings,
+      counts,
+    );
+    const report = formatTextWithReport(text, { ...fmtOptions, path });
+    unformatted += report.skipped.length;
+    if (!quiet) {
+      for (const { line, reason } of report.skipped) {
+        process.stderr.write(
+          `${chalk.cyan('note:')} ${name}:${line}: left unformatted: ${FORMAT_SKIP_REASONS[reason]}\n`,
+        );
+      }
+    }
+    if (report.text !== text) {
+      reformat++;
+      process.stdout.write(
+        args.diff
+          ? unifiedDiff(name, text, report.text, DIFF_STYLE)
+          : `${chalk.bold(name)}: ${chalk.yellow('would reformat')}\n`,
+      );
+    }
+  };
+
+  if (stdinEntry) {
+    await checkDocument('<stdin>', stdinEntry.lintPath, stdinEntry.content);
+  }
   // One pass, one file at a time: read it once, lint it, then lay it out.
   for (const file of files) {
     if (!quiet) process.stderr.write(chalk.dim(`checking ${file}\n`));
@@ -97,28 +144,9 @@ export async function runCheck(argv: string[]): Promise<number> {
       printUnreadable(file, err);
       continue;
     }
-    printFindings(
-      file,
-      await lintContent(file, text, rules, fences),
-      showWarnings,
-      counts,
-    );
-    const report = formatTextWithReport(text, { ...fmtOptions, path: file });
-    unformatted += report.skipped.length;
-    if (!quiet) {
-      for (const { line, reason } of report.skipped) {
-        process.stderr.write(
-          `${chalk.cyan('note:')} ${file}:${line}: left unformatted: ${FORMAT_SKIP_REASONS[reason]}\n`,
-        );
-      }
-    }
-    if (report.text !== text) {
-      reformat++;
-      process.stdout.write(
-        `${chalk.bold(file)}: ${chalk.yellow('would reformat')}\n`,
-      );
-    }
+    await checkDocument(file, file, text);
   }
+  const documents = files.length + (stdinEntry ? 1 : 0);
 
   const { blocks, failures, warnings } = counts;
   const strictFailure = strict && warnings > 0;
@@ -142,7 +170,7 @@ export async function runCheck(argv: string[]): Promise<number> {
     parts.unshift(chalk.green('all valid and formatted'));
   }
   process.stderr.write(
-    `checked ${count(blocks, 'diagram')} in ${count(files.length, 'file')} — ${parts.join(', ')}\n`,
+    `checked ${count(blocks, 'diagram')} in ${count(documents, 'file')} — ${parts.join(', ')}\n`,
   );
   // One command clears both: mechanical fixes, then the layout. Errors it
   // cannot fix are still reported by the run it ends with.

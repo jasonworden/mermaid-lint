@@ -6,7 +6,7 @@ import {
 } from '@mermaid-lint/core';
 import chalk from 'chalk';
 import { parseArgs } from './args.js';
-import { type DiffStyle, unifiedDiff } from './diff.js';
+import { DIFF_STYLE, unifiedDiff } from './diff.js';
 import { prepareRun } from './setup.js';
 
 export function printFmtHelp(
@@ -48,14 +48,6 @@ Exit codes (a diagram left unformatted is not a failure):
   2  usage error, stdin combined with paths, or no files found
 `);
 }
-
-/** `--diff` output on stdout, colored as git colors a diff on a terminal. */
-const DIFF_STYLE: DiffStyle = {
-  header: (s) => chalk.bold(s),
-  hunk: (s) => chalk.cyan(s),
-  removed: (s) => chalk.red(s),
-  added: (s) => chalk.green(s),
-};
 
 /** What a fmt run did, for the summary line. */
 interface FmtTally {

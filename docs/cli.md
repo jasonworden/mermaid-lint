@@ -266,18 +266,26 @@ It writes nothing.
 npx mermaid-lint check
 npx mermaid-lint check --since origin/main   # only files changed on this branch
 npx mermaid-lint check --strict              # warnings fail too
+npx mermaid-lint check --diff                # show the layout fmt would apply
+pbpaste | npx mermaid-lint check -           # check stdin
 ```
 
 For each file it prints the lint findings first, exactly as `mermaid-lint`
 prints them, then `<file>: would reformat` when `fmt` would change it. A
 diagram `fmt` leaves unformatted (a `%% mermaid-lint-fmt: off` line, unbalanced
 blocks) is noted on stderr, as `fmt` notes it, and is not a failure. One
-summary line ends the run on stderr:
+summary line ends the run on stderr. With `--diff`, a file that would be
+reformatted is shown as the unified diff `fmt --diff` would print for it, in
+place of its `would reformat` line, so a CI log shows what to change without a
+local run. The summary line ends the run on stderr either way:
 
 ```text
 checked 14 diagrams in 9 files — 1 failure, 2 files would be reformatted
 run mermaid-lint fix to fix what can be fixed and reformat
 ```
+
+`-` reads stdin as a lint run does (a bare diagram, or Markdown) and reports
+it as `<stdin>`; it cannot be combined with paths.
 
 It takes lint's file selection (paths, globs, `--include`, `--exclude`,
 `--ext`, `--all`, `--no-gitignore`, `--changed`, `--since`) and `--strict`,
@@ -290,12 +298,13 @@ nothing changed, it exits `0` with `no changed files to check`.
 |---|---|
 | `0` | every diagram valid and every file formatted |
 | `1` | a lint failure (a parse error, an error-severity rule, or a warning under `--strict`), or a file that would be reformatted |
-| `2` | a usage error, a file that cannot be read, no files found, or (`--changed` / `--since`) not a git repo, an unknown ref, or no merge base |
+| `2` | a usage error, stdin combined with paths, a file that cannot be read, no files found, or (`--changed` / `--since`) not a git repo, an unknown ref, or no merge base |
 
 It prints text only: `--format json` and `--format sarif` exit `2` with `check
 supports text output only for now`. For machine-readable output, run
-`mermaid-lint --format json` and `fmt --check` separately. It has no `--fix`
-and does not read stdin.
+`mermaid-lint --format json` and `fmt --check` separately. It has no `--fix`,
+no `--indent` (the layout check reads `fmt.indent` from the config, as `fmt
+--check` does), and no `--cache`.
 
 ## Autofix
 
@@ -316,6 +325,8 @@ the result.
 ```bash
 npx mermaid-lint fix
 npx mermaid-lint fix --since origin/main
+npx mermaid-lint fix --diff                  # dry run: show what it would write
+pbpaste | npx mermaid-lint fix - | pbcopy    # fix stdin, write the result to stdout
 ```
 
 Fixes come first and the layout last. `--fix` never changes a line count, which
@@ -330,13 +341,24 @@ can fix, and warnings) at their lines and columns in the formatted file, as
 each file it rewrote, and a summary on stderr. Running it again changes
 nothing.
 
+`--check` makes it a dry run: it writes nothing, lists the files it would
+change, and exits `1` if there are any. `--diff` (which implies `--check`)
+prints one unified diff per file instead, covering the fixes and the layout
+together. Either way, what would be left is reported at its lines in the text
+`fix` would write.
+
+`-` fixes stdin as a lint run reads it (a bare diagram, or Markdown) and writes
+the whole result to stdout, changed or not; it cannot be combined with paths.
+Whenever stdout carries a document or a diff (`-`, `--diff`), what is left to
+report goes to stderr instead, so stdout can be piped as it is.
+
 It takes lint's file selection, `--strict`, `--quiet`, `--no-semantic`, and
 `fmt`'s `--indent` (which overrides the config's `fmt.indent`). It exits `0`
 when nothing is left to report, `1` when findings remain that fail the lint
-run (or warnings, under `--strict`), and `2` for a usage error, a file that
-cannot be read or written, or no files found. It has no `--check` (that is
-`check`), no `--format`, and does not read stdin; `--fix` and `fmt` each still
-work on their own.
+run (or warnings, under `--strict`) or, with `--check` or `--diff`, a file
+would change, and `2` for a usage error, stdin combined with paths, a file that
+cannot be read or written, or no files found. It has no `--format`; `--fix`
+and `fmt` each still work on their own.
 
 ## Formatting
 

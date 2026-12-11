@@ -1,7 +1,9 @@
 /**
- * A unified diff of two texts, line by line, for `fmt --check --diff`. The
- * lines come from core's `formatText` output; this only shows them.
+ * A unified diff of two texts, line by line, for `--diff` in fmt, check and
+ * fix. The lines come from core's output; this only shows them.
  */
+
+import chalk from 'chalk';
 
 /** Lines of context around each change, as `diff -u` and git print. */
 const CONTEXT = 3;
@@ -21,6 +23,17 @@ const PLAIN: DiffStyle = {
   hunk: (s) => s,
   removed: (s) => s,
   added: (s) => s,
+};
+
+/**
+ * `--diff` output on stdout (fmt, check and fix), colored as git colors a
+ * diff on a terminal.
+ */
+export const DIFF_STYLE: DiffStyle = {
+  header: (s) => chalk.bold(s),
+  hunk: (s) => chalk.cyan(s),
+  removed: (s) => chalk.red(s),
+  added: (s) => chalk.green(s),
 };
 
 const NO_EOL = '\\ No newline at end of file';
