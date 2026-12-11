@@ -21,9 +21,8 @@ import {
   lintDocument,
   lintMarkdown,
 } from '@mermaid-lint/core';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { describe, expect, it } from 'vitest';
 import { makeMermaidProject } from '../../core/test/helpers/mermaid-project.js';
 import { explainRules } from '../src/explain.js';

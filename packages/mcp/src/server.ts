@@ -4,10 +4,7 @@ import {
   type FormatSkipReason,
   getEngineVersions,
 } from '@mermaid-lint/core';
-import {
-  McpServer,
-  ResourceTemplate,
-} from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpServer, ResourceTemplate } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { loadProjectConfig } from './config.js';
 import { explainRules } from './explain.js';

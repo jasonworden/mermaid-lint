@@ -1,7 +1,7 @@
 # Hooks for https://pre-commit.com. Users pin a release tag:
 #
 #   - repo: https://github.com/jasonworden/mermaid-lint
-#     rev: v0.72.1
+#     rev: v0.73.0
 #     hooks:
 #       - id: mermaid-lint-check
 #
@@ -22,7 +22,7 @@
   description: Validate Mermaid diagrams and fail on any that need formatting.
   language: node
   entry: mermaid-lint check
-  additional_dependencies: ['@mermaid-lint/cli@0.72.1']
+  additional_dependencies: ['@mermaid-lint/cli@0.73.0']
   files: \.(md|mdx|markdown|mmd)$
   minimum_pre_commit_version: '4.7.0'
 - id: mermaid-lint
@@ -30,7 +30,7 @@
   description: Validate Mermaid diagrams in Markdown and .mmd files.
   language: node
   entry: mermaid-lint
-  additional_dependencies: ['@mermaid-lint/cli@0.72.1']
+  additional_dependencies: ['@mermaid-lint/cli@0.73.0']
   files: \.(md|mdx|markdown|mmd)$
   minimum_pre_commit_version: '4.7.0'
 - id: mermaid-lint-strict
@@ -38,7 +38,7 @@
   description: Validate Mermaid diagrams and also fail on semantic warnings.
   language: node
   entry: mermaid-lint --strict
-  additional_dependencies: ['@mermaid-lint/cli@0.72.1']
+  additional_dependencies: ['@mermaid-lint/cli@0.73.0']
   files: \.(md|mdx|markdown|mmd)$
   minimum_pre_commit_version: '4.7.0'
 # `fmt` exists from @mermaid-lint/cli 0.64.0. The fmt check hook writes nothing;
@@ -49,7 +49,7 @@
   description: Fail and list Markdown and .mmd files whose Mermaid diagrams need formatting.
   language: node
   entry: mermaid-lint fmt --check
-  additional_dependencies: ['@mermaid-lint/cli@0.72.1']
+  additional_dependencies: ['@mermaid-lint/cli@0.73.0']
   files: \.(md|mdx|markdown|mmd)$
   minimum_pre_commit_version: '4.7.0'
 - id: mermaid-lint-fmt-write
@@ -57,6 +57,6 @@
   description: Format the Mermaid diagrams in Markdown and .mmd files in place.
   language: node
   entry: mermaid-lint fmt
-  additional_dependencies: ['@mermaid-lint/cli@0.72.1']
+  additional_dependencies: ['@mermaid-lint/cli@0.73.0']
   files: \.(md|mdx|markdown|mmd)$
   minimum_pre_commit_version: '4.7.0'
