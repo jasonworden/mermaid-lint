@@ -29,6 +29,7 @@ mermaid-lint --strict               # treat semantic warnings as errors (exit 1)
 mermaid-lint --no-semantic          # skip semantic checks (syntax errors only)
 mermaid-lint --fix                  # autofix mechanical issues in place
 mermaid-lint --cache                # skip files unchanged since the last --cache run
+mermaid-lint --watch                # re-lint each file when you save it (Ctrl+C to exit)
 mermaid-lint explain no-self-loop   # print a rule's default severity, scope, and rationale
 mermaid-lint doctor                 # report on the repo's diagrams: types, findings, suppressions
 mermaid-lint fmt                    # lay out diagrams: indentation, blank lines

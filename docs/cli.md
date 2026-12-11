@@ -33,6 +33,7 @@ npx mermaid-lint --no-semantic          # skip semantic checks
 npx mermaid-lint --fix                  # autofix mechanical issues
 npx mermaid-lint --fix "docs/**/*.md"   # autofix only matching files
 npx mermaid-lint --cache                # skip files unchanged since the last --cache run
+npx mermaid-lint --watch "docs/**/*.md" # re-lint each file when you save it (see Watch Mode below)
 npx mermaid-lint explain no-self-loop   # print a rule's default severity, scope, and rationale
 npx mermaid-lint doctor                 # report on the repo's diagrams (see Doctor below)
 npx mermaid-lint fmt                    # lay out diagrams: indentation, blank lines (see Formatting below)
@@ -596,6 +597,34 @@ npx mermaid-lint --cache --cache-location .cache/mermaidlint
 - A missing, corrupt, or outdated cache file is ignored and rewritten. If the
   cache cannot be written, text output warns on stderr and the run's result is
   unaffected.
+
+## Watch Mode
+
+`--watch` lints once, then keeps running and re-lints a file each time it is
+saved, for a quick loop while you write diagrams. Ctrl+C exits (with `0`).
+
+```bash
+npx mermaid-lint --watch
+npx mermaid-lint --watch "docs/**/*.md" --strict
+```
+
+- Only the file that changed is linted again; every other file's last result
+  is reused. After each change the whole set's findings are printed again, so
+  the output always shows the current state: an error you fixed is gone from
+  the next report. On a terminal the screen is cleared before each report.
+- Each report ends with a timestamped summary on stderr, naming the file that
+  changed (`[10:28:11] checked 2 diagrams in 2 files after a change to a.md —
+  1 failure`).
+- The files to watch come from the same discovery as a normal run (paths,
+  globs, `--all`, `--changed`, `--since`, config `files` and `ignore`), done
+  once at start; so is reading the config. A file created later, or a config
+  change, needs a restart. A watched file that is deleted drops out of the
+  report and comes back if it is recreated.
+- A file is watched through its directory, so editors that save by writing a
+  new copy and renaming it over the original are followed.
+- Output is always text: `--format json` and `--format sarif` are refused, and
+  a config `format` is ignored. `--fix`, `--cache`, and stdin (`-`) are refused
+  too. `--quiet`, `--strict`, and `--no-semantic` work as in a normal run.
 
 ## Non-JavaScript Projects
 
