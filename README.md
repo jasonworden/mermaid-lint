@@ -780,7 +780,7 @@ measure of how much analysis a given type gets beyond "does it parse".
 | Cynefin | `cynefin-beta` | ✅ | `no-experimental`, `require-acc-title` | Experimental |
 | Use case | `usecase-beta` | ✅ | `no-experimental`, `require-acc-title`, `low-contrast-style` | Experimental; needs mermaid ≥ 12.0 |
 | Agentflow | `agentflow` / `agentflow-beta` | ✅ | `duplicate-ids`, `no-experimental`, `no-duplicate-edges`, `no-self-loop`, `no-empty-labels`, `no-orphan-nodes`, `no-duplicate-node-declarations`, `require-acc-title`, `low-contrast-style` | Needs mermaid ≥ 12.0 (the bare keyword ≥ 12.4); not trusted to the Rust fast path — always checked by mermaid.js. Declares nodes and edges in flowchart syntax, so the flowchart node and edge rules apply, with a `flow` container sharing the node id namespace. `no-experimental` flags the `-beta` spelling only |
-| ZenUML | `zenuml` | ❌ | - | Requires separate [`@mermaid-js/mermaid-zenuml`](https://github.com/mermaid-js/zenuml-core) package; not bundled in mermaid |
+| ZenUML | `zenuml` | ❌ | - | Not bundled in mermaid 12 (it needs the separate [`@mermaid-js/mermaid-zenuml`](https://www.npmjs.com/package/@mermaid-js/mermaid-zenuml) package), so verdicts are unreliable: a block the Rust fast path accepts passes without mermaid.js checking it, and a broken one is reported as ``unknown diagram type `zenuml` `` rather than at its defect. See [#212](https://github.com/jasonworden/mermaid-lint/issues/212) |
 
 The table is only true of one mermaid release, so `@mermaid-lint/core` pins
 mermaid exactly (12.4.1) rather than accepting a range. The newest rows are the
