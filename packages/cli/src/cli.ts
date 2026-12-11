@@ -16,6 +16,7 @@ import { parseArgs } from './args.js';
 import { LintCache, cacheKey } from './cache.js';
 import { runCheck } from './check.js';
 import { runDoctor } from './doctor.js';
+import { runFix } from './fix.js';
 import { runFmt } from './fmt.js';
 import { lintContent } from './lint-file.js';
 import {
@@ -90,6 +91,7 @@ function printHelp(): void {
        mermaid-lint doctor [options] [paths...]
        mermaid-lint fmt [--check] [--diff] [--indent <n|tab>] [paths...] [-]
        mermaid-lint check [--strict] [--quiet] [paths...]
+       mermaid-lint fix [--indent <n|tab>] [paths...]
 
   paths              Files or glob patterns to validate. Overrides default discovery.
   -                  Read from stdin: a bare diagram (cat file.mmd | mermaid-lint -)
@@ -101,6 +103,8 @@ function printHelp(): void {
                      See mermaid-lint fmt --help.
   check              Lint, then fmt --check, in one pass: the one command for CI
                      and pre-commit. See mermaid-lint check --help.
+  fix                --fix, then fmt, written in place: the one fix for what
+                     check reports. See mermaid-lint fix --help.
   (no args)          Default: git-tracked *.md / *.mdx / *.markdown / *.mmd files.
   --all              Scan every supported file on disk; skips node_modules/.
   --no-gitignore     Scan filesystem instead of git-tracked files; finds gitignored docs.
@@ -126,7 +130,8 @@ function printHelp(): void {
   --format json      Machine-readable JSON to stdout; stderr is silent.
   --format sarif     SARIF 2.1.0 to stdout for code scanning; stderr is silent.
   --fix              Fix mechanical errors in-place (arrow normalization,
-                     missing colons, unclosed fences).
+                     missing colons, unclosed fences). mermaid-lint fix also
+                     formats.
   --cache            Skip files unchanged since the last --cache run and replay
                      their stored results. Ignored with --fix and for stdin.
   --cache-location <path>
@@ -535,6 +540,9 @@ async function main(argv: string[]): Promise<number> {
   }
   if (argv[0] === 'check') {
     return runCheck(argv.slice(1));
+  }
+  if (argv[0] === 'fix') {
+    return runFix(argv.slice(1));
   }
   const args = parseArgs(argv, 'lint');
   if (args.help) {

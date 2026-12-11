@@ -11,7 +11,7 @@ import {
 } from './text-report.js';
 
 /** The command `check` names as the way to clear what it found. */
-export const CHECK_FIX_HINT = 'mermaid-lint fmt';
+export const CHECK_FIX_HINT = 'mermaid-lint fix';
 
 export function printCheckHelp(
   out: NodeJS.WritableStream = process.stdout,
@@ -144,8 +144,12 @@ export async function runCheck(argv: string[]): Promise<number> {
   process.stderr.write(
     `checked ${count(blocks, 'diagram')} in ${count(files.length, 'file')} — ${parts.join(', ')}\n`,
   );
-  if (reformat > 0) {
-    process.stderr.write(`run ${CHECK_FIX_HINT} to reformat\n`);
+  // One command clears both: mechanical fixes, then the layout. Errors it
+  // cannot fix are still reported by the run it ends with.
+  if (failures > 0 || strictFailure || reformat > 0) {
+    process.stderr.write(
+      `run ${CHECK_FIX_HINT} to fix what can be fixed and reformat\n`,
+    );
   }
   if (unreadable > 0) return 2;
   return failed ? 1 : 0;

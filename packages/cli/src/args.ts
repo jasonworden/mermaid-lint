@@ -7,7 +7,7 @@ import fg from 'fast-glob';
 export type LintFormat = 'text' | 'json' | 'sarif';
 export type DoctorFormat = 'text' | 'json' | 'mermaid' | 'badge' | 'markdown';
 
-export type Command = 'lint' | 'doctor' | 'fmt' | 'check';
+export type Command = 'lint' | 'doctor' | 'fmt' | 'check' | 'fix';
 
 const FORMATS: Record<'lint' | 'doctor' | 'check', readonly string[]> = {
   lint: ['text', 'json', 'sarif'],
@@ -64,11 +64,26 @@ const CHECK_REJECTS = new Set([
   '-',
   ...FMT_ONLY,
 ]);
+/**
+ * Flags `fix` has no use for. It is `--fix` itself, so it takes no `--fix`;
+ * it always writes, so no `--check` or `--diff`; it reports in text, and it
+ * rewrites files, so it keeps no cache. It fixes files, not stdin.
+ */
+const FIX_REJECTS = new Set([
+  '--fix',
+  '--check',
+  '--diff',
+  '--format',
+  '--cache',
+  '--cache-location',
+  '-',
+]);
 const REJECTS: Record<Command, ReadonlySet<string>> = {
   lint: FMT_ONLY,
   doctor: new Set([...DOCTOR_REJECTS, ...FMT_ONLY]),
   fmt: FMT_REJECTS,
   check: CHECK_REJECTS,
+  fix: FIX_REJECTS,
 };
 
 export interface Args {
@@ -195,7 +210,7 @@ export function parseArgs(argv: string[], command: Command): Args {
     if (token.kind === 'option-terminator') return 'unknown flag: --';
     if (token.kind === 'positional') {
       if (token.value !== '-') args.paths.push(token.value);
-      else if (command === 'doctor' || command === 'check') {
+      else if (REJECTS[command].has('-')) {
         return `- is not supported by ${command}`;
       } else args.stdin = true;
       return null;
@@ -226,8 +241,9 @@ export function parseArgs(argv: string[], command: Command): Args {
         : null;
     }
     if (token.name === 'format') {
-      // Only lint and doctor get here: fmt rejects --format above.
-      if (command === 'fmt') return null;
+      // Only lint, doctor and check get here: fmt and fix reject --format
+      // above.
+      if (command === 'fmt' || command === 'fix') return null;
       if (value !== undefined && FORMATS[command].includes(value)) return null;
       // `--format=` names the empty value it got; `--format ''` never did.
       const got = token.inlineValue || value ? `, got: ${value}` : '';

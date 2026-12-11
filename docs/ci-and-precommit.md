@@ -18,7 +18,8 @@ npx mermaid-lint check
 It exits `0` when every diagram is valid and formatted, `1` when lint fails or
 a file would be reformatted, and `2` for a usage error, an unreadable file, or
 no files found. Both checks always run, so one run reports everything. It
-writes nothing; `mermaid-lint fmt` applies the layout. It takes lint's file
+writes nothing; when it fails, `mermaid-lint fix` applies the mechanical
+fixes and the layout in one run, and reports what is left to fix by hand. It takes lint's file
 selection (`--since`, `--changed`, paths, globs), `--strict`, `--quiet` and
 `--no-semantic`, and prints text only. For JSON or SARIF, run `mermaid-lint`
 with `--format` alongside `fmt --check`. See [cli.md](cli.md#check).
@@ -58,7 +59,7 @@ repository and pin a release tag:
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/jasonworden/mermaid-lint
-    rev: v0.67.0
+    rev: v0.68.0
     hooks:
       - id: mermaid-lint-check
 ```
@@ -91,7 +92,7 @@ Use one `fmt` hook, not both:
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/jasonworden/mermaid-lint
-    rev: v0.67.0
+    rev: v0.68.0
     hooks:
       - id: mermaid-lint
       - id: mermaid-lint-fmt # or mermaid-lint-fmt-write, to rewrite instead
@@ -110,7 +111,7 @@ repos:
         name: Validate Mermaid diagrams
         language: node
         entry: mermaid-lint
-        additional_dependencies: ['@mermaid-lint/cli@0.67.0']
+        additional_dependencies: ['@mermaid-lint/cli@0.68.0']
         files: \.(md|mdx|markdown|mmd)$
 ```
 
