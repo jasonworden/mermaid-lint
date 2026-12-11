@@ -1,4 +1,5 @@
-import type { RulesConfig } from '@mermaid-lint/core';
+import { dirname } from 'node:path';
+import type { MermaidSetting, RulesConfig } from '@mermaid-lint/core';
 import * as vscode from 'vscode';
 import { loadCore } from './core.js';
 import {
@@ -7,6 +8,7 @@ import {
 } from './diagnostics.js';
 import { computeFix } from './fix.js';
 import { computeFormatEdits } from './format.js';
+import { resolveWorkspaceMermaid } from './mermaid-trust.js';
 
 const SOURCE = 'mermaid-lint';
 const FIX_ACTION_TITLE = 'Fix auto-fixable Mermaid issues';
@@ -49,6 +51,9 @@ export function activate(context: vscode.ExtensionContext): void {
     fences?: ('backtick' | 'tilde')[];
     rules?: RulesConfig;
     fmt?: { indent?: number | 'tab' };
+    mermaid?: MermaidSetting;
+    /** Directory of the config file, where a project's mermaid is found. */
+    configDir?: string;
   };
 
   // Per-folder config cache; cleared when a config file changes.
@@ -61,11 +66,35 @@ export function activate(context: vscode.ExtensionContext): void {
       // Reach loadConfig through the dynamic-import bridge so the bundle never
       // statically require()s the ESM-only core (which would crash at load).
       cached = loadCore()
-        .then(({ loadConfig }) => loadConfig(folder?.uri.fsPath))
+        .then(({ findConfig }) => findConfig(folder?.uri.fsPath))
+        .then(
+          (found): FolderConfig =>
+            found ? { ...found.config, configDir: dirname(found.path) } : {},
+        )
         .catch(() => ({}));
       configCache.set(key, cached);
     }
     return cached;
+  }
+
+  // "mermaid": "project" runs the project's code, so it is honored only in a
+  // trusted workspace. An untrusted one validates with the bundled copy and
+  // says so, once per workspace folder.
+  const warnedUntrusted = new Set<string>();
+  async function mermaidFor(doc: vscode.TextDocument, cfg: FolderConfig) {
+    const { getEngineVersions } = await loadCore();
+    const { source, warning } = resolveWorkspaceMermaid(
+      cfg.mermaid,
+      cfg.configDir,
+      vscode.workspace.isTrusted,
+      getEngineVersions().mermaid,
+    );
+    const key = vscode.workspace.getWorkspaceFolder(doc.uri)?.uri.fsPath ?? '';
+    if (warning && !warnedUntrusted.has(key)) {
+      warnedUntrusted.add(key);
+      void vscode.window.showWarningMessage(warning);
+    }
+    return source;
   }
 
   const debounceTimers = new Map<string, NodeJS.Timeout>();
@@ -92,6 +121,7 @@ export function activate(context: vscode.ExtensionContext): void {
       strict: cfg.strict,
       fences: cfg.fences,
       rules: cfg.rules,
+      mermaid: await mermaidFor(doc, cfg),
     });
     // Drop stale results: a newer edit superseded this run.
     if (doc.version !== versionAtStart) return;
@@ -140,7 +170,12 @@ export function activate(context: vscode.ExtensionContext): void {
   configWatcher.onDidChange(clearAndRelint);
   configWatcher.onDidCreate(clearAndRelint);
   configWatcher.onDidDelete(clearAndRelint);
-  context.subscriptions.push(configWatcher);
+  context.subscriptions.push(
+    configWatcher,
+    // Trust can only be granted, never revoked, within a session: re-lint so
+    // a "mermaid": "project" setting takes effect.
+    vscode.workspace.onDidGrantWorkspaceTrust(clearAndRelint),
+  );
 
   context.subscriptions.push(
     vscode.commands.registerCommand('mermaidLint.lintAllOpen', () => {

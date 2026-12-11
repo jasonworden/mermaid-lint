@@ -1,4 +1,8 @@
+import { mkdtemp, realpath } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { makeMermaidProject } from '../../core/test/helpers/mermaid-project.js';
 import { computeMermaidDiagnostics } from '../src/diagnostics.js';
 import { computeFix } from '../src/fix.js';
 
@@ -240,6 +244,36 @@ describe('computeMermaidDiagnostics — file-scope directives', () => {
     const diags = await computeMermaidDiagnostics('test.md', md);
     expect(diags).toHaveLength(1);
     expect(diags[0].startLine).toBe(2);
+  });
+});
+
+describe('computeMermaidDiagnostics — project mermaid', () => {
+  it("validates with the project's mermaid", async () => {
+    // The stub rejects everything, so a diagram the bundled mermaid accepts
+    // is an error here: the verdict came from the project's copy.
+    const baseDir = await makeMermaidProject({
+      version: '12.9.0',
+      accept: 'NEVER-PRESENT',
+    });
+    const diags = await computeMermaidDiagnostics('test.md', VALID_MD, {
+      mermaid: { from: 'project', baseDir },
+    });
+    expect(diags).toHaveLength(1);
+    expect(diags[0].severity).toBe('error');
+  });
+
+  it('reports a project mermaid that cannot load as one error on line 1', async () => {
+    const baseDir = await realpath(
+      await mkdtemp(join(tmpdir(), 'mermaid-lint-')),
+    );
+    const diags = await computeMermaidDiagnostics(
+      'test.md',
+      `# Title\n\n${VALID_MD}`,
+      { mermaid: { from: 'project', baseDir } },
+    );
+    expect(diags).toHaveLength(1);
+    expect(diags[0]).toMatchObject({ startLine: 0, severity: 'error' });
+    expect(diags[0].message).toMatch(/^mermaid-lint config error: /);
   });
 });
 

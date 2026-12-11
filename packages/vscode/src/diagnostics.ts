@@ -1,4 +1,4 @@
-import type { RulesConfig } from '@mermaid-lint/core';
+import type { MermaidSource, RulesConfig } from '@mermaid-lint/core';
 import { loadCore } from './core.js';
 
 export type Severity = 'error' | 'warning';
@@ -30,6 +30,12 @@ export interface ComputeOptions {
    * and tune severities, matching the CLI. Ignored when `semantic` is false.
    */
   rules?: RulesConfig;
+  /**
+   * Which `mermaid` gives the verdict. Defaults to the copy core bundles. A
+   * project copy that cannot be loaded becomes one error on line 1, never a
+   * silent fallback to the bundled copy.
+   */
+  mermaid?: MermaidSource;
 }
 
 function makeDiag(
@@ -64,8 +70,9 @@ export async function computeMermaidDiagnostics(
   text: string,
   options: ComputeOptions = {},
 ): Promise<MermaidDiagnostic[]> {
-  const { semantic = true, strict = false, fences, rules } = options;
-  const { lintMarkdown, resolveRules, SYNTAX_RULE_ID } = await loadCore();
+  const { semantic = true, strict = false, fences, rules, mermaid } = options;
+  const { lintMarkdown, resolveRules, SYNTAX_RULE_ID, MermaidSourceError } =
+    await loadCore();
   const lines = text.replace(/\r\n/g, '\n').split('\n');
   // Layer the config's `rules` over the built-in defaults. `semantic: false`
   // resolves every rule (including the suppression meta-rules) to `off`, so
@@ -79,12 +86,26 @@ export async function computeMermaidDiagnostics(
   // malformed, names an unknown rule, or suppressed nothing anywhere in the
   // file. Those need every block's suppression state at once, so a per-block
   // caller can't surface them at all.
-  const diagnostics = await lintMarkdown(
-    path,
-    text,
-    fences ? { fences } : {},
-    resolved,
-  );
+  let diagnostics: Awaited<ReturnType<typeof lintMarkdown>>;
+  try {
+    diagnostics = await lintMarkdown(
+      path,
+      text,
+      { ...(fences && { fences }), ...(mermaid && { mermaid }) },
+      resolved,
+    );
+  } catch (err: unknown) {
+    if (!(err instanceof MermaidSourceError)) throw err;
+    return [
+      makeDiag(
+        lines,
+        1,
+        undefined,
+        `mermaid-lint config error: ${err.message}`,
+        'error',
+      ),
+    ];
+  }
 
   const out = diagnostics.map((d) => {
     // A syntax error is always an error; for everything else, a rule resolved
