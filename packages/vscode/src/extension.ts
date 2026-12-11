@@ -6,6 +6,7 @@ import {
   computeMermaidDiagnostics,
 } from './diagnostics.js';
 import { computeFix } from './fix.js';
+import { computeFormatEdits } from './format.js';
 
 const SOURCE = 'mermaid-lint';
 const FIX_ACTION_TITLE = 'Fix auto-fixable Mermaid issues';
@@ -13,6 +14,10 @@ const FIX_ACTION_TITLE = 'Fix auto-fixable Mermaid issues';
 function isEligible(doc: vscode.TextDocument): boolean {
   if (doc.uri.scheme !== 'file') return false;
   return doc.languageId === 'markdown' || doc.fileName.endsWith('.mmd');
+}
+
+function isMermaidFile(doc: vscode.TextDocument): boolean {
+  return doc.languageId === 'mermaid' || doc.fileName.endsWith('.mmd');
 }
 
 function toRange(d: MermaidDiagnostic): vscode.Range {
@@ -43,6 +48,7 @@ export function activate(context: vscode.ExtensionContext): void {
     strict?: boolean;
     fences?: ('backtick' | 'tilde')[];
     rules?: RulesConfig;
+    fmt?: { indent?: number | 'tab' };
   };
 
   // Per-folder config cache; cleared when a config file changes.
@@ -174,6 +180,128 @@ export function activate(context: vscode.ExtensionContext): void {
         },
       },
       { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] },
+    ),
+  );
+
+  // Formatting: core's formatText, the same layout `mermaid-lint fmt` writes,
+  // with the project config's `fences` and `fmt.indent`. The indent comes from
+  // the config (or formatText's default), never the editor's tab size, so the
+  // editor and `mermaid-lint fmt --check` in CI agree.
+  async function formatEdits(
+    doc: vscode.TextDocument,
+    range?: vscode.Range,
+  ): Promise<vscode.TextEdit[]> {
+    const text = doc.getText();
+    const mmd = isMermaidFile(doc);
+    // Cheap guard: avoid loading core for Markdown files with no Mermaid.
+    if (!mmd && !/(?:```|~~~)\s*mermaid/.test(text)) return [];
+    const cfg = await getConfig(doc);
+    // An invalid fmt.indent would lay the diagram out wrong rather than fail,
+    // so refuse, as `mermaid-lint fmt` does, instead of guessing.
+    const problem = (await loadCore()).validateConfig(cfg);
+    if (problem) {
+      void vscode.window.showWarningMessage(
+        `Mermaid Lint: not formatting, the mermaid-lint config is invalid: ${problem}`,
+      );
+      return [];
+    }
+    // A `mermaid` document not saved as .mmd (untitled, say) is still one
+    // diagram; core picks that mode from the extension.
+    const path =
+      mmd && !doc.fileName.endsWith('.mmd')
+        ? `${doc.fileName}.mmd`
+        : doc.fileName;
+    const edits = await computeFormatEdits(path, text, {
+      fences: cfg.fences,
+      indent: cfg.fmt?.indent,
+      range: range && { startLine: range.start.line, endLine: range.end.line },
+    });
+    return edits.map(
+      (e) =>
+        new vscode.TextEdit(
+          new vscode.Range(doc.positionAt(e.start), doc.positionAt(e.end)),
+          e.newText,
+        ),
+    );
+  }
+
+  const formatter: vscode.DocumentFormattingEditProvider &
+    vscode.DocumentRangeFormattingEditProvider = {
+    provideDocumentFormattingEdits: (doc) => formatEdits(doc),
+    provideDocumentRangeFormattingEdits: (doc, range) =>
+      formatEdits(doc, range),
+  };
+
+  // .mmd files: always. A .mmd file is nothing but a diagram, so this
+  // extension is the natural formatter for it.
+  const mmdSelector: vscode.DocumentSelector = [
+    { language: 'mermaid' },
+    { pattern: '**/*.mmd' },
+  ];
+  context.subscriptions.push(
+    vscode.languages.registerDocumentFormattingEditProvider(
+      mmdSelector,
+      formatter,
+    ),
+    vscode.languages.registerDocumentRangeFormattingEditProvider(
+      mmdSelector,
+      formatter,
+    ),
+  );
+
+  // Markdown: only when `mermaidLint.format.markdown` is on. VS Code runs one
+  // formatter per document, and a second Markdown formatter makes Format
+  // Document (and format on save) stop and ask which to use for anyone who
+  // already formats Markdown with Prettier or similar and never set a
+  // default. The command below formats the diagrams without that choice.
+  let markdownFormatter: vscode.Disposable | undefined;
+  function syncMarkdownFormatter(): void {
+    const on = vscode.workspace
+      .getConfiguration('mermaidLint')
+      .get<boolean>('format.markdown', false);
+    if (on && !markdownFormatter) {
+      const selector: vscode.DocumentSelector = { language: 'markdown' };
+      markdownFormatter = vscode.Disposable.from(
+        vscode.languages.registerDocumentFormattingEditProvider(
+          selector,
+          formatter,
+        ),
+        vscode.languages.registerDocumentRangeFormattingEditProvider(
+          selector,
+          formatter,
+        ),
+      );
+    } else if (!on && markdownFormatter) {
+      markdownFormatter.dispose();
+      markdownFormatter = undefined;
+    }
+  }
+  syncMarkdownFormatter();
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration('mermaidLint.format.markdown')) {
+        syncMarkdownFormatter();
+      }
+    }),
+    { dispose: () => markdownFormatter?.dispose() },
+  );
+
+  // Format only the Mermaid diagrams in the active file, whatever formatter
+  // the file's language uses.
+  context.subscriptions.push(
+    vscode.commands.registerCommand(
+      'mermaidLint.formatDiagrams',
+      async (): Promise<boolean> => {
+        const editor = vscode.window.activeTextEditor;
+        if (!editor) return false;
+        const doc = editor.document;
+        if (doc.languageId !== 'markdown' && !isMermaidFile(doc)) return false;
+        const edits = await formatEdits(doc);
+        if (edits.length === 0) return false;
+        const edit = new vscode.WorkspaceEdit();
+        edit.set(doc.uri, edits);
+        return vscode.workspace.applyEdit(edit);
+      },
     ),
   );
 

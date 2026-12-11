@@ -404,7 +404,9 @@ A dedicated extension (`mermaid-lint-vscode`, in [`packages/vscode`](packages/vs
 validates Mermaid as you type, including Markdown fences and standalone `.mmd`
 files. It reports inline diagnostics, hover messages, Problems-panel entries,
 and quick-fix code actions while honoring the same mermaid-lint config as the
-CLI.
+CLI. It also formats diagrams with `mermaid-lint fmt`'s layout: Format Document
+and format on save for `.mmd` files, and a command (or an opt-in setting) for
+Markdown; see [its README](packages/vscode/README.md#formatting).
 
 Install it from the
 [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=mermaid-lint.mermaid-lint-vscode)

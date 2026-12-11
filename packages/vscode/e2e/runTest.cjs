@@ -34,7 +34,13 @@ async function main() {
       version,
       extensionDevelopmentPath,
       extensionTestsPath: path.resolve(__dirname, 'suite', 'index.cjs'),
-      launchArgs: ['--disable-extensions', `--user-data-dir=${userDataDir}`],
+      // Open the formatting fixture as the workspace, so its .mermaidlintrc
+      // (fmt.indent) is the config the extension resolves for those files.
+      launchArgs: [
+        path.join(__dirname, 'fixtures', 'fmt'),
+        '--disable-extensions',
+        `--user-data-dir=${userDataDir}`,
+      ],
     });
   } catch (e) {
     console.error('E2E_FAILED:', e?.message ?? e);

@@ -38,10 +38,66 @@ Standalone `.mmd` file (coverage the markdownlint rule can't provide):
 - **Debounced on-type validation** — see errors as you edit, not just on save.
 - **Quick-fix code actions** — apply mermaid-lint's mechanical autocorrections
   (`--fix`) without leaving the editor.
+- **Formatting** — Format Document (and format on save) lays out `.mmd`
+  files the way [`mermaid-lint fmt`](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#formatting)
+  does: whitespace only, never the text of a statement. Markdown is opt-in;
+  see [Formatting](#formatting).
 - **Config-aware** — respects your project's mermaid-lint config file
   (`.mermaidlintrc`, `mermaid-lint.config.js`, the `mermaidLint` key in
-  `package.json`, …). `strict`, `semantic`, per-rule `rules`, and `fences`
-  settings all carry over from the CLI.
+  `package.json`, …). `strict`, `semantic`, per-rule `rules`, `fences`, and
+  `fmt.indent` settings all carry over from the CLI.
+
+## Formatting
+
+The extension formats Mermaid with the same engine as `mermaid-lint fmt`:
+it re-indents flowchart, sequence, and state diagrams by block nesting, trims
+trailing whitespace, and collapses blank lines. It changes whitespace only, and
+leaves other diagram types as they are. Format Selection works too, and formats
+every diagram the selection touches.
+
+Indentation comes from `fmt.indent` in your mermaid-lint config file (1–8
+spaces, or `"tab"`; default 4), not from the editor's tab size, so the editor
+and `mermaid-lint fmt --check` in CI always agree.
+
+### `.mmd` files
+
+Format Document works on any `.mmd` file. If another extension also formats
+Mermaid, VS Code asks which to use; to pick this one, and to format on save,
+add to your `settings.json`:
+
+```json
+{
+  "[mermaid]": {
+    "editor.defaultFormatter": "mermaid-lint.mermaid-lint-vscode",
+    "editor.formatOnSave": true
+  }
+}
+```
+
+### Markdown
+
+In Markdown the extension only ever changes Mermaid blocks, but VS Code runs
+one formatter per document, so it does **not** register as a Markdown formatter
+by default. If it did, anyone who already formats Markdown with Prettier or
+another extension, and never chose a default, would have Format Document and
+format on save stop to ask which formatter to use.
+
+You have two ways to format diagrams in Markdown:
+
+- **Mermaid Lint: Format Mermaid diagrams in this file**
+  (`mermaidLint.formatDiagrams`) from the Command Palette. It formats the
+  diagrams and nothing else, whatever formatter Markdown uses.
+- If you have no other Markdown formatter, turn on
+  `mermaidLint.format.markdown` and make this extension Markdown's formatter:
+
+  ```json
+  {
+    "mermaidLint.format.markdown": true,
+    "[markdown]": {
+      "editor.defaultFormatter": "mermaid-lint.mermaid-lint-vscode"
+    }
+  }
+  ```
 
 ## Settings
 
@@ -49,16 +105,19 @@ Standalone `.mmd` file (coverage the markdownlint rule can't provide):
 |---|---|---|
 | `mermaidLint.enable` | `true` | Enable/disable validation. |
 | `mermaidLint.delay` | `300` | Debounce delay (ms) before validating after a change. |
+| `mermaidLint.format.markdown` | `false` | Offer the extension as a Markdown formatter (it only changes Mermaid blocks). `.mmd` files are always formattable. |
 
 Whether semantic warnings are reported (`semantic`), whether they are treated as
 errors (`strict`), per-rule severity (`rules`, including off-by-default rules you
-enable), and recognized fence markers (`fences`) are all read from your project's
+enable), recognized fence markers (`fences`), and the formatter's indentation
+(`fmt.indent`) are all read from your project's
 mermaid-lint config file rather than a VS Code setting, so behavior matches
 `mermaid-lint` on the command line.
 
 ## Commands
 
 - **Mermaid Lint: Re-lint open documents** (`mermaidLint.lintAllOpen`)
+- **Mermaid Lint: Format Mermaid diagrams in this file** (`mermaidLint.formatDiagrams`)
 
 ## Running from source
 
