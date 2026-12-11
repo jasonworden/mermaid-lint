@@ -1,9 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
   FORMAT_SKIP_REASONS,
-  type FormatSkip,
+  type FormatReport,
   formatTextWithReport,
 } from '@mermaid-lint/core';
+import chalk from 'chalk';
 import { parseArgs } from './args.js';
 import { prepareRun } from './setup.js';
 
@@ -32,7 +33,8 @@ stderr. Files are found as mermaid-lint finds them, and the config file's
                      1 if there are any.
   --indent <n|tab>   One indentation level: 1 to 8 spaces, or tab. Overrides the
                      config file's "fmt": { "indent": ... } (default: 4).
-  --quiet            Do not print a note for each diagram left unformatted.
+  --quiet            Do not print a note for each diagram left unformatted. The
+                     summary line on stderr is still printed.
   --all, --no-gitignore, --include, --exclude, --ext, --changed, --since
                      Choose files as for a lint run; see mermaid-lint --help.
 
@@ -42,6 +44,57 @@ Exit codes (a diagram left unformatted is not a failure):
      written
   2  usage error, stdin combined with paths, or no files found
 `);
+}
+
+/** What a fmt run did, for the summary line. */
+interface FmtTally {
+  /** Files read, stdin included, and files that could not be read. */
+  files: number;
+  /** Mermaid blocks found in the files that were read. */
+  diagrams: number;
+  /** Blocks changed in the files written (or, with --check, that would be). */
+  formatted: number;
+  /** Files written (or, with --check, that would be). */
+  changedFiles: number;
+  /** Blocks left unformatted, noted or not. */
+  skipped: number;
+  /** Files that could not be read or written. */
+  failed: number;
+}
+
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+
+/**
+ * The line a fmt run ends with on stderr, built like the lint run's `checked
+ * N diagrams in M files — all valid`.
+ */
+function fmtSummary(t: FmtTally, check: boolean, stdin: boolean): string {
+  const extras: string[] = [];
+  if (t.skipped > 0) {
+    extras.push(
+      chalk.yellow(`${count(t.skipped, 'diagram')} left unformatted`),
+    );
+  }
+  if (t.failed > 0) extras.push(chalk.red(`${count(t.failed, 'file')} failed`));
+  let head: string;
+  let hint = '';
+  if (t.diagrams === 0) {
+    head = `found no Mermaid diagrams in ${count(t.files, 'file')}`;
+  } else if (t.changedFiles > 0 && check) {
+    head = chalk.red(
+      `${stdin ? '<stdin>' : count(t.changedFiles, 'file')} would be reformatted`,
+    );
+    if (!stdin) hint = '; run mermaid-lint fmt';
+  } else if (t.changedFiles > 0) {
+    head = `${chalk.green(`formatted ${t.formatted} of ${count(t.diagrams, 'diagram')}`)} in ${count(t.changedFiles, 'file')}`;
+  } else {
+    const result =
+      extras.length > 0
+        ? `${t.diagrams - t.skipped} formatted`
+        : chalk.green('all formatted');
+    head = `${count(t.diagrams, 'diagram')} in ${count(t.files, 'file')} — ${result}`;
+  }
+  return `${[head, ...extras].join(', ')}${hint}`;
 }
 
 export async function runFmt(argv: string[]): Promise<number> {
@@ -59,77 +112,88 @@ export async function runFmt(argv: string[]): Promise<number> {
   const prepared = await prepareRun(args);
   if (typeof prepared === 'number') return prepared;
   const { files, fences, stdinEntry } = prepared;
-  // --indent, then the config file's fmt.indent, then formatText's default.
-  const opts = { fences, indent: args.indent ?? prepared.fmtIndent };
-  const note = (file: string, skipped: readonly FormatSkip[]) => {
-    if (args.quiet) return;
-    for (const { line, reason } of skipped) {
-      process.stderr.write(
-        `note: ${file}:${line}: left unformatted: ${FORMAT_SKIP_REASONS[reason]}\n`,
-      );
-    }
-  };
-
-  if (stdinEntry) {
-    if (files.length > 0) {
-      // stdout carries one document; formatting paths too would either mix
-      // them into it or rewrite files the caller expected left alone.
-      process.stderr.write('error: - cannot be combined with paths for fmt\n');
-      return 2;
-    }
-    // A bare diagram is formatted as one, as the lint run reads it.
-    const { text: formatted, skipped } = formatTextWithReport(
-      stdinEntry.content,
-      { ...opts, path: stdinEntry.lintPath },
-    );
-    note('<stdin>', skipped);
-    if (args.check) {
-      if (formatted === stdinEntry.content) return 0;
-      process.stderr.write('<stdin> would be reformatted\n');
-      return 1;
-    }
-    process.stdout.write(formatted);
+  if (stdinEntry && files.length > 0) {
+    // stdout carries one document; formatting paths too would either mix
+    // them into it or rewrite files the caller expected left alone.
+    process.stderr.write('error: - cannot be combined with paths for fmt\n');
+    return 2;
+  }
+  // Nothing changed is a clean run, as in the lint run, but say so.
+  if (prepared.changedSince !== undefined && files.length === 0) {
+    process.stderr.write('no changed files to format\n');
     return 0;
   }
 
-  let changed = 0;
-  let failed = 0;
+  // --indent, then the config file's fmt.indent, then formatText's default.
+  const opts = { fences, indent: args.indent ?? prepared.fmtIndent };
+  const tally: FmtTally = {
+    files: 0,
+    diagrams: 0,
+    formatted: 0,
+    changedFiles: 0,
+    skipped: 0,
+    failed: 0,
+  };
+  /** Format one document, note what it left alone, and count what it found. */
+  const format = (name: string, content: string, path: string) => {
+    const report = formatTextWithReport(content, { ...opts, path });
+    tally.diagrams += report.diagrams;
+    tally.skipped += report.skipped.length;
+    if (!args.quiet) {
+      for (const { line, reason } of report.skipped) {
+        process.stderr.write(
+          `${chalk.cyan('note:')} ${name}:${line}: left unformatted: ${FORMAT_SKIP_REASONS[reason]}\n`,
+        );
+      }
+    }
+    return report;
+  };
+  /** Count a document that was (or, with --check, would be) rewritten. */
+  const changed = (report: FormatReport) => {
+    tally.changedFiles++;
+    tally.formatted += report.formatted;
+  };
+
+  if (stdinEntry) {
+    tally.files++;
+    // A bare diagram is formatted as one, as the lint run reads it.
+    const report = format('<stdin>', stdinEntry.content, stdinEntry.lintPath);
+    if (report.text !== stdinEntry.content) changed(report);
+    if (!args.check) process.stdout.write(report.text);
+  }
+
   for (const file of files) {
+    tally.files++;
     let content: string;
     try {
       content = readFileSync(file, 'utf8');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       process.stderr.write(`warning: cannot read ${file}: ${msg}\n`);
-      failed++;
+      tally.failed++;
       continue;
     }
-    const { text: formatted, skipped } = formatTextWithReport(content, {
-      ...opts,
-      path: file,
-    });
-    note(file, skipped);
-    if (formatted === content) continue;
-    changed++;
+    const report = format(file, content, file);
+    if (report.text === content) continue;
     if (args.check) {
+      changed(report);
       process.stdout.write(`${file}\n`);
       continue;
     }
     try {
-      writeFileSync(file, formatted, 'utf8');
-      process.stderr.write(`formatted: ${file}\n`);
+      writeFileSync(file, report.text, 'utf8');
+      changed(report);
+      process.stderr.write(`${chalk.green('formatted:')} ${file}\n`);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       process.stderr.write(`error: cannot write ${file}: ${msg}\n`);
-      failed++;
+      tally.failed++;
     }
   }
 
-  if (args.check && changed > 0) {
-    process.stderr.write(
-      `${changed} file${changed === 1 ? '' : 's'} would be reformatted; run mermaid-lint fmt\n`,
-    );
-    return 1;
-  }
-  return failed > 0 ? 1 : 0;
+  process.stderr.write(
+    `${fmtSummary(tally, args.check, stdinEntry !== undefined)}\n`,
+  );
+  if (args.check && tally.changedFiles > 0) return 1;
+  return tally.failed > 0 ? 1 : 0;
 }

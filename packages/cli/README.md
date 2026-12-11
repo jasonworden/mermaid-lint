@@ -50,7 +50,8 @@ nesting, trims trailing whitespace, and collapses blank lines. Only whitespace
 changes, so diagrams render as before; frontmatter, multi-line text, and other
 diagram types are left alone. `--check` writes nothing and exits `1` if any
 file would change; `--indent <n|tab>` sets the width, overriding the config
-file's `fmt: { indent }` (default 4). See
+file's `fmt: { indent }` (default 4). Like the lint run, it ends with a
+summary line on stderr (`formatted 3 of 14 diagrams in 2 files`). See
 [docs/cli.md](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#formatting).
 
 ## Configuration

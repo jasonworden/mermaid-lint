@@ -293,7 +293,7 @@ Semantic findings are reported but never auto-changed.
 npx mermaid-lint fmt                    # rewrite the files that need it
 npx mermaid-lint fmt --check            # write nothing; list them and exit 1
 npx mermaid-lint fmt --indent 2         # 1-8 spaces, or tab (default: 4, or config fmt.indent)
-npx mermaid-lint fmt --quiet            # no note for diagrams left unformatted
+npx mermaid-lint fmt --quiet            # no note for diagrams left unformatted (the summary stays)
 npx mermaid-lint fmt "docs/**/*.md"     # a glob or explicit paths
 cat README.md | npx mermaid-lint fmt -  # Markdown on stdin, result on stdout
 ```
@@ -330,6 +330,31 @@ unclosed fence. A note is not a failure: it changes no exit code, with or
 without `--check`. `--quiet` silences the notes. Other diagram types are left
 alone by design and get no note.
 
+A run ends with a summary line on stderr, as the lint run does. Writing:
+
+```text
+formatted: docs/a.md
+formatted: docs/b.mmd
+formatted 3 of 14 diagrams in 2 files, 1 diagram left unformatted
+```
+
+With `--check`, the files that would change go to stdout, one per line, and
+the summary to stderr:
+
+```text
+14 diagrams in 6 files — all formatted
+2 files would be reformatted, 1 diagram left unformatted; run mermaid-lint fmt
+```
+
+A run that finds no diagrams says `found no Mermaid diagrams in 3 files`, and
+one where nothing changed (written or checked) says `… — all formatted`, or
+`… — 13 formatted, 1 diagram left unformatted`. `--quiet` hides the notes,
+not the summary, as the lint run's `--quiet` keeps its summary. On a color
+terminal the `formatted:` and `note:` labels and the summary are colored; set
+`NO_COLOR` (or `FORCE_COLOR`) as for the lint run. stdout, the `--check` file
+list or the stdin document, is never colored. With `--changed` or `--since`
+and nothing changed, `fmt` prints `no changed files to format` and exits `0`.
+
 Text outside Mermaid blocks is never touched. Discovery, `--include`/
 `--exclude`/`--ext`, `--all`, `--no-gitignore`, `--changed`/`--since`, and the
 config file's `files`, `ignore`, `extensions`, and `fences` work as in the lint
@@ -347,7 +372,8 @@ would change or a file cannot be read or written, and `2` on a usage or config
 error, or when no files are found.
 
 The formatter is also in the core API as `formatText` and `formatBlockBody`;
-`formatTextWithReport` returns the text and the blocks left unformatted, each
+`formatTextWithReport` returns the text, the number of Mermaid blocks found
+(`diagrams`) and changed (`formatted`), and the blocks left unformatted, each
 with its `line` and a `reason` code (`unbalanced-blocks`, `open-string`,
 `fence-indent`, `mixed-line-endings`, `unclosed-fence`, `inline-block`), and
 `FORMAT_SKIP_REASONS` holds the text the CLI prints for each.

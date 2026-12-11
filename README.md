@@ -84,7 +84,8 @@ discovered file (no `--changed`, `--since`, or `--cache`). See
 Run `npx mermaid-lint fmt` to lay out diagrams: indent blocks by nesting, trim
 trailing whitespace, and collapse blank lines, in flowchart, sequence, and
 state diagrams. Only whitespace changes, so diagrams render as before. Use
-`fmt --check` in CI. See [Formatting](docs/cli.md#formatting).
+`fmt --check` in CI. Like the lint run, it ends with a summary line on stderr.
+See [Formatting](docs/cli.md#formatting).
 
 See [docs/cli.md](docs/cli.md) for discovery modes, linting only changed files
 (`--changed` / `--since <ref>`), glob flags, stdin, JSON

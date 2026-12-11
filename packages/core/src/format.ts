@@ -151,6 +151,13 @@ export interface FormatReport {
   /** The blocks left unformatted, in document order. */
   skipped: FormatSkip[];
   /**
+   * The Mermaid blocks found, counted as the lint run counts them: every
+   * opened Mermaid fence, closed or not, or 1 for a `.mmd` file.
+   */
+  diagrams: number;
+  /** How many of those blocks the formatter changed. */
+  formatted: number;
+  /**
    * What changed, in document order: at most one run per Mermaid block,
    * from its first changed line to its last, in input line numbers. Empty
    * when `text` is the input.
@@ -460,7 +467,8 @@ export function formatText(
  *
  * @param src - Original document contents.
  * @param opts - Path, fence markers and indentation.
- * @returns The formatted text and the skipped blocks, in document order.
+ * @returns The formatted text, the skipped blocks in document order, and how
+ * many Mermaid blocks were found and how many of them changed.
  * @public
  */
 export function formatTextWithReport(
@@ -470,17 +478,23 @@ export function formatTextWithReport(
   const skipped: FormatSkip[] = [];
   const changes: FormatChange[] = [];
   if (opts?.path?.endsWith('.mmd')) {
-    const skip = (reason: FormatSkipReason): FormatReport => ({
+    const unchanged: FormatReport = {
       text: src,
-      skipped: [{ line: 1, reason }],
+      skipped,
+      diagrams: 1,
+      formatted: 0,
       changes,
+    };
+    const skip = (reason: FormatSkipReason): FormatReport => ({
+      ...unchanged,
+      skipped: [{ line: 1, reason }],
     });
     const srcLines = src.split('\n');
     const eol = lineEnding(srcLines);
     if (eol === null) {
       return isFormattable(src.replace(/\r/g, ''))
         ? skip('mixed-line-endings')
-        : { text: src, skipped, changes };
+        : unchanged;
     }
     const normalized = eol === '\r\n' ? src.replace(/\r\n/g, '\n') : src;
     // A loop, not /\n+$/: that regex is quadratic on a long run of newlines
@@ -491,22 +505,27 @@ export function formatTextWithReport(
     const body = normalized.slice(0, end);
     const laid = layoutBody(body, opts);
     if ('skip' in laid) return skip(laid.skip);
-    if (laid.text === body) return { text: src, skipped, changes };
+    if (laid.text === body) return unchanged;
     const text = (laid.text + (trailing ? '\n' : '')).replace(/\n/g, eol);
     const run = changedRun(srcLines, text.split('\n'), 1, 1);
-    return { text, skipped, changes: run ? [run] : changes };
+    return { ...unchanged, text, formatted: 1, changes: run ? [run] : changes };
   }
 
   const openRe = makeFenceOpenRe(opts?.fences ?? ALL_FENCE_MARKERS);
-  if (!openRe) return { text: src, skipped, changes };
+  if (!openRe) {
+    return { text: src, skipped, diagrams: 0, formatted: 0, changes };
+  }
   const lines = src.split('\n');
   const result: string[] = [];
+  let diagrams = 0;
+  let formatted = 0;
   let i = 0;
   while (i < lines.length) {
     const m = openRe.exec(lines[i]);
     result.push(lines[i]);
     i++;
     if (!m) continue;
+    diagrams++;
     const line = i; // the opening fence, 1-based
     const prefix = m[1];
     const closeRe = makeFenceCloseRe(prefix, m[2]);
@@ -526,6 +545,7 @@ export function formatTextWithReport(
       skipped.push({ line, reason: fenced.skip });
       result.push(...bodyLines);
     } else {
+      if (fenced.lines !== bodyLines) formatted++;
       const run = changedRun(
         bodyLines,
         fenced.lines,
@@ -538,7 +558,7 @@ export function formatTextWithReport(
     result.push(lines[i]); // the closing fence
     i++;
   }
-  return { text: result.join('\n'), skipped, changes };
+  return { text: result.join('\n'), skipped, diagrams, formatted, changes };
 }
 
 /** `'\r\n'` or `'\n'` if every line ending in `lines` agrees, else `null`. */
