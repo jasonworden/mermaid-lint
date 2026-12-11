@@ -14,6 +14,7 @@ import {
 import chalk from 'chalk';
 import { parseArgs } from './args.js';
 import { LintCache, cacheKey } from './cache.js';
+import { runCheck } from './check.js';
 import { runDoctor } from './doctor.js';
 import { runFmt } from './fmt.js';
 import { lintContent } from './lint-file.js';
@@ -30,6 +31,11 @@ import {
   formatRollup,
   shouldShowDoctorHint,
 } from './stats.js';
+import {
+  createFindingCounts,
+  printFindings,
+  printUnreadable,
+} from './text-report.js';
 
 const { version } = createRequire(import.meta.url)('../package.json') as {
   version: string;
@@ -83,6 +89,7 @@ function printHelp(): void {
        mermaid-lint explain <rule-id>
        mermaid-lint doctor [options] [paths...]
        mermaid-lint fmt [--check] [--diff] [--indent <n|tab>] [paths...] [-]
+       mermaid-lint check [--strict] [--quiet] [paths...]
 
   paths              Files or glob patterns to validate. Overrides default discovery.
   -                  Read from stdin: a bare diagram (cat file.mmd | mermaid-lint -)
@@ -92,6 +99,8 @@ function printHelp(): void {
                      rule, suppressions. See mermaid-lint doctor --help.
   fmt                Lay out diagrams (indentation, blank lines); --check for CI.
                      See mermaid-lint fmt --help.
+  check              Lint, then fmt --check, in one pass: the one command for CI
+                     and pre-commit. See mermaid-lint check --help.
   (no args)          Default: git-tracked *.md / *.mdx / *.markdown / *.mmd files.
   --all              Scan every supported file on disk; skips node_modules/.
   --no-gitignore     Scan filesystem instead of git-tracked files; finds gitignored docs.
@@ -143,33 +152,13 @@ async function runTextMode(
   stdinEntry?: StdinEntry,
   cache?: LintCache,
 ): Promise<number> {
-  let blockCount = 0;
-  let failures = 0;
-  let warningCount = 0;
+  const counts = createFindingCounts();
   const tally = createTally();
 
   // Under --strict a warning fails the run, which makes it a failure for
   // reporting too — `--quiet` promises "only failures + summary", so silencing
   // it would exit 1 with nothing to act on.
   const showWarnings = !quiet || strict;
-
-  // A non-syntax finding: an "error"-severity one fails the run like a parse
-  // error; a warning only counts (and prints unless --quiet).
-  const reportFinding = (path: string, d: Diagnostic) => {
-    if (d.severity === 'error') {
-      failures++;
-      process.stdout.write(
-        `${chalk.bold(path)}:${d.line}:${d.column}: ${chalk.red('error:')} ${d.ruleId}: ${d.message}\n`,
-      );
-    } else {
-      warningCount++;
-      if (showWarnings) {
-        process.stdout.write(
-          `${chalk.bold(path)}:${d.line}:${d.column}: ${chalk.yellow('warning:')} ${d.ruleId}: ${d.message}\n`,
-        );
-      }
-    }
-  };
 
   // `lintPath` decides how the text is read (see StdinEntry); `filePath` is
   // how it is reported.
@@ -181,32 +170,13 @@ async function runTextMode(
   ) => {
     const result = await lintContent(lintPath, text, rules, fences, fileCache);
     addFile(tally, filePath, result);
-    const { blocks, document } = result;
-    for (const block of blocks) {
-      blockCount++;
-      for (const d of block.diagnostics) {
-        if (d.ruleId === SYNTAX_RULE_ID) {
-          failures++;
-          const msg = d.message.replace(/\s*\n\s*/g, ' | ');
-          const fixableSuffix = d.fixable ? ' (fixable with --fix)' : '';
-          process.stdout.write(
-            `${chalk.bold(filePath)}:${d.line}:${d.column}: ${chalk.red('parse error:')} ${msg}${fixableSuffix}\n`,
-          );
-          if (d.suggestion !== undefined) {
-            process.stdout.write(`  did you mean: ${d.suggestion}\n`);
-          }
-        } else {
-          reportFinding(filePath, d);
-        }
-      }
-    }
-    for (const d of document) reportFinding(filePath, d);
+    printFindings(filePath, result, showWarnings, counts);
   };
 
   if (stdinEntry) {
     if (!quiet)
       process.stderr.write(chalk.dim(`scanning ${stdinEntry.path}\n`));
-    const before = blockCount;
+    const before = counts.blocks;
     await processContent(
       stdinEntry.path,
       stdinEntry.content,
@@ -215,7 +185,11 @@ async function runTextMode(
     );
     // Read as Markdown and nothing found: most likely a bare diagram whose
     // header keyword is misspelled or unknown, which would otherwise pass.
-    if (!quiet && blockCount === before && stdinEntry.content.trim() !== '') {
+    if (
+      !quiet &&
+      counts.blocks === before &&
+      stdinEntry.content.trim() !== ''
+    ) {
       process.stderr.write(
         'note: no Mermaid diagram on stdin. It is read as Markdown unless its first statement is a diagram type (flowchart, sequenceDiagram, ...).\n',
       );
@@ -228,17 +202,15 @@ async function runTextMode(
     try {
       text = readFileSync(file, 'utf8');
     } catch (err: unknown) {
-      failures++;
+      counts.failures++;
       addUnreadable(tally);
-      const msg = err instanceof Error ? err.message : String(err);
-      process.stdout.write(
-        `${chalk.bold(file)}:0:0: ${chalk.red('parse error:')} cannot read file: ${msg}\n`,
-      );
+      printUnreadable(file, err);
       continue;
     }
     await processContent(file, text, cache);
   }
 
+  const { blocks: blockCount, failures, warnings: warningCount } = counts;
   // Strict warnings make the run fail, so the summary must not call it valid.
   const strictFailure = strict && warningCount > 0;
   const resultStr =
@@ -560,6 +532,9 @@ async function main(argv: string[]): Promise<number> {
   }
   if (argv[0] === 'fmt') {
     return runFmt(argv.slice(1));
+  }
+  if (argv[0] === 'check') {
+    return runCheck(argv.slice(1));
   }
   const args = parseArgs(argv, 'lint');
   if (args.help) {

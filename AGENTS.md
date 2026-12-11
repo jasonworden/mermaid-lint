@@ -21,7 +21,7 @@ these are *warnings*, opt-in via `strict`. See
 | Package | What it is |
 |---|---|
 | `@mermaid-lint/core` | The engine: extraction, validation, semantic checks, discovery, config, autofix. Everything else depends on it. |
-| `@mermaid-lint/cli` | `mermaid-lint` command — scans files / stdin, `--fix`, text, JSON, or SARIF output, `fmt` (whitespace-only layout of flowchart, sequence, and state diagrams), and `doctor` (a read-only repo report). |
+| `@mermaid-lint/cli` | `mermaid-lint` command — scans files / stdin, `--fix`, text, JSON, or SARIF output, `fmt` (whitespace-only layout of flowchart, sequence, and state diagrams), `check` (lint then `fmt --check` in one pass, for CI and pre-commit), and `doctor` (a read-only repo report). |
 | `@mermaid-lint/markdownlint` | markdownlint async custom rules — one per check (`mermaid-syntax` + `mermaid-<rule-id>`); `recommended`/`all` bundles. `mermaid-syntax` also emits `fixInfo`, so `markdownlint-cli2 --fix` mechanically corrects blocks (arrows, missing colons) via core's `fixBlockBody`. |
 | `@mermaid-lint/remark` | remark-lint plugin (`strict` + per-rule `rules` options). remark has no lint-fixer API, so autofix ships as a **separate transformer** `remarkMermaidFix` (mutates `Code` node values via core's `fixBlockBody`); takes effect on `remark --output`. |
 | `@mermaid-lint/textlint` | textlint rule (`strict` + per-rule `rules` options); also a **fixer** (`{ linter, fixer }`), so `textlint --fix` mechanically corrects blocks via core's `fixBlockBody` (whole-node `replaceText`). |
@@ -139,7 +139,7 @@ pnpm test                                      # vitest run (core, cli, adapters
 pnpm --filter @mermaid-lint/jest test          # jest adapter suite
 pnpm --filter mermaid-lint-vscode test:e2e     # VS Code extension-host e2e (needs a display)
 pnpm lint                                       # biome check . (lint + format)
-pnpm lint:mermaid                               # our own CLI on the repo's diagrams: lint + fmt --check (needs build)
+pnpm lint:mermaid                               # our own CLI on the repo's diagrams: `check` (lint + fmt --check; needs build)
 ```
 
 **If a script stops with `ERR_PNPM_VERIFY_DEPS_BEFORE_RUN`, run `pnpm install`.**

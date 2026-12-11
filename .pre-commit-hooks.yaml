@@ -3,7 +3,7 @@
 #   - repo: https://github.com/jasonworden/mermaid-lint
 #     rev: v0.67.0
 #     hooks:
-#       - id: mermaid-lint
+#       - id: mermaid-lint-check
 #
 # pre-commit installs this repo's root, a private pnpm workspace with no bin, so
 # the command comes from the published CLI in additional_dependencies. Its
@@ -13,6 +13,18 @@
 # pre-commit 4.7.0 is the first release that installs a node hook repo with
 # `npm install git+file://...`. Earlier releases run a bare `npm install` in the
 # repo root, which can't resolve the root's pnpm `catalog:` dev dependencies.
+#
+# `check` (lint, then fmt --check, in one run) exists from @mermaid-lint/cli
+# 0.68.0. It is the one to recommend: pre-commit can't chain two commands in
+# one hook, and lint without the fmt hook is easy to set up by mistake.
+- id: mermaid-lint-check
+  name: mermaid-lint check
+  description: Validate Mermaid diagrams and fail on any that need formatting.
+  language: node
+  entry: mermaid-lint check
+  additional_dependencies: ['@mermaid-lint/cli@0.67.0']
+  files: \.(md|mdx|markdown|mmd)$
+  minimum_pre_commit_version: '4.7.0'
 - id: mermaid-lint
   name: mermaid-lint
   description: Validate Mermaid diagrams in Markdown and .mmd files.

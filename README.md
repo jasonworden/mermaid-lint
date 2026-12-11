@@ -86,7 +86,8 @@ discovered file (no `--changed`, `--since`, or `--cache`). See
 Run `npx mermaid-lint fmt` to lay out diagrams: indent blocks by nesting, trim
 trailing whitespace, and collapse blank lines, in flowchart, sequence, and
 state diagrams. Only whitespace changes, so diagrams render as before. Use
-`fmt --check` in CI (`fmt --diff` also prints what would change). Like the
+`fmt --check` in CI (`fmt --diff` also prints what would change), or
+`mermaid-lint check`, which runs the lint and `fmt --check` in one pass. Like the
 lint run, it ends with a summary line on stderr. See
 [Formatting](docs/cli.md#formatting). markdownlint, remark, and textlint can
 also report unformatted diagrams through an opt-in, report-only rule
@@ -118,6 +119,18 @@ and CI usage.
 Framework-specific setup notes live in [docs/integrations/README.md](docs/integrations/README.md).
 
 ## GitHub Actions
+
+In CI and pre-commit, run `mermaid-lint check`: it lints every diagram and
+checks its layout as `fmt --check` does, in one run, and fails on either. A
+pipeline that runs only `mermaid-lint` leaves formatting unchecked.
+
+```yaml
+- run: npx mermaid-lint check
+```
+
+The `pre-commit` hook is `mermaid-lint-check`; see
+[docs/ci-and-precommit.md](docs/ci-and-precommit.md). For inline PR
+annotations, use the action:
 
 ```yaml
 - uses: jasonworden/mermaid-lint-action@v1
