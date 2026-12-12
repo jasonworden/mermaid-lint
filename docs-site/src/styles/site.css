@@ -142,3 +142,11 @@ pre.mermaid svg {
 [data-has-hero] .expressive-code {
   --ec-brdRad: 0.75rem;
 }
+
+/* Every page's title is in the display font, like the wordmark and the home
+   page. Headings inside a page stay in the body font, which scans better in
+   reference pages. */
+h1#_top {
+  font-family: var(--ml-font-display);
+  font-weight: 600;
+}

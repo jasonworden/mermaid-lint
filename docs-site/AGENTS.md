@@ -82,8 +82,8 @@ pnpm vitest run docs-site/test       # tests; built-site.test.ts skips without d
   not move on a click, and keeps every diagram laid out: Mermaid measures a
   diagram in place, and one under `display: none` is drawn with no sizes.
 - **The display font is Fredoka** (`@fontsource-variable/fredoka`, loaded by
-  `SiteTitle.astro`, exposed as `--ml-font-display`): the wordmark and the home
-  page's headings only. Body text stays Starlight's.
+  `SiteTitle.astro`, exposed as `--ml-font-display`): the wordmark, every
+  page's `h1` and the home page's headings only. Body text stays Starlight's.
 
 ## External links
 
