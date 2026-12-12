@@ -1,0 +1,78 @@
+# Configuration
+
+mermaid-lint auto-discovers a config file in your project root. Supported names (in priority order):
+
+- `mermaid-lint.config.js` / `.cjs` / `.mjs`
+- `.mermaidlintrc` / `.mermaidlintrc.json`
+- `.mermaidlintrc.js` / `.cjs` / `.mjs`
+- `package.json` → `"mermaidLint"` field
+
+CLI flags always override config values. A starter template is provided at [`mermaid-lint.config.example.js`](../mermaid-lint.config.example.js).
+
+```js
+// mermaid-lint.config.js
+export default {
+  // Glob patterns to validate (used when no CLI paths given and --all not set)
+  files: ['docs/**/*.md', '**/*.mmd'],
+
+  // Glob patterns to exclude
+  ignore: ['node_modules/**', 'dist/**'],
+
+  // Treat semantic warnings as errors — equivalent to --strict
+  strict: false,
+
+  // false disables ALL semantic rules — equivalent to --no-semantic
+  semantic: true,
+
+  // Per-rule severity ('off' | 'warn' | 'error'), layered over the defaults.
+  // Most rules default to 'warn'; 'duplicate-ids' and
+  // 'frontmatter-must-be-first' default to 'error'.
+  rules: {
+    'prefer-flowchart': 'warn',  // legacy `graph` keyword → prefer `flowchart`
+    'require-direction': 'warn', // `flowchart`/`graph` with no direction (defaults to TD)
+    'no-experimental': 'warn',   // `*-beta` diagram types (unstable syntax)
+    'duplicate-ids': 'error',    // same node id, conflicting labels (wrong output)
+  },
+
+  // 'text' (default), 'json', or 'sarif'
+  format: 'text',
+
+  // Code-fence markers to recognize. Defaults to both, matching CommonMark:
+  //   'backtick' → ```mermaid … ```
+  //   'tilde'    → ~~~mermaid … ~~~
+  // Restrict to ['backtick'] to ignore tilde fences.
+  fences: ['backtick', 'tilde'],
+
+  // `mermaid-lint fmt` settings: one indentation level, 1-8 spaces or 'tab'
+  // (default 4). `--indent` overrides it.
+  fmt: { indent: 4 },
+
+  // Which mermaid gives the verdict when the fast parser rejects a diagram:
+  // 'bundled' (default) is the copy mermaid-lint ships; 'project' is the one
+  // your project installs. See "Using your project's mermaid".
+  mermaid: 'bundled',
+};
+```
+
+Or as JSON in `.mermaidlintrc.json`:
+
+```json
+{
+  "files": ["docs/**/*.md"],
+  "ignore": ["dist/**"],
+  "strict": true
+}
+```
+
+Or inline in `package.json`:
+
+```json
+{
+  "mermaidLint": {
+    "ignore": ["dist/**"],
+    "strict": true
+  }
+}
+```
+
+To have the verdict come from the `mermaid` your project installs instead of the bundled copy, see [Using your project's mermaid](project-mermaid.md).

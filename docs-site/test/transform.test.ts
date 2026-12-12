@@ -92,12 +92,10 @@ describe('resolveLink', () => {
       kind: 'site',
       url: '/integrations/vitest/',
     });
-    expect(resolveLink('#using-your-projects-mermaid', gettingStarted)).toEqual(
-      {
-        kind: 'site',
-        url: '/configuration/#using-your-projects-mermaid',
-      },
-    );
+    expect(resolveLink('docs/project-mermaid.md', readmePage)).toEqual({
+      kind: 'site',
+      url: '/configuration/project-mermaid/',
+    });
     expect(resolveLink('../../README.md#configuration', remarkPage)).toEqual({
       kind: 'site',
       url: '/configuration/',
@@ -105,7 +103,7 @@ describe('resolveLink', () => {
   });
 
   it('keeps an anchor on the current page and sends no anchor to the landing page', () => {
-    expect(resolveLink('#configuration', page('configuration'))).toEqual({
+    expect(resolveLink('#configuration', gettingStarted)).toEqual({
       kind: 'site',
       url: '/configuration/',
     });
@@ -237,16 +235,16 @@ describe('renderPage', () => {
 
 describe('review fixes', () => {
   it('resolves README anchors against the README text it is given', () => {
-    const before = '# T\n\n## Configuration\n\n### Old\n';
-    const after = '# T\n\n## Configuration\n\n### New\n';
+    const before = '# T\n\n## Diagram types\n\n### Old\n';
+    const after = '# T\n\n## Diagram types\n\n### New\n';
     expect(readmeOwnersFrom(before).has('new')).toBe(false);
-    expect(readmeOwnersFrom(after).get('new')).toBe('Configuration');
+    expect(readmeOwnersFrom(after).get('new')).toBe('Diagram types');
     expect(() => resolveLink('#new', gettingStarted, before)).toThrow(
       'broken link #new',
     );
     expect(resolveLink('#new', gettingStarted, after)).toEqual({
       kind: 'site',
-      url: '/configuration/#new',
+      url: '/diagram-types/#new',
     });
   });
 
