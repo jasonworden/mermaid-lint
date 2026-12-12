@@ -1,10 +1,12 @@
 import { fileURLToPath } from 'node:url';
 import type { AstroIntegration } from 'astro';
 import { PAGES } from './manifest.js';
+import { rulePages } from './rule-pages.js';
 import { syncContent } from './sync.js';
 
 /**
- * Generates the docs pages from the repo's Markdown. Paths come from Astro's
+ * Generates the docs pages from the repo's Markdown, and one page per rule
+ * from core's rule data. Paths come from Astro's
  * resolved project root rather than `import.meta.url`, which Vite changes when
  * it bundles `astro.config.ts`.
  */
@@ -13,12 +15,15 @@ export function contentSync(): AstroIntegration {
   return {
     name: 'mermaid-lint-content-sync',
     hooks: {
-      'astro:config:setup': ({ config, logger }) => {
+      'astro:config:setup': async ({ config, logger }) => {
         const root = fileURLToPath(config.root);
         options = {
           repoRoot: fileURLToPath(new URL('../', config.root)),
           outDir: `${root}src/content/docs`,
           assetsDir: `${root}public/repo-assets`,
+          // From the built core, so they change only when it is rebuilt: a
+          // dev server keeps the pages it started with.
+          generated: await rulePages(),
         };
         const { pages, assets } = syncContent(options);
         logger.info(`generated ${pages} pages and ${assets} images`);

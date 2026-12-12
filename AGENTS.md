@@ -69,6 +69,12 @@ core's formatter, never the lint adapter.
   nothing under `rules/` imports from a sibling, so a shared helper belongs in
   `helpers.ts`. A new rule goes in its diagram's module and gets appended to
   `registry.ts`; its tests go in the matching `test/semantic/<diagram>.test.ts`.
+- `rule-examples/` — each rule's example pair (`incorrect`, `correct`), one
+  file per diagram type, named as the module under `semantic/rules/` that holds
+  the rule. They are part of `explainRule`, so `mermaid-lint explain`, the MCP
+  rule resources and the docs site's page per rule all show them. `index.ts`
+  lists the groups in the order the rules index does; `RULE_GROUPS` in
+  `rules.ts` is that list with each group's rule ids.
 - `markdown-adapter.ts` — `blockToDiagnostics` / `lintMarkdown` / `lintDocument` (the shared API; `lintDocument` returns per-block plus document-level findings and is what the CLI uses).
 - `config.ts` — `.mermaidlintrc` / config-file loading (`findConfig` / `loadConfig`) and `validateConfig`, the one check of config values every integration shares.
 - `fix.ts` — `--fix` autofixer. `fix-and-format.ts` — `fixAndFormat`, the two in order, for `mermaid-lint fix` and MCP `tidy_mermaid`. `format.ts` — `mermaid-lint fmt`: whitespace-only layout, free to change line counts, so never wired into the host fixers. `discover.ts` — file discovery. `type-detect.ts` — diagram-type sniffing.
@@ -367,10 +373,21 @@ Workflow rules:
   drift.
 - **Semantic rule docs stay in sync.** When adding, removing, renaming, or
   changing a semantic rule, update the rule metadata in
-  `packages/core/src/rules.ts`, the rule reference in
+  `packages/core/src/rules.ts`, its example pair in
+  `packages/core/src/rule-examples/<diagram>.ts`, the rule's entry in its
+  group's row of the Rule Reference table in
   [docs/semantic-rules.md](docs/semantic-rules.md), and the README "Diagram
   types" related-rules column. `pnpm test` includes a coverage check that fails
   when these drift.
+- **Every rule has an example pair, and the tests run it.** `incorrect` is a
+  whole diagram that mermaid.js accepts and only this rule reports; `correct`
+  is the same diagram fixed, clean under the default rules (bar
+  `no-experimental`). `packages/core/test/rule-examples.test.ts` checks all of
+  that for every rule, so an example cannot drift from what the rule does. The
+  rule's page at docs.mermaidlint.com/rules/`<rule-id>`/ is generated from the
+  pair at site build (`docs-site/src/content-sync/rule-pages.ts`), with the
+  linter's real output for `incorrect`; there is no Markdown file to edit for
+  it. Keep the examples short and realistic: they are rendered on that page.
 - **A rule that names a line number in its message must map it with
   `ctx.fileLine`.** Rules count from the diagram body, but messages are read
   beside a `file:line` position, and inside a Markdown fence the two disagree.

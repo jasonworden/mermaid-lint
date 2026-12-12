@@ -37,6 +37,17 @@ pnpm vitest run docs-site/test       # tests; built-site.test.ts skips without d
   synced into the gitignored `src/content/docs/`; only `index.mdx` is
   hand-written. A new `docs/*.md`, package README or root-README `##` section
   needs an entry there or `test/manifest.test.ts` fails.
+- **The page per rule (`/rules/<rule-id>/`) has no Markdown source.**
+  `src/content-sync/rule-pages.ts` builds each one from core's `explainRule`
+  and lints the rule's incorrect example for the output it shows; the sync
+  writes them beside the manifest pages. They are in no sidebar group: the
+  rules index (`docs/semantic-rules.md`) links to each. To change a page's
+  examples, edit `packages/core/src/rule-examples/`, rebuild core and restart
+  the dev server; to change its layout, edit `rule-pages.ts`.
+- **A link to `https://docs.mermaidlint.com/...` in source Markdown becomes a
+  site path**, so it works in a dev server and the link validator checks it.
+  That is how the rules index links to the rule pages while still working on
+  GitHub.
 - **Source Markdown stays plain GFM** (no frontmatter, MDX or Starlight
   syntax): it also renders on GitHub and npm, and the sync rewrites links by
   source offset.

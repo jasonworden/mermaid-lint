@@ -1,0 +1,182 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  ALL_RULE_IDS,
+  type Diagnostic,
+  RULE_DEFAULTS,
+  RULE_GROUPS,
+  type ResolvedRules,
+  type RuleId,
+  explainRule,
+  lintDocument,
+  resolveRules,
+  validateWithMermaidJS,
+} from '@mermaid-lint/core';
+
+const REPO = 'https://github.com/jasonworden/mermaid-lint';
+
+/** A page the sync writes that has no Markdown source in the repo. */
+export interface GeneratedPage {
+  /** No leading or trailing slash, e.g. 'rules/duplicate-ids'. */
+  slug: string;
+  title: string;
+  /** Plain text for the page's meta description. */
+  description: string;
+  /** Repo-relative path of the file to edit to change the page. */
+  source: string;
+  /** Markdown, without frontmatter. */
+  body: string;
+}
+
+/**
+ * Above the incorrect example's diagram. True whether the drawing is merely
+ * wrong or is Mermaid's error graphic: a few diagrams parse and then fail in
+ * the renderer.
+ */
+const DRAWS = 'Mermaid parses this without an error. This is what it draws:';
+
+/** The name the examples are linted under, and shown with. */
+const EXAMPLE_FILE = 'example.mmd';
+
+/**
+ * Every rule off but one, at its default severity (`warn` when that is
+ * `off`), so an example's output shows this rule's findings and no others.
+ * Core's rule-examples.test.ts runs the examples the same way.
+ */
+function onlyRule(ruleId: RuleId): ResolvedRules {
+  const severity = RULE_DEFAULTS[ruleId];
+  return {
+    ...resolveRules({ semantic: false }),
+    [ruleId]: severity === 'off' ? 'warn' : severity,
+  };
+}
+
+/** One finding as `mermaid-lint` prints it, without color. */
+function reportLine(d: Diagnostic): string {
+  return `${EXAMPLE_FILE}:${d.line}:${d.column}: ${d.severity}: ${d.ruleId}: ${d.message}`;
+}
+
+/**
+ * What `mermaid-lint` prints for `source` with only `ruleId` on. The source is
+ * linted as a real file, because `click-target-not-found` resolves its targets
+ * beside the linted file and stays quiet when that file is not on disk.
+ */
+export async function exampleOutput(
+  ruleId: RuleId,
+  source: string,
+): Promise<string> {
+  const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-rule-page-'));
+  try {
+    const path = join(dir, EXAMPLE_FILE);
+    writeFileSync(path, `${source}\n`);
+    const { blocks, document } = await lintDocument(
+      path,
+      `${source}\n`,
+      {},
+      onlyRule(ruleId),
+    );
+    return [...blocks.flatMap((b) => b.diagnostics), ...document]
+      .sort((a, b) => a.line - b.line || a.column - b.column)
+      .map(reportLine)
+      .join('\n');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** A fence long enough to hold `text`, whatever backtick runs it contains. */
+function fence(lang: string, text: string): string {
+  const longest = Math.max(
+    2,
+    ...[...text.matchAll(/`+/g)].map((run) => run[0].length),
+  );
+  const ticks = '`'.repeat(longest + 1);
+  return `${ticks}${lang}\n${text}\n${ticks}`;
+}
+
+/** The source as a code block and, when mermaid.js accepts it, the diagram. */
+async function example(source: string, rendersAs: string): Promise<string> {
+  const code = fence(`mmd title="${EXAMPLE_FILE}"`, source);
+  if (!(await validateWithMermaidJS(source)).ok) return code;
+  return `${code}\n\n${rendersAs}\n\n${fence('mermaid', source)}`;
+}
+
+function sourceFiles(groupId: string): { rule: string; tests: string } {
+  return groupId === 'suppressions'
+    ? {
+        rule: 'packages/core/src/suppress.ts',
+        tests: 'packages/core/test/suppress.test.ts',
+      }
+    : {
+        rule: `packages/core/src/semantic/rules/${groupId}.ts`,
+        tests: `packages/core/test/semantic/${groupId}.test.ts`,
+      };
+}
+
+/** The page for one rule, at `rules/<ruleId>`. */
+export async function rulePage(ruleId: RuleId): Promise<GeneratedPage> {
+  const { defaultSeverity, docsScope, description, examples } =
+    explainRule(ruleId);
+  const group = RULE_GROUPS.find((g) => g.ruleIds.includes(ruleId));
+  if (!group) throw new Error(`rule "${ruleId}" is in no group`);
+  const output = await exampleOutput(ruleId, examples.incorrect);
+  if (output === '') {
+    throw new Error(`rule "${ruleId}" does not report its incorrect example`);
+  }
+  const files = sourceFiles(group.id);
+  const enabled = defaultSeverity === 'off' ? 'warn' : defaultSeverity;
+  const configure =
+    defaultSeverity === 'off'
+      ? `This rule is off by default. Turn it on in your [config](/configuration/) with \`"warn"\` or \`"error"\`:\n\n${fence('json', `{\n  "rules": {\n    "${ruleId}": "warn"\n  }\n}`)}`
+      : `It is \`${defaultSeverity}\` by default. Change that in your [config](/configuration/) with \`"off"\`, \`"warn"\` or \`"error"\`:\n\n${fence('json', `{\n  "rules": {\n    "${ruleId}": "off"\n  }\n}`)}`;
+  const suppress =
+    group.id === 'suppressions'
+      ? ''
+      : `\n\nTo silence one finding and keep the rule on, put a [suppression directive](/rules/#suppressions) above the line, with a reason:\n\n${fence('text', `%% mermaid-lint-disable-next-line ${ruleId}: <reason>`)}`;
+
+  const body = `| Default | Applies to | Group |
+|---|---|---|
+| \`${defaultSeverity}\` | ${docsScope} | ${group.title}, in [all rules](/rules/#rule-reference) |
+
+${description}.
+
+## Incorrect
+
+${await example(examples.incorrect, DRAWS)}
+
+\`mermaid-lint\` reports${defaultSeverity === 'off' ? `, with the rule set to \`${enabled}\`` : ''}:
+
+${fence('text', output)}
+
+## Correct
+
+${await example(examples.correct, 'The fixed diagram:')}
+
+## Configure
+
+${configure}${suppress}
+
+## See also
+
+- \`mermaid-lint explain ${ruleId}\` prints this rule's summary and examples in a terminal.
+- [All rules](/rules/#rule-reference), by diagram type.
+- The rule's [source](${REPO}/blob/main/${files.rule}) and [tests](${REPO}/blob/main/${files.tests}).
+`;
+
+  return {
+    slug: `rules/${ruleId}`,
+    title: ruleId,
+    description: `${description.replaceAll('`', '')}.`,
+    source: `packages/core/src/rule-examples/${group.id}.ts`,
+    body,
+  };
+}
+
+/** One page per rule, in `ALL_RULE_IDS` order. */
+export async function rulePages(): Promise<GeneratedPage[]> {
+  const pages: GeneratedPage[] = [];
+  // One at a time: each lint can load mermaid.js's parser for a diagram type.
+  for (const ruleId of ALL_RULE_IDS) pages.push(await rulePage(ruleId));
+  return pages;
+}

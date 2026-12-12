@@ -34,7 +34,7 @@ npx mermaid-lint --fix                  # autofix mechanical issues
 npx mermaid-lint --fix "docs/**/*.md"   # autofix only matching files
 npx mermaid-lint --cache                # skip files unchanged since the last --cache run
 npx mermaid-lint --watch "docs/**/*.md" # re-lint each file when you save it (see Watch Mode below)
-npx mermaid-lint explain no-self-loop   # print a rule's default severity, scope, and rationale
+npx mermaid-lint explain no-self-loop   # print a rule's default severity, scope, rationale and examples
 npx mermaid-lint doctor                 # report on the repo's diagrams (see Doctor below)
 npx mermaid-lint fmt                    # lay out diagrams: indentation, blank lines (see Formatting below)
 npx mermaid-lint fmt --check            # in CI: exit 1 if any diagram needs formatting

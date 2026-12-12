@@ -10,6 +10,7 @@ import {
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import type { StarlightUserConfig } from '@astrojs/starlight/types';
 import { GROUPS, PAGES, type PageEntry } from './manifest.js';
+import type { GeneratedPage } from './rule-pages.js';
 import { renderPage } from './transform.js';
 
 const EDIT_BASE = 'https://github.com/jasonworden/mermaid-lint/edit/main';
@@ -23,6 +24,8 @@ export interface SyncOptions {
   assetsDir: string;
   /** The pages to generate; defaults to the manifest. */
   pages?: PageEntry[];
+  /** Pages with no Markdown source in the repo, such as one per rule. */
+  generated?: GeneratedPage[];
 }
 
 /** Plain scalars YAML would read as a boolean, null or number. */
@@ -39,6 +42,14 @@ function yamlScalar(value: string): string {
 
 function frontmatter(page: PageEntry): string {
   return `---\ntitle: ${yamlScalar(page.title)}\neditUrl: ${EDIT_BASE}/${page.source}\n---\n`;
+}
+
+/**
+ * A generated page is in no sidebar group, so it gets no previous/next links,
+ * which would otherwise point at whatever pages Starlight sorts beside it.
+ */
+function generatedFrontmatter(page: GeneratedPage): string {
+  return `---\ntitle: ${yamlScalar(page.title)}\ndescription: ${yamlScalar(page.description)}\neditUrl: ${EDIT_BASE}/${page.source}\nprev: false\nnext: false\n---\n`;
 }
 
 /** Name of the record of what the last sync wrote, inside `outDir`. */
@@ -84,7 +95,7 @@ function readRecord(outDir: string): SyncRecord {
 }
 
 /**
- * Writes one `<outDir>/<slug>.md` per page and copies assets to
+ * Writes one `<outDir>/<slug>.md` per page (manifest and generated) and copies assets to
  * `<assetsDir>/<repoPath>`. Deletes only files it wrote itself: the paths of
  * the previous run are kept in `<outDir>/.generated.json`, and exactly those no
  * longer generated are removed (with directories it created, once empty).
@@ -109,6 +120,13 @@ export function syncContent(opts: SyncOptions): {
       join(opts.outDir, `${page.slug}.md`),
       `${frontmatter(page)}${rendered.body}`,
     );
+  }
+  for (const page of opts.generated ?? []) {
+    const path = join(opts.outDir, `${page.slug}.md`);
+    if (files.has(path)) {
+      throw new Error(`two pages share the slug "${page.slug}"`);
+    }
+    files.set(path, `${generatedFrontmatter(page)}${page.body}`);
   }
 
   mkdirSync(opts.outDir, { recursive: true });

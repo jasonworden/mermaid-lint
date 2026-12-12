@@ -19,116 +19,50 @@ default to `error`, because none leaves a judgment call to the reader:
 
 ## Rule Reference
 
-The **Flags** column is the text `mermaid-lint explain <rule-id>` prints. Its
-source is `RULE_METADATA` in `packages/core/src/rules.ts`, and
-`packages/core/test/rule-docs.test.ts` fails when a cell and its entry there
-differ — reword both together.
+Every rule has its own page on the docs site: what it flags, a diagram it
+reports with the output `mermaid-lint` prints for it, and the same diagram
+fixed. The rules are listed here by the diagram type they check, and each name
+links to its page. `mermaid-lint explain <rule-id>` prints the same summary
+and examples in a terminal.
 
-| Rule | Default | Flags | Scope |
-|---|---|---|---|
-| `duplicate-ids` | `error` | Same node id declared twice with conflicting labels; Mermaid silently drops one | flowchart / graph / swimlane-beta / agentflow |
-| `prefer-flowchart` | `warn` | The legacy `graph` keyword; `flowchart` is current and enables per-subgraph `direction` | graph |
-| `require-direction` | `warn` | `flowchart`/`graph` with no direction; silently defaults to `TD` | flowchart / graph |
-| `no-experimental` | `warn` | `*-beta` diagram types; unstable syntax that may break on a Mermaid upgrade | all |
-| `xychart-missing-x-axis` | `warn` | An `xychart-beta` with one or more series but no `x-axis`; the horizontal scale or labels are implicit | xychart-beta |
-| `xychart-missing-y-axis` | `warn` | An `xychart-beta` with one or more series but no `y-axis`; the vertical scale or units are implicit | xychart-beta |
-| `xychart-no-series` | `warn` | An `xychart-beta` with no `line [...]` or `bar [...]` series; parses but renders empty | xychart-beta |
-| `xychart-series-length-mismatch` | `warn` | An `xychart-beta` whose series lengths do not match each other or a categorical `x-axis` label count | xychart-beta |
-| `radar-no-curves` | `warn` | A `radar-beta` with no `curve` rows; parses but renders an empty grid | radar-beta |
-| `radar-curve-length-mismatch` | `warn` | A `radar-beta` positional `curve` whose value count does not match the declared axis count; renders a misaligned polygon | radar-beta |
-| `radar-duplicate-axis` | `warn` | A `radar-beta` with two axes rendering the same label | radar-beta |
-| `treemap-zero-value` | `warn` | A `treemap-beta` leaf with a value of `0`; renders as an invisible (zero-area) rectangle | treemap-beta |
-| `treemap-no-leaves` | `warn` | A `treemap-beta` with no row carrying a value; every rectangle is sized from leaf values, so it renders empty | treemap-beta |
-| `treemap-duplicate-sibling` | `warn` | Two `treemap-beta` rows with the same label under one parent; renders two identically labeled boxes | treemap-beta |
-| `treemap-branch-with-value` | `warn` | A `treemap-beta` row carrying a value with rows indented under it; Mermaid treats it as a leaf and silently re-parents those rows | treemap-beta |
-| `sankey-non-positive-value` | `warn` | A `sankey-beta` link with a value of `0` or below; the flow has no positive weight | sankey-beta |
-| `sankey-duplicate-link` | `warn` | The same `source,target` pair repeated, even with a different value; links stack and the duplicate is usually accidental | sankey-beta |
-| `sankey-self-loop` | `warn` | A `sankey-beta` link whose source and target are the same; usually a copy-paste mistake | sankey-beta |
-| `block-no-blocks` | `warn` | A `block-beta` diagram with no block declarations; parses but renders empty | block-beta |
-| `packet-no-fields` | `warn` | A `packet-beta` diagram with no bit-range field rows; parses but renders empty | packet-beta |
-| `packet-empty-labels` | `warn` | A `packet-beta` field with an empty label; renders a blank cell | packet-beta |
-| `architecture-no-elements` | `warn` | An `architecture-beta` diagram with no services, groups, or junctions; parses but renders empty | architecture-beta |
-| `architecture-no-edges` | `warn` | An `architecture-beta` diagram with declared elements but no edges; usually incomplete | architecture-beta |
-| `architecture-duplicate-edge` | `warn` | The same architecture connection defined more than once; usually a copy-paste mistake | architecture-beta |
-| `no-duplicate-edges` | `warn` | The same edge defined more than once; renders stacked, usually a copy-paste mistake | flowchart / graph / swimlane-beta / agentflow |
-| `no-self-loop` | `warn` | A node with an edge to itself (`A --> A`); almost always unintentional | flowchart / graph / swimlane-beta / agentflow |
-| `no-empty-labels` | `warn` | A node with an empty label (`A[ ]`); renders a blank shape | flowchart / graph / swimlane-beta / agentflow |
-| `no-orphan-nodes` | `off` | A node declared but never connected by an edge. Off by default because it can false-positive on subgraph-only members | flowchart / graph / swimlane-beta / agentflow |
-| `no-duplicate-node-declarations` | `warn` | The same node id declared more than once with the same label; usually copy-paste noise | flowchart / graph / swimlane-beta / agentflow |
-| `no-activate-without-deactivate` | `warn` | An `activate`/`+` with no matching `deactivate`/`-` or vice versa; leaves a dangling activation bar | sequenceDiagram |
-| `prefer-explicit-participants` | `off` | A participant used in a message before being declared; Mermaid auto-creates it | sequenceDiagram |
-| `sequence-duplicate-participant` | `warn` | The same participant or actor id declared more than once; ordering and labels become ambiguous | sequenceDiagram |
-| `class-duplicate-class` | `warn` | The same class declared more than once; Mermaid merges declarations, usually a copy-paste mistake | classDiagram |
-| `no-duplicate-methods` | `warn` | The same method signature declared twice on one class; renders both | classDiagram |
-| `pie-duplicate-label` | `warn` | The same pie slice label defined more than once; usually a copy-paste mistake | pie |
-| `pie-zero-value` | `warn` | A pie slice with a value of `0`; renders as an invisible slice | pie |
-| `pie-no-data` | `warn` | A pie chart with no data slices; renders empty | pie |
-| `state-duplicate-state` | `warn` | The same state id declared more than once; labels and composite bodies become ambiguous | stateDiagram |
-| `state-duplicate-transition` | `warn` | The same `src --> tgt : label` transition defined more than once; renders stacked, usually a copy-paste mistake | stateDiagram |
-| `state-empty-composite` | `warn` | A composite `state X { }` with an empty body; renders as an empty box | stateDiagram |
-| `state-self-transition` | `off` | A state with a transition to itself (`A --> A`). Off by default because self-transitions are valid and common in state machines | stateDiagram |
-| `er-duplicate-attribute` | `warn` | The same attribute name declared twice inside one entity block | erDiagram |
-| `er-duplicate-entity` | `warn` | An entity whose attribute block is defined more than once; Mermaid merges them, usually a copy-paste mistake | erDiagram |
-| `er-standalone-entity` | `off` | An entity with a defined block but no relationship; renders as an isolated box | erDiagram |
-| `gantt-duplicate-task-id` | `warn` | Two tasks declared with the same explicit id; makes `after`/`until` references ambiguous | gantt |
-| `gantt-undefined-dependency` | `warn` | A task whose `after`/`until` references an id no task defines; Mermaid places it at the chart start | gantt |
-| `gantt-empty-section` | `warn` | A `section` with no tasks; renders as an empty section header | gantt |
-| `requirement-duplicate-name` | `warn` | The same requirement or element name defined more than once; relationship and styling targets become ambiguous | requirementDiagram |
-| `requirement-duplicate-id` | `warn` | The same requirement `id:` value used more than once; requirement IDs should uniquely identify a single requirement | requirementDiagram |
-| `requirement-undefined-reference` | `warn` | A relationship endpoint whose requirement or element name is never defined in the diagram | requirementDiagram |
-| `journey-empty-section` | `warn` | A `section` with no tasks; renders as an empty section header | journey |
-| `journey-score-out-of-range` | `warn` | A task happiness score outside Mermaid's documented 1-5 scale | journey |
-| `journey-task-without-actor` | `warn` | A journey task with no actor; renders without an owner lane and is usually incomplete | journey |
-| `journey-no-tasks` | `warn` | A `journey` with no tasks; parses but renders an empty diagram | journey |
-| `mindmap-duplicate-sibling` | `warn` | Two child nodes under the same parent with identical text; renders two identical branches, usually a copy-paste mistake | mindmap |
-| `mindmap-no-nodes` | `warn` | A `mindmap` with only the keyword and no nodes; parses but renders an empty diagram | mindmap |
-| `mindmap-deep-nesting` | `off` | A node nested beyond five levels deep. Off by default because deep nesting is a matter of taste | mindmap |
-| `timeline-empty-section` | `warn` | A `section` with no time-period entries; renders as an empty section header | timeline |
-| `timeline-empty-event` | `warn` | A time period with a blank event field; renders an empty event bubble | timeline |
-| `timeline-no-entries` | `warn` | A `timeline` with no sections and no time periods; parses but renders an empty diagram | timeline |
-| `gitgraph-duplicate-commit-id` | `warn` | The same explicit `id:` on more than one commit; makes `merge`/`cherry-pick` references ambiguous | gitGraph |
-| `gitgraph-duplicate-tag` | `warn` | The same `tag:` used more than once; two commits render with the same tag | gitGraph |
-| `gitgraph-no-commits` | `warn` | A `gitGraph` with no commits; parses but renders an empty diagram | gitGraph |
-| `quadrant-duplicate-point` | `warn` | Two data points with the same label; renders overlapping markers, usually a copy-paste mistake | quadrantChart |
-| `quadrant-no-points` | `warn` | A quadrantChart with axis or quadrant labels but no data points; parses but renders an empty plot | quadrantChart |
-| `quadrant-missing-x-axis` | `warn` | A quadrantChart with data points but no `x-axis` label; default axis text hides chart intent | quadrantChart |
-| `quadrant-missing-y-axis` | `warn` | A quadrantChart with data points but no `y-axis` label; default axis text hides chart intent | quadrantChart |
-| `quadrant-duplicate-quadrant` | `warn` | The same quadrant region (`quadrant-1`-`quadrant-4`) labeled more than once; Mermaid keeps only the last | quadrantChart |
-| `c4-duplicate-id` | `warn` | A C4 element or boundary id declared more than once; duplicate ids make relationships and styles ambiguous | C4Context |
-| `c4-undefined-relationship-endpoint` | `warn` | A C4 relationship whose source or target id is not declared | C4Context |
-| `c4-undefined-element-style` | `warn` | An `UpdateElementStyle` override that references an undeclared C4 element or boundary id | C4Context |
-| `c4-undefined-relationship-style-endpoint` | `warn` | An `UpdateRelStyle` override whose source or target id is not declared | C4Context |
-| `wardley-undefined-component` | `warn` | A `wardley-beta` link endpoint or `evolve` target naming a component that was never declared; Mermaid drops it silently | wardley-beta |
-| `wardley-orphan-component` | `off` | A `wardley-beta` component that no link, `evolve`, or pipeline references; renders as an isolated dot | wardley-beta |
-| `wardley-no-components` | `warn` | A `wardley-beta` with no `component` or `anchor` rows; parses but renders an empty map | wardley-beta |
-| `wardley-mixed-coordinate-scale` | `warn` | A `wardley-beta` mixing 0-1 decimal and 0-100 percentage coordinates; Mermaid reads each value independently, so one of them is misplaced | wardley-beta |
-| `wardley-duplicate-component` | `warn` | A `wardley-beta` component or anchor name declared more than once; Mermaid merges them into one node and the last coordinates win | wardley-beta |
-| `eventmodeling-undefined-frame` | `error` | An `eventmodeling` `->>` naming a frame id that no frame declares; Mermaid drops the relation silently and the arrow never renders | eventmodeling |
-| `eventmodeling-invalid-flow` | `warn` | An `eventmodeling` frame sourced from a type Mermaid's own validator forbids; the validator ships but never runs, so nothing else reports it | eventmodeling |
-| `kanban-duplicate-column` | `warn` | A `kanban` column whose id is already taken; against another column Mermaid also hands every card under either one to both, so cards render many times over and in the wrong column | kanban |
-| `kanban-duplicate-task-id` | `warn` | A `kanban` card whose id is already taken by another card or a column; both render, but the document ends up with two elements carrying one DOM id | kanban |
-| `kanban-empty-column` | `warn` | A `kanban` column with no cards; renders as a header over empty space | kanban |
-| `kanban-no-columns` | `warn` | A `kanban` with no columns at all; parses but renders an empty diagram | kanban |
-| `venn-duplicate-set` | `warn` | A `venn-beta` set declared twice; Mermaid adds a second circle coincident with the first rather than replacing it, and both draw the last label, so an earlier one never renders | venn-beta |
-| `venn-non-positive-size` | `warn` | A `venn-beta` set or union with an explicit size of zero or less; a zero-sized set erases itself and every intersection over it, and a negative one distorts the layout, or throws out of it entirely for a `union` | venn-beta |
-| `venn-single-set` | `warn` | A `venn-beta` diagram declaring one distinct set; it renders as a single circle, with nothing to intersect | venn-beta |
-| `venn-self-union` | `warn` | A `venn-beta` `union` naming the same set twice; the list is never deduplicated, so the set is intersected with itself and draws a spurious extra region | venn-beta |
-| `venn-no-sets` | `error` | A `venn-beta` diagram declaring no `set`; unlike the other no-data rules it does not render an empty frame — the renderer throws | venn-beta |
-| `venn-duplicate-union` | `warn` | A `venn-beta` intersection declared twice; each list is sorted but never deduplicated, so `union B, A` collides with `union A, B` and a second region is drawn over the first | venn-beta |
-| `treeview-no-nodes` | `warn` | A `treeView-beta` with no nodes; unlike the other indented types an empty body parses clean, and renders as an empty tree | treeView-beta |
-| `treeview-duplicate-sibling` | `warn` | Two `treeView-beta` nodes with the same label under one parent; compared after the trailing `/` and any annotations come off, so `a/` repeats `a`. Both render, so the tree draws a distinction it does not have | treeView-beta |
-| `ishikawa-no-causes` | `warn` | An `ishikawa-beta` problem with no categories under it; renders as the problem head above a zero-length spine | ishikawa-beta |
-| `ishikawa-empty-category` | `warn` | An `ishikawa-beta` category with no causes; its bone draws at a fifth of full length with nothing attached | ishikawa-beta |
-| `ishikawa-deep-nesting` | `off` | An `ishikawa-beta` node nested beyond five levels deep. Off by default because deep nesting is a matter of taste | ishikawa-beta |
-| `ishikawa-duplicate-sibling` | `warn` | Two `ishikawa-beta` nodes with identical text under one parent; the same cause renders twice | ishikawa-beta |
-| `frontmatter-must-be-first` | `error` | A `%%` comment or blank line before the YAML frontmatter; the diagram fails to render, and not every Mermaid parser rejects it | all |
-| `suppression-unknown-rule` | `warn` | A suppression directive naming a rule id that does not exist; the directive silently suppresses nothing | all |
-| `suppression-unused` | `warn` | A well-formed suppression directive that suppressed no finding; usually a stale directive left behind after a fix | all |
-| `suppression-malformed` | `warn` | A suppression directive with no reason, no rule ids, an `enable` closing nothing, or `mermaid` named at line scope | all |
-| `click-target-not-found` | `off` | A `click` statement whose target is a local relative file path that does not exist relative to the containing file | flowchart / graph / gantt |
-| `railroad-duplicate-rule` | `warn` | A railroad grammar rule defined more than once; each definition renders as its own diagram instead of merging | railroad-* |
-| `require-acc-title` | `off` | A diagram with no `accTitle`; screen readers announce it with no name. A visible `title` does not count | all but mindmap / timeline / kanban / block-beta / sankey-beta / eventmodeling / venn-beta / ishikawa-beta |
-| `low-contrast-style` | `warn` | A `classDef` or `style` setting both `fill` and `color` with a contrast below 4.5:1 (WCAG AA); the label is hard to read | flowchart / graph / classDiagram / stateDiagram / erDiagram / requirementDiagram / block-beta / treemap-beta / swimlane-beta / usecase-beta / agentflow |
+A rule is `warn` by default unless marked `error` or `off`.
+
+The groups are `RULE_GROUPS` in `packages/core/src/rules.ts`, and
+`packages/core/test/rule-docs.test.ts` fails when this table and it differ.
+
+| Diagram type | Rules |
+|---|---|
+| General | [`prefer-flowchart`](https://docs.mermaidlint.com/rules/prefer-flowchart/), [`require-direction`](https://docs.mermaidlint.com/rules/require-direction/), [`no-experimental`](https://docs.mermaidlint.com/rules/no-experimental/), [`frontmatter-must-be-first`](https://docs.mermaidlint.com/rules/frontmatter-must-be-first/) (`error`), [`click-target-not-found`](https://docs.mermaidlint.com/rules/click-target-not-found/) (`off`) |
+| Flowchart | [`duplicate-ids`](https://docs.mermaidlint.com/rules/duplicate-ids/) (`error`), [`no-duplicate-edges`](https://docs.mermaidlint.com/rules/no-duplicate-edges/), [`no-self-loop`](https://docs.mermaidlint.com/rules/no-self-loop/), [`no-empty-labels`](https://docs.mermaidlint.com/rules/no-empty-labels/), [`no-orphan-nodes`](https://docs.mermaidlint.com/rules/no-orphan-nodes/) (`off`), [`no-duplicate-node-declarations`](https://docs.mermaidlint.com/rules/no-duplicate-node-declarations/) |
+| Sequence diagram | [`no-activate-without-deactivate`](https://docs.mermaidlint.com/rules/no-activate-without-deactivate/), [`prefer-explicit-participants`](https://docs.mermaidlint.com/rules/prefer-explicit-participants/) (`off`), [`sequence-duplicate-participant`](https://docs.mermaidlint.com/rules/sequence-duplicate-participant/) |
+| Class diagram | [`class-duplicate-class`](https://docs.mermaidlint.com/rules/class-duplicate-class/), [`no-duplicate-methods`](https://docs.mermaidlint.com/rules/no-duplicate-methods/) |
+| State diagram | [`state-duplicate-state`](https://docs.mermaidlint.com/rules/state-duplicate-state/), [`state-duplicate-transition`](https://docs.mermaidlint.com/rules/state-duplicate-transition/), [`state-empty-composite`](https://docs.mermaidlint.com/rules/state-empty-composite/), [`state-self-transition`](https://docs.mermaidlint.com/rules/state-self-transition/) (`off`) |
+| Entity relationship diagram | [`er-duplicate-attribute`](https://docs.mermaidlint.com/rules/er-duplicate-attribute/), [`er-duplicate-entity`](https://docs.mermaidlint.com/rules/er-duplicate-entity/), [`er-standalone-entity`](https://docs.mermaidlint.com/rules/er-standalone-entity/) (`off`) |
+| Gantt chart | [`gantt-duplicate-task-id`](https://docs.mermaidlint.com/rules/gantt-duplicate-task-id/), [`gantt-undefined-dependency`](https://docs.mermaidlint.com/rules/gantt-undefined-dependency/), [`gantt-empty-section`](https://docs.mermaidlint.com/rules/gantt-empty-section/) |
+| Pie chart | [`pie-duplicate-label`](https://docs.mermaidlint.com/rules/pie-duplicate-label/), [`pie-zero-value`](https://docs.mermaidlint.com/rules/pie-zero-value/), [`pie-no-data`](https://docs.mermaidlint.com/rules/pie-no-data/) |
+| User journey | [`journey-empty-section`](https://docs.mermaidlint.com/rules/journey-empty-section/), [`journey-score-out-of-range`](https://docs.mermaidlint.com/rules/journey-score-out-of-range/), [`journey-task-without-actor`](https://docs.mermaidlint.com/rules/journey-task-without-actor/), [`journey-no-tasks`](https://docs.mermaidlint.com/rules/journey-no-tasks/) |
+| Mindmap | [`mindmap-duplicate-sibling`](https://docs.mermaidlint.com/rules/mindmap-duplicate-sibling/), [`mindmap-no-nodes`](https://docs.mermaidlint.com/rules/mindmap-no-nodes/), [`mindmap-deep-nesting`](https://docs.mermaidlint.com/rules/mindmap-deep-nesting/) (`off`) |
+| Timeline | [`timeline-empty-section`](https://docs.mermaidlint.com/rules/timeline-empty-section/), [`timeline-empty-event`](https://docs.mermaidlint.com/rules/timeline-empty-event/), [`timeline-no-entries`](https://docs.mermaidlint.com/rules/timeline-no-entries/) |
+| Git graph | [`gitgraph-duplicate-commit-id`](https://docs.mermaidlint.com/rules/gitgraph-duplicate-commit-id/), [`gitgraph-duplicate-tag`](https://docs.mermaidlint.com/rules/gitgraph-duplicate-tag/), [`gitgraph-no-commits`](https://docs.mermaidlint.com/rules/gitgraph-no-commits/) |
+| Quadrant chart | [`quadrant-duplicate-point`](https://docs.mermaidlint.com/rules/quadrant-duplicate-point/), [`quadrant-no-points`](https://docs.mermaidlint.com/rules/quadrant-no-points/), [`quadrant-missing-x-axis`](https://docs.mermaidlint.com/rules/quadrant-missing-x-axis/), [`quadrant-missing-y-axis`](https://docs.mermaidlint.com/rules/quadrant-missing-y-axis/), [`quadrant-duplicate-quadrant`](https://docs.mermaidlint.com/rules/quadrant-duplicate-quadrant/) |
+| Requirement diagram | [`requirement-duplicate-name`](https://docs.mermaidlint.com/rules/requirement-duplicate-name/), [`requirement-duplicate-id`](https://docs.mermaidlint.com/rules/requirement-duplicate-id/), [`requirement-undefined-reference`](https://docs.mermaidlint.com/rules/requirement-undefined-reference/) |
+| C4 diagram | [`c4-duplicate-id`](https://docs.mermaidlint.com/rules/c4-duplicate-id/), [`c4-undefined-relationship-endpoint`](https://docs.mermaidlint.com/rules/c4-undefined-relationship-endpoint/), [`c4-undefined-element-style`](https://docs.mermaidlint.com/rules/c4-undefined-element-style/), [`c4-undefined-relationship-style-endpoint`](https://docs.mermaidlint.com/rules/c4-undefined-relationship-style-endpoint/) |
+| Sankey diagram | [`sankey-non-positive-value`](https://docs.mermaidlint.com/rules/sankey-non-positive-value/), [`sankey-duplicate-link`](https://docs.mermaidlint.com/rules/sankey-duplicate-link/), [`sankey-self-loop`](https://docs.mermaidlint.com/rules/sankey-self-loop/) |
+| XY chart | [`xychart-missing-x-axis`](https://docs.mermaidlint.com/rules/xychart-missing-x-axis/), [`xychart-missing-y-axis`](https://docs.mermaidlint.com/rules/xychart-missing-y-axis/), [`xychart-no-series`](https://docs.mermaidlint.com/rules/xychart-no-series/), [`xychart-series-length-mismatch`](https://docs.mermaidlint.com/rules/xychart-series-length-mismatch/) |
+| Block diagram | [`block-no-blocks`](https://docs.mermaidlint.com/rules/block-no-blocks/) |
+| Packet diagram | [`packet-no-fields`](https://docs.mermaidlint.com/rules/packet-no-fields/), [`packet-empty-labels`](https://docs.mermaidlint.com/rules/packet-empty-labels/) |
+| Architecture diagram | [`architecture-no-elements`](https://docs.mermaidlint.com/rules/architecture-no-elements/), [`architecture-no-edges`](https://docs.mermaidlint.com/rules/architecture-no-edges/), [`architecture-duplicate-edge`](https://docs.mermaidlint.com/rules/architecture-duplicate-edge/) |
+| Kanban board | [`kanban-duplicate-column`](https://docs.mermaidlint.com/rules/kanban-duplicate-column/), [`kanban-duplicate-task-id`](https://docs.mermaidlint.com/rules/kanban-duplicate-task-id/), [`kanban-empty-column`](https://docs.mermaidlint.com/rules/kanban-empty-column/), [`kanban-no-columns`](https://docs.mermaidlint.com/rules/kanban-no-columns/) |
+| Radar chart | [`radar-no-curves`](https://docs.mermaidlint.com/rules/radar-no-curves/), [`radar-curve-length-mismatch`](https://docs.mermaidlint.com/rules/radar-curve-length-mismatch/), [`radar-duplicate-axis`](https://docs.mermaidlint.com/rules/radar-duplicate-axis/) |
+| Treemap | [`treemap-zero-value`](https://docs.mermaidlint.com/rules/treemap-zero-value/), [`treemap-no-leaves`](https://docs.mermaidlint.com/rules/treemap-no-leaves/), [`treemap-duplicate-sibling`](https://docs.mermaidlint.com/rules/treemap-duplicate-sibling/), [`treemap-branch-with-value`](https://docs.mermaidlint.com/rules/treemap-branch-with-value/) |
+| Tree view | [`treeview-no-nodes`](https://docs.mermaidlint.com/rules/treeview-no-nodes/), [`treeview-duplicate-sibling`](https://docs.mermaidlint.com/rules/treeview-duplicate-sibling/) |
+| Venn diagram | [`venn-duplicate-set`](https://docs.mermaidlint.com/rules/venn-duplicate-set/), [`venn-non-positive-size`](https://docs.mermaidlint.com/rules/venn-non-positive-size/), [`venn-single-set`](https://docs.mermaidlint.com/rules/venn-single-set/), [`venn-self-union`](https://docs.mermaidlint.com/rules/venn-self-union/), [`venn-no-sets`](https://docs.mermaidlint.com/rules/venn-no-sets/) (`error`), [`venn-duplicate-union`](https://docs.mermaidlint.com/rules/venn-duplicate-union/) |
+| Ishikawa diagram | [`ishikawa-no-causes`](https://docs.mermaidlint.com/rules/ishikawa-no-causes/), [`ishikawa-empty-category`](https://docs.mermaidlint.com/rules/ishikawa-empty-category/), [`ishikawa-deep-nesting`](https://docs.mermaidlint.com/rules/ishikawa-deep-nesting/) (`off`), [`ishikawa-duplicate-sibling`](https://docs.mermaidlint.com/rules/ishikawa-duplicate-sibling/) |
+| Wardley map | [`wardley-undefined-component`](https://docs.mermaidlint.com/rules/wardley-undefined-component/), [`wardley-orphan-component`](https://docs.mermaidlint.com/rules/wardley-orphan-component/) (`off`), [`wardley-no-components`](https://docs.mermaidlint.com/rules/wardley-no-components/), [`wardley-mixed-coordinate-scale`](https://docs.mermaidlint.com/rules/wardley-mixed-coordinate-scale/), [`wardley-duplicate-component`](https://docs.mermaidlint.com/rules/wardley-duplicate-component/) |
+| Event modeling | [`eventmodeling-undefined-frame`](https://docs.mermaidlint.com/rules/eventmodeling-undefined-frame/) (`error`), [`eventmodeling-invalid-flow`](https://docs.mermaidlint.com/rules/eventmodeling-invalid-flow/) |
+| Railroad diagram | [`railroad-duplicate-rule`](https://docs.mermaidlint.com/rules/railroad-duplicate-rule/) |
+| Accessibility | [`require-acc-title`](https://docs.mermaidlint.com/rules/require-acc-title/) (`off`), [`low-contrast-style`](https://docs.mermaidlint.com/rules/low-contrast-style/) |
+| Suppression directives | [`suppression-unknown-rule`](https://docs.mermaidlint.com/rules/suppression-unknown-rule/), [`suppression-unused`](https://docs.mermaidlint.com/rules/suppression-unused/), [`suppression-malformed`](https://docs.mermaidlint.com/rules/suppression-malformed/) |
 
 ## Accessibility rules
 

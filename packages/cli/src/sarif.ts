@@ -87,11 +87,11 @@ function sarifRules(layoutChecked: boolean): SarifRule[] {
       defaultConfiguration: { level: 'error' },
     },
     ...ALL_RULE_IDS.map((id): SarifRule => {
-      const { defaultSeverity, description } = explainRule(id);
+      const { defaultSeverity, description, docsUrl } = explainRule(id);
       return {
         id,
         shortDescription: { text: description },
-        helpUri: `${DOCS_URL}/semantic-rules.md#rule-reference`,
+        helpUri: docsUrl,
         defaultConfiguration: defaultConfiguration(defaultSeverity),
       };
     }),

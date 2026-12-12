@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ALL_RULE_IDS } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import { isExternal } from '../src/rehype-external-links';
 
@@ -47,6 +48,35 @@ describe('core API reference', () => {
       expect(existsSync(join(dist, '_worker.js'))).toBe(false);
     },
   );
+});
+
+describe('rule pages', () => {
+  it.skipIf(!built)(
+    'publishes a page per rule, which the rules index links to',
+    () => {
+      const index = readFileSync(join(dist, 'rules', 'index.html'), 'utf8');
+      for (const ruleId of ALL_RULE_IDS) {
+        const file = join(dist, 'rules', ruleId, 'index.html');
+        expect(existsSync(file), ruleId).toBe(true);
+        const html = readFileSync(file, 'utf8');
+        // The linter's own output for the incorrect example.
+        // `includes`, not `toContain`: a failure must not print the page.
+        expect(html.includes(`: ${ruleId}: `), `${ruleId} output`).toBe(true);
+        expect(
+          index.includes(`href="/rules/${ruleId}/"`),
+          `${ruleId} index link`,
+        ).toBe(true);
+      }
+    },
+  );
+
+  it.skipIf(!built)('renders both examples of a rule as diagrams', () => {
+    const html = readFileSync(
+      join(dist, 'rules', 'duplicate-ids', 'index.html'),
+      'utf8',
+    );
+    expect(html.match(/<pre class="mermaid"/g)).toHaveLength(2);
+  });
 });
 
 describe('links', () => {

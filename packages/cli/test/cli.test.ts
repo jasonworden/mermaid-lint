@@ -9,6 +9,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { explainRule } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import { run, runWithStdin } from './cli-helpers.js';
 
@@ -78,6 +79,17 @@ describe('mermaid-lint CLI', () => {
       expect(r.stdout).toContain(
         'Same node id declared twice with conflicting labels; Mermaid silently drops one',
       );
+    });
+
+    it("prints the rule's examples and its docs page", () => {
+      const r = run(['explain', 'pie-duplicate-label'], '.');
+      const { examples, docsUrl } = explainRule('pie-duplicate-label');
+      const indented = (source: string) => source.replace(/^(?=.)/gm, '    ');
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain(
+        `Incorrect:\n\n${indented(examples.incorrect)}\n\nCorrect:\n\n${indented(examples.correct)}\n`,
+      );
+      expect(r.stdout).toContain(`Docs: ${docsUrl}\n`);
     });
 
     it('renders inline code spans as color, without the markdown backticks', () => {
@@ -198,7 +210,7 @@ describe('mermaid-lint CLI', () => {
     const r = run(['--format', 'json', join(tmp, 'ok.md')], tmp);
     expect(r.status).toBe(0);
     const json = JSON.parse(r.stdout);
-    expect(json.version).toBe('0.73.1');
+    expect(json.version).toBe('0.74.0');
     expect(json.files).toHaveLength(1);
     expect(json.files[0].diagrams[0].ok).toBe(true);
     expect(json.files[0].diagrams[0].type).toBe('flowchart');
@@ -430,7 +442,7 @@ describe('mermaid-lint CLI', () => {
     // An error-severity finding fails the run even though the diagram parses.
     expect(r.status).toBe(1);
     const json = JSON.parse(r.stdout);
-    expect(json.version).toBe('0.73.1');
+    expect(json.version).toBe('0.74.0');
     expect(json.files[0].diagrams[0].ok).toBe(true);
     expect(json.files[0].diagrams[0].warnings).toHaveLength(1);
     expect(json.files[0].diagrams[0].warnings[0].ruleId).toBe('duplicate-ids');

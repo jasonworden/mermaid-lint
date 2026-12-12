@@ -648,10 +648,11 @@ describe('explain_rule', () => {
 
     expect(response.isError).toBeFalsy();
     expect(response.structuredContent).toEqual({
-      rules: ALL_RULE_IDS.map((ruleId) => ({
-        ruleId,
-        ...explainRule(ruleId),
-      })),
+      // The list leaves each rule's examples out, to stay short.
+      rules: ALL_RULE_IDS.map((ruleId) => {
+        const { examples: _examples, ...summary } = explainRule(ruleId);
+        return { ruleId, ...summary };
+      }),
     });
     const content = response.content as Array<{ type: string; text: string }>;
     expect(JSON.parse(content[0].text)).toEqual(response.structuredContent);
@@ -677,10 +678,19 @@ describe('explain_rule', () => {
   // and on the printed text for a few covers what one CLI process per rule
   // used to (about 40 processes, 8s of CI).
   it('returns core explainRule data for every rule id', () => {
+    for (const ruleId of ALL_RULE_IDS) {
+      expect(explainRules(ruleId).rules).toEqual([
+        { ruleId, ...explainRule(ruleId) },
+      ]);
+    }
+  });
+
+  it('lists every rule without its examples', () => {
     const { rules } = explainRules();
     expect(rules.map((r) => r.ruleId)).toEqual(ALL_RULE_IDS);
-    for (const { ruleId, ...data } of rules) {
-      expect(data).toEqual(explainRule(ruleId));
+    for (const rule of rules) {
+      expect(rule).not.toHaveProperty('examples');
+      expect(rule.docsUrl).toBe(explainRule(rule.ruleId).docsUrl);
     }
   });
 
@@ -2490,7 +2500,8 @@ describe('MCP server rule resources', () => {
   it("reads one rule as Markdown, from core's explainRule data", async () => {
     const client = await connect();
     const ruleId = 'no-self-loop';
-    const { defaultSeverity, docsScope, description } = explainRule(ruleId);
+    const { defaultSeverity, docsScope, description, examples, docsUrl } =
+      explainRule(ruleId);
     const { contents } = await client.readResource({
       uri: `mermaid-lint://rules/${ruleId}`,
     });
@@ -2506,6 +2517,13 @@ describe('MCP server rule resources', () => {
     expect(text).toContain(`Default severity: \`${defaultSeverity}\``);
     expect(text).toContain(`Diagram types: ${docsScope}`);
     expect(text).toContain(`${description}.`);
+    expect(text).toContain(`Docs: ${docsUrl}`);
+    expect(text).toContain(
+      `## Incorrect\n\n\`\`\`mermaid\n${examples.incorrect}\n\`\`\``,
+    );
+    expect(text).toContain(
+      `## Correct\n\n\`\`\`mermaid\n${examples.correct}\n\`\`\``,
+    );
   });
 
   it('reads the index, linking every rule', async () => {

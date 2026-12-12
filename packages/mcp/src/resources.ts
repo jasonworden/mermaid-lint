@@ -25,19 +25,38 @@ export function ruleUri(ruleId: string): string {
   return `${RULES_INDEX_URI}/${ruleId}`;
 }
 
+function fence(source: string): string {
+  return `\`\`\`mermaid\n${source}\n\`\`\``;
+}
+
 function ruleMarkdown({
   ruleId,
   defaultSeverity,
   docsScope,
   description,
+  examples,
+  docsUrl,
 }: RuleExplanation): string {
   return `# ${ruleId}
 
 - Default severity: \`${defaultSeverity}\`
 - Diagram types: ${docsScope}
+- Docs: ${docsUrl}
 
 ${description}.
+${
+  examples
+    ? `
+## Incorrect
 
+${fence(examples.incorrect)}
+
+## Correct
+
+${fence(examples.correct)}
+`
+    : ''
+}
 A project's config can change the severity, or turn the rule off, under \`rules\`; validate_mermaid reports the severity that applies. The same data as \`mermaid-lint explain ${ruleId}\` and the explain_rule tool.
 `;
 }
@@ -48,7 +67,8 @@ A project's config can change the severity, or turn the rule off, under \`rules\
  * tool returns it.
  *
  * @param ruleId - A rule id.
- * @returns The rule's id, default severity, diagram types and description.
+ * @returns The rule's id, default severity, diagram types, description and
+ *   examples.
  * @throws When `ruleId` is not a known rule; the message names the valid ids.
  * @public
  */

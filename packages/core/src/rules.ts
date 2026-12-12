@@ -11,6 +11,8 @@
  * @module
  */
 
+import { RULE_EXAMPLES, RULE_EXAMPLE_GROUPS } from './rule-examples/index.js';
+
 /**
  * Severity a rule can be configured to: `off` disables it, `warn` reports a
  * non-fatal finding, `error` reports a finding that fails the run (exit 1)
@@ -155,8 +157,8 @@ export type ResolvedRules = Record<RuleId, RuleSeverity>;
 
 /**
  * A semantic rule's documentation scope — the diagram type(s) it applies to,
- * or `'all'`. Matches the Scope column in docs/semantic-rules.md's Rule
- * Reference table, and is part of {@link explainRule}'s return type.
+ * or `'all'`. Shown on the rule's docs page and by `mermaid-lint explain`,
+ * and part of {@link explainRule}'s return type.
  *
  * @public
  */
@@ -241,6 +243,35 @@ export type ReadmeDiagramKeyword =
   | 'xychart-beta';
 
 /**
+ * A rule's two examples, each a whole diagram as it would stand in a `.mmd`
+ * file: `incorrect` parses and the rule reports it, `correct` is the same
+ * diagram with the defect fixed and the rule stays quiet.
+ *
+ * @public
+ */
+export interface RuleExample {
+  /** A diagram the rule reports. */
+  incorrect: string;
+  /** The same diagram, fixed. */
+  correct: string;
+}
+
+/**
+ * A group of rules, as the rules index lists them: one per diagram type, plus
+ * the rules that apply across types.
+ *
+ * @public
+ */
+export interface RuleGroup {
+  /** A stable one-word id, e.g. `flowchart`. */
+  id: string;
+  /** The heading the rules index gives the group, e.g. `Flowchart`. */
+  title: string;
+  /** The group's rules, in {@link ALL_RULE_IDS} order. */
+  ruleIds: readonly RuleId[];
+}
+
+/**
  * Documentation metadata for a semantic rule.
  *
  * @internal
@@ -249,12 +280,11 @@ export interface RuleMetadata {
   /** Default severity for the rule. */
   defaultSeverity: RuleSeverity;
   /**
-   * One-line rationale, shown by `mermaid-lint explain <rule-id>` and by
-   * docs/semantic-rules.md's Rule Reference "Flags" column — kept in sync
-   * with that column by rule-docs.test.ts.
+   * One-line rationale, shown by `mermaid-lint explain <rule-id>` and on the
+   * rule's docs page.
    */
   description: string;
-  /** Exact Scope label expected in docs/semantic-rules.md. */
+  /** The diagram types the rule checks, as its docs page and `explain` name them. */
   docsScope: RuleDocsScope;
   /** README Diagram types keywords whose Related rules cell should list it. */
   readmeDiagramKeywords: readonly ReadmeDiagramKeyword[];
@@ -1548,18 +1578,52 @@ export function resolveRules(
 }
 
 /**
- * Look up the default severity, scope, and rationale for a semantic rule —
- * the data behind `mermaid-lint explain <rule-id>`.
+ * Every rule, grouped as the rules index lists them. Each rule is in exactly
+ * one group.
+ *
+ * @public
+ */
+export const RULE_GROUPS: readonly RuleGroup[] = RULE_EXAMPLE_GROUPS.map(
+  ({ id, title, members }) => ({
+    id,
+    title,
+    ruleIds: ALL_RULE_IDS.filter((ruleId) => members.includes(ruleId)),
+  }),
+);
+
+/**
+ * The page that documents a rule, with its examples rendered.
  *
  * @param ruleId - A semantic rule id.
- * @returns The rule's default severity, docs scope, and one-line description.
+ * @returns `https://docs.mermaidlint.com/rules/<ruleId>/`.
+ * @public
+ */
+export function ruleDocsUrl(ruleId: RuleId): string {
+  return `https://docs.mermaidlint.com/rules/${ruleId}/`;
+}
+
+/**
+ * Look up the default severity, scope, rationale and examples for a semantic
+ * rule — the data behind `mermaid-lint explain <rule-id>`.
+ *
+ * @param ruleId - A semantic rule id.
+ * @returns The rule's default severity, docs scope, one-line description,
+ *   example pair and docs page.
  * @public
  */
 export function explainRule(ruleId: RuleId): {
   defaultSeverity: RuleSeverity;
   docsScope: RuleDocsScope;
   description: string;
+  examples: RuleExample;
+  docsUrl: string;
 } {
   const { defaultSeverity, docsScope, description } = RULE_METADATA[ruleId];
-  return { defaultSeverity, docsScope, description };
+  return {
+    defaultSeverity,
+    docsScope,
+    description,
+    examples: RULE_EXAMPLES[ruleId],
+    docsUrl: ruleDocsUrl(ruleId),
+  };
 }
