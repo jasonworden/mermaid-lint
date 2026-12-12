@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { PAGES, type PageEntry } from '../src/content-sync/manifest.js';
 import {
+  dropSoleHeading,
   listH2,
   readmeOwnersFrom,
   renderPage,
@@ -99,14 +100,14 @@ describe('resolveLink', () => {
     );
     expect(resolveLink('../../README.md#configuration', remarkPage)).toEqual({
       kind: 'site',
-      url: '/configuration/#configuration',
+      url: '/configuration/',
     });
   });
 
   it('keeps an anchor on the current page and sends no anchor to the landing page', () => {
     expect(resolveLink('#configuration', page('configuration'))).toEqual({
       kind: 'site',
-      url: '#configuration',
+      url: '/configuration/',
     });
     expect(resolveLink('../../README.md', remarkPage)).toEqual({
       kind: 'site',
@@ -222,9 +223,9 @@ describe('rewriteLinks', () => {
 
 describe('renderPage', () => {
   it('slices a README page and rewrites its links', () => {
-    const { body } = renderPage(read('README.md'), page('configuration'));
-    expect(body.startsWith('## Configuration')).toBe(true);
-    expect(body).not.toContain('## Quick start');
+    const { body } = renderPage(read('README.md'), page('getting-started'));
+    expect(body.startsWith('## Quick start')).toBe(true);
+    expect(body).not.toContain('## Configuration');
   });
 
   it('renders every manifest page from the real repo without throwing', () => {
@@ -280,5 +281,39 @@ describe('review fixes', () => {
   it('leaves data-src and empty src alone in raw HTML', () => {
     const md = '<img data-src="docs/cli.md" src="" alt="x">\n';
     expect(rewriteLinks(md, readmePage).markdown).toBe(md);
+  });
+});
+
+describe('single-section pages', () => {
+  it('drops the sole heading and raises the rest, leaving fences alone', () => {
+    expect(
+      dropSoleHeading(
+        '## A\n\nIntro\n\n### B\n\nb\n\n#### C\n\n```md\n## not\n### not\n```\n',
+      ),
+    ).toBe('Intro\n\n## B\n\nb\n\n### C\n\n```md\n## not\n### not\n```\n');
+  });
+
+  it('renders a one-section page without its own heading', () => {
+    const { body } = renderPage(read('README.md'), page('cli/github-action'));
+    expect(body).not.toMatch(/^## GitHub Actions/m);
+  });
+
+  it('leaves a two-section page untouched', () => {
+    const { body } = renderPage(read('README.md'), page('getting-started'));
+    expect(body.startsWith('## Quick start')).toBe(true);
+  });
+
+  it('sends a link to the section itself to the page, without a fragment', () => {
+    expect(resolveLink('../../README.md#github-actions', remarkPage)).toEqual({
+      kind: 'site',
+      url: '/cli/github-action/',
+    });
+    expect(resolveLink('#github-actions', gettingStarted)).toEqual({
+      kind: 'site',
+      url: '/cli/github-action/',
+    });
+    expect(resolveLink('#how-it-works', page('concepts/how-it-works'))).toEqual(
+      { kind: 'site', url: '/concepts/how-it-works/' },
+    );
   });
 });
