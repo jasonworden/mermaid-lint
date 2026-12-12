@@ -1,6 +1,6 @@
 {
   "name": "@mermaid-lint/prettier-plugin",
-  "version": "0.74.0",
+  "version": "0.73.2",
   "type": "module",
   "description": "Prettier plugin that lays out Mermaid diagrams with mermaid-lint fmt's layout",
   "repository": {
