@@ -80,7 +80,9 @@ export default defineConfig({
           entryPoints: ['../packages/core/index.ts'],
           tsconfig: '../packages/core/tsconfig.json',
           output: 'api',
-          sidebar: { label: 'Reference', collapsed: true },
+          // Open on load, like the Rules sidebar. The plugin keeps the kind
+          // groups inside it (Functions, Interfaces, ...) collapsed itself.
+          sidebar: { label: 'Reference', collapsed: false },
           typeDoc: { excludeInternal: true },
         }),
       ],
