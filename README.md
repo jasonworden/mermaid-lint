@@ -654,8 +654,10 @@ that `mermaid.parse()` accepts but which are legacy, ambiguous, or render
 incorrectly. Each rule has a per-rule severity (`off` | `warn` | `error`), and
 you can tune any rule via the [`rules` config key](#configuration).
 
-See [docs/semantic-rules.md](docs/semantic-rules.md) for the full rule table,
-default severities, scopes, and example output.
+See [docs/semantic-rules.md](docs/semantic-rules.md) for every rule by diagram
+type, with default severities. Each rule has its own page on the docs site,
+such as [`duplicate-ids`](https://docs.mermaidlint.com/rules/duplicate-ids/),
+showing a diagram the rule reports, the output, and the fix.
 
 Suppress rules with directives. A reason after `:` is required.
 

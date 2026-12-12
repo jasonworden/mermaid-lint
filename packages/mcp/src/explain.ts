@@ -1,6 +1,7 @@
 import {
   ALL_RULE_IDS,
   type RuleDocsScope,
+  type RuleExample,
   type RuleId,
   type RuleSeverity,
   SYNTAX_RULE_ID,
@@ -22,6 +23,13 @@ export interface RuleExplanation {
   docsScope: RuleDocsScope;
   /** One line on what the rule catches and why. */
   description: string;
+  /**
+   * A diagram the rule reports, and the same diagram fixed. Present when one
+   * rule was asked for; the list of every rule leaves it out to stay short.
+   */
+  examples?: RuleExample;
+  /** The rule's page on docs.mermaidlint.com. */
+  docsUrl: string;
 }
 
 /**
@@ -44,13 +52,20 @@ function explain(ruleId: RuleId): RuleExplanation {
  *
  * @param ruleId - A rule id, as a diagnostic's `ruleId` names it. Omit it to
  *   list every rule.
- * @returns The rule, or every rule, with its default severity, scope and
- *   rationale.
+ * @returns The rule, or every rule, with its default severity, scope,
+ *   rationale and docs page; one rule also carries its examples.
  * @throws When `ruleId` is not a known rule; the message names the valid ids.
  * @public
  */
 export function explainRules(ruleId?: string): ExplainResult {
-  if (ruleId === undefined) return { rules: ALL_RULE_IDS.map(explain) };
+  if (ruleId === undefined) {
+    return {
+      rules: ALL_RULE_IDS.map((id) => {
+        const { examples: _examples, ...summary } = explain(id);
+        return summary;
+      }),
+    };
+  }
   if (!isRuleId(ruleId)) {
     // A syntax error's diagnostic carries ruleId "mermaid", so an agent may
     // well ask about it; it is not a rule that can be explained or configured.

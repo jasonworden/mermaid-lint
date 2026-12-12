@@ -13,15 +13,19 @@ export { checkSemantics } from './src/semantic/index.js';
 export {
   ALL_RULE_IDS,
   RULE_DEFAULTS,
+  RULE_GROUPS,
   explainRule,
   isRuleId,
   isRuleSeverity,
   resolveRules,
+  ruleDocsUrl,
 } from './src/rules.js';
 export type {
   EmittedSeverity,
   ResolvedRules,
   RuleDocsScope,
+  RuleExample,
+  RuleGroup,
   RuleId,
   RuleSeverity,
   RulesConfig,

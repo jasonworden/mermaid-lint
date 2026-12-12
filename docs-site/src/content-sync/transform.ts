@@ -24,6 +24,7 @@ interface MdNode {
 
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const GITHUB = 'https://github.com/jasonworden/mermaid-lint';
+const SITE = 'https://docs.mermaidlint.com';
 const EXTERNAL = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
 const IMAGE_EXT = /\.(?:png|svg|gif|jpe?g|webp)$/i;
 
@@ -208,6 +209,10 @@ export function resolveLink(
 ): LinkTarget {
   const readmeText = () =>
     readme ?? readFileSync(`${repoRoot}README.md`, 'utf8');
+  // A link to the site itself, which source Markdown uses for pages that have
+  // no file in the repo (one per rule), becomes a path: it then works in a
+  // dev server and preview, and the link validator checks it.
+  if (href.startsWith(`${SITE}/`)) return site(href.slice(SITE.length));
   if (EXTERNAL.test(href)) return { kind: 'keep' };
   const broken = new Error(`${page.source}: broken link ${href}`);
   const hash = href.indexOf('#');
@@ -283,6 +288,9 @@ export function rewriteLinks(
   const visit = (node: MdNode) => {
     const url = node.url;
     if (url && node.type === 'link') {
+      // A bare URL or `<url>` autolink has no `](`: its text is its target,
+      // so it stays as written.
+      if (!markdown.slice(startOf(node), endOf(node)).includes('](')) return;
       const last = node.children?.at(-1);
       retarget(url, () =>
         locate(node, '](', last ? endOf(last) : startOf(node)),

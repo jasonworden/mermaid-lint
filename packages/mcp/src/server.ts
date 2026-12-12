@@ -533,7 +533,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: 'Explain Mermaid lint rule',
       description:
-        "Explain a mermaid-lint semantic rule: its default severity, the diagram types it checks, and what it catches and why. The same data as `mermaid-lint explain <rule-id>`. Pass the `ruleId` from a `validate_mermaid` diagnostic, or omit it to list every rule. It describes the rule's defaults, not the project config: `validate_mermaid` reports the severity that applies.",
+        "Explain a mermaid-lint semantic rule: its default severity, the diagram types it checks, what it catches and why, and an incorrect and a correct example. The same data as `mermaid-lint explain <rule-id>`. Pass the `ruleId` from a `validate_mermaid` diagnostic, or omit it to list every rule. It describes the rule's defaults, not the project config: `validate_mermaid` reports the severity that applies.",
       inputSchema: {
         ruleId: z
           .string()
@@ -556,6 +556,18 @@ export function createServer(options: ServerOptions = {}): McpServer {
               description: z
                 .string()
                 .describe('What the rule catches, and why, in one line.'),
+              examples: z
+                .object({
+                  incorrect: z.string().describe('A diagram the rule reports.'),
+                  correct: z.string().describe('The same diagram, fixed.'),
+                })
+                .optional()
+                .describe(
+                  'An example pair, each a whole diagram. Present when one rule was asked for.',
+                ),
+              docsUrl: z
+                .string()
+                .describe("The rule's page, with the examples rendered."),
             }),
           )
           .describe('The rule asked for, or every rule when none was given.'),
