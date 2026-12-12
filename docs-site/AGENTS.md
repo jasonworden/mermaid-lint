@@ -66,7 +66,9 @@ pnpm vitest run docs-site/test       # tests; built-site.test.ts skips without d
 
 - **`index.mdx` is the only hand-written page.** Its hero is the `Hero`
   override, which reads the title, tagline and actions from the page's `hero`
-  frontmatter as Starlight's does.
+  frontmatter as Starlight's does, and the link above the headline from
+  `announcement` (label, text, link), a field `src/content.config.ts` adds to
+  the schema. Restart the dev server after changing that schema.
 - **The logo is `packages/core/assets/favicon.svg` and stays as it is.** The
   hero's drawing reuses its colours and diagram shapes; it is not the logo.
 - **The demo's findings are never typed in.** `src/home/demo-examples.ts`

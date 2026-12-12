@@ -9,10 +9,27 @@ import { LinkButton } from '@astrojs/starlight/components';
 
 const { data } = Astro.locals.starlightRoute.entry;
 const { title = data.title, tagline, actions = [] } = data.hero || {};
+// The page's `announcement` frontmatter (content.config.ts): one link above
+// the headline. It may leave the site, so it opens in a new tab when it does.
+const { announcement } = data;
+const external = announcement ? /^https?:/.test(announcement.link) : false;
 ---
 
 <div class="hero">
   <div class="copy">
+    {
+      announcement && (
+        <a
+          class="announcement"
+          href={announcement.link}
+          {...(external ? { target: '_blank', rel: 'noopener' } : {})}
+        >
+          <span class="label">{announcement.label}</span>
+          <span class="text">{announcement.text}</span>
+          <span class="arrow" aria-hidden="true">→</span>
+        </a>
+      )
+    }
     <p class="eyebrow"><span>lint</span><span>fix</span><span>format</span></p>
     {/* The id is Starlight's PAGE_TITLE_ID, which its skip link and TOC use. */}
     <h1 id="_top" data-page-title set:html={title} />
@@ -101,6 +118,45 @@ const { title = data.title, tagline, actions = [] } = data.hero || {};
     align-items: center;
     gap: 1.1rem;
     text-align: center;
+  }
+  .announcement {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    max-width: 100%;
+    padding: 0.3rem 0.9rem 0.3rem 0.3rem;
+    border: 1.5px solid var(--sl-color-hairline);
+    border-radius: 999px;
+    background: var(--sl-color-bg-nav);
+    color: var(--sl-color-white);
+    font-size: var(--sl-text-sm);
+    font-weight: 500;
+    line-height: 1.3;
+    text-align: start;
+    text-decoration: none;
+  }
+  .announcement:hover {
+    border-color: var(--sl-color-text-accent);
+  }
+  .announcement .label {
+    flex: none;
+    padding: 0.15rem 0.7rem;
+    border-radius: 999px;
+    background: var(--sl-color-text-accent);
+    color: var(--sl-color-text-invert);
+    font-family: var(--ml-font-display);
+    font-weight: 600;
+  }
+  .announcement .arrow {
+    color: var(--sl-color-text-accent);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .announcement .arrow {
+      transition: transform 0.2s ease;
+    }
+    .announcement:hover .arrow {
+      transform: translateX(0.25rem);
+    }
   }
   .eyebrow {
     display: flex;
