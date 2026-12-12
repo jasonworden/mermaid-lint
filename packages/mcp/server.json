@@ -9,13 +9,13 @@
     "subfolder": "packages/mcp"
   },
   "websiteUrl": "https://github.com/jasonworden/mermaid-lint/tree/main/packages/mcp#readme",
-  "version": "0.73.1",
+  "version": "0.73.2",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@mermaid-lint/mcp",
-      "version": "0.73.1",
+      "version": "0.73.2",
       "transport": {
         "type": "stdio"
       }

@@ -304,3 +304,18 @@ describe('SEQ_MISSING_COLON_RE (via fixBlockBody)', () => {
     );
   });
 });
+
+describe('fixText and a mermaid fence inside another fence', () => {
+  it('leaves the quoted diagram alone and fixes the real one after it', () => {
+    const quoted = '````text\n```mermaid\nflowchart LR\n  A -> B\n```\n````\n';
+    const input = `${quoted}\n\`\`\`mermaid\nflowchart LR\n  A -> B\n\`\`\`\n`;
+    expect(fixText(input)).toBe(
+      `${quoted}\n\`\`\`mermaid\nflowchart LR\n  A --> B\n\`\`\`\n`,
+    );
+  });
+
+  it('leaves a diagram quoted in a tilde fence alone', () => {
+    const input = '~~~~md\n```mermaid\nflowchart LR\n  A -> B\n```\n~~~~\n';
+    expect(fixText(input)).toBe(input);
+  });
+});
