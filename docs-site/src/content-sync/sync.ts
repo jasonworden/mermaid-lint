@@ -9,6 +9,7 @@ import {
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import type { StarlightUserConfig } from '@astrojs/starlight/types';
+import { RULE_GROUPS } from '@mermaid-lint/core';
 import { GROUPS, PAGES, type PageEntry } from './manifest.js';
 import type { GeneratedPage } from './rule-pages.js';
 import { renderPage } from './transform.js';
@@ -44,12 +45,8 @@ function frontmatter(page: PageEntry): string {
   return `---\ntitle: ${yamlScalar(page.title)}\neditUrl: ${EDIT_BASE}/${page.source}\n---\n`;
 }
 
-/**
- * A generated page is in no sidebar group, so it gets no previous/next links,
- * which would otherwise point at whatever pages Starlight sorts beside it.
- */
 function generatedFrontmatter(page: GeneratedPage): string {
-  return `---\ntitle: ${yamlScalar(page.title)}\ndescription: ${yamlScalar(page.description)}\neditUrl: ${EDIT_BASE}/${page.source}\nprev: false\nnext: false\n---\n`;
+  return `---\ntitle: ${yamlScalar(page.title)}\ndescription: ${yamlScalar(page.description)}\neditUrl: ${EDIT_BASE}/${page.source}\n---\n`;
 }
 
 /** Name of the record of what the last sync wrote, inside `outDir`. */
@@ -179,6 +176,26 @@ type SidebarItem = Extract<
 >;
 
 /**
+ * Every rule page, by diagram type. Both levels start collapsed, so the
+ * sidebar gains one line; Starlight opens the groups that hold the current
+ * page, so a rule's page shows its siblings and the way back.
+ */
+function rulesSidebarGroup(): SidebarItem {
+  return {
+    label: 'All rules',
+    collapsed: true,
+    items: RULE_GROUPS.map((group) => ({
+      label: group.title,
+      collapsed: true,
+      items: group.ruleIds.map((ruleId) => ({
+        label: ruleId,
+        slug: `rules/${ruleId}`,
+      })),
+    })),
+  };
+}
+
+/**
  * One sidebar group per `GROUPS` entry that has pages, items in `PAGES` order.
  * `apiItems` (the starlight-typedoc group) follows the pages of the `API` group.
  */
@@ -192,6 +209,7 @@ export function sidebar(
         slug: p.slug,
       }),
     );
+    if (group === 'Rules') items.push(rulesSidebarGroup());
     if (group === 'API') items.push(...apiItems);
     return items.length > 0 ? [{ label: group, items }] : [];
   });

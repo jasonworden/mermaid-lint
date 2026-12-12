@@ -135,9 +135,11 @@ export async function rulePage(ruleId: RuleId): Promise<GeneratedPage> {
       ? ''
       : `\n\nTo silence one finding and keep the rule on, put a [suppression directive](/rules/#suppressions) above the line, with a reason:\n\n${fence('text', `%% mermaid-lint-disable-next-line ${ruleId}: <reason>`)}`;
 
-  const body = `| Default | Applies to | Group |
+  const body = `[← All rules](/rules/#rule-reference)
+
+| Default | Applies to | Group |
 |---|---|---|
-| \`${defaultSeverity}\` | ${docsScope} | ${group.title}, in [all rules](/rules/#rule-reference) |
+| \`${defaultSeverity}\` | ${docsScope} | ${group.title} |
 
 ${description}.
 

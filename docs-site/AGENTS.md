@@ -40,8 +40,10 @@ pnpm vitest run docs-site/test       # tests; built-site.test.ts skips without d
 - **The page per rule (`/rules/<rule-id>/`) has no Markdown source.**
   `src/content-sync/rule-pages.ts` builds each one from core's `explainRule`
   and lints the rule's incorrect example for the output it shows; the sync
-  writes them beside the manifest pages. They are in no sidebar group: the
-  rules index (`docs/semantic-rules.md`) links to each. To change a page's
+  writes them beside the manifest pages. The sidebar lists them under
+  Rules → All rules, one collapsed group per diagram type (`sidebar()` in
+  `sync.ts`, from core's `RULE_GROUPS`), each page opens with a link back to
+  the rules index, and the index (`docs/semantic-rules.md`) links to each. To change a page's
   examples, edit `packages/core/src/rule-examples/`, rebuild core and restart
   the dev server; to change its layout, edit `rule-pages.ts`.
 - **A link to `https://docs.mermaidlint.com/...` in source Markdown becomes a

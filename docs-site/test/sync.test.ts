@@ -9,6 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { RULE_GROUPS } from '@mermaid-lint/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GROUPS, PAGES, type PageEntry } from '../src/content-sync/manifest.js';
 import { sidebar, syncContent } from '../src/content-sync/sync.js';
@@ -214,14 +215,34 @@ describe('sidebar', () => {
     const used = GROUPS.filter((g) => PAGES.some((p) => p.group === g));
     expect(groups.map((g) => g.label)).toEqual([...used]);
     for (const g of groups) {
-      expect(g.items).toEqual(
+      // The Rules group ends with the rule pages; see the next test.
+      const pages = g.label === 'Rules' ? g.items.slice(0, -1) : g.items;
+      expect(pages).toEqual(
         PAGES.filter((p) => p.group === g.label).map((p) => ({
           label: p.title,
           slug: p.slug,
         })),
       );
     }
-    expect(groups.flatMap((g) => g.items).length).toBe(PAGES.length);
+    expect(groups.flatMap((g) => g.items).length).toBe(PAGES.length + 1);
+  });
+
+  it('lists every rule page under Rules, by diagram type, collapsed', () => {
+    const rules = (
+      sidebar() as { label: string; items: Record<string, unknown>[] }[]
+    ).find((g) => g.label === 'Rules');
+    expect(rules?.items.at(-1)).toEqual({
+      label: 'All rules',
+      collapsed: true,
+      items: RULE_GROUPS.map((group) => ({
+        label: group.title,
+        collapsed: true,
+        items: group.ruleIds.map((ruleId) => ({
+          label: ruleId,
+          slug: `rules/${ruleId}`,
+        })),
+      })),
+    });
   });
 
   it('appends the extra API items after the API group pages', () => {

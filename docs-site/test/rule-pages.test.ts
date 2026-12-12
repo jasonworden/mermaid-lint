@@ -35,9 +35,10 @@ describe('rule pages', () => {
     expect(body).toMatch(
       /```text\nexample\.mmd:\d+:\d+: error: duplicate-ids: /,
     );
-    expect(body).toContain(
-      '| Flowchart, in [all rules](/rules/#rule-reference) |',
+    expect(body.startsWith('[← All rules](/rules/#rule-reference)\n')).toBe(
+      true,
     );
+    expect(body).toContain('| Flowchart |');
     expect(source).toBe('packages/core/src/rule-examples/flowchart.ts');
   });
 
