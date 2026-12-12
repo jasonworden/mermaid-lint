@@ -42,15 +42,6 @@ npx mermaid-lint check                  # in CI: lint, then fmt --check, in one 
 npx mermaid-lint fix                    # --fix, then fmt, written in place: the fix for what check reports
 ```
 
-## Writing files
-
-`--fix`, `fix` and `fmt` write each changed file to a temporary file beside
-it, then rename that over the original, so a run that is interrupted leaves
-each file whole, old or new. A symlink stays a symlink (the file it points at
-is the one rewritten) and the file keeps its permissions. On Windows, when
-another program holds the file open and the rename is refused, the file is
-written in place instead.
-
 ## Stdin
 
 `-` reads the document from stdin and reports it as `<stdin>`. It is linted
