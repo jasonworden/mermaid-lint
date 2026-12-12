@@ -86,15 +86,23 @@ Two layers, two meanings:
    kinds ([#153](https://github.com/jasonworden/mermaid-lint/issues/153)).
    Where merman is loose across a whole diagram type, the type never takes the
    fast path: class diagrams (a line of stray punctuation is skipped rather
-   than rejected), `block`, `mindmap`, `kanban`, `eventmodeling`, and
-   `agentflow`. Where the gap has one recognizable shape, only that shape
+   than rejected), `block`, `mindmap`, `kanban`, `eventmodeling`,
+   `agentflow`, C4, `quadrantChart`, `xychart`, `requirementDiagram`,
+   `ishikawa`, `radar-beta`, `treemap`, `wardley-beta`, and the railroad
+   family. Where the gap has one recognizable shape, only that shape
    defects and the type keeps its fast path: a flowchart direction outside
    `TB TD BT RL LR v ^ < >`, a `subgraph` title whose `[` is never closed, a
    header line that appears twice, and a `classDef`/`style`/`linkStyle`/`class`/
    `click` statement in anything but its plain form (too few arguments, a stray
-   quote, a misplaced `;`). One gap is neither: merman trims each line before
+   quote, a misplaced `;`; a `click` always defects). Some gaps belong to a
+   construct rather than a type, and any diagram using one goes to mermaid.js:
+   a `%%{...}%%` directive, a frontmatter block, a `@{...}` data block, an
+   `accTitle` or `accDescr` in anything but the plain `accTitle: text` form, a
+   `%%` comment that is empty or follows other text on its line, an empty
+   string (`""`), whitespace other than a space or a tab, and an id that names
+   a member of every JavaScript object (`constructor`, `__proto__`). One gap is neither: merman trims each line before
    reading it and most of mermaid's grammars do not, so a line ending in a
-   space, a tab or a comma is a parse error in a dozen of them and valid to
+   space, a tab, a comma or a colon is a parse error in a dozen of them and valid to
    merman. Any diagram with such a line goes to mermaid.js, whatever its type.
 
    That check is a floor, not a proof — it cannot cover a gap nobody has hit

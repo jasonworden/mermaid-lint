@@ -1077,6 +1077,64 @@ describe('validateBlock: styling and click statements merman reads loosely', () 
   });
 });
 
+describe('validateBlock: bodies that always go to mermaid.js', () => {
+  // Each of these is a place where merman accepts more than mermaid does, in
+  // too many shapes to list, so the whole construct skips the fast path. The
+  // broken shapes are invalid parity fixtures; these are the valid ones, which
+  // mermaid.js must still accept once it is asked.
+  it.each([
+    ['a directive', '%%{init: {"theme": "dark"}}%%\nflowchart LR\n  A --> B'],
+    ['frontmatter', '---\ntitle: Flow\n---\nflowchart LR\n  A --> B'],
+    ['a node data block', 'flowchart LR\n  A@{ shape: rect }\n  A --> B'],
+    [
+      'a description block',
+      'flowchart LR\n  accDescr {\n    Two steps\n  }\n  A --> B',
+    ],
+    [
+      'a click',
+      'flowchart LR\n  A --> B\n  click A href "https://example.com"',
+    ],
+    ['a comment after a statement', 'sequenceDiagram\n  A->>B: hi %% greeting'],
+    ['a no-break space in a label', 'flowchart LR\n  A["a\u00a0b"] --> B'],
+    ['an id named constructor', 'flowchart LR\n  constructor --> B'],
+    ['an empty message', 'sequenceDiagram\n  A->>B:'],
+  ])('still accepts a diagram with %s', async (_name, body) => {
+    const result = await validateBlock(makeBlock(body));
+    expect(result.ok).toBe(true);
+  });
+
+  it.each([
+    [
+      'C4Context',
+      'C4Context\n  Person(a, "A")\n  System(b, "B")\n  Rel(a, b, "Uses")',
+    ],
+    [
+      'quadrantChart',
+      'quadrantChart\n  x-axis Low --> High\n  y-axis Bad --> Good\n  A: [0.3, 0.6]',
+    ],
+    ['xychart-beta', 'xychart-beta\n  x-axis [a, b, c]\n  bar [1, 2, 3]'],
+    [
+      'requirementDiagram',
+      'requirementDiagram\n  requirement r {\n    id: 1\n    text: works\n  }',
+    ],
+    ['treemap-beta', 'treemap-beta\n"A"\n    "B": 1'],
+  ])('still accepts a valid %s diagram', async (_type, body) => {
+    const result = await validateBlock(makeBlock(body));
+    expect(result.ok).toBe(true);
+  });
+
+  it('keeps the fast path for a plain accessibility line', async () => {
+    // Asserted through the verdict only: a plain `accTitle:` line is the one
+    // accessibility shape left to merman, and it must stay valid either way.
+    const result = await validateBlock(
+      makeBlock(
+        'flowchart LR\n  accTitle: Checkout\n  accDescr: Two steps\n  A --> B',
+      ),
+    );
+    expect(result.ok).toBe(true);
+  });
+});
+
 describe('mapParserMessageLines', () => {
   it('maps leading Line N: citation for treeView errors', () => {
     const msg =

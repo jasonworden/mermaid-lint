@@ -2,7 +2,7 @@ import { FLOWCHART_DIRECTIONS } from './directions.js';
 import { explainParseError } from './explain/index.js';
 import { parseRawError } from './explain/parse-raw.js';
 import type { Block } from './extract.js';
-import { locateHeader } from './header.js';
+import { locateFrontmatter, locateHeader } from './header.js';
 import {
   BUNDLED,
   type MermaidLike,
@@ -640,6 +640,21 @@ export async function validateWithMermaidJS(
  *   entry is kept all the same: dropping it buys speed for one rare type, and
  *   a miss costs a broken diagram reported clean.
  *
+ * - `C4Context` and the other four C4 headers — a bare word where a quoted
+ *   argument belongs, a space or tab between a keyword and its `(`.
+ * - `quadrantChart` — a `->` or broken `-- >` axis arrow, a quote, bracket or
+ *   `@` inside a name, a keyword glued into a point name.
+ * - `xychart` / `xychart-beta` — an axis title that ends in a digit
+ *   (`x-axis Year 2024`, `y-axis Q1`), which mermaid lexes as a number.
+ * - `requirementDiagram` — a `-` in a name or value, an entity placeholder.
+ * - `ishikawa` / `ishikawa-beta`, `radar-beta`, the `railroad-*-beta` family,
+ *   `treemap` / `treemap-beta`, `wardley-beta` — an id that starts with a
+ *   keyword or a digit, blank lines between nodes, a space beside `:::`.
+ *
+ * The second group was found by running mmd-toolkit's conformance fixtures
+ * (39,010 inputs with mermaid's recorded verdict) through the pipeline: each
+ * type there leaked in a dozen unrelated shapes or more.
+ *
  * Listing a type costs it the fast path entirely, so a gap that has one
  * recognizable shape is checked for by shape instead — see
  * `mermanVerdictIsTrustworthy`.
@@ -656,11 +671,30 @@ const MERMAN_UNTRUSTED_TYPES = new Set([
   'agentflow-beta',
   'block',
   'block-beta',
+  'C4Component',
+  'C4Container',
+  'C4Context',
+  'C4Deployment',
+  'C4Dynamic',
   'classDiagram',
   'classDiagram-v2',
   'eventmodeling',
+  'ishikawa',
+  'ishikawa-beta',
   'kanban',
   'mindmap',
+  'quadrantChart',
+  'radar-beta',
+  'railroad-abnf-beta',
+  'railroad-beta',
+  'railroad-ebnf-beta',
+  'railroad-peg-beta',
+  'requirementDiagram',
+  'treemap',
+  'treemap-beta',
+  'wardley-beta',
+  'xychart',
+  'xychart-beta',
 ]);
 
 /**
@@ -726,7 +760,7 @@ function hasParenInStyling(lines: string[]): boolean {
 }
 
 /**
- * Whether any line ends in a space, a tab or a comma.
+ * Whether any line ends in a space, a tab, a comma or a colon.
  *
  * merman trims a line before it reads it; most of mermaid's grammars do not.
  * A trailing space after `requirement test_req {`, after a `subgraph one[Title]`
@@ -742,17 +776,22 @@ function hasParenInStyling(lines: string[]): boolean {
  * had trailing whitespace, and three ended a line of a multi-line JSON or
  * constructor argument list in a comma.
  *
+ * A colon that ends a line has nothing after it to label: `A :` and
+ * `A --> B :` in a state diagram and `a : e1 :` in a timeline are parse errors
+ * in mermaid, and merman reads each as an empty label.
+ *
  * A line ending in `\r` is judged without it: mermaid normalizes line endings
  * before it parses. Closing `;`s are looked past as well — `id: 1,;` and
  * `subgraph one[Title] ;` are the same two defects with a terminator after
  * them, and merman accepts those too.
  */
-function hasTrailingBlankOrComma(lines: string[]): boolean {
+function hasLooseLineEnd(lines: string[]): boolean {
   for (const raw of lines) {
     let end = raw.endsWith('\r') ? raw.length - 1 : raw.length;
     while (end > 0 && raw[end - 1] === ';') end--;
     const last = raw[end - 1];
-    if (last === ' ' || last === '\t' || last === ',') return true;
+    if (last === ' ' || last === '\t' || last === ',' || last === ':')
+      return true;
   }
   return false;
 }
@@ -771,15 +810,16 @@ const STATEMENT_RE = /^\s*(classDef|style|linkStyle|class|click)\b(.*)$/;
  * - a statement with too little after the keyword — a bare `click` or
  *   `classDef`, `classDef hot`, `style A`, `linkStyle default`;
  * - junk after the statement — `class a hot "x`, `style A fill:#f96 "x`;
- * - a `click` whose tooltip or URL string is never closed, or one closed
- *   with a `;`;
+ * - a `click` in more shapes than are worth listing: a tooltip or URL string
+ *   that is empty, never closed or closed with a `;`, a callback without its
+ *   parentheses, a word between the id and `href`;
  * - a `;` anywhere but hard against the end of the statement —
  *   `class a hot ;`, `classDef hot fill:#f96;;`, `class a hot;x` — and any
  *   `;` at all in a `requirementDiagram`, whose grammar has none.
  *
- * So a statement line is trusted only in the one shape known to be safe: the
- * keyword, at least two arguments, no quote outside a `click`, and at most one
- * closing `;`. Anything else goes to mermaid. A line that merely starts with
+ * So a `click` always goes to mermaid, and a styling statement is trusted only
+ * in the one shape known to be safe: the keyword, at least two arguments, no
+ * quote, and at most one closing `;`. A line that merely starts with
  * one of these words — a gantt task called `class design`, a participant named
  * `style` — is read the same way, and at worst costs that diagram its fast
  * path.
@@ -794,13 +834,13 @@ function hasLooseStatement(lines: string[], type: string): boolean {
     );
     if (!statement) continue;
     const keyword = statement[1];
+    if (keyword === 'click') return true;
     let rest = statement[2].trim();
 
     const semi = rest.indexOf(';');
     if (semi !== -1) {
       if (
         type === 'requirementDiagram' ||
-        keyword === 'click' ||
         semi !== rest.length - 1 ||
         /\s;$/.test(rest)
       )
@@ -809,11 +849,63 @@ function hasLooseStatement(lines: string[], type: string): boolean {
     }
 
     if (rest.split(/\s+/).filter(Boolean).length < 2) return true;
-    const quotes = rest.split('"').length - 1;
-    if (keyword === 'click' ? quotes % 2 === 1 : quotes > 0) return true;
+    if (rest.includes('"')) return true;
   }
   return false;
 }
+
+/**
+ * Whitespace other than a space, a tab and a line break: a vertical tab, a form
+ * feed, a no-break space, the Unicode spaces, the line and paragraph
+ * separators, a byte order mark.
+ *
+ * merman trims and splits on all of these as it does on a space. mermaid's
+ * grammars mostly do not, so a header indented by U+2002, or a "blank" line
+ * holding only U+2000, is text they reject.
+ */
+const ODD_WHITESPACE_RE =
+  /[\v\f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]/;
+
+/** A line that mentions an accessibility keyword, in any letter case. */
+const ACCESSIBILITY_KEYWORD_RE = /acc(?:Title|Descr)/i;
+
+/** The one accessibility line trusted to merman: `accTitle: text` alone. */
+const PLAIN_ACCESSIBILITY_LINE_RE = /^\s*acc(?:Title|Descr)\s*:\s*\S.*$/;
+
+/**
+ * Whether an accessibility keyword appears in any shape but the plain one.
+ *
+ * `accTitle` and `accDescr` are lexed by each grammar in its own way, and
+ * merman reads them more loosely than most: an `accDescr {}` in the middle of
+ * another statement, text after a closed description block, a keyword in
+ * another letter case. So a line that mentions either keyword is trusted only
+ * as `accTitle: text` or `accDescr: text` on a line of its own; the block form
+ * `accDescr { ... }` and everything else go to mermaid.
+ */
+function hasLooseAccessibilityLine(lines: string[]): boolean {
+  return lines.some(
+    (line) =>
+      ACCESSIBILITY_KEYWORD_RE.test(line) &&
+      !PLAIN_ACCESSIBILITY_LINE_RE.test(line.replace(/\r$/, '')),
+  );
+}
+
+/**
+ * A `%%` comment merman and mermaid read differently: an empty one (a line of
+ * `%%` alone, which mermaid rejects above the header in several grammars), or
+ * one that follows other text on its line, which only some grammars allow.
+ */
+const LOOSE_COMMENT_RE = /^\s*%%\s*$|\S.*%%/;
+
+/**
+ * A name every JavaScript object already has a member for.
+ *
+ * mermaid keeps ids in plain objects in several diagrams, so an id such as
+ * `__proto__`, `constructor` or `hasOwnProperty` makes it throw a `TypeError`
+ * after parsing. merman has no such objects and accepts the diagram.
+ */
+const OBJECT_MEMBER_NAME_RE =
+  /__\w+__|\b(?:constructor|prototype|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|toString|toLocaleString|valueOf)\b/;
 
 /**
  * Decide whether merman's `valid` verdict is strong enough to skip mermaid.js.
@@ -840,10 +932,20 @@ function mermanVerdictIsTrustworthy(body: string): boolean {
   // detects the type by prefix and then parses (or rejects) the rest itself.
   if (type.includes(';') || type.includes(',')) return false;
 
+  if (body.includes('%%{') || body.includes('@{')) return false;
+  // An empty string is no token in most grammars: `state "" as A`,
+  // `note "" as N`, `x-axis ""`, `click A href ""`.
+  if (body.includes('""')) return false;
+  if (ODD_WHITESPACE_RE.test(body)) return false;
+  if (OBJECT_MEMBER_NAME_RE.test(body)) return false;
+
   const lines = body.split('\n');
   const header = locateHeader(lines);
 
-  if (hasTrailingBlankOrComma(lines)) return false;
+  if (locateFrontmatter(lines)) return false;
+  if (hasLooseAccessibilityLine(lines)) return false;
+  if (lines.some((line) => LOOSE_COMMENT_RE.test(line))) return false;
+  if (hasLooseLineEnd(lines)) return false;
   if (hasLooseStatement(lines, type)) return false;
 
   // A second header line is a parse error in mermaid, and merman accepts it for
