@@ -2,6 +2,12 @@
    Starlight's own layers never override it. */
 @import "mermaid-lightbox/style.css";
 
+/* The display font: the wordmark in the header (SiteTitle.astro, which loads
+   it) and the home page's headings. */
+:root {
+  --ml-font-display: "Fredoka Variable", var(--__sl-font);
+}
+
 /* Starlight's accent is the diagram palette's accent (client/palette.ts): the
    pink one in light mode, the green one in dark mode. */
 :root {
@@ -111,4 +117,11 @@ pre.mermaid svg {
   border-radius: 2px;
   padding: 0 0.15em;
   font-size: 0.92em;
+}
+
+/* The home page (the only one with a hero) sets its section headings in the
+   display font, like the hero above them. */
+[data-has-hero] .sl-markdown-content h2 {
+  font-family: var(--ml-font-display);
+  font-weight: 600;
 }

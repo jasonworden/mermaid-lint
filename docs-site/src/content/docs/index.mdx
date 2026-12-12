@@ -3,7 +3,8 @@ title: mermaid-lint
 description: Validate Mermaid diagrams embedded in Markdown files.
 template: splash
 hero:
-  tagline: Validate Mermaid diagrams embedded in Markdown files.
+  title: Stop shipping <span class="squiggle">broken</span> diagrams
+  tagline: mermaid-lint checks every Mermaid diagram in your Markdown with mermaid.js itself, so a typo fails your build instead of reaching a reader.
   actions:
     - text: View docs
       link: /getting-started/
@@ -18,10 +19,23 @@ hero:
 ---
 
 import { Card, CardGrid } from '@astrojs/starlight/components';
+import LintDemo from '../../components/LintDemo.astro';
+
+## Break one, then fix it
+
+Each file below has one broken diagram. The findings are mermaid-lint's own,
+from this site's build.
+
+<LintDemo />
+
+## Install
 
 ```sh
 npm install -D @mermaid-lint/cli
+npx mermaid-lint
 ```
+
+## Where it runs
 
 <CardGrid>
   <Card title="CLI" icon="terminal">
