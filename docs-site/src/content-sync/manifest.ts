@@ -50,13 +50,7 @@ export const PAGES: PageEntry[] = [
     'Matching your mermaid version',
     'Start',
   ),
-  {
-    source: 'README.md',
-    sections: ['Diagram types'],
-    slug: 'diagram-types',
-    title: 'Diagram types',
-    group: 'Start',
-  },
+  doc('diagram-types.md', 'diagram-types', 'Diagram types', 'Start'),
   doc('cli.md', 'cli', 'CLI', 'CLI'),
   doc(
     'ci-and-precommit.md',
@@ -127,6 +121,7 @@ export const README_ALIASES: Record<string, string> = {
   Configuration: 'configuration',
   CLI: 'cli',
   Integrations: '',
+  'Diagram types': 'diagram-types',
   'Semantic rules': 'rules',
   Performance: 'concepts/performance',
 };

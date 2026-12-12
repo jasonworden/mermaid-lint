@@ -380,9 +380,16 @@ Workflow rules:
   `packages/core/src/rules.ts`, its example pair in
   `packages/core/src/rule-examples/<diagram>.ts`, the rule's entry in its
   group's row of the Rule Reference table in
-  [docs/semantic-rules.md](docs/semantic-rules.md), and the README "Diagram
-  types" related-rules column. `pnpm test` includes a coverage check that fails
-  when these drift.
+  [docs/semantic-rules.md](docs/semantic-rules.md), and its `docsScope`, which
+  its docs page shows as the diagram types it checks. `pnpm test` includes a
+  coverage check that fails when these drift.
+- **Every diagram type has a row in [docs/diagram-types.md](docs/diagram-types.md).**
+  `rule-docs.test.ts` fails unless that table covers every type in
+  `DIAGRAM_TYPE_INFO`, and marks a type *Experimental* exactly when all its
+  keywords end in `-beta`. Keep the cells short (a word or two) and put
+  anything longer in the Notes section below the table: the table is read at
+  GitHub's and the docs site's width. The README's `## Diagram types` is a
+  one-paragraph summary that links there; keep it free of a table.
 - **Every rule has an example pair, and the tests run it.** `incorrect` is a
   whole diagram that mermaid.js accepts and only this rule reports; `correct`
   is the same diagram fixed, clean under the default rules (bar

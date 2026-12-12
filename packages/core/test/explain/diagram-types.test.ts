@@ -41,30 +41,6 @@ describe('nearestDiagramType', () => {
   });
 });
 
-describe('KNOWN_DIAGRAM_TYPES', () => {
-  it('covers every README diagram keyword', async () => {
-    const src = await readFile(
-      join(fileURLToPath(import.meta.url), '..', '..', '..', 'src', 'rules.ts'),
-      'utf8',
-    );
-    const union = /export type ReadmeDiagramKeyword =([\s\S]*?);/.exec(src);
-    expect(union).not.toBeNull();
-    const keywords = [
-      ...(union as RegExpExecArray)[1].matchAll(/'([^']+)'/g),
-    ].map((m) => m[1]);
-    expect(keywords.length).toBeGreaterThan(20);
-    const missing = keywords.filter((k) => !KNOWN_DIAGRAM_TYPES.includes(k));
-    expect(
-      missing,
-      `not in KNOWN_DIAGRAM_TYPES: ${missing.join(', ')}`,
-    ).toEqual([]);
-    const noInfo = keywords.filter((k) => getDiagramTypeInfo(k) === undefined);
-    expect(noInfo, `no DIAGRAM_TYPE_INFO entry: ${noInfo.join(', ')}`).toEqual(
-      [],
-    );
-  });
-});
-
 /**
  * The `docs/syntax/*.md` pages of the mermaid release core pins, read from
  * the mermaid repository at the `mermaid@<version>` tag (each is served at
