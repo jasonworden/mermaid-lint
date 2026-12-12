@@ -262,7 +262,10 @@ Workflow rules:
   whatever its `exports`/`bin` reach.
 - **PR titles** use Conventional Commits (`feat(cli): ...` scopes allowed);
   PRs are squash-merged, so the title is the commit on `main`.
-  `pr-title.yml` checks it.
+  `pr-title.yml` checks it. The repo setting "Automatically delete head
+  branches" is on, so GitHub deletes a PR's branch when it merges: don't
+  delete it by hand, and `git fetch --prune` before deciding one is still
+  there.
 
 ## Conventions
 
