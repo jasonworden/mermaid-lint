@@ -109,7 +109,28 @@ Two layers, two meanings:
      `subgraph` title whose `[` is never closed, a header line that appears
      twice, and a `classDef`/`style`/`linkStyle`/`class` statement in anything
      but its plain form (too few arguments, a stray quote, a misplaced `;`, or
-     a place after a `;` on another statement's line).
+     a place after a `;` on another statement's line). The types most people
+     write are never listed as untrusted, so each has a few more shapes of its
+     own:
+     - flowchart: an empty label (`A[]`), a space between an id and its shape
+       (`A [x]`), a `subgraph` with no name or with a comma or parenthesis in
+       it, the word `call` outside a label, a keyword in a style value
+       (`fill:default`), a `linkStyle` with a leading-zero edge number or with
+       a `#` color before its closing `;`;
+     - gitGraph: a `branch` name that starts with a digit or a keyword
+       (`branch 1`, `branch commit`);
+     - state: two colons on a line (`note left of A : a:b`), a floating
+       `note "text" as N`, a note not written `note left of <id>` or
+       `note right of <id>`, a `classDef` name that is not a plain word or
+       starts with `default`;
+     - sequence: a `-` glued to `x`, `X` or `|` after an arrowhead
+       (`A ->> -x: b`);
+     - ER: a colon followed by a digit (`A ||--o{ B : 12`, `A:::12`), a dot in
+       a `classDef` or `style` statement;
+     - gantt: any mention of `topAxis`.
+
+     Most of these tests are broader than the defect they look for, so some
+     valid diagrams take the fallback as well.
 
    That check is a floor, not a proof — it cannot cover a gap nobody has hit
    yet. The backstop is `parity.test.ts`, which asserts the *pipeline* rejects
