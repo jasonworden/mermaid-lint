@@ -20,13 +20,6 @@ Claude Code:
 claude mcp add mermaid-lint -- npx -y @mermaid-lint/mcp
 ```
 
-Or install it as a Claude Code plugin, from this repository's marketplace ([`claude-plugin/`](../../claude-plugin/README.md)):
-
-```bash
-claude plugin marketplace add jasonworden/mermaid-lint
-claude plugin install mermaid-lint@mermaid-lint
-```
-
 Cursor, VS Code, Claude Desktop, and other clients that read an `mcpServers` block:
 
 ```json
@@ -41,6 +34,15 @@ Cursor, VS Code, Claude Desktop, and other clients that read an `mcpServers` blo
 ```
 
 Requires Node.js 22.12 or newer.
+
+There is also a [Dockerfile](Dockerfile), for registries that start servers from one. It installs the published package from npm, so the image runs what `npx` runs:
+
+```bash
+docker build -t mermaid-lint-mcp packages/mcp
+docker run -i --rm mermaid-lint-mcp
+```
+
+The container sees none of your files, so it never finds a project `.mermaidlintrc`. Use `npx` to have your config apply.
 
 The server is also listed in the [official MCP registry](https://registry.modelcontextprotocol.io) as `io.github.jasonworden/mermaid-lint`, for clients that install from it.
 
