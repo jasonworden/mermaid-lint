@@ -301,7 +301,7 @@ jobs:
         env:
           VSCODE_TEST_VERSION: ${{ matrix.vscode }}
 
-  # Deploys the @mermaid-lint/core API reference to docs.mermaidlint.com
+  # Deploys the @mermaid-lint/core API reference to mermaidlint.com
   # through docs.yml, on a push to main only, and only once the `test` gate
   # and both e2e legs pass, so a commit that fails CI never ships its docs.
   # pm-integration is left out for the reason it is left out of the gate: a

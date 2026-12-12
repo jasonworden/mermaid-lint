@@ -32,7 +32,7 @@ these are *warnings*, opt-in via `strict`. See
 
 **`docs-site/` is not a package you publish.** It is a private Astro
 [Starlight](https://starlight.astro.build) app that builds
-[docs.mermaidlint.com](https://docs.mermaidlint.com) from the Markdown already
+[mermaidlint.com](https://mermaidlint.com) from the Markdown already
 in the repo (`pnpm docs-site:dev`, `pnpm docs-site:build`; both need
 `pnpm -r build` first). Its own rules are in
 [docs-site/AGENTS.md](docs-site/AGENTS.md). Two of them bind changes outside
@@ -214,7 +214,7 @@ CI (`.github/workflows/ci.yml`) has four jobs plus a gate and a deploy:
   **single required check** in the branch ruleset; keep its name.
 - `deploy docs`, on a push to `main` only: calls `docs.yml` (a reusable
   workflow, also runnable by hand) to build and deploy the docs site to
-  docs.mermaidlint.com once `test` and `e2e` pass, so a commit that fails CI
+  mermaidlint.com once `test` and `e2e` pass, so a commit that fails CI
   never ships its docs. It skips on pull requests; keep the deploy here rather
   than giving `docs.yml` a `push` trigger of its own.
 
@@ -385,7 +385,7 @@ Workflow rules:
   is the same diagram fixed, clean under the default rules (bar
   `no-experimental`). `packages/core/test/rule-examples.test.ts` checks all of
   that for every rule, so an example cannot drift from what the rule does. The
-  rule's page at docs.mermaidlint.com/rules/`<rule-id>`/ is generated from the
+  rule's page at mermaidlint.com/rules/`<rule-id>`/ is generated from the
   pair at site build (`docs-site/src/content-sync/rule-pages.ts`), with the
   linter's real output for `incorrect`; there is no Markdown file to edit for
   it. Keep the examples short and realistic: they are rendered on that page.

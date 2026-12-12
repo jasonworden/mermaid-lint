@@ -5,7 +5,7 @@ import { unified } from 'unified';
 import { describe, expect, it } from 'vitest';
 import { isExternal, rehypeExternalLinks } from '../src/rehype-external-links';
 
-const site = 'https://docs.mermaidlint.com';
+const site = 'https://mermaidlint.com';
 
 async function render(markdown: string): Promise<string> {
   const file = await unified()
@@ -22,14 +22,14 @@ describe('isExternal', () => {
     ['https://github.com/jasonworden/mermaid-lint', true],
     ['http://example.com', true],
     ['HTTPS://mermaid.js.org/', true],
-    ['https://docs.mermaidlint.com/cli/', false],
+    ['https://mermaidlint.com/cli/', false],
     ['/cli/', false],
     ['../cli/', false],
     ['#usage', false],
     ['mailto:someone@example.com', false],
     ['https://', false],
   ])('%s → %s', (href, expected) => {
-    expect(isExternal(href, 'docs.mermaidlint.com')).toBe(expected);
+    expect(isExternal(href, 'mermaidlint.com')).toBe(expected);
   });
 });
 
@@ -42,7 +42,7 @@ describe('rehypeExternalLinks', () => {
 
   it('leaves internal links, anchors and links to the site alone', async () => {
     const html = await render(
-      '[cli](/cli/) [up](../x/) [here](#a) [site](https://docs.mermaidlint.com/cli/)',
+      '[cli](/cli/) [up](../x/) [here](#a) [site](https://mermaidlint.com/cli/)',
     );
     expect(html).not.toContain('target=');
     expect(html).not.toContain('rel=');

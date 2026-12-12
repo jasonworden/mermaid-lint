@@ -11,7 +11,7 @@ import { SIDEBAR_CURRENT_SCRIPT } from '../src/sidebar-current';
 // after its build.
 const dist = fileURLToPath(new URL('../dist', import.meta.url));
 const built = existsSync(dist);
-const siteHost = 'docs.mermaidlint.com';
+const siteHost = 'mermaidlint.com';
 
 function htmlFiles(): string[] {
   return readdirSync(dist, { recursive: true })

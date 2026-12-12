@@ -8,7 +8,7 @@
 
 It runs the same engine as the `mermaid-lint` CLI, with mermaid.js itself as the authority on syntax, so the tool and the CLI give the same verdict for the same diagram.
 
-**[Full docs and examples →](https://docs.mermaidlint.com)** · Why it's built this way: [Let Your Agent Check Its Own Mermaid Diagrams](https://jasonworden.com/blog/mermaid-lint-mcp-server/)
+**[Full docs and examples →](https://mermaidlint.com)** · Why it's built this way: [Let Your Agent Check Its Own Mermaid Diagrams](https://jasonworden.com/blog/mermaid-lint-mcp-server/)
 
 ## Setup
 
@@ -72,7 +72,7 @@ It returns `{ ok, errors, warnings, diagramCount, diagrams, engine, formatted }`
   "warnings": [],
   "diagramCount": 1,
   "diagrams": [{ "type": "sequenceDiagram", "line": 1 }],
-  "engine": { "core": "0.74.1", "mermaid": "12.4.1", "merman": "0.12.2" },
+  "engine": { "core": "0.74.2", "mermaid": "12.4.1", "merman": "0.12.2" },
   "formatted": true
 }
 ```
@@ -299,7 +299,7 @@ It returns `{ rules }`, one entry for the rule asked for, or one for every [sema
         "incorrect": "flowchart LR\n    queue[Order queue] --> worker[Worker]\n    worker --> worker",
         "correct": "flowchart LR\n    queue[Order queue] --> worker[Worker]\n    worker --> done[Order packed]"
       },
-      "docsUrl": "https://docs.mermaidlint.com/rules/no-self-loop/"
+      "docsUrl": "https://mermaidlint.com/rules/no-self-loop/"
     }
   ]
 }
@@ -309,7 +309,7 @@ It returns `{ rules }`, one entry for the rule asked for, or one for every [sema
 - **`docsScope`**: the diagram types the rule checks.
 - **`description`**: what the rule catches, and why, in one line.
 - **`examples`**: a diagram the rule reports (`incorrect`) and the same diagram fixed (`correct`), each a whole diagram. Present when a `ruleId` was given; the list of every rule leaves it out.
-- **`docsUrl`**: the rule's page on docs.mermaidlint.com, where both examples are rendered.
+- **`docsUrl`**: the rule's page on mermaidlint.com, where both examples are rendered.
 
 An unknown `ruleId` fails the call with a tool error that lists the valid ids, as the CLI exits 2. `mermaid`, the `ruleId` of a syntax error, is not a rule and fails the same way.
 
@@ -329,7 +329,7 @@ The same rule data as `explain_rule`, as [MCP resources](https://modelcontextpro
 
 - Default severity: `warn`
 - Diagram types: flowchart / graph / swimlane-beta / agentflow
-- Docs: https://docs.mermaidlint.com/rules/no-self-loop/
+- Docs: https://mermaidlint.com/rules/no-self-loop/
 
 A node with an edge to itself (`A --> A`); almost always unintentional.
 
