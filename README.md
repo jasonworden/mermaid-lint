@@ -144,7 +144,7 @@ annotations, use the action:
     strict: true
 ```
 
-See [mermaid-lint-action](https://github.com/jasonworden/mermaid-lint-action) for full options and inline PR annotation support.
+See [mermaid-lint-action](https://github.com/jasonworden/mermaid-lint-action) ([GitHub Marketplace](https://github.com/marketplace/actions/mermaid-lint)) for full options and inline PR annotation support.
 To send findings to GitHub code scanning instead, upload `--format sarif`
 output — see [docs/ci-and-precommit.md](docs/ci-and-precommit.md#github-code-scanning-sarif).
 
