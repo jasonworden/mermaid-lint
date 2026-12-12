@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "mermaid-lint": {
-      "command": "npx",
-      "args": ["-y", "@mermaid-lint/mcp"]
-    }
-  }
-}
