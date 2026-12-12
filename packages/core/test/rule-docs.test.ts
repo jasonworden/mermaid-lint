@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ALL_RULE_IDS, RULE_METADATA, type RuleId } from '../src/rules.js';
+import {
+  ALL_RULE_IDS,
+  RULE_GROUPS,
+  RULE_METADATA,
+  type RuleId,
+  ruleDocsUrl,
+} from '../src/rules.js';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 
@@ -60,12 +66,6 @@ function splitTableRow(line: string): string[] {
     .map((cell) => cell.trim());
 }
 
-function codeSpanValue(cell: string): string {
-  const match = cell.match(/^`([^`]+)`$/);
-  expect(match, `Expected a single code span, got "${cell}"`).not.toBeNull();
-  return match?.[1] ?? '';
-}
-
 function relatedRules(cell: string): RuleId[] {
   if (cell === '-') return [];
   const matches = [...cell.matchAll(/`([^`]+)`/g)];
@@ -94,21 +94,30 @@ describe('semantic rule documentation coverage', () => {
       extractSection(docs, '## Rule Reference'),
       'docs/semantic-rules.md Rule Reference',
     );
+    // One row per group, in RULE_GROUPS order.
+    expect(rows.map((row) => row['Diagram type'])).toEqual(
+      RULE_GROUPS.map((group) => group.title),
+    );
 
-    const docsRuleIds = rows.map((row) => codeSpanValue(row.Rule));
-    expect(docsRuleIds).toEqual(ALL_RULE_IDS);
+    rows.forEach((row, index) => {
+      const group = RULE_GROUPS[index];
+      // Each rule is a code span linking to its own page, followed by its
+      // default severity when that is not `warn`.
+      const expected = group.ruleIds
+        .map((ruleId) => {
+          const { defaultSeverity } = RULE_METADATA[ruleId];
+          const mark =
+            defaultSeverity === 'warn' ? '' : ` (\`${defaultSeverity}\`)`;
+          return `[\`${ruleId}\`](${ruleDocsUrl(ruleId)})${mark}`;
+        })
+        .join(', ');
+      expect(row.Rules, group.title).toBe(expected);
+    });
 
-    for (const row of rows) {
-      const ruleId = codeSpanValue(row.Rule) as RuleId;
-      const metadata = RULE_METADATA[ruleId];
-      expect(row.Default, `${ruleId} docs default severity`).toBe(
-        `\`${metadata.defaultSeverity}\``,
-      );
-      expect(row.Scope, `${ruleId} docs scope`).toBe(metadata.docsScope);
-      expect(row.Flags, `${ruleId} docs description`).toBe(
-        metadata.description,
-      );
-    }
+    const listed = rows.flatMap((row) =>
+      [...row.Rules.matchAll(/\[`([^`]+)`\]/g)].map((match) => match[1]),
+    );
+    expect([...listed].sort()).toEqual([...ALL_RULE_IDS].sort());
   });
 
   it('keeps README diagram related-rules cells in sync with rule metadata', () => {

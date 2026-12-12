@@ -1,8 +1,10 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ALL_RULE_IDS } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import { isExternal } from '../src/rehype-external-links';
+import { SIDEBAR_CURRENT_SCRIPT } from '../src/sidebar-current';
 
 // Checks of the built site in dist/. They need `pnpm docs-site:build` and
 // skip on a checkout that has not built it; CI's quality job runs them right
@@ -45,6 +47,87 @@ describe('core API reference', () => {
       expect(readFileSync(overview, 'utf8')).toContain('@mermaid-lint/core');
       expect(existsSync(join(dist, 'functions'))).toBe(false);
       expect(existsSync(join(dist, '_worker.js'))).toBe(false);
+    },
+  );
+});
+
+describe('rule pages', () => {
+  it.skipIf(!built)(
+    'publishes a page per rule, which the rules index links to',
+    () => {
+      const index = readFileSync(join(dist, 'rules', 'index.html'), 'utf8');
+      for (const ruleId of ALL_RULE_IDS) {
+        const file = join(dist, 'rules', ruleId, 'index.html');
+        expect(existsSync(file), ruleId).toBe(true);
+        const html = readFileSync(file, 'utf8');
+        // The linter's own output for the incorrect example.
+        // `includes`, not `toContain`: a failure must not print the page.
+        expect(html.includes(`: ${ruleId}: `), `${ruleId} output`).toBe(true);
+        expect(
+          index.includes(`href="/rules/${ruleId}/"`),
+          `${ruleId} index link`,
+        ).toBe(true);
+      }
+    },
+  );
+
+  it.skipIf(!built)('renders both examples of a rule as diagrams', () => {
+    const html = readFileSync(
+      join(dist, 'rules', 'duplicate-ids', 'index.html'),
+      'utf8',
+    );
+    expect(html.match(/<pre class="mermaid"/g)).toHaveLength(2);
+  });
+});
+
+describe('sidebar', () => {
+  it.skipIf(!built)(
+    'opens to a rule page and carries the script that scrolls to it',
+    () => {
+      const html = readFileSync(
+        join(dist, 'rules', 'xychart-missing-x-axis', 'index.html'),
+        'utf8',
+      );
+      // Starlight opens the groups that hold the current page...
+      expect(
+        /<a href="\/rules\/xychart-missing-x-axis\/" aria-current="page"/.test(
+          html,
+        ),
+      ).toBe(true);
+      // ...in the Rules topic's own sidebar, which has no docs or API pages...
+      expect(html.includes('href="/rules/duplicate-ids/"')).toBe(true);
+      expect(html.includes('href="/cli/json-output/"')).toBe(false);
+      expect(html.includes('href="/api/functions/lintdocument/"')).toBe(false);
+      // ...and sidebar-current.ts scrolls the sidebar to its link.
+      expect(html.includes(SIDEBAR_CURRENT_SCRIPT)).toBe(true);
+    },
+  );
+});
+
+describe('topics', () => {
+  it.skipIf(!built)(
+    'names the core package on a generated API reference page',
+    () => {
+      const html = readFileSync(
+        join(dist, 'api', 'type-aliases', 'directivekind', 'index.html'),
+        'utf8',
+      );
+      // The current topic is the API one.
+      expect(
+        html.includes(
+          '<a href="/api/" class="starlight-sidebar-topics-current"',
+        ),
+      ).toBe(true);
+      expect(html.includes('>Core API<')).toBe(true);
+      // The page itself names the package and how to import the symbol.
+      expect(html.includes('class="api-eyebrow')).toBe(true);
+      expect(
+        html.includes(
+          'import type { DirectiveKind } from &#39;@mermaid-lint/core&#39;;',
+        ),
+      ).toBe(true);
+      // The docs sidebar is not on an API page.
+      expect(html.includes('href="/cli/json-output/"')).toBe(false);
     },
   );
 });

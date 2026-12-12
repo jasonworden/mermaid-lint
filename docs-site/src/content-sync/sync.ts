@@ -9,7 +9,9 @@ import {
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import type { StarlightUserConfig } from '@astrojs/starlight/types';
-import { GROUPS, PAGES, type PageEntry } from './manifest.js';
+import { RULE_GROUPS } from '@mermaid-lint/core';
+import { type Group, PAGES, type PageEntry } from './manifest.js';
+import type { GeneratedPage } from './rule-pages.js';
 import { renderPage } from './transform.js';
 
 const EDIT_BASE = 'https://github.com/jasonworden/mermaid-lint/edit/main';
@@ -23,6 +25,8 @@ export interface SyncOptions {
   assetsDir: string;
   /** The pages to generate; defaults to the manifest. */
   pages?: PageEntry[];
+  /** Pages with no Markdown source in the repo, such as one per rule. */
+  generated?: GeneratedPage[];
 }
 
 /** Plain scalars YAML would read as a boolean, null or number. */
@@ -39,6 +43,10 @@ function yamlScalar(value: string): string {
 
 function frontmatter(page: PageEntry): string {
   return `---\ntitle: ${yamlScalar(page.title)}\neditUrl: ${EDIT_BASE}/${page.source}\n---\n`;
+}
+
+function generatedFrontmatter(page: GeneratedPage): string {
+  return `---\ntitle: ${yamlScalar(page.title)}\ndescription: ${yamlScalar(page.description)}\neditUrl: ${EDIT_BASE}/${page.source}\n---\n`;
 }
 
 /** Name of the record of what the last sync wrote, inside `outDir`. */
@@ -84,7 +92,7 @@ function readRecord(outDir: string): SyncRecord {
 }
 
 /**
- * Writes one `<outDir>/<slug>.md` per page and copies assets to
+ * Writes one `<outDir>/<slug>.md` per page (manifest and generated) and copies assets to
  * `<assetsDir>/<repoPath>`. Deletes only files it wrote itself: the paths of
  * the previous run are kept in `<outDir>/.generated.json`, and exactly those no
  * longer generated are removed (with directories it created, once empty).
@@ -109,6 +117,13 @@ export function syncContent(opts: SyncOptions): {
       join(opts.outDir, `${page.slug}.md`),
       `${frontmatter(page)}${rendered.body}`,
     );
+  }
+  for (const page of opts.generated ?? []) {
+    const path = join(opts.outDir, `${page.slug}.md`);
+    if (files.has(path)) {
+      throw new Error(`two pages share the slug "${page.slug}"`);
+    }
+    files.set(path, `${generatedFrontmatter(page)}${page.body}`);
   }
 
   mkdirSync(opts.outDir, { recursive: true });
@@ -160,21 +175,82 @@ type SidebarItem = Extract<
   object
 >;
 
+/** One `GROUPS` entry as a sidebar group of its pages, in `PAGES` order. */
+function pageGroup(group: Group): SidebarItem[] {
+  const items = pageLinks(group);
+  return items.length > 0 ? [{ label: group, items }] : [];
+}
+
+function pageLinks(group: Group): SidebarItem[] {
+  return PAGES.filter((p) => p.group === group).map((p) => ({
+    label: p.title,
+    slug: p.slug,
+  }));
+}
+
+/** A topic of starlight-sidebar-topics: a section of the site with a sidebar of its own. */
+export interface SidebarTopic {
+  /** Lets `astro.config.ts` assign pages that are in no sidebar to the topic. */
+  id: string;
+  label: string;
+  /** One of Starlight's built-in icon names. */
+  icon: string;
+  /** The page the topic opens on. */
+  link: string;
+  items: SidebarItem[];
+}
+
+/** The `GROUPS` entries in the Docs topic, in sidebar order. */
+export const DOCS_GROUPS = [
+  'Start',
+  'CLI',
+  'Integrations',
+  'Concepts',
+  'Project',
+] as const satisfies readonly Group[];
+
 /**
- * One sidebar group per `GROUPS` entry that has pages, items in `PAGES` order.
- * `apiItems` (the starlight-typedoc group) follows the pages of the `API` group.
+ * The site's three sections, each with its own sidebar, so a reader in one
+ * sees all of it and nothing else:
+ *
+ * - **Docs**: one group per `DOCS_GROUPS` entry that has pages.
+ * - **Rules**: the rules index, then every rule page under its diagram type
+ *   (core's `RULE_GROUPS`).
+ * - **Core API**: the `@mermaid-lint/core` overview, then `apiItems` (the
+ *   starlight-typedoc group). The label is short; the first sidebar entry and
+ *   every reference page's header name the package in full.
  */
-export function sidebar(
-  apiItems: SidebarItem[] = [],
-): NonNullable<StarlightUserConfig['sidebar']> {
-  return GROUPS.flatMap((group) => {
-    const items: SidebarItem[] = PAGES.filter((p) => p.group === group).map(
-      (p) => ({
-        label: p.title,
-        slug: p.slug,
-      }),
-    );
-    if (group === 'API') items.push(...apiItems);
-    return items.length > 0 ? [{ label: group, items }] : [];
-  });
+export function sidebarTopics(apiItems: SidebarItem[] = []): SidebarTopic[] {
+  return [
+    {
+      id: 'docs',
+      label: 'Docs',
+      icon: 'open-book',
+      link: '/getting-started/',
+      items: DOCS_GROUPS.flatMap(pageGroup),
+    },
+    {
+      id: 'rules',
+      label: 'Rules',
+      icon: 'approve-check-circle',
+      link: '/rules/',
+      items: [
+        ...pageLinks('Rules'),
+        ...RULE_GROUPS.map((group) => ({
+          label: group.title,
+          items: group.ruleIds.map((ruleId) => ({
+            label: ruleId,
+            slug: `rules/${ruleId}`,
+          })),
+        })),
+      ],
+    },
+    {
+      id: 'api',
+      label: 'Core API',
+      icon: 'seti:typescript',
+      link: '/api/',
+      items: [...pageLinks('API'), ...apiItems],
+    },
+  ];
 }

@@ -48,7 +48,7 @@ function printHelp(): void {
   paths              Files or glob patterns to validate. Overrides default discovery.
   -                  Read from stdin: a bare diagram (cat file.mmd | mermaid-lint -)
                      or Markdown. Bare when its first statement is a diagram type.
-  explain <rule-id>  Print a rule's default severity, scope, and rationale.
+  explain <rule-id>  Print a rule's default severity, scope, rationale and examples.
   doctor             Report on the repo's diagrams: types, largest, findings by
                      rule, suppressions. See mermaid-lint doctor --help.
   fmt                Lay out diagrams (indentation, blank lines); --check for CI.
@@ -263,13 +263,15 @@ function runExplain(args: string[]): number {
   const ruleArg = args[0];
   if (!isRuleId(ruleArg)) {
     process.stderr.write(
-      `error: unknown rule id "${ruleArg}"\nSee docs/semantic-rules.md or README.md for the full rule list.\n`,
+      `error: unknown rule id "${ruleArg}"\nSee https://docs.mermaidlint.com/rules/ for the full rule list.\n`,
     );
     return 2;
   }
-  const { defaultSeverity, docsScope, description } = explainRule(ruleArg);
+  const { defaultSeverity, docsScope, description, examples, docsUrl } =
+    explainRule(ruleArg);
+  const indent = (source: string) => source.replace(/^(?=.)/gm, '    ');
   process.stdout.write(
-    `${chalk.bold(ruleArg)} (${defaultSeverity}, ${docsScope})\n\n${formatRuleDescription(description)}.\n\nConfigure: rules: { "${ruleArg}": "off" | "warn" | "error" }\n`,
+    `${chalk.bold(ruleArg)} (${defaultSeverity}, ${docsScope})\n\n${formatRuleDescription(description)}.\n\nIncorrect:\n\n${indent(examples.incorrect)}\n\nCorrect:\n\n${indent(examples.correct)}\n\nConfigure: rules: { "${ruleArg}": "off" | "warn" | "error" }\nDocs: ${docsUrl}\n`,
   );
   return 0;
 }

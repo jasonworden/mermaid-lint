@@ -1,0 +1,56 @@
+import type { RuleExample, RuleId } from '../rules.js';
+
+export const generalExamples = {
+  'prefer-flowchart': {
+    incorrect: `graph LR
+    cart[Cart] --> pay[Payment]
+    pay --> ship[Ship order]`,
+    correct: `flowchart LR
+    cart[Cart] --> pay[Payment]
+    pay --> ship[Ship order]`,
+  },
+  'require-direction': {
+    incorrect: `flowchart
+    cart[Cart] --> pay[Payment]
+    pay --> ship[Ship order]`,
+    correct: `flowchart LR
+    cart[Cart] --> pay[Payment]
+    pay --> ship[Ship order]`,
+  },
+  'no-experimental': {
+    incorrect: `xychart-beta
+    title "Orders per month"
+    x-axis [jan, feb, mar]
+    y-axis "Orders" 0 --> 100
+    bar [40, 65, 80]`,
+    correct: `xychart
+    title "Orders per month"
+    x-axis [jan, feb, mar]
+    y-axis "Orders" 0 --> 100
+    bar [40, 65, 80]`,
+  },
+  'frontmatter-must-be-first': {
+    incorrect: `%% Pet adoption figures
+---
+title: Pets adopted
+---
+pie
+    "Dogs" : 65
+    "Cats" : 35`,
+    correct: `---
+title: Pets adopted
+---
+%% Pet adoption figures
+pie
+    "Dogs" : 65
+    "Cats" : 35`,
+  },
+  'click-target-not-found': {
+    incorrect: `flowchart LR
+    cart[Cart] --> pay[Payment]
+    click pay "docs/payments.md"`,
+    correct: `flowchart LR
+    cart[Cart] --> pay[Payment]
+    click pay "https://example.com/docs/payments"`,
+  },
+} satisfies Partial<Record<RuleId, RuleExample>>;

@@ -56,12 +56,16 @@ npm install @mermaid-lint/core
 | `ALL_RULE_IDS` | `RuleId[]` | Every known rule id. |
 | `isRuleSeverity` | `(value) => value is RuleSeverity` | Type guard for `'off' \| 'warn' \| 'error'`. |
 | `isRuleId` | `(value) => value is RuleId` | Type guard for a known rule id; narrow untrusted input before calling `explainRule`. |
-| `explainRule` | `(ruleId: RuleId) => { defaultSeverity, docsScope, description }` | Look up a semantic rule's default severity, docs scope, and one-line description — the data behind `mermaid-lint explain <rule-id>`. |
+| `explainRule` | `(ruleId: RuleId) => { defaultSeverity, docsScope, description, examples, docsUrl }` | Look up a semantic rule's default severity, docs scope, one-line description, example pair and docs page — the data behind `mermaid-lint explain <rule-id>`. |
+| `RULE_GROUPS` | `readonly RuleGroup[]` | Every rule, grouped by diagram type as the [rules index](https://docs.mermaidlint.com/rules/) lists them; each rule is in exactly one group. |
+| `ruleDocsUrl` | `(ruleId: RuleId) => string` | The rule's page on docs.mermaidlint.com. |
 | `RuleId` | `type` | Union of rule ids (`'duplicate-ids' \| 'no-self-loop' \| …`). |
 | `RuleSeverity` | `type` | `'off' \| 'warn' \| 'error'`. |
 | `RulesConfig` | `type` | `Partial<Record<RuleId, RuleSeverity>>` — user overrides. |
 | `ResolvedRules` | `type` | `Record<RuleId, RuleSeverity>` — a severity for every rule. |
-| `RuleDocsScope` | `type` | A rule's documentation scope — the diagram type(s) it applies to, or `'all'` — matching the Scope column in docs/semantic-rules.md's Rule Reference table. |
+| `RuleDocsScope` | `type` | A rule's documentation scope — the diagram type(s) it applies to, or `'all'` — as its docs page and `mermaid-lint explain` name it. |
+| `RuleExample` | `type` | `{ incorrect, correct }` — a diagram a rule reports, and the same diagram fixed. |
+| `RuleGroup` | `type` | `{ id, title, ruleIds }` — one group of `RULE_GROUPS`. |
 | `EmittedSeverity` | `type` | `'warn' \| 'error'` — the severities a finding can carry. |
 
 ### Diagnostics adapter

@@ -63,7 +63,7 @@ It returns `{ ok, errors, warnings, diagramCount, diagrams, engine, formatted }`
   "warnings": [],
   "diagramCount": 1,
   "diagrams": [{ "type": "sequenceDiagram", "line": 1 }],
-  "engine": { "core": "0.73.1", "mermaid": "12.4.1", "merman": "0.12.2" },
+  "engine": { "core": "0.74.0", "mermaid": "12.4.1", "merman": "0.12.2" },
   "formatted": true
 }
 ```
@@ -285,7 +285,12 @@ It returns `{ rules }`, one entry for the rule asked for, or one for every [sema
       "ruleId": "no-self-loop",
       "defaultSeverity": "warn",
       "docsScope": "flowchart / graph / swimlane-beta / agentflow",
-      "description": "A node with an edge to itself (`A --> A`); almost always unintentional"
+      "description": "A node with an edge to itself (`A --> A`); almost always unintentional",
+      "examples": {
+        "incorrect": "flowchart LR\n    queue[Order queue] --> worker[Worker]\n    worker --> worker",
+        "correct": "flowchart LR\n    queue[Order queue] --> worker[Worker]\n    worker --> done[Order packed]"
+      },
+      "docsUrl": "https://docs.mermaidlint.com/rules/no-self-loop/"
     }
   ]
 }
@@ -294,10 +299,12 @@ It returns `{ rules }`, one entry for the rule asked for, or one for every [sema
 - **`defaultSeverity`**: `off`, `warn` or `error`, the severity when no config changes it. It is the rule's default, not the project's setting: the severity `validate_mermaid` reports is the one that applies.
 - **`docsScope`**: the diagram types the rule checks.
 - **`description`**: what the rule catches, and why, in one line.
+- **`examples`**: a diagram the rule reports (`incorrect`) and the same diagram fixed (`correct`), each a whole diagram. Present when a `ruleId` was given; the list of every rule leaves it out.
+- **`docsUrl`**: the rule's page on docs.mermaidlint.com, where both examples are rendered.
 
 An unknown `ruleId` fails the call with a tool error that lists the valid ids, as the CLI exits 2. `mermaid`, the `ruleId` of a syntax error, is not a rule and fails the same way.
 
-`ruleId` is optional so that one call can show an agent every rule, for instance before it writes a config, without knowing an id first. The list is short and the output stays the same shape either way.
+`ruleId` is optional so that one call can show an agent every rule, for instance before it writes a config, without knowing an id first. The list stays short because it leaves each rule's `examples` out; ask for one rule to get them.
 
 ## Rule resources
 
@@ -306,18 +313,35 @@ The same rule data as `explain_rule`, as [MCP resources](https://modelcontextpro
 | URI | What it holds |
 | --- | --- |
 | `mermaid-lint://rules` | Every rule, in order, with its default severity and diagram types, linking to its own resource. |
-| `mermaid-lint://rules/<ruleId>` | One rule: its default severity, the diagram types it checks, and what it catches and why. One is listed for each rule, from the template `mermaid-lint://rules/{ruleId}`, which also completes rule ids. |
+| `mermaid-lint://rules/<ruleId>` | One rule: its default severity, the diagram types it checks, what it catches and why, and an incorrect and a correct example. One is listed for each rule, from the template `mermaid-lint://rules/{ruleId}`, which also completes rule ids. |
 
-```markdown
+````markdown
 # no-self-loop
 
 - Default severity: `warn`
 - Diagram types: flowchart / graph / swimlane-beta / agentflow
+- Docs: https://docs.mermaidlint.com/rules/no-self-loop/
 
 A node with an edge to itself (`A --> A`); almost always unintentional.
 
-A project's config can change the severity, or turn the rule off, under `rules`; validate_mermaid reports the severity that applies. The same data as `mermaid-lint explain no-self-loop` and the explain_rule tool.
+## Incorrect
+
+```mermaid
+flowchart LR
+    queue[Order queue] --> worker[Worker]
+    worker --> worker
 ```
+
+## Correct
+
+```mermaid
+flowchart LR
+    queue[Order queue] --> worker[Worker]
+    worker --> done[Order packed]
+```
+
+A project's config can change the severity, or turn the rule off, under `rules`; validate_mermaid reports the severity that applies. The same data as `mermaid-lint explain no-self-loop` and the explain_rule tool.
+````
 
 Like `explain_rule`, they describe a rule's defaults, not the project config. Reading an unknown id fails with an error that lists the valid ids. The text is rendered from core's `explainRule`; there is no rule data of the server's own.
 

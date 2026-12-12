@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { extractMermaidBlocks } from '../src/extract.js';
 import {
   buildSuppressionIndex,
   parseBodyDirectives,
@@ -233,6 +234,37 @@ describe('parseFileDirectives', () => {
     expect(ds).toHaveLength(1);
     expect(ds[0].reason).toBe('real one');
     expect(ds[0].line).toBe(5);
+  });
+
+  it('closes a fence whose closer sits at another indent', () => {
+    // Legal CommonMark, and what the extractor does: the fence ends at the
+    // unindented closer, so the directive after it is live.
+    const text =
+      '  ```markdown\n  <!-- mermaid-lint-disable-file example -->\n```\n\n' +
+      '<!-- mermaid-lint-disable-file duplicate-ids: real one -->\n';
+    const ds = parseFileDirectives(text);
+    expect(ds).toHaveLength(1);
+    expect(ds[0].line).toBe(5);
+  });
+
+  it('does not take a one-line code span for an opening fence', () => {
+    // A backtick fence's info string cannot hold a backtick, so the first line
+    // is a paragraph and nothing after it is inside a code block.
+    const text =
+      '```not a fence```\n\n' +
+      '<!-- mermaid-lint-disable-file duplicate-ids: real one -->\n';
+    expect(parseFileDirectives(text)).toHaveLength(1);
+  });
+
+  it('agrees with the extractor on where a fence ends', () => {
+    // The directive sits after the outer fence closes, where the extractor
+    // finds a real diagram too.
+    const text =
+      '````text\n```mermaid\nflowchart LR\n```\n````\n\n' +
+      '<!-- mermaid-lint-disable-file duplicate-ids: real one -->\n\n' +
+      '```mermaid\nflowchart LR\n  A-->B\n```\n';
+    expect(parseFileDirectives(text)).toHaveLength(1);
+    expect(extractMermaidBlocks('doc.md', text)).toHaveLength(1);
   });
 
   it(

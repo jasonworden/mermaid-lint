@@ -255,6 +255,14 @@ describe('@mermaid-lint/markdownlint — line mapping', () => {
     expect(errors).toHaveLength(1);
     expect(errors[0].lineNumber).toBe(1);
   });
+
+  it('reports an unclosed non-mermaid fence that hides a mermaid fence', async () => {
+    const md = '# Doc\n\n```text\n\n```mermaid\nflowchart LR\n  A --> B\n```\n';
+    const errors = (await lintWith(md, [rules.syntax]))['test.md'];
+    expect(errors).toHaveLength(1);
+    expect(errors[0].lineNumber).toBe(3);
+    expect(errors[0].errorDetail).toContain('is not closed before');
+  });
 });
 
 describe('@mermaid-lint/markdownlint — autofix (--fix)', () => {

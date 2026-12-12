@@ -9,9 +9,14 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { RULE_GROUPS } from '@mermaid-lint/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { GROUPS, PAGES, type PageEntry } from '../src/content-sync/manifest.js';
-import { sidebar, syncContent } from '../src/content-sync/sync.js';
+import { PAGES, type PageEntry } from '../src/content-sync/manifest.js';
+import {
+  DOCS_GROUPS,
+  sidebarTopics,
+  syncContent,
+} from '../src/content-sync/sync.js';
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 let tmp: string;
@@ -205,13 +210,30 @@ describe('syncContent record', () => {
   });
 });
 
-describe('sidebar', () => {
-  it('has one group per GROUPS entry that has pages, in GROUPS order, with every page once', () => {
-    const groups = sidebar() as {
-      label: string;
-      items: { label: string; slug: string }[];
-    }[];
-    const used = GROUPS.filter((g) => PAGES.some((p) => p.group === g));
+describe('sidebarTopics', () => {
+  type Group = { label: string; items: { label: string; slug: string }[] };
+  const topic = (
+    id: string,
+    extra: { label: string; items: never[] }[] = [],
+  ) => {
+    const found = sidebarTopics(extra).find((t) => t.id === id);
+    if (!found) throw new Error(`no topic "${id}"`);
+    return found;
+  };
+
+  it('splits the site into Docs, Rules and the core API, each with a landing page', () => {
+    expect(
+      sidebarTopics().map(({ id, label, link }) => ({ id, label, link })),
+    ).toEqual([
+      { id: 'docs', label: 'Docs', link: '/getting-started/' },
+      { id: 'rules', label: 'Rules', link: '/rules/' },
+      { id: 'api', label: 'Core API', link: '/api/' },
+    ]);
+  });
+
+  it('gives Docs one group per docs GROUPS entry that has pages, in order', () => {
+    const groups = topic('docs').items as Group[];
+    const used = DOCS_GROUPS.filter((g) => PAGES.some((p) => p.group === g));
     expect(groups.map((g) => g.label)).toEqual([...used]);
     for (const g of groups) {
       expect(g.items).toEqual(
@@ -221,16 +243,48 @@ describe('sidebar', () => {
         })),
       );
     }
-    expect(groups.flatMap((g) => g.items).length).toBe(PAGES.length);
   });
 
-  it('appends the extra API items after the API group pages', () => {
+  it('gives Rules the index, then every rule page under its diagram type', () => {
+    expect(topic('rules').items).toEqual([
+      ...PAGES.filter((p) => p.group === 'Rules').map((p) => ({
+        label: p.title,
+        slug: p.slug,
+      })),
+      ...RULE_GROUPS.map((group) => ({
+        label: group.title,
+        items: group.ruleIds.map((ruleId) => ({
+          label: ruleId,
+          slug: `rules/${ruleId}`,
+        })),
+      })),
+    ]);
+  });
+
+  it('gives the API topic its pages, then the extra reference items', () => {
     const extra = { label: 'Reference', items: [] };
-    const groups = sidebar([extra]) as { label: string; items: object[] }[];
-    const api = groups.find((g) => g.label === 'API');
-    expect(api?.items.at(-1)).toBe(extra);
-    expect(api?.items.length).toBe(
+    const items = topic('api', [extra]).items;
+    expect(items.at(-1)).toBe(extra);
+    expect(items.length).toBe(
       PAGES.filter((p) => p.group === 'API').length + 1,
     );
+  });
+
+  it('puts every manifest page in exactly one topic', () => {
+    const slugs = (items: object[]): string[] =>
+      items.flatMap((item) =>
+        'slug' in item
+          ? [String(item.slug)]
+          : 'items' in item
+            ? slugs(item.items as object[])
+            : [],
+      );
+    const all = sidebarTopics().flatMap((t) => slugs(t.items));
+    for (const page of PAGES) {
+      expect(
+        all.filter((slug) => slug === page.slug),
+        page.slug,
+      ).toHaveLength(1);
+    }
   });
 });

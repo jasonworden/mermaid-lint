@@ -99,14 +99,18 @@ describe('--format sarif', () => {
     );
     const ids = driver.rules.map((rule: { id: string }) => rule.id);
     expect(ids).toEqual(['mermaid-syntax', ...ALL_RULE_IDS]);
-    expect(driver.rules[1].helpUri).toMatch(
-      /semantic-rules\.md#rule-reference$/,
+    // The syntax rule links to the error-message guide; every semantic rule
+    // links to its own page on the docs site.
+    expect(driver.rules[0].helpUri).toBe(
+      'https://github.com/jasonworden/mermaid-lint/blob/main/docs/error-messages.md',
     );
+    for (const rule of driver.rules.slice(1)) {
+      expect(rule.helpUri).toBe(
+        `https://docs.mermaidlint.com/rules/${rule.id}/`,
+      );
+    }
     for (const rule of driver.rules) {
       expect(rule.shortDescription.text).not.toBe('');
-      expect(rule.helpUri).toMatch(
-        /^https:\/\/github\.com\/jasonworden\/mermaid-lint\/blob\/main\/docs\/.+\.md/,
-      );
     }
     expect(sarif.runs[0].results).toEqual([]);
   });

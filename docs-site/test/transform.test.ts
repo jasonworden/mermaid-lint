@@ -133,6 +133,19 @@ describe('resolveLink', () => {
     expect(resolveLink('#watch-mode', cliPage)).toEqual({ kind: 'keep' });
   });
 
+  it("turns a link to the site itself into a path, so it's checked like any internal link", () => {
+    expect(
+      resolveLink('https://docs.mermaidlint.com/rules/duplicate-ids/', cliPage),
+    ).toEqual({ kind: 'site', url: '/rules/duplicate-ids/' });
+    expect(
+      resolveLink('https://docs.mermaidlint.com/rules/#suppressions', cliPage),
+    ).toEqual({ kind: 'site', url: '/rules/#suppressions' });
+    // The bare origin is not a page path; it stays as written.
+    expect(resolveLink('https://docs.mermaidlint.com', cliPage)).toEqual({
+      kind: 'keep',
+    });
+  });
+
   it('keeps absolute URLs, mailto: and protocol-relative links', () => {
     for (const href of [
       'https://example.com/x',

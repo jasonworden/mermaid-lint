@@ -1027,3 +1027,18 @@ describe('formatText on hostile input', () => {
     expect(performance.now() - start).toBeLessThan(1000);
   });
 });
+
+describe('formatText and a mermaid fence inside another fence', () => {
+  it('leaves the quoted diagram alone and lays out the real one after it', () => {
+    const quoted = '````text\n```mermaid\nflowchart LR\nA --> B\n```\n````\n';
+    const input = `${quoted}\n\`\`\`mermaid\nflowchart LR\nA --> B\n\`\`\`\n`;
+    expect(formatText(input)).toBe(
+      `${quoted}\n\`\`\`mermaid\nflowchart LR\n    A --> B\n\`\`\`\n`,
+    );
+  });
+
+  it('leaves a diagram quoted in a tilde fence alone', () => {
+    const input = '~~~~md\n```mermaid\nflowchart LR\nA --> B\n```\n~~~~\n';
+    expect(formatText(input)).toBe(input);
+  });
+});

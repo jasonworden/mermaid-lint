@@ -50,6 +50,26 @@ describe('validateBlock', () => {
     expect(result.warnings).toEqual([]);
   });
 
+  it('names the fence, not mermaid, when an unclosed fence hides diagrams', async () => {
+    const one = await validateBlock({
+      ...makeBlock('__UNCLOSED_FENCE__'),
+      hiddenFences: 1,
+    });
+    const three = await validateBlock({
+      ...makeBlock('__UNCLOSED_FENCE__'),
+      hiddenFences: 3,
+    });
+    expect(one.ok).toBe(false);
+    if (one.ok || three.ok) return;
+    expect(one.error.structural).toBe(true);
+    expect(one.error.message).toBe(
+      'this code fence is not closed before the `mermaid` fence below it, so that diagram is part of it: it does not render and is not checked',
+    );
+    expect(three.error.message).toBe(
+      'this code fence is not closed before the 3 `mermaid` fences below it, so those diagrams are part of it: they do not render and are not checked',
+    );
+  });
+
   it('rejects invalid mermaid syntax', async () => {
     const result = await validateBlock(
       makeBlock('flowchart LR\n  A -->|broken label B'),
