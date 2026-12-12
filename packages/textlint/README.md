@@ -6,7 +6,7 @@ A [textlint](https://textlint.org) rule that validates ` ```mermaid ` blocks as 
 
 textlint awaits a Promise returned from a rule, so — unlike ESLint, whose rules are synchronous — it runs the **full** async validator (merman + mermaid.js), the same engine the CLI uses.
 
-**[Full docs and examples →](https://github.com/jasonworden/mermaid-lint)**
+**[Full docs and examples →](https://docs.mermaidlint.com)**
 
 ## Install
 
