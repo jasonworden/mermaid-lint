@@ -120,8 +120,25 @@ pre.mermaid svg {
 }
 
 /* The home page (the only one with a hero) sets its section headings in the
-   display font, like the hero above them. */
+   display font, like the hero above them, gives each section more room, and
+   rounds Starlight's cards and code frame to match the rounded type and the
+   demo's panes. */
 [data-has-hero] .sl-markdown-content h2 {
+  margin-top: 4rem;
   font-family: var(--ml-font-display);
   font-weight: 600;
+}
+[data-has-hero] .card {
+  border-radius: 1rem;
+  border-color: var(--sl-color-hairline);
+  background-color: var(--sl-color-bg-nav);
+}
+[data-has-hero] .card .title {
+  font-family: var(--ml-font-display);
+}
+[data-has-hero] .card .icon {
+  border-radius: 0.5rem;
+}
+[data-has-hero] .expressive-code {
+  --ec-brdRad: 0.75rem;
 }

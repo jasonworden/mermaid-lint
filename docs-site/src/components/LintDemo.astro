@@ -13,14 +13,27 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 ---
 
 <div class="lint-demo not-content" data-state="broken">
-  <div class="tabs" role="group" aria-label="Broken diagram to try">
-    {
-      examples.map((example, i) => (
-        <button type="button" class="tab" data-example={example.id} aria-pressed={i === 0}>
-          {example.label}
-        </button>
-      ))
-    }
+  <div class="bar">
+    <div class="tabs" role="group" aria-label="Broken diagram to try">
+      {
+        examples.map((example, i) => (
+          <button type="button" class="tab" data-example={example.id} aria-pressed={i === 0}>
+            {example.label}
+          </button>
+        ))
+      }
+    </div>
+    <div class="pager">
+      <button type="button" class="step" data-step="-1" aria-label="Previous example">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg>
+      </button>
+      <span class="count" aria-hidden="true">
+        <span data-count>1</span> / {examples.length}
+      </span>
+      <button type="button" class="step" data-step="1" aria-label="Next example">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5" /></svg>
+      </button>
+    </div>
   </div>
 
   {
@@ -143,16 +156,27 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
       }
     };
 
-    for (const tab of tabs) {
-      tab.addEventListener('click', () => {
-        for (const other of tabs) {
-          other.setAttribute('aria-pressed', String(other === tab));
-        }
-        for (const panel of panels) {
-          panel.dataset.active = String(panel.dataset.examplePanel === tab.dataset.example);
-        }
-        setState('broken');
-      });
+    // Show one example, broken again, whichever control asked for it.
+    const tabList = [...tabs];
+    const count = demo.querySelector<HTMLElement>('[data-count]');
+    let current = 0;
+    const show = (index: number) => {
+      current = (index + tabList.length) % tabList.length;
+      const id = tabList[current].dataset.example;
+      for (const tab of tabList) {
+        tab.setAttribute('aria-pressed', String(tab.dataset.example === id));
+      }
+      for (const panel of panels) {
+        panel.dataset.active = String(panel.dataset.examplePanel === id);
+      }
+      if (count) count.textContent = String(current + 1);
+      setState('broken');
+    };
+    tabList.forEach((tab, index) => {
+      tab.addEventListener('click', () => show(index));
+    });
+    for (const step of demo.querySelectorAll<HTMLElement>('[data-step]')) {
+      step.addEventListener('click', () => show(current + Number(step.dataset.step)));
     }
     for (const button of demo.querySelectorAll('[data-toggle-fix]')) {
       button.addEventListener('click', () => {
@@ -197,17 +221,65 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
     visibility: hidden;
   }
 
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    margin-bottom: 1rem;
+  }
   .tabs {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
-    margin-bottom: 0.75rem;
+  }
+  .pager {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-inline-start: auto;
+  }
+  .count {
+    min-width: 2.6rem;
+    font-family: var(--ml-font-display);
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+    text-align: center;
+    color: var(--sl-color-gray-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .step {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border: 1.5px solid var(--demo-border);
+    border-radius: 999px;
+    background: var(--demo-surface);
+    color: var(--sl-color-gray-2);
+    cursor: pointer;
+  }
+  .step:hover {
+    border-color: var(--sl-color-text-accent);
+    color: var(--sl-color-white);
+  }
+  .step svg {
+    width: 1.1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
   .tab {
     font: inherit;
+    font-family: var(--ml-font-display);
     font-size: var(--sl-text-sm);
-    font-weight: 600;
-    padding: 0.35rem 0.9rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    padding: 0.4rem 1rem;
     border: 1.5px solid var(--demo-border);
     border-radius: 999px;
     background: transparent;
@@ -226,7 +298,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
   .example {
     display: grid;
-    gap: 0.75rem;
+    gap: 1rem;
     grid-template-columns: minmax(0, 1fr);
   }
   @media (min-width: 60rem) {
@@ -245,7 +317,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
     flex-direction: column;
     min-width: 0;
     border: 1px solid var(--demo-border);
-    border-radius: 0.75rem;
+    border-radius: 1rem;
     background: var(--demo-surface);
     overflow: hidden;
   }

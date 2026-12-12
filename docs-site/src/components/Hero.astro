@@ -30,7 +30,6 @@ const external = announcement ? /^https?:/.test(announcement.link) : false;
         </a>
       )
     }
-    <p class="eyebrow"><span>lint</span><span>fix</span><span>format</span></p>
     {/* The id is Starlight's PAGE_TITLE_ID, which its skip link and TOC use. */}
     <h1 id="_top" data-page-title set:html={title} />
     {tagline && <div class="tagline" set:html={tagline} />}
@@ -116,7 +115,7 @@ const external = announcement ? /^https?:/.test(announcement.link) : false;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 1.1rem;
+    gap: 1.5rem;
     text-align: center;
   }
   .announcement {
@@ -124,6 +123,7 @@ const external = announcement ? /^https?:/.test(announcement.link) : false;
     align-items: center;
     gap: 0.6rem;
     max-width: 100%;
+    margin-bottom: 0.5rem;
     padding: 0.3rem 0.9rem 0.3rem 0.3rem;
     border: 1.5px solid var(--sl-color-hairline);
     border-radius: 999px;
@@ -158,29 +158,6 @@ const external = announcement ? /^https?:/.test(announcement.link) : false;
       transform: translateX(0.25rem);
     }
   }
-  .eyebrow {
-    display: flex;
-    gap: 0.4rem;
-    font-family: var(--ml-font-display);
-    font-size: var(--sl-text-sm);
-    font-weight: 600;
-    letter-spacing: 0.02em;
-  }
-  .eyebrow span {
-    padding: 0.1rem 0.7rem;
-    border-radius: 999px;
-    color: #fff;
-  }
-  /* Darker than the art's fills, to hold white text at this size. */
-  .eyebrow span:nth-child(1) {
-    background: #c22a63;
-  }
-  .eyebrow span:nth-child(2) {
-    background: #0b7f72;
-  }
-  .eyebrow span:nth-child(3) {
-    background: #a35f00;
-  }
   h1 {
     max-width: 14ch;
     font-family: var(--ml-font-display);
@@ -206,7 +183,32 @@ const external = announcement ? /^https?:/.test(announcement.link) : false;
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 1rem 2rem;
+    gap: 0.75rem 1rem;
+    margin-top: 0.5rem;
+  }
+  /* Starlight's buttons, set in the display font like the headline. Their
+     own styles are in a layer, so these win without extra weight. */
+  .actions :global(.sl-link-button) {
+    font-family: var(--ml-font-display);
+    font-size: var(--sl-text-lg);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    padding: 0.7rem 1.4rem;
+    border-width: 2px;
+  }
+  .actions :global(.sl-link-button.secondary) {
+    border-color: var(--sl-color-gray-4);
+  }
+  .actions :global(.sl-link-button.secondary:hover) {
+    border-color: var(--sl-color-white);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .actions :global(.sl-link-button) {
+      transition: transform 0.15s ease;
+    }
+    .actions :global(.sl-link-button:hover) {
+      transform: translateY(-2px);
+    }
   }
 
   .art {
