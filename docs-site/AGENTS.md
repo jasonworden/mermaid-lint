@@ -79,13 +79,40 @@ pnpm vitest run docs-site/test       # tests; built-site.test.ts skips without d
 - **Starlight overrides** (`components` in `astro.config.ts`):
   `MarkdownContent` (adds the Mermaid runtime), `ThemeSelect` (the sun/moon
   switch shared with jasonworden.com and astro-mermaid-starter),
-  `SocialIcons` and `EditLink` (open in a new tab).
+  `SocialIcons` and `EditLink` (open in a new tab), `SiteTitle` (the title as
+  a wordmark beside the unchanged logo) and `Hero` (the home page's hero).
 - **An override replaces Starlight's component outright**, so upstream fixes
   stop arriving. On a Starlight bump, diff each one against
   `node_modules/@astrojs/starlight/components/` and carry over what changed.
 - **`ThemeSelect` keeps Starlight's theme contract**: `<html data-theme>` and
   `localStorage['starlight-theme']`, which Starlight reads before first paint
   and the Mermaid re-render watches. Don't rename either.
+
+## Home page
+
+- **`index.mdx` is the only hand-written page.** Its hero is the `Hero`
+  override, which reads the title, tagline and actions from the page's `hero`
+  frontmatter as Starlight's does, and the link above the headline from
+  `announcement` (label, text, link), a field `src/content.config.ts` adds to
+  the schema. Restart the dev server after changing that schema.
+- **The logo is `packages/core/assets/favicon.svg` and stays as it is.** The
+  hero's drawing reuses its colours and diagram shapes; it is not the logo.
+- **The demo's findings are never typed in.** `src/home/demo-examples.ts`
+  holds the broken sources and gets the findings from core's `lintMarkdown`
+  and the fix from `fixText` at build time; it throws, failing the build, when
+  an example stops failing or its fix stops passing.
+  `test/demo-examples.test.ts` covers it.
+- **The demo hides with `visibility`, never `display: none`.** Its examples,
+  and each pane's broken and fixed states, share one grid cell
+  (`LintDemo.astro`). That keeps the demo one height, so the page below does
+  not move on a click, and keeps every diagram laid out: Mermaid measures a
+  diagram in place, and one under `display: none` is drawn with no sizes.
+- **Below 40rem the demo is its first example only**, with no tabs or arrows
+  and no raw mermaid error; the rest is CSS in `LintDemo.astro`. Keep the
+  first entry of `DEMO_SOURCES` the one that reads best alone.
+- **The display font is Fredoka** (`@fontsource-variable/fredoka`, loaded by
+  `SiteTitle.astro`, exposed as `--ml-font-display`): the wordmark, every
+  page's `h1` and the home page's headings only. Body text stays Starlight's.
 
 ## External links
 

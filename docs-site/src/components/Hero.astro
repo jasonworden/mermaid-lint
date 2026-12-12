@@ -1,0 +1,306 @@
+---
+// Starlight override, replacing its Hero (0.43.2). Only the home page sets
+// `hero` in its frontmatter, so only it renders this. It keeps Starlight's
+// contract (the title, tagline and actions come from that frontmatter, and the
+// <h1> carries the page-title id) and changes the look: a display font, a
+// dotted backdrop, and a drawing in the diagram shapes and colours of the
+// favicon. The site's logo itself is not used or redrawn here.
+import { LinkButton } from '@astrojs/starlight/components';
+
+const { data } = Astro.locals.starlightRoute.entry;
+const { title = data.title, tagline, actions = [] } = data.hero || {};
+// The page's `announcement` frontmatter (content.config.ts): one link above
+// the headline. It may leave the site, so it opens in a new tab when it does.
+const { announcement } = data;
+const external = announcement ? /^https?:/.test(announcement.link) : false;
+---
+
+<div class="hero">
+  <div class="copy">
+    {
+      announcement && (
+        <a
+          class="announcement"
+          href={announcement.link}
+          {...(external ? { target: '_blank', rel: 'noopener' } : {})}
+        >
+          <span class="label">{announcement.label}</span>
+          <span class="text">{announcement.text}</span>
+          <span class="arrow" aria-hidden="true">→</span>
+        </a>
+      )
+    }
+    {/* The id is Starlight's PAGE_TITLE_ID, which its skip link and TOC use. */}
+    <h1 id="_top" data-page-title set:html={title} />
+    {tagline && <div class="tagline" set:html={tagline} />}
+    {
+      actions.length > 0 && (
+        <div class="actions">
+          {actions.map(
+            ({ attrs: { class: className, ...attrs } = {}, icon, link: href, text, variant }) => (
+              <LinkButton {href} {variant} icon={icon?.name} class:list={[className]} {...attrs}>
+                {text}
+                {icon?.html && <Fragment set:html={icon.html} />}
+              </LinkButton>
+            ),
+          )}
+        </div>
+      )
+    }
+  </div>
+
+  <svg class="art" viewBox="0 0 420 380" aria-hidden="true">
+    <g class="edges">
+      <path d="M90 78H270V150" stroke="#e23d78"></path>
+      <path d="M270 150 118 292" stroke="#0e9f8e"></path>
+      <path class="flow" d="M270 150 330 305"></path>
+    </g>
+    <g class="float a">
+      <rect x="28" y="42" width="128" height="72" rx="20" fill="#0e9f8e"></rect>
+      <path class="ink" d="M54 68h76M54 88h46"></path>
+    </g>
+    <g class="float b">
+      <path
+        d="M270 92 328 150 270 208 212 150Z"
+        fill="#f08c00"
+        stroke="#f08c00"
+        stroke-width="12"
+        stroke-linejoin="round"></path>
+      <path class="ink" d="M270 128v26M270 172v.5"></path>
+    </g>
+    <g class="float c">
+      <circle cx="118" cy="292" r="50" fill="#e23d78"></circle>
+      <path class="ink" d="M96 293l15 15 30-32"></path>
+    </g>
+    <g class="float d">
+      <rect class="outline" x="266" y="276" width="130" height="60" rx="30"></rect>
+      <path class="pencil" d="M296 306h70"></path>
+    </g>
+    <g class="lint">
+      <path class="pencil" d="M312 44h84"></path>
+      <path
+        class="squiggle"
+        d="M312 62q7-9 14 0t14 0 14 0 14 0 14 0 14 0"></path>
+    </g>
+    <g class="bits">
+      <circle cx="40" cy="196" r="9" fill="#f08c00"></circle>
+      <path d="M386 118l12 12-12 12-12-12Z" fill="#e23d78"></path>
+      <rect x="196" y="322" width="20" height="20" rx="6" fill="#0e9f8e" transform="rotate(18 206 332)"></rect>
+    </g>
+  </svg>
+</div>
+
+<style>
+  .hero {
+    position: relative;
+    display: grid;
+    grid-template-columns: 100%;
+    align-items: center;
+    gap: 1.5rem;
+    padding-block: 1rem 1.5rem;
+  }
+  /* A dotted sheet behind the hero, fading out at the edges. */
+  .hero::before {
+    content: '';
+    position: absolute;
+    inset: -2rem -1rem;
+    z-index: -1;
+    background-image: radial-gradient(circle, var(--sl-color-gray-5) 1.2px, transparent 1.6px);
+    background-size: 1.5rem 1.5rem;
+    mask-image: radial-gradient(ellipse at 60% 45%, #000 25%, transparent 72%);
+    opacity: 0.7;
+  }
+
+  .copy {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.5rem;
+    text-align: center;
+  }
+  .announcement {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    max-width: 100%;
+    margin-bottom: 0.5rem;
+    padding: 0.3rem 0.9rem 0.3rem 0.3rem;
+    border: 1.5px solid var(--sl-color-hairline);
+    border-radius: 999px;
+    background: var(--sl-color-bg-nav);
+    color: var(--sl-color-white);
+    font-size: var(--sl-text-sm);
+    font-weight: 500;
+    line-height: 1.3;
+    text-align: start;
+    text-decoration: none;
+  }
+  .announcement:hover {
+    border-color: var(--sl-color-text-accent);
+  }
+  .announcement .label {
+    flex: none;
+    padding: 0.15rem 0.7rem;
+    border-radius: 999px;
+    background: var(--sl-color-text-accent);
+    color: var(--sl-color-text-invert);
+    font-family: var(--ml-font-display);
+    font-weight: 600;
+  }
+  .announcement .arrow {
+    color: var(--sl-color-text-accent);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .announcement .arrow {
+      transition: transform 0.2s ease;
+    }
+    .announcement:hover .arrow {
+      transform: translateX(0.25rem);
+    }
+  }
+  h1 {
+    max-width: 14ch;
+    font-family: var(--ml-font-display);
+    font-size: clamp(var(--sl-text-4xl), calc(0.5rem + 6vw), 4.5rem);
+    font-weight: 600;
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+    color: var(--sl-color-white);
+  }
+  /* The word a linter would underline. */
+  h1 :global(.squiggle) {
+    text-decoration: underline wavy #e23d78;
+    text-decoration-thickness: 0.07em;
+    text-underline-offset: 0.14em;
+    text-decoration-skip-ink: none;
+  }
+  .tagline {
+    max-width: 46ch;
+    font-size: clamp(var(--sl-text-base), calc(0.0625rem + 2vw), var(--sl-text-xl));
+    color: var(--sl-color-gray-2);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem 1rem;
+    margin-top: 0.5rem;
+  }
+  /* Starlight's buttons, set in the display font like the headline. Their
+     own styles are in a layer, so these win without extra weight. */
+  .actions :global(.sl-link-button) {
+    font-family: var(--ml-font-display);
+    font-size: var(--sl-text-lg);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    padding: 0.7rem 1.4rem;
+    border-width: 2px;
+  }
+  .actions :global(.sl-link-button.secondary) {
+    border-color: var(--sl-color-gray-4);
+  }
+  .actions :global(.sl-link-button.secondary:hover) {
+    border-color: var(--sl-color-white);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .actions :global(.sl-link-button) {
+      transition: transform 0.15s ease;
+    }
+    .actions :global(.sl-link-button:hover) {
+      transform: translateY(-2px);
+    }
+  }
+
+  .art {
+    width: min(78%, 21rem);
+    height: auto;
+    margin-inline: auto;
+    overflow: visible;
+  }
+  .edges path {
+    fill: none;
+    stroke-width: 12;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .edges .flow {
+    stroke: var(--sl-color-gray-4);
+    stroke-dasharray: 2 22;
+  }
+  .ink,
+  .pencil,
+  .squiggle,
+  .outline {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .ink {
+    stroke: #fff;
+    stroke-width: 10;
+  }
+  .pencil {
+    stroke: var(--sl-color-gray-4);
+    stroke-width: 10;
+  }
+  .outline {
+    fill: var(--sl-color-bg);
+    stroke: var(--sl-color-gray-4);
+    stroke-width: 8;
+  }
+  .squiggle {
+    stroke: #e23d78;
+    stroke-width: 5;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .float,
+    .lint {
+      animation: bob 7s ease-in-out infinite;
+    }
+    .float.b {
+      animation-delay: -1.6s;
+    }
+    .float.c {
+      animation-delay: -3.1s;
+    }
+    .float.d,
+    .lint {
+      animation-delay: -4.7s;
+    }
+    .edges .flow {
+      animation: march 1.6s linear infinite;
+    }
+    .bits {
+      animation: bob 9s ease-in-out infinite reverse;
+    }
+  }
+  @keyframes bob {
+    50% {
+      transform: translateY(-7px);
+    }
+  }
+  @keyframes march {
+    to {
+      stroke-dashoffset: -24;
+    }
+  }
+
+  @media (min-width: 50rem) {
+    .hero {
+      grid-template-columns: 7fr 5fr;
+      gap: 3%;
+      padding-block: clamp(2rem, calc(1rem + 6vmin), 6rem) 2rem;
+    }
+    .copy {
+      align-items: flex-start;
+      text-align: start;
+    }
+    .actions {
+      justify-content: flex-start;
+    }
+    .art {
+      width: min(100%, 27rem);
+    }
+  }
+</style>

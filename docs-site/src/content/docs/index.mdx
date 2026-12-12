@@ -2,36 +2,55 @@
 title: mermaid-lint
 description: Validate Mermaid diagrams embedded in Markdown files.
 template: splash
+announcement:
+  label: Blog
+  text: Read the launch post
+  link: https://jasonworden.com/blog/introducing-mermaid-lint/
 hero:
-  tagline: Validate Mermaid diagrams embedded in Markdown files.
+  title: Stop shipping <span class="squiggle">broken</span> diagrams
+  tagline: mermaid-lint checks every Mermaid diagram in your Markdown with mermaid.js itself, so a typo fails your build instead of reaching a reader.
   actions:
     - text: View docs
       link: /getting-started/
       icon: right-arrow
     - text: GitHub
       link: https://github.com/jasonworden/mermaid-lint
-      icon: external
-      variant: minimal
+      icon: github
+      variant: secondary
       attrs:
         target: _blank
         rel: noopener
 ---
 
 import { Card, CardGrid } from '@astrojs/starlight/components';
+import LintDemo from '../../components/LintDemo.astro';
+
+## Break one, then fix it
+
+A Markdown file with one broken diagram. Press **Run `--fix`** to repair it and
+watch the diagram render. The findings are mermaid-lint's own, from this
+site's build.
+
+<LintDemo />
+
+## Install
 
 ```sh
 npm install -D @mermaid-lint/cli
+npx mermaid-lint
 ```
 
+## Where it runs
+
 <CardGrid>
-  <Card title="CLI" icon="terminal">
+  <Card title="CLI" icon="seti:shell">
     Scan files and stdin, fix, format and watch. [Read the CLI guide](/cli/).
   </Card>
   <Card title="Integrations" icon="puzzle">
     markdownlint, remark, textlint, Prettier, Jest, Vitest, VS Code and MCP.
     [See the integrations](/integrations/markdownlint/).
   </Card>
-  <Card title="Rules" icon="list-format">
+  <Card title="Rules" icon="approve-check-circle">
     Every semantic check, with examples. [Browse the rules](/rules/).
   </Card>
   <Card title="API" icon="seti:json">
