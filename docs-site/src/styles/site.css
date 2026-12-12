@@ -150,3 +150,15 @@ h1#_top {
   font-family: var(--ml-font-display);
   font-weight: 600;
 }
+
+/* On a touch screen Expressive Code always shows the copy button, at 2.5rem.
+   Beside a short command that is most of the block; make it the size it is
+   on hover elsewhere, and quieter. */
+@media (hover: none) {
+  .expressive-code .copy button {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.4rem;
+    opacity: 0.75;
+  }
+}
