@@ -33,10 +33,10 @@ docs/architecture.md:42:5: error: sequence message is missing a colon (sequenceD
 
 The exit code is non-zero on failure, so it drops straight into CI or a pre-commit hook. From here:
 
-- **Editor** — [VS Code extension](#vs-code-extension): live squiggles as you type, for both ` ```mermaid ` blocks and standalone `.mmd` files
-- **Tests** — [Vitest](#vitest) / [Jest](#jest) adapters: fail your test run on a broken diagram
-- **Lint pipeline** — [remark](#remark) · [markdownlint](#markdownlint) · [textlint](#textlint)
-- **Formatter** — [Prettier plugin](#prettier): `mermaid-lint fmt`'s layout on `prettier --write`
+- **Editor** — [VS Code extension](packages/vscode/README.md): live squiggles as you type, for both ` ```mermaid ` blocks and standalone `.mmd` files
+- **Tests** — [Vitest](packages/vitest/README.md) / [Jest](packages/jest/README.md) adapters: fail your test run on a broken diagram
+- **Lint pipeline** — [remark](packages/remark/README.md) · [markdownlint](packages/markdownlint/README.md) · [textlint](packages/textlint/README.md)
+- **Formatter** — [Prettier plugin](packages/prettier/README.md): `mermaid-lint fmt`'s layout on `prettier --write`
 - **CI** — [GitHub Action](#github-actions) with inline PR annotations
 - **Library** — `@mermaid-lint/core`: the programmatic API, with the full [API reference](https://docs.mermaidlint.com/api/)
 
@@ -52,8 +52,8 @@ mermaid-lint gives you actual Mermaid validation anywhere you write diagrams:
 - 🚀 Fits into **CI**, pre-commit hooks, and existing lint pipelines with one command
 
 Plain Markdown linters don't validate diagram bodies — but mermaid-lint plugs
-into the ones you already run: [markdownlint](#markdownlint), [remark](#remark),
-and [textlint](#textlint) all gain Mermaid validation via a mermaid-lint rule.
+into the ones you already run: [markdownlint](packages/markdownlint/README.md), [remark](packages/remark/README.md),
+and [textlint](packages/textlint/README.md) all gain Mermaid validation via a mermaid-lint rule.
 
 ## Packages
 
@@ -99,7 +99,7 @@ before. Use
 lint run, it ends with a summary line on stderr. See
 [Formatting](docs/cli.md#formatting). markdownlint, remark, and textlint can
 also report unformatted diagrams through an opt-in, report-only rule
-(`mermaid-format`, or the `fmt` option), and the [Prettier plugin](#prettier)
+(`mermaid-format`, or the `fmt` option), and the [Prettier plugin](packages/prettier/README.md)
 formats with the same layout.
 
 See [docs/cli.md](docs/cli.md) for discovery modes, linting only changed files
@@ -176,310 +176,53 @@ To get the verdict from the `mermaid` your project installs, set `"mermaid": "pr
 
 Every option, the JavaScript form and the `package.json` form are in the [configuration reference](docs/configuration.md).
 
-## remark
-
-```ts
-import { remark } from 'remark';
-import remarkLint from 'remark-lint';
-import remarkLintMermaid from '@mermaid-lint/remark';
-
-const result = await remark()
-  .use(remarkLint)
-  .use(remarkLintMermaid)
-  .process(markdown);
-
-// result.messages contains any mermaid validation errors
-```
-
-Or in `.remarkrc.mjs` to run from the command line (`npx remark --frail .`):
-
-```js
-export default {
-  plugins: [
-    'remark-lint',
-    '@mermaid-lint/remark',
-  ]
-};
-```
-
-Enable strict mode (treat semantic warnings as errors):
-
-```js
-export default {
-  plugins: [
-    'remark-lint',
-    ['@mermaid-lint/remark', { strict: true }],
-  ]
-};
-```
-
-Tune individual rules with `rules` (same shape as the CLI's [`rules`](#configuration)
-config) — e.g. enable an off-by-default rule or silence one:
-
-```js
-['@mermaid-lint/remark', { rules: { 'no-orphan-nodes': 'error', 'no-self-loop': 'off' } }]
-```
-
-Set `fmt` (`true`, or `{ indent }` matching your config's `fmt.indent`) to also
-report each diagram [`mermaid-lint fmt`](docs/cli.md#formatting) would change. It is off by
-default and only reports; `remarkMermaidFix` never formats. See the
-[package README](packages/remark/README.md#reporting-unformatted-diagrams-fmt).
-
-### Autofix
-
-remark has no lint-fixer API, so fixing ships as a **separate transformer**,
-`remarkMermaidFix`, alongside the report-only lint rule. It applies the same
-mechanical corrections as the CLI's [`--fix`](#cli) (normalize `->` arrows, add
-missing sequence-message colons; never semantic changes):
-
-```ts
-import { remark } from 'remark';
-import remarkLintMermaid, { remarkMermaidFix } from '@mermaid-lint/remark';
-
-const result = await remark()
-  .use(remarkLintMermaid)   // report
-  .use(remarkMermaidFix)    // fix
-  .process(markdown);
-```
-
-A transformer only takes effect when remark serializes, so fixes apply under
-`npx remark file.md --output` (and are inert in pure-lint runs). `remark --output`
-already reserializes the whole document via `remark-stringify` on every run; the
-fixer changes only the Mermaid fence bodies within that.
-
-## markdownlint
-
-A set of [markdownlint](https://github.com/DavidAnson/markdownlint) async custom
-rules that validate Mermaid blocks as part of your existing markdownlint run — in
-CI, on the command line, and inline in VS Code. There's **one rule per check**
-(`mermaid-syntax` for parse errors, `mermaid-no-self-loop`, `mermaid-duplicate-ids`,
-…); the default export is the `recommended` bundle, and `all`/individual rules let
-you opt into more or cherry-pick. See the
-[package README](packages/markdownlint/README.md#rules) for the full rule list.
-
-### What this provides today
-
-| Surface | Supported | Notes |
-|---|---|---|
-| ```` ```mermaid ```` blocks in **Markdown** (`.md`, `.markdown`, …) | ✅ | CLI, CI, and in-editor squiggles |
-| Standalone **`.mmd`** diagram files | ❌ | markdownlint only processes Markdown; it never invokes the rule on `.mmd`. Use the [VS Code extension](#vs-code-extension) for `.mmd` coverage in the editor. |
-| Zero-config editor setup | ❌ | requires the steps below (npm install + setting + workspace trust) |
-| **Autofix** via `markdownlint-cli2 --fix` | ✅ | `mermaid-syntax` applies the same mechanical corrections as the CLI's `--fix` (normalize `->` arrows, add missing sequence-message colons). Semantic rules never autofix. |
-| Unformatted diagrams | ✅ (opt-in) | `mermaid-format` reports each diagram [`mermaid-lint fmt`](docs/cli.md#formatting) would change. It is in `all`, not `recommended`, and never fixes; see the [package README](packages/markdownlint/README.md#reporting-unformatted-diagrams-mermaid-format). |
-
-### Autofix (`--fix`)
-
-The `mermaid-syntax` rule wires Mermaid into markdownlint's native autofix, so
-`markdownlint-cli2 --fix` corrects the mechanical mistakes inside your diagram
-blocks alongside your other Markdown fixes:
-
-```bash
-npx markdownlint-cli2 --fix "**/*.md"
-```
-
-It applies exactly the corrections the [CLI's `--fix`](#cli) does — normalizing
-flowchart arrows (`->` → `-->`) and inserting missing sequence-message colons.
-These are meaning-preserving; semantic findings (self-loops, duplicate ids, …)
-are reported but never auto-changed. Closing an unclosed fence remains CLI-only.
-
-### CLI / CI usage
-
-```bash
-npm install --save-dev @mermaid-lint/markdownlint markdownlint-cli2
-```
-
-```js
-// .markdownlint-cli2.mjs
-export default {
-  config: { default: true },
-  customRules: ['@mermaid-lint/markdownlint'],
-};
-```
-
-Run it: `npx markdownlint-cli2 "**/*.md"`. Use **`markdownlint-cli2 >= 0.17.0`** —
-earlier versions bundle a `markdownlint` older than `0.37`, which predates async
-custom rules, so the rules are **silently skipped** (zero errors reported).
-
-To enable every check (including the higher-false-positive `no-orphan-nodes` and
-`prefer-explicit-participants`), spread the `all` bundle:
-
-```js
-import * as mermaid from '@mermaid-lint/markdownlint';
-export default { config: { default: true }, customRules: [...mermaid.all] };
-```
-
-### VS Code (inline squiggles, no separate extension)
-
-Install the [markdownlint extension](https://marketplace.visualstudio.com/items?itemName=DavidAnson.vscode-markdownlint)
-(**v0.50+**; it bundles a recent `markdownlint-cli2`, so async rules run), add the
-package to your workspace (`npm i -D @mermaid-lint/markdownlint`), then in
-`.vscode/settings.json`:
-
-```json
-{
-  "markdownlint.customRules": ["./node_modules/@mermaid-lint/markdownlint"]
-}
-```
-
-You must **trust the workspace** — the extension blocks custom-rule JavaScript in
-untrusted workspaces. Invalid ```` ```mermaid ```` blocks in `.md` files then get
-inline diagnostics as you type. (`.mmd` files are not covered — see the table
-above.)
-
-Requires `markdownlint >= 0.37.0` for async custom rule support.
-
-## textlint
-
-A [textlint](https://textlint.org) rule that validates ```` ```mermaid ````
-blocks as part of a textlint run. textlint awaits a Promise returned from a rule,
-so — unlike ESLint, whose rules are synchronous — it runs the **full** async
-validator (merman + mermaid.js), the same engine the CLI uses.
-
-```bash
-npm install --save-dev textlint @textlint/textlint-plugin-markdown @mermaid-lint/textlint
-```
-
-```js
-// .textlintrc.js
-module.exports = {
-  plugins: ['@textlint/markdown'],
-  rules: {
-    '@mermaid-lint/textlint': true,
-  },
-};
-```
-
-Run it: `npx textlint "**/*.md"`. Pass `{ strict: true }` to also report semantic
-warnings (e.g. duplicate node IDs):
-
-```js
-rules: {
-  '@mermaid-lint/textlint': { strict: true },
-},
-```
-
-Or pass `rules` (same shape as the CLI's [`rules`](#configuration) config) to
-enable an off-by-default rule or silence one:
-
-```js
-rules: {
-  '@mermaid-lint/textlint': { rules: { 'no-orphan-nodes': 'error' } },
-},
-```
-
-The rule is also a textlint **fixer**, so `textlint --fix` applies the same
-mechanical corrections as the CLI's [`--fix`](#cli) (normalize `->` arrows,
-insert missing sequence-message colons) inside your Mermaid blocks:
-
-```bash
-npx textlint --fix "**/*.md"
-```
-
-These corrections are meaning-preserving; semantic findings are reported but
-never auto-changed. (List-indented fences are a no-op — textlint de-indents the
-block body; use the CLI for those.)
-
-Set `fmt` (`true`, or `{ indent }` matching your config's `fmt.indent`) to also
-report each diagram [`mermaid-lint fmt`](docs/cli.md#formatting) would change. It is off by
-default and only reports; `textlint --fix` never formats. See the
-[package README](packages/textlint/README.md#reporting-unformatted-diagrams-fmt).
-
-> **Why textlint and not ESLint?** ESLint rules must be synchronous, so they
-> cannot run Mermaid's async parser. See the
-> [parsing-vs-linting explainer](docs/parsing-vs-linting.md) and tracking issues
-> [#39](https://github.com/jasonworden/mermaid-lint/issues/39) (ESLint) and
-> [#38](https://github.com/jasonworden/mermaid-lint/issues/38) (Biome).
-
-## VS Code extension
-
-A dedicated extension (`mermaid-lint-vscode`, in [`packages/vscode`](packages/vscode))
-validates Mermaid as you type, including Markdown fences and standalone `.mmd`
-files. It reports inline diagnostics, hover messages, Problems-panel entries,
-and quick-fix code actions while honoring the same mermaid-lint config as the
-CLI. It also formats diagrams with `mermaid-lint fmt`'s layout: Format Document
-and format on save for `.mmd` files, and a command (or an opt-in setting) for
-Markdown; see [its README](packages/vscode/README.md#formatting).
-
-Install it from the
-[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=mermaid-lint.mermaid-lint-vscode)
-or [Open VSX](https://open-vsx.org/extension/mermaid-lint/mermaid-lint-vscode),
-or run `code --install-extension mermaid-lint.mermaid-lint-vscode`.
-
-The extension's version is independent from the lockstep `@mermaid-lint/*` npm
-package version. An extension release may therefore lag, skip, or package a
-newer published core version without using the same version number as npm.
-
-## Vitest
-
-```ts
-// mermaid.test.ts
-import { defineMermaidTests } from '@mermaid-lint/vitest'
-
-defineMermaidTests()                      // auto-discovers git-tracked *.md
-defineMermaidTests({ root: '/my/docs' })  // explicit root
-defineMermaidTests({ strict: true })      // also fail on semantic warnings
-```
-
-## Jest
-
-```ts
-// mermaid.test.mjs
-import { defineMermaidTests } from '@mermaid-lint/jest'
-
-defineMermaidTests()
-```
-
-Requires `NODE_OPTIONS=--experimental-vm-modules` (Jest + native ESM).
-
-Both fail a test on any **syntax error** or `error`-severity semantic finding (e.g. a duplicate id); pass `strict: true` to also fail on warnings, or `rules` to tune individual checks. Need the results without registering tests? Call `lintMermaidFiles(opts)`. Full options in the [vitest](packages/vitest) / [jest](packages/jest) READMEs.
-
-## Prettier
-
-`@mermaid-lint/prettier-plugin` lays out `mermaid` fences in Markdown, and
-`.mmd` files, with [`mermaid-lint fmt`](docs/cli.md#formatting)'s layout when
-Prettier runs, so a repo that already formats with Prettier needs no second
-tool:
-
-```bash
-npm install --save-dev prettier @mermaid-lint/prettier-plugin
-```
-
-```json
-{ "plugins": ["@mermaid-lint/prettier-plugin"] }
-```
-
-It reads the project's [config](#configuration) (`fmt.indent`, and `fences:
-[]`) the way the CLI does, leaves the diagrams `fmt` declines alone, and
-agrees with `fmt --check`; the few cases where Prettier's handling of the
-Markdown around a fence gets in the way are listed in the
-[package README](packages/prettier/README.md#where-it-cant-match-fmt).
-
-## MCP server (AI agents)
-
-`@mermaid-lint/mcp` gives AI coding agents a `validate_mermaid` tool, so a
-diagram is checked while the agent writes it. It runs the same engine as the
-CLI, honors the project's [config](#configuration) (the one nearest the file,
-when the agent passes its `path`), and returns `{ ok, errors, warnings }` with
-a line, column, and rule for each finding, plus how many diagrams it checked,
-their types, and whether `format_mermaid` would change the text. A separate `fix_mermaid` tool applies the fixes
-`mermaid-lint --fix` makes and returns the corrected text, what changed, and
-the verdict on the result, `format_mermaid` lays a diagram out as
-`mermaid-lint fmt` does, and `tidy_mermaid` does both in one call, returning
-what `mermaid-lint fix` writes and the verdict on it; none of them writes
-anything.
-
-```bash
-claude mcp add mermaid-lint -- npx -y @mermaid-lint/mcp
-```
-
-Any other MCP client takes the same command (`npx -y @mermaid-lint/mcp`) in its
-`mcpServers` config. Another tool, `explain_rule`, tells the agent what a
-reported rule is for: the same data as `mermaid-lint explain <rule-id>`. The
-same data is served as resources (`mermaid-lint://rules` and
-`mermaid-lint://rules/<rule-id>`), and a `tidy_diagram` prompt asks the model
-to make a diagram or file valid and formatted with these tools, stopping only
-when `validate_mermaid` reports `ok` and `formatted`. See
-[packages/mcp](packages/mcp) for each tool's input and output.
+## Integrations
+
+### remark
+
+- `npm install --save-dev @mermaid-lint/remark remark-lint`
+- `.remarkrc.mjs`: `export default { plugins: ['remark-lint', '@mermaid-lint/remark'] };`
+- See [packages/remark/README.md](packages/remark/README.md).
+
+### markdownlint
+
+- `npm install --save-dev @mermaid-lint/markdownlint markdownlint-cli2`
+- `.markdownlint-cli2.mjs`: `export default { config: { default: true }, customRules: ['@mermaid-lint/markdownlint'] };`
+- See [packages/markdownlint/README.md](packages/markdownlint/README.md).
+
+### textlint
+
+- `npm install --save-dev textlint @textlint/textlint-plugin-markdown @mermaid-lint/textlint`
+- `.textlintrc.js`: `module.exports = { plugins: ['@textlint/markdown'], rules: { '@mermaid-lint/textlint': true } };`
+- See [packages/textlint/README.md](packages/textlint/README.md).
+
+### VS Code extension
+
+- `code --install-extension mermaid-lint.mermaid-lint-vscode`, or install from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=mermaid-lint.mermaid-lint-vscode) or [Open VSX](https://open-vsx.org/extension/mermaid-lint/mermaid-lint-vscode)
+- See [packages/vscode/README.md](packages/vscode/README.md).
+
+### Vitest
+
+- `npm install --save-dev @mermaid-lint/vitest vitest`
+- `mermaid.test.ts`: `import { defineMermaidTests } from '@mermaid-lint/vitest'; defineMermaidTests();`
+- See [packages/vitest/README.md](packages/vitest/README.md).
+
+### Jest
+
+- `npm install --save-dev @mermaid-lint/jest jest`
+- `mermaid.test.mjs`: `import { defineMermaidTests } from '@mermaid-lint/jest'; defineMermaidTests();`, run with `NODE_OPTIONS=--experimental-vm-modules`
+- See [packages/jest/README.md](packages/jest/README.md).
+
+### Prettier
+
+- `npm install --save-dev prettier @mermaid-lint/prettier-plugin`
+- Prettier config: `{ "plugins": ["@mermaid-lint/prettier-plugin"] }`
+- See [packages/prettier/README.md](packages/prettier/README.md).
+
+### MCP server (AI agents)
+
+- `claude mcp add mermaid-lint -- npx -y @mermaid-lint/mcp`; any other MCP client takes `npx -y @mermaid-lint/mcp` in its `mcpServers` config
+- See [packages/mcp/README.md](packages/mcp/README.md).
 
 ## How it works
 
@@ -585,7 +328,7 @@ reported once, at the comment's own line, only if no diagram in the file used
 it.
 
 File-scope directive diagnostics need a whole-document view, so today only the
-[VS Code extension](#vs-code-extension) surfaces them. The CLI, remark,
+[VS Code extension](packages/vscode/README.md) surfaces them. The CLI, remark,
 textlint, and the test-runner adapters validate one diagram at a time and
 report body-scope directives only — they still *honor* a file directive, they
 just never tell you one is broken or stale.

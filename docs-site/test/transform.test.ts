@@ -88,9 +88,14 @@ describe('resolveLink', () => {
   });
 
   it('sends a README anchor to the page or alias that owns the section', () => {
+    expect(resolveLink('#performance', gettingStarted)).toEqual({
+      kind: 'site',
+      url: '/concepts/performance/',
+    });
+    // A ### inside an aliased section goes where that section's alias goes.
     expect(resolveLink('#vitest', gettingStarted)).toEqual({
       kind: 'site',
-      url: '/integrations/vitest/',
+      url: '/',
     });
     expect(resolveLink('docs/project-mermaid.md', readmePage)).toEqual({
       kind: 'site',
