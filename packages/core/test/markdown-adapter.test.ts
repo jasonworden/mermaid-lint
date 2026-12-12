@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   type Diagnostic,
+  SYNTAX_RULE_ID,
   blockToDiagnostics,
   extractMermaidBlocks,
   lintDocument,
@@ -1469,6 +1470,64 @@ describe('lintDocument', () => {
         ...r.document,
       ]);
     }
+  });
+});
+
+describe('a .mmd file is parsed as written, final line breaks included', () => {
+  const syntaxErrors = async (path: string, text: string) =>
+    (await lintMarkdown(path, text, { semantic: false })).filter(
+      (d) => d.ruleId === SYNTAX_RULE_ID,
+    );
+
+  // mermaid.js accepts each of these and rejects the same text without its
+  // final line break: a header with nothing under it, and a `%%` comment or
+  // directive mermaid leaves in the text, which only a line break ends.
+  it.each([
+    ['a bare header', 'ishikawa\n'],
+    ['a bare header, CRLF', 'ishikawa\r\n'],
+    ['a bare header and a blank line', 'ishikawa\n\n'],
+    ['a bare header and a blank line, CRLF', 'ishikawa\r\n\r\n'],
+    ['a comment on the header line', 'cynefin-beta %% C4Component\n'],
+    ['a bare header under frontmatter', '---\ntitle: 7\n---\nishikawa\n'],
+    ['a directive ending the last line', 'packet\n0:"A"%%{! C4Dynamic}%%\n'],
+  ])('accepts %s', async (_name, text) => {
+    expect(await syntaxErrors('a.mmd', text)).toEqual([]);
+  });
+
+  it('still rejects a file that has no final line break', async () => {
+    const errors = await syntaxErrors('a.mmd', 'ishikawa');
+    expect(errors).toHaveLength(1);
+    expect(errors[0].line).toBe(1);
+  });
+
+  // mermaid's own `run()` trims a diagram's text before parsing it, so a
+  // fence body is judged without the line break that precedes the closer.
+  it.each([
+    ['LF', '```mermaid\nishikawa\n```\n'],
+    ['CRLF', '```mermaid\r\nishikawa\r\n```\r\n'],
+  ])('leaves a fence as it was (%s)', async (_name, text) => {
+    const errors = await syntaxErrors('a.md', text);
+    expect(errors).toHaveLength(1);
+    expect(errors[0].line).toBe(2);
+  });
+
+  // The final line break puts mermaid's end of input on the empty line below
+  // the diagram, which is not a line of the file.
+  it.each([
+    ['LF', 'flowchart TD\nsubgraph x\nA\n'],
+    ['CRLF', 'flowchart TD\r\nsubgraph x\r\nA\r\n'],
+    ['blank lines at the end', 'flowchart TD\nsubgraph x\nA\n\n\n'],
+    ['no final line break', 'flowchart TD\nsubgraph x\nA'],
+  ])('keeps an end-of-input error on the last line (%s)', async (_n, text) => {
+    const errors = await syntaxErrors('a.mmd', text);
+    expect(errors).toHaveLength(1);
+    expect(errors[0].line).toBe(3);
+    expect(errors[0].raw).toContain('Parse error on line 3:');
+    const fenced = await syntaxErrors(
+      'a.md',
+      `\`\`\`mermaid\n${text.trimEnd()}\n\`\`\`\n`,
+    );
+    expect(fenced.map((d) => d.line)).toEqual([4]);
   });
 });
 

@@ -158,6 +158,56 @@ upstream syntax on separate schedules, so either can move the other's false
 accepts: mermaid 12 made valid three constructs merman already accepted, and
 began rejecting others merman still lets through.
 
+### Conformance corpus
+
+A second probe runs the pipeline over a corpus this project did not write: the
+conformance fixtures of [mmd-toolkit](https://github.com/mmd-toolkit/mmd-toolkit)
+(MIT licence, copyright Yosuke Ota), 39,010 small diagrams across 33 diagram
+types, each recorded with the verdict mermaid 12.3.0 gave it.
+
+```bash
+pnpm -r build
+pnpm probe:corpus
+```
+
+The fixtures are not in this repository. The first run downloads them at the
+commit pinned in `scripts/corpus-probe.mjs` and keeps `input.mmd` and the
+recorded verdict of each under `~/.cache/mermaid-lint` (about 300 MB on disk;
+`--cache-dir <dir>` moves it). Pass a directory of
+`<type>/<case>/input.mmd` and `expected.json` files, such as a checkout's
+`packages/tests/fixtures`, to use that instead. A run takes two to three
+minutes.
+
+For each fixture the probe compares the pipeline's verdict on the file, as a
+`.mmd` with the semantic rules off, with mermaid.js, and reports three counts
+by diagram type:
+
+| Count | Meaning | On `main`, mermaid 12.4.1 |
+|---|---|---|
+| False accepts | The pipeline accepts a file mermaid.js rejects: the fast path trusted merman where it should not have. | 15 |
+| False rejects | The pipeline rejects a file mermaid.js accepts: the parser was handed something other than the file's text. | 0 |
+| Drift | Bundled mermaid.js disagrees with the recorded 12.3.0 verdict. | 15 |
+
+These fixtures are adversarial edge cases, written to pin down a parser one
+odd input at a time, so the counts are not a real-world error rate. They show
+where the pipeline and mermaid.js still disagree, and whether a change moved
+that.
+
+The counts are checked against `scripts/corpus-baseline.json`, which holds
+them by type and no fixture content. The probe exits 1 when any count, in total
+or for one type, is above the baseline. When a fix lowers a count the probe
+says so and still exits 0; record the new counts with:
+
+```bash
+pnpm probe:corpus --update-baseline
+```
+
+Commit the rewritten file with the fix. Do the same after changing the pinned
+corpus commit. `--list` prints the name and input of every counted fixture,
+and `--json <file>` writes the counts and those names. The weekly
+`corpus-probe.yml` workflow runs the probe on `main`; it never runs on pull
+requests.
+
 ## Reproduce
 
 Build first (`pnpm -r build`); both scripts time the built CLI.

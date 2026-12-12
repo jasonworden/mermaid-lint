@@ -1191,6 +1191,30 @@ describe('validateBlock: which bodies take the fast path', () => {
     ['a journey', 'journey\n  title Day\n  section Work\n    Code: 5: Me'],
     ['a timeline', 'timeline\n  title History\n  2020 : Start'],
     ['a git graph', 'gitGraph\n  commit\n  branch dev\n  commit'],
+    [
+      'a flowchart with every shape, labels and subgraph titles',
+      'flowchart LR\n  subgraph one [Group A]\n    A([Start]) --> B[(Store)]\n  end\n  subgraph two ["Group B (new)"]\n    C{Done?} -->|no| D["retry()"]\n  end\n  B --> C',
+    ],
+    [
+      'a flowchart with styled edges',
+      'flowchart LR\n  A --> B\n  A --> C\n  style A fill:#f00,stroke:#333\n  linkStyle 0,1 stroke:#f00,stroke-width:2px',
+    ],
+    [
+      'a git graph with ordinary branch names',
+      'gitGraph\n  commit\n  branch develop\n  commit\n  branch feature/login\n  commit\n  checkout develop\n  merge feature/login\n  checkout main\n  merge develop tag: "v1.0"',
+    ],
+    [
+      'a state diagram with notes and a class',
+      'stateDiagram-v2\n  [*] --> Idle\n  note right of Idle : Ready\n  Idle --> Busy : start\n  note left of Busy\n    Two lines\n    here\n  end note\n  Busy:::hot --> [*]\n  classDef hot fill:red',
+    ],
+    [
+      'a sequence diagram with activations and a lost message',
+      'sequenceDiagram\n  A->>+B: hi\n  B-->>-A: bye\n  A-xB: lost',
+    ],
+    [
+      'an ER diagram with attributes',
+      'erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  CUSTOMER {\n    string id PK\n    string name "full name"\n  }',
+    ],
   ])('trusts merman for %s', async (_name, body) => {
     expect(await tookFastPath(body)).toBe(true);
   });
@@ -1219,6 +1243,59 @@ describe('validateBlock: which bodies take the fast path', () => {
     ],
     ['a class after a semicolon', 'flowchart LR\n  A --> B;class A hot'],
     ['bare carriage returns', 'flowchart LR\r  A --> B\r  B --> C'],
+    // Each body below is valid and trips one of the shape checks for the
+    // common types, which are broader than the defects they look for.
+    [
+      'a linkStyle with a color and a closing semicolon',
+      'flowchart LR\n  A --> B\n  linkStyle 0 stroke:#f00, stroke-width:2px;',
+    ],
+    ['empty brackets in edge text', 'flowchart LR\n  A[x] -- [] --> B'],
+    [
+      'a space before a parenthesis in edge text',
+      'flowchart LR\n  A -- to (x) --> B',
+    ],
+    [
+      'a comma in a subgraph title',
+      'flowchart LR\n  subgraph s [One, two]\n    A\n  end',
+    ],
+    ['the word call in edge text', 'flowchart LR\n  A -- call --> B'],
+    [
+      'a keyword among the styles',
+      'flowchart LR\n  A --> B\n  linkStyle 0 interpolate basis',
+    ],
+    [
+      'a branch name that starts with a digit',
+      'gitGraph\n  commit\n  branch 1.0\n  commit',
+    ],
+    [
+      'a branch name that starts with a keyword',
+      'gitGraph\n  commit\n  branch commit-fix\n  commit',
+    ],
+    [
+      'two colons on a state line',
+      'stateDiagram-v2\n  A : time 10:30\n  A --> B',
+    ],
+    ['a floating note', 'stateDiagram-v2\n  note "hello" as N'],
+    [
+      'a note beside the start state',
+      'stateDiagram-v2\n  note right of [*] : x\n  [*] --> A',
+    ],
+    [
+      'a state class named after default',
+      'stateDiagram-v2\n  classDef defaults fill:red\n  A',
+    ],
+    [
+      'a minus before an x after an arrowhead in message text',
+      'sequenceDiagram\n  A->>B: redirect > -x',
+    ],
+    [
+      'a colon before a digit in an ER diagram',
+      'erDiagram\n  accTitle: 2024 schema\n  A ||--o{ B : has',
+    ],
+    [
+      'a gantt task that mentions topAxis',
+      'gantt\n  dateFormat YYYY-MM-DD\n  section A\n  Fix topAxis :a1, 2024-01-01, 3d',
+    ],
   ])('asks mermaid.js about a body with %s', async (_name, body) => {
     expect(await tookFastPath(body)).toBe(false);
   });

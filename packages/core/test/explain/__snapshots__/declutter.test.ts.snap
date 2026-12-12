@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`golden output over the invalid parity fixtures > translates all 70 invalid fixtures 1`] = `
+exports[`golden output over the invalid parity fixtures > translates all 89 invalid fixtures 1`] = `
 {
   "agentflow-unclosed-label.mmd": {
     "explanation": {
@@ -50,6 +50,18 @@ exports[`golden output over the invalid parity fixtures > translates all 70 inva
       "message": "unrecognized text",
     },
     "family": "jison-lexical",
+  },
+  "er-classdef-dotted-name.mmd": {
+    "explanation": {
+      "message": "unrecognized text",
+    },
+    "family": "jison-lexical",
+  },
+  "er-numeric-role.mmd": {
+    "explanation": {
+      "message": "expected text, \`ENTITY_NAME\`, or \`WORD\`, found a number",
+    },
+    "family": "jison-parse",
   },
   "er-style-space-before-semicolon.mmd": {
     "explanation": {
@@ -142,6 +154,12 @@ exports[`golden output over the invalid parity fixtures > translates all 70 inva
     },
     "family": "module",
   },
+  "flowchart-empty-label.mmd": {
+    "explanation": {
+      "message": "expected \`>\`, \`<\`, a quoted string, text, or \`MD_STR\`, found \`]\`",
+    },
+    "family": "jison-parse",
+  },
   "flowchart-frontmatter-bad-config.mmd": {
     "explanation": {
       "message": "Cannot create property 'displayMode' on number '5'",
@@ -160,6 +178,18 @@ exports[`golden output over the invalid parity fixtures > translates all 70 inva
     },
     "family": "jison-parse",
   },
+  "flowchart-linkstyle-hex-semicolon.mmd": {
+    "explanation": {
+      "message": "expected \`;\`, \`:\`, \`,\`, \`#\`, the end of the line, or 7 more, found text",
+    },
+    "family": "jison-parse",
+  },
+  "flowchart-linkstyle-leading-zero.mmd": {
+    "explanation": {
+      "message": "Cannot set properties of undefined (setting 'style')",
+    },
+    "family": "module",
+  },
   "flowchart-linkstyle-no-styles.mmd": {
     "explanation": {
       "message": "expected a space, found the end of the line",
@@ -172,15 +202,33 @@ exports[`golden output over the invalid parity fixtures > translates all 70 inva
     },
     "family": "jison-parse",
   },
+  "flowchart-node-named-call.mmd": {
+    "explanation": {
+      "message": "expected \`&\`, \`:\`, \`|\`, \`v\`, \`default\`, or 8 more, found \`CALLBACKNAME\`",
+    },
+    "family": "jison-parse",
+  },
   "flowchart-object-member-id.mmd": {
     "explanation": {
       "message": "prims[type].hasOwnProperty is not a function",
     },
     "family": "module",
   },
+  "flowchart-space-before-shape.mmd": {
+    "explanation": {
+      "message": "expected \`;\`, \`@{\`, \`&\`, the end of the line, the end of the diagram, or 3 more, found \`[\`",
+    },
+    "family": "jison-parse",
+  },
   "flowchart-style-css-function.mmd": {
     "explanation": {
       "message": "expected \`;\`, \`:\`, \`,\`, \`#\`, the end of the line, or 7 more, found \`(\`",
+    },
+    "family": "jison-parse",
+  },
+  "flowchart-style-keyword-value.mmd": {
+    "explanation": {
+      "message": "expected \`;\`, \`:\`, \`,\`, \`#\`, the end of the line, or 7 more, found \`default\`",
     },
     "family": "jison-parse",
   },
@@ -189,6 +237,18 @@ exports[`golden output over the invalid parity fixtures > translates all 70 inva
       "message": "expected \`:\`, \`#\`, a number, a node name, \`STYLE\`, or 3 more, found the end of the line",
     },
     "family": "jison-parse",
+  },
+  "flowchart-subgraph-name-comma.mmd": {
+    "explanation": {
+      "message": "expected \`;\`, \`subgraph\`, \`[\`, \`end\`, \`&\`, or 20 more, found \`,\`",
+    },
+    "family": "jison-parse",
+  },
+  "flowchart-subgraph-no-name.mmd": {
+    "explanation": {
+      "message": "Cannot read properties of undefined (reading 'text')",
+    },
+    "family": "module",
   },
   "flowchart-subgraph-trailing-comma.mmd": {
     "explanation": {
@@ -220,6 +280,24 @@ exports[`golden output over the invalid parity fixtures > translates all 70 inva
       "message": "Cannot create property 'wrap' on string '5'",
     },
     "family": "module",
+  },
+  "gantt-top-axis.mmd": {
+    "explanation": {
+      "message": "yy.TopAxis is not a function",
+    },
+    "family": "module",
+  },
+  "gitgraph-branch-digit-name.mmd": {
+    "explanation": {
+      "message": "expected \`REFERENCE\` or \`STRING\`, found \`2024\`",
+    },
+    "family": "langium",
+  },
+  "gitgraph-branch-keyword-name.mmd": {
+    "explanation": {
+      "message": "expected \`REFERENCE\` or \`STRING\`, found \`commit\`",
+    },
+    "family": "langium",
   },
   "ishikawa-mixed-case-header.mmd": {
     "explanation": {
@@ -311,6 +389,12 @@ exports[`golden output over the invalid parity fixtures > translates all 70 inva
     },
     "family": "jison-parse",
   },
+  "sequence-minus-glued-receiver.mmd": {
+    "explanation": {
+      "message": "expected a participant name, \`link\`, \`+\`, \`-\`, or \`()\`, found \`SOLID_CROSS\`",
+    },
+    "family": "jison-parse",
+  },
   "sequence-missing-end.mmd": {
     "explanation": {
       "message": "expected message text, found \`,\`",
@@ -329,9 +413,39 @@ exports[`golden output over the invalid parity fixtures > translates all 70 inva
     },
     "family": "jison-parse",
   },
+  "state-classdef-dashed-name.mmd": {
+    "explanation": {
+      "message": "unrecognized text",
+    },
+    "family": "jison-lexical",
+  },
+  "state-classdef-default.mmd": {
+    "explanation": {
+      "message": "expected \`default\` or \`CLASSDEF_ID\`, found \`DEFAULT_CLASSDEF_ID\`",
+    },
+    "family": "jison-parse",
+  },
+  "state-floating-note-as.mmd": {
+    "explanation": {
+      "message": "expected \`NOTE_TEXT\`, \`left_of\`, or \`right_of\`, found \`AS\`",
+    },
+    "family": "jison-parse",
+  },
   "state-note-empty-string.mmd": {
     "explanation": {
       "message": "expected \`NOTE_TEXT\`, \`left_of\`, or \`right_of\`, found \`AS\`",
+    },
+    "family": "jison-parse",
+  },
+  "state-note-of-glued.mmd": {
+    "explanation": {
+      "message": "unrecognized text",
+    },
+    "family": "jison-lexical",
+  },
+  "state-note-text-colon.mmd": {
+    "explanation": {
+      "message": "expected \`}\`, \`note\`, the end of the line, \`HIDE_EMPTY\`, \`scale\`, or 20 more, found \`DESCR\`",
     },
     "family": "jison-parse",
   },
