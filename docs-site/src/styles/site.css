@@ -162,3 +162,21 @@ h1#_top {
     opacity: 0.75;
   }
 }
+
+/* The topics (Docs, Rules, API) stay at the top of the sidebar while its list
+   scrolls under them: the Rules and API lists are long, and the way to another
+   section should not scroll away. The negative margin and padding cover the
+   pane's own top padding, so nothing shows above the pinned block. */
+.sidebar-content > .starlight-sidebar-topics {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin-top: -1rem;
+  padding-top: 1rem;
+  background-color: var(--sl-color-black);
+}
+@media (min-width: 50rem) {
+  .sidebar-content > .starlight-sidebar-topics {
+    background-color: var(--sl-color-bg-sidebar);
+  }
+}

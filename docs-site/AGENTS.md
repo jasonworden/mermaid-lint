@@ -40,10 +40,22 @@ pnpm vitest run docs-site/test       # tests; built-site.test.ts skips without d
 - **The page per rule (`/rules/<rule-id>/`) has no Markdown source.**
   `src/content-sync/rule-pages.ts` builds each one from core's `explainRule`
   and lints the rule's incorrect example for the output it shows; the sync
-  writes them beside the manifest pages. The sidebar lists them under
-  Rules → All rules, one collapsed group per diagram type (`sidebar()` in
-  `sync.ts`, from core's `RULE_GROUPS`), each page opens with a link back to
-  the rules index, and the index (`docs/semantic-rules.md`) links to each.
+  writes them beside the manifest pages. They are listed in the Rules
+  topic's sidebar under their diagram type, each page opens with a link back
+  to the rules index, and the index (`docs/semantic-rules.md`) links to each.
+- **The site has three topics, each with its own sidebar**
+  ([starlight-sidebar-topics](https://starlight-sidebar-topics.netlify.app)):
+  Docs, Rules and Core API (the `@mermaid-lint/core` reference). `sidebarTopics()` in
+  `src/content-sync/sync.ts` builds them from the manifest's groups, core's
+  `RULE_GROUPS` and the starlight-typedoc group; Starlight's own `sidebar`
+  option must stay unset. A manifest `Group` goes in a topic there
+  (`DOCS_GROUPS` for the Docs topic), and `test/sync.test.ts` fails when a
+  page is in none. The landing page is excluded, and `/api/**` is assigned to
+  the API topic in `astro.config.ts`, because starlight-typedoc writes pages
+  its sidebar group does not list.
+- **The topics are pinned at the top of the sidebar** (`position: sticky` in
+  `src/styles/site.css`), so the list scrolls under them. `sidebar-current.ts`
+  allows for the pinned block when it decides whether a link is in view.
 - **The sidebar scrolls to the current page's link** when that link is out of
   view (`src/sidebar-current.ts`, an inline script in Starlight's `head`).
   Starlight opens the right groups by itself but restores the last scroll
@@ -71,7 +83,9 @@ pnpm vitest run docs-site/test       # tests; built-site.test.ts skips without d
   `MarkdownContent` (adds the Mermaid runtime), `ThemeSelect` (the sun/moon
   switch shared with jasonworden.com and astro-mermaid-starter),
   `SocialIcons` and `EditLink` (open in a new tab), `SiteTitle` (the title as
-  a wordmark beside the unchanged logo) and `Hero` (the home page's hero).
+  a wordmark beside the unchanged logo), `Hero` (the home page's hero) and
+  `PageTitle` (the default title; on a generated API reference page it adds
+  the package name above and the import line below, from `src/api-symbol.ts`).
 - **An override replaces Starlight's component outright**, so upstream fixes
   stop arriving. On a Starlight bump, diff each one against
   `node_modules/@astrojs/starlight/components/` and carry over what changed.

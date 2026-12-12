@@ -18,7 +18,8 @@
     "mdast-util-gfm": "3.1.0",
     "mermaid": "12.4.1",
     "mermaid-lightbox": "0.6.0",
-    "micromark-extension-gfm": "3.0.0"
+    "micromark-extension-gfm": "3.0.0",
+    "starlight-sidebar-topics": "0.9.0"
   },
   "devDependencies": {
     "@types/mdast": "4.0.4",

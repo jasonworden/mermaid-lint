@@ -4,9 +4,10 @@ import { type RehypePlugin, unified } from '@astrojs/markdown-remark';
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import starlightLinksValidator from 'starlight-links-validator';
+import starlightSidebarTopics from 'starlight-sidebar-topics';
 import starlightTypeDoc, { typeDocSidebarGroup } from 'starlight-typedoc';
 import { contentSync } from './src/content-sync/integration.js';
-import { sidebar } from './src/content-sync/sync.js';
+import { sidebarTopics } from './src/content-sync/sync.js';
 import { remarkMermaidFigures } from './src/mermaid/remark-mermaid-figures.js';
 import { rehypeExternalLinks } from './src/rehype-external-links.js';
 import { SIDEBAR_CURRENT_SCRIPT } from './src/sidebar-current.js';
@@ -65,8 +66,15 @@ export default defineConfig({
           href: 'https://github.com/jasonworden/mermaid-lint',
         },
       ],
-      sidebar: sidebar([typeDocSidebarGroup]),
       plugins: [
+        // Docs, Rules and the core API each get a sidebar of their own. The
+        // landing page is a splash page with no sidebar, so it is in no topic.
+        starlightSidebarTopics(sidebarTopics([typeDocSidebarGroup]), {
+          exclude: ['/'],
+          // starlight-typedoc also writes pages its sidebar group does not
+          // list (api/readme); they belong with the rest of the reference.
+          topics: { api: ['/api/**/*'] },
+        }),
         starlightLinksValidator(),
         starlightTypeDoc({
           entryPoints: ['../packages/core/index.ts'],
@@ -83,6 +91,9 @@ export default defineConfig({
       head: [{ tag: 'script', content: SIDEBAR_CURRENT_SCRIPT }],
       components: {
         // The default content wrapper plus the Mermaid runtime.
+        // The default title, plus the package name and import line on a
+        // generated API reference page.
+        PageTitle: './src/components/PageTitle.astro',
         MarkdownContent: './src/components/MarkdownContent.astro',
         // The sun/moon switch from jasonworden.com and astro-mermaid-starter.
         ThemeSelect: './src/components/ThemeSelect.astro',
