@@ -36,7 +36,15 @@ export function writeFileAtomic(file: string, text: string): void {
   }
   const tmp = `${target}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
   try {
-    writeFileSync(tmp, text, 'utf8');
+    // Created with the target's mode, so the umask can only narrow it: the
+    // new text is never readable by more people than the old was. `wx` never
+    // follows something already sitting at the temporary name.
+    writeFileSync(tmp, text, {
+      encoding: 'utf8',
+      mode: mode ?? 0o666,
+      flag: 'wx',
+    });
+    // Then undo the umask, so the file keeps exactly the mode it had.
     if (mode !== undefined) chmodSync(tmp, mode);
     renameSync(tmp, target);
   } catch (err) {

@@ -64,6 +64,17 @@ describe('writeFileAtomic', () => {
   });
 
   it.skipIf(process.platform === 'win32')(
+    'keeps a private file private',
+    () => {
+      const file = join(dir, 'private.md');
+      writeFileSync(file, 'old', 'utf8');
+      chmodSync(file, 0o600);
+      writeFileAtomic(file, 'new');
+      expect(statSync(file).mode & 0o777).toBe(0o600);
+    },
+  );
+
+  it.skipIf(process.platform === 'win32')(
     'writes through a symlink rather than replacing it',
     () => {
       const real = join(dir, 'real.md');
