@@ -85,6 +85,36 @@ export function sliceSections(
   return `${parts.join('\n\n')}\n`;
 }
 
+/**
+ * A one-section slice without its own `## ` line (Starlight shows the page
+ * title), every other heading raised one level. Reads mdast positions, so
+ * fenced `#` lines are never touched.
+ */
+export function dropSoleHeading(slice: string): string {
+  const edits: Edit[] = [];
+  let dropped = false;
+  const visit = (node: MdNode) => {
+    if (node.type === 'heading') {
+      if (!dropped && node.depth === 2) {
+        dropped = true;
+        const rest = slice.slice(endOf(node));
+        const gap = /^\s*/.exec(rest)?.[0].length ?? 0;
+        edits.push({ start: startOf(node), end: endOf(node) + gap, text: '' });
+      } else if ((node.depth ?? 0) >= 3) {
+        const at = slice.indexOf('#', startOf(node));
+        edits.push({ start: at, end: at + 1, text: '' });
+      }
+    }
+    for (const child of node.children ?? []) visit(child);
+  };
+  visit(parse(slice));
+  let out = slice;
+  for (const e of edits.sort((a, b) => b.start - a.start)) {
+    out = out.slice(0, e.start) + e.text + out.slice(e.end);
+  }
+  return out;
+}
+
 /** True for a node that holds only images, badges or raw `<img>`. */
 function isImageOnly(node: MdNode): boolean {
   if (node.type === 'html') {
@@ -174,6 +204,10 @@ const github = (
   url: `${GITHUB}/${kind}/main/${path}${anchor ? `#${anchor}` : ''}`,
 });
 
+/** The slug GitHub gives a `##` heading written as `text`. */
+const ownSlug = (text: string) =>
+  new GithubSlugger().slug(textOf(parse(`## ${text}`)));
+
 /** Where a link into the root README's `anchor` lands on the site. */
 function readmeAnchor(
   anchor: string,
@@ -189,6 +223,9 @@ function readmeAnchor(
     (p) => p.source === 'README.md' && p.sections?.includes(owner),
   );
   if (home) {
+    if (home.sections?.length === 1 && anchor === ownSlug(owner)) {
+      return site(`/${home.slug}/`);
+    }
     return site(
       home.slug === page.slug ? `#${anchor}` : `/${home.slug}/#${anchor}`,
     );
@@ -380,13 +417,17 @@ export function renderPage(
   page: PageEntry,
   repoRoot?: string,
 ): { body: string; assets: string[] } {
-  const text = page.sections
-    ? withDefinitions(
-        sliceSections(sourceText, page.sections, page.source),
-        sourceText,
-        page,
-      )
-    : stripDocHeader(sourceText);
+  let text: string;
+  if (page.sections) {
+    const slice = sliceSections(sourceText, page.sections, page.source);
+    text = withDefinitions(
+      page.sections.length === 1 ? dropSoleHeading(slice) : slice,
+      sourceText,
+      page,
+    );
+  } else {
+    text = stripDocHeader(sourceText);
+  }
   const { markdown, assets } = rewriteLinks(text, page, repoRoot);
   return { body: markdown, assets };
 }

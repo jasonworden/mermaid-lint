@@ -349,8 +349,9 @@ Workflow rules:
   for any package without one, and a README only reaches npm on the *next*
   publish — so a README added after a version shipped won't appear until the
   version is bumped again. When you add a package (or change one's purpose/API),
-  add or update its `README.md` in the same change; keep it in sync with the
-  matching section of the root [README.md](README.md). `mermaid-lint-vscode` is
+  add or update its `README.md` in the same change; the root [README.md](README.md)'s
+  `## Integrations` section holds only install + minimal config per tool, so the
+  package README is the reference. `mermaid-lint-vscode` is
   `private` (Marketplace, not npm) but still ships a README.
 - **Treat `fixBlockBody` as a mechanical contract.** Keep it line-count
   preserving and limited to syntax-only fixes so markdownlint, remark, and
@@ -490,4 +491,6 @@ Workflow rules:
 - [docs/parsing-vs-linting.md](docs/parsing-vs-linting.md) — parsing vs. linting, and why some hosts can't run the validator.
 - [docs/package-manager.md](docs/package-manager.md) — pinned toolchain versions and the "use the repo's binary, not `npx`" rule.
 - [docs/node-support.md](docs/node-support.md) — supported Node versions and how the CI matrix proves compatibility.
-- [README.md](README.md) — user-facing usage, configuration, and per-integration setup.
+- [docs/configuration.md](docs/configuration.md) — the configuration reference (config files, keys, `fmt`).
+- [docs/mermaid-version.md](docs/mermaid-version.md) — the `"mermaid": "project"` setting and how it picks the project's mermaid.
+- [README.md](README.md) — overview, quick start, CLI, and short pointers to the docs and package READMEs.

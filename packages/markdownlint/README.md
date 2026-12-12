@@ -4,7 +4,7 @@
 
 [markdownlint](https://github.com/DavidAnson/markdownlint) **async custom rules** that validate Mermaid diagrams as part of your existing markdownlint run — in CI, on the command line, and inline in VS Code. Uses the official `mermaid.parse()` API, so it catches real syntax errors, not just missing diagram-type keywords — plus opt-in semantic checks (self-loops, duplicate ids, orphan nodes, …).
 
-**[Full docs and examples →](https://github.com/jasonworden/mermaid-lint)**
+**[Full docs and examples →](https://docs.mermaidlint.com)**
 
 ## Install
 
@@ -63,6 +63,9 @@ markdownlint has no severity levels, so a rule simply reports (as an error) when
 it's registered and enabled.
 
 ## Choosing which rules to run
+
+To enable every check, including the higher-false-positive `no-orphan-nodes`
+and `prefer-explicit-participants`, spread the `all` bundle:
 
 ```js
 // .markdownlint-cli2.mjs
@@ -203,7 +206,7 @@ are reported but never auto-changed, and closing an unclosed fence stays CLI-onl
 
 ## VS Code (inline squiggles, no separate extension)
 
-Install the [markdownlint extension](https://marketplace.visualstudio.com/items?itemName=DavidAnson.vscode-markdownlint) (**v0.50+**; it bundles a recent `markdownlint-cli2`, so async rules run), add this package to your workspace, then in `.vscode/settings.json`:
+Install the [markdownlint extension](https://marketplace.visualstudio.com/items?itemName=DavidAnson.vscode-markdownlint) (**v0.50+**; it bundles a recent `markdownlint-cli2`, so async rules run), add this package to your workspace (`npm i -D @mermaid-lint/markdownlint`), then in `.vscode/settings.json`:
 
 ```json
 {
@@ -211,14 +214,16 @@ Install the [markdownlint extension](https://marketplace.visualstudio.com/items?
 }
 ```
 
-You must **trust the workspace** — the extension blocks custom-rule JavaScript in untrusted workspaces.
+You must **trust the workspace** — the extension blocks custom-rule JavaScript in untrusted workspaces. Invalid ` ```mermaid ` blocks in `.md` files then get inline diagnostics as you type. (`.mmd` files are not covered — see [What this covers](#what-this-covers).)
 
 ## What this covers
 
 | Surface | Supported | Notes |
 | --- | --- | --- |
 | ` ```mermaid ` blocks in Markdown (`.md`, `.markdown`, …) | ✅ | CLI, CI, and in-editor squiggles |
-| Standalone `.mmd` files | ❌ | markdownlint only processes Markdown. Use the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=mermaid-lint.mermaid-lint-vscode) for `.mmd` coverage. |
+| Standalone `.mmd` files | ❌ | markdownlint only processes Markdown; it never invokes the rules on `.mmd`. Use the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=mermaid-lint.mermaid-lint-vscode) for `.mmd` coverage in the editor. |
+| Zero-config editor setup | ❌ | Requires the [VS Code steps above](#vs-code-inline-squiggles-no-separate-extension) (npm install + setting + workspace trust). |
 | Autofix via `markdownlint-cli2 --fix` | ✅ | `mermaid-syntax` corrects mechanical issues (arrows, missing colons); semantic rules never autofix. |
+| Unformatted diagrams | ✅ (opt-in) | `mermaid-format` reports each diagram `mermaid-lint fmt` would change. It is in `all`, not `recommended`, and never fixes; see [Reporting unformatted diagrams](#reporting-unformatted-diagrams-mermaid-format). |
 
 Requires `markdownlint >= 0.37.0` for async custom rule support. Validation is delegated to [`@mermaid-lint/core`](https://www.npmjs.com/package/@mermaid-lint/core).

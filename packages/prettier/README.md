@@ -8,7 +8,7 @@ does: `mermaid` code fences in Markdown, and standalone `.mmd` files. If your
 repo already runs Prettier on save and in CI, this gets you `fmt`'s layout
 without a second tool or a second check.
 
-**[Full docs and examples →](https://github.com/jasonworden/mermaid-lint)** · Why the formatter only touches whitespace: [A Mermaid Formatter That Only Touches Whitespace](https://jasonworden.com/blog/formatting-mermaid-diagrams/)
+**[Full docs and examples →](https://docs.mermaidlint.com)** · Why the formatter only touches whitespace: [A Mermaid Formatter That Only Touches Whitespace](https://jasonworden.com/blog/formatting-mermaid-diagrams/)
 
 ## Setup
 
@@ -58,7 +58,7 @@ The result is stable under a second Prettier pass.
 
 ## Configuration
 
-The plugin reads the same [mermaid-lint config](https://github.com/jasonworden/mermaid-lint#configuration)
+The plugin reads the same [mermaid-lint config](https://github.com/jasonworden/mermaid-lint/blob/main/docs/configuration.md)
 as the CLI: the one nearest the file being formatted, checked the way the CLI
 checks it.
 
