@@ -459,7 +459,7 @@ alone by design and get no note.
 To keep `fmt` away from a hand-tuned diagram without excluding its whole file,
 put a `%%` comment reading `mermaid-lint-fmt: off` on a line of its own
 anywhere in the diagram, beside any
-[lint suppression directives](../README.md#semantic-rules). Text after `off`
+[lint suppression directives](semantic-rules.md#suppressions). Text after `off`
 is yours, for a reason:
 
 ````markdown

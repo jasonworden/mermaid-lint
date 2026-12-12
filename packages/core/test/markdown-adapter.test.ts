@@ -182,11 +182,11 @@ describe('blockToDiagnostics', () => {
     expect(diags).toEqual([]);
   });
 
-  it('is suppressible only from file scope, as the README documents', async () => {
+  it('is suppressible only from file scope, as docs/semantic-rules.md documents', async () => {
     // A `%%` directive above the frontmatter would be the content that breaks
     // the render, so the file-scope directive is the only escape hatch that
-    // works. README's "Directives must sit below any YAML frontmatter" section
-    // tells readers to use exactly this — keep them in step.
+    // works. docs/semantic-rules.md's "Directives must sit below any YAML
+    // frontmatter" paragraph tells readers to use exactly this — keep them in step.
     const block = [
       '```mermaid',
       '%% a note',
@@ -1119,7 +1119,7 @@ describe('suppression', () => {
 
   it('does not treat a file directive inside a fenced code block as live', async () => {
     // Documentation showing the directive syntax, e.g. this project's own
-    // README, must not become a live suppression.
+    // docs/semantic-rules.md, must not become a live suppression.
     const text =
       '# Doc\n\n' +
       '```markdown\n<!-- mermaid-lint-disable-file duplicate-ids: example -->\n```\n\n' +

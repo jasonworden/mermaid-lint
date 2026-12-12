@@ -194,6 +194,77 @@ flowchart LR
     A[Also Start] --> C[End]
 ```
 
-See the [README directive table](../README.md#semantic-rules) for every form.
-Directives must sit below any YAML frontmatter. Use `--no-semantic` to disable
-semantic checks for a run.
+| Directive | Scope |
+|---|---|
+| `%% mermaid-lint-disable-next-line <rules>: <reason>` | the next line |
+| `%% mermaid-lint-disable <rules>: <reason>` … `%% mermaid-lint-enable <rules>` | from the directive to the matching `enable`, or end of diagram |
+| `%% mermaid-lint-disable-diagram <rules>: <reason>` | the whole diagram |
+| `<!-- mermaid-lint-disable-file <rules>: <reason> -->` | every diagram in the Markdown file |
+
+`<rules>` is a space- or comma-separated list of rule ids, or `all`.
+
+To keep [`mermaid-lint fmt`](cli.md#turning-formatting-off-for-one-diagram)
+from laying out one diagram, put `%% mermaid-lint-fmt: off` on a line of its
+own anywhere in it. It turns off formatting, not linting, for the whole
+diagram.
+
+**Directives must sit below any YAML frontmatter.** Mermaid only recognizes
+frontmatter at the very start of a diagram, so a comment above it breaks
+rendering:
+
+```
+---
+title: My Diagram
+---
+%% mermaid-lint-disable-next-line duplicate-ids: ids collide upstream
+flowchart LR
+  A[Start] --> B[End]
+```
+
+mermaid-lint reports this placement mistake either way, but how depends on the
+diagram type. For most types — flowcharts, sequence, class, state and ER
+diagrams among them — mermaid's own parser rejects the misplaced block, so it
+is a syntax error. A few types (`pie`, `gitGraph`, `packet-beta`,
+`architecture-beta`, `radar-beta`, `eventmodeling`, `wardley-beta`) still parse
+and then fail to render; there the `frontmatter-must-be-first` rule is what
+catches it. Neither can be suppressed with a `%%` directive above the
+frontmatter — that comment is itself the thing that breaks rendering. Use a
+file-scope `<!-- mermaid-lint-disable-file frontmatter-must-be-first: reason -->`
+(or `mermaid`, for the syntax error), which sits outside the diagram body.
+
+`all` covers semantic rules only, and never the three suppression meta-rules
+below — `suppression-unknown-rule`, `suppression-unused`, and
+`suppression-malformed` stay on even under `-disable-diagram all`; name one
+explicitly to quiet it. Suppressing a syntax error requires naming `mermaid`
+explicitly too, and only at diagram or file scope:
+`%% mermaid-lint-disable-diagram mermaid: uses syntax our pinned parser predates`.
+
+**Structural errors are never suppressible.** An unclosed ` ```mermaid ` fence
+or an empty block is a defect in the Markdown, not the diagram — and an
+unclosed fence has no parseable body for a `%%` directive to live in, so
+`-disable-file mermaid` would be the only lever and would hide broken Markdown
+indefinitely. `mermaid` suppression applies to diagrams the parser rejected,
+not to fences that never closed.
+
+Malformed and unknown directives are themselves reported, and so is a directive
+that suppressed nothing — see `suppression-malformed`,
+`suppression-unknown-rule`, and `suppression-unused` in
+the [rule reference](#rule-reference). A body-scope directive
+(`-disable-next-line`/`-disable`/`-disable-diagram`) is judged against its own
+diagram; a file-scope (`<!-- -->`) one against the whole document, and is
+reported once, at the comment's own line, only if no diagram in the file used
+it.
+
+File-scope directive diagnostics need a whole-document view, so today only the
+[VS Code extension](../packages/vscode/README.md) surfaces them. The CLI, remark,
+textlint, and the test-runner adapters validate one diagram at a time and
+report body-scope directives only — they still *honor* a file directive, they
+just never tell you one is broken or stale.
+
+> **markdownlint caveat.** markdownlint blanks out the contents of HTML
+> comments before handing a document to custom rules, so the markdownlint
+> integration cannot see `<!-- -->` directives at all — a file-scope
+> suppression neither applies nor gets reported there. Use a `%%` body-scope
+> directive instead when linting through markdownlint.
+
+Disable everything for a run with `--no-semantic`.
