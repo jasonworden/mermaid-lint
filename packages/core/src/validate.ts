@@ -891,11 +891,19 @@ function hasLooseAccessibilityLine(lines: string[]): boolean {
 }
 
 /**
- * A `%%` comment merman and mermaid read differently: an empty one (a line of
- * `%%` alone, which mermaid rejects above the header in several grammars), or
- * one that follows other text on its line, which only some grammars allow.
+ * Whether a line carries a `%%` comment merman and mermaid read differently:
+ * an empty one (a line of `%%` alone, which mermaid rejects above the header
+ * in several grammars), or one that follows other text on its line, which
+ * only some grammars allow.
+ *
+ * Written without a regular expression so that a long line costs one pass.
  */
-const LOOSE_COMMENT_RE = /^\s*%%\s*$|\S.*%%/;
+function hasLooseComment(line: string): boolean {
+  const at = line.indexOf('%%');
+  if (at === -1) return false;
+  if (line.slice(0, at).trim() !== '') return true;
+  return line.slice(at + 2).trim() === '';
+}
 
 /**
  * A name every JavaScript object already has a member for.
@@ -944,7 +952,7 @@ function mermanVerdictIsTrustworthy(body: string): boolean {
 
   if (locateFrontmatter(lines)) return false;
   if (hasLooseAccessibilityLine(lines)) return false;
-  if (lines.some((line) => LOOSE_COMMENT_RE.test(line))) return false;
+  if (lines.some(hasLooseComment)) return false;
   if (hasLooseLineEnd(lines)) return false;
   if (hasLooseStatement(lines, type)) return false;
 
