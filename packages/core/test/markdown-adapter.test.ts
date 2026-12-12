@@ -997,6 +997,32 @@ describe('suppression', () => {
     );
   });
 
+  it('reports an unclosed non-mermaid fence that hides mermaid fences', async () => {
+    // One error at the fence that never closes (line 3), not one per hidden
+    // diagram, and nothing from inside it: the self-loop below is code now.
+    const text =
+      '# Doc\n\n```text\nsome output\n\n' +
+      '```mermaid\nflowchart LR\n  a --> a\n```\n';
+    const diags = await lintMarkdown('a.md', text, { strict: true });
+    expect(diags).toHaveLength(1);
+    expect(diags[0]).toMatchObject({
+      line: 3,
+      column: 1,
+      ruleId: 'mermaid',
+      severity: 'error',
+    });
+    expect(diags[0].message).toContain('is not closed before');
+    expect(diags[0].raw).toBeUndefined();
+  });
+
+  it('never suppresses that fence either, even with -disable-file mermaid', async () => {
+    const text =
+      '<!-- mermaid-lint-disable-file mermaid: vendored -->\n\n' +
+      '```text\n\n```mermaid\nflowchart LR\n  A --> B\n```\n';
+    const diags = await lintMarkdown('a.md', text);
+    expect(diags.some((d) => d.ruleId === 'mermaid')).toBe(true);
+  });
+
   it('never suppresses an empty block, even with -disable-file mermaid', async () => {
     const text =
       '<!-- mermaid-lint-disable-file mermaid: vendored -->\n\n' +

@@ -3,7 +3,7 @@ import {
   type FenceMarker,
   makeFenceCloseRe,
   makeFenceOpenRe,
-  skipFencedBlock,
+  scanFencedBlock,
 } from './fences.js';
 import { type Directive, parseFileDirectives } from './suppress.js';
 import { detectDiagramType } from './type-detect.js';
@@ -27,6 +27,16 @@ export interface Block {
    * no closing marker.
    */
   body: string;
+  /**
+   * Set only on the block for a fence that is *not* a `mermaid` fence and was
+   * left open: how many `mermaid` fences it swallowed. That is every one below
+   * a fence that never closes, and any one inside a closed fence that is too
+   * short to quote it (same char, no longer than the `mermaid` fence), where
+   * the diagram's own closer ended the block. Such a block has the
+   * `'__UNCLOSED_FENCE__'` body and sits at the fence that was left open. A
+   * fence that properly quotes `mermaid` fences yields no block at all.
+   */
+  hiddenFences?: number;
   /**
    * Detected diagram type (e.g. `'flowchart'`, `'sequenceDiagram'`,
    * `'unknown'`). The value `'---'` is a meaningful sentinel rather than a
@@ -120,7 +130,41 @@ export function extractMermaidBlocks(
     if (!m) {
       // Not a mermaid opener: step over a fence of any other kind whole, so a
       // mermaid fence quoted inside it is not taken for a diagram.
-      i = Math.max(skipFencedBlock(lines, i), i + 1);
+      const fence = scanFencedBlock(lines, i);
+      if (!fence) {
+        i++;
+        continue;
+      }
+      // A fence can quote a mermaid fence only by being longer or using the
+      // other char. A mermaid opener at least as long, in the same char, means
+      // the closer was forgotten: the diagram's own closing fence ends this
+      // block instead, and the diagram has silently become code. So has every
+      // mermaid fence below a fence that never closes at all. Report the
+      // fence, since nothing else will.
+      const inside = lines.slice(
+        i + 1,
+        fence.closed ? fence.end - 1 : lines.length,
+      );
+      const hidden = inside.filter((line) => {
+        const run = openRe.exec(line)?.[2];
+        if (run === undefined) return false;
+        return (
+          !fence.closed ||
+          (run[0] === fence.marker[0] && run.length >= fence.marker.length)
+        );
+      }).length;
+      if (hidden > 0) {
+        blocks.push({
+          path,
+          line: i + 1,
+          col: lines[i].length - lines[i].trimStart().length + 1,
+          body: '__UNCLOSED_FENCE__',
+          type: 'unknown',
+          hiddenFences: hidden,
+          fileDirectives,
+        });
+      }
+      i = fence.end;
       continue;
     }
     const indent = m[1];

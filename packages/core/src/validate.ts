@@ -930,6 +930,20 @@ export async function validateBlock(
 ): Promise<ValidationResult> {
   const { body } = block;
 
+  if (body === '__UNCLOSED_FENCE__' && block.hiddenFences) {
+    const n = block.hiddenFences;
+    return {
+      ok: false,
+      error: {
+        message:
+          n === 1
+            ? 'this code fence is not closed before the `mermaid` fence below it, so that diagram is part of it: it does not render and is not checked'
+            : `this code fence is not closed before the ${n} \`mermaid\` fences below it, so those diagrams are part of it: they do not render and are not checked`,
+        structural: true,
+      },
+      warnings: [],
+    };
+  }
   if (body === '__UNCLOSED_FENCE__') {
     return {
       ok: false,
