@@ -12,7 +12,7 @@ import { remarkMermaidFigures } from './src/mermaid/remark-mermaid-figures.js';
 import { rehypeExternalLinks } from './src/rehype-external-links.js';
 import { SIDEBAR_CURRENT_SCRIPT } from './src/sidebar-current.js';
 
-const site = 'https://docs.mermaidlint.com';
+const site = 'https://mermaidlint.com';
 
 // The logo and favicon live with core's assets; they are served from there
 // rather than moved, so the root README's <img> keeps working.

@@ -1,7 +1,7 @@
 # Agent guide — docs site (`docs-site/`)
 
 Rules for the private Astro [Starlight](https://starlight.astro.build) app that
-builds [docs.mermaidlint.com](https://docs.mermaidlint.com). The root
+builds [mermaidlint.com](https://mermaidlint.com). The root
 [AGENTS.md](../AGENTS.md) still applies; this adds to it. Never published, so a
 change here needs no version bump.
 
@@ -62,7 +62,7 @@ pnpm vitest run docs-site/test       # tests; built-site.test.ts skips without d
   position, which hides a link far down the list. To change a page's
   examples, edit `packages/core/src/rule-examples/`, rebuild core and restart
   the dev server; to change its layout, edit `rule-pages.ts`.
-- **A link to `https://docs.mermaidlint.com/...` in source Markdown becomes a
+- **A link to `https://mermaidlint.com/...` in source Markdown becomes a
   site path**, so it works in a dev server and the link validator checks it.
   That is how the rules index links to the rule pages while still working on
   GitHub.

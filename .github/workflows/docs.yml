@@ -2,11 +2,12 @@ name: docs
 
 # Build the Starlight docs site (docs-site/, including the @mermaid-lint/core
 # API reference under /api/) and deploy the static HTML to Cloudflare Pages at
-# https://docs.mermaidlint.com.
+# https://mermaidlint.com.
 #
 # One-time setup (Cloudflare dashboard + repo secrets) is documented in
-# docs/cloudflare-docs-setup.md. The apex mermaidlint.com redirect is handled
-# separately by the mermaidlint-redirect Worker and is unrelated to this job.
+# docs/cloudflare-docs-setup.md. The old docs.mermaidlint.com host and www
+# redirect here through the mermaidlint-redirect Worker, which is separate
+# from this job.
 #
 # It does not run on push. CI (ci.yml) calls it on a push to main, only after
 # the `test` gate and the e2e jobs pass, so a commit that fails CI never ships

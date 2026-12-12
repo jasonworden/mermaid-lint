@@ -57,8 +57,8 @@ npm install @mermaid-lint/core
 | `isRuleSeverity` | `(value) => value is RuleSeverity` | Type guard for `'off' \| 'warn' \| 'error'`. |
 | `isRuleId` | `(value) => value is RuleId` | Type guard for a known rule id; narrow untrusted input before calling `explainRule`. |
 | `explainRule` | `(ruleId: RuleId) => { defaultSeverity, docsScope, description, examples, docsUrl }` | Look up a semantic rule's default severity, docs scope, one-line description, example pair and docs page — the data behind `mermaid-lint explain <rule-id>`. |
-| `RULE_GROUPS` | `readonly RuleGroup[]` | Every rule, grouped by diagram type as the [rules index](https://docs.mermaidlint.com/rules/) lists them; each rule is in exactly one group. |
-| `ruleDocsUrl` | `(ruleId: RuleId) => string` | The rule's page on docs.mermaidlint.com. |
+| `RULE_GROUPS` | `readonly RuleGroup[]` | Every rule, grouped by diagram type as the [rules index](https://mermaidlint.com/rules/) lists them; each rule is in exactly one group. |
+| `ruleDocsUrl` | `(ruleId: RuleId) => string` | The rule's page on mermaidlint.com. |
 | `RuleId` | `type` | Union of rule ids (`'duplicate-ids' \| 'no-self-loop' \| …`). |
 | `RuleSeverity` | `type` | `'off' \| 'warn' \| 'error'`. |
 | `RulesConfig` | `type` | `Partial<Record<RuleId, RuleSeverity>>` — user overrides. |
@@ -193,4 +193,4 @@ for (const block of blocks) {
 
 ## API reference
 
-Full generated API reference: https://docs.mermaidlint.com/api/
+Full generated API reference: https://mermaidlint.com/api/

@@ -28,7 +28,7 @@ export interface RuleExplanation {
    * rule was asked for; the list of every rule leaves it out to stay short.
    */
   examples?: RuleExample;
-  /** The rule's page on docs.mermaidlint.com. */
+  /** The rule's page on mermaidlint.com. */
   docsUrl: string;
 }
 

@@ -6,7 +6,7 @@ Validate Mermaid diagrams embedded in Markdown files. Uses the official `mermaid
 
 **[jasonworden.com/mermaid-lint](http://jasonworden.com/mermaid-lint)**
 
-The full documentation is at [docs.mermaidlint.com](https://docs.mermaidlint.com).
+The full documentation is at [mermaidlint.com](https://mermaidlint.com).
 
 [![npm version](https://img.shields.io/npm/v/@mermaid-lint/cli.svg)](https://www.npmjs.com/package/@mermaid-lint/cli)
 [![npm downloads](https://img.shields.io/npm/dm/@mermaid-lint/cli.svg)](https://www.npmjs.com/package/@mermaid-lint/cli)
@@ -38,7 +38,7 @@ The exit code is non-zero on failure, so it drops straight into CI or a pre-comm
 - **Lint pipeline** — [remark](packages/remark/README.md) · [markdownlint](packages/markdownlint/README.md) · [textlint](packages/textlint/README.md)
 - **Formatter** — [Prettier plugin](packages/prettier/README.md): `mermaid-lint fmt`'s layout on `prettier --write`
 - **CI** — [GitHub Action](#github-actions) with inline PR annotations
-- **Library** — `@mermaid-lint/core`: the programmatic API, with the full [API reference](https://docs.mermaidlint.com/api/)
+- **Library** — `@mermaid-lint/core`: the programmatic API, with the full [API reference](https://mermaidlint.com/api/)
 
 ## Why mermaid-lint
 
@@ -67,7 +67,7 @@ and [textlint](packages/textlint/README.md) all gain Mermaid validation via a me
 | [`@mermaid-lint/prettier-plugin`](packages/prettier) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/prettier-plugin.svg)](https://www.npmjs.com/package/@mermaid-lint/prettier-plugin) | Prettier plugin — formats `mermaid` fences and `.mmd` files with `mermaid-lint fmt`'s layout |
 | [`@mermaid-lint/mcp`](packages/mcp) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/mcp.svg)](https://www.npmjs.com/package/@mermaid-lint/mcp) | MCP server — `validate_mermaid`, `fix_mermaid`, `format_mermaid` and `tidy_mermaid` tools for AI coding agents |
 | [`@mermaid-lint/jest`](packages/jest) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/jest.svg)](https://www.npmjs.com/package/@mermaid-lint/jest) | Jest adapter |
-| [`@mermaid-lint/core`](packages/core) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/core.svg)](https://www.npmjs.com/package/@mermaid-lint/core) | Core utilities (extract, validate, discover) — [API docs](https://docs.mermaidlint.com/api/) |
+| [`@mermaid-lint/core`](packages/core) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/core.svg)](https://www.npmjs.com/package/@mermaid-lint/core) | Core utilities (extract, validate, discover) — [API docs](https://mermaidlint.com/api/) |
 | [`mermaid-lint-vscode`](packages/vscode) | [![VS Code Marketplace](https://img.shields.io/badge/Marketplace-VS%20Code-007ACC?logo=visualstudiocode)](https://marketplace.visualstudio.com/items?itemName=mermaid-lint.mermaid-lint-vscode) [![Open VSX](https://img.shields.io/open-vsx/v/mermaid-lint/mermaid-lint-vscode.svg?label=Open%20VSX)](https://open-vsx.org/extension/mermaid-lint/mermaid-lint-vscode) | VS Code extension — live squiggles in Markdown (`.md`, `.markdown`) blocks + standalone `.mmd` files |
 
 > **Versioning note:** the published `@mermaid-lint/*` npm packages move in
@@ -256,7 +256,7 @@ you can tune any rule via the [`rules` config key](#configuration).
 
 See [docs/semantic-rules.md](docs/semantic-rules.md) for every rule by diagram
 type, with default severities. Each rule has its own page on the docs site,
-such as [`duplicate-ids`](https://docs.mermaidlint.com/rules/duplicate-ids/),
+such as [`duplicate-ids`](https://mermaidlint.com/rules/duplicate-ids/),
 showing a diagram the rule reports, the output, and the fix.
 
 Suppress rules with directives. A reason after `:` is required.
