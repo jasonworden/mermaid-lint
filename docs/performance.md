@@ -184,8 +184,8 @@ by diagram type:
 
 | Count | Meaning | On `main`, mermaid 12.4.1 |
 |---|---|---|
-| False accepts | The pipeline accepts a body mermaid.js rejects: the fast path trusted merman where it should not have. | 62 |
-| False rejects | The pipeline rejects a file mermaid.js accepts as it stands: extraction changed what the text means. | 80 |
+| False accepts | The pipeline accepts a file mermaid.js rejects: the fast path trusted merman where it should not have. | 15 |
+| False rejects | The pipeline rejects a file mermaid.js accepts: the parser was handed something other than the file's text. | 0 |
 | Drift | Bundled mermaid.js disagrees with the recorded 12.3.0 verdict. | 15 |
 
 These fixtures are adversarial edge cases, written to pin down a parser one

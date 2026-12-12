@@ -5,36 +5,17 @@
     "fixtures": 39010
   },
   "falseAccepts": {
-    "total": 62,
+    "total": 15,
     "byType": {
-      "common": 1,
-      "er": 9,
-      "flowchart": 18,
-      "gantt": 3,
-      "gitgraph": 14,
-      "sequence": 5,
-      "state": 12
+      "er": 4,
+      "flowchart": 6,
+      "gitgraph": 4,
+      "state": 1
     }
   },
   "falseRejects": {
-    "total": 80,
-    "byType": {
-      "agentflow": 3,
-      "common": 5,
-      "cynefin": 9,
-      "eventmodeling": 8,
-      "gitgraph": 8,
-      "info": 8,
-      "ishikawa": 10,
-      "kanban": 1,
-      "mindmap": 1,
-      "packet": 5,
-      "pie": 1,
-      "radar": 8,
-      "railroad": 4,
-      "usecase": 1,
-      "wardley": 8
-    }
+    "total": 0,
+    "byType": {}
   },
   "drift": {
     "total": 15,

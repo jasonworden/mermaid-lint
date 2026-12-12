@@ -12,16 +12,16 @@
 // downloaded at the commit pinned below and kept in a cache directory, each
 // `expected.json` cut down to its `accepted` field.
 //
-// For every fixture the probe takes three verdicts:
+// For every fixture the probe takes two verdicts:
 //   - the pipeline: `lintDocument` on the file as a `.mmd`, semantic rules
 //     off, rejected when it reports a syntax diagnostic;
-//   - mermaid.js on the body the extractor hands the pipeline;
-//   - mermaid.js on the raw file text.
+//   - mermaid.js on the file's text as written, which is what the pipeline
+//     parses for a `.mmd` file (final line breaks included).
 // and reports, by diagram type (the fixture's directory) and in total:
-//   - false accepts: the pipeline accepts a body mermaid.js rejects (the fast
+//   - false accepts: the pipeline accepts a file mermaid.js rejects (the fast
 //     path trusted merman where it should not have);
-//   - false rejects: the pipeline rejects a file mermaid.js accepts as it
-//     stands (the extractor changed its meaning);
+//   - false rejects: the pipeline rejects a file mermaid.js accepts (the
+//     pipeline handed the parser something other than the file's text);
 //   - drift: bundled mermaid.js disagrees with the recorded 12.3.0 verdict.
 //
 // Run `pnpm -r build` first; the probe imports @mermaid-lint/core's dist.
@@ -309,15 +309,10 @@ for (const [i, fixture] of corpus.entries()) {
   const pipeline = !result.blocks.some(({ diagnostics }) =>
     diagnostics.some((d) => d.ruleId === core.SYNTAX_RULE_ID),
   );
-  const body = result.blocks[0]?.block.body;
   const raw = (await core.validateWithMermaidJS(text)).ok;
-  // No block means the pipeline validated nothing, so nothing was trusted.
-  const extracted =
-    body === undefined || body === text
-      ? raw
-      : (await core.validateWithMermaidJS(body)).ok;
 
-  if (pipeline && body !== undefined && !extracted) {
+  // No block means the pipeline validated nothing, so nothing was trusted.
+  if (pipeline && result.blocks.length > 0 && !raw) {
     mark('falseAccepts', fixture);
   }
   if (!pipeline && raw) mark('falseRejects', fixture);
