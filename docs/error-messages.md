@@ -124,7 +124,18 @@ These are the Tier 1 rules shipped today, in the order they run
 | `flowchart-unclosed-shape` | a node label's opening shape delimiter has no matching closer | `` node label opened with `[` was never closed `` |
 | `flowchart-unquoted-paren` | an unquoted `(` appears inside a node label | `` `(` inside a label needs quoting `` |
 | `flowchart-reserved-end` | `end` is used as a bare node id | `` `end` is a reserved word and cannot be used as a node id `` |
-| `block-missing-end` | a `subgraph`/`loop`-style block has no matching `end` | `` `subgraph` block was never closed with `end` `` |
+| `block-missing-end` | a `subgraph`, sequence (`loop`, `alt`, `box`, …) or block-beta `block` has no matching `end` | `` `subgraph` block was never closed with `end`; it probably belongs before `B --> C` `` |
+
+`block-missing-end` adds where the `end` probably goes when indentation
+settles it: an `end` closes the open block at its own indent (closing any
+deeper ones first), and any other statement at or left of a block's indent
+closes it, unless it is that block's own `else`, `and` or `option`. The hint
+quotes the statement the `end` belongs before, or says "at the end of the
+diagram"; it never cites a line number. It is left off when indentation can't
+decide: a flat block (contents level with the opener), an `end` with no opener
+at its indent, more than one missing `end`, or mixed tabs and spaces. It is
+only a hint, never an edit, since a misspelled `end` or loose indentation
+would make an inserted one wrong.
 
 Several of these also carry a `suggestion`, and `flowchart-single-dash-arrow`
 and `sequence-missing-colon` are marked `fixable` (their suggestion is exactly
