@@ -228,9 +228,9 @@ describe('sidebar', () => {
   });
 
   it('lists every rule page under Rules, by diagram type, collapsed', () => {
-    const rules = (
-      sidebar() as { label: string; items: Record<string, unknown>[] }[]
-    ).find((g) => g.label === 'Rules');
+    const rules = (sidebar() as { label: string; items: object[] }[]).find(
+      (g) => g.label === 'Rules',
+    );
     expect(rules?.items.at(-1)).toEqual({
       label: 'All rules',
       collapsed: true,
