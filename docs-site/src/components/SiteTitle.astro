@@ -1,0 +1,78 @@
+---
+// Starlight's SiteTitle (0.43.2) with the title set as a wordmark: the display
+// font, and the hyphen drawn as a short orange edge between the two words. The
+// logo image is Starlight's own markup, unchanged. The site has one logo for
+// both themes and a title beside it, so the light-logo and `replacesTitle`
+// branches of the original are not carried over.
+import '@fontsource-variable/fredoka';
+import { logos } from 'virtual:starlight/user-images';
+
+const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
+const hyphen = siteTitle.indexOf('-');
+const [first, second] =
+  hyphen === -1
+    ? [siteTitle, '']
+    : [siteTitle.slice(0, hyphen), siteTitle.slice(hyphen + 1)];
+---
+
+<a href={siteTitleHref} class="site-title sl-flex">
+  {
+    logos.dark && (
+      <img alt="" src={logos.dark.src} width={logos.dark.width} height={logos.dark.height} />
+    )
+  }
+  <span class="wordmark" translate="no"
+    >{first}{second && <span class="edge">-</span>}<span class="second">{second}</span></span
+  >
+</a>
+
+<style>
+  @layer starlight.core {
+    .site-title {
+      align-items: center;
+      gap: var(--sl-nav-gap);
+      text-decoration: none;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    .wordmark {
+      overflow: hidden;
+      font-family: var(--ml-font-display);
+      font-size: calc(var(--sl-text-h4) * 1.12);
+      font-weight: 600;
+      letter-spacing: 0.005em;
+      color: var(--sl-color-white);
+    }
+    .second {
+      color: var(--sl-color-text-accent);
+    }
+    /* The hyphen stays in the text; a rounded bar is drawn over it. */
+    .edge {
+      display: inline-block;
+      width: 0.5em;
+      margin-inline: 0.09em;
+      height: 0.17em;
+      border-radius: 999px;
+      background: #f08c00;
+      color: transparent;
+      vertical-align: 0.24em;
+      overflow: hidden;
+      user-select: all;
+    }
+    .site-title:hover .edge {
+      width: 0.8em;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .edge {
+        transition: width 0.2s ease;
+      }
+    }
+    img {
+      height: calc(var(--sl-nav-height) - 2 * var(--sl-nav-pad-y));
+      width: auto;
+      max-width: 100%;
+      object-fit: contain;
+      object-position: 0 50%;
+    }
+  }
+</style>
