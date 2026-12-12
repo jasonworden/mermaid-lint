@@ -45,7 +45,7 @@ pnpm vitest run docs-site/test       # tests; built-site.test.ts skips without d
   to the rules index, and the index (`docs/semantic-rules.md`) links to each.
 - **The site has three topics, each with its own sidebar**
   ([starlight-sidebar-topics](https://starlight-sidebar-topics.netlify.app)):
-  Docs, Rules and `@mermaid-lint/core` API. `sidebarTopics()` in
+  Docs, Rules and Core API (the `@mermaid-lint/core` reference). `sidebarTopics()` in
   `src/content-sync/sync.ts` builds them from the manifest's groups, core's
   `RULE_GROUPS` and the starlight-typedoc group; Starlight's own `sidebar`
   option must stay unset. A manifest `Group` goes in a topic there

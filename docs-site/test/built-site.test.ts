@@ -112,13 +112,13 @@ describe('topics', () => {
         join(dist, 'api', 'type-aliases', 'directivekind', 'index.html'),
         'utf8',
       );
-      // The current topic is the API one, and its label names the package.
+      // The current topic is the API one.
       expect(
         html.includes(
           '<a href="/api/" class="starlight-sidebar-topics-current"',
         ),
       ).toBe(true);
-      expect(html.includes('>@mermaid-lint/core API<')).toBe(true);
+      expect(html.includes('>Core API<')).toBe(true);
       // The page itself names the package and how to import the symbol.
       expect(html.includes('class="api-eyebrow')).toBe(true);
       expect(

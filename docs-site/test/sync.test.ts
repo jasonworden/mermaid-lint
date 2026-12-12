@@ -227,7 +227,7 @@ describe('sidebarTopics', () => {
     ).toEqual([
       { id: 'docs', label: 'Docs', link: '/getting-started/' },
       { id: 'rules', label: 'Rules', link: '/rules/' },
-      { id: 'api', label: '@mermaid-lint/core API', link: '/api/' },
+      { id: 'api', label: 'Core API', link: '/api/' },
     ]);
   });
 

@@ -216,9 +216,9 @@ export const DOCS_GROUPS = [
  * - **Docs**: one group per `DOCS_GROUPS` entry that has pages.
  * - **Rules**: the rules index, then every rule page under its diagram type
  *   (core's `RULE_GROUPS`).
- * - **`@mermaid-lint/core` API**: the package overview, then `apiItems` (the
- *   starlight-typedoc group). The label names the package because nothing on
- *   a generated reference page does.
+ * - **Core API**: the `@mermaid-lint/core` overview, then `apiItems` (the
+ *   starlight-typedoc group). The label is short; the first sidebar entry and
+ *   every reference page's header name the package in full.
  */
 export function sidebarTopics(apiItems: SidebarItem[] = []): SidebarTopic[] {
   return [
@@ -247,7 +247,7 @@ export function sidebarTopics(apiItems: SidebarItem[] = []): SidebarTopic[] {
     },
     {
       id: 'api',
-      label: '@mermaid-lint/core API',
+      label: 'Core API',
       icon: 'seti:typescript',
       link: '/api/',
       items: [...pageLinks('API'), ...apiItems],
