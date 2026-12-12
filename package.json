@@ -22,6 +22,7 @@
     "bench": "node scripts/bench-semantic.mjs",
     "bench:types": "node scripts/bench-types.mjs",
     "probe:parity": "node scripts/parity-probe.mjs",
+    "probe:corpus": "node scripts/corpus-probe.mjs",
     "test:pm": "node scripts/pm-integration/run.mjs",
     "drift:mermaid": "node scripts/mermaid-drift.mjs",
     "prepare": "husky || true"

@@ -1,0 +1,48 @@
+{
+  "corpus": {
+    "repo": "mmd-toolkit/mmd-toolkit",
+    "commit": "dc58f289ddc8266fd5a6e5f0771ca95ee0c93ef3",
+    "fixtures": 39010
+  },
+  "falseAccepts": {
+    "total": 62,
+    "byType": {
+      "common": 1,
+      "er": 9,
+      "flowchart": 18,
+      "gantt": 3,
+      "gitgraph": 14,
+      "sequence": 5,
+      "state": 12
+    }
+  },
+  "falseRejects": {
+    "total": 80,
+    "byType": {
+      "agentflow": 3,
+      "common": 5,
+      "cynefin": 9,
+      "eventmodeling": 8,
+      "gitgraph": 8,
+      "info": 8,
+      "ishikawa": 10,
+      "kanban": 1,
+      "mindmap": 1,
+      "packet": 5,
+      "pie": 1,
+      "radar": 8,
+      "railroad": 4,
+      "usecase": 1,
+      "wardley": 8
+    }
+  },
+  "drift": {
+    "total": 15,
+    "byType": {
+      "agentflow": 6,
+      "class": 1,
+      "flowchart": 5,
+      "packet": 3
+    }
+  }
+}
