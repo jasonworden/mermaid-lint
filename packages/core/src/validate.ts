@@ -628,8 +628,7 @@ export async function validateWithMermaidJS(
  *   an unclosed `[` are all accepted.
  * - `classDiagram` / `classDiagram-v2` — a line of stray punctuation (`@@@@`,
  *   `A ; B`, `Foo$`) is skipped rather than rejected, almost anywhere in the
- *   body. This is new in 0.10; 0.7 was strict here. Both spellings are listed
- *   because the type is read off the header token as written.
+ *   body. This is new in 0.10; 0.7 was strict here.
  * - `block` / `block-beta` — accepts an unterminated string and a doubled `end`.
  * - `mindmap` — accepts a node of unbalanced shape delimiters (`))((`).
  * - `kanban` — accepts some malformed bodies (it does catch others, e.g. an
@@ -640,20 +639,24 @@ export async function validateWithMermaidJS(
  *   entry is kept all the same: dropping it buys speed for one rare type, and
  *   a miss costs a broken diagram reported clean.
  *
- * - `C4Context` and the other four C4 headers — a bare word where a quoted
- *   argument belongs, a space or tab between a keyword and its `(`.
- * - `quadrantChart` — a `->` or broken `-- >` axis arrow, a quote, bracket or
- *   `@` inside a name, a keyword glued into a point name.
- * - `xychart` / `xychart-beta` — an axis title that ends in a digit
- *   (`x-axis Year 2024`, `y-axis Q1`), which mermaid lexes as a number.
- * - `requirementDiagram` — a `-` in a name or value, an entity placeholder.
- * - `ishikawa` / `ishikawa-beta`, `radar-beta`, the `railroad-*-beta` family,
- *   `treemap` / `treemap-beta`, `wardley-beta` — an id that starts with a
- *   keyword or a digit, blank lines between nodes, a space beside `:::`.
+ * A second group was found by running mmd-toolkit's conformance fixtures
+ * (39,010 inputs with mermaid's recorded verdict) through the pipeline. Each
+ * type below leaked in five or more fixtures that no other check here catches,
+ * and the examples are inputs mermaid rejects and merman accepts; why mermaid
+ * rejects each was not looked into.
  *
- * The second group was found by running mmd-toolkit's conformance fixtures
- * (39,010 inputs with mermaid's recorded verdict) through the pipeline: each
- * type there leaked in a dozen unrelated shapes or more.
+ * - C4 (`C4Context` and the other four headers) — `Person(a, A)` with a bare
+ *   word for the label, `Rel (a, b, "Uses")` with a space before the `(`.
+ * - `quadrantChart` — `y-axis B -> T`, `x-axis L -- > R`, `A[1]: [0.3, 0.6]`,
+ *   `quadrant-1 a@b`.
+ * - `xychart` / `xychart-beta` — `x-axis Year 2024`, `y-axis Q1`.
+ * - `requirementDiagram` — `text: a-b`, `requirement -r {`.
+ * - `ishikawa` / `ishikawa-beta` — blank lines between the header and the
+ *   first node.
+ * - `radar-beta` — `axis titleX`, `axis 1a`.
+ * - the `railroad-*-beta` family — `r = "a"; s = "b";` on one line.
+ * - `treemap` / `treemap-beta` — `"A":1 :::styled`, `"A",,1`.
+ * - `wardley-beta` — `component 12 [0.1,0.2]`, `A-.->B`.
  *
  * Listing a type costs it the fast path entirely, so a gap that has one
  * recognizable shape is checked for by shape instead — see
@@ -666,36 +669,39 @@ export async function validateWithMermaidJS(
  * than a guarantee. The invalid parity fixtures are what turn the next such
  * regression into a CI failure instead of silence — see `parity.test.ts`.
  */
-const MERMAN_UNTRUSTED_TYPES = new Set([
+const MERMAN_UNTRUSTED_TYPES = [
   'agentflow',
-  'agentflow-beta',
   'block',
-  'block-beta',
-  'C4Component',
-  'C4Container',
-  'C4Context',
-  'C4Deployment',
-  'C4Dynamic',
-  'classDiagram',
-  'classDiagram-v2',
+  'c4',
+  'classdiagram',
   'eventmodeling',
   'ishikawa',
-  'ishikawa-beta',
   'kanban',
   'mindmap',
-  'quadrantChart',
-  'radar-beta',
-  'railroad-abnf-beta',
-  'railroad-beta',
-  'railroad-ebnf-beta',
-  'railroad-peg-beta',
-  'requirementDiagram',
+  'quadrantchart',
+  'radar',
+  'railroad',
+  'requirement',
   'treemap',
-  'treemap-beta',
-  'wardley-beta',
+  'wardley',
   'xychart',
-  'xychart-beta',
-]);
+];
+
+/**
+ * Whether a header keyword belongs to one of the untrusted types.
+ *
+ * The keyword is the header's first word as written, and mermaid reads it more
+ * loosely than an exact name: it detects most types by prefix (`requirement`
+ * and `requirementDiagram`, `treemap` and `treemap-beta`) and several without
+ * regard to letter case (`Ishikawa-Beta`, `WARDLEY-BETA`). merman accepts some
+ * of those spellings too. So the keyword is matched by prefix, in lower case.
+ * A trusted type that merely shares a prefix would lose its fast path and
+ * nothing else; none does today.
+ */
+function isMermanUntrustedType(type: string): boolean {
+  const keyword = type.toLowerCase();
+  return MERMAN_UNTRUSTED_TYPES.some((prefix) => keyword.startsWith(prefix));
+}
 
 /**
  * Whether a `subgraph` line opens a `[title` it never closes.
@@ -726,17 +732,12 @@ const FLOWCHART_FAMILY: ReadonlySet<string> = new Set([
   'swimlane-beta',
 ]);
 
-/** A styling statement opening a new statement after a `;` on a shared line. */
-const STYLE_AFTER_SEMI_RE = /;\s*(?:classDef|style|linkStyle)\b/;
-
 /**
- * Types whose grammar has no token for a parenthesis inside a styling or
- * `class` statement: the flowchart family and `requirementDiagram`.
+ * A styling or `click` statement opening after a `;` on a shared line:
+ * `A --> B;classDef hot`, `A --> B;click A call cb`.
  */
-const PARENLESS_STYLING_TYPES: ReadonlySet<string> = new Set([
-  ...FLOWCHART_FAMILY,
-  'requirementDiagram',
-]);
+const STATEMENT_AFTER_SEMI_RE =
+  /;\s*(?:classDef|style|linkStyle|class|click)\b/;
 
 /**
  * A styling or `class` statement with a parenthesis anywhere after the
@@ -749,11 +750,11 @@ const PAREN_IN_STYLING_RE = /^\s*(?:classDef|style|linkStyle|class)\b.*[()]/;
  *
  * A CSS function value — `style C fill:rgb(1,2,3)`,
  * `classDef hot fill:rgba(255,0,0,0.5)`, `linkStyle 0 stroke:hsl(...)` — is a
- * parse error in the flowchart and requirement grammars, which lex a style
- * value as words, colons, commas and `#`s and nothing else. merman accepts it.
- * So does mermaid's state grammar, which reads a style value to the end of the
- * line; that is why this is checked only for {@link PARENLESS_STYLING_TYPES}.
- * A stray `(` or `)` in the id or class name is rejected the same way.
+ * parse error in the flowchart grammar, which lexes a style value as words,
+ * colons, commas and `#`s and nothing else. merman accepts it. So does
+ * mermaid's state grammar, which reads a style value to the end of the line;
+ * that is why this is checked only for {@link FLOWCHART_FAMILY}. A stray `(`
+ * or `)` in the id or class name is rejected the same way.
  */
 function hasParenInStyling(lines: string[]): boolean {
   return lines.some((line) => PAREN_IN_STYLING_RE.test(line));
@@ -814,8 +815,10 @@ const STATEMENT_RE = /^\s*(classDef|style|linkStyle|class|click)\b(.*)$/;
  *   that is empty, never closed or closed with a `;`, a callback without its
  *   parentheses, a word between the id and `href`;
  * - a `;` anywhere but hard against the end of the statement —
- *   `class a hot ;`, `classDef hot fill:#f96;;`, `class a hot;x` — and any
- *   `;` at all in a `requirementDiagram`, whose grammar has none.
+ *   `class a hot ;`, `classDef hot fill:#f96;;`, `class a hot;x`;
+ * - a statement that shares its line with the one before it, after a `;` —
+ *   `A --> B;click A call cb`, `A --> B;class A hot "x`. Such a line is not
+ *   taken apart; mermaid gets it as it is.
  *
  * So a `click` always goes to mermaid, and a styling statement is trusted only
  * in the one shape known to be safe: the keyword, at least two arguments, no
@@ -825,10 +828,11 @@ const STATEMENT_RE = /^\s*(classDef|style|linkStyle|class|click)\b(.*)$/;
  * path.
  *
  * `class` is a declaration keyword in class diagrams, which never reach this
- * check: the whole type is in `MERMAN_UNTRUSTED_TYPES`.
+ * check: the whole type is untrusted (see `isMermanUntrustedType`).
  */
-function hasLooseStatement(lines: string[], type: string): boolean {
+function hasLooseStatement(lines: string[]): boolean {
   for (const raw of lines) {
+    if (STATEMENT_AFTER_SEMI_RE.test(raw)) return true;
     const statement = STATEMENT_RE.exec(
       raw.endsWith('\r') ? raw.slice(0, -1) : raw,
     );
@@ -839,12 +843,7 @@ function hasLooseStatement(lines: string[], type: string): boolean {
 
     const semi = rest.indexOf(';');
     if (semi !== -1) {
-      if (
-        type === 'requirementDiagram' ||
-        semi !== rest.length - 1 ||
-        /\s;$/.test(rest)
-      )
-        return true;
+      if (semi !== rest.length - 1 || /\s;$/.test(rest)) return true;
       rest = rest.slice(0, -1);
     }
 
@@ -865,6 +864,9 @@ function hasLooseStatement(lines: string[], type: string): boolean {
  */
 const ODD_WHITESPACE_RE =
   /[\v\f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]/;
+
+/** A carriage return that is not half of a `\r\n` pair. */
+const BARE_CARRIAGE_RETURN_RE = /\r(?!\n)/;
 
 /** A line that mentions an accessibility keyword, in any letter case. */
 const ACCESSIBILITY_KEYWORD_RE = /acc(?:Title|Descr)/i;
@@ -933,7 +935,7 @@ function mermanVerdictIsTrustworthy(body: string): boolean {
   // guard that fails open on a missing field is the bug it exists to prevent.
   const type = detectDiagramType(body);
 
-  if (MERMAN_UNTRUSTED_TYPES.has(type)) return false;
+  if (isMermanUntrustedType(type)) return false;
 
   // Punctuation fused to the header keyword — `kanban;`, `timeline,` — hides
   // the type from every lookup here, the untrusted list included. mermaid
@@ -947,6 +949,10 @@ function mermanVerdictIsTrustworthy(body: string): boolean {
   if (ODD_WHITESPACE_RE.test(body)) return false;
   if (OBJECT_MEMBER_NAME_RE.test(body)) return false;
 
+  // mermaid reads a `\r` with no `\n` after it as a line break. Every check
+  // below splits on `\n` alone and would judge such a body as one long line.
+  if (BARE_CARRIAGE_RETURN_RE.test(body)) return false;
+
   const lines = body.split('\n');
   const header = locateHeader(lines);
 
@@ -954,7 +960,7 @@ function mermanVerdictIsTrustworthy(body: string): boolean {
   if (hasLooseAccessibilityLine(lines)) return false;
   if (lines.some(hasLooseComment)) return false;
   if (hasLooseLineEnd(lines)) return false;
-  if (hasLooseStatement(lines, type)) return false;
+  if (hasLooseStatement(lines)) return false;
 
   // A second header line is a parse error in mermaid, and merman accepts it for
   // some types (treeView-beta; timeline under 0.9). Checked for every type
@@ -972,17 +978,8 @@ function mermanVerdictIsTrustworthy(body: string): boolean {
       return false;
     }
     if (hasUnclosedSubgraphTitle(lines)) return false;
-    // `A --> B;classDef hot` — a styling statement sharing a line with the
-    // statement before it is not taken apart; mermaid gets the line as it is.
-    if (lines.some((line) => STYLE_AFTER_SEMI_RE.test(line))) return false;
+    if (hasParenInStyling(lines)) return false;
   }
-
-  if (PARENLESS_STYLING_TYPES.has(type) && hasParenInStyling(lines))
-    return false;
-
-  // mermaid's C4 lexer has no rule for a `;` closing a line (`title Bank;`).
-  if (type.startsWith('C4') && lines.some((line) => /;\r?$/.test(line)))
-    return false;
 
   return true;
 }

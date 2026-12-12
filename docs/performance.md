@@ -9,8 +9,10 @@ mermaid-lint uses a two-tier parser:
   precise line/column diagnostics.
 
 This avoids paying the mermaid.js + jsdom startup cost for valid diagrams of
-most types. [By diagram type](#by-diagram-type) lists the ones that still pay
-it.
+the most used types (flowchart, sequence, state, ER, gantt, pie and a few
+more), written without the constructs the fast path does not trust.
+[By diagram type](#by-diagram-type) lists what still pays it; 15 of the 32
+types always do.
 
 ## Benchmarks
 

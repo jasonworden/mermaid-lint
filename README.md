@@ -300,9 +300,10 @@ each type, and why mermaid is pinned exactly.
 ## Performance
 
 The Rust/WASM fast path avoids the fixed mermaid.js + jsdom startup cost for
-valid diagrams of most types, while mermaid.js remains the authoritative
-fallback for parser errors, for precise line/column diagnostics, and for the
-types the fast path under-checks (class and mindmap diagrams among them).
+valid diagrams of the most used types, while mermaid.js remains the
+authoritative fallback for parser errors, for precise line/column diagnostics,
+and for the types and constructs the fast path under-checks (class and mindmap
+diagrams, directives and `click` statements among them).
 
 See [docs/performance.md](docs/performance.md) for benchmarks, parser-accuracy
 checks, and reproduction steps.

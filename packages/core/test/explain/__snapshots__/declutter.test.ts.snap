@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`golden output over the invalid parity fixtures > translates all 67 invalid fixtures 1`] = `
+exports[`golden output over the invalid parity fixtures > translates all 70 invalid fixtures 1`] = `
 {
   "agentflow-unclosed-label.mmd": {
     "explanation": {
@@ -82,6 +82,12 @@ exports[`golden output over the invalid parity fixtures > translates all 67 inva
     },
     "family": "jison-parse",
   },
+  "flowchart-class-after-semicolon-junk.mmd": {
+    "explanation": {
+      "message": "expected \`;\`, \`&\`, \`:\`, \`v\`, \`default\`, or 9 more, found a space",
+    },
+    "family": "jison-parse",
+  },
   "flowchart-class-junk-after.mmd": {
     "explanation": {
       "message": "expected \`;\`, \`&\`, \`:\`, \`v\`, \`default\`, or 9 more, found a space",
@@ -103,6 +109,12 @@ exports[`golden output over the invalid parity fixtures > translates all 67 inva
   "flowchart-classdef-no-styles.mmd": {
     "explanation": {
       "message": "expected \`&\`, \`:\`, \`v\`, \`default\`, \`,\`, or 7 more, found the end of the line",
+    },
+    "family": "jison-parse",
+  },
+  "flowchart-click-after-semicolon.mmd": {
+    "explanation": {
+      "message": "expected \`;\`, the end of the line, the end of the diagram, \`CALLBACKARGS\`, or a space, found \`CALLBACKNAME\`",
     },
     "family": "jison-parse",
   },
@@ -208,6 +220,12 @@ exports[`golden output over the invalid parity fixtures > translates all 67 inva
       "message": "Cannot create property 'wrap' on string '5'",
     },
     "family": "module",
+  },
+  "ishikawa-mixed-case-header.mmd": {
+    "explanation": {
+      "message": "expected the end of the line, the end of the diagram, or \`SPACELINE\`, found text",
+    },
+    "family": "jison-parse",
   },
   "ishikawa-uppercase-child.mmd": {
     "explanation": {

@@ -1,6 +1,6 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type { Block } from '../src/extract.js';
 import { MermaidSourceError } from '../src/mermaid-source.js';
 import { detectDiagramType } from '../src/type-detect.js';
@@ -1123,15 +1123,128 @@ describe('validateBlock: bodies that always go to mermaid.js', () => {
     expect(result.ok).toBe(true);
   });
 
-  it('keeps the fast path for a plain accessibility line', async () => {
-    // Asserted through the verdict only: a plain `accTitle:` line is the one
-    // accessibility shape left to merman, and it must stay valid either way.
-    const result = await validateBlock(
-      makeBlock(
-        'flowchart LR\n  accTitle: Checkout\n  accDescr: Two steps\n  A --> B',
-      ),
-    );
-    expect(result.ok).toBe(true);
+  it.each([
+    ['a broken click', 'flowchart LR\rA --> B\rclick A call cb\rB --> C'],
+    [
+      'an unclosed subgraph title',
+      'flowchart TD\rsubgraph one[Group A\rA --> B\rend',
+    ],
+  ])('rejects %s in a body with bare carriage returns', async (_name, body) => {
+    // mermaid reads a lone `\r` as a line break; the checks here split on
+    // `\n`, so without their own guard they would see one long line.
+    const result = await validateBlock(makeBlock(body));
+    expect(result.ok).toBe(false);
+  });
+});
+
+describe('validateBlock: which bodies take the fast path', () => {
+  // A stub mermaid of the bundled version that rejects everything. The fast
+  // path never asks it, so `ok` says which path a body took: true when
+  // merman's verdict was trusted, false when mermaid.js was consulted. Every
+  // body below is one merman accepts.
+  let stub: { from: 'project'; baseDir: string };
+  beforeAll(async () => {
+    stub = {
+      from: 'project',
+      baseDir: await makeMermaidProject({ version: '12.4.1', accept: 'NEVER' }),
+    };
+  });
+  const tookFastPath = async (body: string) =>
+    (
+      await validateBlock(makeBlock(body), undefined, undefined, {
+        mermaid: stub,
+      })
+    ).ok;
+
+  it.each([
+    [
+      'a flowchart',
+      'flowchart LR\n  A[Start] --> B{Ok?}\n  B -->|yes| C[Done]',
+    ],
+    [
+      'a flowchart with comments and a suppression directive',
+      'flowchart LR\n  %% the happy path\n  %% mermaid-lint-disable-next-line no-self-loop\n  A --> A',
+    ],
+    [
+      'a styled flowchart',
+      'flowchart LR\n  A --> B\n  classDef hot fill:#f96;\n  class A hot',
+    ],
+    [
+      'plain accessibility lines',
+      'flowchart LR\n  accTitle: Checkout\n  accDescr: Two steps\n  A --> B',
+    ],
+    ['CRLF line endings', 'flowchart LR\r\n  A --> B\r\n  B --> C'],
+    [
+      'a sequence diagram',
+      'sequenceDiagram\n  participant A\n  A->>B: hello\n  B-->>A: hi',
+    ],
+    [
+      'a state diagram',
+      'stateDiagram-v2\n  [*] --> Idle\n  Idle --> Busy: start\n  Busy --> [*]',
+    ],
+    ['an ER diagram', 'erDiagram\n  CUSTOMER ||--o{ ORDER : places'],
+    [
+      'a gantt chart',
+      'gantt\n  title Plan\n  dateFormat YYYY-MM-DD\n  section A\n  Task :a1, 2024-01-01, 3d',
+    ],
+    ['a pie chart', 'pie title Pets\n  "Dogs" : 386\n  "Cats" : 85'],
+    ['a journey', 'journey\n  title Day\n  section Work\n    Code: 5: Me'],
+    ['a timeline', 'timeline\n  title History\n  2020 : Start'],
+    ['a git graph', 'gitGraph\n  commit\n  branch dev\n  commit'],
+  ])('trusts merman for %s', async (_name, body) => {
+    expect(await tookFastPath(body)).toBe(true);
+  });
+
+  it.each([
+    ['a directive', '%%{init: {"theme": "dark"}}%%\nflowchart LR\n  A --> B'],
+    ['frontmatter', '---\ntitle: Flow\n---\nflowchart LR\n  A --> B'],
+    ['a node data block', 'flowchart LR\n  A@{ shape: rect }\n  A --> B'],
+    ['an empty string', 'sequenceDiagram\n  A->>B: say ""'],
+    ['a no-break space', 'flowchart LR\n  A["a\u00a0b"] --> B'],
+    ['an id named constructor', 'flowchart LR\n  constructor --> B'],
+    [
+      'a description block',
+      'flowchart LR\n  accDescr {\n    Two steps\n  }\n  A --> B',
+    ],
+    ['an empty comment', 'flowchart LR\n  %%\n  A --> B'],
+    ['a comment after a statement', 'sequenceDiagram\n  A->>B: hi %% greeting'],
+    ['a line ending in a colon', 'sequenceDiagram\n  A->>B:'],
+    [
+      'a click',
+      'flowchart LR\n  A --> B\n  click A href "https://example.com"',
+    ],
+    [
+      'a click after a semicolon',
+      'flowchart LR\n  A --> B;click A href "https://example.com"',
+    ],
+    ['a class after a semicolon', 'flowchart LR\n  A --> B;class A hot'],
+    ['bare carriage returns', 'flowchart LR\r  A --> B\r  B --> C'],
+  ])('asks mermaid.js about a body with %s', async (_name, body) => {
+    expect(await tookFastPath(body)).toBe(false);
+  });
+
+  it.each([
+    ['ishikawa', 'ishikawa\nProblem\n  Cause'],
+    ['Ishikawa-Beta', 'Ishikawa-Beta\nProblem\n  Cause'],
+    [
+      'C4Context',
+      'C4Context\n  Person(a, "A")\n  System(b, "B")\n  Rel(a, b, "Uses")',
+    ],
+    [
+      'quadrantChart',
+      'quadrantChart\n  x-axis Low --> High\n  y-axis Bad --> Good\n  A: [0.3, 0.6]',
+    ],
+    ['xychart-beta', 'xychart-beta\n  x-axis [a, b, c]\n  bar [1, 2, 3]'],
+    [
+      'requirementDiagram',
+      'requirementDiagram\n  requirement r {\n    id: 1\n    text: works\n  }',
+    ],
+    ['treemap-beta', 'treemap-beta\n"A"\n    "B": 1'],
+    ['radar-beta', 'radar-beta\n  axis A, B, C\n  curve c{1, 2, 3}'],
+    ['railroad-beta', 'railroad-beta\nr = terminal("a");'],
+    ['wardley-beta', 'wardley-beta\ncomponent A [0.1, 0.2]'],
+  ])('asks mermaid.js about every %s diagram', async (_header, body) => {
+    expect(await tookFastPath(body)).toBe(false);
   });
 });
 
