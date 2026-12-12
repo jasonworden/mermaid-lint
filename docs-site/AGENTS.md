@@ -43,7 +43,11 @@ pnpm vitest run docs-site/test       # tests; built-site.test.ts skips without d
   writes them beside the manifest pages. The sidebar lists them under
   Rules → All rules, one collapsed group per diagram type (`sidebar()` in
   `sync.ts`, from core's `RULE_GROUPS`), each page opens with a link back to
-  the rules index, and the index (`docs/semantic-rules.md`) links to each. To change a page's
+  the rules index, and the index (`docs/semantic-rules.md`) links to each.
+- **The sidebar scrolls to the current page's link** when that link is out of
+  view (`src/sidebar-current.ts`, an inline script in Starlight's `head`).
+  Starlight opens the right groups by itself but restores the last scroll
+  position, which hides a link far down the list. To change a page's
   examples, edit `packages/core/src/rule-examples/`, rebuild core and restart
   the dev server; to change its layout, edit `rule-pages.ts`.
 - **A link to `https://docs.mermaidlint.com/...` in source Markdown becomes a

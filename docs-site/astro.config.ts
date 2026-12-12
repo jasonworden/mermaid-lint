@@ -9,6 +9,7 @@ import { contentSync } from './src/content-sync/integration.js';
 import { sidebar } from './src/content-sync/sync.js';
 import { remarkMermaidFigures } from './src/mermaid/remark-mermaid-figures.js';
 import { rehypeExternalLinks } from './src/rehype-external-links.js';
+import { SIDEBAR_CURRENT_SCRIPT } from './src/sidebar-current.js';
 
 const site = 'https://docs.mermaidlint.com';
 
@@ -78,6 +79,8 @@ export default defineConfig({
       // The root README ships ```gitignore fences Shiki has no grammar for.
       expressiveCode: { shiki: { langAlias: { gitignore: 'text' } } },
       customCss: ['./src/styles/site.css'],
+      // Keeps the current page's sidebar link in view; see sidebar-current.ts.
+      head: [{ tag: 'script', content: SIDEBAR_CURRENT_SCRIPT }],
       components: {
         // The default content wrapper plus the Mermaid runtime.
         MarkdownContent: './src/components/MarkdownContent.astro',

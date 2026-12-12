@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { ALL_RULE_IDS } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import { isExternal } from '../src/rehype-external-links';
+import { SIDEBAR_CURRENT_SCRIPT } from '../src/sidebar-current';
 
 // Checks of the built site in dist/. They need `pnpm docs-site:build` and
 // skip on a checkout that has not built it; CI's quality job runs them right
@@ -77,6 +78,26 @@ describe('rule pages', () => {
     );
     expect(html.match(/<pre class="mermaid"/g)).toHaveLength(2);
   });
+});
+
+describe('sidebar', () => {
+  it.skipIf(!built)(
+    'opens to a rule page and carries the script that scrolls to it',
+    () => {
+      const html = readFileSync(
+        join(dist, 'rules', 'xychart-missing-x-axis', 'index.html'),
+        'utf8',
+      );
+      // Starlight opens the groups that hold the current page...
+      expect(
+        /<a href="\/rules\/xychart-missing-x-axis\/" aria-current="page"/.test(
+          html,
+        ),
+      ).toBe(true);
+      // ...and sidebar-current.ts scrolls the sidebar to its link.
+      expect(html.includes(SIDEBAR_CURRENT_SCRIPT)).toBe(true);
+    },
+  );
 });
 
 describe('links', () => {
