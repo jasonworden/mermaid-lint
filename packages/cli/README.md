@@ -93,7 +93,7 @@ export default {
 };
 ```
 
-Every option is in the [configuration reference](https://github.com/jasonworden/mermaid-lint/blob/main/docs/configuration.md).
+The full reference is in the [configuration reference](https://github.com/jasonworden/mermaid-lint/blob/main/docs/configuration.md).
 
 ## Pre-commit hook
 
