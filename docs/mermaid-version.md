@@ -1,4 +1,4 @@
-# Using your project's mermaid
+# Matching your mermaid version
 
 By default a diagram that the fast parser rejects is judged by the `mermaid`
 that mermaid-lint ships (12.4.1). If your docs are rendered with a different

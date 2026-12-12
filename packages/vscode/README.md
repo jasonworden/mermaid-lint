@@ -139,7 +139,7 @@ It is resolved from the config file's directory, walking up through
 `node_modules`. Another major, or no resolvable `mermaid`, is a config error on
 the file rather than a silent fall back to the bundled copy. For a version other
 than the bundled one, every diagram goes to `mermaid.parse()`, which is slower.
-See the [project-mermaid doc](https://github.com/jasonworden/mermaid-lint/blob/main/docs/project-mermaid.md)
+See [Matching your mermaid version](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-version.md)
 for the full rules.
 
 ### Workspace trust

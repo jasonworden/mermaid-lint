@@ -45,9 +45,9 @@ export const PAGES: PageEntry[] = [
   },
   doc('configuration.md', 'configuration', 'Configuration', 'Start'),
   doc(
-    'project-mermaid.md',
-    'configuration/project-mermaid',
-    "Using your project's mermaid",
+    'mermaid-version.md',
+    'configuration/mermaid-version',
+    'Matching your mermaid version',
     'Start',
   ),
   {

@@ -131,7 +131,7 @@ The table matches the mermaid release core pins, and a test pins every `docsSlug
 | Symbol | Signature | Description |
 | --- | --- | --- |
 | `loadConfig` | `(cwd?) => Promise<MermaidLintConfig>` | Load config via lilconfig (`.mermaidlintrc*`, `mermaid-lint.config.*`, or `package.json#mermaidLint`). |
-| `MermaidLintConfig` | `interface` | `{ files?, ignore?, strict?, semantic?, format?, extensions?, fences?, mermaid? }`. `mermaid` is `'bundled'` (default) or `'project'`, which validates with the `mermaid` the project installs, resolved from the config file's directory; same major only. See [Using your project's mermaid](https://github.com/jasonworden/mermaid-lint/blob/main/docs/project-mermaid.md). |
+| `MermaidLintConfig` | `interface` | `{ files?, ignore?, strict?, semantic?, format?, extensions?, fences?, mermaid? }`. `mermaid` is `'bundled'` (default) or `'project'`, which validates with the `mermaid` the project installs, resolved from the config file's directory; same major only. See [Matching your mermaid version](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-version.md). |
 
 ### Fix
 

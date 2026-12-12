@@ -492,5 +492,5 @@ Workflow rules:
 - [docs/package-manager.md](docs/package-manager.md) — pinned toolchain versions and the "use the repo's binary, not `npx`" rule.
 - [docs/node-support.md](docs/node-support.md) — supported Node versions and how the CI matrix proves compatibility.
 - [docs/configuration.md](docs/configuration.md) — the configuration reference (config files, keys, `fmt`).
-- [docs/project-mermaid.md](docs/project-mermaid.md) — the `"mermaid": "project"` setting and how it picks the project's mermaid.
+- [docs/mermaid-version.md](docs/mermaid-version.md) — the `"mermaid": "project"` setting and how it picks the project's mermaid.
 - [README.md](README.md) — overview, quick start, CLI, and short pointers to the docs and package READMEs.

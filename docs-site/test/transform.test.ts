@@ -97,9 +97,9 @@ describe('resolveLink', () => {
       kind: 'site',
       url: '/',
     });
-    expect(resolveLink('docs/project-mermaid.md', readmePage)).toEqual({
+    expect(resolveLink('docs/mermaid-version.md', readmePage)).toEqual({
       kind: 'site',
-      url: '/configuration/project-mermaid/',
+      url: '/configuration/mermaid-version/',
     });
     expect(resolveLink('../../README.md#configuration', remarkPage)).toEqual({
       kind: 'site',

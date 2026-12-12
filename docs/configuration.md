@@ -49,7 +49,7 @@ export default {
 
   // Which mermaid gives the verdict when the fast parser rejects a diagram:
   // 'bundled' (default) is the copy mermaid-lint ships; 'project' is the one
-  // your project installs. See "Using your project's mermaid".
+  // your project installs. See "Matching your mermaid version".
   mermaid: 'bundled',
 };
 ```
@@ -75,4 +75,4 @@ Or inline in `package.json`:
 }
 ```
 
-To have the verdict come from the `mermaid` your project installs instead of the bundled copy, see [Using your project's mermaid](project-mermaid.md).
+To have the verdict come from the `mermaid` your project installs instead of the bundled copy, see [Matching your mermaid version](mermaid-version.md).
