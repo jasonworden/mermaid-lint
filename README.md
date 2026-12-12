@@ -12,6 +12,7 @@ The full documentation is at [mermaidlint.com](https://mermaidlint.com).
 [![npm downloads](https://img.shields.io/npm/dm/@mermaid-lint/cli.svg)](https://www.npmjs.com/package/@mermaid-lint/cli)
 [![CI](https://github.com/jasonworden/mermaid-lint/actions/workflows/ci.yml/badge.svg)](https://github.com/jasonworden/mermaid-lint/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![mermaid-lint MCP server on Glama](https://glama.ai/mcp/servers/jasonworden/mermaid-lint/badges/score.svg)](https://glama.ai/mcp/servers/jasonworden/mermaid-lint)
 
 ⚡ **Fast by default** — a Rust/WASM parser validates the happy path in ~0.1 ms/diagram; the heavyweight pure-JS `mermaid.parse()` path loads only when a diagram errors, or is of a type the fast parser under-checks (class and mindmap diagrams, and a few rarer ones). [See the benchmarks](docs/performance.md)
 
