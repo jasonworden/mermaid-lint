@@ -43,13 +43,13 @@ export const PAGES: PageEntry[] = [
     title: 'Getting started',
     group: 'Start',
   },
-  {
-    source: 'README.md',
-    sections: ['Configuration'],
-    slug: 'configuration',
-    title: 'Configuration',
-    group: 'Start',
-  },
+  doc('configuration.md', 'configuration', 'Configuration', 'Start'),
+  doc(
+    'mermaid-version.md',
+    'configuration/mermaid-version',
+    'Matching your mermaid version',
+    'Start',
+  ),
   {
     source: 'README.md',
     sections: ['Diagram types'],
@@ -124,15 +124,9 @@ export const PAGES: PageEntry[] = [
 /** Root README `##` heading text → slug ('' is the landing page). */
 export const README_ALIASES: Record<string, string> = {
   Packages: '',
+  Configuration: 'configuration',
   CLI: 'cli',
-  remark: 'integrations/remark',
-  markdownlint: 'integrations/markdownlint',
-  textlint: 'integrations/textlint',
-  'VS Code extension': 'integrations/vscode',
-  Vitest: 'integrations/vitest',
-  Jest: 'integrations/jest',
-  Prettier: 'integrations/prettier',
-  'MCP server (AI agents)': 'integrations/mcp',
+  Integrations: '',
   'Semantic rules': 'rules',
   Performance: 'concepts/performance',
 };

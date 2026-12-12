@@ -6,7 +6,7 @@
 
 It runs the same engine as the `mermaid-lint` CLI, with mermaid.js itself as the authority on syntax, so the tool and the CLI give the same verdict for the same diagram.
 
-**[Full docs and examples →](https://github.com/jasonworden/mermaid-lint)** · Why it's built this way: [Let Your Agent Check Its Own Mermaid Diagrams](https://jasonworden.com/blog/mermaid-lint-mcp-server/)
+**[Full docs and examples →](https://docs.mermaidlint.com)** · Why it's built this way: [Let Your Agent Check Its Own Mermaid Diagrams](https://jasonworden.com/blog/mermaid-lint-mcp-server/)
 
 ## Setup
 
@@ -63,7 +63,7 @@ It returns `{ ok, errors, warnings, diagramCount, diagrams, engine, formatted }`
   "warnings": [],
   "diagramCount": 1,
   "diagrams": [{ "type": "sequenceDiagram", "line": 1 }],
-  "engine": { "core": "0.74.0", "mermaid": "12.4.1", "merman": "0.12.2" },
+  "engine": { "core": "0.74.1", "mermaid": "12.4.1", "merman": "0.12.2" },
   "formatted": true
 }
 ```
@@ -362,7 +362,7 @@ At initialization the server sends the client a short instruction: call `validat
 
 ## Project config
 
-The tool honors the project's [mermaid-lint config](https://github.com/jasonworden/mermaid-lint#configuration), so it gives the verdict `mermaid-lint` gives in that project:
+The tool honors the project's [mermaid-lint config](https://github.com/jasonworden/mermaid-lint/blob/main/docs/configuration.md), so it gives the verdict `mermaid-lint` gives in that project:
 
 - **Where it looks:** from the directory of the call's [`path`](#path) upward, or from the server's working directory when the call gives none. It is the same search the CLI does from its own working directory. Agents start the server in the project root, so without a `path` this is the root's config. With no config, the built-in defaults apply.
 - **What it honors:** `rules`, `semantic`, `fences`, `strict` (as the default when a call does not pass `strict`), and `fmt.indent` (for `format_mermaid` and `tidy_mermaid`). File-selection keys (`files`, `ignore`, `extensions`) and `format` do not apply to a single diagram.

@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { PAGES, type PageEntry } from '../src/content-sync/manifest.js';
 import {
+  dropSoleHeading,
   listH2,
   readmeOwnersFrom,
   renderPage,
@@ -87,26 +88,33 @@ describe('resolveLink', () => {
   });
 
   it('sends a README anchor to the page or alias that owns the section', () => {
+    expect(resolveLink('#performance', gettingStarted)).toEqual({
+      kind: 'site',
+      url: '/concepts/performance/',
+    });
+    // A ### inside an aliased section goes where that section's alias goes.
     expect(resolveLink('#vitest', gettingStarted)).toEqual({
       kind: 'site',
-      url: '/integrations/vitest/',
+      url: '/',
     });
-    expect(resolveLink('#using-your-projects-mermaid', gettingStarted)).toEqual(
-      {
-        kind: 'site',
-        url: '/configuration/#using-your-projects-mermaid',
-      },
-    );
+    expect(resolveLink('docs/mermaid-version.md', readmePage)).toEqual({
+      kind: 'site',
+      url: '/configuration/mermaid-version/',
+    });
     expect(resolveLink('../../README.md#configuration', remarkPage)).toEqual({
       kind: 'site',
-      url: '/configuration/#configuration',
+      url: '/configuration/',
+    });
+    expect(resolveLink('#configuration', gettingStarted)).toEqual({
+      kind: 'site',
+      url: '/configuration/',
     });
   });
 
   it('keeps an anchor on the current page and sends no anchor to the landing page', () => {
-    expect(resolveLink('#configuration', page('configuration'))).toEqual({
+    expect(resolveLink('#why-mermaid-lint', gettingStarted)).toEqual({
       kind: 'site',
-      url: '#configuration',
+      url: '#why-mermaid-lint',
     });
     expect(resolveLink('../../README.md', remarkPage)).toEqual({
       kind: 'site',
@@ -235,9 +243,9 @@ describe('rewriteLinks', () => {
 
 describe('renderPage', () => {
   it('slices a README page and rewrites its links', () => {
-    const { body } = renderPage(read('README.md'), page('configuration'));
-    expect(body.startsWith('## Configuration')).toBe(true);
-    expect(body).not.toContain('## Quick start');
+    const { body } = renderPage(read('README.md'), page('getting-started'));
+    expect(body.startsWith('## Quick start')).toBe(true);
+    expect(body).not.toContain('## Configuration');
   });
 
   it('renders every manifest page from the real repo without throwing', () => {
@@ -249,16 +257,16 @@ describe('renderPage', () => {
 
 describe('review fixes', () => {
   it('resolves README anchors against the README text it is given', () => {
-    const before = '# T\n\n## Configuration\n\n### Old\n';
-    const after = '# T\n\n## Configuration\n\n### New\n';
+    const before = '# T\n\n## Diagram types\n\n### Old\n';
+    const after = '# T\n\n## Diagram types\n\n### New\n';
     expect(readmeOwnersFrom(before).has('new')).toBe(false);
-    expect(readmeOwnersFrom(after).get('new')).toBe('Configuration');
+    expect(readmeOwnersFrom(after).get('new')).toBe('Diagram types');
     expect(() => resolveLink('#new', gettingStarted, before)).toThrow(
       'broken link #new',
     );
     expect(resolveLink('#new', gettingStarted, after)).toEqual({
       kind: 'site',
-      url: '/configuration/#new',
+      url: '/diagram-types/#new',
     });
   });
 
@@ -293,5 +301,39 @@ describe('review fixes', () => {
   it('leaves data-src and empty src alone in raw HTML', () => {
     const md = '<img data-src="docs/cli.md" src="" alt="x">\n';
     expect(rewriteLinks(md, readmePage).markdown).toBe(md);
+  });
+});
+
+describe('single-section pages', () => {
+  it('drops the sole heading and raises the rest, leaving fences alone', () => {
+    expect(
+      dropSoleHeading(
+        '## A\n\nIntro\n\n### B\n\nb\n\n#### C\n\n```md\n## not\n### not\n```\n',
+      ),
+    ).toBe('Intro\n\n## B\n\nb\n\n### C\n\n```md\n## not\n### not\n```\n');
+  });
+
+  it('renders a one-section page without its own heading', () => {
+    const { body } = renderPage(read('README.md'), page('cli/github-action'));
+    expect(body).not.toMatch(/^## GitHub Actions/m);
+  });
+
+  it('leaves a two-section page untouched', () => {
+    const { body } = renderPage(read('README.md'), page('getting-started'));
+    expect(body.startsWith('## Quick start')).toBe(true);
+  });
+
+  it('sends a link to the section itself to the page, without a fragment', () => {
+    expect(resolveLink('../../README.md#github-actions', remarkPage)).toEqual({
+      kind: 'site',
+      url: '/cli/github-action/',
+    });
+    expect(resolveLink('#github-actions', gettingStarted)).toEqual({
+      kind: 'site',
+      url: '/cli/github-action/',
+    });
+    expect(resolveLink('#how-it-works', page('concepts/how-it-works'))).toEqual(
+      { kind: 'site', url: '/concepts/how-it-works/' },
+    );
   });
 });

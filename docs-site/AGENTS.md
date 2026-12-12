@@ -69,6 +69,9 @@ pnpm vitest run docs-site/test       # tests; built-site.test.ts skips without d
 - **Source Markdown stays plain GFM** (no frontmatter, MDX or Starlight
   syntax): it also renders on GitHub and npm, and the sync rewrites links by
   source offset.
+- **A page built from one README `##` section drops that heading** and raises
+  the headings below it one level; a link to the section's own anchor loses
+  its fragment. Give the page a second section and the `##` headings come back.
 - **Mermaid fences become figures** (`src/mermaid/remark-mermaid-figures.ts`)
   when core's validator accepts them; a rejected one stays a visible code block.
 - **Smartypants stays off**: it changes heading ids and breaks anchors.

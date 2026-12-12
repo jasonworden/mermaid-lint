@@ -4,7 +4,7 @@
 
 [remark-lint](https://github.com/remarkjs/remark-lint) plugin that validates Mermaid diagrams in Markdown using the official `mermaid.parse()` API — catches real syntax errors, not just missing diagram-type keywords.
 
-**[Full docs and examples →](https://github.com/jasonworden/mermaid-lint)**
+**[Full docs and examples →](https://docs.mermaidlint.com)**
 
 ## Install
 
