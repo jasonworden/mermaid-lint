@@ -5,6 +5,7 @@ import {
   type RulesConfig,
   blockToDiagnostics,
   detectDiagramType,
+  extractMermaidBlocks,
   fixBlockBody,
   formatText,
   isMermaidSetting,
@@ -93,13 +94,39 @@ const reporter: TextlintRuleReporter<Options> = (context, options = {}) => {
   // textlint calls the reporter once per file and visits code blocks in
   // document order, so this tracks where the previous Mermaid block ended.
   let fmtFrom = 0;
+  // Fences of another language that were left open above a `mermaid` fence,
+  // by opening line; found once per file, on the first code block.
+  let leftOpen: Map<number, Block> | undefined;
 
   return {
     [Syntax.CodeBlock](node) {
       // textlint's markdown AST exposes lang/value on code blocks, mirroring
       // mdast. Only Mermaid fences are our concern.
       const lang = (node as { lang?: string | null }).lang;
-      if (lang !== 'mermaid') return;
+      if (lang !== 'mermaid') {
+        // textlint parses a diagram swallowed by this block as part of it, so
+        // no `mermaid` node exists to report on; core's extractor is what
+        // notices. Reported only on a code block textlint itself found at
+        // that line, so its reading of the document has the last word.
+        leftOpen ??= new Map(
+          extractMermaidBlocks(getFilePath() ?? '<text>', getSource())
+            .filter((block) => block.hiddenFences)
+            .map((block) => [block.line, block]),
+        );
+        const open = leftOpen.get(node.loc.start.line);
+        if (!open) return;
+        return blockToDiagnostics(open, resolved, { mermaid }).then(
+          (diagnostics) => {
+            for (const d of diagnostics) {
+              if (d.severity !== 'error' && !strict) continue;
+              report(
+                node,
+                new RuleError(d.message, { padding: locator.at(0) }),
+              );
+            }
+          },
+        );
+      }
       const body = (node as { value: string }).value;
       // getSource() with no argument returns the whole document, so file-scope
       // directives are computed once per block invocation (textlint has no

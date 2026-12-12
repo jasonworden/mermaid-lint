@@ -5,6 +5,7 @@ import {
   type RulesConfig,
   blockToDiagnostics,
   detectDiagramType,
+  extractMermaidBlocks,
   fixBlockBody,
   formatText,
   isMermaidSetting,
@@ -87,8 +88,39 @@ const remarkLintMermaid = lintRule<Root, Options>(
     // to every Mermaid block in the file.
     const fileDirectives = parseFileDirectives(source);
 
+    // Fences of another language that were left open above a `mermaid`
+    // fence, by opening line. remark parses the swallowed diagram as part of
+    // that code block, so no `mermaid` node exists to report on; core's
+    // extractor is what notices. A finding is reported only where remark also
+    // has a code block starting on that line, so remark's reading of the
+    // document (HTML comments, indented code) has the last word.
+    const path = file.path ?? '<stdin>';
+    const leftOpen = new Map(
+      extractMermaidBlocks(path, source)
+        .filter((block) => block.hiddenFences)
+        .map((block) => [block.line, block]),
+    );
+    const reportAll = (block: Block): Promise<void> =>
+      blockToDiagnostics(block, resolved, { mermaid }).then((diagnostics) => {
+        for (const d of diagnostics) {
+          // Syntax errors always report; semantic warnings only in strict mode.
+          if (d.severity === 'error' || strict) {
+            file.message(
+              d.message,
+              { line: d.line, column: d.column },
+              'remark-lint:mermaid',
+            );
+          }
+        }
+      });
+
     visit(tree, 'code', (node: Code) => {
-      if (node.lang !== 'mermaid' || !node.position) return;
+      if (!node.position) return;
+      if (node.lang !== 'mermaid') {
+        const open = leftOpen.get(node.position.start.line);
+        if (open) tasks.push(reportAll(open));
+        return;
+      }
       if (fmt) {
         // Report-only, at the opening fence. Whether the block would change is
         // core's call: `formatText` gets the document text since the previous
@@ -112,27 +144,14 @@ const remarkLintMermaid = lintRule<Root, Options>(
       // which validates and returns diagnostics with absolute document
       // coordinates. node.position.start.line is the ```mermaid fence line.
       const block: Block = {
-        path: file.path ?? '<stdin>',
+        path,
         line: node.position.start.line,
         col: node.position.start.column,
         body: node.value,
         type: detectDiagramType(node.value),
         fileDirectives,
       };
-      tasks.push(
-        blockToDiagnostics(block, resolved, { mermaid }).then((diagnostics) => {
-          for (const d of diagnostics) {
-            // Syntax errors always report; semantic warnings only in strict mode.
-            if (d.severity === 'error' || strict) {
-              file.message(
-                d.message,
-                { line: d.line, column: d.column },
-                'remark-lint:mermaid',
-              );
-            }
-          }
-        }),
-      );
+      tasks.push(reportAll(block));
     });
 
     await Promise.all(tasks);

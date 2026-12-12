@@ -381,3 +381,35 @@ describe('@mermaid-lint/remark — mermaid option', () => {
     );
   });
 });
+
+describe('a fence left open above a mermaid fence', () => {
+  const open =
+    '# Doc\n\n```text\nsome output\n\n```mermaid\nflowchart LR\n  A --> B\n```\n';
+
+  it('is reported at that fence', async () => {
+    const file = await lintFile(open);
+    expect(file.messages).toHaveLength(1);
+    expect(file.messages[0].reason).toContain('is not closed before');
+    expect(file.messages[0].line).toBe(3);
+  });
+
+  it('is reported when the fence never closes at all', async () => {
+    const md = '````text\n\n```mermaid\nflowchart LR\n  A --> B\n```\n';
+    const msgs = await lint(md);
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0]).toContain('is not closed before');
+  });
+
+  it('is not reported for a fence that quotes the diagram properly', async () => {
+    const md = '````text\n```mermaid\nflowchart LR\n  a --> a\n```\n````\n';
+    expect(await lint(md)).toEqual([]);
+  });
+
+  it('is not reported where remark sees no code block', async () => {
+    // Core's line scanner takes the ``` inside the comment for a fence;
+    // remark knows it is a comment, and the diagram below it is real.
+    const md =
+      '<!--\n```text\n-->\n\n```mermaid\nflowchart LR\n  A --> B\n```\n';
+    expect(await lint(md)).toEqual([]);
+  });
+});
