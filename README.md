@@ -122,10 +122,6 @@ project regardless of language. See [docs/ci-and-precommit.md](docs/ci-and-preco
 for Python/Go/Rust recipes, pre-commit hooks (`pre-commit`, husky + lint-staged),
 and CI usage.
 
-### Integration guides
-
-Framework-specific setup notes live in [docs/integrations/README.md](docs/integrations/README.md).
-
 ## GitHub Actions
 
 In CI and pre-commit, run `mermaid-lint check`: it lints every diagram and
@@ -174,7 +170,7 @@ CLI flags always override config values. A starter template is provided at [`mer
 
 To get the verdict from the `mermaid` your project installs, set `"mermaid": "project"`; see [Using your project's mermaid](docs/project-mermaid.md).
 
-Every option, the JavaScript form and the `package.json` form are in the [configuration reference](docs/configuration.md).
+The full reference, including the JavaScript form and the `package.json` form, is in [docs/configuration.md](docs/configuration.md).
 
 ## Integrations
 
@@ -223,6 +219,10 @@ Every option, the JavaScript form and the `package.json` form are in the [config
 
 - `claude mcp add mermaid-lint -- npx -y @mermaid-lint/mcp`; any other MCP client takes `npx -y @mermaid-lint/mcp` in its `mcpServers` config
 - See [packages/mcp/README.md](packages/mcp/README.md).
+
+### Integration guides
+
+Framework-specific setup notes live in [docs/integrations/README.md](docs/integrations/README.md).
 
 ## How it works
 

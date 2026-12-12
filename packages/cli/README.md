@@ -4,7 +4,7 @@
 
 Validate Mermaid diagrams embedded in Markdown files. Uses the official `mermaid.parse()` API — catches real syntax errors, not just missing diagram-type keywords.
 
-**[Full docs and examples →](https://github.com/jasonworden/mermaid-lint)**
+**[Full docs and examples →](https://docs.mermaidlint.com)**
 
 ## Install
 
@@ -92,6 +92,8 @@ export default {
   format: 'text',
 };
 ```
+
+Every option is in the [configuration reference](https://github.com/jasonworden/mermaid-lint/blob/main/docs/configuration.md).
 
 ## Pre-commit hook
 

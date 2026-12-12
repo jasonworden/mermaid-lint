@@ -105,12 +105,16 @@ describe('resolveLink', () => {
       kind: 'site',
       url: '/configuration/',
     });
-  });
-
-  it('keeps an anchor on the current page and sends no anchor to the landing page', () => {
     expect(resolveLink('#configuration', gettingStarted)).toEqual({
       kind: 'site',
       url: '/configuration/',
+    });
+  });
+
+  it('keeps an anchor on the current page and sends no anchor to the landing page', () => {
+    expect(resolveLink('#why-mermaid-lint', gettingStarted)).toEqual({
+      kind: 'site',
+      url: '#why-mermaid-lint',
     });
     expect(resolveLink('../../README.md', remarkPage)).toEqual({
       kind: 'site',

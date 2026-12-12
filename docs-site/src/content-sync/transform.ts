@@ -409,7 +409,7 @@ export function renderPage(
   page: PageEntry,
   repoRoot?: string,
 ): { body: string; assets: string[] } {
-  let text = stripDocHeader(sourceText);
+  let text: string;
   if (page.sections) {
     const slice = sliceSections(sourceText, page.sections, page.source);
     text = withDefinitions(
@@ -417,6 +417,8 @@ export function renderPage(
       sourceText,
       page,
     );
+  } else {
+    text = stripDocHeader(sourceText);
   }
   const { markdown, assets } = rewriteLinks(text, page, repoRoot);
   return { body: markdown, assets };
