@@ -261,16 +261,16 @@ describe('renderPage', () => {
 
 describe('review fixes', () => {
   it('resolves README anchors against the README text it is given', () => {
-    const before = '# T\n\n## Diagram types\n\n### Old\n';
-    const after = '# T\n\n## Diagram types\n\n### New\n';
+    const before = '# T\n\n## GitHub Actions\n\n### Old\n';
+    const after = '# T\n\n## GitHub Actions\n\n### New\n';
     expect(readmeOwnersFrom(before).has('new')).toBe(false);
-    expect(readmeOwnersFrom(after).get('new')).toBe('Diagram types');
+    expect(readmeOwnersFrom(after).get('new')).toBe('GitHub Actions');
     expect(() => resolveLink('#new', gettingStarted, before)).toThrow(
       'broken link #new',
     );
     expect(resolveLink('#new', gettingStarted, after)).toEqual({
       kind: 'site',
-      url: '/diagram-types/#new',
+      url: '/cli/github-action/#new',
     });
   });
 

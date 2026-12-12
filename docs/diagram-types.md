@@ -1,0 +1,128 @@
+# Diagram types
+
+mermaid-lint validates all 32 Mermaid diagram types with mermaid's own
+`mermaid.parse()`. None of them is passed through unchecked. Some other
+linters (for example [`maid`](https://github.com/egoist/maid)) validate 5
+types and pass everything else, including gantt, erDiagram, journey, mindmap
+and gitGraph.
+
+Syntax validation comes from the bundled parser, so a new diagram type works
+as soon as the pinned mermaid carries it. Semantic rules are written by hand
+for each type; the [Semantic rules](semantic-rules.md) page lists them by
+diagram type, and each rule's page names the types it checks.
+
+| Type | Keyword | Status |
+|---|---|---|
+| [Flowchart](https://mermaid.js.org/syntax/flowchart.html) | `flowchart` / `graph` | Stable |
+| [Sequence](https://mermaid.js.org/syntax/sequenceDiagram.html) | `sequenceDiagram` | Stable |
+| [Class](https://mermaid.js.org/syntax/classDiagram.html) | `classDiagram` | Stable |
+| [State](https://mermaid.js.org/syntax/stateDiagram.html) | `stateDiagram-v2` | Stable |
+| [Entity-Relationship](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) | `erDiagram` | Stable |
+| [Pie chart](https://mermaid.js.org/syntax/pie.html) | `pie` | Stable |
+| [Gantt](https://mermaid.js.org/syntax/gantt.html) | `gantt` | Stable |
+| [Git graph](https://mermaid.js.org/syntax/gitgraph.html) | `gitGraph` | Stable |
+| [User journey](https://mermaid.js.org/syntax/userJourney.html) | `journey` | Stable |
+| [Mindmap](https://mermaid.js.org/syntax/mindmap.html) | `mindmap` | Stable |
+| [Quadrant chart](https://mermaid.js.org/syntax/quadrantChart.html) | `quadrantChart` | Stable |
+| [Requirement](https://mermaid.js.org/syntax/requirementDiagram.html) | `requirementDiagram` | Stable |
+| [C4 Context](https://mermaid.js.org/syntax/c4.html) | `C4Context` | Stable |
+| [Timeline](https://mermaid.js.org/syntax/timeline.html) | `timeline` | Stable |
+| [Kanban](https://mermaid.js.org/syntax/kanban.html) | `kanban` | Stable, [note](#kanban) |
+| [Event modeling](https://mermaid.js.org/syntax/eventmodeling.html) | `eventmodeling` | Stable |
+| [Agentflow](https://mermaid.js.org/syntax/agentflow.html) | `agentflow` / `agentflow-beta` | Stable, [note](#agentflow) |
+| [XY chart](https://mermaid.js.org/syntax/xyChart.html) | `xychart-beta` | Experimental |
+| [Sankey](https://mermaid.js.org/syntax/sankey.html) | `sankey-beta` | Experimental, [note](#sankey) |
+| [Block](https://mermaid.js.org/syntax/block.html) | `block-beta` | Experimental |
+| [Packet](https://mermaid.js.org/syntax/packet.html) | `packet-beta` | Experimental |
+| [Architecture](https://mermaid.js.org/syntax/architecture.html) | `architecture-beta` | Experimental |
+| [Radar](https://mermaid.js.org/syntax/radar.html) | `radar-beta` | Experimental |
+| [Treemap](https://mermaid.js.org/syntax/treemap.html) | `treemap-beta` | Experimental |
+| [Venn](https://mermaid.js.org/syntax/venn.html) | `venn-beta` | Experimental, [note](#venn) |
+| [Ishikawa](https://mermaid.js.org/syntax/ishikawa.html) | `ishikawa-beta` | Experimental, [note](#ishikawa) |
+| [Wardley map](https://mermaid.js.org/syntax/wardley.html) | `wardley-beta` | Experimental |
+| [Tree view](https://mermaid.js.org/syntax/treeView.html) | `treeView-beta` | Experimental, [note](#tree-view) |
+| [Swimlane](https://mermaid.js.org/syntax/swimlanes.html) | `swimlane-beta` | Experimental, [note](#swimlane) |
+| [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad-beta` | Experimental, [note](#railroad) |
+| [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin-beta` | Experimental |
+| [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase-beta` | Experimental, [note](#use-case) |
+| ZenUML | `zenuml` | Not supported, [note](#zenuml) |
+
+*Experimental* is every `*-beta` keyword. The
+[`no-experimental`](https://mermaidlint.com/rules/no-experimental/) rule warns
+on all of them, without any per-type wiring.
+
+## Notes
+
+### Kanban
+
+Columns and cards share one id namespace.
+
+### Agentflow
+
+Needs mermaid 12.0 or later (the bare `agentflow` keyword, 12.4 or later).
+Agentflow declares nodes and edges in flowchart syntax, so the flowchart node
+and edge rules apply, and its `flow` container shares the node id namespace.
+`no-experimental` flags only the `agentflow-beta` spelling. The Rust fast path
+is not trusted for this type, so mermaid.js always checks it.
+
+### Sankey
+
+`sankey-duplicate-link` keys on a repeated `source,target` pair, whatever its
+`value`.
+
+### Venn
+
+`set` and `union` declarations are never deduplicated.
+
+### Ishikawa
+
+A diagram has one problem node, and every later line nests under it.
+
+### Tree view
+
+Both the indented form and the `├──` box-drawing form are accepted. Node labels
+may be quoted or bare; bare labels need mermaid 11.16 or later.
+
+### Swimlane
+
+Swimlane is flowchart syntax with each `subgraph` drawn as a lane, so the
+flowchart node and edge rules apply.
+
+### Railroad
+
+EBNF, ABNF and PEG notations each have a keyword of their own:
+`railroad-ebnf-beta`, `railroad-abnf-beta` and `railroad-peg-beta`. The bare
+`railroad-beta` takes mermaid's own constructor form.
+
+### Use case
+
+Needs mermaid 12.0 or later.
+
+### ZenUML
+
+ZenUML isn't bundled in mermaid 12. It needs the separate
+[`@mermaid-js/mermaid-zenuml`](https://www.npmjs.com/package/@mermaid-js/mermaid-zenuml)
+package, so verdicts are unreliable: a block the Rust fast path accepts passes
+without mermaid.js checking it, and a broken one is reported as
+``unknown diagram type `zenuml` `` rather than at its defect. See
+[#212](https://github.com/jasonworden/mermaid-lint/issues/212).
+
+## Why mermaid is pinned
+
+The table is only true of one mermaid release, so `@mermaid-lint/core` pins
+mermaid exactly (12.4.1) rather than accepting a range. The newest rows are the
+reason: `usecase-beta` and `agentflow` arrived in mermaid 12, `swimlane-beta`,
+`railroad-beta` and `cynefin-beta` in 11.16, and `venn-beta`, `ishikawa-beta`,
+`wardley-beta`, `treeView-beta` and `eventmodeling` in 11.15. An older mermaid
+rejects each of those with "No diagram type detected". Under a floating range a
+consumer could resolve one and see valid diagrams reported as errors, so the
+pin is what makes the table above a guarantee instead of an observation. To
+have your own project's mermaid judge diagrams instead, see
+[Matching your mermaid version](mermaid-version.md).
+
+## Diagram type names in code
+
+The keywords in this table, with a readable name and a mermaid.js.org syntax
+page for each, are exported from `@mermaid-lint/core` as `DIAGRAM_TYPE_INFO`
+and `getDiagramTypeInfo(keyword)`, for sites that caption each diagram by its
+type; see the [core README](../packages/core/README.md#type-detection).

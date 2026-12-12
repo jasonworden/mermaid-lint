@@ -2,6 +2,11 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  DIAGRAM_TYPE_INFO,
+  type DiagramTypeInfo,
+  getDiagramTypeInfo,
+} from '../src/explain/diagram-types.js';
+import {
   ALL_RULE_IDS,
   RULE_GROUPS,
   RULE_METADATA,
@@ -66,23 +71,6 @@ function splitTableRow(line: string): string[] {
     .map((cell) => cell.trim());
 }
 
-function relatedRules(cell: string): RuleId[] {
-  if (cell === '-') return [];
-  const matches = [...cell.matchAll(/`([^`]+)`/g)];
-  expect(
-    matches.length,
-    `Expected related-rules cell to contain rule ids in code spans or '-' for none, got "${cell}"`,
-  ).toBeGreaterThan(0);
-  return matches.map((match) => {
-    const rule = match[1];
-    expect(
-      ALL_RULE_IDS,
-      `README lists unknown rule "${rule}" in related-rules cell "${cell}"`,
-    ).toContain(rule);
-    return rule as RuleId;
-  });
-}
-
 function keywordValues(cell: string): string[] {
   return [...cell.matchAll(/`([^`]+)`/g)].map((match) => match[1]);
 }
@@ -120,38 +108,34 @@ describe('semantic rule documentation coverage', () => {
     expect([...listed].sort()).toEqual([...ALL_RULE_IDS].sort());
   });
 
-  it('keeps README diagram related-rules cells in sync with rule metadata', () => {
-    const readme = readRepoFile('README.md');
-    const rows = parseFirstTable(
-      extractSection(readme, '## Diagram types'),
-      'README.md Diagram types',
-    );
-    const readmeKeywords = new Set(
-      rows.flatMap((row) => keywordValues(row.Keyword)),
-    );
-
-    for (const ruleId of ALL_RULE_IDS) {
-      for (const keyword of RULE_METADATA[ruleId].readmeDiagramKeywords) {
-        expect(
-          readmeKeywords.has(keyword),
-          `${ruleId} metadata references README keyword "${keyword}"`,
-        ).toBe(true);
-      }
-    }
+  it('keeps docs/diagram-types.md listing every diagram type mermaid has', () => {
+    const docs = readRepoFile('docs/diagram-types.md');
+    const rows = parseFirstTable(docs, 'docs/diagram-types.md');
+    const statuses = ['Stable', 'Experimental', 'Not supported'];
+    const documented = new Set<string>();
 
     for (const row of rows) {
       const keywords = keywordValues(row.Keyword);
-      const actual = relatedRules(row['Related rules']);
-      const expected = ALL_RULE_IDS.filter((ruleId) =>
-        RULE_METADATA[ruleId].readmeDiagramKeywords.some((keyword) =>
-          keywords.includes(keyword),
-        ),
-      );
-
+      expect(keywords.length, `${row.Type} has a keyword`).toBeGreaterThan(0);
       expect(
-        actual,
-        `${row.Type} (${keywords.join(' / ')}) related rules`,
-      ).toEqual(expected);
+        statuses.some((status) => row.Status.startsWith(status)),
+        `${row.Type} status "${row.Status}"`,
+      ).toBe(true);
+      // `zenuml` is the one row mermaid itself does not carry.
+      if (row.Status.startsWith('Not supported')) continue;
+      // Experimental exactly when every keyword is a `-beta` one.
+      const experimental = keywords.every((k) => k.endsWith('-beta'));
+      expect(row.Status, `${row.Type} status`).toMatch(
+        experimental ? /^Experimental/ : /^Stable/,
+      );
+      for (const keyword of keywords) {
+        const info = getDiagramTypeInfo(keyword);
+        expect(info, `${keyword} has a DIAGRAM_TYPE_INFO entry`).toBeDefined();
+        documented.add((info as DiagramTypeInfo).type);
+      }
     }
+
+    const types = [...new Set(DIAGRAM_TYPE_INFO.map((info) => info.type))];
+    expect([...documented].sort()).toEqual(types.sort());
   });
 });

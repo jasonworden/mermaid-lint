@@ -124,13 +124,8 @@ export function getDiagramTypeInfo(
  * `No diagram type detected matching given configuration for text: ...`.
  * Derived from {@link DIAGRAM_TYPE_INFO}, so every keyword has an entry.
  *
- * Covers the `ReadmeDiagramKeyword` union in `../rules.ts` (kept in sync by a
- * source-scanning drift test in `test/explain/diagram-types.test.ts`), plus
- * the header aliases mermaid also accepts that aren't part of that union:
- * `stateDiagram` (mermaid accepts the un-suffixed form as well as
- * `stateDiagram-v2`). The other aliases mermaid supports (`graph`,
- * `gitGraph`, `classDiagram`, `erDiagram`, `C4Context`) are already members
- * of `ReadmeDiagramKeyword`.
+ * Every keyword in the table in `docs/diagram-types.md` is one of these
+ * (checked by `test/rule-docs.test.ts`).
  *
  * @internal
  */

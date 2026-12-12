@@ -285,65 +285,17 @@ Disable everything for a run with `--no-semantic`.
 
 ## Diagram types
 
-mermaid-lint validates all 32 Mermaid diagram types using the official `mermaid.parse()` API. Some alternative linters (e.g. [`maid`](https://github.com/egoist/maid)) only validate 5 types and silently pass all input for the other 27 (gantt, erDiagram, journey, mindmap, gitGraph, etc.). Every type in the table below is actively validated — none are pass-through.
+mermaid-lint validates all 32 Mermaid diagram types with mermaid's own
+parser: `flowchart`/`graph`, `sequenceDiagram`, `classDiagram`,
+`stateDiagram-v2`, `erDiagram`, `pie`, `gantt`, `gitGraph`, `journey`,
+`mindmap`, `quadrantChart`, `requirementDiagram`, `C4Context`, `timeline`,
+`kanban`, `eventmodeling`, `agentflow`, and the experimental `*-beta` types
+(`xychart`, `sankey`, `block`, `packet`, `architecture`, `radar`, `treemap`,
+`venn`, `ishikawa`, `wardley`, `treeView`, `swimlane`, `railroad`, `cynefin`,
+`usecase`). ZenUML is not supported, because mermaid 12 doesn't bundle it.
 
-Syntax validation is inherited from the bundled parser, so newly released
-diagram types work as soon as the mermaid dependency carries them. Semantic
-rules are hand-written per type, so the **Related rules** column is the honest
-measure of how much analysis a given type gets beyond "does it parse".
-
-| Type | Keyword | Supported | Related rules | Notes |
-|---|---|---|---|---|
-| Flowchart | `flowchart` / `graph` | ✅ | `duplicate-ids`, `prefer-flowchart`, `require-direction`, `no-duplicate-edges`, `no-self-loop`, `no-empty-labels`, `no-orphan-nodes`, `no-duplicate-node-declarations`, `click-target-not-found`, `require-acc-title`, `low-contrast-style` | `graph` is an alias for `flowchart` |
-| Sequence | `sequenceDiagram` | ✅ | `no-activate-without-deactivate`, `prefer-explicit-participants`, `sequence-duplicate-participant`, `require-acc-title` | |
-| Class | `classDiagram` | ✅ | `class-duplicate-class`, `no-duplicate-methods`, `require-acc-title`, `low-contrast-style` | |
-| State | `stateDiagram-v2` | ✅ | `state-duplicate-state`, `state-duplicate-transition`, `state-empty-composite`, `state-self-transition`, `require-acc-title`, `low-contrast-style` | |
-| Entity-Relationship | `erDiagram` | ✅ | `er-duplicate-attribute`, `er-duplicate-entity`, `er-standalone-entity`, `require-acc-title`, `low-contrast-style` | |
-| Pie chart | `pie` | ✅ | `pie-duplicate-label`, `pie-zero-value`, `pie-no-data`, `require-acc-title` | |
-| Gantt | `gantt` | ✅ | `gantt-duplicate-task-id`, `gantt-undefined-dependency`, `gantt-empty-section`, `click-target-not-found`, `require-acc-title` | |
-| Git graph | `gitGraph` | ✅ | `gitgraph-duplicate-commit-id`, `gitgraph-duplicate-tag`, `gitgraph-no-commits`, `require-acc-title` | |
-| User journey | `journey` | ✅ | `journey-empty-section`, `journey-score-out-of-range`, `journey-task-without-actor`, `journey-no-tasks`, `require-acc-title` | |
-| Mindmap | `mindmap` | ✅ | `mindmap-duplicate-sibling`, `mindmap-no-nodes`, `mindmap-deep-nesting` | |
-| Quadrant chart | `quadrantChart` | ✅ | `quadrant-duplicate-point`, `quadrant-no-points`, `quadrant-missing-x-axis`, `quadrant-missing-y-axis`, `quadrant-duplicate-quadrant`, `require-acc-title` | |
-| Requirement | `requirementDiagram` | ✅ | `requirement-duplicate-name`, `requirement-duplicate-id`, `requirement-undefined-reference`, `require-acc-title`, `low-contrast-style` | |
-| C4 Context | `C4Context` | ✅ | `c4-duplicate-id`, `c4-undefined-relationship-endpoint`, `c4-undefined-element-style`, `c4-undefined-relationship-style-endpoint`, `require-acc-title` | |
-| Timeline | `timeline` | ✅ | `timeline-empty-section`, `timeline-empty-event`, `timeline-no-entries` | |
-| XY chart | `xychart-beta` | ✅ | `no-experimental`, `xychart-missing-x-axis`, `xychart-missing-y-axis`, `xychart-no-series`, `xychart-series-length-mismatch`, `require-acc-title` | Experimental |
-| Sankey | `sankey-beta` | ✅ | `no-experimental`, `sankey-non-positive-value`, `sankey-duplicate-link`, `sankey-self-loop` | Experimental; duplicate-link keys on repeated `source,target` pairs regardless of `value` |
-| Block | `block-beta` | ✅ | `no-experimental`, `block-no-blocks`, `low-contrast-style` | Experimental |
-| Packet | `packet-beta` | ✅ | `no-experimental`, `packet-no-fields`, `packet-empty-labels`, `require-acc-title` | Experimental |
-| Architecture | `architecture-beta` | ✅ | `no-experimental`, `architecture-no-elements`, `architecture-no-edges`, `architecture-duplicate-edge`, `require-acc-title` | Experimental |
-| Kanban | `kanban` | ✅ | `kanban-duplicate-column`, `kanban-duplicate-task-id`, `kanban-empty-column`, `kanban-no-columns` | Columns and cards share one id namespace |
-| Event modeling | `eventmodeling` | ✅ | `eventmodeling-undefined-frame`, `eventmodeling-invalid-flow` | |
-| Radar | `radar-beta` | ✅ | `no-experimental`, `radar-no-curves`, `radar-curve-length-mismatch`, `radar-duplicate-axis`, `require-acc-title` | Experimental |
-| Treemap | `treemap-beta` | ✅ | `no-experimental`, `treemap-zero-value`, `treemap-no-leaves`, `treemap-duplicate-sibling`, `treemap-branch-with-value`, `require-acc-title`, `low-contrast-style` | Experimental |
-| Venn | `venn-beta` | ✅ | `no-experimental`, `venn-duplicate-set`, `venn-non-positive-size`, `venn-single-set`, `venn-self-union`, `venn-no-sets`, `venn-duplicate-union` | Experimental; `set`/`union` declarations are never deduplicated |
-| Ishikawa | `ishikawa-beta` | ✅ | `no-experimental`, `ishikawa-no-causes`, `ishikawa-empty-category`, `ishikawa-deep-nesting`, `ishikawa-duplicate-sibling` | Experimental; one problem node, and every later line nests under it |
-| Wardley map | `wardley-beta` | ✅ | `no-experimental`, `wardley-undefined-component`, `wardley-orphan-component`, `wardley-no-components`, `wardley-mixed-coordinate-scale`, `wardley-duplicate-component`, `require-acc-title` | Experimental |
-| Tree view | `treeView-beta` | ✅ | `no-experimental`, `treeview-no-nodes`, `treeview-duplicate-sibling`, `require-acc-title` | Experimental; indented or `├──` box-drawing form, node labels quoted or bare (bare needs mermaid ≥ 11.16) |
-| Swimlane | `swimlane-beta` | ✅ | `duplicate-ids`, `no-experimental`, `no-duplicate-edges`, `no-self-loop`, `no-empty-labels`, `no-orphan-nodes`, `no-duplicate-node-declarations`, `require-acc-title`, `low-contrast-style` | Experimental; flowchart syntax with each `subgraph` drawn as a lane, so the flowchart node and edge rules apply |
-| Railroad | `railroad-beta` / `railroad-ebnf-beta` / `railroad-abnf-beta` / `railroad-peg-beta` | ✅ | `no-experimental`, `railroad-duplicate-rule`, `require-acc-title` | Experimental; EBNF, ABNF and PEG notations each have a keyword, and the bare one takes mermaid's own constructor form |
-| Cynefin | `cynefin-beta` | ✅ | `no-experimental`, `require-acc-title` | Experimental |
-| Use case | `usecase-beta` | ✅ | `no-experimental`, `require-acc-title`, `low-contrast-style` | Experimental; needs mermaid ≥ 12.0 |
-| Agentflow | `agentflow` / `agentflow-beta` | ✅ | `duplicate-ids`, `no-experimental`, `no-duplicate-edges`, `no-self-loop`, `no-empty-labels`, `no-orphan-nodes`, `no-duplicate-node-declarations`, `require-acc-title`, `low-contrast-style` | Needs mermaid ≥ 12.0 (the bare keyword ≥ 12.4); not trusted to the Rust fast path — always checked by mermaid.js. Declares nodes and edges in flowchart syntax, so the flowchart node and edge rules apply, with a `flow` container sharing the node id namespace. `no-experimental` flags the `-beta` spelling only |
-| ZenUML | `zenuml` | ❌ | - | Not bundled in mermaid 12 (it needs the separate [`@mermaid-js/mermaid-zenuml`](https://www.npmjs.com/package/@mermaid-js/mermaid-zenuml) package), so verdicts are unreliable: a block the Rust fast path accepts passes without mermaid.js checking it, and a broken one is reported as ``unknown diagram type `zenuml` `` rather than at its defect. See [#212](https://github.com/jasonworden/mermaid-lint/issues/212) |
-
-The table is only true of one mermaid release, so `@mermaid-lint/core` pins
-mermaid exactly (12.4.1) rather than accepting a range. The newest rows are the
-reason: `usecase-beta` and `agentflow` arrived in mermaid 12, `swimlane-beta`,
-`railroad-beta` and `cynefin-beta` in 11.16, and `venn-beta`, `ishikawa-beta`,
-`wardley-beta`, `treeView-beta` and `eventmodeling` in 11.15. An older mermaid
-rejects each of those with "No diagram type detected". Under a floating range a
-consumer could resolve one and see valid diagrams reported as errors, so the
-pin is what makes the table above a guarantee instead of an observation.
-
-`no-experimental` picks up every `*-beta` type automatically, so those warn
-without any per-type wiring.
-
-The keywords in this table, with a readable name and a mermaid.js.org syntax
-page for each, are exported from `@mermaid-lint/core` as `DIAGRAM_TYPE_INFO`
-and `getDiagramTypeInfo(keyword)`, for sites that caption each diagram by its
-type; see the [core README](packages/core/README.md#type-detection).
+See [docs/diagram-types.md](docs/diagram-types.md) for the table, notes on
+each type, and why mermaid is pinned exactly.
 
 ## Performance
 
