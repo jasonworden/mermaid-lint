@@ -278,3 +278,39 @@ describe('@mermaid-lint/textlint — mermaid option', () => {
     );
   });
 });
+
+describe('a fence left open above a mermaid fence', () => {
+  it('is reported at that fence', async () => {
+    const md =
+      '# Doc\n\n```text\nsome output\n\n```mermaid\nflowchart LR\n  A --> B\n```\n';
+    const { messages } = await lint(md);
+    expect(messages).toHaveLength(1);
+    expect(messages[0].message).toContain('is not closed before');
+    expect(messages[0].loc.start.line).toBe(3);
+  });
+
+  it('is reported when the fence never closes at all', async () => {
+    const md = '````text\n\n```mermaid\nflowchart LR\n  A --> B\n```\n';
+    const { messages } = await lint(md);
+    expect(messages).toHaveLength(1);
+    expect(messages[0].message).toContain('is not closed before');
+  });
+
+  it('is not reported for a fence that quotes the diagram properly', async () => {
+    const md = '````text\n```mermaid\nflowchart LR\n  a --> a\n```\n````\n';
+    const { messages } = await lint(md);
+    expect(messages).toHaveLength(0);
+  });
+
+  it('is not reported where textlint sees no code block', async () => {
+    const md =
+      '<!--\n```text\n-->\n\n```mermaid\nflowchart LR\n  A --> B\n```\n';
+    const { messages } = await lint(md);
+    expect(messages).toHaveLength(0);
+  });
+
+  it('offers no fix for it', async () => {
+    const md = '```text\n\n```mermaid\nflowchart LR\n  A -> B\n```\n';
+    expect(await fix(md)).toBe(md);
+  });
+});
