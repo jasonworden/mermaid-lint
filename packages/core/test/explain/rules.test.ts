@@ -482,7 +482,9 @@ describe('block-missing-end', () => {
       3,
     );
     expect(got?.id).toBe('block-missing-end');
-    expect(got?.message).toBe('`subgraph` block was never closed with `end`');
+    expect(got?.message).toBe(
+      '`subgraph` block was never closed with `end`; it probably belongs at the end of the diagram',
+    );
     expect(got?.suggestion).toBeUndefined();
   });
 
@@ -886,7 +888,9 @@ describe('regressions', () => {
       'sequenceDiagram\n  loop x\n    rect->>B: hi',
     );
     expect(got?.id).toBe('block-missing-end');
-    expect(got?.message).toBe('`loop` block was never closed with `end`');
+    expect(got?.message).toBe(
+      '`loop` block was never closed with `end`; it probably belongs at the end of the diagram',
+    );
   });
 
   // The price of that check, paid deliberately: a loop whose *label* contains
@@ -944,4 +948,117 @@ describe('regressions', () => {
       );
     },
   );
+});
+
+/**
+ * Against the bundled mermaid, so each case is a real parse failure whose
+ * signature reaches the rule.
+ */
+describe('block-missing-end, more blocks and where the end goes', () => {
+  async function explainReal(body: string) {
+    const result = await validateWithMermaidJS(body);
+    expect(result.ok, `fixture should not parse: ${body}`).toBe(false);
+    const error = result.ok ? undefined : result.error;
+    return explain(error?.raw ?? '', body, error?.line);
+  }
+  const NEVER = 'block was never closed with `end`';
+
+  it('reports an unclosed sequence `box`', async () => {
+    const got = await explainReal(
+      'sequenceDiagram\n  box Purple Alice & John\n    participant Alice\n    participant John\n  Alice->>John: hi',
+    );
+    expect(got?.id).toBe('block-missing-end');
+    expect(got?.message).toBe(
+      `\`box\` ${NEVER}; it probably belongs before \`Alice->>John: hi\``,
+    );
+  });
+
+  it.each([
+    ['block:ID', 'block-beta\n  columns 2\n  block:grp\n    A B\n  C'],
+    ['bare block', 'block-beta\n  block\n    A B\n  C'],
+    ['the `block` header', 'block\n  block:grp\n    A B\n  C'],
+  ])('reports an unclosed block-beta `block` (%s)', async (_label, body) => {
+    const got = await explainReal(body);
+    expect(got?.id).toBe('block-missing-end');
+    expect(got?.message).toBe(
+      `\`block\` ${NEVER}; it probably belongs before \`C\``,
+    );
+  });
+
+  // The `block-beta` header starts with the keyword; it must not count as an
+  // opener, or a diagram with one real unclosed block would read as two.
+  it('does not read the block-beta header as a block', async () => {
+    const got = await explainReal(
+      'block-beta\n  block:grp\n    A B\n  end\n  block:g2\n    C',
+    );
+    expect(got?.message).toBe(
+      `\`block\` ${NEVER}; it probably belongs at the end of the diagram`,
+    );
+  });
+
+  it('quotes the statement a dedent places the `end` before', async () => {
+    const got = await explainReal(
+      'flowchart LR\n  subgraph one\n    A --> B\n  B --> C\n  C --> D',
+    );
+    expect(got?.message).toBe(
+      `\`subgraph\` ${NEVER}; it probably belongs before \`B --> C\``,
+    );
+  });
+
+  // Stack matching pairs the one `end` with the inner `alt` and blames the
+  // `loop`; indentation shows the `end` is the loop's, so the `alt` is the
+  // block missing one.
+  it('names the inner block an outer `end` skipped over', async () => {
+    const got = await explainReal(
+      'sequenceDiagram\n  loop every minute\n    alt ok\n      A->>B: x\n  end',
+    );
+    expect(got?.message).toBe(
+      `\`alt\` ${NEVER}; it probably belongs before \`end\``,
+    );
+  });
+
+  it('places it before the next block opened at the same indent', async () => {
+    const got = await explainReal(
+      'flowchart LR\n  subgraph one\n    A\n  subgraph two\n    B\n  end',
+    );
+    expect(got?.message).toBe(
+      `\`subgraph\` ${NEVER}; it probably belongs before \`subgraph two\``,
+    );
+  });
+
+  // `else` sits level with its `alt` and is still inside it.
+  it('does not close an `alt` at its own `else`', async () => {
+    const got = await explainReal(
+      'sequenceDiagram\n  alt ok\n    A->>B: x\n  else no\n    A->>B: y\n  A->>B: z',
+    );
+    expect(got?.message).toBe(
+      `\`alt\` ${NEVER}; it probably belongs before \`A->>B: z\``,
+    );
+  });
+
+  it.each([
+    // A flat block: its contents sit level with the opener, as upstream's own
+    // examples are written, so indentation says nothing.
+    ['a flat block', 'flowchart LR\n  subgraph one\n  A --> B\n  B --> C'],
+    // An `end` with no opener at its indent: the indentation is not the
+    // author's structure.
+    [
+      'an `end` at no opener’s indent',
+      'flowchart LR\n  subgraph a\n    subgraph b\n      A\n   end\n  B',
+    ],
+    // Two missing: one hint would be half the story.
+    [
+      'two missing `end`s',
+      'flowchart LR\n  subgraph a\n    subgraph b\n      A\n  B',
+    ],
+    ['mixed tabs and spaces', 'flowchart LR\n  subgraph a\n\tA\n  B'],
+    // A backtick would end the quoted code span early.
+    ['a backtick', 'flowchart LR\n  subgraph a\n    A\n  B["`md`"] --> C'],
+  ])('gives no hint for %s', async (_label, body) => {
+    const got = await explainReal(body);
+    expect(got?.id).toBe('block-missing-end');
+    expect(got?.message).toMatch(
+      /^`subgraph` block was never closed with `end`$/,
+    );
+  });
 });

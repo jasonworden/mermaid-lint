@@ -76,6 +76,16 @@ const TRIGGERS: [id: string, body: string, expectFragment: string][] = [
     'flowchart LR\n  subgraph one\n    A --> B',
     '`subgraph` block was never closed with `end`',
   ],
+  [
+    'block-missing-end',
+    'sequenceDiagram\n  box Team\n    participant A\n  A->>A: hi',
+    '`box` block was never closed with `end`; it probably belongs before `A->>A: hi`',
+  ],
+  [
+    'block-missing-end',
+    'block-beta\n  block:grp\n    A B\n  C',
+    '`block` block was never closed with `end`; it probably belongs before `C`',
+  ],
 ];
 
 describe('Tier 1 drift guard', () => {
