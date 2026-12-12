@@ -68,6 +68,21 @@ describe('computeMermaidDiagnostics — markdown', () => {
     expect(diags[0].startLine).toBeLessThan(md.split('\n').length);
   });
 
+  it('does not lint a mermaid fence quoted inside a longer fence', async () => {
+    const md =
+      '````text\n```mermaid\nflowchart LR\n  A -->|broken label B\n```\n````\n';
+    expect(await computeMermaidDiagnostics('test.md', md)).toEqual([]);
+  });
+
+  it('reports a fence left open above a mermaid fence, at that fence', async () => {
+    const md =
+      '# Doc\n\n```text\nsome output\n\n```mermaid\nflowchart LR\n  A --> B\n```\n';
+    const diags = await computeMermaidDiagnostics('test.md', md);
+    expect(diags).toHaveLength(1);
+    expect(diags[0].startLine).toBe(2); // the ```text fence, doc line 3
+    expect(diags[0].message).toContain('is not closed before');
+  });
+
   it('reports an empty mermaid block at the opener line', async () => {
     const diags = await computeMermaidDiagnostics(
       'test.md',
