@@ -27,7 +27,7 @@ const versions = {
 
 <style is:inline set:html={paletteCss(LIGHT_PALETTE, DARK_PALETTE)}></style>
 
-<div class="playground not-content" data-state="loading">
+<div class="playground not-content" data-state="loading" data-pagefind-ignore>
   <script type="application/json" data-examples-json set:html={JSON.stringify(examples).replace(/</g, '\\u003c')} />
 
   <p class="notice" data-notice role="status" aria-live="polite"></p>
@@ -146,7 +146,7 @@ const versions = {
         <p class="note">
           The contents of a <code>.mermaidlintrc.json</code>. Try
           <code>{`{ "rules": { "prefer-flowchart": "off" }, "fmt": { "indent": 2 } }`}</code>.
-          See the <a href="/configuration/">configuration reference</a>.
+          See the <a href="/configuration/" target="_blank" rel="noopener">configuration reference</a>.
         </p>
         <textarea data-config spellcheck="false" aria-label="Config, as JSON">{'{}'}</textarea>
         <p class="config-error" data-config-error role="status" aria-live="polite"></p>
@@ -215,7 +215,8 @@ const versions = {
   /* A short confirmation ("Link copied."), floated over the bottom of the
      page so it needs no row of its own. */
   .notice {
-    position: absolute;
+    /* Fixed to the window: on a phone the page is taller than the screen. */
+    position: fixed;
     z-index: 20;
     inset-block-end: 4.5rem;
     inset-inline: 0;
@@ -889,6 +890,34 @@ const versions = {
     .pane.sidebar,
     .pane.sidebar + .pane {
       height: 45dvh;
+    }
+    .notice {
+      inset-block-end: 1rem;
+    }
+    /* Fingers need more than a pointer does: taller controls, and a wider
+       target around each "i". */
+    button,
+    select,
+    .strict {
+      min-height: 2.25rem;
+    }
+    .info button {
+      min-width: 2.25rem;
+      justify-content: center;
+      align-items: center;
+    }
+    .strict + .info {
+      margin-inline-start: -0.6rem;
+    }
+    /* A popover beside its "i" would run off a narrow screen, so here it is
+       a sheet along the bottom, whichever control opened it. */
+    .info [role='tooltip'],
+    .info.end [role='tooltip'],
+    .info.up [role='tooltip'] {
+      position: fixed;
+      inset: auto 0.75rem 0.75rem;
+      width: auto;
+      max-width: none;
     }
     /* Stacked, the closed rail lies flat: one row with the name and icon. */
     .playground[data-examples='closed'] .pane.sidebar {

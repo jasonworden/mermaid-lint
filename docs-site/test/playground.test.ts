@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildPlaygroundExamples } from '../src/playground/examples';
 import {
+  MAX_STATE_BYTES,
   type PlaygroundState,
   decodeState,
   encodeState,
@@ -22,6 +23,27 @@ describe('playground share links', () => {
   it('survives a long document', async () => {
     const long = { ...state, text: 'flowchart LR\n  A --> B\n'.repeat(5000) };
     expect(await decodeState(await encodeState(long))).toEqual(long);
+  });
+
+  it('handles text that barely compresses', async () => {
+    // Random text compresses to hundreds of kilobytes, which once overflowed
+    // the stack when turned into base64 in one call.
+    let text = '';
+    let seed = 1;
+    while (text.length < 400_000) {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      text += seed.toString(36);
+    }
+    const big = { ...state, text };
+    expect(await decodeState(await encodeState(big))).toEqual(big);
+  });
+
+  it('refuses a link that inflates past the limit', async () => {
+    // Highly repetitive text: a small hash for a very large document.
+    const bomb = { ...state, text: 'A'.repeat(MAX_STATE_BYTES + 1) };
+    const hash = await encodeState(bomb);
+    expect(hash.length).toBeLessThan(20_000);
+    expect(await decodeState(hash)).toBeNull();
   });
 
   it('tells an unreadable link from no link', async () => {

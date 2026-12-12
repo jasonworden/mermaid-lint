@@ -27,7 +27,13 @@ if (!existsSync(join(root, 'playground', 'index.html'))) {
 }
 
 createServer((req, res) => {
-  const path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
+  let path;
+  try {
+    path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
+  } catch {
+    res.writeHead(400).end();
+    return;
+  }
   let file = normalize(join(root, path));
   // Nothing outside dist/, whatever the path says.
   if (!`${file}${sep}`.startsWith(root)) {

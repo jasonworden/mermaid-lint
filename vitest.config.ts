@@ -4,11 +4,22 @@ import { SpawnBalancedSequencer } from './vitest.sequencer.js';
 
 export default defineConfig({
   resolve: {
-    alias: {
-      '@mermaid-lint/core': fileURLToPath(
-        new URL('./packages/core/index.ts', import.meta.url),
-      ),
-    },
+    // Exact matches: a plain '@mermaid-lint/core' key would also rewrite the
+    // start of '@mermaid-lint/core/browser'.
+    alias: [
+      {
+        find: /^@mermaid-lint\/core$/,
+        replacement: fileURLToPath(
+          new URL('./packages/core/index.ts', import.meta.url),
+        ),
+      },
+      {
+        find: /^@mermaid-lint\/core\/browser$/,
+        replacement: fileURLToPath(
+          new URL('./packages/core/browser.ts', import.meta.url),
+        ),
+      },
+    ],
   },
   test: {
     include: ['packages/*/test/**/*.test.ts', 'docs-site/test/**/*.test.ts'],

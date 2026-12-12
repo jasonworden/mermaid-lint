@@ -35,6 +35,9 @@ import {
   encodeState,
 } from './share';
 
+/** The `ruleId` core gives a diagram mermaid.js cannot parse. */
+const SYNTAX_RULE = 'mermaid';
+
 const root = document.querySelector<HTMLElement>('.playground');
 if (root) void start(root);
 
@@ -108,7 +111,9 @@ async function start(root: HTMLElement) {
         basicSetup,
         keymap.of([indentWithTab]),
         EditorView.contentAttributes.of({
-          'aria-label': 'Diagram or Markdown to check',
+          // Tab indents here, so say how to leave by keyboard.
+          'aria-label':
+            'Diagram or Markdown to check. Press Escape, then Tab, to leave the editor.',
         }),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
@@ -116,6 +121,8 @@ async function start(root: HTMLElement) {
             endReview();
             schedule();
           } else if (update.selectionSet) void renderPreview(lastDiagnostics);
+          // (renderPreview does nothing when the cursor is still in the same
+          // diagram; see `previewKey`.)
         }),
       ],
     }),
@@ -164,6 +171,9 @@ async function start(root: HTMLElement) {
     const mine = ++run;
     const source = text();
     updateFormatStatus(source);
+    // Before the lint, not after: Fix and Format need no engine, so they
+    // stay usable when one fails to load.
+    updateButtons(source);
     let found: Found[];
     try {
       const rules = resolveRules({
@@ -209,7 +219,6 @@ async function start(root: HTMLElement) {
     // Counts finished runs, so a test can wait for the one it caused.
     root.dataset.run = String(mine);
     view.dispatch(setDiagnostics(view.state, found.map(toCodeMirror)));
-    updateButtons(source);
     void renderPreview(found);
   }
 
@@ -276,10 +285,13 @@ async function start(root: HTMLElement) {
           hint.append(code);
           body.append(hint);
         }
-        if (d.ruleId !== 'mermaid') {
+        if (d.ruleId !== SYNTAX_RULE) {
           const rule = document.createElement('a');
           rule.className = 'rule';
           rule.href = `/rules/${d.ruleId}/`;
+          // A new tab: leaving this page would discard the text.
+          rule.target = '_blank';
+          rule.rel = 'noopener';
           rule.textContent = d.ruleId;
           body.append(rule);
         }
@@ -301,12 +313,15 @@ async function start(root: HTMLElement) {
   // --- Preview ------------------------------------------------------------
 
   let previewRun = 0;
+  /** What the preview last showed, so a cursor move alone redraws nothing. */
+  let previewKey = '';
 
   async function renderPreview(found: Found[]) {
-    const mine = ++previewRun;
     const source = text();
     const blocks = extractMermaidBlocks(path(), source, lintOptions());
     if (blocks.length === 0) {
+      previewRun++;
+      previewKey = '';
       preview.replaceChildren();
       previewNote.textContent = 'Nothing to preview.';
       return;
@@ -317,9 +332,22 @@ async function start(root: HTMLElement) {
     ).number;
     const block =
       [...blocks].reverse().find((b) => b.line <= cursorLine) ?? blocks[0];
+    // Only a parse failure stops the drawing. A semantic rule can be an error
+    // too (`duplicate-ids` is by default), and those diagrams do render: that
+    // they render wrong is what the rule is about.
     const broken = found.some(
-      (d) => d.severity === 'error' && d.blockLine === block.line,
+      (d) => d.ruleId === SYNTAX_RULE && d.blockLine === block.line,
     );
+    const key = JSON.stringify([
+      block.line,
+      block.body,
+      broken,
+      blocks.length,
+      currentMode(),
+    ]);
+    if (key === previewKey) return;
+    previewKey = key;
+    const mine = ++previewRun;
     if (broken) {
       preview.replaceChildren();
       previewNote.textContent =
@@ -354,6 +382,8 @@ async function start(root: HTMLElement) {
           : '';
     } catch (err) {
       if (mine !== previewRun) return;
+      // Not remembered: the next run tries again.
+      previewKey = '';
       preview.replaceChildren();
       previewNote.textContent = `Could not render: ${err instanceof Error ? err.message : String(err)}`;
       // mermaid leaves its error graphic in the body when a render fails.
@@ -540,6 +570,8 @@ async function start(root: HTMLElement) {
   }
 
   configBox.addEventListener('input', () => {
+    // A reviewed change was computed with the config as it was.
+    endReview();
     readConfig();
     schedule();
   });
@@ -563,6 +595,7 @@ async function start(root: HTMLElement) {
     if (strictBox.checked) parsed.strict = true;
     else parsed.strict = undefined;
     configBox.value = JSON.stringify(parsed, null, 2);
+    endReview();
     readConfig();
     schedule();
   });
@@ -588,6 +621,7 @@ async function start(root: HTMLElement) {
 
   for (const button of modeButtons) {
     button.addEventListener('click', () => {
+      endReview();
       setMode(button.dataset.mode as Mode);
       schedule();
     });
@@ -698,12 +732,18 @@ async function start(root: HTMLElement) {
   }
 
   buttons.share.addEventListener('click', async () => {
-    const hash = await encodeState({
-      mode,
-      text: text(),
-      config: configBox.value.trim() || '{}',
-    });
-    history.replaceState(null, '', `#${hash}`);
+    let hash: string;
+    try {
+      hash = await encodeState({
+        mode,
+        text: text(),
+        config: configBox.value.trim() || '{}',
+      });
+      history.replaceState(null, '', `#${hash}`);
+    } catch {
+      say('This text is too large to put in a link.');
+      return;
+    }
     const long = location.href.length > LONG_LINK;
     await copy(
       location.href,
@@ -737,4 +777,13 @@ async function start(root: HTMLElement) {
       say('That link could not be read; showing an example.');
     loadExample(examples[0]);
   }
+
+  // Another playground link opened in this tab changes only the hash, which
+  // does not reload the page. (Share sets the hash with `replaceState`, which
+  // does not fire this.)
+  window.addEventListener('hashchange', async () => {
+    const next = await decodeState(location.hash);
+    if (next) load(next);
+    else if (next === null) say('That link could not be read.');
+  });
 }

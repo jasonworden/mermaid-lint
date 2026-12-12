@@ -210,6 +210,156 @@ test('a hostile diagram renders without running anything', async ({ page }) => {
   expect(page.url()).toContain('/playground/');
 });
 
+test('a diagram that parses is drawn even when a rule calls it an error', async ({
+  page,
+}) => {
+  await open(page);
+  await page
+    .locator('[data-example="rule-duplicate-ids"]')
+    .dispatchEvent('click');
+  await expect(findings(page).locator('.severity')).toHaveText('error');
+  await expect(findings(page).locator('.rule')).toHaveText('duplicate-ids');
+  await expect(page.locator('[data-preview] svg')).toBeVisible();
+  // The rule's page opens beside the playground, not over the pasted text.
+  await expect(findings(page).locator('.rule')).toHaveAttribute(
+    'target',
+    '_blank',
+  );
+});
+
+test('moving the cursor inside one diagram does not redraw it', async ({
+  page,
+}) => {
+  await open(page);
+  await act(page, 'fix');
+  const svg = page.locator('[data-preview] svg');
+  await expect(svg).toBeVisible();
+  const id = await svg.getAttribute('id');
+  await page.locator('.cm-content').click();
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowUp');
+  await expect(svg).toHaveAttribute('id', id ?? '');
+});
+
+test('changing the config or the mode drops a pending change', async ({
+  page,
+}) => {
+  await open(page);
+  await page.locator('[data-example="fmt-sequence"]').click();
+  await page.locator('[data-action="format"]').click();
+  await expect(page.locator('[data-review-bar]')).toBeVisible();
+  await page.locator('[data-tab="config"]').click();
+  await page.locator('[data-config]').fill('{ "fmt": { "indent": 2 } }');
+  await expect(page.locator('[data-review-bar]')).toBeHidden();
+
+  await page.locator('[data-action="format"]').click();
+  await expect(page.locator('[data-review-bar]')).toBeVisible();
+  await page.locator('[data-mode="md"]').click();
+  await expect(page.locator('[data-review-bar]')).toBeHidden();
+});
+
+test('another playground link opened in the same tab is loaded', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await open(page);
+  await page.locator('[data-mode="mmd"]').click();
+  await setText(page, 'flowchart LR\n  First --> Second\n');
+  await page.locator('[data-action="share"]').click();
+  await expect(page.locator('[data-notice]')).toHaveText('Link copied.');
+  const hash = new URL(page.url()).hash;
+
+  await page.locator('[data-example="fmt-state"]').dispatchEvent('click');
+  await expect(page.locator('.cm-content')).toContainText('stateDiagram-v2');
+  // As the address bar does for a link that differs only in its hash.
+  await page.evaluate((h) => {
+    location.hash = '';
+    location.hash = h;
+  }, hash);
+  await expect(page.locator('.cm-content')).toContainText('First --> Second');
+});
+
+test('Fix and Format work when the linter cannot load', async ({ page }) => {
+  await page.route('**/*.wasm', (route) => route.abort());
+  await page.goto('/playground/');
+  await expect(page.locator('.playground')).toHaveAttribute(
+    'data-state',
+    'error',
+  );
+  await expect(page.locator('[data-action="fix"]')).toBeEnabled();
+  await page.locator('[data-action="fix"]').click();
+  await page.locator('[data-action="apply"]').click();
+  await expect(page.locator('.cm-content')).toContainText('Lint -->|broken|');
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
+
+  test('fits the screen, with the examples collapsed until asked for', async ({
+    page,
+  }) => {
+    await open(page);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+
+    const toggle = page.locator('[data-action="toggle-examples"]');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('[data-example="fmt-state"]')).toBeHidden();
+    await toggle.tap();
+    await expect(page.locator('[data-example="fmt-state"]')).toBeVisible();
+    await page.locator('[data-example="fmt-state"]').tap();
+    await expect(page.locator('.cm-content')).toContainText('stateDiagram-v2');
+  });
+
+  test('every control is on screen and big enough to tap', async ({ page }) => {
+    await open(page);
+    for (const selector of [
+      '[data-action="fix"]',
+      '[data-action="format"]',
+      '[data-action="tidy"]',
+      '[data-action="share"]',
+      '[data-mode="mmd"]',
+      '[data-tab="config"]',
+      // The switch's label is what a finger hits.
+      '.strict',
+      '[aria-describedby="pg-info-strict"]',
+    ]) {
+      const box = await page.locator(selector).boundingBox();
+      expect(box, selector).not.toBeNull();
+      if (!box) continue;
+      expect(box.x, selector).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, selector).toBeLessThanOrEqual(375);
+      expect(box.height, selector).toBeGreaterThanOrEqual(24);
+    }
+  });
+
+  test('fixing a diagram works by touch', async ({ page }) => {
+    await open(page);
+    await page.locator('[data-action="fix"]').tap();
+    await expect(page.locator('[data-review-bar]')).toBeVisible();
+    await page.locator('[data-action="apply"]').tap();
+    await expect(summary(page)).toHaveText('Valid: 1 diagram, no findings.');
+    await expect(page.locator('[data-preview] svg')).toBeVisible();
+  });
+
+  test('an info popover stays inside the screen', async ({ page }) => {
+    await open(page);
+    for (const id of ['actions', 'mode', 'results', 'strict', 'format']) {
+      await page.locator(`[aria-describedby="pg-info-${id}"]`).focus();
+      const tip = page.locator(`#pg-info-${id}`);
+      await expect(tip).toBeVisible();
+      const box = await tip.boundingBox();
+      expect(box, id).not.toBeNull();
+      if (!box) continue;
+      expect(box.x, id).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, id).toBeLessThanOrEqual(375);
+      expect(box.y + box.height, id).toBeLessThanOrEqual(812);
+    }
+  });
+});
+
 test('an engine that fails to load is an error, never a pass', async ({
   page,
 }) => {
