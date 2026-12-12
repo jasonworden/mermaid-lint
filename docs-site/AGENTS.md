@@ -81,6 +81,9 @@ pnpm vitest run docs-site/test       # tests; built-site.test.ts skips without d
   (`LintDemo.astro`). That keeps the demo one height, so the page below does
   not move on a click, and keeps every diagram laid out: Mermaid measures a
   diagram in place, and one under `display: none` is drawn with no sizes.
+- **Below 40rem the demo is its first example only**, with no tabs or arrows
+  and no raw mermaid error; the rest is CSS in `LintDemo.astro`. Keep the
+  first entry of `DEMO_SOURCES` the one that reads best alone.
 - **The display font is Fredoka** (`@fontsource-variable/fredoka`, loaded by
   `SiteTitle.astro`, exposed as `--ml-font-display`): the wordmark, every
   page's `h1` and the home page's headings only. Body text stays Starlight's.

@@ -604,4 +604,48 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
+
+  /* On a phone the demo is one example, the first, with no tabs or arrows:
+     three stacked panes for each of three examples is more than a narrow
+     screen holds well. The other examples stay laid out (Mermaid needs that)
+     in a box of no height, so only the first one sets the demo's size. */
+  @media (max-width: 40rem) {
+    .bar {
+      display: none;
+    }
+    .examples {
+      position: relative;
+    }
+    .example:first-child {
+      visibility: visible;
+    }
+    .example:not(:first-child) {
+      position: absolute;
+      inset-inline: 0;
+      height: 0;
+      overflow: hidden;
+      visibility: hidden;
+    }
+    .example {
+      gap: 0.75rem;
+    }
+    .stage {
+      min-height: 0;
+      padding: 0.75rem;
+    }
+    .unrendered {
+      padding: 1rem 0.75rem;
+    }
+    .raw {
+      display: none;
+    }
+    .code,
+    .term {
+      font-size: 0.75rem;
+    }
+    .no {
+      width: 2rem;
+      padding-inline-end: 0.6rem;
+    }
+  }
 </style>
