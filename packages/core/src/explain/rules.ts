@@ -1,10 +1,6 @@
 import { FLOWCHART_DIRECTIONS } from '../directions.js';
 import { SEQ_MISSING_COLON_RE } from '../fix.js';
-import {
-  describeMisplacedFrontmatter,
-  locateFrontmatter,
-  locateHeader,
-} from '../header.js';
+import { describeMisplacedFrontmatter, locateHeader } from '../header.js';
 import { KNOWN_DIAGRAM_TYPES, nearestDiagramType } from './diagram-types.js';
 import type { ParsedParserError } from './parse-raw.js';
 import {
@@ -176,13 +172,40 @@ const UNQUOTED_PAREN_LABEL_RE = /\[[^"'[\]()]*\([^"'[\]]*\]/;
  * legal flowchart *node id* — `flowchart LR / loop --> retry` opens no block at
  * all. One combined set invented a block from that node and told the author it
  * was never closed.
+ *
+ * block-beta's `block` opens a block only bare or as `block:ID`; anything else
+ * starting with those letters (the `block-beta` header itself, or a node id
+ * like `blocks`) does not.
  */
 const BLOCK_OPEN_RE_FOR = new Map([
   ['flowchart', /^(subgraph)\b/],
   ['graph', /^(subgraph)\b/],
-  ['sequenceDiagram', /^(loop|alt|opt|par_over|par|critical|rect|break)\b/],
+  ['sequenceDiagram', /^(loop|alt|opt|par_over|par|critical|rect|break|box)\b/],
+  ['block-beta', /^(block)(?=:|\s*$)/],
+  ['block', /^(block)(?=:|\s*$)/],
 ]);
 const BLOCK_END_RE = /^end\b/;
+
+/**
+ * The keyword that continues an open block at its own indent rather than
+ * closing it: an `alt`'s `else` sits level with the `alt`, and is still inside.
+ */
+const BLOCK_CONTINUE_RE_FOR = new Map([
+  ['alt', /^else\b/],
+  ['par', /^and\b/],
+  ['par_over', /^and\b/],
+  ['critical', /^option\b/],
+]);
+
+/** The block left open, and where indentation says its `end` goes. */
+interface UnclosedBlock {
+  keyword: string;
+  /**
+   * The trimmed statement the missing `end` belongs before, `null` for the end
+   * of the diagram, or `undefined` when indentation cannot decide.
+   */
+  before?: string | null;
+}
 
 /**
  * The innermost block keyword left open at the end of the body, or `undefined`
@@ -191,28 +214,110 @@ const BLOCK_END_RE = /^end\b/;
  *
  * A keyword only opens a block at the start of a line *and* with no link on
  * that line: `subgraph` inside a node label is label text, and `loop --> retry`
- * is a node statement. Frontmatter and `%%` comments are skipped entirely.
+ * is a node statement. Frontmatter, the header and `%%` comments are skipped
+ * entirely.
+ *
+ * Indentation is read alongside, for a hint only: see {@link placeMissingEnd}.
  */
-function unclosedBlock(body: string, type: string): string | undefined {
+function unclosedBlock(body: string, type: string): UnclosedBlock | undefined {
   const openRe = BLOCK_OPEN_RE_FOR.get(type);
   if (openRe === undefined) return undefined;
 
   const lines = body.split('\n');
-  const frontmatter = locateFrontmatter(lines);
+  const statements: Statement[] = [];
   const stack: string[] = [];
+  const headerIndex = locateHeader(lines).line - 1;
 
-  for (let i = frontmatter ? frontmatter.end + 1 : 0; i < lines.length; i++) {
-    const line = blankQuoted(lines[i]).trimStart();
-    if (line.startsWith('%%')) continue;
-    const open = openRe.exec(line);
-    if (open && !LINK_START_RE.test(line)) {
+  for (let i = headerIndex + 1; i < lines.length; i++) {
+    const text = lines[i].trimStart();
+    const scan = blankQuoted(lines[i]).trimStart();
+    if (scan.length === 0 || scan.startsWith('%%')) continue;
+    const indent = lines[i].slice(0, lines[i].length - text.length);
+    const open = openRe.exec(scan);
+    if (open && !LINK_START_RE.test(scan)) {
       stack.push(open[1]);
+      statements.push({ kind: 'open', keyword: open[1], indent, text });
       continue;
     }
-    if (BLOCK_END_RE.test(line)) stack.pop();
+    if (BLOCK_END_RE.test(scan)) {
+      stack.pop();
+      statements.push({ kind: 'end', indent, text });
+      continue;
+    }
+    statements.push({ kind: 'other', indent, text: text.trimEnd() });
   }
 
-  return stack.pop();
+  const keyword = stack.pop();
+  if (keyword === undefined) return undefined;
+  return placeMissingEnd(statements) ?? { keyword };
+}
+
+type Statement =
+  | { kind: 'open'; keyword: string; indent: string; text: string }
+  | { kind: 'end' | 'other'; indent: string; text: string };
+
+/**
+ * Where the one missing `end` goes, read from indentation, or `undefined` when
+ * indentation does not settle it.
+ *
+ * An `end` closes the open block at its own indent, closing any deeper ones
+ * first; any other statement at or left of an open block's indent closes that
+ * block, unless it is the block's own `else`/`and`/`option`. Each block closed
+ * without its own `end` is a missing one. A hint is given only when exactly
+ * one goes missing and nothing contradicts the reading:
+ *
+ * - a *flat* block, whose first statement is not indented deeper than its
+ *   opener (upstream's own examples are written this way), says nothing;
+ * - so does a block with no statements at all;
+ * - an `end` with no opener at its indent means indentation is not the
+ *   author's structure;
+ * - mixed tabs and spaces cannot be compared.
+ *
+ * This is a hint a reader acts on, never an edit: a misspelled `end` or sloppy
+ * indentation would make an inserted one wrong.
+ */
+function placeMissingEnd(statements: Statement[]): UnclosedBlock | undefined {
+  const indents = statements.map((s) => s.indent).join('');
+  if (indents.includes('\t') && indents.includes(' ')) return undefined;
+
+  const open: { keyword: string; depth: number; filled: boolean }[] = [];
+  const missing: UnclosedBlock[] = [];
+
+  for (const statement of statements) {
+    const depth = statement.indent.length;
+    let top = open.at(-1);
+    while (top !== undefined && depth <= top.depth) {
+      if (statement.kind === 'end' && depth === top.depth) break;
+      if (
+        statement.kind !== 'end' &&
+        depth === top.depth &&
+        BLOCK_CONTINUE_RE_FOR.get(top.keyword)?.test(statement.text)
+      )
+        break;
+      if (!top.filled) return undefined;
+      missing.push({ keyword: top.keyword, before: statement.text });
+      open.pop();
+      top = open.at(-1);
+    }
+
+    if (statement.kind === 'end') {
+      if (top === undefined || top.depth !== depth) return undefined;
+      open.pop();
+      continue;
+    }
+    if (top !== undefined && depth > top.depth) top.filled = true;
+    if (statement.kind === 'open')
+      open.push({ keyword: statement.keyword, depth, filled: false });
+  }
+
+  for (const block of open) {
+    if (!block.filled) return undefined;
+    missing.push({ keyword: block.keyword, before: null });
+  }
+  if (missing.length !== 1) return undefined;
+  // A backtick in the quoted statement would close the code span early.
+  if (missing[0].before?.includes('`')) return undefined;
+  return missing[0];
 }
 
 /**
@@ -512,11 +617,15 @@ export const EXPLAIN_RULES: readonly ExplainRule[] = [
     id: 'block-missing-end',
     matches: (input) => input.parsed.expected.includes('end'),
     confirm(_sourceLine, input) {
-      const keyword = unclosedBlock(input.body, input.type);
-      if (keyword === undefined) return undefined;
-      return {
-        message: `\`${keyword}\` block was never closed with \`end\``,
-      };
+      const block = unclosedBlock(input.body, input.type);
+      if (block === undefined) return undefined;
+      const message = `\`${block.keyword}\` block was never closed with \`end\``;
+      if (block.before === undefined) return { message };
+      const where =
+        block.before === null
+          ? 'at the end of the diagram'
+          : `before \`${block.before}\``;
+      return { message: `${message}; it probably belongs ${where}` };
     },
   },
 ];
