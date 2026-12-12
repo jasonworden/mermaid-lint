@@ -1,0 +1,65 @@
+---
+// Starlight override: the default page title, and on a generated API
+// reference page the package it documents. Those pages are written by
+// starlight-typedoc and name only the symbol, so a reader arriving from a
+// search or a link could not tell which package `DirectiveKind` belongs to.
+// The line above the title names it, and the line below is the import.
+import Default from '@astrojs/starlight/components/PageTitle.astro';
+import { apiSymbol } from '../api-symbol';
+
+const { id, entry } = Astro.locals.starlightRoute;
+const symbol = apiSymbol(id, entry.data.title);
+---
+
+{
+  symbol && (
+    <p class="api-eyebrow not-content">
+      <a href="/api/">{symbol.package}</a>
+      <span aria-hidden="true">›</span>
+      <span>{symbol.kind}</span>
+    </p>
+  )
+}
+<Default><slot /></Default>
+{
+  symbol && (
+    <p class="api-import not-content">
+      <code>{symbol.importLine}</code>
+    </p>
+  )
+}
+
+<style>
+  .api-eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem;
+    margin-bottom: -0.5rem;
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+    color: var(--sl-color-gray-3);
+  }
+  .api-eyebrow a {
+    font-family: var(--__sl-font-mono);
+    color: var(--sl-color-text-accent);
+    text-decoration: none;
+  }
+  .api-eyebrow a:hover {
+    text-decoration: underline;
+  }
+  .api-import {
+    margin-top: 0.75rem;
+    overflow-wrap: anywhere;
+    font-size: var(--sl-text-sm);
+  }
+  .api-import code {
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.375rem;
+    background-color: var(--sl-color-bg-inline-code);
+    font-family: var(--__sl-font-mono);
+    /* A wrapped import keeps its padding and corners on each line. */
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+</style>

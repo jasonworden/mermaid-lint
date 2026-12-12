@@ -91,6 +91,9 @@ export default defineConfig({
       head: [{ tag: 'script', content: SIDEBAR_CURRENT_SCRIPT }],
       components: {
         // The default content wrapper plus the Mermaid runtime.
+        // The default title, plus the package name and import line on a
+        // generated API reference page.
+        PageTitle: './src/components/PageTitle.astro',
         MarkdownContent: './src/components/MarkdownContent.astro',
         // The sun/moon switch from jasonworden.com and astro-mermaid-starter.
         ThemeSelect: './src/components/ThemeSelect.astro',

@@ -53,6 +53,9 @@ pnpm vitest run docs-site/test       # tests; built-site.test.ts skips without d
   page is in none. The landing page is excluded, and `/api/**` is assigned to
   the API topic in `astro.config.ts`, because starlight-typedoc writes pages
   its sidebar group does not list.
+- **The topics are pinned at the top of the sidebar** (`position: sticky` in
+  `src/styles/site.css`), so the list scrolls under them. `sidebar-current.ts`
+  allows for the pinned block when it decides whether a link is in view.
 - **The sidebar scrolls to the current page's link** when that link is out of
   view (`src/sidebar-current.ts`, an inline script in Starlight's `head`).
   Starlight opens the right groups by itself but restores the last scroll
@@ -80,7 +83,9 @@ pnpm vitest run docs-site/test       # tests; built-site.test.ts skips without d
   `MarkdownContent` (adds the Mermaid runtime), `ThemeSelect` (the sun/moon
   switch shared with jasonworden.com and astro-mermaid-starter),
   `SocialIcons` and `EditLink` (open in a new tab), `SiteTitle` (the title as
-  a wordmark beside the unchanged logo) and `Hero` (the home page's hero).
+  a wordmark beside the unchanged logo), `Hero` (the home page's hero) and
+  `PageTitle` (the default title; on a generated API reference page it adds
+  the package name above and the import line below, from `src/api-symbol.ts`).
 - **An override replaces Starlight's component outright**, so upstream fixes
   stop arriving. On a Starlight bump, diff each one against
   `node_modules/@astrojs/starlight/components/` and carry over what changed.

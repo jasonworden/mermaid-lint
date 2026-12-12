@@ -119,6 +119,13 @@ describe('topics', () => {
         ),
       ).toBe(true);
       expect(html.includes('>@mermaid-lint/core API<')).toBe(true);
+      // The page itself names the package and how to import the symbol.
+      expect(html.includes('class="api-eyebrow')).toBe(true);
+      expect(
+        html.includes(
+          'import type { DirectiveKind } from &#39;@mermaid-lint/core&#39;;',
+        ),
+      ).toBe(true);
       // The docs sidebar is not on an API page.
       expect(html.includes('href="/cli/json-output/"')).toBe(false);
     },

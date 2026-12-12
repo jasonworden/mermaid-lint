@@ -21,7 +21,10 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!pane || pane.clientHeight === 0) return;
   const box = pane.getBoundingClientRect();
   const at = link.getBoundingClientRect();
-  if (at.top >= box.top && at.bottom <= box.bottom) return;
-  pane.scrollTop += at.top - box.top - (pane.clientHeight - at.height) / 2;
+  // The pinned topics cover the top of the pane.
+  const pinned = pane.querySelector('.starlight-sidebar-topics');
+  const top = pinned ? pinned.getBoundingClientRect().bottom : box.top;
+  if (at.top >= top && at.bottom <= box.bottom) return;
+  pane.scrollTop += at.top - top - (box.bottom - top - at.height) / 2;
 });
 `.trim();
