@@ -1007,6 +1007,31 @@ function withoutRestatements(
 }
 
 /**
+ * Keep an error's lines inside the body. A `.mmd` file is parsed with its final
+ * line breaks, so mermaid can place an end-of-input error (an unclosed
+ * `subgraph`, say) on the empty line below the last one. No reader counts that
+ * as a line of the file, and the same diagram in a fence is reported on its
+ * last body line, so the position moves up to there, and so does every line
+ * mermaid cites in `raw` (and in `message`, for the module errors where the
+ * two are one text).
+ */
+function withinBody(body: string, error: ValidationError): ValidationError {
+  const last = body.split('\n').length;
+  const clamp = (n: number) => Math.min(n, last);
+  const raw =
+    error.raw === undefined
+      ? undefined
+      : mapParserMessageLines(error.raw, clamp);
+  if (raw === error.raw && (error.line ?? 0) <= last) return error;
+  return {
+    ...error,
+    ...(error.line === undefined ? {} : { line: clamp(error.line) }),
+    ...(raw === undefined ? {} : { raw }),
+    message: error.message === error.raw && raw ? raw : error.message,
+  };
+}
+
+/**
  * Validate an extracted {@link Block} end to end: structural checks (unclosed /
  * empty fence), semantic warnings, then the fast Rust (`merman`) parser with a
  * mermaid.js fallback for anything merman rejects. mermaid.js is treated as
@@ -1077,14 +1102,18 @@ export async function validateBlock(
   const source = options.mermaid ?? BUNDLED;
   const matchesBundled =
     source.from === 'bundled' || (await loadMermaid(source)).matchesBundled;
-  const mermanResult = await validateWithMerman(body);
+  // A `.mmd` file is parsed as written, final line breaks included: to some
+  // grammars they are syntax (see `Block.trailingNewlines`). They add lines
+  // only below the body, so every line the parsers report still indexes it.
+  const parsed = body + (block.trailingNewlines ?? '');
+  const mermanResult = await validateWithMerman(parsed);
 
   // merman's acceptances were only checked against the bundled mermaid, so
   // any other version decides every block itself.
   if (
     matchesBundled &&
     mermanResult.valid &&
-    mermanVerdictIsTrustworthy(body)
+    mermanVerdictIsTrustworthy(parsed)
   ) {
     // Fast path: merman confirmed valid — skip mermaid.js entirely
     return { ok: true, warnings };
@@ -1093,12 +1122,13 @@ export async function validateBlock(
   // Any non-valid result (parse error, unsupported type, panic) —
   // fall back to mermaid.js which is authoritative for error location and final verdict.
   // If mermaid.js accepts it, trust mermaid.js (merman may be stricter on edge cases).
-  const mermaidResult = await runMermaidValidation(body, source);
+  const mermaidResult = await runMermaidValidation(parsed, source);
   if (!mermaidResult.ok) {
+    const error = withinBody(body, mermaidResult.error);
     return {
       ok: false,
-      error: mermaidResult.error,
-      warnings: withoutRestatements(body, mermaidResult.error, warnings),
+      error,
+      warnings: withoutRestatements(body, error, warnings),
     };
   }
   return { ok: true, warnings };
