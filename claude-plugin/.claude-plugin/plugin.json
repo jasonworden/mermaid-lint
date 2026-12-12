@@ -1,0 +1,16 @@
+{
+  "name": "mermaid-lint",
+  "version": "0.1.0",
+  "description": "Validate, fix and format Mermaid diagrams in Markdown and .mmd files, with mermaid.js itself as the authority on syntax.",
+  "author": {
+    "name": "Jason Worden",
+    "url": "https://github.com/jasonworden"
+  },
+  "homepage": "https://docs.mermaidlint.com/integrations/mcp/",
+  "repository": "https://github.com/jasonworden/mermaid-lint",
+  "license": "MIT",
+  "keywords": ["mermaid", "diagrams", "markdown", "lint", "mcp"],
+  "network": {
+    "hosts": ["registry.npmjs.org"]
+  }
+}

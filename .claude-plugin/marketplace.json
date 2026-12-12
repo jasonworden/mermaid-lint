@@ -1,0 +1,15 @@
+{
+  "name": "mermaid-lint",
+  "description": "Claude plugins from the mermaid-lint project.",
+  "owner": {
+    "name": "Jason Worden",
+    "url": "https://github.com/jasonworden"
+  },
+  "plugins": [
+    {
+      "name": "mermaid-lint",
+      "source": "./claude-plugin",
+      "description": "Validate, fix and format Mermaid diagrams with the mermaid-lint MCP server."
+    }
+  ]
+}
