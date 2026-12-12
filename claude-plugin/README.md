@@ -27,4 +27,4 @@ To add only the server, without the plugin:
 claude mcp add mermaid-lint -- npx -y @mermaid-lint/mcp
 ```
 
-The tools, their inputs and their output are documented in the [MCP server README](../packages/mcp/README.md) and at [docs.mermaidlint.com](https://docs.mermaidlint.com).
+The tools, their inputs and their output are documented in the [MCP server README](../packages/mcp/README.md) and at [mermaidlint.com](https://mermaidlint.com).

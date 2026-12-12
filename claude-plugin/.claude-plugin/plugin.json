@@ -6,7 +6,7 @@
     "name": "Jason Worden",
     "url": "https://github.com/jasonworden"
   },
-  "homepage": "https://docs.mermaidlint.com/integrations/mcp/",
+  "homepage": "https://mermaidlint.com/integrations/mcp/",
   "repository": "https://github.com/jasonworden/mermaid-lint",
   "license": "MIT",
   "keywords": ["mermaid", "diagrams", "markdown", "lint", "mcp"],
