@@ -82,7 +82,7 @@ ${fence(`sequenceDiagram
   },
   {
     id: 'pie',
-    label: 'One for you to fix',
+    label: "One --fix can't repair",
     markdown: `## Where diagrams break
 
 ${fence(`pie title Where diagrams break

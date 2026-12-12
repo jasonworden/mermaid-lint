@@ -58,7 +58,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
                       Run <code>--fix</code>
                     </>
                   ) : (
-                    <>Fix line {finding.line}</>
+                    <>Show the fix</>
                   )}
                 </span>
                 <span data-when="fixed">
@@ -138,7 +138,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
                       Run <code>mermaid-lint --fix</code>
                     </>
                   ) : (
-                    <>Fix line {finding.line} by hand</>
+                    <>Show the fix for line {finding.line}</>
                   )}
                 </button>
               </div>
@@ -467,13 +467,17 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
     padding-block: 0.6rem;
     color: var(--sl-color-gray-2);
   }
+  /* A long line wraps under its own text, beside the line number, so nothing
+     needs scrolling sideways. */
   .line {
     display: flex;
-    width: max-content;
-    min-width: 100%;
     padding-inline-end: 1rem;
     border-inline-start: 3px solid transparent;
-    white-space: pre;
+  }
+  .text {
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
   .no {
     flex: none;
@@ -597,6 +601,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
     font-size: var(--sl-text-xs);
     line-height: 1.5;
     text-align: start;
-    overflow-x: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 </style>
