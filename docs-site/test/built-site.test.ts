@@ -94,8 +94,33 @@ describe('sidebar', () => {
           html,
         ),
       ).toBe(true);
+      // ...in the Rules topic's own sidebar, which has no docs or API pages...
+      expect(html.includes('href="/rules/duplicate-ids/"')).toBe(true);
+      expect(html.includes('href="/cli/json-output/"')).toBe(false);
+      expect(html.includes('href="/api/functions/lintdocument/"')).toBe(false);
       // ...and sidebar-current.ts scrolls the sidebar to its link.
       expect(html.includes(SIDEBAR_CURRENT_SCRIPT)).toBe(true);
+    },
+  );
+});
+
+describe('topics', () => {
+  it.skipIf(!built)(
+    'names the core package on a generated API reference page',
+    () => {
+      const html = readFileSync(
+        join(dist, 'api', 'type-aliases', 'directivekind', 'index.html'),
+        'utf8',
+      );
+      // The current topic is the API one, and its label names the package.
+      expect(
+        html.includes(
+          '<a href="/api/" class="starlight-sidebar-topics-current"',
+        ),
+      ).toBe(true);
+      expect(html.includes('>@mermaid-lint/core API<')).toBe(true);
+      // The docs sidebar is not on an API page.
+      expect(html.includes('href="/cli/json-output/"')).toBe(false);
     },
   );
 });

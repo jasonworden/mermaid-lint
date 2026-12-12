@@ -10,7 +10,7 @@ import {
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import type { StarlightUserConfig } from '@astrojs/starlight/types';
 import { RULE_GROUPS } from '@mermaid-lint/core';
-import { GROUPS, PAGES, type PageEntry } from './manifest.js';
+import { type Group, PAGES, type PageEntry } from './manifest.js';
 import type { GeneratedPage } from './rule-pages.js';
 import { renderPage } from './transform.js';
 
@@ -175,42 +175,82 @@ type SidebarItem = Extract<
   object
 >;
 
-/**
- * Every rule page, by diagram type. Both levels start collapsed, so the
- * sidebar gains one line; Starlight opens the groups that hold the current
- * page, so a rule's page shows its siblings and the way back.
- */
-function rulesSidebarGroup(): SidebarItem {
-  return {
-    label: 'All rules',
-    collapsed: true,
-    items: RULE_GROUPS.map((group) => ({
-      label: group.title,
-      collapsed: true,
-      items: group.ruleIds.map((ruleId) => ({
-        label: ruleId,
-        slug: `rules/${ruleId}`,
-      })),
-    })),
-  };
+/** One `GROUPS` entry as a sidebar group of its pages, in `PAGES` order. */
+function pageGroup(group: Group): SidebarItem[] {
+  const items = pageLinks(group);
+  return items.length > 0 ? [{ label: group, items }] : [];
 }
 
+function pageLinks(group: Group): SidebarItem[] {
+  return PAGES.filter((p) => p.group === group).map((p) => ({
+    label: p.title,
+    slug: p.slug,
+  }));
+}
+
+/** A topic of starlight-sidebar-topics: a section of the site with a sidebar of its own. */
+export interface SidebarTopic {
+  /** Lets `astro.config.ts` assign pages that are in no sidebar to the topic. */
+  id: string;
+  label: string;
+  /** One of Starlight's built-in icon names. */
+  icon: string;
+  /** The page the topic opens on. */
+  link: string;
+  items: SidebarItem[];
+}
+
+/** The `GROUPS` entries in the Docs topic, in sidebar order. */
+export const DOCS_GROUPS = [
+  'Start',
+  'CLI',
+  'Integrations',
+  'Concepts',
+  'Project',
+] as const satisfies readonly Group[];
+
 /**
- * One sidebar group per `GROUPS` entry that has pages, items in `PAGES` order.
- * `apiItems` (the starlight-typedoc group) follows the pages of the `API` group.
+ * The site's three sections, each with its own sidebar, so a reader in one
+ * sees all of it and nothing else:
+ *
+ * - **Docs**: one group per `DOCS_GROUPS` entry that has pages.
+ * - **Rules**: the rules index, then every rule page under its diagram type
+ *   (core's `RULE_GROUPS`).
+ * - **`@mermaid-lint/core` API**: the package overview, then `apiItems` (the
+ *   starlight-typedoc group). The label names the package because nothing on
+ *   a generated reference page does.
  */
-export function sidebar(
-  apiItems: SidebarItem[] = [],
-): NonNullable<StarlightUserConfig['sidebar']> {
-  return GROUPS.flatMap((group) => {
-    const items: SidebarItem[] = PAGES.filter((p) => p.group === group).map(
-      (p) => ({
-        label: p.title,
-        slug: p.slug,
-      }),
-    );
-    if (group === 'Rules') items.push(rulesSidebarGroup());
-    if (group === 'API') items.push(...apiItems);
-    return items.length > 0 ? [{ label: group, items }] : [];
-  });
+export function sidebarTopics(apiItems: SidebarItem[] = []): SidebarTopic[] {
+  return [
+    {
+      id: 'docs',
+      label: 'Docs',
+      icon: 'open-book',
+      link: '/getting-started/',
+      items: DOCS_GROUPS.flatMap(pageGroup),
+    },
+    {
+      id: 'rules',
+      label: 'Rules',
+      icon: 'approve-check-circle',
+      link: '/rules/',
+      items: [
+        ...pageLinks('Rules'),
+        ...RULE_GROUPS.map((group) => ({
+          label: group.title,
+          items: group.ruleIds.map((ruleId) => ({
+            label: ruleId,
+            slug: `rules/${ruleId}`,
+          })),
+        })),
+      ],
+    },
+    {
+      id: 'api',
+      label: '@mermaid-lint/core API',
+      icon: 'seti:typescript',
+      link: '/api/',
+      items: [...pageLinks('API'), ...apiItems],
+    },
+  ];
 }
