@@ -36,6 +36,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
     </div>
   </div>
 
+  <div class="examples">
   {
     examples.map((example, i) => {
       const [finding] = example.broken.findings;
@@ -51,6 +52,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
               <span class="name">{example.file}</span>
               <button type="button" class="fix" data-toggle-fix>
                 <span data-when="broken">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" /></svg>
                   {example.fixable ? (
                     <>
                       Run <code>--fix</code>
@@ -59,9 +61,13 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
                     <>Fix line {finding.line}</>
                   )}
                 </span>
-                <span data-when="fixed">Break it again</span>
+                <span data-when="fixed">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4.5v3.2h3.2" class="line" /></svg>
+                  Break it again
+                </span>
               </button>
             </header>
+            <div class="swap">
             <div class="code" data-when="broken">
               {example.broken.lines.map((line, n) => (
                 <div class:list={['line', { bad: n + 1 === finding.line }]}>
@@ -78,9 +84,10 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
                 </div>
               ))}
             </div>
+            </div>
           </section>
 
-          <section class="pane terminal" aria-label="Terminal output">
+          <section class="pane terminal swap" aria-label="Terminal output">
             <div class="term" data-when="broken">
               <div class="cmd">mermaid-lint {example.file}</div>
               <div class="dim">scanning {example.file}</div>
@@ -124,6 +131,16 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
                 </svg>
                 <p class="title">Unable to render diagram</p>
                 {finding.raw !== undefined && <pre class="raw">{finding.raw}</pre>}
+                <button type="button" class="cta" data-toggle-fix>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" /></svg>
+                  {example.fixable ? (
+                    <>
+                      Run <code>mermaid-lint --fix</code>
+                    </>
+                  ) : (
+                    <>Fix line {finding.line} by hand</>
+                  )}
+                </button>
               </div>
               <div class="rendered" data-when="fixed">
                 <div class="mermaid-figure">
@@ -137,6 +154,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
       );
     })
   }
+  </div>
   <p class="sr-only" role="status" data-demo-status></p>
 </div>
 
@@ -201,23 +219,25 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
     --demo-bad: #ff7b93;
     --demo-good: #5dc49b;
   }
-  .lint-demo[data-state='broken'] [data-when='fixed']:not(.rendered),
-  .lint-demo[data-state='fixed'] [data-when='broken'] {
-    display: none;
+  /* Every example, and both states of every pane, sit in one grid cell and
+     the ones out of view are only hidden. So the demo is always as tall as
+     its tallest example and nothing below it moves on a click. It also keeps
+     the diagrams laid out, which Mermaid needs: it measures a diagram where
+     it stands, and one under `display: none` is drawn with no sizes. */
+  .examples,
+  .swap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
-  /* Mermaid measures a diagram where it stands, so a diagram that is not
-     shown yet cannot be `display: none`: it would be drawn with no sizes. The
-     examples and diagrams out of view are laid out at full width instead, in
-     a box of no height that nothing can see or reach. */
-  .lint-demo {
-    position: relative;
+  .example,
+  .swap > *,
+  .stage > *,
+  .fix > span {
+    grid-area: 1 / 1;
   }
   .example[data-active='false'],
-  .lint-demo[data-state='broken'] .rendered {
-    position: absolute;
-    inset-inline: 0;
-    height: 0;
-    overflow: hidden;
+  .lint-demo[data-state='broken'] [data-when='fixed'],
+  .lint-demo[data-state='fixed'] [data-when='broken'] {
     visibility: hidden;
   }
 
@@ -350,11 +370,12 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
       radial-gradient(circle at 2.1rem 50%, var(--demo-teal) 0.28rem, transparent 0.3rem);
   }
 
-  .fix {
+  .fix,
+  .cta {
     font: inherit;
-    font-size: var(--sl-text-xs);
-    font-weight: 700;
-    padding: 0.3rem 0.8rem;
+    font-family: var(--ml-font-display);
+    font-weight: 600;
+    letter-spacing: 0.01em;
     border: 0;
     border-radius: 999px;
     background: var(--sl-color-text-accent);
@@ -362,9 +383,42 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
     cursor: pointer;
     white-space: nowrap;
   }
+  .fix {
+    display: inline-grid;
+    font-size: var(--sl-text-sm);
+    padding: 0.4rem 1rem 0.4rem 0.75rem;
+  }
+  .fix > span,
+  .cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+  }
+  .cta {
+    margin-top: 0.4rem;
+    font-size: var(--sl-text-base);
+    padding: 0.65rem 1.4rem 0.65rem 1.1rem;
+  }
+  :is(.fix, .cta) svg {
+    width: 1.1em;
+    flex: none;
+    fill: currentColor;
+  }
+  :is(.fix, .cta) svg .line {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .cta:hover {
+    filter: brightness(1.1);
+  }
   .fix:hover {
     filter: brightness(1.1);
   }
+  .cta code,
   .fix code {
     font-family: var(--__sl-font-mono);
     background: none;
@@ -379,8 +433,11 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
     .lint-demo[data-state='broken'] .fix {
       animation: nudge 2.4s ease-in-out infinite;
     }
-    .line.good {
+    .lint-demo[data-state='fixed'] .line.good {
       animation: landed 0.9s ease-out;
+    }
+    .lint-demo[data-state='broken'] .cta {
+      animation: nudge 2.4s ease-in-out infinite;
     }
   }
   @keyframes nudge {
@@ -442,8 +499,12 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
     color: var(--sl-color-white);
   }
 
-  /* The terminal is dark in both themes. */
+  /* The terminal is dark in both themes. Its two states share a cell, at the
+     top of the pane. */
   .terminal {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
     background: #111827;
     border-color: #1f2937;
     color: #d7dce5;
@@ -490,6 +551,10 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
   .rendered {
     width: 100%;
   }
+  /* A tall diagram (the sequence one) would set the height of every example. */
+  .rendered :global(pre.mermaid svg) {
+    max-height: 16rem;
+  }
   .unrendered {
     display: flex;
     flex-direction: column;
@@ -502,7 +567,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
     border-radius: 0.6rem;
     text-align: center;
   }
-  .unrendered svg {
+  .unrendered > svg {
     width: 3.5rem;
     fill: none;
     stroke: var(--sl-color-gray-4);

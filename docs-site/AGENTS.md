@@ -76,9 +76,11 @@ pnpm vitest run docs-site/test       # tests; built-site.test.ts skips without d
   and the fix from `fixText` at build time; it throws, failing the build, when
   an example stops failing or its fix stops passing.
   `test/demo-examples.test.ts` covers it.
-- **A diagram that is not shown yet must still be laid out.** Mermaid measures
-  a diagram in place, so `display: none` draws it with no sizes.
-  `LintDemo.astro` hides its other examples in a zero-height box instead.
+- **The demo hides with `visibility`, never `display: none`.** Its examples,
+  and each pane's broken and fixed states, share one grid cell
+  (`LintDemo.astro`). That keeps the demo one height, so the page below does
+  not move on a click, and keeps every diagram laid out: Mermaid measures a
+  diagram in place, and one under `display: none` is drawn with no sizes.
 - **The display font is Fredoka** (`@fontsource-variable/fredoka`, loaded by
   `SiteTitle.astro`, exposed as `--ml-font-display`): the wordmark and the home
   page's headings only. Body text stays Starlight's.
