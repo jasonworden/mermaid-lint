@@ -57,6 +57,7 @@ Run all of these before pushing. Each one is a step in CI, named as below.
 | Build and typecheck | `pnpm -r build` | `quality` → Build; also every test job |
 | The repo's own diagrams | `pnpm lint:mermaid` (needs the build) | `quality` → Lint and fmt-check the repo's own diagrams |
 | Docs site | `pnpm docs-site:build` (needs the build), then `pnpm exec tsc --noEmit -p docs-site` and `pnpm vitest run docs-site/test/built-site.test.ts` | `quality` → Docs site build + Cloudflare Pages safety check |
+| Playground (browser) | `pnpm docs-site:e2e` (needs the docs site build; once, `pnpm --filter mermaid-lint-docs-site exec playwright install chromium`) | `quality` → Playground end-to-end tests (Playwright) |
 | Tests (vitest: core, cli, adapters) | `pnpm test` | `test (node-22)`, `test (node-24)`, `test (node-26)`, `test (windows, 1/2)` and `(2/2)` |
 | Tests (jest adapter) | `pnpm --filter @mermaid-lint/jest test` | the same jobs |
 | VS Code extension host | `pnpm --filter mermaid-lint-vscode test:e2e` (needs a display) | `e2e (vscode-stable)`, `e2e (vscode-min)` |

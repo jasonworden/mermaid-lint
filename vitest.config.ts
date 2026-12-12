@@ -13,6 +13,9 @@ export default defineConfig({
   test: {
     include: ['packages/*/test/**/*.test.ts', 'docs-site/test/**/*.test.ts'],
     exclude: ['packages/jest/**'],
+    // Core's tests import its internals directly, without the entry point
+    // that registers the platform host (see packages/core/src/host.ts).
+    setupFiles: ['./packages/core/src/host-node.ts'],
     // CI runs the suite as `--shard`s; see vitest.sequencer.ts.
     sequence: { sequencer: SpawnBalancedSequencer },
     // Many CLI tests start the CLI several times in a row, and each start

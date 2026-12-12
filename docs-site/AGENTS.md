@@ -13,6 +13,7 @@ pnpm docs-site:dev                   # dev server
 pnpm docs-site:build                 # build into docs-site/dist/
 pnpm exec tsc --noEmit -p docs-site  # type-check; needs the .astro/ types a build or dev run makes
 pnpm vitest run docs-site/test       # tests; built-site.test.ts skips without dist/
+pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm --filter mermaid-lint-docs-site exec playwright install chromium
 ```
 
 - **Node >= 22.23.4** (Astro 7), above the repo's `engines.node`: use `.nvmrc`.
@@ -34,8 +35,8 @@ pnpm vitest run docs-site/test       # tests; built-site.test.ts skips without d
 ## Content
 
 - **Pages come from `src/content-sync/manifest.ts`.** The repo's Markdown is
-  synced into the gitignored `src/content/docs/`; only `index.mdx` is
-  hand-written. A new `docs/*.md`, package README or root-README `##` section
+  synced into the gitignored `src/content/docs/`; only `index.mdx` and
+  `playground.mdx` are hand-written. A new `docs/*.md`, package README or root-README `##` section
   needs an entry there or `test/manifest.test.ts` fails.
 - **The page per rule (`/rules/<rule-id>/`) has no Markdown source.**
   `src/content-sync/rule-pages.ts` builds each one from core's `explainRule`
@@ -98,7 +99,7 @@ pnpm vitest run docs-site/test       # tests; built-site.test.ts skips without d
 
 ## Home page
 
-- **`index.mdx` is the only hand-written page.** Its hero is the `Hero`
+- **`index.mdx` is hand-written.** Its hero is the `Hero`
   override, which reads the title, tagline and actions from the page's `hero`
   frontmatter as Starlight's does, and the link above the headline from
   `announcement` (label, text, link), a field `src/content.config.ts` adds to
@@ -130,6 +131,44 @@ content set it themselves (the `SocialIcons` and `EditLink` overrides, the
 hero's `attrs` in `index.mdx`). A new component that renders an external link
 must set both attributes; `test/built-site.test.ts` checks every built link.
 
+## Playground
+
+- **`playground.mdx` is hand-written too**; it only mounts
+  `src/components/Playground.astro`. Both hand-written pages are un-ignored by
+  name in `.gitignore`.
+- **The linter runs in the visitor's browser** through
+  `@mermaid-lint/core/browser` (`src/playground/client.ts`). The page has no
+  logic of its own for judging or rewriting text: a wrong finding or layout is
+  fixed in core.
+- **The preview sets `securityLevel: 'strict'` on every render.** A share link
+  carries someone else's diagram onto this site, and the preview shares one
+  mermaid instance with whatever ran before it. Findings are inserted as
+  text, never as HTML.
+- **The examples are built and checked at site build**
+  (`src/playground/examples.ts`): a lint example with no finding, or a format
+  example already formatted, fails the build. `click-target-not-found` is left
+  out because it checks the filesystem.
+- **Share links hold the state in the URL hash** (`src/playground/share.ts`),
+  with a version prefix (`s1=`). Change the encoding only by adding a version,
+  so old links keep working.
+- **A rewrite is reviewed before it is applied.** Fix, Format and Tidy open
+  the Review tab with the changed lines; Apply writes them as one editor
+  edit, so one undo restores the text.
+- **The page takes the full width and the height under the header**, and
+  hides Starlight's title panel off screen (the `:has(.playground)` rules in
+  the component). The header link to it is in the `SocialIcons` override.
+- **Controls sit in the pane they act on**: Fix, Format and Tidy (filled,
+  with icons) in the Source header; the tabs, Strict and the share link in
+  the Results header. Keep actions, tabs and the mode switch visually
+  distinct.
+- **Examples are a sidebar**, grouped as the rules index is, with a filter;
+  the panel icon in its header collapses it to a narrow rail, and it starts
+  collapsed below 50rem.
+- **Each "i" is a button with a `role="tooltip"`** shown by CSS on hover and
+  focus; Escape hides it. Explain a new control the same way.
+- **merman is excluded from Vite's dependency pre-bundling**
+  (`astro.config.ts`): it finds its WASM relative to its own file.
+
 ## Tests and CI
 
 - `test/` (except `built-site.test.ts`) runs in `pnpm test`, in the Node matrix
@@ -138,6 +177,12 @@ must set both attributes; `test/built-site.test.ts` checks every built link.
   and links. It runs in CI's `quality` job after the site build, type-check and
   Cloudflare check. A new built-output check goes there; never write a test
   that builds the site itself.
+- `e2e/` holds the playground's Playwright tests (`pnpm docs-site:e2e`), run
+  in CI's `quality` job after the build. They serve `dist/` with
+  `e2e/serve.mjs`, so build first. `playground.spec.ts` covers the page's
+  behaviour, that a hostile diagram runs nothing, that a failed engine never
+  reads as a pass, and that every example gets the findings in the browser
+  that core's Node entry gives. A new playground behaviour needs a test there.
 - Look at a UI change in `pnpm docs-site:dev`: both themes and a narrow
   viewport (the mobile menu renders its own copy of the header controls).
 - **Deploy only through `ci.yml`**: its `deploy docs` job calls `docs.yml` on a

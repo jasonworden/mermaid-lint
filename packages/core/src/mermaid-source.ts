@@ -4,34 +4,24 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { versionAbove } from './engine-versions.js';
 
-/**
- * Which `mermaid` the parser fallback runs: the copy core bundles, or the one
- * the linted project installs.
- *
- * @public
- */
-export type MermaidSetting = 'bundled' | 'project';
+import {
+  BUNDLED,
+  type LoadedMermaid,
+  type MermaidSetting,
+  type MermaidSource,
+  MermaidSourceError,
+} from './mermaid-types.js';
 
-/**
- * Whether `value` is a {@link MermaidSetting}. For adapters whose option
- * arrives untyped from a linter's config, so they can reject a typo rather
- * than quietly validating with the bundled copy.
- *
- * @public
- */
-export function isMermaidSetting(value: unknown): value is MermaidSetting {
-  return value === 'bundled' || value === 'project';
-}
-
-/**
- * A {@link MermaidSetting} resolved against a directory: where a project's
- * `mermaid` is looked up from.
- *
- * @public
- */
-export type MermaidSource =
-  | { from: 'bundled' }
-  | { from: 'project'; baseDir: string };
+export {
+  BUNDLED,
+  isMermaidSetting,
+  MermaidSourceError,
+} from './mermaid-types.js';
+export type {
+  LoadedMermaid,
+  MermaidSetting,
+  MermaidSource,
+} from './mermaid-types.js';
 
 /**
  * Resolve a {@link MermaidSetting} into a {@link MermaidSource}. `undefined`
@@ -47,35 +37,6 @@ export function mermaidSource(
     ? { from: 'project', baseDir: resolve(baseDir) }
     : { from: 'bundled' };
 }
-
-/**
- * Thrown when the requested `mermaid` cannot be used: it does not resolve, is
- * the wrong major, or does not behave like mermaid.
- *
- * @public
- */
-export class MermaidSourceError extends Error {
-  override name = 'MermaidSourceError';
-}
-
-/** The slice of mermaid's API the validator uses. @internal */
-export type MermaidLike = {
-  parse(text: string, opts: object): Promise<unknown>;
-};
-
-/** A loaded `mermaid` with the versions that decide whether it is trusted. @internal */
-export interface LoadedMermaid {
-  mermaid: MermaidLike;
-  version: string;
-  /** The file `mermaid` was imported from. */
-  entry: string;
-  bundledVersion: string;
-  /** Whether this is the version core was tested against. */
-  matchesBundled: boolean;
-}
-
-/** The copy core bundles. @internal */
-export const BUNDLED: MermaidSource = { from: 'bundled' };
 
 const _require = createRequire(import.meta.url);
 

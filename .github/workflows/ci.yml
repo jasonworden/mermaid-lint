@@ -108,6 +108,7 @@ jobs:
       # functions/ dir) that would break the deploy, and run the API test, which needs the built site and so never
       # runs in the test jobs.
       - name: Docs site build + Cloudflare Pages safety check
+        id: docs
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
           ASTRO_TELEMETRY_DISABLED: 1
@@ -116,6 +117,15 @@ jobs:
           pnpm exec tsc --noEmit -p docs-site
           node scripts/check-docs-cloudflare-safe.mjs docs-site/dist
           pnpm vitest run docs-site/test/built-site.test.ts
+
+      # The playground in a real browser, against the site built above:
+      # merman's WASM only starts in a browser, so this is the one place that
+      # checks core's browser entry gives the findings its Node entry does.
+      - name: Playground end-to-end tests (Playwright)
+        if: ${{ !cancelled() && steps.docs.outcome == 'success' }}
+        run: |
+          pnpm --filter mermaid-lint-docs-site exec playwright install --with-deps chromium
+          pnpm docs-site:e2e
 
   # Runtime test matrix. Proves the published packages actually run on every
   # Node we declare support for (engines.node ">=22.12.0"), not just the LTS the

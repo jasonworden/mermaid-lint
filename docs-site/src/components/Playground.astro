@@ -1,0 +1,908 @@
+---
+// The playground (/playground/): paste a diagram or a Markdown file and see
+// what mermaid-lint reports, fixes and formats. The page is static; the linter
+// runs in the visitor's browser through `@mermaid-lint/core/browser`
+// (src/playground/client.ts). Only the examples menu is computed here, at
+// build time, so each example is checked against core before it ships.
+// Versions come from core's package.json: it pins both engines exactly, and
+// core's own `getEngineVersions` cannot find its files once bundled here.
+import corePackage from '../../../packages/core/package.json';
+import { DARK_PALETTE, LIGHT_PALETTE } from '../mermaid/client/palette';
+import { paletteCss } from '../mermaid/client/palette-css';
+import { buildPlaygroundExamples } from '../playground/examples';
+
+const examples = await buildPlaygroundExamples();
+const groups = [...new Set(examples.map((e) => e.group))];
+// The sidebar is narrow and every rule group is a diagram type, so "diagram"
+// is dropped from the label; the full title stays as the hover text.
+const groupTitle = (group: string) => group.replace(/^Rules: /, '');
+const groupLabel = (group: string) =>
+  groupTitle(group).replace(/ diagram$/i, '');
+const versions = {
+  core: corePackage.version,
+  mermaid: corePackage.dependencies.mermaid,
+  merman: corePackage.dependencies['@mermanjs/web-analysis'],
+};
+---
+
+<style is:inline set:html={paletteCss(LIGHT_PALETTE, DARK_PALETTE)}></style>
+
+<div class="playground not-content" data-state="loading">
+  <script type="application/json" data-examples-json set:html={JSON.stringify(examples).replace(/</g, '\\u003c')} />
+
+  <p class="notice" data-notice role="status" aria-live="polite"></p>
+
+  <div class="panes">
+    <aside class="pane sidebar" id="pg-examples" aria-label="Examples" data-sidebar>
+      <header>
+        <h2>Examples</h2>
+        <button type="button" class="collapse" data-action="toggle-examples" aria-expanded="true" aria-controls="pg-examples-list" aria-label="Hide examples" title="Hide examples">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /><path class="chevron" d="m15.5 9.5-2.5 2.5 2.5 2.5" /></svg>
+        </button>
+        <input type="search" data-example-filter placeholder="Filter" aria-label="Filter examples" />
+      </header>
+      <nav class="body" id="pg-examples-list" aria-label="Examples">
+        {
+          groups.map((group, i) => (
+            <details open={i < 2} data-example-group>
+              <summary title={groupTitle(group)}>
+                <span class="name">{groupLabel(group)}</span>
+                <span class="count">{examples.filter((e) => e.group === group).length}</span>
+              </summary>
+              <ul>
+                {examples
+                  .filter((e) => e.group === group)
+                  .map((e) => (
+                    <li>
+                      <button type="button" data-example={e.id}>
+                        {e.label}
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            </details>
+          ))
+        }
+        <p class="note" data-example-empty hidden>No example matches.</p>
+      </nav>
+    </aside>
+
+    <section class="pane" aria-label="Source">
+      <header>
+        <div class="modes" role="group" aria-label="What the text is">
+          <button type="button" data-mode="md" aria-pressed="true">Markdown</button>
+          <button type="button" data-mode="mmd" aria-pressed="false">.mmd</button>
+        </div>
+        <span class="info">
+      <button type="button" aria-label="About the two modes" aria-describedby="pg-info-mode"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 7.75h.01" /></svg></button>
+      <span role="tooltip" id="pg-info-mode"><span class="row"><strong>Markdown</strong><span>Only the <code>```mermaid</code> fences are checked, as in a README.</span></span><span class="row"><strong>.mmd</strong><span>The whole text is one diagram, as in a standalone <code>.mmd</code> file.</span></span></span>
+    </span>
+        <div class="actions" role="group" aria-label="Rewrite the text">
+          <button type="button" data-action="fix" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.2 5.2L4 17v3h3l5.5-5.5a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.1-.4-.4-2.1z" /></svg>Fix</button>
+          <button type="button" data-action="format" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16" /><path d="M9 12h11" /><path d="M9 18h11" /><path d="m4 10 2.5 2L4 14" /></svg>Format</button>
+          <button type="button" data-action="tidy" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3l1.8 5.2L17 10l-5.2 1.8L10 17l-1.8-5.2L3 10l5.2-1.8z" /><path d="M18 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" /></svg>Tidy</button>
+          <span class="info end">
+      <button type="button" aria-label="About Fix, Format and Tidy" aria-describedby="pg-info-actions"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 7.75h.01" /></svg></button>
+      <span role="tooltip" id="pg-info-actions"><span class="row"><strong>Fix</strong><span>Repairs short arrows, missing colons and unclosed fences. Same as <code>mermaid-lint --fix</code>.</span></span><span class="row"><strong>Format</strong><span>Re-indents by nesting and changes nothing else. Same as <code>mermaid-lint fmt</code>.</span></span><span class="row"><strong>Tidy</strong><span>Fix, then Format. Same as <code>mermaid-lint fix</code>.</span></span><span class="foot">Each shows its change before applying it.</span></span>
+    </span>
+        </div>
+      </header>
+      <div class="review-bar" data-review-bar hidden>
+        <p class="review-title" data-review-title></p>
+        <button type="button" class="primary" data-action="apply">Apply</button>
+        <button type="button" data-action="cancel">Cancel</button>
+      </div>
+      <div class="body editor" data-editor></div>
+      <footer>
+        <span class="format-status" data-format-status role="status"></span>
+        <span class="info end up">
+      <button type="button" aria-label="About the format status" aria-describedby="pg-info-format"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 7.75h.01" /></svg></button>
+      <span role="tooltip" id="pg-info-format"><span class="row solo"><span>Whether <code>mermaid-lint fmt --check</code> would pass on this text.</span></span><span class="foot">Formatting is separate from linting: a diagram can be valid and unformatted.</span></span>
+    </span>
+      </footer>
+    </section>
+
+    <section class="pane" aria-label="Results">
+      <header>
+        <div class="tabs" role="tablist" aria-label="Result view">
+          <button type="button" role="tab" id="pg-tab-results" data-tab="results" aria-controls="pg-panel-results" aria-selected="true">Results</button>
+          <button type="button" role="tab" id="pg-tab-review" data-tab="review" aria-controls="pg-panel-review" aria-selected="false" hidden>Review change</button>
+          <button type="button" role="tab" id="pg-tab-config" data-tab="config" aria-controls="pg-panel-config" aria-selected="false">Config</button>
+        </div>
+        <span class="info">
+      <button type="button" aria-label="About the results" aria-describedby="pg-info-results"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 7.75h.01" /></svg></button>
+      <span role="tooltip" id="pg-info-results"><span class="row"><strong>Results</strong><span>What the linter found, then the diagram your cursor is in, drawn once it parses.</span></span><span class="row"><strong>Config</strong><span>The JSON of a <code>.mermaidlintrc.json</code>: rule severities, fences and <code>fmt.indent</code>.</span></span><span class="foot">An error is a diagram mermaid.js cannot parse. A warning comes from a semantic rule.</span></span>
+    </span>
+        <div class="run">
+          <label class="strict">
+            <input type="checkbox" role="switch" data-strict />
+            <span>Strict</span>
+          </label>
+          <span class="info end">
+      <button type="button" aria-label="About strict" aria-describedby="pg-info-strict"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 7.75h.01" /></svg></button>
+      <span role="tooltip" id="pg-info-strict"><span class="row"><strong>Off</strong><span>Only errors fail the run. Warnings are listed but pass.</span></span><span class="row"><strong>On</strong><span>Warnings fail it too. Same as <code>mermaid-lint --strict</code> in CI.</span></span><span class="foot">Warnings come from semantic rules: diagrams that parse but probably render wrong, such as a duplicate node id.</span></span>
+    </span>
+          <button type="button" class="share" data-action="share">Copy share link</button>
+        </div>
+      </header>
+
+      <div class="body results" role="tabpanel" id="pg-panel-results" aria-labelledby="pg-tab-results" data-panel="results">
+        <div class="linter">
+          <p class="summary" data-summary role="status" aria-live="polite">Loading the linter…</p>
+          <ol class="findings" data-findings></ol>
+        </div>
+        <div class="previewer">
+          <h2>Preview</h2>
+          <div class="preview" data-preview></div>
+          <p class="note" data-preview-note></p>
+        </div>
+      </div>
+
+      <div class="body review" role="tabpanel" id="pg-panel-review" aria-labelledby="pg-tab-review" data-panel="review" hidden>
+        <pre class="diff" data-diff></pre>
+      </div>
+
+      <div class="body config" role="tabpanel" id="pg-panel-config" aria-labelledby="pg-tab-config" data-panel="config" hidden>
+        <p class="note">
+          The contents of a <code>.mermaidlintrc.json</code>. Try
+          <code>{`{ "rules": { "prefer-flowchart": "off" }, "fmt": { "indent": 2 } }`}</code>.
+          See the <a href="/configuration/">configuration reference</a>.
+        </p>
+        <textarea data-config spellcheck="false" aria-label="Config, as JSON">{'{}'}</textarea>
+        <p class="config-error" data-config-error role="status" aria-live="polite"></p>
+        <div>
+          <button type="button" data-action="copy-config">Copy as .mermaidlintrc.json</button>
+        </div>
+      </div>
+
+      <footer>
+        <span>Runs in your browser: nothing you paste leaves this page.</span>
+        <span>mermaid-lint {versions.core} · mermaid {versions.mermaid} · merman {versions.merman}</span>
+      </footer>
+    </section>
+  </div>
+</div>
+
+<script>
+  import '../playground/client';
+</script>
+
+<style>
+  /* The playground is an app, not an article: it takes the page's full width
+     and the height under the header. The page title stays for screen readers
+     and search, off screen. */
+  :global(main:has(.playground) .sl-container) {
+    max-width: none;
+  }
+  :global(main:has(.playground) .content-panel) {
+    padding: 0.75rem;
+    border: 0;
+  }
+  :global(main:has(.playground) .content-panel:first-of-type) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  :global(main:has(.playground) footer.sl-flex),
+  :global(main:has(.playground) > footer) {
+    display: none;
+  }
+  :global(main:has(.playground)) {
+    padding-bottom: 0;
+  }
+
+  .playground {
+    --pg-border: var(--sl-color-gray-5);
+    --pg-surface: var(--sl-color-bg-nav);
+    position: relative;
+    display: grid;
+    height: calc(100dvh - var(--sl-nav-height) - 1.5rem);
+    min-height: 30rem;
+    margin: 0;
+    font-size: var(--sl-text-sm);
+  }
+  .pane > header,
+  .pane > footer,
+  .review-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+  }
+  /* A short confirmation ("Link copied."), floated over the bottom of the
+     page so it needs no row of its own. */
+  .notice {
+    position: absolute;
+    z-index: 20;
+    inset-block-end: 4.5rem;
+    inset-inline: 0;
+    width: fit-content;
+    max-width: 90%;
+    margin: 0 auto;
+    padding: 0.4rem 0.9rem;
+    border: 1px solid var(--sl-color-accent);
+    border-radius: 999px;
+    background: var(--sl-color-bg);
+    color: var(--sl-color-white);
+    box-shadow: var(--sl-shadow-md);
+  }
+  .notice:empty {
+    display: none;
+  }
+  /* Actions on the source, in its header: filled, with an icon, so they read
+     as things to press and not as the tabs or the mode switch. */
+  .actions,
+  .run {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-inline-start: auto;
+  }
+  .run {
+    gap: 0.6rem;
+    align-self: center;
+  }
+  .actions > button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.65rem;
+    border-color: transparent;
+    background: var(--sl-color-gray-6);
+    font-weight: 600;
+  }
+  .actions > button:hover:not(:disabled) {
+    background: var(--sl-color-accent-low);
+  }
+  .actions > button svg {
+    width: 0.95rem;
+    height: 0.95rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  /* An "i" that explains the control beside it, on hover or keyboard focus. */
+  .info {
+    position: relative;
+    display: inline-flex;
+  }
+  .info button {
+    display: inline-flex;
+    padding: 0.15rem;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--sl-color-gray-3);
+    cursor: help;
+  }
+  .info button:hover,
+  .info button:focus-visible {
+    color: var(--sl-color-white);
+  }
+  .info svg {
+    width: 1.05rem;
+    height: 1.05rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+  }
+  .info [role='tooltip'] {
+    position: absolute;
+    z-index: 10;
+    inset-block-start: calc(100% + 0.4rem);
+    inset-inline-start: 0;
+    width: max-content;
+    max-width: min(24rem, 80vw);
+    padding: 0.75rem 0.85rem;
+    border: 1px solid var(--pg-border);
+    border-radius: 0.375rem;
+    background: var(--sl-color-bg);
+    color: var(--sl-color-white);
+    box-shadow: var(--sl-shadow-md);
+    font-size: var(--sl-text-xs);
+    line-height: 1.5;
+    font-weight: 400;
+    text-align: start;
+    visibility: hidden;
+  }
+  /* One row per term: the name in its own column, so the rows line up and
+     each explanation wraps under itself, not under the name. */
+  .info .row {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding-block: 0.4rem;
+  }
+  .info .row.solo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .info .row:first-child {
+    padding-block-start: 0;
+  }
+  .info .row + .row {
+    border-block-start: 1px solid var(--pg-border);
+  }
+  .info .foot {
+    display: block;
+    margin-block-start: 0.2rem;
+    padding-block-start: 0.5rem;
+    border-block-start: 1px solid var(--pg-border);
+    color: var(--sl-color-gray-2);
+  }
+  .info code {
+    padding: 0.05rem 0.3rem;
+    border-radius: 0.25rem;
+    background: var(--sl-color-gray-6);
+    font-size: 0.95em;
+    white-space: nowrap;
+  }
+  .info.end [role='tooltip'] {
+    inset-inline: auto 0;
+  }
+  .info.up [role='tooltip'] {
+    inset-block: auto calc(100% + 0.4rem);
+  }
+  .info:hover [role='tooltip'],
+  .info:focus-within [role='tooltip'] {
+    visibility: visible;
+  }
+  .info[data-dismissed] [role='tooltip'] {
+    visibility: hidden;
+  }
+  .group {
+    align-items: center;
+    display: inline-flex;
+    gap: 0.5rem;
+  }
+  button,
+  select,
+  textarea {
+    font: inherit;
+    color: var(--sl-color-white);
+    background: var(--pg-surface);
+    border: 1px solid var(--pg-border);
+    border-radius: 0.375rem;
+  }
+  button,
+  select {
+    padding: 0.3rem 0.75rem;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:hover:not(:disabled) {
+    border-color: var(--sl-color-accent);
+  }
+  button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .modes {
+    display: inline-flex;
+  }
+  .modes button:first-child {
+    border-radius: 0.375rem 0 0 0.375rem;
+  }
+  /* The two share one edge: the second overlaps the first by its border, and
+     the pressed one sits on top so its accent border is whole. */
+  .modes button {
+    position: relative;
+  }
+  .modes button:last-child {
+    border-radius: 0 0.375rem 0.375rem 0;
+    margin-inline-start: -1px;
+  }
+  .modes button[aria-pressed='true'],
+  .modes button:hover {
+    z-index: 1;
+  }
+  .modes button[aria-pressed='true'],
+  .share {
+    background: var(--sl-color-accent-low);
+    border-color: var(--sl-color-accent);
+  }
+  .sidebar > header {
+    padding: 0.5rem;
+    gap: 0.5rem;
+  }
+  .sidebar h2 {
+    flex: 1;
+    margin: 0;
+    padding-inline-start: 0.25rem;
+  }
+  /* The panel icon: no box until hovered, so it reads as a control of the
+     sidebar and not as one more action. Its chevron turns when closed. */
+  .collapse {
+    display: inline-flex;
+    padding: 0.25rem;
+    border-color: transparent;
+    background: none;
+    color: var(--sl-color-gray-2);
+  }
+  .collapse:hover {
+    color: var(--sl-color-white);
+    background: var(--sl-color-gray-6);
+  }
+  .collapse svg {
+    width: 1.1rem;
+    height: 1.1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .collapse .chevron {
+    transform-origin: 14.25px 12px;
+    transition: transform 0.15s;
+  }
+  .playground[data-examples='closed'] .collapse .chevron {
+    transform: rotate(180deg);
+  }
+  /* Closed: a narrow rail that keeps the name and the way back. */
+  .playground[data-examples='closed'] .sidebar > header {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    flex: 1;
+    border-block-end: 0;
+    padding: 0.5rem 0.25rem;
+  }
+  .playground[data-examples='closed'] .sidebar h2 {
+    order: 1;
+    flex: none;
+    padding: 0.25rem 0 0;
+    writing-mode: vertical-rl;
+  }
+  .playground[data-examples='closed'] .sidebar input,
+  .playground[data-examples='closed'] .sidebar > .body {
+    display: none;
+  }
+  .sidebar input {
+    width: 100%;
+    padding: 0.3rem 0.6rem;
+    font: inherit;
+    color: var(--sl-color-white);
+    background: var(--sl-color-bg);
+    border: 1px solid var(--pg-border);
+    border-radius: 0.375rem;
+  }
+  .sidebar > .body {
+    padding: 0.5rem;
+    background: var(--pg-surface);
+  }
+  .sidebar details + details {
+    margin-block-start: 0.25rem;
+  }
+  .sidebar summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.3rem 0.5rem;
+    border-radius: 0.375rem;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  /* One line each: a long name is cut with an ellipsis, never wrapped, so the
+     rows keep one height and the counts stay in a column. */
+  .sidebar .name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sidebar summary::before {
+    flex: none;
+  }
+  .sidebar summary::-webkit-details-marker {
+    display: none;
+  }
+  .sidebar summary::before {
+    content: '';
+    width: 0.4rem;
+    height: 0.4rem;
+    border-inline-end: 2px solid var(--sl-color-gray-3);
+    border-block-end: 2px solid var(--sl-color-gray-3);
+    transform: rotate(-45deg);
+    transition: transform 0.15s;
+  }
+  .sidebar details[open] > summary::before {
+    transform: rotate(45deg);
+  }
+  .sidebar summary:hover {
+    background: var(--sl-color-gray-6);
+  }
+  .sidebar .count {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+    font-weight: 400;
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-3);
+  }
+  .sidebar ul {
+    list-style: none;
+    margin: 0;
+    padding: 0 0 0.25rem 0.9rem;
+  }
+  .sidebar li {
+    margin: 0;
+  }
+  .sidebar li button {
+    display: block;
+    width: 100%;
+    padding: 0.2rem 0.5rem;
+    border-color: transparent;
+    background: none;
+    text-align: start;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--sl-color-gray-2);
+  }
+  .sidebar li button:hover {
+    color: var(--sl-color-white);
+    background: var(--sl-color-gray-6);
+  }
+  .sidebar li button[aria-current='true'] {
+    color: var(--sl-color-white);
+    background: var(--sl-color-accent-low);
+    border-color: var(--sl-color-accent);
+  }
+  .sidebar [hidden] {
+    display: none;
+  }
+  .panes {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.75rem;
+    min-height: 0;
+  }
+  .playground[data-examples='closed'] .panes {
+    grid-template-columns: 2.5rem minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    border: 1px solid var(--pg-border);
+    border-radius: 0.5rem;
+    background: var(--pg-surface);
+    /* `clip`, not `hidden`: a hidden box can still be scrolled by focus. */
+    overflow: clip;
+  }
+  .pane > header {
+    padding: 0.5rem 0.75rem;
+    border-block-end: 1px solid var(--pg-border);
+  }
+  .pane > footer {
+    justify-content: space-between;
+    padding: 0.4rem 0.75rem;
+    border-block-start: 1px solid var(--pg-border);
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-xs);
+  }
+  .pane > .body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    background: var(--sl-color-bg);
+  }
+  .pane > .body[hidden] {
+    display: none;
+  }
+  /* Tabs read as tabs: plain labels on the header's bottom edge, the
+     selected one underlined in the accent, so they differ from the buttons
+     that do something. */
+  .pane > header:has(.tabs) {
+    padding-block: 0;
+    align-items: stretch;
+  }
+  .pane > header:has(.tabs) .info {
+    align-self: center;
+  }
+  .tabs {
+    display: inline-flex;
+    gap: 0.25rem;
+  }
+  .tabs button {
+    padding: 0.65rem 0.6rem;
+    border: 0;
+    border-block-end: 2px solid transparent;
+    border-radius: 0;
+    background: none;
+    color: var(--sl-color-gray-2);
+    font-weight: 600;
+    margin-block-end: -1px;
+  }
+  .tabs button:hover {
+    color: var(--sl-color-white);
+  }
+  .tabs button[aria-selected='true'] {
+    color: var(--sl-color-white);
+    border-block-end-color: var(--sl-color-accent);
+  }
+  .tabs button[hidden] {
+    display: none;
+  }
+  .editor :global(.cm-editor) {
+    height: 100%;
+    font-size: 0.875rem;
+    background: var(--sl-color-bg);
+    color: var(--sl-color-white);
+  }
+  .editor :global(.cm-scroller) {
+    font-family: var(--__sl-font-mono);
+  }
+  .editor :global(.cm-gutters) {
+    background: var(--pg-surface);
+    color: var(--sl-color-gray-3);
+    border-inline-end: 1px solid var(--pg-border);
+  }
+  .editor :global(.cm-activeLine),
+  .editor :global(.cm-activeLineGutter) {
+    background: color-mix(in srgb, var(--sl-color-accent) 10%, transparent);
+  }
+  .editor :global(.cm-cursor) {
+    border-left-color: var(--sl-color-white);
+  }
+  .editor :global(.cm-tooltip) {
+    background: var(--pg-surface);
+    color: var(--sl-color-white);
+    border: 1px solid var(--pg-border);
+  }
+  .results {
+    display: flex;
+    flex-direction: column;
+  }
+  .linter {
+    padding: 0.75rem;
+    max-height: 50%;
+    overflow: auto;
+    flex-shrink: 0;
+    border-block-end: 1px solid var(--pg-border);
+  }
+  .previewer {
+    flex: 1;
+    min-height: 8rem;
+    padding: 0.75rem;
+    overflow: auto;
+    background: var(--diagram-surface);
+  }
+  h2 {
+    font-size: var(--sl-text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--sl-color-gray-3);
+    margin: 0 0 0.5rem;
+  }
+  .summary {
+    margin: 0;
+    font-weight: 600;
+  }
+  .summary[data-verdict='fail'] {
+    color: var(--sl-color-red-high);
+  }
+  .summary[data-verdict='pass'] {
+    color: var(--sl-color-green-high);
+  }
+  .findings {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .findings :global(.finding) {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    gap: 0.5rem;
+    align-items: start;
+    margin-block-start: 0.5rem;
+    padding-block-start: 0.5rem;
+    border-block-start: 1px solid var(--pg-border);
+  }
+  .findings :global(.where) {
+    font-family: var(--__sl-font-mono);
+    padding: 0 0.4rem;
+  }
+  .findings :global(.severity) {
+    font-weight: 600;
+  }
+  .findings :global(.error .severity) {
+    color: var(--sl-color-red-high);
+  }
+  .findings :global(.warning .severity) {
+    color: var(--sl-color-orange-high);
+  }
+  .findings :global(p) {
+    margin: 0;
+  }
+  .findings :global(.message) {
+    white-space: pre-wrap;
+  }
+  .findings :global(.suggestion),
+  .findings :global(.rule),
+  .findings :global(details) {
+    display: block;
+    margin-block-start: 0.25rem;
+    color: var(--sl-color-gray-2);
+  }
+  .findings :global(pre) {
+    white-space: pre-wrap;
+    margin: 0.25rem 0 0;
+    font-size: 0.8125rem;
+  }
+  .preview :global(svg) {
+    display: block;
+    margin: 0 auto;
+    max-width: 100%;
+    height: auto;
+  }
+  .note {
+    margin: 0;
+    color: var(--sl-color-gray-2);
+  }
+  .format-status[data-formatted='false'] {
+    color: var(--sl-color-orange-high);
+  }
+  .note:empty,
+  .config-error:empty {
+    display: none;
+  }
+  .review,
+  .config {
+    padding: 0.75rem;
+  }
+  /* A change waiting for a yes: a coloured band right under the buttons that
+     asked for it, so it cannot be missed, with Apply as the one solid button
+     on the page. */
+  .review-bar {
+    padding: 0.5rem 0.75rem;
+    border-block-end: 1px solid var(--sl-color-accent);
+    background: var(--sl-color-accent-low);
+    animation: review-in 0.2s ease-out;
+  }
+  .review-bar[hidden] {
+    display: none;
+  }
+  @keyframes review-in {
+    from {
+      opacity: 0;
+      transform: translateY(-0.4rem);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .review-bar {
+      animation: none;
+    }
+  }
+  .review-title {
+    flex: 1;
+    margin: 0;
+    font-weight: 600;
+  }
+  .primary {
+    border-color: var(--sl-color-accent);
+    background: var(--sl-color-accent);
+    color: var(--sl-color-black);
+    font-weight: 700;
+  }
+  .primary:hover:not(:disabled) {
+    filter: brightness(1.1);
+  }
+  .diff {
+    margin: 0;
+    font-size: 0.8125rem;
+    white-space: pre-wrap;
+  }
+  .diff :global(.del) {
+    color: var(--sl-color-red-high);
+  }
+  .diff :global(.add) {
+    color: var(--sl-color-green-high);
+  }
+  .diff :global(.same) {
+    color: var(--sl-color-gray-3);
+  }
+  .config:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .config textarea {
+    flex: 1;
+    min-height: 10rem;
+    width: 100%;
+    padding: 0.5rem;
+    font-family: var(--__sl-font-mono);
+    resize: none;
+  }
+  .config-error {
+    margin: 0;
+    color: var(--sl-color-orange-high);
+  }
+  /* A switch, since it turns a mode on: the native checkbox restyled, so it
+     keeps its keyboard and form behaviour. */
+  .strict {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .strict input {
+    appearance: none;
+    position: relative;
+    width: 2rem;
+    height: 1.15rem;
+    margin: 0;
+    border: 1px solid var(--pg-border);
+    border-radius: 999px;
+    background: var(--sl-color-gray-6);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .strict input::after {
+    content: '';
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 0.15rem;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 50%;
+    background: var(--sl-color-gray-2);
+    transform: translateY(-50%);
+    transition: transform 0.15s, background 0.15s;
+  }
+  .strict input:checked {
+    border-color: var(--sl-color-accent);
+    background: var(--sl-color-accent-low);
+  }
+  .strict input:checked::after {
+    background: var(--sl-color-accent);
+    transform: translate(0.85rem, -50%);
+  }
+  .strict input:focus-visible {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 2px;
+  }
+  .strict + .info {
+    margin-inline-start: -0.4rem;
+  }
+  @media (max-width: 50rem) {
+    .playground {
+      height: auto;
+    }
+    .panes,
+    .playground[data-examples='closed'] .panes {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .pane {
+      height: 60dvh;
+    }
+    .pane.sidebar,
+    .pane.sidebar + .pane {
+      height: 45dvh;
+    }
+    /* Stacked, the closed rail lies flat: one row with the name and icon. */
+    .playground[data-examples='closed'] .pane.sidebar {
+      height: auto;
+    }
+    .playground[data-examples='closed'] .sidebar > header {
+      flex-direction: row;
+      padding: 0.5rem;
+    }
+    .playground[data-examples='closed'] .sidebar h2 {
+      order: 0;
+      flex: 1;
+      padding: 0 0 0 0.25rem;
+      writing-mode: horizontal-tb;
+    }
+  }
+</style>

@@ -191,6 +191,25 @@ for (const block of blocks) {
 }
 ```
 
+## In the browser
+
+`@mermaid-lint/core/browser` exports the same functions for text already in
+memory: `lintDocument`, `lintMarkdown`, `blockToDiagnostics`, `fixText`,
+`formatText`, `fixAndFormat`, `validateConfig` and `explainRule`. The
+[playground](https://mermaidlint.com/playground/) runs on it.
+
+```js
+import { lintDocument } from '@mermaid-lint/core/browser';
+
+const { blocks } = await lintDocument('notes.md', text);
+```
+
+It needs a bundler, which resolves `mermaid` and merman's WASM as it would for
+any browser dependency. Nothing in it reads a file, so there is no config
+loading, file discovery or `"mermaid": "project"`, and
+`click-target-not-found` reports nothing. It never calls
+`mermaid.initialize`: the page keeps its own `securityLevel` and theme.
+
 ## API reference
 
 Full generated API reference: https://mermaidlint.com/api/

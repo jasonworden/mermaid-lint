@@ -2,6 +2,9 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import type { MermanResult } from './host.js';
+
+export type { MermanResult } from './host.js';
 
 const _require = createRequire(import.meta.url);
 
@@ -50,13 +53,6 @@ function loadGlue(): Promise<MermanGlue> {
     });
   }
   return _gluePromise;
-}
-
-/** @internal */
-export interface MermanResult {
-  valid: boolean;
-  code_name: string;
-  error?: string;
 }
 
 /** @internal */

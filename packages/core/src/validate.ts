@@ -3,13 +3,12 @@ import { explainParseError } from './explain/index.js';
 import { parseRawError } from './explain/parse-raw.js';
 import type { Block } from './extract.js';
 import { locateFrontmatter, locateHeader } from './header.js';
+import { host } from './host.js';
 import {
   BUNDLED,
   type MermaidLike,
   type MermaidSource,
-  loadMermaid,
-} from './mermaid-source.js';
-import { validateWithMerman } from './merman.js';
+} from './mermaid-types.js';
 import { parsedLineToBodyLine } from './preprocess.js';
 import { RULE_DEFAULTS, type ResolvedRules } from './rules.js';
 import { type SemanticWarning, checkSemantics } from './semantic/index.js';
@@ -118,7 +117,9 @@ export interface ValidateOptions {
 }
 
 function getMermaid(source: MermaidSource): Promise<MermaidLike> {
-  return loadMermaid(source).then((l) => l.mermaid);
+  return host()
+    .loadMermaid(source)
+    .then((l) => l.mermaid);
 }
 
 /**
@@ -1076,8 +1077,9 @@ export async function validateBlock(
   // stays lazy: a block merman settles never imports it.
   const source = options.mermaid ?? BUNDLED;
   const matchesBundled =
-    source.from === 'bundled' || (await loadMermaid(source)).matchesBundled;
-  const mermanResult = await validateWithMerman(body);
+    source.from === 'bundled' ||
+    (await host().loadMermaid(source)).matchesBundled;
+  const mermanResult = await host().validateWithMerman(body);
 
   // merman's acceptances were only checked against the bundled mermaid, so
   // any other version decides every block itself.

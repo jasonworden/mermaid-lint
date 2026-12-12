@@ -1,12 +1,14 @@
 ---
-// Starlight's SocialIcons (0.43.2) with one change: the links open in a new
-// tab, so leaving for GitHub doesn't lose the docs page.
+// Starlight's SocialIcons (0.43.2) with two changes: the links open in a new
+// tab, so leaving for GitHub doesn't lose the docs page, and a link to the
+// playground comes first, so every page's header has one.
 import config from 'virtual:starlight/user-config';
 import { Icon } from '@astrojs/starlight/components';
 
 const links = config.social || [];
 ---
 
+<a href="/playground/" class="playground-link">Playground</a>
 {
   links.length > 0 && (
     <>
@@ -29,6 +31,11 @@ const links = config.social || [];
     }
     a:hover {
       color: var(--sl-color-white);
+    }
+    .playground-link {
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
     }
   }
 </style>

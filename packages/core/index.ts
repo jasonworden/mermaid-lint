@@ -1,3 +1,5 @@
+// Registers the Node host; must stay the first import.
+import './src/host-node.js';
 export { bodyLineToFileLine, extractMermaidBlocks } from './src/extract.js';
 export type { Block, ExtractOptions } from './src/extract.js';
 export { ALL_FENCE_MARKERS, isFenceMarker } from './src/fences.js';
