@@ -206,7 +206,7 @@ For inline PR annotations, use the action:
 ```
 
 See [mermaid-lint-action](https://github.com/jasonworden/mermaid-lint-action)
-for full options and inline PR annotation support.
+([GitHub Marketplace](https://github.com/marketplace/actions/mermaid-lint)) for full options and inline PR annotation support.
 
 ### Check diagram formatting
 
