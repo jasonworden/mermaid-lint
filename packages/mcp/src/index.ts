@@ -1,4 +1,4 @@
-export { createServer } from './server.js';
+export { MAX_DIAGRAM_LENGTH, createServer } from './server.js';
 export type { ServerOptions } from './server.js';
 export { explainRules } from './explain.js';
 export type { ExplainResult, RuleExplanation } from './explain.js';

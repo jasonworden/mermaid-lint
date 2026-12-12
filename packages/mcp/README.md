@@ -65,7 +65,7 @@ It returns `{ ok, errors, warnings, diagramCount, diagrams, engine, formatted }`
   "warnings": [],
   "diagramCount": 1,
   "diagrams": [{ "type": "sequenceDiagram", "line": 1 }],
-  "engine": { "core": "0.74.2", "mermaid": "12.4.1", "merman": "0.12.2" },
+  "engine": { "core": "0.74.3", "mermaid": "12.4.1", "merman": "0.12.2" },
   "formatted": true
 }
 ```
@@ -358,6 +358,10 @@ A [prompt](https://modelcontextprotocol.io/specification/latest/server/prompts) 
 
 The message tells the model to call [`tidy_mermaid`](#the-tidy_mermaid-tool) for the fixed and formatted text, fix what its `validation` still reports by hand (pointing it at `explain_rule` and the rule resources), and call `validate_mermaid` on the result, stopping only when it reports `ok` and `formatted` both true, then save or show the text. The prompt calls no tool itself and has no logic of its own.
 
+## Input size
+
+Each tool's `diagram` takes at most 1,000,000 characters (`MAX_DIAGRAM_LENGTH`, exported by the package), about 1 MB of plain text. A longer one fails the call with a tool error before anything is parsed. The server runs mermaid.js in its own process on whatever text a client sends, so the cap keeps one oversized call from tying it up. It is far above any real diagram or Markdown file: pass one file at a time. The `tidy_diagram` prompt's `diagram` argument has no cap, because it is only placed in the prompt's text.
+
 ## Server instructions
 
 At initialization the server sends the client a short instruction: call `validate_mermaid` on every Mermaid diagram you write or edit, before showing or saving it, pass `path` when the diagram belongs in a file, and call again after fixing what it reports. It spells out the order: `validate_mermaid`, then `fix_mermaid` for errors marked `fixable`, then `format_mermaid`, which `validate_mermaid`'s `formatted` says is needed when it is `false`, and it names `tidy_mermaid` as the one call that makes both of the last two steps and returns the text ready to save. `fix_mermaid`'s own description also says to call `format_mermaid` on its result, or `tidy_mermaid` instead. Clients differ in whether they pass server instructions to the model, so the tool's own description carries the same guidance.
@@ -413,6 +417,7 @@ A CLI feature the server lacks gets its own tool calling the same core function,
 
 ```ts
 import {
+  MAX_DIAGRAM_LENGTH,
   createServer,
   explainRules,
   ruleDocument,
