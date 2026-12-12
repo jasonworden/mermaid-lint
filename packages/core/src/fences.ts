@@ -95,3 +95,35 @@ export function makeFenceCloseRe(indent: string, marker: string): RegExp {
   const char = escapeRe(marker[0]);
   return new RegExp(`^${escapeRe(indent)}${char}{${marker.length},}\\s*$`);
 }
+
+// An opening fence of any language. A backtick fence's info string cannot
+// contain a backtick (CommonMark), which is what keeps a one-line
+// ```` ```code``` ```` span from being read as an opener.
+const ANY_FENCE_OPEN_RE = /^[ \t]*(?:(`{3,})[^`\n]*|(~{3,})[^\n]*)$/;
+
+/**
+ * If `lines[i]` opens a fenced code block, return the index of the line after
+ * its closing fence (or `lines.length` when it never closes); otherwise return
+ * `i`. The mermaid scanners call this on every line that is not a `mermaid`
+ * opener they recognize, so a fence that merely *contains* a
+ * ```` ```mermaid ```` fence (a four-backtick or `~~~~` block quoting Markdown,
+ * say) is stepped over whole and its contents stay content.
+ *
+ * Both marker chars always count here, whatever the `fences` option says: the
+ * option picks which `mermaid` fences to act on, not what Markdown is. The
+ * closer may sit at any indent, so a fence closed at a different indent than
+ * it opened (legal CommonMark) hides as little of the document as possible.
+ *
+ * @internal
+ */
+export function skipFencedBlock(lines: readonly string[], i: number): number {
+  const m = ANY_FENCE_OPEN_RE.exec(lines[i]);
+  if (!m) return i;
+  const run = m[1] ?? m[2];
+  const closeRe = new RegExp(
+    `^[ \\t]*${escapeRe(run[0])}{${run.length},}\\s*$`,
+  );
+  let j = i + 1;
+  while (j < lines.length && !closeRe.test(lines[j])) j++;
+  return Math.min(j + 1, lines.length);
+}

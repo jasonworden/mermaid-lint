@@ -3,6 +3,7 @@ import {
   type FenceMarker,
   makeFenceCloseRe,
   makeFenceOpenRe,
+  skipFencedBlock,
 } from './fences.js';
 import { locateFrontmatter } from './header.js';
 import { detectDiagramType } from './type-detect.js';
@@ -115,8 +116,11 @@ function fixMarkdown(src: string, fences: readonly FenceMarker[]): string {
   while (i < lines.length) {
     const m = openRe?.exec(lines[i]);
     if (!m) {
-      result.push(lines[i]);
-      i++;
+      // A fence of any other kind is copied through whole: a mermaid fence
+      // quoted inside it is content, not a diagram to fix.
+      const next = Math.max(skipFencedBlock(lines, i), i + 1);
+      result.push(...lines.slice(i, next));
+      i = next;
       continue;
     }
 

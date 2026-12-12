@@ -153,6 +153,78 @@ describe('extractMermaidBlocks', () => {
     const blocks = extractMermaidBlocks('test.md', md, { fences: [] });
     expect(blocks).toHaveLength(0);
   });
+
+  describe('a mermaid fence inside another fence', () => {
+    const inner = '```mermaid\nflowchart LR\n    a --> a\n```';
+    const real = '```mermaid\nflowchart LR\n  A-->B\n```\n';
+
+    it('is content of a longer backtick fence', () => {
+      const md = `\`\`\`\`\n${inner}\n\`\`\`\`\n`;
+      expect(extractMermaidBlocks('test.md', md)).toHaveLength(0);
+    });
+
+    it('is content of a longer backtick fence with an info string', () => {
+      const md = `\`\`\`\`text\n${inner}\n\`\`\`\`\n`;
+      expect(extractMermaidBlocks('test.md', md)).toHaveLength(0);
+    });
+
+    it('is content of a longer tilde fence', () => {
+      const md = '~~~~text\n~~~mermaid\nflowchart LR\n    a --> a\n~~~\n~~~~\n';
+      expect(extractMermaidBlocks('test.md', md)).toHaveLength(0);
+    });
+
+    it('is content of a fence of the other char, whatever its length', () => {
+      const md = `~~~markdown\n${inner}\n~~~\n`;
+      expect(extractMermaidBlocks('test.md', md)).toHaveLength(0);
+    });
+
+    it('is content of an indented outer fence', () => {
+      const md =
+        '- item\n\n  ````md\n  ```mermaid\n  flowchart LR\n  ```\n  ````\n';
+      expect(extractMermaidBlocks('test.md', md)).toHaveLength(0);
+    });
+
+    it('still extracts a diagram after the outer fence closes', () => {
+      const md = `\`\`\`\`text\n${inner}\n\`\`\`\`\n\n${real}`;
+      const blocks = extractMermaidBlocks('test.md', md);
+      expect(blocks).toHaveLength(1);
+      expect(blocks[0].line).toBe(8);
+      expect(blocks[0].body).toBe('flowchart LR\n  A-->B');
+    });
+
+    it('is content of an outer fence that never closes', () => {
+      const md = `\`\`\`\`text\n${inner}\n`;
+      expect(extractMermaidBlocks('test.md', md)).toHaveLength(0);
+    });
+
+    it('is content of a mermaid fence whose marker is switched off', () => {
+      const md = `~~~~mermaid\n${inner}\n~~~~\n`;
+      const blocks = extractMermaidBlocks('test.md', md, {
+        fences: ['backtick'],
+      });
+      expect(blocks).toHaveLength(0);
+    });
+
+    it('does not take a one-line code span for an opening fence', () => {
+      // A backtick fence's info string cannot hold a backtick, so the first
+      // line is a paragraph and the diagram below it is real.
+      const md = `\`\`\`not a fence\`\`\`\n\n${real}`;
+      expect(extractMermaidBlocks('test.md', md)).toHaveLength(1);
+    });
+
+    it('closes an outer fence whose closer sits at another indent', () => {
+      const md = `  \`\`\`\`text\n${inner}\n\`\`\`\`\n\n${real}`;
+      const blocks = extractMermaidBlocks('test.md', md);
+      expect(blocks).toHaveLength(1);
+      expect(blocks[0].line).toBe(8);
+    });
+
+    it('leaves a blockquoted fence alone, nested or not', () => {
+      // The extractor does not read fences inside a blockquote at all.
+      const md = '> ````text\n> ```mermaid\n> flowchart LR\n> ```\n> ````\n';
+      expect(extractMermaidBlocks('test.md', md)).toHaveLength(0);
+    });
+  });
 });
 
 describe('bodyLineToFileLine', () => {
