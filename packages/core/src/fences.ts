@@ -89,6 +89,8 @@ export interface FencedBlock {
   end: number;
   /** False when the fence never closes and so runs to the end of the document. */
   closed: boolean;
+  /** The opening run, e.g. ```` ``` ```` or `~~~~`: its char and length. */
+  marker: string;
 }
 
 /**
@@ -118,7 +120,7 @@ export function scanFencedBlock(
   let j = i + 1;
   while (j < lines.length && !closeRe.test(lines[j])) j++;
   const closed = j < lines.length;
-  return { end: closed ? j + 1 : lines.length, closed };
+  return { end: closed ? j + 1 : lines.length, closed, marker: run };
 }
 
 /**
