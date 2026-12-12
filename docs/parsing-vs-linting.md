@@ -82,20 +82,34 @@ Two layers, two meanings:
    a diagram that cannot render is reported as clean. That is why the fast path
    asks a second question before trusting a `valid` verdict — see
    `mermanVerdictIsTrustworthy` in
-   [`validate.ts`](../packages/core/src/validate.ts). The gaps are of two
-   kinds ([#153](https://github.com/jasonworden/mermaid-lint/issues/153)).
-   Where merman is loose across a whole diagram type, the type never takes the
-   fast path: class diagrams (a line of stray punctuation is skipped rather
-   than rejected), `block`, `mindmap`, `kanban`, `eventmodeling`, and
-   `agentflow`. Where the gap has one recognizable shape, only that shape
-   defects and the type keeps its fast path: a flowchart direction outside
-   `TB TD BT RL LR v ^ < >`, a `subgraph` title whose `[` is never closed, a
-   header line that appears twice, and a `classDef`/`style`/`linkStyle`/`class`/
-   `click` statement in anything but its plain form (too few arguments, a stray
-   quote, a misplaced `;`). One gap is neither: merman trims each line before
-   reading it and most of mermaid's grammars do not, so a line ending in a
-   space, a tab or a comma is a parse error in a dozen of them and valid to
-   merman. Any diagram with such a line goes to mermaid.js, whatever its type.
+   [`validate.ts`](../packages/core/src/validate.ts). The gaps
+   ([#153](https://github.com/jasonworden/mermaid-lint/issues/153),
+   [#387](https://github.com/jasonworden/mermaid-lint/pull/387)) are of three
+   kinds.
+
+   - **A whole diagram type.** Where merman is loose in many unrelated ways,
+     the type never takes the fast path: class diagrams (a line of stray
+     punctuation is skipped rather than rejected), `block`, `mindmap`,
+     `kanban`, `eventmodeling`, `agentflow`, C4, `quadrantChart`, `xychart`,
+     `requirementDiagram`, `ishikawa`, `radar-beta`, `treemap`, `wardley-beta`,
+     and the railroad family. The header is matched by prefix and without
+     regard to letter case, as mermaid detects it.
+   - **A construct, in any type.** A diagram that uses one of these goes to
+     mermaid.js: a `%%{...}%%` directive, a frontmatter block, a `@{...}` data
+     block, a `click` statement, an `accTitle` or `accDescr` in anything but
+     the plain `accTitle: text` form, a `%%` comment that is empty or follows
+     other text on its line, an empty string (`""`), whitespace other than a
+     space or a tab, a carriage return without a line feed, and an id that
+     names a member of every JavaScript object (`constructor`, `__proto__`).
+     merman also trims each line before reading it and most of mermaid's
+     grammars do not, so a line ending in a space, a tab, a comma or a colon
+     counts as such a construct.
+   - **One recognizable shape.** Only that shape defects and the type keeps
+     its fast path: a flowchart direction outside `TB TD BT RL LR v ^ < >`, a
+     `subgraph` title whose `[` is never closed, a header line that appears
+     twice, and a `classDef`/`style`/`linkStyle`/`class` statement in anything
+     but its plain form (too few arguments, a stray quote, a misplaced `;`, or
+     a place after a `;` on another statement's line).
 
    That check is a floor, not a proof — it cannot cover a gap nobody has hit
    yet. The backstop is `parity.test.ts`, which asserts the *pipeline* rejects

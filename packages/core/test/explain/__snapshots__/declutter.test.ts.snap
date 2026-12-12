@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`golden output over the invalid parity fixtures > translates all 45 invalid fixtures 1`] = `
+exports[`golden output over the invalid parity fixtures > translates all 70 invalid fixtures 1`] = `
 {
   "agentflow-unclosed-label.mmd": {
     "explanation": {
@@ -20,6 +20,12 @@ exports[`golden output over the invalid parity fixtures > translates all 45 inva
       "message": "expected the end of the diagram, found \`end\`",
     },
     "family": "jison-parse",
+  },
+  "c4-space-before-arguments.mmd": {
+    "explanation": {
+      "message": "unrecognized text",
+    },
+    "family": "jison-lexical",
   },
   "c4-title-semicolon.mmd": {
     "explanation": {
@@ -63,10 +69,22 @@ exports[`golden output over the invalid parity fixtures > translates all 45 inva
     },
     "family": "langium",
   },
+  "flowchart-acc-descr-in-subgraph-name.mmd": {
+    "explanation": {
+      "message": "expected \`subgraph\`, \`end\`, \`&\`, \`:\`, \`v\`, or 18 more, found the end of the line",
+    },
+    "family": "jison-parse",
+  },
   "flowchart-bad-bracket.mmd": {
     "explanation": {
       "message": "node label opened with \`[\` was never closed",
       "suggestion": "  A[unclosed bracket] --> B",
+    },
+    "family": "jison-parse",
+  },
+  "flowchart-class-after-semicolon-junk.mmd": {
+    "explanation": {
+      "message": "expected \`;\`, \`&\`, \`:\`, \`v\`, \`default\`, or 9 more, found a space",
     },
     "family": "jison-parse",
   },
@@ -94,9 +112,21 @@ exports[`golden output over the invalid parity fixtures > translates all 45 inva
     },
     "family": "jison-parse",
   },
+  "flowchart-click-after-semicolon.mmd": {
+    "explanation": {
+      "message": "expected \`;\`, the end of the line, the end of the diagram, \`CALLBACKARGS\`, or a space, found \`CALLBACKNAME\`",
+    },
+    "family": "jison-parse",
+  },
   "flowchart-click-bare.mmd": {
     "explanation": {
       "message": "expected \`&\`, \`:\`, \`v\`, \`,\`, \`#\`, or 9 more, found the end of the line",
+    },
+    "family": "jison-parse",
+  },
+  "flowchart-click-callback-no-parens.mmd": {
+    "explanation": {
+      "message": "expected \`;\`, the end of the line, the end of the diagram, \`CALLBACKARGS\`, or a space, found \`CALLBACKNAME\`",
     },
     "family": "jison-parse",
   },
@@ -105,6 +135,18 @@ exports[`golden output over the invalid parity fixtures > translates all 45 inva
       "message": "expected \`;\`, the end of the line, the end of the diagram, or a space, found the end of the line",
     },
     "family": "jison-parse",
+  },
+  "flowchart-data-block-null.mmd": {
+    "explanation": {
+      "message": "Cannot read properties of null (reading 'shape')",
+    },
+    "family": "module",
+  },
+  "flowchart-frontmatter-bad-config.mmd": {
+    "explanation": {
+      "message": "Cannot create property 'displayMode' on number '5'",
+    },
+    "family": "module",
   },
   "flowchart-invalid-direction.mmd": {
     "explanation": {
@@ -129,6 +171,12 @@ exports[`golden output over the invalid parity fixtures > translates all 45 inva
       "message": "expected \`&\`, \`:\`, \`|\`, \`v\`, \`default\`, or 8 more, found the end of the diagram",
     },
     "family": "jison-parse",
+  },
+  "flowchart-object-member-id.mmd": {
+    "explanation": {
+      "message": "prims[type].hasOwnProperty is not a function",
+    },
+    "family": "module",
   },
   "flowchart-style-css-function.mmd": {
     "explanation": {
@@ -161,6 +209,30 @@ exports[`golden output over the invalid parity fixtures > translates all 45 inva
     },
     "family": "jison-parse",
   },
+  "gantt-click-href-no-space.mmd": {
+    "explanation": {
+      "message": "expected \`callbackname\` or \`href\`, found \`taskTxt\`",
+    },
+    "family": "jison-parse",
+  },
+  "gantt-directive-bad-init.mmd": {
+    "explanation": {
+      "message": "Cannot create property 'wrap' on string '5'",
+    },
+    "family": "module",
+  },
+  "ishikawa-mixed-case-header.mmd": {
+    "explanation": {
+      "message": "expected the end of the line, the end of the diagram, or \`SPACELINE\`, found text",
+    },
+    "family": "jison-parse",
+  },
+  "ishikawa-uppercase-child.mmd": {
+    "explanation": {
+      "message": "expected the end of the line, the end of the diagram, text, or \`SPACELINE\`, found \`ISHIKAWA\`",
+    },
+    "family": "jison-parse",
+  },
   "kanban-punctuated-header.mmd": {
     "explanation": {
       "message": "unrecognized text",
@@ -179,15 +251,33 @@ exports[`golden output over the invalid parity fixtures > translates all 45 inva
     },
     "family": "jison-parse",
   },
+  "quadrant-axis-short-arrow.mmd": {
+    "explanation": {
+      "message": "unrecognized text",
+    },
+    "family": "jison-lexical",
+  },
   "quadrant-classdef-no-styles.mmd": {
     "explanation": {
       "message": "expected \`v\`, \`-\`, \`default\`, \`,\`, \`:\`, or 8 more, found the end of the line",
     },
     "family": "jison-parse",
   },
+  "radar-axis-keyword-prefix.mmd": {
+    "explanation": {
+      "message": "expected \`ID\`, found \` title\`",
+    },
+    "family": "langium",
+  },
   "radar-unclosed-curve.mmd": {
     "explanation": {
       "message": "expected \`ID\`, found \`2\`",
+    },
+    "family": "langium",
+  },
+  "railroad-abnf-two-rules-line.mmd": {
+    "explanation": {
+      "message": "expected \`;\`, found \`\`",
     },
     "family": "langium",
   },
@@ -206,6 +296,12 @@ exports[`golden output over the invalid parity fixtures > translates all 45 inva
   "requirement-trailing-comma.mmd": {
     "explanation": {
       "message": "expected the end of the line, found \`,\`",
+    },
+    "family": "jison-parse",
+  },
+  "requirement-value-dash.mmd": {
+    "explanation": {
+      "message": "expected the end of the line, found \`LINE\`",
     },
     "family": "jison-parse",
   },
@@ -233,11 +329,47 @@ exports[`golden output over the invalid parity fixtures > translates all 45 inva
     },
     "family": "jison-parse",
   },
+  "state-note-empty-string.mmd": {
+    "explanation": {
+      "message": "expected \`NOTE_TEXT\`, \`left_of\`, or \`right_of\`, found \`AS\`",
+    },
+    "family": "jison-parse",
+  },
+  "state-transition-empty-label.mmd": {
+    "explanation": {
+      "message": "expected \`}\`, \`note\`, the end of the line, \`DESCR\`, \`-->\`, or 25 more, found an unexpected character",
+    },
+    "family": "jison-parse",
+  },
   "swimlane-unclosed-subgraph-title.mmd": {
     "explanation": {
       "message": "expected \`]\`, \`)))\`, \`)\`, \`])\`, \`]]\`, or 9 more, found \`[\`",
     },
     "family": "jison-parse",
+  },
+  "timeline-bare-comment-first.mmd": {
+    "explanation": {
+      "message": "expected \`timeline\`, \`timeline_lr\`, or \`timeline_td\`, found the end of the line",
+    },
+    "family": "jison-parse",
+  },
+  "timeline-event-trailing-colon.mmd": {
+    "explanation": {
+      "message": "expected the end of the diagram, the end of the line, \`title\`, \`acc_title\`, \`acc_descr\`, or 5 more, found an unexpected character",
+    },
+    "family": "jison-parse",
+  },
+  "timeline-header-unicode-indent.mmd": {
+    "explanation": {
+      "message": "expected \`timeline\`, \`timeline_lr\`, or \`timeline_td\`, found the end of the line",
+    },
+    "family": "jison-parse",
+  },
+  "treemap-space-before-selector.mmd": {
+    "explanation": {
+      "message": "expected \`STRING2\` or \`CLASS_DEF\`, found \`:::\`",
+    },
+    "family": "langium",
   },
   "treemap-unrecognized-text.mmd": {
     "explanation": {
@@ -250,6 +382,12 @@ exports[`golden output over the invalid parity fixtures > translates all 45 inva
       "message": "Line 2: Unexpected indentation without box-drawing characters. In box-drawing format, use ├── or └── prefixes for indented nodes.",
     },
     "family": "module",
+  },
+  "treeview-header-comment-glued.mmd": {
+    "explanation": {
+      "message": "expected \`treeView-beta\`, found \`treeView-beta%% files\`",
+    },
+    "family": "langium",
   },
   "treeview-repeated-header.mmd": {
     "explanation": {
@@ -274,6 +412,18 @@ exports[`golden output over the invalid parity fixtures > translates all 45 inva
       "message": "expected \`,\`, found \`]\`",
     },
     "family": "langium",
+  },
+  "wardley-numeric-name.mmd": {
+    "explanation": {
+      "message": "expected \`STRING\`, \`ID\`, or \`NAME_WITH_SPACES\`, found \`12\`",
+    },
+    "family": "langium",
+  },
+  "xychart-axis-title-with-number.mmd": {
+    "explanation": {
+      "message": "expected \`ARROW_DELIMITER\`, found the end of the line",
+    },
+    "family": "jison-parse",
   },
 }
 `;

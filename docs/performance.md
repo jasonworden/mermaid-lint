@@ -9,8 +9,10 @@ mermaid-lint uses a two-tier parser:
   precise line/column diagnostics.
 
 This avoids paying the mermaid.js + jsdom startup cost for valid diagrams of
-most types. [By diagram type](#by-diagram-type) lists the ones that still pay
-it.
+the most used types (flowchart, sequence, state, ER, gantt, pie and a few
+more), written without the constructs the fast path does not trust.
+[By diagram type](#by-diagram-type) lists what still pays it; 15 of the 32
+types always do.
 
 ## Benchmarks
 
@@ -60,12 +62,19 @@ or class.
 
 Class and mindmap diagrams stand apart because they never take the fast path.
 merman accepts malformed bodies of those types, and of `block`, `kanban`,
-`eventmodeling`, and `agentflow`, so a "valid" from it would report a broken
+`eventmodeling`, `agentflow`, C4, `quadrantChart`, `xychart`,
+`requirementDiagram`, `ishikawa`, `radar-beta`, `treemap`, `wardley-beta` and
+the railroad family, so a "valid" from it would report a broken
 diagram as clean; mermaid.js is always consulted instead (see
 [parsing-vs-linting.md](parsing-vs-linting.md)). A file containing any one such
 diagram pays mermaid.js startup, about 240 ms here, plus roughly 4.5 ms per
 class diagram or 1.4 ms per mindmap. That is why two class diagrams in a
 twenty-diagram file cost about as much as ten of them alone.
+
+The same goes for a diagram of any type that uses a construct merman reads
+loosely: a directive, frontmatter, a `@{...}` data block, a `click`, an
+`accDescr { }` block and a few rarer ones, listed in
+[parsing-vs-linting.md](parsing-vs-linting.md).
 
 Those two per-diagram costs are mermaid's own, and mermaid 12 raised them: on
 mermaid 11.16 (v0.53.3) the same benchmark measured about 3.5 ms per class
