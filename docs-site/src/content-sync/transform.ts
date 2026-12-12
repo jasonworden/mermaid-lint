@@ -24,7 +24,10 @@ interface MdNode {
 
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const GITHUB = 'https://github.com/jasonworden/mermaid-lint';
-const SITE = 'https://docs.mermaidlint.com';
+const SITE = 'https://mermaidlint.com';
+// The site's old host, which now redirects to SITE. Links to it still count as
+// links to the site.
+const OLD_SITE = 'https://docs.mermaidlint.com';
 const EXTERNAL = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
 const IMAGE_EXT = /\.(?:png|svg|gif|jpe?g|webp)$/i;
 
@@ -250,6 +253,9 @@ export function resolveLink(
   // no file in the repo (one per rule), becomes a path: it then works in a
   // dev server and preview, and the link validator checks it.
   if (href.startsWith(`${SITE}/`)) return site(href.slice(SITE.length));
+  if (href.startsWith(`${OLD_SITE}/`)) {
+    return site(href.slice(OLD_SITE.length));
+  }
   if (EXTERNAL.test(href)) return { kind: 'keep' };
   const broken = new Error(`${page.source}: broken link ${href}`);
   const hash = href.indexOf('#');

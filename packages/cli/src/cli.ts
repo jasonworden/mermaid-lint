@@ -263,7 +263,7 @@ function runExplain(args: string[]): number {
   const ruleArg = args[0];
   if (!isRuleId(ruleArg)) {
     process.stderr.write(
-      `error: unknown rule id "${ruleArg}"\nSee https://docs.mermaidlint.com/rules/ for the full rule list.\n`,
+      `error: unknown rule id "${ruleArg}"\nSee https://mermaidlint.com/rules/ for the full rule list.\n`,
     );
     return 2;
   }

@@ -135,13 +135,17 @@ describe('resolveLink', () => {
 
   it("turns a link to the site itself into a path, so it's checked like any internal link", () => {
     expect(
-      resolveLink('https://docs.mermaidlint.com/rules/duplicate-ids/', cliPage),
+      resolveLink('https://mermaidlint.com/rules/duplicate-ids/', cliPage),
     ).toEqual({ kind: 'site', url: '/rules/duplicate-ids/' });
     expect(
-      resolveLink('https://docs.mermaidlint.com/rules/#suppressions', cliPage),
+      resolveLink('https://mermaidlint.com/rules/#suppressions', cliPage),
     ).toEqual({ kind: 'site', url: '/rules/#suppressions' });
+    // The old docs. host redirects to the apex, so it counts as the site too.
+    expect(
+      resolveLink('https://docs.mermaidlint.com/rules/duplicate-ids/', cliPage),
+    ).toEqual({ kind: 'site', url: '/rules/duplicate-ids/' });
     // The bare origin is not a page path; it stays as written.
-    expect(resolveLink('https://docs.mermaidlint.com', cliPage)).toEqual({
+    expect(resolveLink('https://mermaidlint.com', cliPage)).toEqual({
       kind: 'keep',
     });
   });

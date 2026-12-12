@@ -105,9 +105,7 @@ describe('--format sarif', () => {
       'https://github.com/jasonworden/mermaid-lint/blob/main/docs/error-messages.md',
     );
     for (const rule of driver.rules.slice(1)) {
-      expect(rule.helpUri).toBe(
-        `https://docs.mermaidlint.com/rules/${rule.id}/`,
-      );
+      expect(rule.helpUri).toBe(`https://mermaidlint.com/rules/${rule.id}/`);
     }
     for (const rule of driver.rules) {
       expect(rule.shortDescription.text).not.toBe('');

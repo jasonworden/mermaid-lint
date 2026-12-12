@@ -21,14 +21,14 @@ npx mermaid-lint --format sarif --all > mermaid-lint.sarif
       "tool": {
         "driver": {
           "name": "mermaid-lint",
-          "version": "0.74.1",
+          "version": "0.74.2",
           "informationUri": "https://github.com/jasonworden/mermaid-lint",
           "rules": [
             { "id": "mermaid-syntax", "shortDescription": { "text": "..." },
               "helpUri": "https://github.com/jasonworden/mermaid-lint/blob/main/docs/error-messages.md",
               "defaultConfiguration": { "level": "error" } },
             { "id": "duplicate-ids", "shortDescription": { "text": "..." },
-              "helpUri": "https://docs.mermaidlint.com/rules/duplicate-ids/",
+              "helpUri": "https://mermaidlint.com/rules/duplicate-ids/",
               "defaultConfiguration": { "level": "error" } }
           ]
         }
@@ -52,7 +52,7 @@ npx mermaid-lint --format sarif --all > mermaid-lint.sarif
 - **One run**, whose `tool.driver.rules[]` lists `mermaid-syntax` followed by
   every semantic rule (including ones that are `off`, which carry
   `"enabled": false`), each with its one-line description and a `helpUri` (a semantic rule's is
-  its own page on docs.mermaidlint.com). A
+  its own page on mermaidlint.com). A
   result's `ruleIndex` points into that list.
 - **One result per finding**, from the same diagnostics the JSON report is
   built from. That includes the document-level findings JSON reports in

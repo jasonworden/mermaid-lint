@@ -1595,11 +1595,11 @@ export const RULE_GROUPS: readonly RuleGroup[] = RULE_EXAMPLE_GROUPS.map(
  * The page that documents a rule, with its examples rendered.
  *
  * @param ruleId - A semantic rule id.
- * @returns `https://docs.mermaidlint.com/rules/<ruleId>/`.
+ * @returns `https://mermaidlint.com/rules/<ruleId>/`.
  * @public
  */
 export function ruleDocsUrl(ruleId: RuleId): string {
-  return `https://docs.mermaidlint.com/rules/${ruleId}/`;
+  return `https://mermaidlint.com/rules/${ruleId}/`;
 }
 
 /**
