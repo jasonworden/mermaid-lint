@@ -1,9 +1,4 @@
-import {
-  ALL_FENCE_MARKERS,
-  type FenceMarker,
-  makeFenceCloseRe,
-  makeGenericFenceOpenRe,
-} from './fences.js';
+import { scanFencedBlock } from './fences.js';
 import { ALL_RULE_IDS } from './rules.js';
 
 /**
@@ -321,24 +316,16 @@ function inlineCodeSpanRanges(line: string): Array<[number, number]> {
 
 /**
  * Half-open `[start, end)` character-offset ranges in `text` that fall inside
- * a fenced code block (any language — reuses {@link makeGenericFenceOpenRe},
- * not the mermaid-only fence matcher) or an inline code span. `parseFileDirectives`
- * ignores an `<!-- -->` comment that starts inside one of these ranges, so a
- * directive shown as a *documentation example* — inside a fenced block or an
- * inline code span — is never mistaken for a live one.
+ * a fenced code block (any language) or an inline code span.
+ * `parseFileDirectives` ignores an `<!-- -->` comment that starts inside one
+ * of these ranges, so a directive shown as a *documentation example* — inside
+ * a fenced block or an inline code span — is never mistaken for a live one.
  *
- * Reuses the same fence-open/close regex construction as
- * {@link extractMermaidBlocks} (via `fences.ts`) so fence recognition — variable-
- * length fences, backtick vs. tilde, indentation — never drifts between the
- * two scanners.
+ * Fences come from `scanFencedBlock` in `fences.ts`, the same function
+ * {@link extractMermaidBlocks} steps over non-mermaid fences with, so the two
+ * scanners agree on what is inside a code block.
  */
-function codeRanges(
-  text: string,
-  fences: readonly FenceMarker[],
-): Array<[number, number]> {
-  const openRe = makeGenericFenceOpenRe(fences);
-  if (!openRe) return [];
-
+function codeRanges(text: string): Array<[number, number]> {
   const lines = text.split('\n');
   const lineStarts: number[] = [0];
   for (const line of lines) {
@@ -348,25 +335,19 @@ function codeRanges(
   const ranges: Array<[number, number]> = [];
   let i = 0;
   while (i < lines.length) {
-    const m = openRe.exec(lines[i]);
-    if (!m) {
+    const fence = scanFencedBlock(lines, i);
+    if (!fence) {
       for (const [s, e] of inlineCodeSpanRanges(lines[i])) {
         ranges.push([lineStarts[i] + s, lineStarts[i] + e]);
       }
       i++;
       continue;
     }
-    const indent = m[1];
-    const marker = m[2];
-    const closeRe = makeFenceCloseRe(indent, marker);
-    const start = lineStarts[i];
-    i++;
-    while (i < lines.length && !closeRe.test(lines[i])) i++;
-    // Unclosed fence: everything to end of document is inside it.
-    const end =
-      i < lines.length ? lineStarts[i] + lines[i].length : text.length;
-    ranges.push([start, end]);
-    i++;
+    // Through the end of the closing fence; an unclosed fence holds
+    // everything to the end of the document.
+    const last = fence.end - 1;
+    ranges.push([lineStarts[i], lineStarts[last] + lines[last].length]);
+    i = fence.end;
   }
   return ranges;
 }
@@ -405,7 +386,7 @@ function isInRange(
  */
 export function parseFileDirectives(text: string): Directive[] {
   const out: Directive[] = [];
-  const ranges = codeRanges(text, ALL_FENCE_MARKERS);
+  const ranges = codeRanges(text);
   for (const m of htmlComments(text)) {
     if (isInRange(m.index, ranges)) continue;
     const inner = m.inner;
