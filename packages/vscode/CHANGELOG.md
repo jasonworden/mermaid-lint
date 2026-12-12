@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.17.0
+
+- A `mermaid` fence quoted inside another fence (a four-backtick block showing
+  Markdown, say) is no longer linted, fixed or formatted: it is content of
+  that block, as Markdown renders it.
+- A fence of any language left open above a `mermaid` fence is now an error at
+  that fence. The diagram below it has become part of the block, so it does
+  not render. A fence that quotes a diagram properly (a longer fence, or the
+  other fence character) is not reported.
+- A `<!-- mermaid-lint-disable-file -->` comment after a fence closed at a
+  different indent than it opened is no longer mistaken for a documentation
+  example.
+
 ## 0.16.1
 
 - New extension icon: a duster whose two swept heads make a mermaid tail,
