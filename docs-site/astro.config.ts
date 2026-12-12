@@ -90,6 +90,9 @@ export default defineConfig({
         // external link in the content (rehype-external-links.ts).
         SocialIcons: './src/components/SocialIcons.astro',
         EditLink: './src/components/EditLink.astro',
+        // The title as a wordmark, and the home page's hero.
+        SiteTitle: './src/components/SiteTitle.astro',
+        Hero: './src/components/Hero.astro',
       },
     }),
   ],

@@ -3,6 +3,7 @@ import {
   type FenceMarker,
   makeFenceCloseRe,
   makeFenceOpenRe,
+  skipFencedBlock,
 } from './fences.js';
 import { locateFrontmatter } from './header.js';
 import { detectDiagramType } from './type-detect.js';
@@ -608,9 +609,16 @@ export function formatTextWithReport(
   let i = 0;
   while (i < lines.length) {
     const m = openRe.exec(lines[i]);
+    if (!m) {
+      // A fence of any other kind is copied through whole: a mermaid fence
+      // quoted inside it is content, not a diagram to lay out.
+      const next = Math.max(skipFencedBlock(lines, i), i + 1);
+      result.push(...lines.slice(i, next));
+      i = next;
+      continue;
+    }
     result.push(lines[i]);
     i++;
-    if (!m) continue;
     diagrams++;
     const line = i; // the opening fence, 1-based
     const prefix = m[1];

@@ -315,8 +315,6 @@ The same rule data as `explain_rule`, as [MCP resources](https://modelcontextpro
 | `mermaid-lint://rules` | Every rule, in order, with its default severity and diagram types, linking to its own resource. |
 | `mermaid-lint://rules/<ruleId>` | One rule: its default severity, the diagram types it checks, what it catches and why, and an incorrect and a correct example. One is listed for each rule, from the template `mermaid-lint://rules/{ruleId}`, which also completes rule ids. |
 
-<!-- mermaid-lint-disable-file no-self-loop: the sample resource below quotes the rule's incorrect example -->
-
 ````markdown
 # no-self-loop
 

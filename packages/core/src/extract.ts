@@ -3,6 +3,7 @@ import {
   type FenceMarker,
   makeFenceCloseRe,
   makeFenceOpenRe,
+  skipFencedBlock,
 } from './fences.js';
 import { type Directive, parseFileDirectives } from './suppress.js';
 import { detectDiagramType } from './type-detect.js';
@@ -117,7 +118,9 @@ export function extractMermaidBlocks(
   while (i < lines.length) {
     const m = openRe.exec(lines[i]);
     if (!m) {
-      i++;
+      // Not a mermaid opener: step over a fence of any other kind whole, so a
+      // mermaid fence quoted inside it is not taken for a diagram.
+      i = Math.max(skipFencedBlock(lines, i), i + 1);
       continue;
     }
     const indent = m[1];
