@@ -59,6 +59,9 @@ importers:
       '@astrojs/starlight':
         specifier: 0.43.2
         version: 0.43.2(@astrojs/markdown-remark@7.4.0)(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(typescript@6.0.3)
+      '@fontsource-variable/fredoka':
+        specifier: 5.3.1
+        version: 5.3.1
       '@mermaid-lint/core':
         specifier: workspace:*
         version: link:../packages/core
@@ -1093,6 +1096,9 @@ packages:
 
   '@expressive-code/plugin-text-markers@0.44.4':
     resolution: {integrity: sha512-cfjqsNh4oYikxFeylXKhZ0BxvrwIIztu+g5JFFObYMO3YTmHwv66DrHCh91wTgTGz0q4+Tj/iTIYkngqCpX0Cg==}
+
+  '@fontsource-variable/fredoka@5.3.1':
+    resolution: {integrity: sha512-3LRAz0YVjTw/B4oa9T3J0uN/cuEbrGYXEeWHRvAkqLuhYwgAnLRJA7aeTBC0K2VezY+wXSfYRbhgVLVvJtbr9w==}
 
   '@gerrit0/mini-shiki@3.23.0':
     resolution: {integrity: sha512-bEMORlG0cqdjVyCEuU0cDQbORWX+kYCeo0kV1lbxF5bt4r7SID2l9bqsxJEM0zndaxpOUT7riCyIVEuqq/Ynxg==}
@@ -7024,6 +7030,8 @@ snapshots:
   '@expressive-code/plugin-text-markers@0.44.4':
     dependencies:
       '@expressive-code/core': 0.44.4
+
+  '@fontsource-variable/fredoka@5.3.1': {}
 
   '@gerrit0/mini-shiki@3.23.0':
     dependencies:

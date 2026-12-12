@@ -81,3 +81,17 @@ describe('links', () => {
     },
   );
 });
+
+describe('home page', () => {
+  // Starlight does not check an icon's name: an unknown one renders an empty
+  // box. Each card's icon has to draw something.
+  it.skipIf(!built)('draws an icon in every card', () => {
+    const html = readFileSync(join(dist, 'index.html'), 'utf8');
+    const cards = html.match(/<article class="card[\s\S]*?<\/article>/g) ?? [];
+    expect(cards.length).toBeGreaterThan(0);
+    for (const card of cards) {
+      const icon = /<svg class="icon"[^>]*>([\s\S]*?)<\/svg>/.exec(card);
+      expect(icon?.[1], card.slice(0, 200)).toMatch(/<(path|g|circle|rect)\b/);
+    }
+  });
+});

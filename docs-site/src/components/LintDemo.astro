@@ -1,0 +1,607 @@
+---
+// The home page demo: a Markdown file with a broken diagram, what mermaid-lint
+// reports for it, and the diagram once the line is fixed. The findings and the
+// fix are core's own, computed at build time (home/demo-examples.ts); the
+// script below only switches between what is already on the page. The fixed
+// diagram is an ordinary `pre.mermaid` figure, so MermaidRuntime renders,
+// re-themes and enlarges it like every other diagram on the site.
+import { buildDemoExamples } from '../home/demo-examples';
+import { diagramMeta, enlargeButtonAttributes } from '../mermaid/mermaid-meta';
+
+const examples = await buildDemoExamples();
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+---
+
+<div class="lint-demo not-content" data-state="broken">
+  <div class="bar">
+    <div class="tabs" role="group" aria-label="Broken diagram to try">
+      {
+        examples.map((example, i) => (
+          <button type="button" class="tab" data-example={example.id} aria-pressed={i === 0}>
+            {example.label}
+          </button>
+        ))
+      }
+    </div>
+    <div class="pager">
+      <button type="button" class="step" data-step="-1" aria-label="Previous example">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg>
+      </button>
+      <span class="count" aria-hidden="true">
+        <span data-count>1</span> / {examples.length}
+      </span>
+      <button type="button" class="step" data-step="1" aria-label="Next example">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5" /></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="examples">
+  {
+    examples.map((example, i) => {
+      const [finding] = example.broken.findings;
+      const meta = diagramMeta(example.fixed.diagram);
+      const fixCommand = example.fixable
+        ? `mermaid-lint --fix ${example.file}`
+        : `mermaid-lint ${example.file}`;
+      return (
+        <div class="example" data-example-panel={example.id} data-active={i === 0}>
+          <section class="pane source" aria-label={`${example.file}, the Markdown source`}>
+            <header>
+              <span class="dots" aria-hidden="true" />
+              <span class="name">{example.file}</span>
+              <button type="button" class="fix" data-toggle-fix>
+                <span data-when="broken">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" /></svg>
+                  {example.fixable ? (
+                    <>
+                      Run <code>--fix</code>
+                    </>
+                  ) : (
+                    <>Show the fix</>
+                  )}
+                </span>
+                <span data-when="fixed">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4.5v3.2h3.2" class="line" /></svg>
+                  Break it again
+                </span>
+              </button>
+            </header>
+            <div class="swap">
+            <div class="code" data-when="broken">
+              {example.broken.lines.map((line, n) => (
+                <div class:list={['line', { bad: n + 1 === finding.line }]}>
+                  <span class="no">{n + 1}</span>
+                  <span class="text">{line}</span>
+                </div>
+              ))}
+            </div>
+            <div class="code" data-when="fixed">
+              {example.fixed.lines.map((line, n) => (
+                <div class:list={['line', { good: example.fixed.changedLines.includes(n + 1) }]}>
+                  <span class="no">{n + 1}</span>
+                  <span class="text">{line}</span>
+                </div>
+              ))}
+            </div>
+            </div>
+          </section>
+
+          <section class="pane terminal swap" aria-label="Terminal output">
+            <div class="term" data-when="broken">
+              <div class="cmd">mermaid-lint {example.file}</div>
+              <div class="dim">scanning {example.file}</div>
+              {example.broken.findings.map((f) => (
+                <>
+                  <div>
+                    <b>{f.location}</b>: <span class="err">parse error:</span> {f.message}
+                    {example.fixable && ' (fixable with --fix)'}
+                  </div>
+                  {f.suggestion !== undefined && (
+                    <div class="hint">{`  did you mean: ${f.suggestion}`}</div>
+                  )}
+                </>
+              ))}
+              <div>
+                checked 1 diagram in 1 file —{' '}
+                <span class="err">{plural(example.broken.findings.length, 'failure')}</span>
+              </div>
+            </div>
+            <div class="term" data-when="fixed">
+              <div class="cmd">{fixCommand}</div>
+              {example.fixable && <div>fixed: {example.file}</div>}
+              <div class="dim">scanning {example.file}</div>
+              <div>
+                checked 1 diagram in 1 file — <span class="ok">all valid</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="pane reader" aria-label="What a reader sees">
+            <header>
+              <span class="name">What a reader sees</span>
+            </header>
+            <div class="stage">
+              <div class="unrendered" data-when="broken">
+                <svg viewBox="0 0 64 64" aria-hidden="true">
+                  <rect x="6" y="10" width="22" height="16" rx="5" />
+                  <rect x="36" y="38" width="22" height="16" rx="5" />
+                  <path d="M17 26v8c0 6 4 12 12 12" class="edge" />
+                  <path d="M40 14l12 12M52 14L40 26" class="cross" />
+                </svg>
+                <p class="title">Unable to render diagram</p>
+                {finding.raw !== undefined && <pre class="raw">{finding.raw}</pre>}
+                <button type="button" class="cta" data-toggle-fix>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" /></svg>
+                  {example.fixable ? (
+                    <>
+                      Run <code>mermaid-lint --fix</code>
+                    </>
+                  ) : (
+                    <>Show the fix for line {finding.line}</>
+                  )}
+                </button>
+              </div>
+              <div class="rendered" data-when="fixed">
+                <div class="mermaid-figure">
+                  <pre class="mermaid" data-diagram={example.fixed.diagram}>{example.fixed.diagram}</pre>
+                  <button {...enlargeButtonAttributes(meta.label)} />
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      );
+    })
+  }
+  </div>
+  <p class="sr-only" role="status" data-demo-status></p>
+</div>
+
+<script>
+  for (const demo of document.querySelectorAll<HTMLElement>('.lint-demo')) {
+    const tabs = demo.querySelectorAll<HTMLButtonElement>('[data-example]');
+    const panels = demo.querySelectorAll<HTMLElement>('[data-example-panel]');
+    const status = demo.querySelector<HTMLElement>('[data-demo-status]');
+
+    const setState = (state: 'broken' | 'fixed') => {
+      demo.dataset.state = state;
+      if (status) {
+        status.textContent =
+          state === 'fixed'
+            ? 'Fixed: the file passes and the diagram renders.'
+            : 'Broken: the file fails and the diagram does not render.';
+      }
+    };
+
+    // Show one example, broken again, whichever control asked for it.
+    const tabList = [...tabs];
+    const count = demo.querySelector<HTMLElement>('[data-count]');
+    let current = 0;
+    const show = (index: number) => {
+      current = (index + tabList.length) % tabList.length;
+      const id = tabList[current].dataset.example;
+      for (const tab of tabList) {
+        tab.setAttribute('aria-pressed', String(tab.dataset.example === id));
+      }
+      for (const panel of panels) {
+        panel.dataset.active = String(panel.dataset.examplePanel === id);
+      }
+      if (count) count.textContent = String(current + 1);
+      setState('broken');
+    };
+    tabList.forEach((tab, index) => {
+      tab.addEventListener('click', () => show(index));
+    });
+    for (const step of demo.querySelectorAll<HTMLElement>('[data-step]')) {
+      step.addEventListener('click', () => show(current + Number(step.dataset.step)));
+    }
+    for (const button of demo.querySelectorAll('[data-toggle-fix]')) {
+      button.addEventListener('click', () => {
+        setState(demo.dataset.state === 'fixed' ? 'broken' : 'fixed');
+      });
+    }
+  }
+</script>
+
+<style>
+  .lint-demo {
+    --demo-pink: #e23d78;
+    --demo-teal: #0e9f8e;
+    --demo-orange: #f08c00;
+    --demo-bad: #d6336c;
+    --demo-good: #0e9f8e;
+    --demo-surface: var(--sl-color-bg-nav);
+    --demo-border: var(--sl-color-hairline);
+    margin-top: 1.5rem;
+  }
+  :global([data-theme='dark']) .lint-demo {
+    --demo-bad: #ff7b93;
+    --demo-good: #5dc49b;
+  }
+  /* Every example, and both states of every pane, sit in one grid cell and
+     the ones out of view are only hidden. So the demo is always as tall as
+     its tallest example and nothing below it moves on a click. It also keeps
+     the diagrams laid out, which Mermaid needs: it measures a diagram where
+     it stands, and one under `display: none` is drawn with no sizes. */
+  .examples,
+  .swap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .example,
+  .swap > *,
+  .stage > *,
+  .fix > span {
+    grid-area: 1 / 1;
+  }
+  .example[data-active='false'],
+  .lint-demo[data-state='broken'] [data-when='fixed'],
+  .lint-demo[data-state='fixed'] [data-when='broken'] {
+    visibility: hidden;
+  }
+
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    margin-bottom: 1rem;
+  }
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .pager {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-inline-start: auto;
+  }
+  .count {
+    min-width: 2.6rem;
+    font-family: var(--ml-font-display);
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+    text-align: center;
+    color: var(--sl-color-gray-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .step {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border: 1.5px solid var(--demo-border);
+    border-radius: 999px;
+    background: var(--demo-surface);
+    color: var(--sl-color-gray-2);
+    cursor: pointer;
+  }
+  .step:hover {
+    border-color: var(--sl-color-text-accent);
+    color: var(--sl-color-white);
+  }
+  .step svg {
+    width: 1.1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tab {
+    font: inherit;
+    font-family: var(--ml-font-display);
+    font-size: var(--sl-text-sm);
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    padding: 0.4rem 1rem;
+    border: 1.5px solid var(--demo-border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--sl-color-gray-2);
+    cursor: pointer;
+  }
+  .tab:hover {
+    border-color: var(--sl-color-gray-3);
+    color: var(--sl-color-white);
+  }
+  .tab[aria-pressed='true'] {
+    border-color: var(--sl-color-text-accent);
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-white);
+  }
+
+  .example {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  @media (min-width: 60rem) {
+    .example {
+      grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+      grid-template-rows: auto 1fr;
+    }
+    .reader {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+    }
+  }
+
+  .pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid var(--demo-border);
+    border-radius: 1rem;
+    background: var(--demo-surface);
+    overflow: hidden;
+  }
+  .pane > header {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2.6rem;
+    padding: 0.35rem 0.6rem 0.35rem 0.9rem;
+    border-bottom: 1px solid var(--demo-border);
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-3);
+  }
+  .name {
+    font-family: var(--__sl-font-mono);
+    margin-inline-end: auto;
+  }
+  .reader .name {
+    font-family: inherit;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .dots {
+    width: 2.4rem;
+    height: 0.6rem;
+    background:
+      radial-gradient(circle at 0.3rem 50%, var(--demo-pink) 0.28rem, transparent 0.3rem),
+      radial-gradient(circle at 1.2rem 50%, var(--demo-orange) 0.28rem, transparent 0.3rem),
+      radial-gradient(circle at 2.1rem 50%, var(--demo-teal) 0.28rem, transparent 0.3rem);
+  }
+
+  .fix,
+  .cta {
+    font: inherit;
+    font-family: var(--ml-font-display);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    border: 0;
+    border-radius: 999px;
+    background: var(--sl-color-text-accent);
+    color: var(--sl-color-text-invert);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .fix {
+    display: inline-grid;
+    font-size: var(--sl-text-sm);
+    padding: 0.4rem 1rem 0.4rem 0.75rem;
+  }
+  .fix > span,
+  .cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+  }
+  .cta {
+    margin-top: 0.4rem;
+    font-size: var(--sl-text-base);
+    padding: 0.65rem 1.4rem 0.65rem 1.1rem;
+  }
+  :is(.fix, .cta) svg {
+    width: 1.1em;
+    flex: none;
+    fill: currentColor;
+  }
+  :is(.fix, .cta) svg .line {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .cta:hover {
+    filter: brightness(1.1);
+  }
+  .fix:hover {
+    filter: brightness(1.1);
+  }
+  .cta code,
+  .fix code {
+    font-family: var(--__sl-font-mono);
+    background: none;
+    color: inherit;
+  }
+  .lint-demo[data-state='fixed'] .fix {
+    background: transparent;
+    color: var(--sl-color-gray-2);
+    box-shadow: inset 0 0 0 1.5px var(--demo-border);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .lint-demo[data-state='broken'] .fix {
+      animation: nudge 2.4s ease-in-out infinite;
+    }
+    .lint-demo[data-state='fixed'] .line.good {
+      animation: landed 0.9s ease-out;
+    }
+    .lint-demo[data-state='broken'] .cta {
+      animation: nudge 2.4s ease-in-out infinite;
+    }
+  }
+  @keyframes nudge {
+    0%,
+    70%,
+    100% {
+      box-shadow: 0 0 0 0 transparent;
+    }
+    85% {
+      box-shadow: 0 0 0 0.35rem color-mix(in srgb, var(--sl-color-text-accent) 25%, transparent);
+    }
+  }
+  @keyframes landed {
+    from {
+      background: color-mix(in srgb, var(--demo-good) 45%, transparent);
+    }
+  }
+
+  .code,
+  .term {
+    font-family: var(--__sl-font-mono);
+    font-size: var(--sl-text-code-sm, 0.8125rem);
+    line-height: 1.7;
+    overflow-x: auto;
+  }
+  .code {
+    padding-block: 0.6rem;
+    color: var(--sl-color-gray-2);
+  }
+  /* A long line wraps under its own text, beside the line number, so nothing
+     needs scrolling sideways. */
+  .line {
+    display: flex;
+    padding-inline-end: 1rem;
+    border-inline-start: 3px solid transparent;
+  }
+  .text {
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .no {
+    flex: none;
+    width: 2.5rem;
+    padding-inline-end: 0.9rem;
+    text-align: end;
+    color: var(--sl-color-gray-4);
+    user-select: none;
+  }
+  .line.bad {
+    border-inline-start-color: var(--demo-bad);
+    background: color-mix(in srgb, var(--demo-bad) 12%, transparent);
+    color: var(--sl-color-white);
+  }
+  .line.bad .text {
+    text-decoration: underline wavy var(--demo-bad);
+    text-decoration-skip-ink: none;
+    text-underline-offset: 0.25em;
+  }
+  .line.good {
+    border-inline-start-color: var(--demo-good);
+    background: color-mix(in srgb, var(--demo-good) 14%, transparent);
+    color: var(--sl-color-white);
+  }
+
+  /* The terminal is dark in both themes. Its two states share a cell, at the
+     top of the pane. */
+  .terminal {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    background: #111827;
+    border-color: #1f2937;
+    color: #d7dce5;
+  }
+  .term {
+    padding: 0.8rem 1rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .term b {
+    color: #fff;
+  }
+  .cmd::before {
+    content: '$ ';
+    color: #5dc49b;
+  }
+  .cmd {
+    color: #fff;
+  }
+  .dim {
+    color: #8b95a5;
+  }
+  .err {
+    color: #ff7b93;
+    font-weight: 700;
+  }
+  .ok {
+    color: #5dc49b;
+    font-weight: 700;
+  }
+  .hint {
+    color: #f5b95a;
+  }
+
+  .stage {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    min-height: 16rem;
+    padding: 1rem;
+    background: var(--sl-color-bg);
+    position: relative;
+  }
+  .rendered {
+    width: 100%;
+  }
+  /* A tall diagram (the sequence one) would set the height of every example. */
+  .rendered :global(pre.mermaid svg) {
+    max-height: 16rem;
+  }
+  .unrendered {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    max-width: 26rem;
+    padding: 1.25rem 1rem;
+    border: 1.5px dashed color-mix(in srgb, var(--demo-bad) 55%, transparent);
+    border-radius: 0.6rem;
+    text-align: center;
+  }
+  .unrendered > svg {
+    width: 3.5rem;
+    fill: none;
+    stroke: var(--sl-color-gray-4);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .unrendered .edge {
+    stroke-dasharray: 4 6;
+  }
+  .unrendered .cross {
+    stroke: var(--demo-bad);
+    stroke-width: 4;
+  }
+  .unrendered .title {
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+  .raw {
+    align-self: stretch;
+    margin: 0;
+    padding: 0.6rem 0.75rem;
+    border-radius: 0.4rem;
+    background: var(--demo-surface);
+    color: var(--sl-color-gray-2);
+    font-family: var(--__sl-font-mono);
+    font-size: var(--sl-text-xs);
+    line-height: 1.5;
+    text-align: start;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+</style>
