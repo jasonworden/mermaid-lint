@@ -25,6 +25,24 @@ const { version } = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
 ) as { version: string };
 
+/**
+ * The longest `diagram` a tool accepts, in UTF-16 code units (JavaScript
+ * string length): about 1 MB of ASCII. Every call runs mermaid.js in the
+ * server's own process on whatever text the client sends, so a size the
+ * repository's own Markdown never comes near is refused before any parsing,
+ * rather than tying the server up. The prompt's `diagram` argument is not
+ * capped: it is only placed in the prompt's text, never parsed.
+ * @public
+ */
+export const MAX_DIAGRAM_LENGTH = 1_000_000;
+
+const diagramText = z
+  .string()
+  .max(
+    MAX_DIAGRAM_LENGTH,
+    `diagram is longer than ${MAX_DIAGRAM_LENGTH} characters, the most this server accepts. Pass one diagram or one Markdown file at a time.`,
+  );
+
 const diagnosticSchema = z.object({
   line: z.number().describe('1-indexed line in the text that was passed in.'),
   column: z.number().describe('1-indexed column.'),
@@ -186,11 +204,9 @@ export function createServer(options: ServerOptions = {}): McpServer {
       description:
         'Check whether Mermaid diagram source is valid. Runs the same engine as the mermaid-lint CLI, with mermaid.js itself as the authority on syntax, and applies the mermaid-lint config of the project when there is one. Call it on every Mermaid diagram you write or edit, before showing or saving it, and pass `path` when the diagram belongs in a file. Returns `ok`, plus `errors` (syntax errors and failing semantic rules) and `warnings` (the diagram parses but likely renders wrong), each with a line, column, rule and message, and `diagramCount` and `diagrams`, which say what was checked. Fix what is reported and call again until `ok` is true. If `diagramCount` is 0, no diagram was found in the text and `ok` means nothing: check the fences and `path`. Also returns `formatted`, whether the text is already laid out as format_mermaid would lay it out, and when it is not, a `formatHint` naming the tools that would; call tidy_mermaid (fixes and layout, the finished text) or format_mermaid (layout only) before saving. That is only reported: this tool never changes the text.',
       inputSchema: {
-        diagram: z
-          .string()
-          .describe(
-            'Mermaid source: a bare diagram, or Markdown containing fenced ```mermaid blocks. Reported lines are lines of this text.',
-          ),
+        diagram: diagramText.describe(
+          'Mermaid source: a bare diagram, or Markdown containing fenced ```mermaid blocks. Reported lines are lines of this text.',
+        ),
         path: z
           .string()
           .min(1)
@@ -299,11 +315,9 @@ export function createServer(options: ServerOptions = {}): McpServer {
       description:
         "Apply mermaid-lint's autofixer to Mermaid diagram source and return the corrected text. Makes exactly the fixes `mermaid-lint --fix` makes, under the project's `fences` config: flowchart `->` arrows become `-->`, sequence messages missing a colon get one, and an unclosed fence is closed. Use it when `validate_mermaid` reports an error with `fixable: true`, then call format_mermaid on `fixed`: fixes leave the layout as it was, and format_mermaid lays the text out as `mermaid-lint fmt` does. To get the finished text in one call instead, use tidy_mermaid, which makes these fixes and that layout together. Nothing is written: save `fixed` yourself. Returns `fixed` (the whole corrected text), `changed`, `changes` (each line rewritten or added), and `validation`, the `validate_mermaid` verdict on `fixed`; errors it cannot fix are still reported there, so fix those by hand.",
       inputSchema: {
-        diagram: z
-          .string()
-          .describe(
-            'Mermaid source: a bare diagram, or Markdown containing fenced ```mermaid blocks.',
-          ),
+        diagram: diagramText.describe(
+          'Mermaid source: a bare diagram, or Markdown containing fenced ```mermaid blocks.',
+        ),
         path: z
           .string()
           .min(1)
@@ -384,11 +398,9 @@ export function createServer(options: ServerOptions = {}): McpServer {
       description:
         "Lay out Mermaid diagram source as `mermaid-lint fmt` does and return the formatted text: blocks indented by nesting (flowchart subgraphs, sequence alt/loop/par/... blocks, state composites, class bodies and namespaces, block-beta blocks, ER entity bodies, C4 boundaries, requirement and element bodies), trailing whitespace trimmed, and blank-line runs collapsed. Diagram types with no nesting (gantt, journey, pie, gitGraph, quadrantChart, xychart-beta, sankey-beta, packet-beta, architecture-beta, radar-beta) keep their indentation and only get the trimming and collapsing. Only whitespace changes, so the diagram renders as before; other diagram types, frontmatter, and multi-line text are left alone. The indent comes from `indent`, else the project config's `fmt.indent`, else 4, so the result passes the project's `mermaid-lint fmt --check`. Nothing is written: save `formatted` yourself. Returns `formatted` (the whole text), `changed`, `changes` (each changed run as input lines `startLine`..`endLine` and the `lines` replacing them), and `skipped`: the diagrams left unformatted because they could not be laid out safely (unbalanced blocks, an open string, a fence problem), each with its line and reason.",
       inputSchema: {
-        diagram: z
-          .string()
-          .describe(
-            'Mermaid source: a bare diagram, or Markdown containing fenced ```mermaid blocks.',
-          ),
+        diagram: diagramText.describe(
+          'Mermaid source: a bare diagram, or Markdown containing fenced ```mermaid blocks.',
+        ),
         path: z
           .string()
           .min(1)
@@ -457,11 +469,9 @@ export function createServer(options: ServerOptions = {}): McpServer {
       description:
         "Fix and format Mermaid diagram source in one call and return the finished text, exactly what `mermaid-lint fix` writes: first the mechanical fixes fix_mermaid makes (flowchart `->` arrows become `-->`, sequence messages missing a colon get one, an unclosed fence is closed), then the layout format_mermaid makes, under the project's `fences` and `fmt.indent` config. Use it when you want the text ready to save, so it passes the project's `mermaid-lint check` except for errors only a person can fix. Nothing is written: save `text` yourself. Returns `text` (the whole fixed and formatted text), `changed`, `changes` (each changed run as input lines `startLine`..`endLine` and the `lines` replacing them, the fixes included), `skipped` (diagrams left unformatted, as format_mermaid lists them; their fixes are still made), and `validation`, the `validate_mermaid` verdict on `text`; fix what it still reports by hand.",
       inputSchema: {
-        diagram: z
-          .string()
-          .describe(
-            'Mermaid source: a bare diagram, or Markdown containing fenced ```mermaid blocks.',
-          ),
+        diagram: diagramText.describe(
+          'Mermaid source: a bare diagram, or Markdown containing fenced ```mermaid blocks.',
+        ),
         path: z
           .string()
           .min(1)

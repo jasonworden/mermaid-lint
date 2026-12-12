@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import {
   type Diagnostic,
@@ -15,6 +15,7 @@ import {
 } from '@mermaid-lint/core';
 import chalk from 'chalk';
 import { parseArgs } from './args.js';
+import { writeFileAtomic } from './atomic-write.js';
 import { type LintCache, openLintCache } from './cache.js';
 import { runCheck } from './check.js';
 import { runDoctor } from './doctor.js';
@@ -352,7 +353,7 @@ async function main(argv: string[]): Promise<number> {
       }
       const fixed = fixText(content, { path: file, fences });
       if (fixed !== content) {
-        writeFileSync(file, fixed, 'utf8');
+        writeFileAtomic(file, fixed);
         process.stderr.write(`fixed: ${file}\n`);
       }
     }

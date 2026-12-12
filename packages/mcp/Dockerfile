@@ -2,7 +2,7 @@
 # server from a Dockerfile (Glama, the Docker MCP Catalog). It installs the
 # published @mermaid-lint/mcp from npm rather than building this checkout, so
 # the image runs exactly what `npx -y @mermaid-lint/mcp` runs. Pass a version
-# to pin one: docker build --build-arg VERSION=0.74.2 packages/mcp
+# to pin one: docker build --build-arg VERSION=0.74.3 packages/mcp
 FROM node:22-slim
 
 ARG VERSION=latest

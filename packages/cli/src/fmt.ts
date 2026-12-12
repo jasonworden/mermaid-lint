@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import {
   FORMAT_SKIP_REASONS,
   type FormatReport,
@@ -6,6 +6,7 @@ import {
 } from '@mermaid-lint/core';
 import chalk from 'chalk';
 import { parseArgs } from './args.js';
+import { writeFileAtomic } from './atomic-write.js';
 import { DIFF_STYLE, unifiedDiff } from './diff.js';
 import { prepareRun } from './setup.js';
 
@@ -196,7 +197,7 @@ export async function runFmt(argv: string[]): Promise<number> {
       continue;
     }
     try {
-      writeFileSync(file, report.text, 'utf8');
+      writeFileAtomic(file, report.text);
       changed(report);
       process.stderr.write(`${chalk.green('formatted:')} ${file}\n`);
     } catch (err: unknown) {

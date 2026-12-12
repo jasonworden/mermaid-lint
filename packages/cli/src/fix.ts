@@ -1,7 +1,8 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { FORMAT_SKIP_REASONS, fixAndFormat } from '@mermaid-lint/core';
 import chalk from 'chalk';
 import { parseArgs } from './args.js';
+import { writeFileAtomic } from './atomic-write.js';
 import { DIFF_STYLE, unifiedDiff } from './diff.js';
 import { lintContent } from './lint-file.js';
 import { prepareRun } from './setup.js';
@@ -167,7 +168,7 @@ export async function runFix(argv: string[]): Promise<number> {
       continue;
     }
     await fixDocument(file, file, text, (result) =>
-      writeFileSync(file, result, 'utf8'),
+      writeFileAtomic(file, result),
     );
   }
 

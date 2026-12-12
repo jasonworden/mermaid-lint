@@ -1,11 +1,5 @@
-import { createHash, randomBytes } from 'node:crypto';
-import {
-  existsSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve, sep } from 'node:path';
 import {
   type Diagnostic,
@@ -14,6 +8,7 @@ import {
   type ResolvedRules,
   getEngineVersions,
 } from '@mermaid-lint/core';
+import { writeFileAtomic } from './atomic-write.js';
 import type { SuppressionCounts } from './stats.js';
 
 /**
@@ -265,13 +260,6 @@ export class LintCache {
       if (existsSync(resolve(base, key))) files[key] = entry;
     }
     const data: CacheFile = { schema: SCHEMA, key: this.key, files };
-    const tmp = `${this.location}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
-    try {
-      writeFileSync(tmp, JSON.stringify(data), 'utf8');
-      renameSync(tmp, this.location);
-    } catch (err) {
-      rmSync(tmp, { force: true });
-      throw err;
-    }
+    writeFileAtomic(this.location, JSON.stringify(data));
   }
 }

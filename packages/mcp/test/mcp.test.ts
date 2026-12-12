@@ -33,7 +33,7 @@ import {
   type FormatResult,
   formatMermaid,
 } from '../src/format.js';
-import { createServer } from '../src/server.js';
+import { MAX_DIAGRAM_LENGTH, createServer } from '../src/server.js';
 import { type TidyResult, tidyMermaid } from '../src/tidy.js';
 import { type ValidateResult, validateMermaid } from '../src/validate.js';
 
@@ -603,6 +603,33 @@ describe('MCP server', () => {
     });
 
     expect(response.isError).toBe(true);
+  });
+
+  describe('refuses a diagram over MAX_DIAGRAM_LENGTH', () => {
+    it.each([
+      'validate_mermaid',
+      'fix_mermaid',
+      'format_mermaid',
+      'tidy_mermaid',
+    ])('%s', async (name) => {
+      const client = await connect();
+      const tooLong = `graph TD\n  A --> B\n%%${'x'.repeat(MAX_DIAGRAM_LENGTH)}\n`;
+      const refused = await client.callTool({
+        name,
+        arguments: { diagram: tooLong },
+      });
+      expect(refused.isError).toBe(true);
+      expect(JSON.stringify(refused.content)).toContain(
+        String(MAX_DIAGRAM_LENGTH),
+      );
+
+      const atLimit = 'graph TD\n  A --> B\n'.padEnd(MAX_DIAGRAM_LENGTH, ' ');
+      const accepted = await client.callTool({
+        name,
+        arguments: { diagram: atLimit },
+      });
+      expect(accepted.isError).toBeFalsy();
+    });
   });
 });
 
