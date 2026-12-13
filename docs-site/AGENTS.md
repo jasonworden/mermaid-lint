@@ -32,6 +32,17 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   validated. Dependabot bumps it in its own group; the rest of the toolchain
   moves in the `docs-site` group.
 
+## Highlighting Mermaid
+
+- **`src/mermaid/mermaid-grammar.mjs` is the `mermaid` language for code blocks**,
+  registered with Expressive Code in `astro.config.ts`. It is Shiki's grammar
+  plus a rule for `timeline` and a looser one for any diagram type Shiki has
+  no rule for, which would otherwise show in one color.
+- **It is shared with `astro-mermaid-starter`** (`src/lib/mermaid-grammar.mjs`
+  there). Make a fix in both, and keep the rules the same; only the formatting
+  differs.
+- **`test/built-site.test.ts` fails if a Mermaid block is built in one color.**
+
 ## Content
 
 - **Pages come from `src/content-sync/manifest.ts`.** The repo's Markdown is

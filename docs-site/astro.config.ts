@@ -8,6 +8,7 @@ import starlightSidebarTopics from 'starlight-sidebar-topics';
 import starlightTypeDoc, { typeDocSidebarGroup } from 'starlight-typedoc';
 import { contentSync } from './src/content-sync/integration.js';
 import { sidebarTopics } from './src/content-sync/sync.js';
+import { mermaidGrammar } from './src/mermaid/mermaid-grammar.mjs';
 import { remarkMermaidFigures } from './src/mermaid/remark-mermaid-figures.js';
 import { rehypeExternalLinks } from './src/rehype-external-links.js';
 import { SIDEBAR_CURRENT_SCRIPT } from './src/sidebar-current.js';
@@ -94,7 +95,11 @@ export default defineConfig({
         }),
       ],
       // The root README ships ```gitignore fences Shiki has no grammar for.
-      expressiveCode: { shiki: { langAlias: { gitignore: 'text' } } },
+      // Shiki's own Mermaid grammar leaves some diagram types plain, such as
+      // `timeline` and `kanban`; mermaid-grammar.mjs adds them.
+      expressiveCode: {
+        shiki: { langs: [mermaidGrammar], langAlias: { gitignore: 'text' } },
+      },
       customCss: ['./src/styles/site.css'],
       // Keeps the current page's sidebar link in view; see sidebar-current.ts.
       head: [{ tag: 'script', content: SIDEBAR_CURRENT_SCRIPT }],
