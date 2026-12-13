@@ -127,9 +127,18 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   (`LintDemo.astro`). That keeps the demo one height, so the page below does
   not move on a click, and keeps every diagram laid out: Mermaid measures a
   diagram in place, and one under `display: none` is drawn with no sizes.
+- **The demo's examples are tabs** (`role="tablist"`, one `tabpanel` per
+  example): an underlined strip, the arrow keys, Home and End move between
+  them, and only the selected tab is a Tab stop. Pills are for actions (the
+  hero's buttons, Run `--fix`), so keep the two looking different.
 - **Below 40rem the demo is its first example only**, with no tabs or arrows
   and no raw mermaid error; the rest is CSS in `LintDemo.astro`. Keep the
   first entry of `DEMO_SOURCES` the one that reads best alone.
+- **Running text stops at 48rem.** The splash template's content is 67.5rem
+  wide, which suits the demo and the cards but is too long a line to read.
+  `site.css` caps the page's top-level paragraphs, lists, blockquotes and code
+  blocks; a new top-level element that holds text needs adding to that rule.
+  Docs pages need nothing: Starlight's `--sl-content-width` limits them.
 - **The display font is Fredoka** (`@fontsource-variable/fredoka`, loaded by
   `SiteTitle.astro`, exposed as `--ml-font-display`): the wordmark, every
   page's `h1` and the home page's headings only. Body text stays Starlight's.

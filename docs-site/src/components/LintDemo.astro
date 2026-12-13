@@ -14,10 +14,19 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 <div class="lint-demo not-content" data-state="broken">
   <div class="bar">
-    <div class="tabs" role="group" aria-label="Broken diagram to try">
+    <div class="tabs" role="tablist" aria-label="Broken diagram to try">
       {
         examples.map((example, i) => (
-          <button type="button" class="tab" data-example={example.id} aria-pressed={i === 0}>
+          <button
+            type="button"
+            class="tab"
+            role="tab"
+            id={`demo-tab-${example.id}`}
+            aria-controls={`demo-panel-${example.id}`}
+            aria-selected={i === 0}
+            tabindex={i === 0 ? 0 : -1}
+            data-example={example.id}
+          >
             {example.label}
           </button>
         ))
@@ -45,7 +54,14 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
         ? `mermaid-lint --fix ${example.file}`
         : `mermaid-lint ${example.file}`;
       return (
-        <div class="example" data-example-panel={example.id} data-active={i === 0}>
+        <div
+          class="example"
+          role="tabpanel"
+          id={`demo-panel-${example.id}`}
+          aria-labelledby={`demo-tab-${example.id}`}
+          data-example-panel={example.id}
+          data-active={i === 0}
+        >
           <section class="pane source" aria-label={`${example.file}, the Markdown source`}>
             <header>
               <span class="dots" aria-hidden="true" />
@@ -182,7 +198,10 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
       current = (index + tabList.length) % tabList.length;
       const id = tabList[current].dataset.example;
       for (const tab of tabList) {
-        tab.setAttribute('aria-pressed', String(tab.dataset.example === id));
+        const selected = tab.dataset.example === id;
+        tab.setAttribute('aria-selected', String(selected));
+        // Only the selected tab is a Tab stop; the arrow keys reach the rest.
+        tab.tabIndex = selected ? 0 : -1;
       }
       for (const panel of panels) {
         panel.dataset.active = String(panel.dataset.examplePanel === id);
@@ -192,6 +211,15 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
     };
     tabList.forEach((tab, index) => {
       tab.addEventListener('click', () => show(index));
+      // The arrow keys move between tabs and select as they go, as tabs do.
+      tab.addEventListener('keydown', (event) => {
+        const last = tabList.length - 1;
+        const target = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: last }[event.key];
+        if (target === undefined) return;
+        event.preventDefault();
+        show(target);
+        tabList[current].focus();
+      });
     });
     for (const step of demo.querySelectorAll<HTMLElement>('[data-step]')) {
       step.addEventListener('click', () => show(current + Number(step.dataset.step)));
@@ -241,24 +269,29 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
     visibility: hidden;
   }
 
+  /* A tab strip: the examples are tabs on a rule, the selected one underlined
+     in the accent. Pills are for actions (the hero's, Run --fix), and these
+     choose what the demo shows. */
   .bar {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between;
-    gap: 0.75rem 1rem;
+    gap: 0.25rem 1rem;
     margin-bottom: 1rem;
+    border-bottom: 1px solid var(--demo-border);
   }
   .tabs {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0 1.75rem;
   }
   .pager {
     display: flex;
     align-items: center;
     gap: 0.6rem;
     margin-inline-start: auto;
+    padding-bottom: 0.5rem;
   }
   .count {
     min-width: 2.6rem;
@@ -299,20 +332,25 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
     font-size: var(--sl-text-sm);
     font-weight: 500;
     letter-spacing: 0.01em;
-    padding: 0.4rem 1rem;
-    border: 1.5px solid var(--demo-border);
-    border-radius: 999px;
+    /* The underline sits on the bar's rule. */
+    margin-bottom: -1px;
+    padding: 0.6rem 0.15rem 0.7rem;
+    border: 0;
+    border-bottom: 2px solid transparent;
     background: transparent;
     color: var(--sl-color-gray-2);
     cursor: pointer;
   }
   .tab:hover {
-    border-color: var(--sl-color-gray-3);
+    border-bottom-color: var(--sl-color-gray-4);
     color: var(--sl-color-white);
   }
-  .tab[aria-pressed='true'] {
-    border-color: var(--sl-color-text-accent);
-    background: var(--sl-color-accent-low);
+  .tab:focus-visible {
+    outline-offset: -2px;
+    border-radius: 0.25rem;
+  }
+  .tab[aria-selected='true'] {
+    border-bottom-color: var(--sl-color-text-accent);
     color: var(--sl-color-white);
   }
 
