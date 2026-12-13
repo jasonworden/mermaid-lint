@@ -6,7 +6,9 @@ Validate Mermaid diagrams embedded in Markdown files. Uses the official `mermaid
 
 **[jasonworden.com/mermaid-lint](http://jasonworden.com/mermaid-lint)**
 
-The full documentation is at [mermaidlint.com](https://mermaidlint.com).
+The full documentation is at [mermaidlint.com](https://mermaidlint.com). To try it
+without installing anything, paste a diagram into the
+[playground](https://mermaidlint.com/playground/).
 
 [![npm version](https://img.shields.io/npm/v/@mermaid-lint/cli.svg)](https://www.npmjs.com/package/@mermaid-lint/cli)
 [![npm downloads](https://img.shields.io/npm/dm/@mermaid-lint/cli.svg)](https://www.npmjs.com/package/@mermaid-lint/cli)

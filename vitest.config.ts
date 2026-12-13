@@ -4,15 +4,29 @@ import { SpawnBalancedSequencer } from './vitest.sequencer.js';
 
 export default defineConfig({
   resolve: {
-    alias: {
-      '@mermaid-lint/core': fileURLToPath(
-        new URL('./packages/core/index.ts', import.meta.url),
-      ),
-    },
+    // Exact matches: a plain '@mermaid-lint/core' key would also rewrite the
+    // start of '@mermaid-lint/core/browser'.
+    alias: [
+      {
+        find: /^@mermaid-lint\/core$/,
+        replacement: fileURLToPath(
+          new URL('./packages/core/index.ts', import.meta.url),
+        ),
+      },
+      {
+        find: /^@mermaid-lint\/core\/browser$/,
+        replacement: fileURLToPath(
+          new URL('./packages/core/browser.ts', import.meta.url),
+        ),
+      },
+    ],
   },
   test: {
     include: ['packages/*/test/**/*.test.ts', 'docs-site/test/**/*.test.ts'],
     exclude: ['packages/jest/**'],
+    // Core's tests import its internals directly, without the entry point
+    // that registers the platform host (see packages/core/src/host.ts).
+    setupFiles: ['./packages/core/src/host-node.ts'],
     // CI runs the suite as `--shard`s; see vitest.sequencer.ts.
     sequence: { sequencer: SpawnBalancedSequencer },
     // Many CLI tests start the CLI several times in a row, and each start

@@ -20,6 +20,12 @@ const faviconPath = '../packages/core/assets/favicon.svg';
 
 export default defineConfig({
   site,
+  vite: {
+    // merman finds its WASM with `new URL(..., import.meta.url)`. Vite's
+    // dependency pre-bundling moves the module and breaks that path in dev,
+    // so the playground's copy is served as it is.
+    optimizeDeps: { exclude: ['@mermanjs/web-analysis'] },
+  },
   markdown: {
     // The remark pipeline rather than Astro's default Sätteri one, because the
     // Mermaid figures plugin is an async remark plugin (it asks mermaid.js
@@ -70,7 +76,8 @@ export default defineConfig({
         // Docs, Rules and the core API each get a sidebar of their own. The
         // landing page is a splash page with no sidebar, so it is in no topic.
         starlightSidebarTopics(sidebarTopics([typeDocSidebarGroup]), {
-          exclude: ['/'],
+          // The playground is a full-width page with no sidebar either.
+          exclude: ['/', '/playground'],
           // starlight-typedoc also writes pages its sidebar group does not
           // list (api/readme); they belong with the rest of the reference.
           topics: { api: ['/api/**/*'] },
