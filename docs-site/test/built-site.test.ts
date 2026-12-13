@@ -178,3 +178,27 @@ describe('home page', () => {
     }
   });
 });
+
+// Shiki's Mermaid grammar has no rule for some diagram types, such as
+// `timeline` and `kanban`, and leaves them one color.
+// src/mermaid/mermaid-grammar.mjs adds them.
+describe('mermaid code blocks', () => {
+  it.skipIf(!built)('are all highlighted in more than one color', () => {
+    const plain: string[] = [];
+    let blocks = 0;
+    for (const file of htmlFiles()) {
+      const html = readFileSync(file, 'utf8');
+      for (const [, block] of html.matchAll(
+        /<pre data-language="mermaid"><code>(.*?)<\/code><\/pre>/gs,
+      )) {
+        blocks += 1;
+        const colors = new Set(
+          [...block.matchAll(/--0:(#[0-9A-Fa-f]{6})/g)].map(([, c]) => c),
+        );
+        if (colors.size < 2) plain.push(file.slice(dist.length));
+      }
+    }
+    expect(blocks).toBeGreaterThan(100);
+    expect(plain).toEqual([]);
+  });
+});
