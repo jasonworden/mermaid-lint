@@ -12,6 +12,7 @@ describe('docs-site package', () => {
     expect(Object.keys(pkg.scripts).sort()).toEqual([
       'docs-site:build',
       'docs-site:dev',
+      'docs-site:e2e',
       'docs-site:preview',
     ]);
   });

@@ -155,6 +155,48 @@ async function start(root: HTMLElement) {
     button.addEventListener('click', () => showTab(button.dataset.tab as Tab));
   }
 
+  // --- Keeping the text across a visit to another page ----------------------
+
+  // A finding links to its rule's page, in this tab as every link inside the
+  // site does. The text is kept for the tab so Back (or a reload) brings it
+  // back; opening the playground afresh starts from the example again.
+  const STORE = 'mermaid-lint-playground';
+
+  function remember(source: string) {
+    try {
+      const state: PlaygroundState = {
+        mode,
+        text: source,
+        config: configBox.value.trim() || '{}',
+      };
+      sessionStorage.setItem(STORE, JSON.stringify(state));
+    } catch {
+      // No storage (private mode, a full quota): nothing is kept.
+    }
+  }
+
+  function remembered(): PlaygroundState | undefined {
+    const [entry] = performance.getEntriesByType('navigation') as
+      | PerformanceNavigationTiming[]
+      | [];
+    if (entry?.type !== 'back_forward' && entry?.type !== 'reload') return;
+    try {
+      const state: unknown = JSON.parse(sessionStorage.getItem(STORE) ?? '');
+      if (typeof state !== 'object' || state === null) return;
+      const { mode, text, config } = state as Record<string, unknown>;
+      if (
+        (mode === 'mmd' || mode === 'md') &&
+        typeof text === 'string' &&
+        typeof config === 'string'
+      ) {
+        return { mode, text, config };
+      }
+    } catch {
+      // Nothing kept, or not readable.
+    }
+    return undefined;
+  }
+
   // --- Lint ---------------------------------------------------------------
 
   type Found = Diagnostic & { blockLine?: number };
@@ -171,6 +213,7 @@ async function start(root: HTMLElement) {
     const mine = ++run;
     const source = text();
     updateFormatStatus(source);
+    remember(source);
     // Before the lint, not after: Fix and Format need no engine, so they
     // stay usable when one fails to load.
     updateButtons(source);
@@ -289,9 +332,6 @@ async function start(root: HTMLElement) {
           const rule = document.createElement('a');
           rule.className = 'rule';
           rule.href = `/rules/${d.ruleId}/`;
-          // A new tab: leaving this page would discard the text.
-          rule.target = '_blank';
-          rule.rel = 'noopener';
           rule.textContent = d.ruleId;
           body.append(rule);
         }
@@ -770,8 +810,11 @@ async function start(root: HTMLElement) {
   // --- First load -----------------------------------------------------------
 
   const shared = await decodeState(location.hash);
+  const kept = shared ? undefined : remembered();
   if (shared) {
     load(shared);
+  } else if (kept) {
+    load(kept);
   } else {
     if (shared === null)
       say('That link could not be read; showing an example.');

@@ -91,6 +91,29 @@ describe('extractMermaidBlocks', () => {
     expect(blocks[0].type).toBe('flowchart');
   });
 
+  it('keeps the line breaks a .mmd file ends with beside the body', () => {
+    const tail = (text: string) =>
+      extractMermaidBlocks('diagram.mmd', text)[0].trailingNewlines;
+    expect(tail('ishikawa\n')).toBe('\n');
+    expect(tail('ishikawa\r\n')).toBe('\n');
+    expect(tail('ishikawa\n\n')).toBe('\n\n');
+    expect(tail('ishikawa\r\n\r\n')).toBe('\n\n');
+    expect(tail('ishikawa')).toBeUndefined();
+    expect(tail('')).toBeUndefined();
+    expect(extractMermaidBlocks('diagram.mmd', 'ishikawa\r\n')[0].body).toBe(
+      'ishikawa',
+    );
+  });
+
+  it('never sets trailingNewlines on a fenced block', () => {
+    const [block] = extractMermaidBlocks(
+      'test.md',
+      '```mermaid\nishikawa\n\n```\n',
+    );
+    expect(block.body).toBe('ishikawa\n');
+    expect(block.trailingNewlines).toBeUndefined();
+  });
+
   it('treats empty .mmd file as a block with empty body', () => {
     const blocks = extractMermaidBlocks('empty.mmd', '');
     expect(blocks).toHaveLength(1);

@@ -10,3 +10,4 @@ rules:
       - docs.yml
       - publish-vscode.yml
       - mermaid-drift.yml
+      - corpus-probe.yml

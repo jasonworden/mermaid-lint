@@ -1,0 +1,29 @@
+{
+  "corpus": {
+    "repo": "mmd-toolkit/mmd-toolkit",
+    "commit": "dc58f289ddc8266fd5a6e5f0771ca95ee0c93ef3",
+    "fixtures": 39010
+  },
+  "falseAccepts": {
+    "total": 15,
+    "byType": {
+      "er": 4,
+      "flowchart": 6,
+      "gitgraph": 4,
+      "state": 1
+    }
+  },
+  "falseRejects": {
+    "total": 0,
+    "byType": {}
+  },
+  "drift": {
+    "total": 15,
+    "byType": {
+      "agentflow": 6,
+      "class": 1,
+      "flowchart": 5,
+      "packet": 3
+    }
+  }
+}

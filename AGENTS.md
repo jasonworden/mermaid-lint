@@ -232,7 +232,9 @@ CI (`.github/workflows/ci.yml`) has four jobs plus a gate and a deploy:
 A separate weekly workflow, `mermaid-drift.yml`, runs the parity fixtures
 against the latest mermaid 12.x (`pnpm drift:mermaid <dir>`); it never runs on
 pull requests. See [docs/node-support.md](docs/node-support.md) for why it's
-split this way.
+split this way. A second one, `corpus-probe.yml`, runs `pnpm probe:corpus`:
+the pipeline over the mmd-toolkit conformance corpus, failing when a count
+rises above `scripts/corpus-baseline.json`.
 Only the Windows job splits the vitest files across runners (`--shard`,
 balanced by `vitest.sequencer.ts`), showing as two checks (`1/2`, `2/2`); each
 Node version is one check. A new push to a PR cancels that PR's older run. The
@@ -339,8 +341,8 @@ Workflow rules:
   the floor mermaid 12 itself declares); CI's
   `test` matrix (Node 22/24/26) fails the lower legs if you use a newer API.
   Single-version jobs (`quality`, the Windows test job, `e2e`,
-  `pm-integration`, and the `docs`, `release`, `publish-vscode` and
-  `mermaid-drift` workflows) run the latest LTS (Node 26) from `.nvmrc`; when
+  `pm-integration`, and the `docs`, `release`, `publish-vscode`,
+  `mermaid-drift` and `corpus-probe` workflows) run the latest LTS (Node 26) from `.nvmrc`; when
   the next LTS lands, change `.nvmrc` and add the new line to the matrix. The
   consumer-facing support statement lives in
   [docs/node-support.md](docs/node-support.md) — keep it in sync.
@@ -354,7 +356,12 @@ Workflow rules:
   new version diff its verdicts against mermaid.js on broken input
   (`pnpm probe:parity --merman <dir>`, see [docs/performance.md](docs/performance.md)), because a
   new parser can accept things the old one rejected (0.12 did, across class
-  diagrams — see `MERMAN_UNTRUSTED_TYPES` in `validate.ts`). The same goes for
+  diagrams — see `MERMAN_UNTRUSTED_TYPES` in `validate.ts`). Run
+  `pnpm probe:corpus` as well: it measures the pipeline on 39,010 outside
+  fixtures (mmd-toolkit's, MIT; adversarial edge cases, so not a real-world
+  error rate) against a checked-in baseline. A change that lowers a count
+  commits the result of `pnpm probe:corpus --update-baseline` with it; see
+  [docs/performance.md](docs/performance.md#conformance-corpus). The same goes for
   a mermaid bump: merman tracks upstream syntax on its own schedule, so it can
   already accept a type or construct the pinned mermaid rejects, and the other
   way round. If

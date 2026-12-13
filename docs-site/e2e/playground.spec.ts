@@ -220,11 +220,29 @@ test('a diagram that parses is drawn even when a rule calls it an error', async 
   await expect(findings(page).locator('.severity')).toHaveText('error');
   await expect(findings(page).locator('.rule')).toHaveText('duplicate-ids');
   await expect(page.locator('[data-preview] svg')).toBeVisible();
-  // The rule's page opens beside the playground, not over the pasted text.
-  await expect(findings(page).locator('.rule')).toHaveAttribute(
-    'target',
-    '_blank',
+});
+
+test('the text survives a visit to a rule page and back, and a reload', async ({
+  page,
+}) => {
+  await open(page);
+  await page.locator('[data-mode="mmd"]').click();
+  await setText(page, 'flowchart LR\n  Mine --> Mine\n');
+  await findings(page).locator('.rule').click();
+  await expect(page).toHaveURL(/\/rules\/no-self-loop\//);
+  await page.goBack();
+  await expect(page.locator('.cm-content')).toContainText('Mine --> Mine');
+  await expect(page.locator('[data-mode="mmd"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
   );
+  await page.reload();
+  await expect(page.locator('.cm-content')).toContainText('Mine --> Mine');
+
+  // Opening the playground afresh starts from the example again.
+  await page.goto('/');
+  await page.goto('/playground/');
+  await expect(page.locator('.cm-content')).toContainText('How a change ships');
 });
 
 test('moving the cursor inside one diagram does not redraw it', async ({

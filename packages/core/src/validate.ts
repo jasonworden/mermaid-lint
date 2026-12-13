@@ -848,10 +848,221 @@ function hasLooseStatement(lines: string[]): boolean {
       rest = rest.slice(0, -1);
     }
 
-    if (rest.split(/\s+/).filter(Boolean).length < 2) return true;
+    const args = rest.split(/\s+/).filter(Boolean);
+    if (args.length < 2) return true;
     if (rest.includes('"')) return true;
+
+    if (keyword === 'linkStyle') {
+      // `linkStyle 0 stroke:#f00;` and `linkStyle 0 stroke:red,fill:#0f0;` are
+      // parse errors in mermaid, while `linkStyle 0 stroke:#f00` and
+      // `linkStyle 0 stroke:red;` are not, and neither is the same `#f00;` on a
+      // `style` or `classDef` line. merman accepts all of them.
+      if (semi !== -1 && rest.includes('#')) return true;
+      // An edge number with a leading zero: `linkStyle 00 stroke:red`,
+      // `linkStyle 0,01 stroke:red`.
+      if (args[0].split(',').some((n) => n.length > 1 && n.startsWith('0')))
+        return true;
+    }
   }
   return false;
+}
+
+/** A quoted string, which the shape checks below look past. */
+const QUOTED_RE = /"[^"]*"/g;
+
+/**
+ * An innermost bracketed label: `[text]`, `(text)`, `{text}` or `|text|`. No
+ * class admits its own opening character, so a run of openers costs one pass.
+ */
+const BRACKETED_RE = /\[[^\][]*\]|\([^()]*\)|\{[^{}]*\}|\|[^|]*\|/g;
+
+/** A word, then spaces, then the opening character of a node shape. */
+const SPACE_BEFORE_SHAPE_RE = /\w[ \t]+[[({]/;
+
+/**
+ * Words the flowchart grammar reads as keywords inside a style value:
+ * `style A fill:default`, `classDef hot fill:end`, `style A text-align:end`,
+ * `style A click fill:red`, `linkStyle 0 stroke:default` are parse errors in
+ * mermaid. `interpolate` is one too as a value (`fill:interpolate`) and is
+ * valid as `linkStyle 0 interpolate basis`; both go to mermaid.
+ */
+const FLOWCHART_STYLE_KEYWORD_RE =
+  /\b(?:default|end|graph|flowchart|subgraph|click|call|href|interpolate|classDef|class|linkStyle|_self|_blank|_parent|_top|v)\b/;
+
+/** A styling statement: keyword, first argument, then the styles. */
+const STYLING_ARGUMENTS_RE = /^\s*(?:classDef|style|linkStyle)\s+\S+(.*)$/;
+
+/**
+ * Whether a flowchart line has one of the shapes below, each of which merman
+ * accepts and mermaid rejects. They are what people type by accident, and
+ * were found among mmd-toolkit's conformance fixtures; the verdicts are
+ * observed, the causes were not looked into.
+ *
+ * - An empty label: `A[]`, `A()`, `A{}`, `A[[]]`, `A -->|| B`.
+ * - A space between an id and its shape: `A [x]`, `A --> B (x)`, `B {x}`.
+ * - A `subgraph` with no name, or with a comma or parenthesis in its name:
+ *   `subgraph`, `subgraph a,b`, `subgraph One (two)`.
+ * - The word `call` outside a label: `A --> call`, `call --> B`,
+ *   `subgraph Phone call`.
+ * - A keyword inside a style value; see {@link FLOWCHART_STYLE_KEYWORD_RE}.
+ *
+ * Each test is broader than the defect, and so also sends valid lines to
+ * mermaid: `A -- to (x) --> B` (a space before a parenthesis in edge text),
+ * `subgraph s [One, two]`, `A -- call --> B`, `linkStyle 0 interpolate basis`.
+ * Quoted text is never looked into, so `A["f()"]`, `A["call [x]"]` and
+ * `subgraph "One, two"` keep the fast path.
+ */
+function hasLooseFlowchartLine(lines: string[]): boolean {
+  for (const raw of lines) {
+    const trimmed = raw.trim();
+    if (trimmed === '' || trimmed.startsWith('%%')) continue;
+    // A quoted string becomes one letter, so `A[""]` is not read as `A[]`.
+    const line = trimmed.replace(QUOTED_RE, 'q');
+
+    if (
+      line.includes('[]') ||
+      line.includes('()') ||
+      line.includes('{}') ||
+      line.includes('||')
+    )
+      return true;
+
+    if (/^subgraph\b/.test(line)) {
+      const name = line.slice('subgraph'.length).trim();
+      if (name === '' || name === ';') return true;
+      if (name.includes(',') || name.includes('(')) return true;
+    } else if (SPACE_BEFORE_SHAPE_RE.test(line)) {
+      return true;
+    }
+
+    if (/\bcall\b/.test(line.replace(BRACKETED_RE, ''))) return true;
+
+    const styles = STYLING_ARGUMENTS_RE.exec(line);
+    if (styles && FLOWCHART_STYLE_KEYWORD_RE.test(styles[1])) return true;
+  }
+  return false;
+}
+
+/**
+ * Words a gitGraph branch name may not be, or (for `title`) start with:
+ * `branch commit`, `branch merge`, `branch LR`, `branch NORMAL`,
+ * `branch title-fix` are parse errors in mermaid.
+ */
+const GIT_KEYWORDS = [
+  'gitgraph',
+  'commit',
+  'branch',
+  'merge',
+  'checkout',
+  'switch',
+  'cherry-pick',
+  'title',
+  'normal',
+  'reverse',
+  'highlight',
+  'tb',
+  'bt',
+  'lr',
+];
+
+/** A `branch` statement and the first word of its name. */
+const GIT_BRANCH_RE = /^\s*branch\s+(\S+)/;
+
+/**
+ * Whether a gitGraph names a branch in a way merman accepts and mermaid does
+ * not: an unquoted name that starts with a digit (`branch 1`, `branch 1abc`,
+ * `branch 0.1`, `branch 2024-release`) or is a keyword (`branch commit`,
+ * `branch LR`, `branch NORMAL`, `branch titleA`).
+ *
+ * Checked as a prefix and without regard to letter case, which is broader
+ * than what mermaid rejects: `branch 1.0`, `branch commit-fix` and
+ * `branch normal` are valid and go to mermaid all the same. A quoted name
+ * (`branch "1"`) is valid and keeps the fast path.
+ */
+function hasLooseBranchName(lines: string[]): boolean {
+  for (const line of lines) {
+    const name = GIT_BRANCH_RE.exec(line)?.[1].toLowerCase();
+    if (name === undefined) continue;
+    if (name[0] >= '0' && name[0] <= '9') return true;
+    if (GIT_KEYWORDS.some((keyword) => name.startsWith(keyword))) return true;
+  }
+  return false;
+}
+
+/** A note placed beside a state whose id starts with a word character. */
+const STATE_NOTE_PLACEMENT_RE = /^note\s+(?:left|right)\s+of\s+\w/i;
+
+/** A `classDef` statement and the class name it defines. */
+const CLASS_DEF_NAME_RE = /^\s*classDef\s+(\S+)/;
+
+/**
+ * Whether a state diagram line has one of the shapes below, each of which
+ * merman accepts and mermaid rejects (observed verdicts; the causes were not
+ * looked into).
+ *
+ * - Two colons on a line, quoted text and `:::class` aside:
+ *   `note left of A : a:b`, `A : x::y`, `A --> B : x::y`. Broader than the
+ *   defect: `A : time 10:30` is valid.
+ * - A floating note, `note "text" as N`, which mermaid rejects when the text
+ *   starts with "as" in any letter case (`note "assume" as N`). All of them
+ *   go to mermaid.
+ * - A note placed any other way than `note left of <id>` or
+ *   `note right of <id>`: `note left ofA : x`, `note left of : x`. An id that
+ *   does not start with a word character, as in the valid
+ *   `note right of [*] : x`, goes to mermaid too.
+ * - A `classDef` whose name is not letters, digits and underscores, or starts
+ *   with `default`: `classDef a-b fill:red`, `classDef a.b fill:red`,
+ *   `classDef default fill:#f00`. `classDef defaults fill:red` is valid.
+ */
+function hasLooseStateLine(lines: string[]): boolean {
+  for (const raw of lines) {
+    const line = raw.trim().replace(QUOTED_RE, 'q');
+
+    const colons = line.replaceAll(':::', '').split(':').length - 1;
+    if (colons >= 2) return true;
+
+    if (/^note\s/i.test(line) && !STATE_NOTE_PLACEMENT_RE.test(line))
+      return true;
+
+    const name = CLASS_DEF_NAME_RE.exec(line)?.[1];
+    if (name !== undefined) {
+      if (!/^\w+$/.test(name)) return true;
+      if (name.toLowerCase().startsWith('default')) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * An arrowhead, then a `-` glued to `x`, `X` or `|`: in a sequence diagram
+ * `A ->> -x: b`, `A->>-x: b`, `A ->> -Xy: b` and `A -) -x: b` are parse
+ * errors in mermaid that merman accepts, while `A ->> -B: b` and `A-xB: lost`
+ * are valid. Tested on the whole line, so message text such as
+ * `A->>B: redirect > -x` goes to mermaid as well.
+ */
+const SEQUENCE_GLUED_MINUS_RE = /[>)]\s*-[xX|]/;
+
+/** A colon, then a digit: `A ||--o{ B : 12`, `A:::12`. */
+const ER_COLON_DIGIT_RE = /:\s*\d/;
+
+/** An ER `classDef` or `style` statement with a dot anywhere on its line. */
+const ER_DOTTED_STYLING_RE = /^\s*(?:classDef|style)\b[^.]*\./;
+
+/**
+ * Whether an ER diagram line has one of the shapes below, each of which
+ * merman accepts and mermaid rejects (observed verdicts).
+ *
+ * - A relationship label or class name that starts with a digit:
+ *   `A ||--o{ B : 12`, `A ||--o{ B : 1-n`, `A:::12`. Any colon followed by a
+ *   digit is taken for one, so the valid `accTitle: 2024 schema` goes to
+ *   mermaid too; a quoted label (`: "1"`) keeps the fast path.
+ * - A dot in a `classDef` or `style` statement: `classDef a.b fill:red`,
+ *   `style A.B fill:red`.
+ */
+function hasLooseErLine(lines: string[]): boolean {
+  return lines.some(
+    (line) => ER_COLON_DIGIT_RE.test(line) || ER_DOTTED_STYLING_RE.test(line),
+  );
 }
 
 /**
@@ -980,7 +1191,25 @@ function mermanVerdictIsTrustworthy(body: string): boolean {
     }
     if (hasUnclosedSubgraphTitle(lines)) return false;
     if (hasParenInStyling(lines)) return false;
+    if (hasLooseFlowchartLine(lines)) return false;
   }
+
+  // The types below are the ones most people write, so none of them is listed
+  // as untrusted; each is checked for the few shapes known to leak instead.
+  const keyword = type.toLowerCase();
+  if (keyword.startsWith('gitgraph') && hasLooseBranchName(lines)) return false;
+  if (keyword.startsWith('statediagram') && hasLooseStateLine(lines))
+    return false;
+  if (
+    keyword === 'sequencediagram' &&
+    lines.some((line) => SEQUENCE_GLUED_MINUS_RE.test(line))
+  )
+    return false;
+  if (keyword === 'erdiagram' && hasLooseErLine(lines)) return false;
+  // `topAxis` on a line of its own, in any letter case, and as the first word
+  // of a task (`topAxis review :a1, 2024-01-01, 3d`) is rejected by mermaid.
+  // Any mention goes to mermaid, the valid `Fix topAxis :a1, ...` included.
+  if (keyword === 'gantt' && /topaxis/i.test(body)) return false;
 
   return true;
 }
@@ -1005,6 +1234,31 @@ function withoutRestatements(
   const header = locateHeader(body.split('\n'));
   if (header.line === 1 || error.line !== header.line) return warnings;
   return warnings.filter((w) => w.rule !== 'frontmatter-must-be-first');
+}
+
+/**
+ * Keep an error's lines inside the body. A `.mmd` file is parsed with its final
+ * line breaks, so mermaid can place an end-of-input error (an unclosed
+ * `subgraph`, say) on the empty line below the last one. No reader counts that
+ * as a line of the file, and the same diagram in a fence is reported on its
+ * last body line, so the position moves up to there, and so does every line
+ * mermaid cites in `raw` (and in `message`, for the module errors where the
+ * two are one text).
+ */
+function withinBody(body: string, error: ValidationError): ValidationError {
+  const last = body.split('\n').length;
+  const clamp = (n: number) => Math.min(n, last);
+  const raw =
+    error.raw === undefined
+      ? undefined
+      : mapParserMessageLines(error.raw, clamp);
+  if (raw === error.raw && (error.line ?? 0) <= last) return error;
+  return {
+    ...error,
+    ...(error.line === undefined ? {} : { line: clamp(error.line) }),
+    ...(raw === undefined ? {} : { raw }),
+    message: error.message === error.raw && raw ? raw : error.message,
+  };
 }
 
 /**
@@ -1079,14 +1333,18 @@ export async function validateBlock(
   const matchesBundled =
     source.from === 'bundled' ||
     (await host().loadMermaid(source)).matchesBundled;
-  const mermanResult = await host().validateWithMerman(body);
+  // A `.mmd` file is parsed as written, final line breaks included: to some
+  // grammars they are syntax (see `Block.trailingNewlines`). They add lines
+  // only below the body, so every line the parsers report still indexes it.
+  const parsed = body + (block.trailingNewlines ?? '');
+  const mermanResult = await host().validateWithMerman(parsed);
 
   // merman's acceptances were only checked against the bundled mermaid, so
   // any other version decides every block itself.
   if (
     matchesBundled &&
     mermanResult.valid &&
-    mermanVerdictIsTrustworthy(body)
+    mermanVerdictIsTrustworthy(parsed)
   ) {
     // Fast path: merman confirmed valid — skip mermaid.js entirely
     return { ok: true, warnings };
@@ -1095,12 +1353,13 @@ export async function validateBlock(
   // Any non-valid result (parse error, unsupported type, panic) —
   // fall back to mermaid.js which is authoritative for error location and final verdict.
   // If mermaid.js accepts it, trust mermaid.js (merman may be stricter on edge cases).
-  const mermaidResult = await runMermaidValidation(body, source);
+  const mermaidResult = await runMermaidValidation(parsed, source);
   if (!mermaidResult.ok) {
+    const error = withinBody(body, mermaidResult.error);
     return {
       ok: false,
-      error: mermaidResult.error,
-      warnings: withoutRestatements(body, mermaidResult.error, warnings),
+      error,
+      warnings: withoutRestatements(body, error, warnings),
     };
   }
   return { ok: true, warnings };

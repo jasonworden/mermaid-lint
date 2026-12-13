@@ -148,6 +148,10 @@ must set both attributes; `test/built-site.test.ts` checks every built link.
   (`src/playground/examples.ts`): a lint example with no finding, or a format
   example already formatted, fails the build. `click-target-not-found` is left
   out because it checks the filesystem.
+- **Links stay in the tab**, as everywhere on the site (`built-site.test.ts`
+  rejects an internal link that opens a new one). The text, mode and config
+  are kept in `sessionStorage` instead, and restored on Back or a reload; a
+  fresh visit starts from the first example.
 - **Share links hold the state in the URL hash** (`src/playground/share.ts`),
   with a version prefix (`s1=`). Change the encoding only by adding a version,
   so old links keep working.

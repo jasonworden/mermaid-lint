@@ -28,6 +28,17 @@ export interface Block {
    */
   body: string;
   /**
+   * Set only on a whole-file `.mmd` block whose file ends in line breaks: those
+   * line breaks (as `\n`), which `body` leaves out. mermaid is handed the file
+   * as written, and to some grammars the final line break is syntax: a bare
+   * `ishikawa` header is an error without one, and so is a diagram that ends
+   * in a `%%` comment mermaid does not strip. {@link validateBlock} therefore
+   * parses `body + trailingNewlines`; everything else reads `body` alone. A
+   * Markdown fence never sets it: mermaid's own `run()` trims a diagram's text
+   * before parsing, so a fence body is judged without a final line break.
+   */
+  trailingNewlines?: string;
+  /**
    * Set only on the block for a fence that is *not* a `mermaid` fence and was
    * left open: how many `mermaid` fences it swallowed. That is every one below
    * a fence that never closes, and any one inside a closed fence that is too
@@ -105,12 +116,14 @@ export function extractMermaidBlocks(
 
   if (path.endsWith('.mmd')) {
     const body = normalized.replace(/\n+$/, '');
+    const trailingNewlines = normalized.slice(body.length);
     return [
       {
         path,
         line: 1,
         col: 1,
         body,
+        ...(trailingNewlines ? { trailingNewlines } : {}),
         type: detectDiagramType(body),
         fileDirectives: [],
       },
