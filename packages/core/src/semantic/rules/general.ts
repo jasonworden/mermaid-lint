@@ -1,6 +1,5 @@
-import { existsSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
 import { describeMisplacedFrontmatter } from '../../header.js';
+import { host } from '../../host.js';
 import { DIRECTION_RE, isFlowchartOrGraph, isGantt } from '../helpers.js';
 import { stripHeaderColon } from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
@@ -132,6 +131,9 @@ export const clickTargetNotFound: Rule = {
   id: 'click-target-not-found',
   appliesTo: (block) => isFlowchartOrGraph(block) || isGantt(block),
   evaluate: ({ block, lines }) => {
+    // A host with no filesystem (the browser) has nothing to check against.
+    const files = host().files;
+    if (!files) return [];
     const findings: RuleFinding[] = [];
     // Resolved lazily: most diagrams have no checkable click target, and
     // every line in a block shares the same containing directory, so this
@@ -156,14 +158,14 @@ export const clickTargetNotFound: Rule = {
         // `<stdin>` (CLI stdin mode) and other virtual paths have no real
         // containing directory to resolve a relative target against, so
         // every target would otherwise read as broken.
-        if (!existsSync(block.path)) return [];
-        containingDir = dirname(block.path);
+        if (!files.exists(block.path)) return [];
+        containingDir = files.dirname(block.path);
       }
 
       // Tier 1 doesn't distinguish file from directory: a same-named
       // directory counts as "exists" here, same as a file would.
-      const resolved = resolve(containingDir, filePart);
-      if (existsSync(resolved)) continue;
+      const resolved = files.resolve(containingDir, filePart);
+      if (files.exists(resolved)) continue;
 
       findings.push({
         message: `click target \`${target}\` does not exist relative to this file`,

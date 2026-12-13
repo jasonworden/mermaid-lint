@@ -1,9 +1,9 @@
 import { lilconfig } from 'lilconfig';
-import { type FenceMarker, isFenceMarker } from './fences.js';
-import { type MermaidSetting, isMermaidSetting } from './mermaid-source.js';
-import { type RulesConfig, isRuleSeverity } from './rules.js';
+import type { FenceMarker } from './fences.js';
+import type { MermaidSetting } from './mermaid-types.js';
+import type { RulesConfig } from './rules.js';
 
-const FORMATS: readonly string[] = ['text', 'json', 'sarif'];
+export { validateConfig } from './config-validate.js';
 
 /**
  * Resolved mermaid-lint configuration, as loaded from a config file or the
@@ -162,64 +162,4 @@ export async function findConfig(
  */
 export async function loadConfig(cwd?: string): Promise<MermaidLintConfig> {
   return (await findConfig(cwd))?.config ?? {};
-}
-
-/**
- * Check the values of a loaded config that decide a lint run: `format`,
- * `fences`, `mermaid`, `rules` and `fmt`. A config file is untyped input, so a value can be
- * anything despite what {@link MermaidLintConfig} declares.
- *
- * Every integration that honors a project config reports the same problem in
- * the same words by calling this, rather than each checking for itself.
- *
- * @param config - A config as {@link loadConfig} returned it.
- * @returns What is wrong with the first invalid value, or `undefined` when
- *   the config is usable.
- * @public
- */
-export function validateConfig(config: MermaidLintConfig): string | undefined {
-  const { format, fences, mermaid, rules, fmt } = config as Record<
-    string,
-    unknown
-  >;
-  if (format !== undefined && !FORMATS.includes(format as string)) {
-    return `format must be "text", "json", or "sarif", got: "${format}"`;
-  }
-  if (
-    fences !== undefined &&
-    !(Array.isArray(fences) && fences.every(isFenceMarker))
-  ) {
-    return 'fences must be an array of "backtick" and/or "tilde"';
-  }
-  if (mermaid !== undefined && !isMermaidSetting(mermaid)) {
-    return `mermaid must be "bundled" or "project", got: "${mermaid}"`;
-  }
-  if (rules !== undefined) {
-    if (typeof rules !== 'object' || rules === null) {
-      return 'rules must be an object';
-    }
-    for (const [rule, severity] of Object.entries(rules)) {
-      if (!isRuleSeverity(severity)) {
-        return `rules.${rule} must be "off", "warn", or "error", got: ${JSON.stringify(severity)}`;
-      }
-    }
-  }
-  if (fmt !== undefined) {
-    if (typeof fmt !== 'object' || fmt === null || Array.isArray(fmt)) {
-      return 'fmt must be an object';
-    }
-    const { indent } = fmt as Record<string, unknown>;
-    if (
-      indent !== undefined &&
-      indent !== 'tab' &&
-      !(
-        Number.isInteger(indent) &&
-        (indent as number) >= 1 &&
-        (indent as number) <= 8
-      )
-    ) {
-      return `fmt.indent must be a number of spaces from 1 to 8, or "tab", got: ${JSON.stringify(indent)}`;
-    }
-  }
-  return undefined;
 }

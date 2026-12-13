@@ -60,6 +60,16 @@ core's formatter, never the lint adapter.
 
 - `extract.ts` / `fences.ts` — find Mermaid fenced blocks (CommonMark fences).
 - `validate.ts` + `merman.ts` — the two-tier parser (WASM → mermaid.js).
+- `host.ts` — the platform's pieces of the validator (run merman, load
+  mermaid, the filesystem), which `validate.ts` and the rules call instead of
+  importing Node modules. Each entry registers one: `index.ts` imports
+  `host-node.ts`, and `browser.ts` (`@mermaid-lint/core/browser`, used by the
+  docs site's playground) imports `host-browser.ts`. With none registered,
+  validation throws; it never falls back. **A module the browser entry reaches
+  imports no Node builtin**: put Node-only code behind the host, or in a
+  module only `index.ts` reaches. `test/browser-bundle.test.ts` fails
+  otherwise. Core's tests import its internals directly, so `vitest.config.ts`
+  registers the Node host as a setup file.
 - `preprocess.ts` — maps a line mermaid reports back to its body line, undoing
   the whole-line deletions mermaid makes before parsing.
 - `semantic/` — opt-in semantic warnings. `index.ts` is the entry point
@@ -196,7 +206,8 @@ CI (`.github/workflows/ci.yml`) has four jobs plus a gate and a deploy:
   knip, actionlint + zizmor, build, `lint:mermaid`, and the docs site step
   (build, then type-check, because the build generates the types the check
   needs; then the Cloudflare safety check, and `docs-site/test/built-site.test.ts`,
-  which needs the built site and so runs nowhere else). Each step runs even if
+  which needs the built site and so runs nowhere else), then the playground's
+  Playwright tests (`pnpm docs-site:e2e`) against that build. Each step runs even if
   an earlier one failed
   (`if: !cancelled() && steps.setup.outcome == 'success'`); `lint:mermaid` and
   the docs site build wait on the build step's outcome instead. Add a new
