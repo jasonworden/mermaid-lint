@@ -130,6 +130,11 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
 - **Below 40rem the demo is its first example only**, with no tabs or arrows
   and no raw mermaid error; the rest is CSS in `LintDemo.astro`. Keep the
   first entry of `DEMO_SOURCES` the one that reads best alone.
+- **Running text stops at 48rem.** The splash template's content is 67.5rem
+  wide, which suits the demo and the cards but is too long a line to read.
+  `site.css` caps the page's top-level paragraphs, lists, blockquotes and code
+  blocks; a new top-level element that holds text needs adding to that rule.
+  Docs pages need nothing: Starlight's `--sl-content-width` limits them.
 - **The display font is Fredoka** (`@fontsource-variable/fredoka`, loaded by
   `SiteTitle.astro`, exposed as `--ml-font-display`): the wordmark, every
   page's `h1` and the home page's headings only. Body text stays Starlight's.

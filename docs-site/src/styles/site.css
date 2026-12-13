@@ -128,6 +128,16 @@ pre.mermaid svg {
   font-family: var(--ml-font-display);
   font-weight: 600;
 }
+/* The home page uses Starlight's splash template, whose content is 67.5rem
+   wide: right for the demo and the cards, too long a line for running text.
+   Text and the code block stop at 48rem, the width astro-mermaid-starter
+   gives its text (`max-w-3xl`). A docs page needs no rule: Starlight's
+   `--sl-content-width` (45rem) already limits it. */
+[data-has-hero]
+  .sl-markdown-content
+  > :is(p, ul, ol, blockquote, .expressive-code) {
+  max-width: 48rem;
+}
 [data-has-hero] .card {
   border-radius: 1rem;
   border-color: var(--sl-color-hairline);
