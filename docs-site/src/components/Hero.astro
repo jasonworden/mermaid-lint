@@ -169,10 +169,35 @@ const external = announcement ? /^https?:/.test(announcement.link) : false;
   }
   /* The word a linter would underline. */
   h1 :global(.squiggle) {
-    text-decoration: underline wavy #e23d78;
-    text-decoration-thickness: 0.07em;
-    text-underline-offset: 0.14em;
-    text-decoration-skip-ink: none;
+    position: relative;
+    display: inline-block;
+    line-height: 1;
+  }
+  /* The line is a wave cut out of a pink bar with a mask, so it can be drawn
+     in from the left when the page loads; `text-decoration: underline wavy`
+     can't be revealed along its length. Shared with astro-mermaid-starter's
+     hero (`.accent` in HomeHero.astro there). */
+  h1 :global(.squiggle)::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 -0.2em;
+    height: 0.17em;
+    background: #e23d78;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 8' preserveAspectRatio='none'%3E%3Cpath d='M0 4Q5 -2.5 10 4T20 4' fill='none' stroke='%23000' stroke-width='2.6'/%3E%3C/svg%3E")
+      left center / 0.4em 100% repeat-x;
+  }
+  @keyframes hero-squiggle {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    h1 :global(.squiggle)::after {
+      animation: hero-squiggle 0.6s 0.25s ease-out backwards;
+    }
   }
   .tagline {
     max-width: 46ch;
