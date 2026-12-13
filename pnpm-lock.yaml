@@ -96,8 +96,8 @@ importers:
         specifier: 12.4.1
         version: 12.4.1
       mermaid-lightbox:
-        specifier: 0.6.0
-        version: 0.6.0(mermaid@12.4.1)
+        specifier: 0.7.1
+        version: 0.7.1(mermaid@12.4.1)
       micromark-extension-gfm:
         specifier: 3.0.0
         version: 3.0.0
@@ -4657,8 +4657,8 @@ packages:
     resolution: {integrity: sha512-8q7VEgMJW4J8tcfVPy8g09NcQwZdbwFEqhe/WZkoIzjn/3TGDwtOCYtXGxA3O8tPzpczCCDgv+P2P5y00ZJOOg==}
     engines: {node: '>= 8'}
 
-  mermaid-lightbox@0.6.0:
-    resolution: {integrity: sha512-N84aq51tTqLuGbIbPPoe56Z5SjfwrBM41QUq5QLyFrlPfZwCNY4fv3H1Niz3VF0i18Xnow5IcnKskS14W0c80A==}
+  mermaid-lightbox@0.7.1:
+    resolution: {integrity: sha512-Wv8rYz7nkukgZubMMa/cgjHZaZXgVV4RVhC8f0DOcSMuF+hB55OP1S9aDXga+8EWWEW7Hbv3GrfwaKkg7/Bp6w==}
     peerDependencies:
       mermaid: ^11.0.0 || ^12.0.0
     peerDependenciesMeta:
@@ -11305,7 +11305,7 @@ snapshots:
 
   merge2@1.4.1: {}
 
-  mermaid-lightbox@0.6.0(mermaid@12.4.1):
+  mermaid-lightbox@0.7.1(mermaid@12.4.1):
     optionalDependencies:
       mermaid: 12.4.1
 

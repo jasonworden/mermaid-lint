@@ -23,7 +23,7 @@
     "mdast-util-from-markdown": "2.1.0",
     "mdast-util-gfm": "3.1.0",
     "mermaid": "12.4.1",
-    "mermaid-lightbox": "0.6.0",
+    "mermaid-lightbox": "0.7.1",
     "micromark-extension-gfm": "3.0.0",
     "shiki": "4.6.1",
     "starlight-sidebar-topics": "0.9.0"
