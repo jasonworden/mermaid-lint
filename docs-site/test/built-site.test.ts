@@ -166,6 +166,16 @@ describe('links', () => {
 });
 
 describe('home page', () => {
+  // Starlight's default is "<title> | <site title>", which on this page is
+  // the name twice; index.mdx sets its own in `head`.
+  it.skipIf(!built)('has a title of its own, not the name twice', () => {
+    const html = readFileSync(join(dist, 'index.html'), 'utf8');
+    const titles = html.match(/<title>[^<]*<\/title>/g);
+    expect(titles).toEqual([
+      '<title>mermaid-lint: Validate Mermaid diagrams in Markdown</title>',
+    ]);
+  });
+
   // Starlight does not check an icon's name: an unknown one renders an empty
   // box. Each card's icon has to draw something.
   it.skipIf(!built)('draws an icon in every card', () => {
