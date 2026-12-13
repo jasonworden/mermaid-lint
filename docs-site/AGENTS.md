@@ -115,6 +115,12 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   frontmatter as Starlight's does, and the link above the headline from
   `announcement` (label, text, link), a field `src/content.config.ts` adds to
   the schema. Restart the dev server after changing that schema.
+- **The headline's wavy line draws itself in on load** (`.squiggle` in
+  `Hero.astro`): a wave cut out of a pink bar with a CSS mask, on a
+  pseudo-element, revealed with `clip-path`. `text-decoration: underline wavy`
+  can't be revealed along its length. It is the same line as
+  astro-mermaid-starter's hero (`.accent` in `HomeHero.astro`); keep the two
+  alike. It does not animate under `prefers-reduced-motion`.
 - **The logo is `packages/core/assets/favicon.svg` and stays as it is.** The
   hero's drawing reuses its colours and diagram shapes; it is not the logo.
 - **The demo's findings are never typed in.** `src/home/demo-examples.ts`
