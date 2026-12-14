@@ -36,8 +36,8 @@ To check which version a run used, look for the note the CLI prints on stderr
 - The bundled mermaid 12 is not loaded, and neither is jsdom.
 - Every diagram goes to mermaid 13's `parse`, and its answer is the verdict.
 
-This is not slower than the default pipeline: mermaid 13 parses a diagram in
-well under a millisecond and needs no DOM.
+This is faster than the default pipeline, not slower; see
+[Performance](#performance).
 
 The semantic rules are mermaid-lint's own and do not use a parser, so they
 run as they do on 12.
@@ -80,6 +80,43 @@ found the two agree on 99.8% of verdicts. The differences found:
 
 The full findings are in
 [#229](https://github.com/jasonworden/mermaid-lint/issues/229).
+
+## Performance
+
+mermaid 13 on its own was faster than the default pipeline (merman, then
+mermaid 12) everywhere it was measured.
+
+Warm, semantic rules off on both sides, median of 5 passes:
+
+| Input | Bodies | merman + mermaid 12 | mermaid 13 | Speed-up |
+| --- | --- | --- | --- | --- |
+| Real valid diagrams | 583 | 460 ms (0.79 ms each) | 20 ms (0.03 ms each) | 23× |
+| All valid, mutated ones included | 2,166 | 3,656 ms (1.69 ms each) | 44 ms (0.02 ms each) | 83× |
+| Broken | 4,086 | 6,332 ms (1.55 ms each) | 77 ms (0.02 ms each) | 82× |
+
+Cold start, import plus one flowchart, median of 7 processes:
+
+| | Time |
+| --- | --- |
+| Default pipeline, fast path only (merman) | 35 ms |
+| Default pipeline, first diagram that falls back to mermaid 12 (loads jsdom) | 225 ms |
+| mermaid 13 | 35 ms |
+
+How to read these:
+
+- **They are from the spike, not from this release.** They were measured on
+  `13.0.0-beta.5` with a standalone backend, on an Apple M5 Pro with Node
+  26.5, before `"mermaid": "project"` accepted 13. They have not been
+  re-measured on the shipped path or on a later beta.
+- **The corpus overstates the gain for most repos.** It covers every diagram
+  type about evenly, and many types always go to mermaid 12. A repo of valid
+  flowcharts and sequence diagrams mostly takes the fast path, where the
+  difference is about 0.09 ms against 0.03 ms per diagram.
+- **What you would notice** is the 225 ms load of mermaid 12, paid once per
+  process by the first diagram that needs it, and files with many class, block
+  or mindmap diagrams.
+- **CLI wall time was not measured.** Process start and file discovery are the
+  same for both.
 
 ## Limits
 
