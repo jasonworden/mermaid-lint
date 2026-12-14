@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { mkdtemp, realpath, rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -170,6 +171,16 @@ describe('diagnosticsFor', () => {
 });
 
 describe('the plugin object', () => {
+  // ESLint keys its cache on `meta`, so a stale version would keep old
+  // results after an upgrade. The package is a prerelease (`-beta.N`).
+  it('names the package and its own version, prerelease suffix and all', () => {
+    const pkg = JSON.parse(
+      readFileSync(join(import.meta.dirname, '../package.json'), 'utf8'),
+    ) as { name: string; version: string };
+    expect(plugin.meta).toEqual({ name: pkg.name, version: pkg.version });
+    expect(plugin.meta.version).toMatch(/^\d+\.\d+\.\d+-beta\.\d+$/);
+  });
+
   it('has one rule per core rule plus syntax', () => {
     expect(Object.keys(plugin.rules).sort()).toEqual(
       ['syntax', ...ALL_RULE_IDS].sort(),

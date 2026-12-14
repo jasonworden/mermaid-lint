@@ -23,6 +23,13 @@ project installs. [Matching your mermaid version](mermaid-version.md) covers
 where `mermaid` is looked up from, the adapter options (markdownlint, remark,
 textlint, Jest, Vitest), and the trust rules of the MCP server and VS Code.
 
+The ESLint plugin, [`@mermaid-lint/eslint-plugin`](../packages/eslint/README.md),
+works only with mermaid 13 and needs no `"mermaid"` setting: it always lints
+with the project's mermaid, which its config loads with
+`await mermaidLint.preload()`. It validates through the synchronous path
+described [below](#the-synchronous-path), so its verdicts can differ from the
+CLI's on some gantt diagrams.
+
 To check which version a run used, look for the note the CLI prints on stderr
 (`note: using project mermaid 13.0.0-beta.6; mermaid 13 support is experimental, and its verdicts can differ from mermaid 12's`),
 `versions.mermaid` in `--format json`, or `mermaid-lint doctor`.
@@ -194,6 +201,8 @@ How to read these:
   says APIs can change between builds. A build that no longer exports
   `createMermaid` is a config error, not a silent fallback to 12.
 - **12.x and 13.x only.** Any other major is a config error.
+- **The ESLint plugin is 13 only.** Its `preload()` rejects a project on
+  mermaid 12; ESLint cannot await mermaid 12's `parse`.
 - **Not in the browser.** The [playground](https://mermaidlint.com/playground/)
   and `@mermaid-lint/core/browser` validate with mermaid 12.
 - **Not the default yet.** mermaid-lint will move to 13 once it is the

@@ -22,6 +22,14 @@ mermaid declares: `@mermaid-lint/core` depends on mermaid 12, whose own
 `engines.node` is `>=22.12.0`. A package cannot honestly promise a wider range
 than its dependencies do, so the two are kept equal.
 
+**The ESLint plugin needs a little more, from ESLint itself.**
+`@mermaid-lint/eslint-plugin` declares the same `>=22.12.0`, and its own code
+runs there, but it needs ESLint 10, which declares Node.js `^20.19.0 ||
+^22.13.0 || >=24`. On the 22 line, that means **22.13 or newer** for the
+plugin; your package manager reports ESLint's floor when you install it. The
+plugin's floor is not raised separately, since ESLint, a peer dependency, is
+what sets it.
+
 "Supported" means the packages are **actively tested** on that Node version (see
 [How this is verified](#how-this-is-verified) below), so you can rely on them
 working there. If you're choosing a Node version for a new project, use the

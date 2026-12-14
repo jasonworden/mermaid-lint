@@ -4,7 +4,8 @@ This repo ships to **three** registries from **two** toolchains:
 
 | Artifact | Registry | Tool | Trigger |
 |---|---|---|---|
-| `@mermaid-lint/{core,cli,vitest,jest,remark,markdownlint,textlint,mcp}` | npm | `pnpm publish` (GitHub Actions trusted publishing) | version bump merged to `main` |
+| `@mermaid-lint/{core,cli,vitest,jest,remark,markdownlint,textlint,mcp,prettier-plugin}` | npm | `pnpm publish` (GitHub Actions trusted publishing) | version bump merged to `main` |
+| `@mermaid-lint/eslint-plugin` | npm, dist-tag `beta` | `pnpm publish --tag beta` (GitHub Actions trusted publishing) | the same version bump (it is `<version>-beta.N`) |
 | `mermaid-lint-vscode` | VS Code Marketplace | [`vsce`](https://github.com/microsoft/vscode-vsce) (GitHub Actions trusted publishing) | extension version bump merged to `main` |
 | `mermaid-lint-vscode` | [Open VSX](https://open-vsx.org) | [`ovsx`](https://github.com/eclipse/openvsx/tree/master/cli) (GitHub Actions trusted publishing) | extension version bump merged to `main` |
 
@@ -36,9 +37,11 @@ workflow to finish:
 
 ```bash
 # from the repo root, on a branch that will merge to main
-# bump packages/{core,cli,vitest,jest,remark,markdownlint,textlint,mcp}/package.json
+# bump packages/{core,cli,vitest,jest,remark,markdownlint,textlint,mcp,prettier}/package.json
+# to X.Y.Z, and packages/eslint/package.json to X.Y.Z-beta.0
 git push
-# merge to main -> release.yml runs `pnpm -r publish`, then creates vX.Y.Z + a GitHub Release
+# merge to main -> release.yml runs `pnpm -r publish` (all but the ESLint plugin),
+# then publishes the ESLint plugin with `--tag beta`, then creates vX.Y.Z + a GitHub Release
 ```
 
 Verify (bypassing any local registry mirror such as a corporate Nexus in
@@ -70,8 +73,8 @@ Three things have to hold for a publish to succeed, and npm checks none of them
 until a publish is attempted:
 
 1. **Each package has its own trusted publisher on npmjs.com.** It is configured
-   per package, not per scope or organization. For all nine
-   (`@mermaid-lint/core`, `cli`, `jest`, `markdownlint`, `mcp`,
+   per package, not per scope or organization. For all ten
+   (`@mermaid-lint/core`, `cli`, `eslint-plugin`, `jest`, `markdownlint`, `mcp`,
    `prettier-plugin`, `remark`, `textlint`, `vitest`), under *Package → Settings → Trusted publishing → GitHub Actions*:
 
    | Field | Value |
@@ -107,34 +110,46 @@ until a publish is attempted:
 
 #### Adding a package
 
-A trusted publisher can only be attached to a package that already exists on
-npm, so a new package's first version has to be published by hand, with 2FA,
-before the release that introduces it. `@mermaid-lint/mcp` and
-`@mermaid-lint/prettier-plugin` were added this way. In order:
+npm accepts a trusted publisher for a package name that does not exist yet:
+`@mermaid-lint/eslint-plugin`'s was created before its first version, and npm
+took it. So the release can publish a new package's first version itself. A
+hand-published placeholder first is optional (it reserves the name early).
+`@mermaid-lint/mcp` and `@mermaid-lint/prettier-plugin` were added with one,
+from back when npm was thought to require it. In order:
 
-1. **Publish the first version at the version already on npm, not the one the
-   release will publish.** `release.yml` counts how many of the packages exist
-   at the new version and refuses to run when that is some but not all of them
-   (the partial-publish guard). A hand-published copy at the new version makes
-   it one of nine and trips the guard. Published at the current version, the
-   new package is simply unpublished at the next one, like the rest.
-2. **Make sure its `@mermaid-lint/core` dependency names a version that is on
-   npm.** `pnpm publish` rewrites `workspace:*` to whatever version the
-   workspace's core has. That is right before the lockstep bump and points at
-   an unpublished core after it. If the branch is already bumped, publish from
-   a copy of the built package with `version` and the core dependency set to
-   the published version.
-3. **Publish with `pnpm publish` from the package directory**, or, if you use
-   `npm publish` on a folder, write `bin` paths without a leading `./`.
-   npm 11.17 dropped a `bin` entry written as `./dist/bin.js` ("script name …
-   was invalid and removed") and published the package without it. The release is
-   not affected: it publishes pnpm-packed tarballs, which keep the entry.
-   Check the result with `npm view <package> bin`.
-4. **Create its trusted publisher** (the `npm trust github …` command above)
-   and add the package to the three lists in `release.yml`: the `paths`
-   trigger, the manifest list, and the package-name list.
-5. **Merge the release within 2 days**, before the new trusted publisher
-   expires unused.
+1. **Create its trusted publisher** (the `npm trust github …` command above,
+   or the package settings page) and add the package to the two lists in
+   `release.yml`: the `paths` trigger and the manifest list (which also gives
+   the names and versions checked on npm). `pnpm test` fails if either misses
+   a package.
+2. **Merge the release within 2 days**, before the new trusted publisher
+   expires unused. A hand publish is not a use of it.
+
+If you do hand-publish a placeholder first:
+
+- **Publish it at a version the release will not publish**, so the
+  partial-publish guard, which counts the packages that exist at the release's
+  versions, does not count it. A code-free `0.0.0-placeholder.0` works, and
+  must be published with a `--tag` (npm refuses a prerelease without one).
+  Don't use `0.0.0-stage`: npm creates and reserves that version itself and
+  rejects a manual publish of it with E403.
+- **The placeholder becomes `latest`.** npm sets `latest` on a package's first
+  publish even when it is published with `--tag`, and `latest` can be moved
+  but not removed. A package that will itself publish under `latest` moves it
+  on its first release; a prerelease package (the ESLint plugin, under `beta`)
+  leaves `latest` on the placeholder, so `npm deprecate` the placeholder with
+  a message naming the right tag.
+- **Its `@mermaid-lint/core` dependency must name a version that is on npm.**
+  `pnpm publish` rewrites `workspace:*` to whatever version the workspace's
+  core has, which after the lockstep bump is unpublished. If the branch is
+  already bumped, publish from a copy of the built package with `version` and
+  the core dependency set to a published version.
+- **Publish with `pnpm publish` from the package directory**, or, if you use
+  `npm publish` on a folder, write `bin` paths without a leading `./`.
+  npm 11.17 dropped a `bin` entry written as `./dist/bin.js` ("script name …
+  was invalid and removed") and published the package without it. The release is
+  not affected: it publishes pnpm-packed tarballs, which keep the entry.
+  Check the result with `npm view <package> bin`.
 
 If the hand-published version turned out unusable, `npm deprecate` it once the
 real release is out.
@@ -323,8 +338,12 @@ maintainer with 2FA (`npm login`):
 ```bash
 pnpm install --frozen-lockfile
 pnpm -r build
-pnpm -r publish --access public --no-git-checks   # add --otp <code> if npm does not prompt for 2FA
+pnpm -r publish --access public --no-git-checks --filter '!@mermaid-lint/eslint-plugin'   # add --otp <code> if npm does not prompt for 2FA
+pnpm --filter @mermaid-lint/eslint-plugin publish --access public --no-git-checks --tag beta
 ```
+
+The ESLint plugin is a prerelease (`X.Y.Z-beta.N`): npm refuses to publish it
+without `--tag`, and it must never be published as `latest`.
 
 To repair a partial publish, publish only the packages that are missing, in
 dependency order (`core` first), with

@@ -170,7 +170,7 @@ linters `mermaid-lint` can plug into:
 | **markdownlint** | async custom rules | ✅ yes |
 | **remark-lint** | async transforms | ✅ yes |
 | **textlint** | rule may return a Promise | ✅ yes |
-| **ESLint** | **synchronous** rules only | ❌ no — async parse can't run inside a rule ([#39](https://github.com/jasonworden/mermaid-lint/issues/39)) |
+| **ESLint** | **synchronous** rules only | ⚠️ mermaid 13 only — the config awaits a one-time load, then mermaid 13 validates synchronously ([`@mermaid-lint/eslint-plugin`](../packages/eslint/README.md), experimental); mermaid 12 can't run inside a rule ([#39](https://github.com/jasonworden/mermaid-lint/issues/39)) |
 | **Biome** | GritQL *pattern matching*; no Markdown linting yet | ❌ no — can't invoke an external async validator ([#38](https://github.com/jasonworden/mermaid-lint/issues/38)) |
 
 The pattern to notice: a host linter can only delegate to `mermaid-lint` if its
@@ -179,6 +179,14 @@ rule as a synchronous tree-walk (the "lint" half of the picture) and have no
 hook for "go parse this embedded sub-language with a heavyweight async parser
 first". That's not a Mermaid limitation — it's the parsing/linting boundary
 showing up in tooling architecture.
+
+ESLint has one way around it, and only for mermaid 13. An ESLint config file
+can `await`, so `await mermaidLint.preload()` loads the project's mermaid 13
+once, before any rule runs. After that load, mermaid 13's `renderSync`
+validates a diagram synchronously, with no DOM, so the rules never wait.
+mermaid 12 has no such call: it needs jsdom and an async `parse`, so ESLint
+still cannot host it, and won't until ESLint rules can be async. See
+[mermaid 13 (beta)](mermaid-13.md#the-synchronous-path).
 
 ## Takeaways
 
@@ -194,4 +202,6 @@ showing up in tooling architecture.
   aside for the syntax error.)
 - **Async parsing is the architectural pivot.** Whether a linter can host
   `mermaid-lint` comes down to whether its rule model can await the parse — the
-  same reason `textlint` works and `ESLint` (today) cannot.
+  same reason `textlint` works with mermaid 12 and `ESLint` cannot. ESLint
+  works only where the parse no longer needs awaiting: with mermaid 13, after
+  a one-time async preload in its config.

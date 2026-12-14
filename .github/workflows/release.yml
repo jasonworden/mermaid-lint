@@ -6,6 +6,7 @@ on:
     paths:
       - 'packages/cli/package.json'
       - 'packages/core/package.json'
+      - 'packages/eslint/package.json'
       - 'packages/jest/package.json'
       - 'packages/markdownlint/package.json'
       - 'packages/mcp/package.json'
@@ -60,9 +61,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="$(node --input-type=module <<'NODE'
+          # First line: the lockstep version. Then one "<name> <version>" line
+          # per package, since a prerelease package carries its own version.
+          release="$(node --input-type=module <<'NODE'
           import { readFileSync } from 'node:fs';
 
+          const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
           const manifests = [
             'packages/cli/package.json',
             'packages/core/package.json',
@@ -73,7 +77,12 @@ jobs:
             'packages/remark/package.json',
             'packages/textlint/package.json',
             'packages/vitest/package.json',
-          ].map((path) => JSON.parse(readFileSync(path, 'utf8')));
+          ].map(read);
+          // Published as `<lockstep version>-<tag>.N` under the dist-tag <tag>
+          // (the publish step below), never as `latest`.
+          const prereleases = [['packages/eslint/package.json', 'beta']].map(
+            ([path, tag]) => ({ manifest: read(path), tag }),
+          );
 
           const versions = [...new Set(manifests.map((manifest) => manifest.version))];
           if (versions.length !== 1) {
@@ -83,10 +92,23 @@ jobs:
                 .join(', ')}`,
             );
           }
+          const [version] = versions;
+          for (const { manifest, tag } of prereleases) {
+            const pattern = new RegExp(`^${version.replaceAll('.', '\\.')}-${tag}\\.\\d+$`);
+            if (!pattern.test(manifest.version)) {
+              throw new Error(
+                `Expected ${manifest.name} at ${version}-${tag}.N, got ${manifest.version}`,
+              );
+            }
+          }
 
-          process.stdout.write(versions[0]);
+          const all = [...manifests, ...prereleases.map(({ manifest }) => manifest)];
+          process.stdout.write(
+            [version, ...all.map((manifest) => `${manifest.name} ${manifest.version}`)].join('\n'),
+          );
           NODE
           )"
+          version="$(head -n 1 <<<"${release}")"
           tag="v${version}"
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
           echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
@@ -105,22 +127,12 @@ jobs:
 
           published_count=0
           total_packages=0
-          while IFS= read -r package_name; do
+          while IFS=' ' read -r package_name package_version; do
             total_packages="$((total_packages + 1))"
-            if npm view "${package_name}@${version}" version --registry="${NPM_REGISTRY}" >/dev/null 2>&1; then
+            if npm view "${package_name}@${package_version}" version --registry="${NPM_REGISTRY}" >/dev/null 2>&1; then
               published_count="$((published_count + 1))"
             fi
-          done <<'PACKAGES'
-          @mermaid-lint/cli
-          @mermaid-lint/core
-          @mermaid-lint/jest
-          @mermaid-lint/markdownlint
-          @mermaid-lint/mcp
-          @mermaid-lint/prettier-plugin
-          @mermaid-lint/remark
-          @mermaid-lint/textlint
-          @mermaid-lint/vitest
-          PACKAGES
+          done < <(tail -n +2 <<<"${release}")
 
           if [[ "${published_count}" -eq 0 ]]; then
             publish_state="unpublished"
@@ -194,10 +206,20 @@ jobs:
       # exchange is silent: npm carries on unauthenticated and the publish
       # fails with a plain auth error (E404, exactly like an expired token, or
       # ENEEDAUTH).
+      #
+      # npm refuses to publish a prerelease without --tag, and the ESLint
+      # plugin (`<version>-beta.N`) must never become `latest`, so the
+      # recursive publish leaves it out and it follows under `beta`. Core goes
+      # first, in the recursive publish, so the plugin's dependency on it
+      # resolves.
       - name: Publish public npm packages
         if: steps.release-state.outputs.publish_state == 'unpublished'
-        run: pnpm -r publish --access public --no-git-checks
+        run: |
+          pnpm -r publish --access public --no-git-checks --filter '!@mermaid-lint/eslint-plugin'
+          pnpm --filter @mermaid-lint/eslint-plugin publish --access public --no-git-checks --tag beta
 
+      # One tag and one GitHub Release per lockstep version; the ESLint
+      # plugin's `-beta.N` version ships in the same release.
       - name: Create and push release tag
         if: steps.release-state.outputs.tag_exists != 'true'
         env:

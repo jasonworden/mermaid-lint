@@ -1,8 +1,49 @@
 # @mermaid-lint/eslint-plugin
 
-**Experimental.** An ESLint plugin that lints [Mermaid](https://mermaid.js.org/)
-diagrams with your project's own mermaid 13. It needs mermaid 13 installed in
-the project; a project on mermaid 12 gets an error from `preload()`.
+<img src="https://raw.githubusercontent.com/jasonworden/mermaid-lint/main/packages/core/assets/favicon.svg" alt="" width="64" align="right">
+
+An [ESLint](https://eslint.org) plugin that lints [Mermaid](https://mermaid.js.org/)
+diagrams in Markdown and in `.mmd` / `.mermaid` files with your project's own
+mermaid 13: syntax errors, plus mermaid-lint's semantic rules, one ESLint rule
+per check.
+
+**[Full docs and examples →](https://mermaidlint.com)**
+
+## Experimental: mermaid 13 only
+
+This plugin is **experimental**, and it is published as an npm prerelease
+under the `beta` dist-tag. It works only with **mermaid 13**, which is itself a
+beta upstream:
+
+- It validates with the mermaid installed in your project, never a bundled
+  copy. A project with no mermaid, or with mermaid 12, gets an error from
+  `preload()` and ESLint does not start.
+- ESLint rules are synchronous, and loading mermaid is not. mermaid 13 can
+  validate synchronously once it is loaded; mermaid 12 cannot. That is why
+  your config awaits `preload()` once, and why mermaid 12 is not supported
+  (see [Parsing vs. linting](https://github.com/jasonworden/mermaid-lint/blob/main/docs/parsing-vs-linting.md#why-this-distinction-drives-the-integration-design)).
+- Its verdicts are mermaid 13's, and can differ from mermaid 12's. See
+  [mermaid 13 (beta)](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md).
+
+The CLI and the other integrations lint with mermaid 12 by default, and with
+mermaid 13 when you set `"mermaid": "project"`.
+
+## Install
+
+```bash
+npm install --save-dev eslint @eslint/markdown @mermaid-lint/eslint-plugin@beta mermaid@v13-beta
+```
+
+Install the plugin with its `@beta` tag: its releases are published only under
+`beta`, and `latest` points at an empty placeholder version that reserved the
+name, so a plain `npm install @mermaid-lint/eslint-plugin` gets that instead.
+`@eslint/markdown` is needed only to lint Markdown.
+
+It needs ESLint 10 or newer. The package declares Node.js 22.12 or newer, as
+every `@mermaid-lint/*` package does, but ESLint 10 needs Node.js 20.19+,
+22.13+ or 24+, so on Node.js 22 use 22.13 or newer.
+
+## Setup
 
 ```js
 // eslint.config.mjs
@@ -16,3 +57,151 @@ export default [
   ...mermaidLint.configs.recommended,
 ];
 ```
+
+Then run `npx eslint .`.
+
+- **`await mermaidLint.preload()` is required**, before the exported array.
+  It loads the project's mermaid 13 once per process, with every diagram type
+  and theme, so each file after that is validated synchronously. It resolves
+  `mermaid` from the current directory; pass `{ cwd }` to resolve it from
+  somewhere else. Calling it again is harmless.
+- **The `@eslint/markdown` line is yours to write.** `configs.recommended`
+  turns the rules on for `**/*.md` but sets no language for it, so a project
+  that already configures `@eslint/markdown` keeps its own setup. Without
+  that line (or your own equivalent) ESLint parses `.md` files as JavaScript.
+  `markdown/commonmark` works the same as `markdown/gfm`.
+- `.mmd` and `.mermaid` files need nothing more: `configs.recommended` selects
+  the plugin's own language for them.
+
+Without `preload()`, every `.mmd` and `.mermaid` file fails with a fatal
+parse error that names the fix, and the first Markdown file stops the run with
+a `mermaid-lint config error` that names it. No file passes unchecked.
+
+`preload()` is the plugin's largest single cost, about 230 ms, paid once per
+process, not per file. A Markdown file with no mermaid fence never calls
+mermaid. The measurements are in
+[Performance](https://github.com/jasonworden/mermaid-lint/blob/main/docs/performance.md#eslint-plugin).
+
+## Rules
+
+Each check is its own ESLint rule, in the `mermaid-lint` namespace, named
+after the [`@mermaid-lint/core`](https://www.npmjs.com/package/@mermaid-lint/core)
+rule id:
+
+| Rule | What it reports |
+| --- | --- |
+| `mermaid-lint/syntax` | mermaid rejects the diagram (it won't render), and every finding no semantic rule owns, such as an empty or unclosed fence, or a broken or unused file directive |
+| `mermaid-lint/<rule-id>` | one [semantic rule](https://mermaidlint.com/rules/), such as `mermaid-lint/no-self-loop` |
+
+Two configs:
+
+- **`configs.recommended`**: `mermaid-lint/syntax` as `error`, and each
+  semantic rule at core's default severity (`warn`, `error`, or `off`).
+- **`configs.all`**: every rule as `error`, as `strict` does in the CLI.
+
+Set any rule's severity in your config the usual way:
+
+```js
+export default [
+  // ...
+  ...mermaidLint.configs.recommended,
+  { rules: { "mermaid-lint/no-self-loop": "off", "mermaid-lint/no-orphan-nodes": "error" } },
+];
+```
+
+The plugin lints each file once, however many of its rules are on; each rule
+reports its own findings from that pass.
+
+## Settings: `fences`
+
+By default both backtick and tilde fences are linted in Markdown. To lint
+only one kind, as the CLI's `fences` option does:
+
+```js
+export default [
+  // ...
+  { settings: { "mermaid-lint": { fences: ["backtick"] } } },
+];
+```
+
+An unknown value stops the run with a `mermaid-lint config error`. The plugin
+reads no `.mermaidlintrc`: like the markdownlint, remark and textlint
+integrations, it takes its settings from its host's config only.
+
+## What it lints in Markdown
+
+With `@eslint/markdown`'s language (`markdown/gfm` or `markdown/commonmark`),
+the plugin hands the whole document to mermaid-lint, so the result is the
+CLI's on the same file and the same mermaid: the same fences, positions and
+messages, `<!-- mermaid-lint-disable-file ... -->` directives, unclosed fences
+and document-level findings. As in the CLI, a fence inside a blockquote and a
+fence tagged `mmd` are not linted; only ` ```mermaid ` and ` ~~~mermaid `
+fences are.
+
+`@eslint/markdown`'s own rules run in the same pass, so prose and diagrams are
+checked by one `eslint` run.
+
+## Suppressing findings
+
+- **mermaid-lint's own directives** work as everywhere else: `%%` comments
+  inside a diagram (`%% mermaid-lint-disable-next-line no-self-loop: reason`)
+  and, in Markdown, `<!-- mermaid-lint-disable-file <rules>: <reason> -->`.
+  The [directive table](https://mermaidlint.com/rules/) lists them all.
+- **ESLint's comments** work in Markdown:
+  `<!-- eslint-disable mermaid-lint/no-self-loop -->` above a fence, or
+  turning a rule off in config. A `.mmd` file has no ESLint comment syntax;
+  use `%%` directives there.
+
+## Processor mode and its limits
+
+A project that lints JavaScript code blocks with `@eslint/markdown`'s
+**processor** (`processor: "markdown/markdown"`) cannot also use its language
+on the same files. Its mermaid fences still reach this plugin, one fence at a
+time, as virtual files (`doc.md/0_0.mermaid`), and are linted, with these
+differences from the language mode above. Each is pinned by a test in
+`packages/eslint/test/processor.test.ts`.
+
+- **Only code blocks are linted.** `@eslint/markdown`'s prose rules need its
+  language, so a second config for the same files.
+- **Extraction is the processor's**, not mermaid-lint's: there is no `fences`
+  setting, and fences tagged `mmd` and fences inside a blockquote **are**
+  linted (the language mode and the CLI skip both).
+- **File-scope directives and document-level findings do not work.** The
+  plugin sees one fence's body, so `<!-- mermaid-lint-disable-file ... -->`
+  is ignored. `%%` directives inside the diagram work.
+- **An unclosed fence** is linted as a body that runs to the end of the file,
+  not reported as unclosed. An empty fence is reported on its closing line.
+- **A finding with no line of its own** (no diagram type detected, say) is
+  reported on the diagram's first line, where the CLI and the language mode
+  report it on the fence's opening line.
+- **`<!-- eslint-disable ... -->` above a fence does not silence this
+  plugin's rules.** The processor turns that comment into a `/* ... */` line
+  at the top of the fence's body; the plugin blanks such lines so mermaid
+  never sees them, and reads no directive from them. (Without the blanking,
+  mermaid failed on the injected line and the processor dropped that message,
+  so a broken fence passed.) `<!-- eslint-skip -->` above a fence does skip
+  it, and `%%` directives inside it work.
+- **A fence whose own first line is `/* eslint... */`** is blanked the same
+  way, since the virtual file cannot tell it from an injected comment. The CLI
+  and the language mode report mermaid's error on it.
+
+## Known difference from the CLI
+
+The plugin validates with mermaid 13's `renderSync`, the only synchronous
+call that gives mermaid's verdict; the CLI validates with `parse`. The two
+agree on every diagram checked except some **gantt** task defects (a task
+with no start, a trailing comma after a task's last field, too many fields):
+`renderSync` rejects them and `parse` accepts them, because mermaid compiles
+gantt tasks when it renders. On those, ESLint reports an error the CLI does
+not, and the diagram would not render. See
+[The synchronous path](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#the-synchronous-path).
+
+## Not supported
+
+- **mermaid 12.** `preload()` rejects it. Covering it would take ESLint
+  async rules or a worker thread.
+- **MDX.**
+- **Autofix.** ESLint's `--fix` changes nothing; use `mermaid-lint --fix`.
+- **Formatting.** Use `mermaid-lint fmt` or
+  [`@mermaid-lint/prettier-plugin`](https://www.npmjs.com/package/@mermaid-lint/prettier-plugin).
+- **`.mermaidlintrc`.** Settings come from the ESLint config only.

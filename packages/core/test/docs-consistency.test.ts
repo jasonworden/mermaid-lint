@@ -27,6 +27,15 @@ type PackageInfo = {
 
 type MarkdownRow = Record<string, string>;
 
+/**
+ * Packages published as an npm prerelease of the lockstep version
+ * (`<base>-<tag>.N`) under the dist-tag `<tag>`, never as `latest`. The
+ * ESLint plugin stays a beta while it needs mermaid 13, itself a beta.
+ */
+const PRERELEASE_PACKAGES: Record<string, string> = {
+  '@mermaid-lint/eslint-plugin': 'beta',
+};
+
 function repoPath(path: string): string {
   return resolve(repoRoot, path);
 }
@@ -269,14 +278,59 @@ describe('docs consistency', () => {
         pkg.manifest.name.startsWith('@mermaid-lint/') &&
         pkg.manifest.private !== true,
     );
-    const versions = new Set(publicPackages.map((pkg) => pkg.manifest.version));
+    const stable = publicPackages.filter(
+      (pkg) => !(pkg.manifest.name in PRERELEASE_PACKAGES),
+    );
+    const versions = new Set(stable.map((pkg) => pkg.manifest.version));
 
     expect(
       versions.size,
-      publicPackages
+      stable
         .map((pkg) => `${pkg.manifest.name}@${pkg.manifest.version}`)
         .join(', '),
     ).toBe(1);
+    const [base] = versions;
+    expect(base).toMatch(/^\d+\.\d+\.\d+$/);
+
+    // A prerelease package carries the same base, plus `-<tag>.N`.
+    for (const [name, tag] of Object.entries(PRERELEASE_PACKAGES)) {
+      const pkg = publicPackages.find((p) => p.manifest.name === name);
+      expect(pkg, name).toBeDefined();
+      expect(pkg?.manifest.version, name).toMatch(
+        new RegExp(`^${escapeRegExp(base)}-${tag}\\.\\d+$`),
+      );
+    }
+  });
+
+  // release.yml lists the packages it publishes twice: the `paths` trigger
+  // and the manifests its "Inspect release state" step reads (which also
+  // give the names and versions it checks npm for). A package missing from
+  // either is never released, or is published without being checked.
+  it('lists every public @mermaid-lint package in release.yml', () => {
+    const release = readRepoFile('.github/workflows/release.yml');
+    const publicPackages = packages.filter(
+      (pkg) =>
+        pkg.manifest.name.startsWith('@mermaid-lint/') &&
+        pkg.manifest.private !== true,
+    );
+
+    for (const pkg of publicPackages) {
+      expect(release, pkg.manifestPath).toContain(`- '${pkg.manifestPath}'`);
+      expect(release, pkg.manifestPath).toContain(`'${pkg.manifestPath}',`);
+    }
+  });
+
+  // npm 11 refuses to publish a prerelease without `--tag`, and a prerelease
+  // must never become `latest`. So the recursive publish leaves each one out,
+  // and a publish of its own gives it its dist-tag.
+  it('publishes each prerelease package under its own dist-tag', () => {
+    const release = readRepoFile('.github/workflows/release.yml');
+    for (const [name, tag] of Object.entries(PRERELEASE_PACKAGES)) {
+      expect(release).toContain(`--filter '!${name}'`);
+      expect(release).toContain(
+        `pnpm --filter ${name} publish --access public --no-git-checks --tag ${tag}`,
+      );
+    }
   });
 
   // npm trusted publishing checks the published manifest's `repository.url`
