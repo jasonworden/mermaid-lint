@@ -196,6 +196,11 @@ differences from the language mode above. Each is pinned by a test in
 - **A fence whose own first line is `/* eslint... */`** is stripped the same
   way, since the virtual file cannot tell it from an injected comment. The CLI
   and the language mode report mermaid's error on it.
+- **A line number inside a message is not a document line.** Positions are
+  mapped back to the Markdown file, but a message that cites a line in its
+  own text ("... on line 4") counts from the fence's first line, and does not
+  count an `<!-- eslint... -->` comment above it. Read the reported position,
+  not the number in the text. Language mode has no such difference.
 
 ## Known difference from the CLI
 

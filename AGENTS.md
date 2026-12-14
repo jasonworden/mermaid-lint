@@ -198,9 +198,10 @@ core's formatter, never the lint adapter.
   error and a Markdown file in language mode throws, failing the run. In
   processor mode, `@eslint/markdown` drops any message on the `/* */` lines
   it injects for an `<!-- eslint... -->` comment above a fence, so the plugin
-  strips those lines and reports below them (`src/injected.ts`). An ESLint run never loads jsdom, merman or the
-  bundled mermaid 12; `test/performance.test.ts` counts the calls that hold
-  that, and the cost per file.
+  strips those lines and reports below them (`src/injected.ts`). An ESLint
+  run never loads jsdom, merman or the bundled mermaid 12;
+  `test/performance.test.ts` counts the calls that hold that, and the cost
+  per file.
 - **Two entry points.** Its own `mermaid` language for `.mmd`/`.mermaid`
   (and a processor's virtual files), and a `root` visitor on
   `@eslint/markdown`'s language, which hands core the whole document so the
