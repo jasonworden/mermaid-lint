@@ -3,6 +3,7 @@
   "version": "0.77.0",
   "type": "module",
   "description": "Prettier plugin that lays out Mermaid diagrams with mermaid-lint fmt's layout",
+  "homepage": "https://mermaidlint.com/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/jasonworden/mermaid-lint.git",

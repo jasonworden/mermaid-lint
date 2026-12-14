@@ -3,6 +3,7 @@
   "version": "0.77.0",
   "type": "module",
   "description": "Jest adapter for mermaid-lint",
+  "homepage": "https://mermaidlint.com/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/jasonworden/mermaid-lint.git",
