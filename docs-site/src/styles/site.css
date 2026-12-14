@@ -120,6 +120,55 @@ h1#_top {
   }
 }
 
+/* On a phone, the topics are a row of tabs at the top of the menu, as on
+   Mintlify's docs, instead of a list: the current one is filled like the
+   header's llms.txt button, the rest are plain text, and the icons go.
+   The list is starlight-sidebar-topics' (unlayered, so these selectors are a
+   step stronger). Header.astro's menu, with no sidebar under it, keeps the
+   list with icons. */
+@media (max-width: 49.99rem) {
+  .sidebar-content > .starlight-sidebar-topics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+  .sidebar-content > ul.starlight-sidebar-topics li + li {
+    margin-top: 0;
+  }
+  .sidebar-content > .starlight-sidebar-topics::after {
+    flex-basis: 100%;
+  }
+  .sidebar-content > .starlight-sidebar-topics a {
+    padding: 0.35rem 0.75rem;
+    border-radius: 0.5rem;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-2);
+  }
+  .sidebar-content > .starlight-sidebar-topics a:is(:hover, :focus-visible) {
+    color: var(--sl-color-white);
+  }
+  .sidebar-content
+    > .starlight-sidebar-topics
+    a.starlight-sidebar-topics-current {
+    background: var(--sl-color-gray-5);
+    color: var(--sl-color-white);
+  }
+  :root[data-theme="light"]
+    .sidebar-content
+    > .starlight-sidebar-topics
+    a.starlight-sidebar-topics-current {
+    background: color-mix(
+      in srgb,
+      var(--sl-color-gray-6),
+      var(--sl-color-gray-5) 35%
+    );
+    color: var(--sl-color-white);
+  }
+  .sidebar-content > .starlight-sidebar-topics .starlight-sidebar-topics-icon {
+    display: none;
+  }
+}
+
 /* On a phone, the menu's last row (Playground, llms.txt, GitHub, npm and the
    theme switch) stays pinned to the bottom of the pane, as on Mintlify's
    docs, instead of coming after the whole sidebar. Starlight wraps it in a

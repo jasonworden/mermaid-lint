@@ -204,6 +204,10 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   no menu and no header buttons. The override adds a ☰ button and a popover
   with the three topics and Starlight's `MobileMenuFooter`, only where the
   page has no sidebar. `e2e/mobile-menu.spec.ts` checks it at phone width.
+- **On a phone, every menu pins its bottom row** (Playground, llms.txt, the
+  theme switch) to the bottom of the pane, and the docs pages' menu shows the
+  topics as a row of tabs (`src/styles/site.css`). GitHub and npm are left
+  out of that row: the credit footer on every page has them.
 - **`public/_headers` adds `Link: </llms.txt>; rel="llms-txt"`** to every
   response, so a tool that fetches any page can find the index. Cloudflare
   Pages reads it; `astro dev` does not.
