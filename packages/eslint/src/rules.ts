@@ -60,14 +60,17 @@ function makeRule(
       };
       return {
         // This plugin's language: the whole file is one diagram. Its `parse`
-        // has already failed the file if `preload()` has not resolved.
+        // has already failed the file if `preload()` has not resolved. A
+        // processor's virtual file is named apart from the file on disk.
         Diagram() {
           report(
             diagnosticsFor(
               sourceCode,
               context.filename,
               sourceCode.text,
-              'diagram',
+              context.physicalFilename === context.filename
+                ? 'diagram'
+                : 'fence',
               undefined,
             ),
           );
