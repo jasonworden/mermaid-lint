@@ -40,9 +40,9 @@ describe('without preload()', () => {
       '# Doc\n\n```mermaid\n%% mermaid-lint-disable-diagram mermaid: test\nflowchart TD\n  A --> B\n```\n';
 
     async function lintMarkdown(
-      texts: string[],
+      text: string,
       configs: Linter.Config[],
-    ): Promise<Linter.LintMessage[][]> {
+    ): Promise<Linter.LintMessage[]> {
       const cwd = await realpath(
         await mkdtemp(join(tmpdir(), 'mermaid-lint-')),
       );
@@ -58,85 +58,58 @@ describe('without preload()', () => {
           ...configs,
         ],
       });
-      const out: Linter.LintMessage[][] = [];
-      // In sequence, so each file is its own lint run after the last.
-      for (const [i, text] of texts.entries()) {
-        const [result] = await eslint.lintText(text, {
-          filePath: join(cwd, `doc${i}.md`),
-        });
-        out.push(result.messages);
-      }
-      return out;
+      const [result] = await eslint.lintText(text, {
+        filePath: join(cwd, 'doc.md'),
+      });
+      return result.messages;
     }
 
-    const once = (ruleId: string) => [
-      expect.objectContaining({
-        ruleId,
-        severity: 2,
-        line: 1,
-        column: 1,
-        message: NOT_READY,
-      }),
+    const CONFIG_ERROR =
+      'mermaid-lint config error: add `await mermaidLint.preload()` to your ESLint config before the exported array';
+
+    /** Every mermaid rule off but `id`, at `severity`. */
+    const only = (id: string, severity: 'warn' | 'error'): Linter.Config[] => [
+      ...plugin.configs.all,
+      {
+        rules: Object.fromEntries(
+          Object.keys(plugin.rules).map((rule) => [
+            `mermaid-lint/${rule}`,
+            rule === id ? severity : 'off',
+          ]),
+        ),
+      },
     ];
 
+    // A thrown error, not a message: a message would take the severity of
+    // whichever rule ran first, so a warn-only config would exit 0.
     it.each([
-      ['recommended', plugin.configs.recommended],
-      ['all', plugin.configs.all],
-    ])(
-      'reports it once under configs.%s, whatever the fence directives say',
-      async (_, configs) => {
-        const [messages] = await lintMarkdown([FENCE], configs);
-        expect(messages).toEqual(
-          once(expect.stringMatching(/^mermaid-lint\//)),
-        );
-      },
-    );
-
-    it('reports it from a single enabled semantic rule', async () => {
-      const [messages] = await lintMarkdown(
-        [FENCE],
-        [
-          ...plugin.configs.all,
-          {
-            rules: Object.fromEntries(
-              Object.keys(plugin.rules).map((id) => [
-                `mermaid-lint/${id}`,
-                id === 'no-self-loop' ? 'error' : 'off',
-              ]),
-            ),
-          },
-        ],
-      );
-      expect(messages).toEqual(once('mermaid-lint/no-self-loop'));
+      ['configs.recommended', plugin.configs.recommended],
+      ['configs.all', plugin.configs.all],
+      ['a single warn rule', only('no-self-loop', 'warn')],
+      ['syntax alone as a warning', only('syntax', 'warn')],
+    ])('fails the run under %s', async (_, configs) => {
+      await expect(lintMarkdown(FENCE, configs)).rejects.toThrow(CONFIG_ERROR);
     });
 
-    it('reports nothing with every mermaid rule off', async () => {
-      const [messages] = await lintMarkdown(
-        [FENCE],
-        [
-          ...plugin.configs.all,
-          {
-            rules: Object.fromEntries(
-              Object.keys(plugin.rules).map((id) => [
-                `mermaid-lint/${id}`,
-                'off',
-              ]),
-            ),
-          },
-        ],
-      );
-      expect(messages).toEqual([]);
+    it('fails the run for a file with no fence', async () => {
+      await expect(
+        lintMarkdown('# Doc\n\nText.\n', plugin.configs.recommended),
+      ).rejects.toThrow(CONFIG_ERROR);
     });
 
-    it('reports it for each file, with a fence or without', async () => {
-      const results = await lintMarkdown(
-        [FENCE, '# Doc\n\nText.\n'],
-        plugin.configs.recommended,
-      );
-      expect(results).toEqual([
-        once(expect.stringMatching(/^mermaid-lint\//)),
-        once(expect.stringMatching(/^mermaid-lint\//)),
+    it('does not throw with every mermaid rule off', async () => {
+      const messages = await lintMarkdown(FENCE, [
+        ...plugin.configs.all,
+        {
+          rules: Object.fromEntries(
+            Object.keys(plugin.rules).map((id) => [
+              `mermaid-lint/${id}`,
+              'off',
+            ]),
+          ),
+        },
       ]);
+      expect(messages).toEqual([]);
     });
   });
 

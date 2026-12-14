@@ -98,15 +98,17 @@ const sorted = (findings: Finding[]) =>
       a.message.localeCompare(b.message),
   );
 
-/** The CLI's findings per file, named as the plugin names its rules. */
-function cliFindings(cwd: string): Map<string, Finding[]> {
-  const run = spawnSync(
-    process.execPath,
-    [CLI_BIN, '--format', 'json', ...Object.keys(FILES)],
-    { cwd, encoding: 'utf8' },
-  );
-  expect(run.stderr).toBe('');
-  const report = JSON.parse(run.stdout) as CliReport;
+interface CliRun {
+  /** The exit status, under `--strict`: 1 for any finding, 0 for none. */
+  status: number | null;
+  findings: Finding[];
+}
+
+/**
+ * The CLI's findings per file, named as the plugin names its rules, one run
+ * per file so each file's exit status is its own.
+ */
+function cliRuns(cwd: string): Map<string, CliRun> {
   const rule = (id: string) => (SEMANTIC.has(id) ? id : 'syntax');
   const finding = (w: CliFinding): Finding => ({
     line: w.line,
@@ -114,10 +116,20 @@ function cliFindings(cwd: string): Map<string, Finding[]> {
     ruleId: rule(w.ruleId),
     message: w.message,
   });
-  return new Map(
-    report.files.map((f) => [
-      f.path,
-      sorted([
+  const runs = new Map<string, CliRun>();
+  for (const name of Object.keys(FILES)) {
+    const run = spawnSync(
+      process.execPath,
+      [CLI_BIN, '--strict', '--format', 'json', name],
+      { cwd, encoding: 'utf8' },
+    );
+    expect(run.stderr, name).toBe('');
+    const report = JSON.parse(run.stdout) as CliReport;
+    expect(report.files.map((f) => f.path)).toEqual([name]);
+    const [f] = report.files;
+    runs.set(name, {
+      status: run.status,
+      findings: sorted([
         ...f.diagrams.flatMap((d) => [
           ...(d.error
             ? [
@@ -133,8 +145,9 @@ function cliFindings(cwd: string): Map<string, Finding[]> {
         ]),
         ...f.warnings.map(finding),
       ]),
-    ]),
-  );
+    });
+  }
+  return runs;
 }
 
 /** ESLint's findings per file with `configs.recommended`. */
@@ -164,7 +177,7 @@ async function eslintFindings(cwd: string): Promise<Map<string, Finding[]>> {
 }
 
 describe('the plugin and the CLI agree', () => {
-  let cli: Map<string, Finding[]>;
+  let cli: Map<string, CliRun>;
   let eslint: Map<string, Finding[]>;
 
   beforeAll(async () => {
@@ -177,21 +190,26 @@ describe('the plugin and the CLI agree', () => {
       await writeFile(join(cwd, name), text);
     }
     await plugin.preload({ cwd });
-    cli = cliFindings(cwd);
+    cli = cliRuns(cwd);
     eslint = await eslintFindings(cwd);
   });
 
   it.each(Object.keys(FILES))('on %s', (name) => {
-    expect(cli.has(name)).toBe(true);
-    expect(eslint.get(name)).toEqual(cli.get(name));
+    expect(eslint.get(name)).toEqual(cli.get(name)?.findings);
   });
 
   it('on fixtures that report something', () => {
     // A guard against agreeing on nothing: every fixture but the valid one
-    // has findings.
+    // has findings, and the CLI's exit status says so, so a CLI that crashed
+    // or found nothing reads as that rather than as a mismatch.
     for (const name of Object.keys(FILES)) {
-      if (name === 'valid.mmd') continue;
-      expect(cli.get(name)?.length, name).toBeGreaterThan(0);
+      const run = cli.get(name);
+      if (name === 'valid.mmd') {
+        expect(run, name).toEqual({ status: 0, findings: [] });
+        continue;
+      }
+      expect(run?.status, name).toBe(1);
+      expect(run?.findings.length, name).toBeGreaterThan(0);
     }
   });
 });
