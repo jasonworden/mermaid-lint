@@ -112,7 +112,10 @@ const onPlayground = Astro.url.pathname.replace(/\/$/, '') === '/playground';
     :global(:root[data-theme='light']) .header-button.primary svg {
       color: currentColor;
     }
+    /* The solid triangle reads heavier than the outlined page, so it is a
+       little smaller. */
     .header-button svg.solid {
+      height: 0.8rem;
       fill: currentColor;
     }
     .header-button svg.outline {

@@ -182,4 +182,14 @@ h1#_top {
     margin-top: auto;
     background-color: var(--sl-color-black);
   }
+  /* One centred row: Starlight pads the buttons' wrapper and not the theme
+     switch, which then sits high. The padding below clears a phone's home
+     bar. */
+  .mobile-preferences {
+    align-items: center;
+    padding-block: 0.75rem max(0.75rem, env(safe-area-inset-bottom));
+  }
+  .mobile-preferences > .social-icons {
+    padding-block: 0;
+  }
 }
