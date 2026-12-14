@@ -73,7 +73,7 @@ const { hasSidebar } = Astro.locals.starlightRoute;
     }
     /* Solid buttons with the search box's corners, so they read as
        destinations beside the two icons. Playground is the main one, in the
-       accent colour; llms.txt is a grey a step off the header's. */
+       accent colour; Docs and llms.txt are grey. */
     .header-button {
       display: inline-flex;
       align-items: center;
@@ -81,7 +81,14 @@ const { hasSidebar } = Astro.locals.starlightRoute;
       margin: 0;
       padding: 0.35rem 0.85rem;
       border-radius: 0.5rem;
-      background: var(--sl-color-gray-5);
+      /* In dark mode a grey between gray-4 and gray-3: 3:1 against the
+         header, so the button's shape reads, with white text at 4.5:1 or
+         more (e2e/header-contrast.spec.ts checks both, hover included). */
+      background: color-mix(
+        in srgb,
+        var(--sl-color-gray-4),
+        var(--sl-color-gray-3) 50%
+      );
       color: var(--sl-color-white);
       font-size: var(--sl-text-sm);
       font-weight: 600;
@@ -90,7 +97,11 @@ const { hasSidebar } = Astro.locals.starlightRoute;
       white-space: nowrap;
     }
     .header-button:hover {
-      background: var(--sl-color-gray-4);
+      background: color-mix(
+        in srgb,
+        var(--sl-color-gray-4),
+        var(--sl-color-gray-3) 55%
+      );
       color: var(--sl-color-white);
     }
     :global(:root[data-theme='light']) .header-button {
