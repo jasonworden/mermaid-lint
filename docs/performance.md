@@ -93,6 +93,46 @@ diagram to find the line that first provokes the same error, which costs
 for errors that carry no position from any other signal, and never for a valid
 diagram.
 
+## ESLint plugin
+
+`@mermaid-lint/eslint-plugin` takes none of the paths above. It lints with the
+project's own mermaid 13, synchronously: `await mermaidLint.preload()` in the
+ESLint config loads mermaid once, with every diagram type and theme, and each
+file after that costs one pass of core, however many of the plugin's rules are
+on. A Markdown file with no mermaid fence never calls mermaid, and the run
+never loads jsdom, merman or the bundled mermaid 12. Tests in
+`packages/eslint/test/performance.test.ts` count those calls, so a change that
+breaks one of these fails CI.
+
+Measured with mermaid 13.0.0-beta.6, ESLint 10.17.0 and `@eslint/markdown`
+9.0.0 on an Apple M5 Pro (64 GB), Node.js 26. The corpus is the 34 valid
+parity fixtures as `.mmd` files, plus 200 Markdown files: 20 with two mermaid
+fences each, 180 with none. Values are medians of seven runs.
+
+| Measure | Time |
+|---|---|
+| `preload()`, once per process | 200 ms |
+| `lintFiles` over the corpus, `configs.recommended` | 60 ms |
+| `lintFiles` over the corpus, `configs.all` | 54 ms |
+| of which in mermaid's `renderSync` (74 diagrams) | 12 ms |
+| of which in the rest of core's pass | 6 ms |
+| of which in ESLint, `@eslint/markdown` and the plugin | 38 ms |
+| Turning the plugin on, per fence-free Markdown file | 0.04 ms |
+| `eslint` over the corpus in a fresh process | 480 ms |
+| `mermaid-lint` over the corpus in a fresh process, `"mermaid": "project"` | 265 ms |
+
+The `lintFiles` rows run after `preload()`, in the process that called it,
+which is where an editor's ESLint server spends its time. A fresh `eslint`
+process pays its own startup, the plugin's import and the one-time
+`preload()` before linting starts. `preload()` is the plugin's largest single
+cost, and it is paid once per process, not per file.
+
+Three quarters of `renderSync`'s time is drawing the SVG, which the plugin
+discards: mermaid 13's async `parse` gives the same verdicts in about a
+quarter of the time. mermaid 13 has no synchronous parse-only call, so the
+plugin renders. Its semantic rules take about 2 ms of core's pass over the
+whole corpus, so it runs every rule once and lets ESLint pick what to report.
+
 ## History
 
 The fast path arrived in v0.5.0. These figures are from that release, on
@@ -160,7 +200,7 @@ began rejecting others merman still lets through.
 
 ## Reproduce
 
-Build first (`pnpm -r build`); both scripts time the built CLI.
+Build first (`pnpm -r build`); every script times the built packages.
 
 ```bash
 pnpm bench
@@ -170,5 +210,11 @@ pnpm bench
 pnpm bench:types
 ```
 
-`pnpm bench` prints one run per size for the by-count table, and
-`pnpm bench:types` prints the by-type table.
+```bash
+pnpm bench:eslint
+```
+
+`pnpm bench` prints one run per size for the by-count table,
+`pnpm bench:types` prints the by-type table, and `pnpm bench:eslint` prints the
+ESLint plugin's table, with a few more rows: mermaid's `renderSync` and `parse`
+alone, and core's pass with every rule on and off.

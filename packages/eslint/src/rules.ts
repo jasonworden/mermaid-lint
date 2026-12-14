@@ -6,6 +6,7 @@ import {
   explainRule,
   isFenceMarker,
 } from '@mermaid-lint/core';
+import { DiagramSourceCode } from './language.js';
 import { diagnosticsFor } from './lint.js';
 import { getHandle } from './state.js';
 
@@ -58,23 +59,31 @@ function makeRule(
           });
         }
       };
+      // One listener, for the language the file is in: ESLint registers
+      // every listener every rule returns, per file, so a second one that
+      // never fires is a cost on every file.
+      if (sourceCode instanceof DiagramSourceCode) {
+        return {
+          // This plugin's language: the whole file is one diagram. Its
+          // `parse` has already failed the file if `preload()` has not
+          // resolved. A processor's virtual file is named apart from the
+          // file on disk.
+          Diagram() {
+            report(
+              diagnosticsFor(
+                sourceCode,
+                context.filename,
+                sourceCode.text,
+                context.physicalFilename === context.filename
+                  ? 'diagram'
+                  : 'fence',
+                undefined,
+              ),
+            );
+          },
+        };
+      }
       return {
-        // This plugin's language: the whole file is one diagram. Its `parse`
-        // has already failed the file if `preload()` has not resolved. A
-        // processor's virtual file is named apart from the file on disk.
-        Diagram() {
-          report(
-            diagnosticsFor(
-              sourceCode,
-              context.filename,
-              sourceCode.text,
-              context.physicalFilename === context.filename
-                ? 'diagram'
-                : 'fence',
-              undefined,
-            ),
-          );
-        },
         // `@eslint/markdown`'s language: core lints the mermaid fences in the
         // whole document, as the CLI does.
         root() {

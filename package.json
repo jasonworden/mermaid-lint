@@ -22,6 +22,7 @@
     "lint:workflows": "actionlint && zizmor --offline .github",
     "bench": "node scripts/bench-semantic.mjs",
     "bench:types": "node scripts/bench-types.mjs",
+    "bench:eslint": "node scripts/eslint-bench.mjs",
     "probe:parity": "node scripts/parity-probe.mjs",
     "test:pm": "node scripts/pm-integration/run.mjs",
     "drift:mermaid": "node scripts/mermaid-drift.mjs",
