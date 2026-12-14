@@ -6,14 +6,26 @@
 // tools read. The two share a tighter gap than Starlight's 1rem, so they read
 // as a pair beside the icons. The llms.txt icon is a page with a folded corner
 // and lines of text, with a sparkle where its lower right corner would be.
+// On a page with no sidebar (the home page, the playground, the 404 page) a
+// Docs button comes first, since nothing else in the header leads to the
+// docs there; the docs pages have their topics in the sidebar instead.
 import config from 'virtual:starlight/user-config';
 import { Icon } from '@astrojs/starlight/components';
 
 const links = config.social || [];
 const onPlayground = Astro.url.pathname.replace(/\/$/, '') === '/playground';
+const { hasSidebar } = Astro.locals.starlightRoute;
 ---
 
 <span class="header-buttons">
+  {
+    !hasSidebar && (
+      <a href="/docs/getting-started/" class="header-button docs-link">
+        <Icon name="open-book" />
+        Docs
+      </a>
+    )
+  }
   <a
     href="/playground/"
     class="header-button primary"
@@ -131,9 +143,17 @@ const onPlayground = Astro.url.pathname.replace(/\/$/, '') === '/playground';
     /* Just above Starlight's 50rem breakpoint the header holds the search
        box, both buttons, the icons and the theme switch with no room to
        spare; dropping the buttons' glyphs keeps the theme switch on screen. */
+    /* On pages with no sidebar the Docs button joins them, so the buttons'
+       padding and gap tighten too, keeping the wordmark whole. */
     @media (min-width: 50rem) and (max-width: 56rem) {
       .header-button svg {
         display: none;
+      }
+      .header-buttons {
+        gap: 0.35rem;
+      }
+      .header-button {
+        padding-inline: 0.6rem;
       }
     }
   }
@@ -143,6 +163,10 @@ const onPlayground = Astro.url.pathname.replace(/\/$/, '') === '/playground';
      the theme switch. Outside the layer, so it beats Starlight's .sl-flex,
      which sits in a later one. */
   :global(.mobile-preferences) .icon-link {
+    display: none;
+  }
+  /* The Docs button is desktop-only: the mobile menu lists Docs at its top. */
+  :global(.mobile-preferences) .docs-link {
     display: none;
   }
 </style>

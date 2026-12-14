@@ -49,3 +49,26 @@ test('hides the mobile menu on a desktop screen', async ({ page }) => {
   ).toBeHidden();
   await expect(page.locator('header .right-group')).toBeVisible();
 });
+
+test.describe('Docs button in the desktop header', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  for (const path of ['/', '/playground/', '/no-such-page/']) {
+    test(`is there on ${path}`, async ({ page }) => {
+      await page.goto(path);
+      await expect(
+        page.locator('header .right-group').getByRole('link', {
+          name: 'Docs',
+          exact: true,
+        }),
+      ).toHaveAttribute('href', '/docs/getting-started/');
+    });
+  }
+
+  test('is not on a docs page, where the sidebar has the topics', async ({
+    page,
+  }) => {
+    await page.goto('/docs/cli/');
+    await expect(page.locator('header .docs-link')).toHaveCount(0);
+  });
+});
