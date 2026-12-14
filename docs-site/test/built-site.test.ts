@@ -324,14 +324,17 @@ describe('AI discovery', () => {
     },
   );
 
-  it.skipIf(!built)('links /llms.txt from the header of every page', () => {
-    for (const file of htmlFiles()) {
-      if (file.endsWith('404.html')) continue;
-      expect(readFileSync(file, 'utf8'), file).toMatch(
-        /<a href="\/llms\.txt"[^>]*class="llms-link/,
-      );
-    }
-  });
+  it.skipIf(!built)(
+    'links the llms.txt files from the header of every page',
+    () => {
+      for (const file of htmlFiles()) {
+        if (file.endsWith('404.html')) continue;
+        expect(readFileSync(file, 'utf8'), file).toMatch(
+          /<a href="\/docs\/ai-tools\/#read-these-docs-from-an-ai-tool"[^>]*class="header-button llms-link/,
+        );
+      }
+    },
+  );
 
   it.skipIf(!built)('points every response at /llms.txt', () => {
     expect(readFileSync(join(dist, '_headers'), 'utf8')).toBe(
