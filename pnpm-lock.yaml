@@ -151,8 +151,8 @@ importers:
   packages/core:
     dependencies:
       '@mermanjs/web-analysis':
-        specifier: 0.12.2
-        version: 0.12.2
+        specifier: 0.12.4
+        version: 0.12.4
       dompurify:
         specifier: ^3.5.0
         version: 3.5.1
@@ -1914,8 +1914,8 @@ packages:
     peerDependencies:
       '@mermaid-js/core': 13.0.0-beta.6
 
-  '@mermanjs/web-analysis@0.12.2':
-    resolution: {integrity: sha512-n8EkSDfbVgK3NSv8DRyXIWn4wLl5ACSuFjaL2BKcDWJPrbUiM+uLu/kC9QxxOYb3AXuoo+84v6QfdxxefArZGg==}
+  '@mermanjs/web-analysis@0.12.4':
+    resolution: {integrity: sha512-yU4U41RD8jvg7eXPUIDCXM95I3oElSHh0sgOhSUyKUmkX75HFZhGZWJW0rJ10dJX2izYxpJBpwDNtZFmj1hWqQ==}
 
   '@modelcontextprotocol/client@2.5.0':
     resolution: {integrity: sha512-timRBD/kfCcYsLoo8IVonaNJmMx5HHBe74gpdCqShZwykkW9XyhUXbvO6M6Fq1KYrs3bOnJ8VKw36hji8lSscQ==}
@@ -8433,7 +8433,7 @@ snapshots:
     dependencies:
       '@mermaid-js/core': 13.0.0-beta.6
 
-  '@mermanjs/web-analysis@0.12.2': {}
+  '@mermanjs/web-analysis@0.12.4': {}
 
   '@modelcontextprotocol/client@2.5.0':
     dependencies:
