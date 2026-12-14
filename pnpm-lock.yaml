@@ -81,8 +81,8 @@ importers:
         specifier: 7.5.0
         version: 7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)
       astro-mermaid-kit:
-        specifier: 0.1.0
-        version: 0.1.0(@mermaid-lint/core@packages+core)(@playwright/test@1.66.0)(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(mermaid@12.4.1)(playwright@1.66.0)(satteri@0.11.7)
+        specifier: 0.2.0
+        version: 0.2.0(@mermaid-lint/core@packages+core)(@playwright/test@1.66.0)(astro-expressive-code@0.44.4(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(mermaid@12.4.1)(playwright@1.66.0)(satteri@0.11.7)
       codemirror:
         specifier: 6.0.2
         version: 6.0.2
@@ -2968,13 +2968,14 @@ packages:
     peerDependencies:
       astro: ^4.0.0-beta || ^5.0.0-beta || ^3.3.0 || ^6.0.0-beta || ^7.0.0
 
-  astro-mermaid-kit@0.1.0:
-    resolution: {integrity: sha512-ugD57anLvybzW3EU1hHWaTzvWMJFLYS1AyqNSFO1++qUEb+dfvOhIqh0ezlU1okMyCynrUOmmrXRN+BvvmaSEQ==}
+  astro-mermaid-kit@0.2.0:
+    resolution: {integrity: sha512-3c96rVED637bW6bKEV6poAVVDnFCXd4/74IF6hmYIk/aC0ZRx56WTHcfRmvH+8fZoyFmDb61reT8QNJwM2XH/Q==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
       '@mermaid-lint/core': '>=0.76.0'
       '@playwright/test': '>=1.40.0'
       astro: ^7.0.0
+      astro-expressive-code: '>=0.44.0'
       mermaid: ^12.4.0
       playwright: '>=1.40.0'
       satteri: ^0.11.7
@@ -2982,6 +2983,8 @@ packages:
       '@mermaid-lint/core':
         optional: true
       '@playwright/test':
+        optional: true
+      astro-expressive-code:
         optional: true
       playwright:
         optional: true
@@ -9221,7 +9224,7 @@ snapshots:
       rehype-expressive-code: 0.44.4
       url-extras: 0.1.0
 
-  astro-mermaid-kit@0.1.0(@mermaid-lint/core@packages+core)(@playwright/test@1.66.0)(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(mermaid@12.4.1)(playwright@1.66.0)(satteri@0.11.7):
+  astro-mermaid-kit@0.2.0(@mermaid-lint/core@packages+core)(@playwright/test@1.66.0)(astro-expressive-code@0.44.4(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(mermaid@12.4.1)(playwright@1.66.0)(satteri@0.11.7):
     dependencies:
       '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
@@ -9236,6 +9239,7 @@ snapshots:
     optionalDependencies:
       '@mermaid-lint/core': link:packages/core
       '@playwright/test': 1.66.0
+      astro-expressive-code: 0.44.4(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))
       playwright: 1.66.0
       satteri: 0.11.7
 
