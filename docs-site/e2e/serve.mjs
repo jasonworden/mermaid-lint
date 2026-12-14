@@ -44,7 +44,9 @@ createServer((req, res) => {
     file = join(file, 'index.html');
   }
   if (!existsSync(file)) {
-    res.writeHead(404).end('Not found');
+    // Cloudflare Pages answers an unknown path with dist/404.html and a 404.
+    res.writeHead(404, { 'Content-Type': TYPES['.html'] });
+    createReadStream(join(root, '404.html')).pipe(res);
     return;
   }
   res.writeHead(200, {

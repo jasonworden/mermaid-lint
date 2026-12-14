@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-// The pages with no sidebar get their own mobile menu (Header.astro), since
-// Starlight's menu is the sidebar.
+// The pages with no sidebar (the home page, the playground and the 404 page)
+// get their own mobile menu (Header.astro), since Starlight's menu is the
+// sidebar.
 test.describe('mobile menu on pages with no sidebar', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  for (const path of ['/', '/playground/']) {
+  for (const path of ['/', '/playground/', '/no-such-page/']) {
     test(`opens and closes on ${path}`, async ({ page }) => {
       await page.goto(path);
       const button = page.locator('button[popovertarget="mermaid-lint-menu"]');

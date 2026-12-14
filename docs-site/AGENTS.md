@@ -198,9 +198,10 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   llms.txt solid grey. Their glyphs' viewBoxes are cropped to the drawing, so
   the padding is even. Below 56rem the buttons drop their glyphs, so the row still fits with the theme switch; check 800px,
   820px and a phone after changing it.
-- **The home page and the playground have their own mobile menu**
+- **The pages with no sidebar have their own mobile menu**: the home page,
+  the playground, the 404 page, and any page added later without one
   (`src/components/Header.astro`, a `Header` override). Starlight's mobile
-  menu is the sidebar, and those two pages have none, so on a phone they had
+  menu is the sidebar, and those pages have none, so on a phone they had
   no menu and no header buttons. The override adds a ☰ button and a popover
   with the three topics and Starlight's `MobileMenuFooter`, only where the
   page has no sidebar. `e2e/mobile-menu.spec.ts` checks it at phone width.
