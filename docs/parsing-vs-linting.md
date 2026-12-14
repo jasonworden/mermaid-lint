@@ -186,7 +186,9 @@ once, before any rule runs. After that load, mermaid 13's `renderSync`
 validates a diagram synchronously, with no DOM, so the rules never wait.
 mermaid 12 has no such call: it needs jsdom and an async `parse`, so ESLint
 still cannot host it, and won't until ESLint rules can be async. See
-[mermaid 13 (beta)](mermaid-13.md#the-synchronous-path).
+[mermaid 13 (beta)](mermaid-13.md#the-synchronous-path), and
+[ESLint plugin design](eslint-plugin-design.md) for the decisions behind the
+plugin.
 
 ## Takeaways
 

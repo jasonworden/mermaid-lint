@@ -567,5 +567,6 @@ Workflow rules:
 - [docs/node-support.md](docs/node-support.md) — supported Node versions and how the CI matrix proves compatibility.
 - [docs/configuration.md](docs/configuration.md) — the configuration reference (config files, keys, `fmt`).
 - [docs/mermaid-version.md](docs/mermaid-version.md) — the `"mermaid": "project"` setting and how it picks the project's mermaid.
+- [docs/eslint-plugin-design.md](docs/eslint-plugin-design.md) — why the ESLint plugin is built the way it is: each decision and the alternative turned down.
 - [docs/mermaid-13.md](docs/mermaid-13.md) — linting with a project's mermaid 13 (experimental): which parser decides, and what differs from 12.
 - [README.md](README.md) — overview, quick start, CLI, and short pointers to the docs and package READMEs.

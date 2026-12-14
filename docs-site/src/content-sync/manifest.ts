@@ -115,6 +115,12 @@ export const PAGES: PageEntry[] = [
     'Error messages',
     'Concepts',
   ),
+  doc(
+    'eslint-plugin-design.md',
+    'docs/concepts/eslint-plugin-design',
+    'ESLint plugin design',
+    'Concepts',
+  ),
   doc('performance.md', 'docs/concepts/performance', 'Performance', 'Concepts'),
   doc(
     'node-support.md',

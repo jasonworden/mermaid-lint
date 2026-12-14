@@ -28,6 +28,9 @@ beta upstream:
 The CLI and the other integrations lint with mermaid 12 by default, and with
 mermaid 13 when you set `"mermaid": "project"`.
 
+How it is built, and why each choice was made:
+[ESLint plugin design](../../docs/eslint-plugin-design.md).
+
 ## Install
 
 ```bash
