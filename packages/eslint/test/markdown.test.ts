@@ -14,10 +14,12 @@ import { getHandle } from '../src/state.js';
 
 let cwd: string;
 
+// Loading every mermaid 13 diagram type is slow on a Windows runner;
+// vitest's 10 s default for a hook leaves too little room.
 beforeAll(async () => {
   cwd = await makeMermaid13Project();
   await plugin.preload({ cwd });
-});
+}, 60_000);
 
 /** `@eslint/markdown`'s language for `.md`, then the plugin's rules. */
 function markdownConfig(
@@ -75,6 +77,21 @@ describe("Markdown through @eslint/markdown's language", () => {
         message: core(DOC)[0].message,
       },
     ]);
+  });
+
+  it('reports a broken fence in a .markdown file', async () => {
+    const config: Linter.Config[] = [
+      {
+        files: ['**/*.markdown'],
+        plugins: { markdown },
+        language: 'markdown/gfm',
+      },
+      ...plugin.configs.recommended,
+    ];
+    expect(pick(await lint(DOC, config, join(cwd, 'doc.markdown')))).toEqual(
+      pick(await lint(DOC)),
+    );
+    expect(await lint(DOC, config, join(cwd, 'doc.markdown'))).toHaveLength(1);
   });
 
   it('never calls mermaid for a file with no mermaid fence', async () => {

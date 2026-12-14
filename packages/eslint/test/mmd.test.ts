@@ -19,13 +19,16 @@ import {
 } from '../../core/test/helpers/mermaid-project.js';
 import plugin from '../index.js';
 import { diagnosticsFor } from '../src/lint.js';
+import { getHandle } from '../src/state.js';
 
 let cwd: string;
 
+// Loading every mermaid 13 diagram type is slow on a Windows runner;
+// vitest's 10 s default for a hook leaves too little room.
 beforeAll(async () => {
   cwd = await makeMermaid13Project();
   await plugin.preload({ cwd });
-});
+}, 60_000);
 
 async function lint(
   text: string,
@@ -172,13 +175,36 @@ describe('diagnosticsFor', () => {
 
 describe('the plugin object', () => {
   // ESLint keys its cache on `meta`, so a stale version would keep old
-  // results after an upgrade. The package is a prerelease (`-beta.N`).
+  // results after an upgrade. The package is a prerelease (`-beta.N`), and
+  // after `preload()` the version carries the project's mermaid as build
+  // metadata, so a mermaid upgrade invalidates `eslint --cache` too.
+  const pkg = JSON.parse(
+    readFileSync(join(import.meta.dirname, '../package.json'), 'utf8'),
+  ) as { name: string; version: string };
+
   it('names the package and its own version, prerelease suffix and all', () => {
-    const pkg = JSON.parse(
-      readFileSync(join(import.meta.dirname, '../package.json'), 'utf8'),
-    ) as { name: string; version: string };
-    expect(plugin.meta).toEqual({ name: pkg.name, version: pkg.version });
-    expect(plugin.meta.version).toMatch(/^\d+\.\d+\.\d+-beta\.\d+$/);
+    const mermaid = getHandle()?.version;
+    expect(mermaid).toMatch(/^13\./);
+    expect(plugin.meta).toEqual({
+      name: pkg.name,
+      version: `${pkg.version}+mermaid.${mermaid}`,
+    });
+    expect(plugin.meta.version).toMatch(
+      /^\d+\.\d+\.\d+-beta\.\d+\+mermaid\.13\./,
+    );
+  });
+
+  it("puts the project's mermaid in the config ESLint's cache hashes", async () => {
+    const eslint = new ESLint({
+      cwd,
+      overrideConfigFile: true,
+      overrideConfig: plugin.configs.recommended,
+    });
+    const config = await eslint.calculateConfigForFile(join(cwd, 'a.mmd'));
+    // `eslint --cache` hashes this serialization, plugins as `name@version`.
+    expect(JSON.stringify(config)).toContain(
+      `"mermaid-lint:${pkg.name}@${pkg.version}+mermaid.${getHandle()?.version}"`,
+    );
   });
 
   it('has one rule per core rule plus syntax', () => {
