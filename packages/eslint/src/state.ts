@@ -10,9 +10,13 @@ import {
 // the user's config awaits `preload()` once, and every rule after it reads
 // the ready instance from here.
 
-/** One load per resolved project directory, for the life of the process. */
+/**
+ * One load per resolved project directory, for the life of the process. A
+ * failed load is dropped, so fixing the project and calling again retries.
+ */
 const loads = new Map<string, Promise<Mermaid13Handle>>();
 
+// Process-wide: the last `preload()` to succeed is the mermaid every rule uses.
 let handle: Mermaid13Handle | undefined;
 
 async function load(baseDir: string): Promise<Mermaid13Handle> {
@@ -43,6 +47,7 @@ export async function preload(options: { cwd?: string } = {}): Promise<void> {
   if (!pending) {
     pending = load(baseDir);
     loads.set(baseDir, pending);
+    pending.catch(() => loads.delete(baseDir));
   }
   handle = await pending;
 }

@@ -35,11 +35,12 @@
     }
   },
   "dependencies": {
+    "@eslint/core": "^1.2.1",
     "@eslint/plugin-kit": "^0.7.3",
     "@mermaid-lint/core": "workspace:*"
   },
   "devDependencies": {
-    "@eslint/core": "^1.2.1",
+    "@eslint/markdown": "^9.0.0",
     "@types/node": "catalog:",
     "eslint": "^10.17.0"
   }

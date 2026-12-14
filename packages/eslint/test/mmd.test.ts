@@ -1,4 +1,4 @@
-import { mkdtemp, realpath } from 'node:fs/promises';
+import { mkdtemp, realpath, rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -93,12 +93,16 @@ describe('the mermaid language on .mmd files', () => {
     ['an empty file', ''],
     ['a file of blank lines', '\n\n'],
   ])('reports %s as an empty block at line 1', async (_, text) => {
+    const handle = await preloadMermaid13(mermaidSource('project', cwd));
+    const [expected] = lintDocumentSync('a.mmd', text, handle).blocks[0]
+      .diagnostics;
+    expect(expected.message).toContain('empty mermaid block');
     const messages = await lint(text);
     expect(messages).toHaveLength(1);
     expect(messages[0]).toMatchObject({
       ruleId: 'mermaid-lint/syntax',
       line: 1,
-      message: expect.stringContaining('empty mermaid block'),
+      message: expected.message,
     });
   });
 
@@ -230,6 +234,15 @@ describe('preload', () => {
     expect(err).toBeInstanceOf(Error);
     expect((err as Error).message).toContain('mermaid 13');
     expect((err as Error).message).toContain(dir);
+  });
+
+  it('retries a failed load once the project has mermaid 13', async () => {
+    const dir = await makeMermaid13Project();
+    const link = join(dir, 'node_modules', 'mermaid');
+    await rename(link, `${link}-later`);
+    await expect(plugin.preload({ cwd: dir })).rejects.toThrow('mermaid 13');
+    await rename(`${link}-later`, link);
+    await expect(plugin.preload({ cwd: dir })).resolves.toBeUndefined();
   });
 
   it('rejects when loading mermaid throws something other than an Error', async () => {
