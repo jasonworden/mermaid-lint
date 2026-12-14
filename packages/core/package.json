@@ -1,6 +1,6 @@
 {
   "name": "@mermaid-lint/core",
-  "version": "0.78.0",
+  "version": "0.78.1",
   "type": "module",
   "description": "Core extraction, validation, and discovery utilities for mermaid-lint",
   "homepage": "https://mermaidlint.com/",
@@ -28,7 +28,7 @@
     "build": "tsc"
   },
   "dependencies": {
-    "@mermanjs/web-analysis": "0.12.2",
+    "@mermanjs/web-analysis": "0.12.4",
     "dompurify": "^3.5.0",
     "jsdom": "^26.1.0",
     "lilconfig": "^3.0.0",
