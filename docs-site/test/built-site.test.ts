@@ -187,6 +187,29 @@ describe('home page', () => {
       expect(icon?.[1], card.slice(0, 200)).toMatch(/<(path|g|circle|rect)\b/);
     }
   });
+
+  // The Footer override adds it on the home page only.
+  it.skipIf(!built)('has the credit footer, and no docs page does', () => {
+    const html = readFileSync(join(dist, 'index.html'), 'utf8');
+    expect(html).toMatch(
+      /Site built with <a [^>]*>Astro<\/a>, <a [^>]*>Starlight<\/a>, <a [^>]*>Mermaid<\/a>, <a [^>]*>astro-mermaid-kit<\/a> and <a [^>]*>mermaid-lightbox<\/a>\./,
+    );
+    const footer =
+      html.match(/<div class="site-footer[\s\S]*?<\/ul>/)?.[0] ?? '';
+    expect(footer).toContain(
+      'href="https://github.com/jasonworden/mermaid-lint"',
+    );
+    expect(footer).toContain(
+      'href="https://www.npmjs.com/package/@mermaid-lint/cli"',
+    );
+    expect(footer).toContain('aria-label="GitHub"');
+    expect(footer).toContain('aria-label="npm"');
+    const docs = readFileSync(
+      join(dist, 'getting-started', 'index.html'),
+      'utf8',
+    );
+    expect(docs).not.toContain('class="site-footer');
+  });
 });
 
 // Shiki's Mermaid grammar has no rule for some diagram types, such as
