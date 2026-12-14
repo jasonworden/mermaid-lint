@@ -194,8 +194,9 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   its links is not a built page.
 - **The header has an `llms.txt` button** next to the Playground button
   (`src/components/SocialIcons.astro`), linking the AI tools page's list of
-  the files, on every page and in the mobile menu. Below 56rem the buttons
-  drop their glyphs, so the row still fits with the theme switch; check 800px,
+  the files, on every page and in the mobile menu. Playground is solid accent,
+  llms.txt solid grey. Their glyphs' viewBoxes are cropped to the drawing, so
+  the padding is even. Below 56rem the buttons drop their glyphs, so the row still fits with the theme switch; check 800px,
   820px and a phone after changing it.
 - **`public/_headers` adds `Link: </llms.txt>; rel="llms-txt"`** to every
   response, so a tool that fetches any page can find the index. Cloudflare
