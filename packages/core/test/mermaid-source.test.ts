@@ -11,7 +11,10 @@ import {
   mermaidSource,
   mermaidVersion,
 } from '../src/mermaid-source.js';
-import { makeMermaidProject } from './helpers/mermaid-project.js';
+import {
+  makeMermaid13Project,
+  makeMermaidProject,
+} from './helpers/mermaid-project.js';
 
 const project = (baseDir: string) => ({ from: 'project', baseDir }) as const;
 
@@ -65,17 +68,35 @@ describe('loadMermaid', () => {
     expect(err).toBeInstanceOf(MermaidSourceError);
     expect(err.name).toBe('MermaidSourceError');
     expect(err.message).toBe(
-      'project mermaid 11.4.0 is not supported; mermaid-lint supports 12.x (tested with 12.4.1)',
+      'project mermaid 11.4.0 is not supported; mermaid-lint supports 12.x (tested with 12.4.1) and 13.x (experimental)',
     );
   });
 
-  it('accepts a 12.x prerelease and rejects a 13.x one', async () => {
+  it('accepts a 12.x prerelease and rejects a 14.x one', async () => {
     const rc = await makeMermaidProject({ version: '12.5.0-rc.1' });
     expect((await loadMermaid(project(rc))).version).toBe('12.5.0-rc.1');
-    const beta = await makeMermaidProject({ version: '13.0.0-beta.0' });
-    await expect(loadMermaid(project(beta))).rejects.toBeInstanceOf(
+    const next = await makeMermaidProject({ version: '14.0.0-beta.0' });
+    await expect(loadMermaid(project(next))).rejects.toBeInstanceOf(
       MermaidSourceError,
     );
+  });
+
+  it('loads a project mermaid 13 as its own instance', async () => {
+    const dir = await makeMermaid13Project();
+    const loaded = await loadMermaid(project(dir));
+    expect(loaded.major).toBe(13);
+    expect(loaded.version).toMatch(/^13\./);
+    expect(loaded.matchesBundled).toBe(false);
+    await expect(
+      loaded.mermaid.parse('flowchart TD\n  A --> B\n', {}),
+    ).resolves.toMatchObject({ diagramType: 'flowchart-v2' });
+  });
+
+  it('rejects a 13.x that does not export createMermaid', async () => {
+    const dir = await makeMermaidProject({ version: '13.0.0' });
+    const err = await loadMermaid(project(dir)).catch((e) => e);
+    expect(err).toBeInstanceOf(MermaidSourceError);
+    expect(err.message).toMatch(/does not export createMermaid/);
   });
 
   it('explains a project with no mermaid', async () => {

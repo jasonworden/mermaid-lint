@@ -14,6 +14,7 @@ import { RULE_DEFAULTS, type ResolvedRules } from './rules.js';
 import { type SemanticWarning, checkSemantics } from './semantic/index.js';
 import type { SuppressionIndex } from './suppress.js';
 import { detectDiagramType } from './type-detect.js';
+import { validateWithMermaid13 } from './validate13.js';
 
 export type { SemanticWarning };
 
@@ -515,7 +516,9 @@ async function runMermaidValidation(
 ): Promise<{ ok: true } | { ok: false; error: ValidationError }> {
   // Outside the try: a source that cannot load is the caller's problem to
   // report, not a verdict on this diagram.
-  const mermaid = await getMermaid(source);
+  const { mermaid, major } = await host().loadMermaid(source);
+  // mermaid 13 is a different parser with its own error shape (#229).
+  if (major === 13) return validateWithMermaid13(mermaid, body);
   try {
     await mermaid.parse(body, { suppressErrors: false });
     return { ok: true as const };
@@ -1337,13 +1340,12 @@ export async function validateBlock(
   // grammars they are syntax (see `Block.trailingNewlines`). They add lines
   // only below the body, so every line the parsers report still indexes it.
   const parsed = body + (block.trailingNewlines ?? '');
-  const mermanResult = await host().validateWithMerman(parsed);
 
   // merman's acceptances were only checked against the bundled mermaid, so
-  // any other version decides every block itself.
+  // any other version decides every block itself, and merman is not run.
   if (
     matchesBundled &&
-    mermanResult.valid &&
+    (await host().validateWithMerman(parsed)).valid &&
     mermanVerdictIsTrustworthy(parsed)
   ) {
     // Fast path: merman confirmed valid — skip mermaid.js entirely

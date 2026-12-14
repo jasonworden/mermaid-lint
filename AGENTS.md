@@ -60,6 +60,12 @@ core's formatter, never the lint adapter.
 
 - `extract.ts` / `fences.ts` — find Mermaid fenced blocks (CommonMark fences).
 - `validate.ts` + `merman.ts` — the two-tier parser (WASM → mermaid.js).
+- `validate13.ts` — the mermaid 13 backend (experimental, #229), reached only
+  when `"mermaid": "project"` resolves a mermaid 13 (`mermaid-source.ts` loads
+  it; core bundles 12 and tests against the dev-only alias `mermaid-13`). 13
+  needs no merman, jsdom, `preprocess.ts` or `explain/`, so **13-only logic
+  stays in that file** and the 12 path in `validate.ts` holds one dispatch
+  line. User-facing limits are in [docs/mermaid-version.md](docs/mermaid-version.md#mermaid-13-experimental).
 - `host.ts` — the platform's pieces of the validator (run merman, load
   mermaid, the filesystem), which `validate.ts` and the rules call instead of
   importing Node modules. Each entry registers one: `index.ts` imports
@@ -264,7 +270,8 @@ Workflow rules:
 - **Ignores need a reason.** typos ignores go in `_typos.toml`, zizmor ones in
   `.github/zizmor.yml` or an inline `# zizmor: ignore[...]` comment, knip ones
   in `knip.json`. Current knip ignores: `dompurify` (declared by
-  core but loaded only by mermaid, never imported by our code), `unified` in remark
+  core but loaded only by mermaid, never imported by our code), `mermaid-13`
+  in core (linked into a temporary project by the tests, never imported), `unified` in remark
   (a dev dependency satisfying its own peer dependency), `@vscode/vsce` and
   `ovsx` (run by `scripts/package-vsix.sh` and `publish-vscode.yml`, not
   imported), `mermaid-lint.config.example.js` (documentation), and the

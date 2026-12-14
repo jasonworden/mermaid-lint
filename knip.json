@@ -8,7 +8,7 @@
       "ignore": ["mermaid-lint.config.example.js"]
     },
     "packages/core": {
-      "ignoreDependencies": ["dompurify"]
+      "ignoreDependencies": ["dompurify", "mermaid-13"]
     },
     "packages/remark": {
       "ignoreDependencies": ["unified"]

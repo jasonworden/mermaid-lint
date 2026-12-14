@@ -9,8 +9,9 @@ package your project installs:
 { "mermaid": "project" }
 ```
 
-- **Same major only.** Another major is a config error
-  (`project mermaid 11.4.0 is not supported; mermaid-lint supports 12.x (tested with 12.4.1)`).
+- **12.x, or 13.x as an experiment.** Any other major is a config error
+  (`project mermaid 11.4.0 is not supported; mermaid-lint supports 12.x (tested with 12.4.1) and 13.x (experimental)`).
+  For 13, see [mermaid 13](#mermaid-13-experimental) below.
   A project with no resolvable `mermaid` is also a config error (CLI exit 2).
   It never falls back to the bundled copy.
 - **Slower, and a note.** For any version other than the bundled one the fast
@@ -88,3 +89,34 @@ directory (`createRequire(base).resolve('mermaid')`), then loads the entry.
 
 If the bundled `mermaid` itself fails to load (a broken install), validation
 now throws instead of reporting a syntax error.
+
+## mermaid 13 (experimental)
+
+mermaid 13 is in beta upstream, and mermaid-lint still bundles 12. If your
+project installs a mermaid 13, `"mermaid": "project"` validates with it:
+
+```sh
+npm install --save-dev mermaid@v13-beta
+```
+
+```json
+{ "mermaid": "project" }
+```
+
+What is different from a 12.x project copy:
+
+- **mermaid 13 alone gives the verdict.** The fast parser and the bundled
+  mermaid 12 are not consulted, so a diagram can pass here and still fail in a
+  renderer that runs 12 (GitHub, most docs sites), and the other way round.
+  The differences found so far are listed in
+  [#229](https://github.com/jasonworden/mermaid-lint/issues/229).
+- **Messages are mermaid 13's own.** There is no `raw` text, suggestion or
+  syntax quick-fix for a parse error, and only the first error mermaid reports
+  is shown. Where 13 writes "at line N" for the line the error is on, the
+  message says "here", since N counts within the diagram and not the file.
+- **Its warnings are not reported.** The semantic rules, suppression
+  directives, `--fix` and `fmt` work as they do on 12.
+- **The CLI note changes** to `note: using project mermaid X; mermaid 13 support is experimental, and its verdicts can differ from mermaid 12's`.
+- **Betas can break it.** It is tested against `13.0.0-beta.6`; upstream says
+  APIs can change between builds. A build that no longer exports
+  `createMermaid` is a config error.

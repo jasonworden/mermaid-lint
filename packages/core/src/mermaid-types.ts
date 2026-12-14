@@ -33,7 +33,7 @@ export type MermaidSource =
 
 /**
  * Thrown when the requested `mermaid` cannot be used: it does not resolve, is
- * the wrong major, or does not behave like mermaid.
+ * an unsupported major, or does not behave like mermaid.
  *
  * @public
  */
@@ -55,6 +55,8 @@ export interface LoadedMermaid {
   bundledVersion: string;
   /** Whether this is the version core was tested against. */
   matchesBundled: boolean;
+  /** The major version. 13 is validated by `validate13.ts`. */
+  major: number;
 }
 
 /** The copy core bundles. @internal */

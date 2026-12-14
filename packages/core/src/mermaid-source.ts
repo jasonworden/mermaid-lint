@@ -93,10 +93,17 @@ function resolveEntry(source: MermaidSource): string {
   }
 }
 
-/** Resolve `source`, read its version, and enforce the same-major guard. */
+/**
+ * The other major a project may install: mermaid 13, validated by
+ * `validate13.ts`. Experimental while 13 is in beta.
+ */
+const NEXT_MAJOR = 13;
+
+/** Resolve `source`, read its version, and enforce the supported majors. */
 function resolveSupported(source: MermaidSource): {
   entry: string;
   version: string;
+  major: number;
 } {
   const entry = resolveEntry(source);
   let version: string;
@@ -111,19 +118,20 @@ function resolveSupported(source: MermaidSource): {
     );
   }
   const bundled = bundledVersion();
-  if (Number.parseInt(version, 10) !== Number.parseInt(bundled, 10)) {
+  const major = Number.parseInt(version, 10);
+  if (major !== Number.parseInt(bundled, 10) && major !== NEXT_MAJOR) {
     throw new MermaidSourceError(
-      `project mermaid ${version} is not supported; mermaid-lint supports ${Number.parseInt(bundled, 10)}.x (tested with ${bundled})`,
+      `project mermaid ${version} is not supported; mermaid-lint supports ${Number.parseInt(bundled, 10)}.x (tested with ${bundled}) and ${NEXT_MAJOR}.x (experimental)`,
     );
   }
-  return { entry, version };
+  return { entry, version, major };
 }
 
 /**
  * The version of the `mermaid` `source` names, without importing it.
  *
  * @internal
- * @throws {MermaidSourceError} if it does not resolve or is the wrong major.
+ * @throws {MermaidSourceError} if it does not resolve or is an unsupported major.
  */
 export function mermaidVersion(source: MermaidSource): string {
   return resolveSupported(source).version;
@@ -168,7 +176,31 @@ async function createDom(): Promise<void> {
 
 const _loaded = new Map<string, Promise<LoadedMermaid>>();
 
-async function load(entry: string, version: string): Promise<LoadedMermaid> {
+async function load(
+  entry: string,
+  version: string,
+  major: number,
+): Promise<LoadedMermaid> {
+  const loaded = {
+    version,
+    entry,
+    major,
+    bundledVersion: bundledVersion(),
+    matchesBundled: version === bundledVersion(),
+  };
+  if (major === NEXT_MAJOR) {
+    // mermaid 13 needs no DOM. `createMermaid` gives an instance with its own
+    // registry, so nothing here touches the project's default instance.
+    const mod = await import(pathToFileURL(entry).href);
+    const mermaid =
+      typeof mod.createMermaid === 'function' ? mod.createMermaid() : undefined;
+    if (typeof mermaid?.parse !== 'function') {
+      throw new MermaidSourceError(
+        `project mermaid ${version} at ${entry} does not export createMermaid`,
+      );
+    }
+    return { mermaid, ...loaded };
+  }
   await bootstrapDom();
   const mod = await import(pathToFileURL(entry).href);
   const mermaid = mod.default ?? mod;
@@ -185,13 +217,7 @@ async function load(entry: string, version: string): Promise<LoadedMermaid> {
       `project mermaid ${version} at ${entry} failed to initialize: ${msg}`,
     );
   }
-  return {
-    mermaid,
-    version,
-    entry,
-    bundledVersion: bundledVersion(),
-    matchesBundled: version === bundledVersion(),
-  };
+  return { mermaid, ...loaded };
 }
 
 /**
@@ -204,10 +230,10 @@ async function load(entry: string, version: string): Promise<LoadedMermaid> {
 export async function loadMermaid(
   source: MermaidSource,
 ): Promise<LoadedMermaid> {
-  const { entry, version } = resolveSupported(source);
+  const { entry, version, major } = resolveSupported(source);
   let pending = _loaded.get(entry);
   if (!pending) {
-    pending = load(entry, version);
+    pending = load(entry, version, major);
     _loaded.set(entry, pending);
     pending.catch(() => _loaded.delete(entry));
   }

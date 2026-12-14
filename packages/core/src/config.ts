@@ -43,7 +43,8 @@ export interface MermaidLintConfig {
   /**
    * Which `mermaid` gives the verdict: `"bundled"` (the default), the copy
    * mermaid-lint ships, or `"project"`, the one the linted project installs.
-   * A project copy must share the bundled major version.
+   * A project copy must share the bundled major version, or be mermaid 13
+   * (experimental).
    */
   mermaid?: MermaidSetting;
   /**
