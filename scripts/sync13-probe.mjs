@@ -99,6 +99,16 @@ function docsBodies() {
   return out;
 }
 
+// A docs directory with no Mermaid fence (the wrong one, or a sparse checkout
+// that never ran) would leave only the parity corpus and still read as a pass.
+const docs = docsBodies();
+if (docs.length === 0) {
+  console.error(
+    `no Mermaid fence found in any .md file under ${docsDir}; point it at mermaid's packages/docs`,
+  );
+  process.exit(2);
+}
+
 // A throwaway project whose `node_modules/mermaid` is the mermaid 13 that
 // core's tests install, as `makeMermaid13Project` does for them.
 const project = await realpath(await mkdtemp(join(tmpdir(), 'sync13-probe-')));
@@ -122,7 +132,7 @@ try {
     seen.add(body);
     corpus.push({ name, body, origin });
   };
-  for (const entry of docsBodies()) add(entry, 'docs');
+  for (const entry of docs) add(entry, 'docs');
   const docsCount = corpus.length;
   for (const entry of buildCorpus(ROOT, core)) add(entry, 'parity-corpus');
 
