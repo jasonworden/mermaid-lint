@@ -21,9 +21,9 @@ const page = (slug: string): PageEntry => {
   return found;
 };
 
-const gettingStarted = page('getting-started');
-const cliPage = page('cli');
-const remarkPage = page('integrations/remark');
+const gettingStarted = page('docs/getting-started');
+const cliPage = page('docs/cli');
+const remarkPage = page('docs/integrations/remark');
 const readmePage: PageEntry = {
   source: 'README.md',
   slug: 'readme-like',
@@ -70,17 +70,17 @@ describe('resolveLink', () => {
   it('sends a whole-file page to its slug and keeps the anchor', () => {
     expect(resolveLink('docs/cli.md#watch-mode', gettingStarted)).toEqual({
       kind: 'site',
-      url: '/cli/#watch-mode',
+      url: '/docs/cli/#watch-mode',
     });
-    expect(resolveLink('cli.md', page('cli/json-output'))).toEqual({
+    expect(resolveLink('cli.md', page('docs/cli/json-output'))).toEqual({
       kind: 'site',
-      url: '/cli/',
+      url: '/docs/cli/',
     });
   });
 
   it('resolves relative paths against the directory of the source', () => {
     expect(
-      resolveLink('../semantic-rules.md', page('integrations/astro')),
+      resolveLink('../semantic-rules.md', page('docs/integrations/astro')),
     ).toEqual({
       kind: 'site',
       url: '/rules/',
@@ -90,7 +90,7 @@ describe('resolveLink', () => {
   it('sends a README anchor to the page or alias that owns the section', () => {
     expect(resolveLink('#performance', gettingStarted)).toEqual({
       kind: 'site',
-      url: '/concepts/performance/',
+      url: '/docs/concepts/performance/',
     });
     // A ### inside an aliased section goes where that section's alias goes.
     expect(resolveLink('#vitest', gettingStarted)).toEqual({
@@ -99,15 +99,15 @@ describe('resolveLink', () => {
     });
     expect(resolveLink('docs/mermaid-version.md', readmePage)).toEqual({
       kind: 'site',
-      url: '/configuration/mermaid-version/',
+      url: '/docs/configuration/mermaid-version/',
     });
     expect(resolveLink('../../README.md#configuration', remarkPage)).toEqual({
       kind: 'site',
-      url: '/configuration/',
+      url: '/docs/configuration/',
     });
     expect(resolveLink('#configuration', gettingStarted)).toEqual({
       kind: 'site',
-      url: '/configuration/',
+      url: '/docs/configuration/',
     });
   });
 
@@ -191,7 +191,7 @@ describe('rewriteLinks', () => {
       'See [the CLI](docs/cli.md#fmt "title") and ![logo](packages/core/assets/favicon.svg).\n';
     const out = rewriteLinks(md, readmePage);
     expect(out.markdown).toBe(
-      'See [the CLI](/cli/#fmt "title") and ![logo](/repo-assets/packages/core/assets/favicon.svg).\n',
+      'See [the CLI](/docs/cli/#fmt "title") and ![logo](/repo-assets/packages/core/assets/favicon.svg).\n',
     );
     expect(out.assets).toEqual(['packages/core/assets/favicon.svg']);
   });
@@ -200,7 +200,7 @@ describe('rewriteLinks', () => {
     const md =
       '[a][r]\n\n<img src="packages/core/assets/favicon.svg" width="96">\n\n[r]: docs/cli.md#fmt\n';
     const out = rewriteLinks(md, readmePage);
-    expect(out.markdown).toContain('[r]: /cli/#fmt');
+    expect(out.markdown).toContain('[r]: /docs/cli/#fmt');
     expect(out.markdown).toContain(
       'src="/repo-assets/packages/core/assets/favicon.svg"',
     );
@@ -212,7 +212,7 @@ describe('rewriteLinks', () => {
       '<a class="x" href="docs/cli.md">cli</a>\n',
       readmePage,
     );
-    expect(out.markdown).toBe('<a class="x" href="/cli/">cli</a>\n');
+    expect(out.markdown).toBe('<a class="x" href="/docs/cli/">cli</a>\n');
   });
 
   it('leaves everything but URLs byte-identical', () => {
@@ -241,13 +241,18 @@ describe('rewriteLinks', () => {
       '[a](docs/cli.md) [b](docs/json-output.md#x)\n',
       readmePage,
     );
-    expect(out.markdown).toBe('[a](/cli/) [b](/cli/json-output/#x)\n');
+    expect(out.markdown).toBe(
+      '[a](/docs/cli/) [b](/docs/cli/json-output/#x)\n',
+    );
   });
 });
 
 describe('renderPage', () => {
   it('slices a README page and rewrites its links', () => {
-    const { body } = renderPage(read('README.md'), page('getting-started'));
+    const { body } = renderPage(
+      read('README.md'),
+      page('docs/getting-started'),
+    );
     expect(body.startsWith('## Quick start')).toBe(true);
     expect(body).not.toContain('## Configuration');
   });
@@ -270,7 +275,7 @@ describe('review fixes', () => {
     );
     expect(resolveLink('#new', gettingStarted, after)).toEqual({
       kind: 'site',
-      url: '/cli/github-action/#new',
+      url: '/docs/cli/github-action/#new',
     });
   });
 
@@ -286,7 +291,7 @@ describe('review fixes', () => {
     const md =
       '## A\n\nSee [the CLI][cli].\n\n## B\n\ntext\n\n[cli]: docs/cli.md#fmt\n[unused]: docs/cli.md\n';
     const { body } = renderPage(md, sectioned);
-    expect(body).toContain('[cli]: /cli/#fmt');
+    expect(body).toContain('[cli]: /docs/cli/#fmt');
     expect(body).not.toContain('[unused]');
     expect(body).not.toContain('## B');
   });
@@ -318,26 +323,32 @@ describe('single-section pages', () => {
   });
 
   it('renders a one-section page without its own heading', () => {
-    const { body } = renderPage(read('README.md'), page('cli/github-action'));
+    const { body } = renderPage(
+      read('README.md'),
+      page('docs/cli/github-action'),
+    );
     expect(body).not.toMatch(/^## GitHub Actions/m);
   });
 
   it('leaves a two-section page untouched', () => {
-    const { body } = renderPage(read('README.md'), page('getting-started'));
+    const { body } = renderPage(
+      read('README.md'),
+      page('docs/getting-started'),
+    );
     expect(body.startsWith('## Quick start')).toBe(true);
   });
 
   it('sends a link to the section itself to the page, without a fragment', () => {
     expect(resolveLink('../../README.md#github-actions', remarkPage)).toEqual({
       kind: 'site',
-      url: '/cli/github-action/',
+      url: '/docs/cli/github-action/',
     });
     expect(resolveLink('#github-actions', gettingStarted)).toEqual({
       kind: 'site',
-      url: '/cli/github-action/',
+      url: '/docs/cli/github-action/',
     });
-    expect(resolveLink('#how-it-works', page('concepts/how-it-works'))).toEqual(
-      { kind: 'site', url: '/concepts/how-it-works/' },
-    );
+    expect(
+      resolveLink('#how-it-works', page('docs/concepts/how-it-works')),
+    ).toEqual({ kind: 'site', url: '/docs/concepts/how-it-works/' });
   });
 });

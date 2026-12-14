@@ -8,6 +8,7 @@ import {
   README_ALIASES,
   README_EXCLUDED,
 } from '../src/content-sync/manifest.js';
+import { DOCS_GROUPS } from '../src/content-sync/sync.js';
 import { listH2 } from '../src/content-sync/transform.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -84,5 +85,14 @@ describe('docs-site manifest', () => {
   it('has unique slugs', () => {
     const slugs = PAGES.map((p) => p.slug);
     expect(new Set(slugs).size).toBe(slugs.length);
+  });
+
+  it('puts every Docs topic page under docs/ and no other page there', () => {
+    const docsGroups: readonly string[] = DOCS_GROUPS;
+    for (const page of PAGES) {
+      expect(page.slug.startsWith('docs/'), page.slug).toBe(
+        docsGroups.includes(page.group),
+      );
+    }
   });
 });

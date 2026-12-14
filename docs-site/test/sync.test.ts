@@ -44,7 +44,7 @@ afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 describe('syncContent', () => {
   it('writes one file per manifest page with title and editUrl frontmatter', () => {
     expect(result.pages).toBe(PAGES.length);
-    expect(read('integrations/remark')).toMatch(
+    expect(read('docs/integrations/remark')).toMatch(
       /^---\ntitle: remark\neditUrl: https:\/\/github\.com\/jasonworden\/mermaid-lint\/edit\/main\/packages\/remark\/README\.md\n---\n/,
     );
   });
@@ -225,7 +225,7 @@ describe('sidebarTopics', () => {
     expect(
       sidebarTopics().map(({ id, label, link }) => ({ id, label, link })),
     ).toEqual([
-      { id: 'docs', label: 'Docs', link: '/getting-started/' },
+      { id: 'docs', label: 'Docs', link: '/docs/getting-started/' },
       { id: 'rules', label: 'Rules', link: '/rules/' },
       { id: 'api', label: 'Core API', link: '/api/' },
     ]);

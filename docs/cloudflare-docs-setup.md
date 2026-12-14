@@ -62,7 +62,7 @@ gh run view <run-id> --json jobs --jq '.jobs[] | select(.name | startswith("depl
 
 A `success` there means wrangler uploaded the docs. If `CI` failed, the job is
 skipped and the site keeps the last good deploy. To confirm the new site is
-live, open `https://mermaidlint.com/`, `/cli/` and `/api/`.
+live, open `https://mermaidlint.com/`, `/docs/cli/` and `/api/`.
 
 ## Gotcha: the `functions/` directory is reserved
 

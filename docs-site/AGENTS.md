@@ -87,6 +87,13 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   page is in none. The landing page is excluded, and `/api/**` is assigned to
   the API topic in `astro.config.ts`, because starlight-typedoc writes pages
   its sidebar group does not list.
+- **Each topic has its own URL folder**: `/docs/` (every Docs page's slug
+  starts with `docs/`; `test/manifest.test.ts` checks), `/rules/` and `/api/`.
+  Core prints `/rules/<rule-id>/` links (`ruleDocsUrl` in
+  `packages/core/src/rules.ts`), so the Rules folder never moves. The Docs
+  pages were at the root until they moved under `/docs/`; the
+  `_redirects` file `src/content-sync/redirects.ts` writes at build sends the
+  old URLs on, from the manifest, so it needs no edit for a new page.
 - **The topics are pinned at the top of the sidebar** (`position: sticky` in
   `src/styles/site.css`), so the list scrolls under them. `sidebar-current.ts`
   allows for the pinned block when it decides whether a link is in view.

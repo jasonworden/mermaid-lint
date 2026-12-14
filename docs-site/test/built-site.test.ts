@@ -96,7 +96,7 @@ describe('sidebar', () => {
       ).toBe(true);
       // ...in the Rules topic's own sidebar, which has no docs or API pages...
       expect(html.includes('href="/rules/duplicate-ids/"')).toBe(true);
-      expect(html.includes('href="/cli/json-output/"')).toBe(false);
+      expect(html.includes('href="/docs/cli/json-output/"')).toBe(false);
       expect(html.includes('href="/api/functions/lintdocument/"')).toBe(false);
       // ...and sidebar-current.ts scrolls the sidebar to its link.
       expect(html.includes(SIDEBAR_CURRENT_SCRIPT)).toBe(true);
@@ -127,7 +127,7 @@ describe('topics', () => {
         ),
       ).toBe(true);
       // The docs sidebar is not on an API page.
-      expect(html.includes('href="/cli/json-output/"')).toBe(false);
+      expect(html.includes('href="/docs/cli/json-output/"')).toBe(false);
     },
   );
 });
@@ -205,7 +205,7 @@ describe('home page', () => {
     expect(footer).toContain('aria-label="GitHub"');
     expect(footer).toContain('aria-label="npm"');
     const docs = readFileSync(
-      join(dist, 'getting-started', 'index.html'),
+      join(dist, 'docs', 'getting-started', 'index.html'),
       'utf8',
     );
     expect(docs).not.toContain('class="site-footer');
@@ -280,6 +280,21 @@ describe('llms.txt', () => {
         );
         expect(text).toMatch(/^```mermaid$/m);
       }
+    },
+  );
+});
+
+describe('docs under /docs/', () => {
+  it.skipIf(!built)(
+    'serves the Docs topic under /docs/ and redirects the old paths',
+    () => {
+      expect(
+        existsSync(join(dist, 'docs', 'cli', 'json-output', 'index.html')),
+      ).toBe(true);
+      expect(existsSync(join(dist, 'cli'))).toBe(false);
+      expect(existsSync(join(dist, 'getting-started'))).toBe(false);
+      const redirects = readFileSync(join(dist, '_redirects'), 'utf8');
+      expect(redirects).toContain('/cli/* /docs/cli/:splat 301\n');
     },
   );
 });
