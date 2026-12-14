@@ -76,6 +76,11 @@ export default defineConfig({
           label: 'GitHub',
           href: 'https://github.com/jasonworden/mermaid-lint',
         },
+        {
+          icon: 'npm',
+          label: 'npm',
+          href: 'https://www.npmjs.com/package/@mermaid-lint/cli',
+        },
       ],
       plugins: [
         // Docs, Rules and the core API each get a sidebar of their own. The
@@ -120,6 +125,8 @@ export default defineConfig({
         // The title as a wordmark, and the home page's hero.
         SiteTitle: './src/components/SiteTitle.astro',
         Hero: './src/components/Hero.astro',
+        // Starlight's footer, plus a credit line on the home page only.
+        Footer: './src/components/Footer.astro',
       },
     }),
   ],

@@ -117,7 +117,9 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `ThemeSelect` (the sun/moon switch shared with jasonworden.com and
   astro-mermaid-starter),
   `SocialIcons` and `EditLink` (open in a new tab), `SiteTitle` (the title as
-  a wordmark beside the unchanged logo), `Hero` (the home page's hero) and
+  a wordmark beside the unchanged logo), `Hero` (the home page's hero),
+  `Footer` (Starlight's, plus the home page's credit line and the `social`
+  icons, kept like astro-mermaid-starter's footer in `Base.astro`) and
   `PageTitle` (the default title; on a generated API reference page it adds
   the package name above and the import line below, from `src/api-symbol.ts`).
 - **An override replaces Starlight's component outright**, so upstream fixes
