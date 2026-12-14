@@ -344,7 +344,10 @@ function blockDiagnosticsSync(
   );
 }
 
-/** What {@link blockDiagnostics} returns for one block. */
+/**
+ * What {@link blockDiagnostics} and {@link blockDiagnosticsSync} return for
+ * one block.
+ */
 interface BlockDiagnostics {
   diagnostics: Diagnostic[];
   usedFileDirectives: ReadonlySet<Directive>;
@@ -519,8 +522,10 @@ export async function lintDocument(
 /**
  * The synchronous twin of {@link lintDocument}, for hosts that cannot await
  * (an ESLint rule). The same extraction, suppression and document-level
- * findings, with a preloaded mermaid 13 deciding every block. It loads nothing:
- * no jsdom, no merman, no bundled mermaid.
+ * findings, with a preloaded mermaid 13 deciding every block. It loads no
+ * module: no jsdom, no merman, no bundled mermaid. It can still touch the
+ * disk, as {@link lintDocument} does: the semantic pass checks that a local
+ * `click` target exists through the host's `files`.
  *
  * @param path - Source path (a `.mmd` extension switches to whole-file mode).
  * @param text - Document contents.
