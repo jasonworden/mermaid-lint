@@ -7,6 +7,7 @@ import { versionAbove } from './engine-versions.js';
 import {
   BUNDLED,
   type LoadedMermaid,
+  type Mermaid13Handle,
   type MermaidSetting,
   type MermaidSource,
   MermaidSourceError,
@@ -19,6 +20,7 @@ export {
 } from './mermaid-types.js';
 export type {
   LoadedMermaid,
+  Mermaid13Handle,
   MermaidSetting,
   MermaidSource,
 } from './mermaid-types.js';
@@ -238,4 +240,73 @@ export async function loadMermaid(
     pending.catch(() => _loaded.delete(entry));
   }
   return pending;
+}
+
+// Pseudo-ids in mermaid 13's registry that reject on preload.
+const PSEUDO_DIAGRAMS = new Set(['error', '---']);
+
+// Every theme mermaid 13 knows. Each is preloaded on its own and a rejection
+// is ignored, so a name a later 13 drops does not break preload.
+const THEMES = [
+  'default',
+  'dark',
+  'forest',
+  'neutral',
+  'base',
+  'classic',
+  'classic-dark',
+  'redux',
+  'redux-dark',
+  'neo',
+  'neo-dark',
+];
+
+/**
+ * Load the project's mermaid 13 with every diagram type and theme preloaded,
+ * so {@link validateWithMermaid13Sync} can run with no await. It makes an
+ * instance of its own and never loads jsdom, merman or the bundled mermaid 12.
+ *
+ * @public
+ * @throws {MermaidSourceError} unless `source` is a project with mermaid 13.
+ */
+export async function preloadMermaid13(
+  source: MermaidSource,
+): Promise<Mermaid13Handle> {
+  const { entry, version, major } = resolveSupported(source);
+  if (source.from !== 'project' || major !== NEXT_MAJOR) {
+    const found =
+      source.from === 'project'
+        ? `found ${version} at ${entry}`
+        : `the bundled mermaid is ${Number.parseInt(version, 10)}`;
+    throw new MermaidSourceError(
+      `the synchronous validator needs mermaid ${NEXT_MAJOR} in the project; ${found}`,
+    );
+  }
+  const mod = await import(pathToFileURL(entry).href);
+  const mermaid =
+    typeof mod.createMermaid === 'function' ? mod.createMermaid() : undefined;
+  if (
+    typeof mermaid?.renderSync !== 'function' ||
+    typeof mermaid.preload !== 'function' ||
+    typeof mermaid.getRegisteredDiagramsMetadata !== 'function'
+  ) {
+    throw new MermaidSourceError(
+      `project mermaid ${version} at ${entry} does not support synchronous validation`,
+    );
+  }
+  const types = (mermaid.getRegisteredDiagramsMetadata() as { id: string }[])
+    .map((d) => d.id)
+    .filter((id) => !PSEUDO_DIAGRAMS.has(id));
+  try {
+    await mermaid.preload({ types });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new MermaidSourceError(
+      `project mermaid ${version} at ${entry} failed to preload its diagram types: ${msg}`,
+    );
+  }
+  await Promise.all(
+    THEMES.map((theme) => mermaid.preload({ themes: [theme] }).catch(() => {})),
+  );
+  return { version, mermaid };
 }

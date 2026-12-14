@@ -1,0 +1,72 @@
+import {
+  ALL_RULE_IDS,
+  type Diagnostic,
+  type FenceMarker,
+  type ResolvedRules,
+  lintDocumentSync,
+} from '@mermaid-lint/core';
+import { injectedComments } from './injected.js';
+import { NOT_READY } from './language.js';
+import { getHandle } from './state.js';
+
+/**
+ * Every core rule at a reporting severity for the one shared pass. Each ESLint
+ * rule then reports only its own findings, so ESLint's severity, not this
+ * one, decides what the user sees.
+ */
+const ALL_ON: ResolvedRules = Object.fromEntries(
+  ALL_RULE_IDS.map((id) => [id, 'error']),
+) as ResolvedRules;
+
+/**
+ * Core's pass per source code object. ESLint gives every rule the same object
+ * for a file, so the first rule to run lints the file and the rest read this.
+ */
+const cache = new WeakMap<object, Diagnostic[]>();
+
+/**
+ * Core's diagnostics for one file, in file coordinates: block diagnostics,
+ * then document-level ones. Computed once per `sourceCode`.
+ *
+ * @param kind - `'diagram'` lints the whole text as one diagram, whatever the
+ *   file is called; `'fence'` does too, for a processor's virtual file
+ *   (`doc.md/0_0.mermaid`), on the text after the comment lines the
+ *   processor put above the body, with every line moved down past them;
+ *   `'markdown'` lints the mermaid fences in it.
+ * @throws {Error} if `preload()` has not resolved.
+ */
+export function diagnosticsFor(
+  sourceCode: object,
+  path: string,
+  text: string,
+  kind: 'diagram' | 'fence' | 'markdown',
+  fences: FenceMarker[] | undefined,
+): Diagnostic[] {
+  const cached = cache.get(sourceCode);
+  if (cached) return cached;
+  const handle = getHandle();
+  if (handle === undefined) throw new Error(NOT_READY);
+  // Core reads a `.mmd` path as "the whole text is one diagram". Appending
+  // keeps the directory, which rules that resolve relative paths read.
+  const corePath =
+    kind !== 'markdown' && !path.endsWith('.mmd') ? `${path}.mmd` : path;
+  const injected =
+    kind === 'fence' ? injectedComments(text) : { start: 0, lines: 0 };
+  const result = lintDocumentSync(
+    corePath,
+    injected.start === 0 ? text : text.slice(injected.start),
+    handle,
+    fences ? { fences } : {},
+    ALL_ON,
+  );
+  const diagnostics = [
+    ...result.blocks.flatMap((b) => b.diagnostics),
+    ...result.document,
+  ];
+  // Columns hold: the stripped comments are whole lines.
+  if (injected.lines > 0) {
+    for (const d of diagnostics) d.line += injected.lines;
+  }
+  cache.set(sourceCode, diagnostics);
+  return diagnostics;
+}

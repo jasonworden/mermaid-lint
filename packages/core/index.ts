@@ -35,6 +35,7 @@ export type {
 export {
   blockToDiagnostics,
   lintDocument,
+  lintDocumentSync,
   lintMarkdown,
 } from './src/markdown-adapter.js';
 export type {
@@ -66,9 +67,11 @@ export {
   isMermaidSetting,
   loadMermaid,
   mermaidSource,
+  preloadMermaid13,
 } from './src/mermaid-source.js';
 export type {
   LoadedMermaid,
+  Mermaid13Handle,
   MermaidSetting,
   MermaidSource,
 } from './src/mermaid-source.js';

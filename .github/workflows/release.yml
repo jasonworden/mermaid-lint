@@ -6,6 +6,7 @@ on:
     paths:
       - 'packages/cli/package.json'
       - 'packages/core/package.json'
+      - 'packages/eslint/package.json'
       - 'packages/jest/package.json'
       - 'packages/markdownlint/package.json'
       - 'packages/mcp/package.json'
@@ -60,10 +61,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="$(node --input-type=module <<'NODE'
+          # First line: the lockstep version. Then one "<kind> <name> <version>"
+          # line per package: `stable` for the lockstep packages, published
+          # together under `latest`, and `prerelease` for a package published
+          # as `<lockstep version>-<tag>.N` under its own dist-tag.
+          release="$(node --input-type=module <<'NODE'
           import { readFileSync } from 'node:fs';
 
-          const manifests = [
+          const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
+          const stable = [
             'packages/cli/package.json',
             'packages/core/package.json',
             'packages/jest/package.json',
@@ -73,20 +79,44 @@ jobs:
             'packages/remark/package.json',
             'packages/textlint/package.json',
             'packages/vitest/package.json',
-          ].map((path) => JSON.parse(readFileSync(path, 'utf8')));
+          ].map(read);
+          // `<lockstep version>-<tag>.N`, never `latest`: N is 0 on every
+          // lockstep bump, and a fix to the package alone between lockstep
+          // releases raises it. The last publish step below publishes it.
+          const prereleases = [
+            ['packages/eslint/package.json', 'beta'],
+          ].map(([path, tag]) => ({ manifest: read(path), tag }));
 
-          const versions = [...new Set(manifests.map((manifest) => manifest.version))];
+          const versions = [...new Set(stable.map((manifest) => manifest.version))];
           if (versions.length !== 1) {
             throw new Error(
-              `Expected lockstep @mermaid-lint package versions, got: ${manifests
+              `Expected lockstep @mermaid-lint package versions, got: ${stable
                 .map((manifest) => `${manifest.name}@${manifest.version}`)
                 .join(', ')}`,
             );
           }
+          const [version] = versions;
+          for (const { manifest, tag } of prereleases) {
+            const pattern = new RegExp(`^${version.replaceAll('.', '\\.')}-${tag}\\.\\d+$`);
+            if (!pattern.test(manifest.version)) {
+              throw new Error(
+                `Expected ${manifest.name} at ${version}-${tag}.N, got ${manifest.version}`,
+              );
+            }
+          }
 
-          process.stdout.write(versions[0]);
+          process.stdout.write(
+            [
+              version,
+              ...stable.map((manifest) => `stable ${manifest.name} ${manifest.version}`),
+              ...prereleases.map(
+                ({ manifest }) => `prerelease ${manifest.name} ${manifest.version}`,
+              ),
+            ].join('\n'),
+          );
           NODE
           )"
+          version="$(head -n 1 <<<"${release}")"
           tag="v${version}"
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
           echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
@@ -103,37 +133,52 @@ jobs:
             echo "release_exists=false" >> "${GITHUB_OUTPUT}"
           fi
 
-          published_count=0
-          total_packages=0
-          while IFS= read -r package_name; do
-            total_packages="$((total_packages + 1))"
-            if npm view "${package_name}@${version}" version --registry="${NPM_REGISTRY}" >/dev/null 2>&1; then
-              published_count="$((published_count + 1))"
+          # Counted apart, so a prerelease that failed to publish never makes
+          # the stable set look partial: a rerun publishes just the prerelease.
+          stable_published=0
+          stable_total=0
+          prerelease_published=0
+          prerelease_total=0
+          while IFS=' ' read -r kind package_name package_version; do
+            published=0
+            if npm view "${package_name}@${package_version}" version --registry="${NPM_REGISTRY}" >/dev/null 2>&1; then
+              published=1
             fi
-          done <<'PACKAGES'
-          @mermaid-lint/cli
-          @mermaid-lint/core
-          @mermaid-lint/jest
-          @mermaid-lint/markdownlint
-          @mermaid-lint/mcp
-          @mermaid-lint/prettier-plugin
-          @mermaid-lint/remark
-          @mermaid-lint/textlint
-          @mermaid-lint/vitest
-          PACKAGES
+            if [[ "${kind}" == "stable" ]]; then
+              stable_total="$((stable_total + 1))"
+              stable_published="$((stable_published + published))"
+            else
+              prerelease_total="$((prerelease_total + 1))"
+              prerelease_published="$((prerelease_published + published))"
+            fi
+          done < <(tail -n +2 <<<"${release}")
 
-          if [[ "${published_count}" -eq 0 ]]; then
-            publish_state="unpublished"
-          elif [[ "${published_count}" -eq "${total_packages}" ]]; then
-            publish_state="published"
+          if [[ "${stable_published}" -eq 0 ]]; then
+            stable_state="unpublished"
+          elif [[ "${stable_published}" -eq "${stable_total}" ]]; then
+            stable_state="published"
           else
-            publish_state="partial"
+            stable_state="partial"
+          fi
+          if [[ "${prerelease_published}" -eq "${prerelease_total}" ]]; then
+            prerelease_state="published"
+          else
+            prerelease_state="unpublished"
+          fi
+          if [[ "${stable_state}" == "unpublished" || "${prerelease_state}" == "unpublished" ]]; then
+            publish="true"
+          else
+            publish="false"
           fi
 
-          echo "publish_state=${publish_state}" >> "${GITHUB_OUTPUT}"
+          {
+            echo "stable_state=${stable_state}"
+            echo "prerelease_state=${prerelease_state}"
+            echo "publish=${publish}"
+          } >> "${GITHUB_OUTPUT}"
 
       - name: Guard against partial npm publish state
-        if: steps.release-state.outputs.publish_state == 'partial'
+        if: steps.release-state.outputs.stable_state == 'partial'
         env:
           VERSION: ${{ steps.release-state.outputs.version }}
         run: |
@@ -146,7 +191,7 @@ jobs:
       # the publish then fails as an unexplained auth error, so fail here with
       # the real reason instead.
       - name: Check npm supports trusted publishing
-        if: steps.release-state.outputs.publish_state == 'unpublished'
+        if: steps.release-state.outputs.publish == 'true'
         run: |
           required="11.5.1"
           actual="$(npm --version)"
@@ -157,27 +202,27 @@ jobs:
           echo "npm ${actual} supports trusted publishing (>= ${required})."
 
       - name: Install dependencies
-        if: steps.release-state.outputs.publish_state == 'unpublished'
+        if: steps.release-state.outputs.publish == 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Lint
-        if: steps.release-state.outputs.publish_state == 'unpublished'
+        if: steps.release-state.outputs.publish == 'true'
         run: pnpm lint
 
       - name: Build
-        if: steps.release-state.outputs.publish_state == 'unpublished'
+        if: steps.release-state.outputs.publish == 'true'
         run: pnpm -r build
 
       - name: Test (vitest — core, cli, vitest adapter)
-        if: steps.release-state.outputs.publish_state == 'unpublished'
+        if: steps.release-state.outputs.publish == 'true'
         run: pnpm test --reporter=verbose
 
       - name: Test (jest adapter)
-        if: steps.release-state.outputs.publish_state == 'unpublished'
+        if: steps.release-state.outputs.publish == 'true'
         run: pnpm --filter @mermaid-lint/jest test
 
       - name: Docs site build + Cloudflare Pages safety check
-        if: steps.release-state.outputs.publish_state == 'unpublished'
+        if: steps.release-state.outputs.publish == 'true'
         env:
           ASTRO_TELEMETRY_DISABLED: 1
         run: |
@@ -194,10 +239,16 @@ jobs:
       # exchange is silent: npm carries on unauthenticated and the publish
       # fails with a plain auth error (E404, exactly like an expired token, or
       # ENEEDAUTH).
+      #
+      # npm refuses to publish a prerelease without --tag, and the ESLint
+      # plugin (`<version>-beta.N`) must never become `latest`, so the
+      # recursive publish leaves it out; the last step publishes it.
       - name: Publish public npm packages
-        if: steps.release-state.outputs.publish_state == 'unpublished'
-        run: pnpm -r publish --access public --no-git-checks
+        if: steps.release-state.outputs.stable_state == 'unpublished'
+        run: pnpm -r publish --access public --no-git-checks --filter '!@mermaid-lint/eslint-plugin'
 
+      # One tag and one GitHub Release per lockstep version. A prerelease-only
+      # bump finds both there already.
       - name: Create and push release tag
         if: steps.release-state.outputs.tag_exists != 'true'
         env:
@@ -218,6 +269,13 @@ jobs:
             --title "${TAG}" \
             --generate-notes \
             --verify-tag
+
+      # Last, so its failure cannot hold back the stable packages, the tag or
+      # the GitHub Release: a rerun finds the stable set published and
+      # publishes only this. Core, which it depends on, is already on npm.
+      - name: Publish prerelease npm packages
+        if: steps.release-state.outputs.prerelease_state == 'unpublished'
+        run: pnpm --filter @mermaid-lint/eslint-plugin publish --access public --no-git-checks --tag beta
 
   # Lists @mermaid-lint/mcp in the official MCP registry
   # (registry.modelcontextprotocol.io) once its npm package is out. The

@@ -23,6 +23,13 @@ project installs. [Matching your mermaid version](mermaid-version.md) covers
 where `mermaid` is looked up from, the adapter options (markdownlint, remark,
 textlint, Jest, Vitest), and the trust rules of the MCP server and VS Code.
 
+The ESLint plugin, [`@mermaid-lint/eslint-plugin`](../packages/eslint/README.md),
+works only with mermaid 13 and needs no `"mermaid"` setting: it always lints
+with the project's mermaid, which its config loads with
+`await mermaidLint.preload()`. It validates through the synchronous path
+described [below](#the-synchronous-path), so its verdicts can differ from the
+CLI's on some gantt diagrams.
+
 To check which version a run used, look for the note the CLI prints on stderr
 (`note: using project mermaid 13.0.0-beta.6; mermaid 13 support is experimental, and its verdicts can differ from mermaid 12's`),
 `versions.mermaid` in `--format json`, or `mermaid-lint doctor`.
@@ -104,6 +111,53 @@ found the two agree on 99.8% of verdicts. The differences found:
 The full findings are in
 [#229](https://github.com/jasonworden/mermaid-lint/issues/229).
 
+## The synchronous path
+
+The ESLint plugin cannot await, so it validates with mermaid 13's `renderSync`
+instead of `parse`. `scripts/sync13-probe.mjs` holds the two to each other on
+a wider corpus than the parity fixtures: every Mermaid fence in mermaid's own
+syntax docs, plus the corpus `pnpm probe:parity` builds (the fixtures, every
+block in tracked Markdown, and their mutations). Both run on one mermaid 13,
+and a difference in verdict, line, column or message is a disagreement.
+
+Last run, on `mermaid@13.0.0-beta.6` and the docs at that tag
+(`packages/docs`, commit `732e564`):
+
+| Corpus | Bodies | Accepted | Rejected | Disagreements |
+| --- | --- | --- | --- | --- |
+| mermaid's syntax docs | 692 | 690 | 2 | 0 |
+| Parity corpus | 8,087 | 1,876 | 6,211 | 7 |
+
+The docs fence their examples as `mermaid-example`, which the extractor does
+not read, so the probe reads that (and `mermaid-nocode`) as `mermaid`. The
+probe lists the seven below as known and exits 1 only on a new disagreement,
+so this run exits 0 (7 known, 0 new).
+
+All seven are gantt diagrams that `renderSync` rejects and `parse` accepts: a
+task with no start (`Task A : 20`), a trailing comma after a task's last field,
+too many fields. mermaid compiles gantt tasks when it renders, not when it
+parses, so only the render path reports them. The two paths agree on every
+other diagram type. The synchronous path is the stricter one here: it reports
+what a renderer would fail on, which the async path (and so the CLI and the
+other adapters) does not. The ESLint plugin uses `renderSync`; the CLI and the
+other adapters use `parse`; so on these gantt defects ESLint reports an error
+the CLI does not. The difference is pinned in
+`packages/core/test/validate13-sync.test.ts`, which fails if a mermaid release
+changes either side.
+
+To rerun it, build, clone the docs outside the repo, and pass the directory:
+
+```sh
+pnpm -r build
+git clone --depth 1 --filter=blob:none --sparse \
+  --branch mermaid@13.0.0-beta.6 https://github.com/mermaid-js/mermaid <dir>
+git -C <dir> sparse-checkout set packages/docs
+pnpm probe:sync13 <dir>/packages/docs
+```
+
+Use the tag that matches the `mermaid-13` version core installs. The docs are
+data: nothing in the clone is run.
+
 ## Performance
 
 mermaid 13 on its own was faster than the default pipeline (merman, then
@@ -147,6 +201,8 @@ How to read these:
   says APIs can change between builds. A build that no longer exports
   `createMermaid` is a config error, not a silent fallback to 12.
 - **12.x and 13.x only.** Any other major is a config error.
+- **The ESLint plugin is 13 only.** Its `preload()` rejects a project on
+  mermaid 12; ESLint cannot await mermaid 12's `parse`.
 - **Not in the browser.** The [playground](https://mermaidlint.com/playground/)
   and `@mermaid-lint/core/browser` validate with mermaid 12.
 - **Not the default yet.** mermaid-lint will move to 13 once it is the

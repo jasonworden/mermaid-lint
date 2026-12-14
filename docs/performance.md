@@ -93,6 +93,55 @@ diagram to find the line that first provokes the same error, which costs
 for errors that carry no position from any other signal, and never for a valid
 diagram.
 
+## ESLint plugin
+
+`@mermaid-lint/eslint-plugin` takes none of the paths above. It lints with the
+project's own mermaid 13, synchronously: `await mermaidLint.preload()` in the
+ESLint config loads mermaid once, with every diagram type and theme, and each
+file after that costs one pass of core, however many of the plugin's rules are
+on. A Markdown file with no mermaid fence never calls mermaid, and the run
+never loads jsdom, merman or the bundled mermaid 12. Tests in
+`packages/eslint/test/performance.test.ts` count those calls, so a change that
+breaks one of these fails CI.
+
+Measured with mermaid 13.0.0-beta.6, ESLint 10.17.0 and `@eslint/markdown`
+9.0.0 on an Apple M5 Pro (64 GB), Node.js 26. The corpus is the 34 valid
+parity fixtures as `.mmd` files, plus 200 Markdown files: 20 with two mermaid
+fences each, 180 with none. Values are medians of seven runs. The two
+`lintFiles` rows are warmed up and timed in alternation, so neither pays for
+the other's warm-up: the plugin lints each file once whichever config is on,
+and the two cost the same.
+
+| Measure | Time |
+|---|---|
+| `preload()`, once per process | 221 ms |
+| `lintFiles` over the corpus, `configs.recommended` | 60 ms |
+| `lintFiles` over the corpus, `configs.all` | 60 ms |
+| `lintFiles`, `configs.all`, with ESLint's `stats` timing on | 64 ms |
+| of which in mermaid's `renderSync` (74 diagrams) | 14.2 ms |
+| of which in the rest of the plugin's rules | 5.1 ms |
+| of which in ESLint and `@eslint/markdown` | 44.9 ms |
+| Turning the plugin on, per fence-free Markdown file | 0.04 ms |
+| `eslint` over the corpus in a fresh process | 506 ms |
+| `mermaid-lint` over the corpus in a fresh process, `"mermaid": "project"` | 262 ms |
+
+The `lintFiles` rows run after `preload()`, in the process that called it,
+which is where an editor's ESLint server spends its time. The three "of
+which" rows split one run and sum to its total; that run times every rule
+with ESLint's `stats` option, which adds a few milliseconds of its own, and
+the first rule on each file runs core's pass. A fresh `eslint` process pays
+its own startup, the plugin's import and the one-time `preload()` before
+linting starts. `preload()` is the plugin's largest single cost, and it is
+paid once per process, not per file.
+
+Most of `renderSync`'s time is drawing the SVG, which the plugin discards:
+on the same diagrams, each given a text mermaid has not seen before so no
+cache answers, mermaid 13's async `parse` takes about a quarter of `renderSync`'s time
+and gives the same verdicts. mermaid 13 has no synchronous parse-only call,
+so the plugin renders. Its semantic rules take about 2.5 ms of core's pass
+over the whole corpus, so it runs every rule once and lets ESLint pick what
+to report.
+
 ## History
 
 The fast path arrived in v0.5.0. These figures are from that release, on
@@ -146,6 +195,9 @@ broken bodies raw merman accepts, by diagram type. Pass
 repo, and `--json <file>` for per-body verdicts; see the header of
 `scripts/parity-probe.mjs`.
 
+The mermaid 13 synchronous path has a probe of its own,
+`pnpm probe:sync13`; see [mermaid 13](mermaid-13.md#the-synchronous-path).
+
 On the merman 0.12.2 pin with mermaid 12.4.1, the corpus is 5,656 bodies, 4,052
 of them broken. The pipeline reports none of them as clean, and merman rejects
 49 valid bodies, which then take the slow path. Raw merman accepts 943 of the
@@ -160,7 +212,7 @@ began rejecting others merman still lets through.
 
 ## Reproduce
 
-Build first (`pnpm -r build`); both scripts time the built CLI.
+Build first (`pnpm -r build`); every script times the built packages.
 
 ```bash
 pnpm bench
@@ -170,5 +222,11 @@ pnpm bench
 pnpm bench:types
 ```
 
-`pnpm bench` prints one run per size for the by-count table, and
-`pnpm bench:types` prints the by-type table.
+```bash
+pnpm bench:eslint
+```
+
+`pnpm bench` prints one run per size for the by-count table,
+`pnpm bench:types` prints the by-type table, and `pnpm bench:eslint` prints the
+ESLint plugin's table, with a few more rows: mermaid's `renderSync` and `parse`
+alone, and core's pass with every rule on and off.

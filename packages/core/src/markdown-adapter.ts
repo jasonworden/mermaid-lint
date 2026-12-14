@@ -4,7 +4,7 @@ import {
   bodyLineToFileLine,
   extractMermaidBlocks,
 } from './extract.js';
-import type { MermaidSource } from './mermaid-source.js';
+import type { Mermaid13Handle, MermaidSource } from './mermaid-types.js';
 import { RULE_DEFAULTS, type ResolvedRules, type RuleId } from './rules.js';
 import {
   type Directive,
@@ -16,8 +16,10 @@ import {
 } from './suppress.js';
 import {
   type ValidateOptions,
+  type ValidationResult,
   mapParserMessageLines,
   validateBlock,
+  validateBlockSync,
 } from './validate.js';
 
 /**
@@ -312,13 +314,62 @@ async function blockDiagnostics(
   block: Block,
   rules: ResolvedRules,
   options: ValidateOptions,
-): Promise<{
+): Promise<BlockDiagnostics> {
+  const index = blockSuppressionIndex(block);
+  return resultDiagnostics(
+    block,
+    rules,
+    index,
+    await validateBlock(block, rules, index, options),
+  );
+}
+
+/**
+ * The synchronous twin of {@link blockDiagnostics}, validating with a
+ * preloaded mermaid 13.
+ *
+ * @internal
+ */
+function blockDiagnosticsSync(
+  block: Block,
+  rules: ResolvedRules,
+  handle: Mermaid13Handle,
+): BlockDiagnostics {
+  const index = blockSuppressionIndex(block);
+  return resultDiagnostics(
+    block,
+    rules,
+    index,
+    validateBlockSync(block, rules, index, handle),
+  );
+}
+
+/**
+ * What {@link blockDiagnostics} and {@link blockDiagnosticsSync} return for
+ * one block.
+ */
+interface BlockDiagnostics {
   diagnostics: Diagnostic[];
   usedFileDirectives: ReadonlySet<Directive>;
-}> {
-  const bodyLines = block.body.split('\n');
-  const index = buildSuppressionIndex(bodyLines, block.fileDirectives);
-  const result = await validateBlock(block, rules, index, options);
+}
+
+/** The suppression index a block is validated and reported against. */
+function blockSuppressionIndex(block: Block): SuppressionIndex {
+  return buildSuppressionIndex(block.body.split('\n'), block.fileDirectives);
+}
+
+/**
+ * Turn a block's {@link ValidationResult} into diagnostics: the half of
+ * {@link blockDiagnostics} that does not depend on how the block was
+ * validated. `index` must be the one the block was validated against, since
+ * the semantic pass already marked the directives it used there.
+ */
+function resultDiagnostics(
+  block: Block,
+  rules: ResolvedRules,
+  index: SuppressionIndex,
+  result: ValidationResult,
+): BlockDiagnostics {
   const diagnostics: Diagnostic[] = [];
 
   // Filter on body-relative lines — the same space directives are parsed in —
@@ -465,6 +516,52 @@ export async function lintDocument(
   const perBlock = await Promise.all(
     blocks.map((block) => blockDiagnostics(block, rules, { mermaid })),
   );
+  return documentResult(path, text, rules, blocks, perBlock);
+}
+
+/**
+ * The synchronous twin of {@link lintDocument}, for hosts that cannot await
+ * (an ESLint rule). The same extraction, suppression and document-level
+ * findings, with a preloaded mermaid 13 deciding every block. It loads no
+ * module: no jsdom, no merman, no bundled mermaid. It can still touch the
+ * disk, as {@link lintDocument} does: the semantic pass checks that a local
+ * `click` target exists through the host's `files`.
+ *
+ * @param path - Source path (a `.mmd` extension switches to whole-file mode).
+ * @param text - Document contents.
+ * @param handle - A mermaid 13 from `preloadMermaid13`.
+ * @param options - Fence markers to recognize.
+ * @param rules - Resolved per-rule severities for the semantic pass. Defaults
+ *   to {@link RULE_DEFAULTS}.
+ * @returns Per-block diagnostics and the document-level findings, all with
+ *   absolute coordinates.
+ * @public
+ */
+export function lintDocumentSync(
+  path: string,
+  text: string,
+  handle: Mermaid13Handle,
+  options: Omit<LintOptions, 'mermaid'> = {},
+  rules: ResolvedRules = RULE_DEFAULTS,
+): DocumentLintResult {
+  const blocks = extractMermaidBlocks(path, text, options);
+  const perBlock = blocks.map((block) =>
+    blockDiagnosticsSync(block, rules, handle),
+  );
+  return documentResult(path, text, rules, blocks, perBlock);
+}
+
+/**
+ * The half of {@link lintDocument} that follows validation: the document-level
+ * findings, then every line clamped to the document.
+ */
+function documentResult(
+  path: string,
+  text: string,
+  rules: ResolvedRules,
+  blocks: Block[],
+  perBlock: BlockDiagnostics[],
+): DocumentLintResult {
   const document: Diagnostic[] = [];
   // Mirrors extract.ts: a `.mmd` file is a whole-file diagram, not Markdown,
   // so `<!-- -->` file directives are not meaningful for it (extract.ts
