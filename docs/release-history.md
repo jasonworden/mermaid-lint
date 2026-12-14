@@ -29,6 +29,7 @@ timeline TD
   v0.69 : check and fix gain stdin, --diff, check --format json/sarif and --cache; MCP tidy_mermaid (fix, then format, in one call)
   v0.70 : fmt trims whitespace in diagram types with no nesting (gantt, pie, gitGraph, ...); MCP rule resources and a tidy_diagram prompt
   v0.71 : "mermaid": "project" validates with the project's own installed mermaid, in the CLI, MCP server, adapters and VS Code extension
+  v0.77 : "mermaid": "project" accepts a project's mermaid 13 beta (experimental), validated by mermaid 13 alone
 ```
 
 The `v0.9` milestone refers to the `remark` plugin surface in the
