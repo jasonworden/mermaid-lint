@@ -6,6 +6,7 @@ import { locateFrontmatter, locateHeader } from './header.js';
 import { host } from './host.js';
 import {
   BUNDLED,
+  type Mermaid13Handle,
   type MermaidLike,
   type MermaidSource,
 } from './mermaid-types.js';
@@ -14,7 +15,10 @@ import { RULE_DEFAULTS, type ResolvedRules } from './rules.js';
 import { type SemanticWarning, checkSemantics } from './semantic/index.js';
 import type { SuppressionIndex } from './suppress.js';
 import { detectDiagramType } from './type-detect.js';
-import { validateWithMermaid13 } from './validate13.js';
+import {
+  validateWithMermaid13,
+  validateWithMermaid13Sync,
+} from './validate13.js';
 
 export type { SemanticWarning };
 
@@ -1293,41 +1297,9 @@ export async function validateBlock(
   index?: SuppressionIndex,
   options: ValidateOptions = {},
 ): Promise<ValidationResult> {
-  const { body } = block;
-
-  if (body === '__UNCLOSED_FENCE__' && block.hiddenFences) {
-    const n = block.hiddenFences;
-    return {
-      ok: false,
-      error: {
-        message:
-          n === 1
-            ? 'this code fence is not closed before the `mermaid` fence below it, so that diagram is part of it: it does not render and is not checked'
-            : `this code fence is not closed before the ${n} \`mermaid\` fences below it, so those diagrams are part of it: they do not render and are not checked`,
-        structural: true,
-      },
-      warnings: [],
-    };
-  }
-  if (body === '__UNCLOSED_FENCE__') {
-    return {
-      ok: false,
-      error: {
-        message: 'unclosed ```mermaid fence (no closing ``` found)',
-        structural: true,
-      },
-      warnings: [],
-    };
-  }
-  if (!body.trim()) {
-    return {
-      ok: false,
-      error: { message: 'empty mermaid block', structural: true },
-      warnings: [],
-    };
-  }
-
-  const warnings = checkSemantics(block, rules, index);
+  const prepared = beforeParse(block, rules, index);
+  if (prepared.settled) return prepared.settled;
+  const { warnings, parsed } = prepared;
 
   // A project source is loaded before merman runs, so an unusable one fails
   // every block, not only those merman happens to reject. The bundled copy
@@ -1336,10 +1308,6 @@ export async function validateBlock(
   const matchesBundled =
     source.from === 'bundled' ||
     (await host().loadMermaid(source)).matchesBundled;
-  // A `.mmd` file is parsed as written, final line breaks included: to some
-  // grammars they are syntax (see `Block.trailingNewlines`). They add lines
-  // only below the body, so every line the parsers report still indexes it.
-  const parsed = body + (block.trailingNewlines ?? '');
 
   // merman's acceptances were only checked against the bundled mermaid, so
   // any other version decides every block itself, and merman is not run.
@@ -1355,14 +1323,118 @@ export async function validateBlock(
   // Any non-valid result (parse error, unsupported type, panic) —
   // fall back to mermaid.js which is authoritative for error location and final verdict.
   // If mermaid.js accepts it, trust mermaid.js (merman may be stricter on edge cases).
-  const mermaidResult = await runMermaidValidation(parsed, source);
-  if (!mermaidResult.ok) {
-    const error = withinBody(body, mermaidResult.error);
+  return afterParse(
+    block.body,
+    await runMermaidValidation(parsed, source),
+    warnings,
+  );
+}
+
+/**
+ * The synchronous twin of {@link validateBlock}, for hosts that cannot await
+ * (an ESLint rule): the same structural checks, semantic pass and post-parse
+ * steps, with a preloaded mermaid 13 as the only parser. It never asks the
+ * host to run merman or load a mermaid, so it loads no jsdom, merman or
+ * bundled mermaid. (The semantic pass still reads `host().files`, for
+ * `click-target-not-found`, as it does on the async path.)
+ *
+ * @param block - The block to validate.
+ * @param rules - Resolved per-rule severities for the semantic pass.
+ * @param index - Suppression index to consult for semantic findings.
+ * @param handle - A mermaid 13 from `preloadMermaid13`.
+ * @internal
+ */
+export function validateBlockSync(
+  block: Block,
+  rules: ResolvedRules,
+  index: SuppressionIndex | undefined,
+  handle: Mermaid13Handle,
+): ValidationResult {
+  const prepared = beforeParse(block, rules, index);
+  if (prepared.settled) return prepared.settled;
+  return afterParse(
+    block.body,
+    validateWithMermaid13Sync(handle, prepared.parsed),
+    prepared.warnings,
+  );
+}
+
+/**
+ * What {@link validateBlock} and {@link validateBlockSync} do before a parser
+ * runs: report a structural defect (which settles the block), or else run the
+ * semantic pass and return the text a parser is handed.
+ */
+function beforeParse(
+  block: Block,
+  rules: ResolvedRules,
+  index: SuppressionIndex | undefined,
+):
+  | { settled: ValidationResult }
+  | { settled?: undefined; warnings: SemanticWarning[]; parsed: string } {
+  const { body } = block;
+
+  if (body === '__UNCLOSED_FENCE__' && block.hiddenFences) {
+    const n = block.hiddenFences;
     return {
-      ok: false,
-      error,
-      warnings: withoutRestatements(body, error, warnings),
+      settled: {
+        ok: false,
+        error: {
+          message:
+            n === 1
+              ? 'this code fence is not closed before the `mermaid` fence below it, so that diagram is part of it: it does not render and is not checked'
+              : `this code fence is not closed before the ${n} \`mermaid\` fences below it, so those diagrams are part of it: they do not render and are not checked`,
+          structural: true,
+        },
+        warnings: [],
+      },
     };
   }
-  return { ok: true, warnings };
+  if (body === '__UNCLOSED_FENCE__') {
+    return {
+      settled: {
+        ok: false,
+        error: {
+          message: 'unclosed ```mermaid fence (no closing ``` found)',
+          structural: true,
+        },
+        warnings: [],
+      },
+    };
+  }
+  if (!body.trim()) {
+    return {
+      settled: {
+        ok: false,
+        error: { message: 'empty mermaid block', structural: true },
+        warnings: [],
+      },
+    };
+  }
+
+  return {
+    warnings: checkSemantics(block, rules, index),
+    // A `.mmd` file is parsed as written, final line breaks included: to some
+    // grammars they are syntax (see `Block.trailingNewlines`). They add lines
+    // only below the body, so every line the parsers report still indexes it.
+    parsed: body + (block.trailingNewlines ?? ''),
+  };
+}
+
+/**
+ * What {@link validateBlock} and {@link validateBlockSync} do with the
+ * parser's verdict: keep an error inside the body, and drop the warnings that
+ * restate it.
+ */
+function afterParse(
+  body: string,
+  verdict: { ok: true } | { ok: false; error: ValidationError },
+  warnings: SemanticWarning[],
+): ValidationResult {
+  if (verdict.ok) return { ok: true, warnings };
+  const error = withinBody(body, verdict.error);
+  return {
+    ok: false,
+    error,
+    warnings: withoutRestatements(body, error, warnings),
+  };
 }

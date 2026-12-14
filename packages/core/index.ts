@@ -35,6 +35,7 @@ export type {
 export {
   blockToDiagnostics,
   lintDocument,
+  lintDocumentSync,
   lintMarkdown,
 } from './src/markdown-adapter.js';
 export type {
