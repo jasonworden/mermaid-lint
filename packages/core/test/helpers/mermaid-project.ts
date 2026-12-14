@@ -73,3 +73,15 @@ export async function makeMermaid13Project(): Promise<string> {
   await symlink(real, join(dir, 'node_modules', 'mermaid'), 'junction');
   return dir;
 }
+
+/**
+ * Write a throwaway project whose `node_modules/mermaid` is a 13.0.0 stub with
+ * `indexMjs` as its entry, and return its directory.
+ */
+export async function makeStubMermaid13Project(
+  indexMjs: string,
+): Promise<string> {
+  const dir = await makeMermaidProject({ version: '13.0.0' });
+  await writeFile(join(dir, 'node_modules', 'mermaid', 'index.mjs'), indexMjs);
+  return dir;
+}

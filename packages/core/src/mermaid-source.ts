@@ -266,7 +266,7 @@ const THEMES = [
  * so {@link validateWithMermaid13Sync} can run with no await. It makes an
  * instance of its own and never loads jsdom, merman or the bundled mermaid 12.
  *
- * @internal
+ * @public
  * @throws {MermaidSourceError} unless `source` is a project with mermaid 13.
  */
 export async function preloadMermaid13(

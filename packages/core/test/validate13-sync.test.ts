@@ -20,6 +20,7 @@ import {
 import {
   makeMermaid13Project,
   makeMermaidProject,
+  makeStubMermaid13Project,
 } from './helpers/mermaid-project.js';
 
 let source: MermaidSource;
@@ -64,6 +65,40 @@ describe('preloadMermaid13', () => {
     );
     expect(err).toBeInstanceOf(MermaidSourceError);
     expect((err as Error).message).toContain(baseDir);
+  });
+
+  it('rejects a mermaid 13 whose diagram types fail to preload', async () => {
+    const baseDir =
+      await makeStubMermaid13Project(`export function createMermaid() {
+  return {
+    renderSync() {},
+    getRegisteredDiagramsMetadata: () => [{ id: 'flowchart' }],
+    async preload() { throw new Error('no chunk'); },
+  };
+}
+`);
+    const err = await preloadMermaid13({ from: 'project', baseDir }).catch(
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(MermaidSourceError);
+    expect((err as Error).message).toContain(
+      'failed to preload its diagram types: no chunk',
+    );
+  });
+
+  it('rejects a mermaid 13 with no renderSync or preload', async () => {
+    const baseDir =
+      await makeStubMermaid13Project(`export function createMermaid() {
+  return { getRegisteredDiagramsMetadata: () => [] };
+}
+`);
+    const err = await preloadMermaid13({ from: 'project', baseDir }).catch(
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(MermaidSourceError);
+    expect((err as Error).message).toContain(
+      'does not support synchronous validation',
+    );
   });
 });
 
