@@ -127,10 +127,10 @@ Cold start, import plus one flowchart, median of 7 processes:
 
 How to read these:
 
-- **They are from the spike, not from this release.** They were measured on
-  `13.0.0-beta.5` with a standalone backend, on an Apple M5 Pro with Node
-  26.5, before `"mermaid": "project"` accepted 13. They have not been
-  re-measured on the shipped path or on a later beta.
+- **Measured on `mermaid@13.0.0-beta.5`**, against mermaid-lint 0.58.0
+  (mermaid 12.4.1, merman 0.12.2), on an Apple M5 Pro with Node 26.5. They
+  have not been re-measured on a later beta or a later mermaid-lint, which
+  sends more diagrams to mermaid 12 than 0.58.0 did.
 - **The corpus overstates the gain for most repos.** It covers every diagram
   type about evenly, and many types always go to mermaid 12. A repo of valid
   flowcharts and sequence diagrams mostly takes the fast path, where the
