@@ -231,5 +231,30 @@ describe("Markdown through @eslint/markdown's processor", () => {
         ['mermaid-lint/syntax', 4],
       ]);
     });
+
+    // A line the processor would inject, written by the author inside the
+    // fence: the virtual file cannot tell the two apart, so it is blanked too.
+    describe('a body whose own first line is /* eslint-disable */', () => {
+      const comment = '/* eslint-disable */\n';
+
+      it('passes a valid diagram below it, which the language mode fails', async () => {
+        const text = `# Doc\n\n\`\`\`mermaid\n${comment}${VALID}\`\`\`\n`;
+        expect(await lint(text)).toEqual([]);
+        // mermaid itself rejects the comment; the CLI and the language mode
+        // report that on the fence's opening line.
+        expect(pick(await lint(text, languageConfig))).toEqual(
+          syntaxAt(
+            3,
+            1,
+            'No diagram type detected matching given configuration for text: /* eslint-disable */',
+          ),
+        );
+      });
+
+      it('reports a broken diagram below it at its line', async () => {
+        const text = `# Doc\n\n\`\`\`mermaid\n${comment}${BROKEN}\`\`\`\n`;
+        expect(pick(await lint(text))).toEqual(syntaxAt(6, 4));
+      });
+    });
   });
 });

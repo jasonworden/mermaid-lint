@@ -10,6 +10,10 @@ import {
 // the user's config awaits `preload()` once, and every rule after it reads
 // the ready instance from here.
 
+/** What every not-preloaded message tells the user to do. */
+export const ADD_PRELOAD =
+  'add `await mermaidLint.preload()` to your ESLint config before the exported array';
+
 /**
  * One load per resolved project directory, for the life of the process. A
  * failed load is dropped, so fixing the project and calling again retries.

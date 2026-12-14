@@ -7,11 +7,10 @@ import type {
   SourceRange,
 } from '@eslint/core';
 import { TextSourceCodeBase, VisitNodeStep } from '@eslint/plugin-kit';
-import { getHandle } from './state.js';
+import { ADD_PRELOAD, getHandle } from './state.js';
 
-/** The message every not-preloaded path reports. */
-export const NOT_READY =
-  'mermaid-lint is not ready: add `await mermaidLint.preload()` to your ESLint config before the exported array';
+/** The message a diagram file, or a fence, reports before `preload()`. */
+export const NOT_READY = `mermaid-lint is not ready: ${ADD_PRELOAD}`;
 
 /**
  * The whole file as one node. The language does no parsing: the rules hand

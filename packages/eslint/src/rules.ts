@@ -8,7 +8,7 @@ import {
 } from '@mermaid-lint/core';
 import { DiagramSourceCode } from './language.js';
 import { diagnosticsFor } from './lint.js';
-import { getHandle } from './state.js';
+import { ADD_PRELOAD, getHandle } from './state.js';
 
 // One ESLint rule per core check, as the markdownlint package has: `syntax`
 // for mermaid's own verdict and every finding no semantic rule owns, and
@@ -18,8 +18,7 @@ import { getHandle } from './state.js';
 const SEMANTIC = new Set<string>(ALL_RULE_IDS);
 
 /** Thrown when a Markdown file is linted before `preload()` has resolved. */
-const MARKDOWN_NOT_READY =
-  'mermaid-lint config error: add `await mermaidLint.preload()` to your ESLint config before the exported array';
+const MARKDOWN_NOT_READY = `mermaid-lint config error: ${ADD_PRELOAD}`;
 
 /**
  * The fence kinds `settings["mermaid-lint"].fences` names, as core's `fences`
