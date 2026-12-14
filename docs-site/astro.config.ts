@@ -2,14 +2,15 @@ import { copyFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type RehypePlugin, unified } from '@astrojs/markdown-remark';
 import starlight from '@astrojs/starlight';
+import mermaidKit from 'astro-mermaid-kit';
+import { mermaidGrammar } from 'astro-mermaid-kit/grammar';
 import { defineConfig } from 'astro/config';
 import starlightLinksValidator from 'starlight-links-validator';
 import starlightSidebarTopics from 'starlight-sidebar-topics';
 import starlightTypeDoc, { typeDocSidebarGroup } from 'starlight-typedoc';
 import { contentSync } from './src/content-sync/integration.js';
 import { sidebarTopics } from './src/content-sync/sync.js';
-import { mermaidGrammar } from './src/mermaid/mermaid-grammar.mjs';
-import { remarkMermaidFigures } from './src/mermaid/remark-mermaid-figures.js';
+import { MERMAID_OPTIONS } from './src/mermaid-options.js';
 import { rehypeExternalLinks } from './src/rehype-external-links.js';
 import { SIDEBAR_CURRENT_SCRIPT } from './src/sidebar-current.js';
 
@@ -28,11 +29,10 @@ export default defineConfig({
     optimizeDeps: { exclude: ['@mermanjs/web-analysis'] },
   },
   markdown: {
-    // The remark pipeline rather than Astro's default Sätteri one, because the
-    // Mermaid figures plugin is an async remark plugin (it asks mermaid.js
-    // whether each diagram parses). Starlight supports both.
+    // The remark pipeline rather than Astro's default Sätteri one. The
+    // astro-mermaid-kit integration below adds its own plugin first in this
+    // list; it works on either. Starlight supports both.
     processor: unified({
-      remarkPlugins: [remarkMermaidFigures],
       // External links open in a new tab. The cast: the plugin types only the
       // hast it reads, rather than depending on @types/hast.
       rehypePlugins: [[rehypeExternalLinks as RehypePlugin, { site }]],
@@ -45,6 +45,10 @@ export default defineConfig({
   },
   integrations: [
     contentSync(),
+    // Mermaid fences become figures drawn in the page's light or dark colours,
+    // with a caption, an Enlarge button and the highlighted source. The
+    // options are in src/mermaid-options.ts, shared with the playground.
+    mermaidKit(MERMAID_OPTIONS),
     {
       name: 'mermaid-lint-favicon',
       hooks: {
@@ -96,7 +100,7 @@ export default defineConfig({
       ],
       // The root README ships ```gitignore fences Shiki has no grammar for.
       // Shiki's own Mermaid grammar leaves some diagram types plain, such as
-      // `timeline` and `kanban`; mermaid-grammar.mjs adds them.
+      // `timeline` and `kanban`; astro-mermaid-kit's grammar adds them.
       expressiveCode: {
         shiki: { langs: [mermaidGrammar], langAlias: { gitignore: 'text' } },
       },
@@ -104,11 +108,9 @@ export default defineConfig({
       // Keeps the current page's sidebar link in view; see sidebar-current.ts.
       head: [{ tag: 'script', content: SIDEBAR_CURRENT_SCRIPT }],
       components: {
-        // The default content wrapper plus the Mermaid runtime.
         // The default title, plus the package name and import line on a
         // generated API reference page.
         PageTitle: './src/components/PageTitle.astro',
-        MarkdownContent: './src/components/MarkdownContent.astro',
         // The sun/moon switch from jasonworden.com and astro-mermaid-starter.
         ThemeSelect: './src/components/ThemeSelect.astro',
         // The GitHub link and "Edit page" open in a new tab, like every

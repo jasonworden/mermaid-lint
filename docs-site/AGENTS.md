@@ -32,16 +32,38 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   validated. Dependabot bumps it in its own group; the rest of the toolchain
   moves in the `docs-site` group.
 
-## Highlighting Mermaid
+## Mermaid diagrams
 
-- **`src/mermaid/mermaid-grammar.mjs` is the `mermaid` language for code blocks**,
-  registered with Expressive Code in `astro.config.ts`. It is Shiki's grammar
-  plus a rule for `timeline` and a looser one for any diagram type Shiki has
-  no rule for, which would otherwise show in one color.
-- **It is shared with `astro-mermaid-starter`** (`src/lib/mermaid-grammar.mjs`
-  there). Make a fix in both, and keep the rules the same; only the formatting
-  differs.
-- **`test/built-site.test.ts` fails if a Mermaid block is built in one color.**
+- **[astro-mermaid-kit](https://github.com/jasonworden/astro-mermaid-kit) draws
+  the diagrams** (`mermaidKit()` in `astro.config.ts`, with its options in
+  `src/mermaid-options.ts`). It turns each `mermaid` fence into a figure with
+  a caption, an Enlarge button and the highlighted source, injects its
+  browser runtime and stylesheet on every page, and re-renders when
+  `<html data-theme>` changes. Its options are in its README; a figure bug or
+  a missing option is fixed in the kit, not here.
+- **The colours are the kit's `rose-teal` preset** (`src/mermaid-options.ts`),
+  with the dark `page` at slate-900. Starlight's accent in `site.css` repeats
+  two of its colours. The kit writes the palette out as `--mermaid-*` CSS
+  variables on every page.
+- **`validate: 'mermaid-lint'`**: the kit asks core (this workspace's
+  `@mermaid-lint/core`) whether each fence parses. A rejected one stays a
+  visible code block and the build logs a warning; the docs may show broken
+  diagrams on purpose.
+- **`site.css` keeps this site's look where it differs from the kit's
+  stylesheet**: captions in Starlight's grey and the lightbox on Starlight's
+  background.
+- **The home page demo's diagram is the kit's `<MermaidDiagram>`** with
+  `caption={false}` and `sourceView={false}`, so it keeps the Enlarge button.
+- **The playground's preview draws with the kit's config**:
+  `resolveMermaidConfig(MERMAID_OPTIONS, mode)` from
+  `astro-mermaid-kit/mermaid-config` (the entry that is safe in the browser),
+  plus `securityLevel: 'strict'`. Pass it the same options object the
+  integration gets, so the preview matches the site's figures.
+- **Code blocks use the kit's grammar** (`mermaidGrammar` from
+  `astro-mermaid-kit/grammar`, registered with Expressive Code in
+  `astro.config.ts`): Shiki's grammar plus rules for `timeline` and the
+  diagram types Shiki has none for, which would otherwise show in one color.
+  `test/built-site.test.ts` fails if a Mermaid block is built in one color.
 
 ## Content
 
@@ -84,19 +106,16 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
 - **A page built from one README `##` section drops that heading** and raises
   the headings below it one level; a link to the section's own anchor loses
   its fragment. Give the page a second section and the `##` headings come back.
-- **Mermaid fences become figures** (`src/mermaid/remark-mermaid-figures.ts`)
-  when core's validator accepts them; a rejected one stays a visible code block.
+- **Mermaid fences become figures** (astro-mermaid-kit, see above) when
+  core's validator accepts them; a rejected one stays a visible code block.
 - **Smartypants stays off**: it changes heading ids and breaks anchors.
   `starlight-links-validator` fails the build on a broken internal link.
 
-## Copied code and overrides
+## Overrides
 
-- **`src/mermaid/client/` and `src/mermaid/mermaid-meta.ts` are copies** from
-  `jasonworden/astro-mermaid-starter`; each file's first line names the commit.
-  Change them there first, then copy them here and update that line.
 - **Starlight overrides** (`components` in `astro.config.ts`):
-  `MarkdownContent` (adds the Mermaid runtime), `ThemeSelect` (the sun/moon
-  switch shared with jasonworden.com and astro-mermaid-starter),
+  `ThemeSelect` (the sun/moon switch shared with jasonworden.com and
+  astro-mermaid-starter),
   `SocialIcons` and `EditLink` (open in a new tab), `SiteTitle` (the title as
   a wordmark beside the unchanged logo), `Hero` (the home page's hero) and
   `PageTitle` (the default title; on a generated API reference page it adds
@@ -106,7 +125,8 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `node_modules/@astrojs/starlight/components/` and carry over what changed.
 - **`ThemeSelect` keeps Starlight's theme contract**: `<html data-theme>` and
   `localStorage['starlight-theme']`, which Starlight reads before first paint
-  and the Mermaid re-render watches. Don't rename either.
+  and astro-mermaid-kit's re-render watches (its default `darkSelector`).
+  Don't rename either.
 
 ## Home page
 
@@ -202,7 +222,7 @@ must set both attributes; `test/built-site.test.ts` checks every built link.
 ## Tests and CI
 
 - `test/` (except `built-site.test.ts`) runs in `pnpm test`, in the Node matrix
-  and on Windows. `test/mermaid-client/` covers the copied client in happy-dom.
+  and on Windows. The kit's own tests cover its figures, runtime and palette.
 - `test/built-site.test.ts` checks `dist/`: the API reference, reserved paths
   and links. It runs in CI's `quality` job after the site build, type-check and
   Cloudflare check. A new built-output check goes there; never write a test
@@ -224,9 +244,9 @@ must set both attributes; `test/built-site.test.ts` checks every built link.
 
 ## Gotchas
 
-- After changing the remark plugin, delete `.astro/data-store.json` and restart
-  the dev server: Astro's dev content cache is keyed on the source, not the
-  plugin.
+- After changing a remark plugin or `mermaidKit()`'s options, delete
+  `.astro/data-store.json` and restart the dev server: Astro's dev content
+  cache is keyed on the source, not the plugins.
 - `dist/`, `.astro/`, `public/repo-assets/` and the generated pages are
   ignored by Biome, typos and the dogfood run (`biome.json`, `_typos.toml`,
   `.mermaidlintrc.json`). A new generated path needs the same.

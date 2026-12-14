@@ -19,13 +19,9 @@ import {
   resolveRules,
   validateConfig,
 } from '@mermaid-lint/core/browser';
+import { resolveMermaidConfig } from 'astro-mermaid-kit/mermaid-config';
 import { basicSetup } from 'codemirror';
-import {
-  DARK_VARS,
-  LIGHT_VARS,
-  SUBGRAPH_TITLE_MARGIN,
-  currentMode,
-} from '../mermaid/client/theme';
+import { MERMAID_OPTIONS } from '../mermaid-options';
 import type { PlaygroundExample } from './examples';
 import {
   LONG_LINK,
@@ -37,6 +33,12 @@ import {
 
 /** The `ruleId` core gives a diagram mermaid.js cannot parse. */
 const SYNTAX_RULE = 'mermaid';
+
+/** The colour mode Starlight's theme switch has set, as the kit reads it. */
+const currentMode = (): 'light' | 'dark' =>
+  document.documentElement.matches("html[data-theme='dark']")
+    ? 'dark'
+    : 'light';
 
 const root = document.querySelector<HTMLElement>('.playground');
 if (root) void start(root);
@@ -401,17 +403,8 @@ async function start(root: HTMLElement) {
       // before. `securityLevel` is one of mermaid's `secure` keys, which a
       // diagram's own directive or frontmatter cannot change.
       mermaid.initialize({
-        startOnLoad: false,
+        ...resolveMermaidConfig(MERMAID_OPTIONS, currentMode()),
         securityLevel: 'strict',
-        layout: 'dagre',
-        look: 'classic',
-        flowchart: {
-          wrappingWidth: 200,
-          minNodeWidth: 0,
-          subGraphTitleMargin: SUBGRAPH_TITLE_MARGIN,
-        },
-        theme: 'base',
-        themeVariables: currentMode() === 'dark' ? DARK_VARS : LIGHT_VARS,
       });
       const { svg } = await mermaid.render(`playground-${mine}`, block.body);
       if (mine !== previewRun) return;

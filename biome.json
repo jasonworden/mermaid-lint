@@ -35,19 +35,5 @@
       "quoteStyle": "single",
       "trailingCommas": "all"
     }
-  },
-  "overrides": [
-    {
-      "include": [
-        "docs-site/src/mermaid/client/**",
-        "docs-site/test/mermaid-client/**"
-      ],
-      "linter": {
-        "rules": {
-          "complexity": { "noForEach": "off" },
-          "style": { "noNonNullAssertion": "off" }
-        }
-      }
-    }
-  ]
+  }
 }

@@ -3,10 +3,11 @@
 // reports for it, and the diagram once the line is fixed. The findings and the
 // fix are core's own, computed at build time (home/demo-examples.ts); the
 // script below only switches between what is already on the page. The fixed
-// diagram is an ordinary `pre.mermaid` figure, so MermaidRuntime renders,
-// re-themes and enlarges it like every other diagram on the site.
+// diagram is the kit's `<MermaidDiagram>` without its caption or source view,
+// so astro-mermaid-kit's runtime renders, re-themes and enlarges it like every
+// other diagram on the site.
+import { MermaidDiagram } from 'astro-mermaid-kit/components';
 import { buildDemoExamples } from '../home/demo-examples';
-import { diagramMeta, enlargeButtonAttributes } from '../mermaid/mermaid-meta';
 
 const examples = await buildDemoExamples();
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -49,7 +50,6 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
   {
     examples.map((example, i) => {
       const [finding] = example.broken.findings;
-      const meta = diagramMeta(example.fixed.diagram);
       const fixCommand = example.fixable
         ? `mermaid-lint --fix ${example.file}`
         : `mermaid-lint ${example.file}`;
@@ -159,10 +159,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
                 </button>
               </div>
               <div class="rendered" data-when="fixed">
-                <div class="mermaid-figure">
-                  <pre class="mermaid" data-diagram={example.fixed.diagram}>{example.fixed.diagram}</pre>
-                  <button {...enlargeButtonAttributes(meta.label)} />
-                </div>
+                <MermaidDiagram code={example.fixed.diagram} caption={false} sourceView={false} />
               </div>
             </div>
           </section>

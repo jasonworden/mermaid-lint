@@ -7,8 +7,6 @@
 // Versions come from core's package.json: it pins both engines exactly, and
 // core's own `getEngineVersions` cannot find its files once bundled here.
 import corePackage from '../../../packages/core/package.json';
-import { DARK_PALETTE, LIGHT_PALETTE } from '../mermaid/client/palette';
-import { paletteCss } from '../mermaid/client/palette-css';
 import { buildPlaygroundExamples } from '../playground/examples';
 
 const examples = await buildPlaygroundExamples();
@@ -24,8 +22,6 @@ const versions = {
   merman: corePackage.dependencies['@mermanjs/web-analysis'],
 };
 ---
-
-<style is:inline set:html={paletteCss(LIGHT_PALETTE, DARK_PALETTE)}></style>
 
 <div class="playground not-content" data-state="loading" data-pagefind-ignore>
   <script type="application/json" data-examples-json set:html={JSON.stringify(examples).replace(/</g, '\\u003c')} />

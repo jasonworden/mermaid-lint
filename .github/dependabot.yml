@@ -80,7 +80,7 @@ updates:
           - '@astrojs/*'
           - starlight-*
           - typedoc-plugin-markdown
-          - mermaid-lightbox
+          - astro-mermaid-kit
           - happy-dom
       tooling:
         patterns:
