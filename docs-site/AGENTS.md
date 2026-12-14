@@ -192,6 +192,9 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `astro.config.ts`, the plugin's `details`): what the files hold, the MCP
   server, and a "Start here" list. `test/built-site.test.ts` fails if one of
   its links is not a built page.
+- **The header links `/llms.txt`** as a small tag beside the GitHub and npm
+  icons (`src/components/SocialIcons.astro`), so it is on every page and in
+  the mobile menu.
 - **`public/_headers` adds `Link: </llms.txt>; rel="llms-txt"`** to every
   response, so a tool that fetches any page can find the index. Cloudflare
   Pages reads it; `astro dev` does not.

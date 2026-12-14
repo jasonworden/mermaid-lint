@@ -1,7 +1,8 @@
 ---
-// Starlight's SocialIcons (0.43.2) with two changes: the links open in a new
-// tab, so leaving for GitHub doesn't lose the docs page, and a link to the
-// playground comes first, so every page's header has one.
+// Starlight's SocialIcons (0.43.2) with three changes: the links open in a new
+// tab, so leaving for GitHub doesn't lose the docs page, a link to the
+// playground comes first, so every page's header has one, and an llms.txt
+// tag comes last, for the plain-text docs AI tools read (docs/ai-tools.md).
 import config from 'virtual:starlight/user-config';
 import { Icon } from '@astrojs/starlight/components';
 
@@ -28,6 +29,14 @@ const links = config.social || [];
     </>
   )
 }
+<a
+  href="/llms.txt"
+  class="llms-link"
+  title="llms.txt: these docs as plain text for AI tools"
+>
+  <span class="sr-only">llms.txt: these docs as plain text for AI tools</span>
+  <span aria-hidden="true">llms.txt</span>
+</a>
 
 <style>
   @layer starlight.core {
@@ -70,6 +79,28 @@ const links = config.social || [];
     }
     .icon-link {
       color: var(--sl-color-gray-2);
+    }
+    /* A tag the height of the icons beside it, in their colour, so it reads
+       as one more link of the same kind. */
+    .llms-link {
+      display: inline-flex;
+      align-items: center;
+      margin: 0;
+      height: 1.5rem;
+      padding: 0 0.35rem;
+      border: 1.5px solid currentColor;
+      border-radius: 0.3rem;
+      color: var(--sl-color-gray-2);
+      font-family: var(--sl-font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .llms-link:hover {
+      color: var(--sl-color-white);
     }
   }
 </style>
