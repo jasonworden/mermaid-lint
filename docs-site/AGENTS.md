@@ -171,6 +171,19 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `SiteTitle.astro`, exposed as `--ml-font-display`): the wordmark, every
   page's `h1` and the home page's headings only. Body text stays Starlight's.
 
+## llms.txt
+
+- **[starlight-llms-txt](https://delucis.github.io/starlight-llms-txt/)
+  writes `/llms.txt`, `/llms-full.txt`, `/llms-small.txt`** and two custom
+  sets under `/_llms-txt/` (Rules, Core API reference), from the same pages
+  the site builds, rule and API pages included. Its options are in
+  `astro.config.ts`: the API and playground are left out of the abridged set.
+- **Its `customSelectors` drop `pre.mermaid` and `.sl-anchor-link`**, so each
+  diagram comes out once, as its `mermaid` source, without the "Section
+  titled" link. A selector there tests one element at a time: no combinators.
+- `test/built-site.test.ts` checks the sets, a section per rule, and those
+  two removals.
+
 ## External links
 
 Every link to another host opens in a new tab with `rel="noopener"`.

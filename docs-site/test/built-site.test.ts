@@ -235,3 +235,51 @@ describe('mermaid code blocks', () => {
     expect(plain).toEqual([]);
   });
 });
+
+describe('llms.txt', () => {
+  const read = (file: string) => readFileSync(join(dist, file), 'utf8');
+
+  it.skipIf(!built)('links every set from llms.txt by absolute URL', () => {
+    const index = read('llms.txt');
+    expect(index).toMatch(/^# mermaid-lint\n\n> /);
+    for (const file of [
+      'llms-full.txt',
+      'llms-small.txt',
+      '_llms-txt/rules.txt',
+      '_llms-txt/core-api-reference.txt',
+    ]) {
+      expect(index).toContain(`(https://${siteHost}/${file})`);
+      expect(existsSync(join(dist, file))).toBe(true);
+    }
+  });
+
+  it.skipIf(!built)('has a section per rule in the full and rules sets', () => {
+    for (const file of ['llms-full.txt', '_llms-txt/rules.txt']) {
+      const text = read(file);
+      for (const ruleId of ALL_RULE_IDS) {
+        expect(text, `${file}: ${ruleId}`).toContain(`\n# ${ruleId}\n`);
+      }
+    }
+  });
+
+  it.skipIf(!built)('keeps the core API out of the abridged set', () => {
+    expect(read('llms-full.txt')).toContain('\n# checkSemantics\n');
+    expect(read('llms-small.txt')).not.toContain('\n# checkSemantics\n');
+  });
+
+  it.skipIf(!built)(
+    'has each diagram once, as a mermaid fence, and no heading anchors',
+    () => {
+      for (const file of ['llms-full.txt', 'llms-small.txt']) {
+        const text = read(file);
+        expect(text).not.toContain('Section titled');
+        // The drawn copy of a diagram would come out as a fence with no
+        // language, directly above its `mermaid` source.
+        expect(text).not.toMatch(
+          /^```\n(?:flowchart|graph|sequenceDiagram|classDiagram)\b/m,
+        );
+        expect(text).toMatch(/^```mermaid$/m);
+      }
+    },
+  );
+});

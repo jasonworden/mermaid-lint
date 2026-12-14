@@ -8,7 +8,8 @@ Validate Mermaid diagrams embedded in Markdown files. Uses the official `mermaid
 
 The full documentation is at [mermaidlint.com](https://mermaidlint.com). To try it
 without installing anything, paste a diagram into the
-[playground](https://mermaidlint.com/playground/).
+[playground](https://mermaidlint.com/playground/). For AI tools, the same docs are
+plain text at [mermaidlint.com/llms.txt](https://mermaidlint.com/llms.txt).
 
 [![npm version](https://img.shields.io/npm/v/@mermaid-lint/cli.svg)](https://www.npmjs.com/package/@mermaid-lint/cli)
 [![npm downloads](https://img.shields.io/npm/dm/@mermaid-lint/cli.svg)](https://www.npmjs.com/package/@mermaid-lint/cli)
