@@ -5,6 +5,7 @@ import {
   type ResolvedRules,
   lintDocumentSync,
 } from '@mermaid-lint/core';
+import { injectedComments } from './injected.js';
 import { NOT_READY } from './language.js';
 import { getHandle } from './state.js';
 
@@ -24,40 +25,14 @@ const ALL_ON: ResolvedRules = Object.fromEntries(
 const cache = new WeakMap<object, Diagnostic[]>();
 
 /**
- * The opening of a comment `@eslint/markdown`'s processor injects, matched as
- * it matches them. Sticky: it tests only at `lastIndex`.
- */
-const INJECTED = /\/\*\s*(?:eslint\b|global\s)/y;
-
-/**
- * `@eslint/markdown`'s processor puts each `<!-- eslint... -->` or
- * `<!-- global ... -->` comment directly above a fence on lines of its own
- * before the body, as `/* ... *\/`. mermaid fails on such a line, and the
- * processor drops every message on one, so a broken fence would pass.
- * Blanking those lines keeps the line count, so every position holds.
- * Only the leading lines are read, and only when the text opens with `/*`.
- */
-function blankInjectedComments(text: string): string {
-  let start = 0;
-  for (;;) {
-    INJECTED.lastIndex = start;
-    if (!INJECTED.test(text)) break;
-    const close = text.indexOf('*/', start + 2);
-    if (close === -1 || text[close + 2] !== '\n') break;
-    start = close + 3;
-  }
-  if (start === 0) return text;
-  return text.slice(0, start).replace(/[^\n]/g, '') + text.slice(start);
-}
-
-/**
  * Core's diagnostics for one file, in file coordinates: block diagnostics,
  * then document-level ones. Computed once per `sourceCode`.
  *
  * @param kind - `'diagram'` lints the whole text as one diagram, whatever the
  *   file is called; `'fence'` does too, for a processor's virtual file
- *   (`doc.md/0_0.mermaid`), after blanking the comment lines the processor
- *   put above the body; `'markdown'` lints the mermaid fences in it.
+ *   (`doc.md/0_0.mermaid`), on the text after the comment lines the
+ *   processor put above the body, with every line moved down past them;
+ *   `'markdown'` lints the mermaid fences in it.
  * @throws {Error} if `preload()` has not resolved.
  */
 export function diagnosticsFor(
@@ -75,9 +50,11 @@ export function diagnosticsFor(
   // keeps the directory, which rules that resolve relative paths read.
   const corePath =
     kind !== 'markdown' && !path.endsWith('.mmd') ? `${path}.mmd` : path;
+  const injected =
+    kind === 'fence' ? injectedComments(text) : { start: 0, lines: 0 };
   const result = lintDocumentSync(
     corePath,
-    kind === 'fence' ? blankInjectedComments(text) : text,
+    injected.start === 0 ? text : text.slice(injected.start),
     handle,
     fences ? { fences } : {},
     ALL_ON,
@@ -86,6 +63,10 @@ export function diagnosticsFor(
     ...result.blocks.flatMap((b) => b.diagnostics),
     ...result.document,
   ];
+  // Columns hold: the stripped comments are whole lines.
+  if (injected.lines > 0) {
+    for (const d of diagnostics) d.line += injected.lines;
+  }
   cache.set(sourceCode, diagnostics);
   return diagnostics;
 }

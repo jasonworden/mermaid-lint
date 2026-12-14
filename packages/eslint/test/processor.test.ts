@@ -22,16 +22,22 @@ import plugin from '../index.js';
 //   line 1 of the virtual file, and the processor dropping every message on
 //   an injected line. A broken fence passed, whichever rule the comment named.
 //
-// So the plugin blanks those injected lines in a processor's virtual file
-// before core sees the text (`src/lint.ts`): the line count holds, so
-// positions do, and the error the fence has IS reported.
+// Blanking those lines was not enough: core puts a finding with no line of
+// its own (an undetected type, an empty fence) on line 1, which was still an
+// injected line, so it was dropped too. So the plugin strips the injected
+// lines from a processor's virtual file before core sees the text, and moves
+// every position down past them (`src/injected.ts`, `src/lint.ts`): the error
+// the fence has IS reported, at its own place. Before `preload()`, the fatal
+// error goes on the first line below them too (`src/language.ts`).
 
 let cwd: string;
 
+// Loading every mermaid 13 diagram type is slow on a Windows runner;
+// vitest's 10 s default for a hook leaves too little room.
 beforeAll(async () => {
   cwd = await makeMermaid13Project();
   await plugin.preload({ cwd });
-});
+}, 60_000);
 
 const processorConfig: Linter.Config[] = [
   { files: ['**/*.md'], plugins: { markdown }, processor: 'markdown/markdown' },
@@ -168,6 +174,63 @@ describe("Markdown through @eslint/markdown's processor", () => {
     });
   });
 
+  // The processor drops every message on an injected line, so each finding
+  // has to land on a line of the fence. One with no line of its own (an
+  // undetected type, an empty or blank-only fence) is core's line 1, which
+  // the plugin moves below the injected lines.
+  describe('a fence under an injected comment reports what it reports without one', () => {
+    const COMMENTS = [
+      ['eslint-disable no-undef', '<!-- eslint-disable no-undef -->\n'],
+      ['global foo', '<!-- global foo -->\n'],
+      [
+        'two comments in a row',
+        '<!-- eslint-disable no-undef -->\n<!-- global foo -->\n',
+      ],
+      ['a comment over two lines', '<!-- eslint-disable\n  no-undef -->\n'],
+    ];
+    const BODIES = [
+      ['an undetected type', 'notadiagram\n  A --> B\n'],
+      ['an empty fence', ''],
+      ['a blank-only fence', '\n   \n'],
+      ['a located error', BROKEN],
+    ];
+    const CASES = COMMENTS.flatMap(([comment, comments]) =>
+      BODIES.map(([body, text]) => [body, comment, comments, text]),
+    );
+
+    it.each(CASES)('%s under %s', async (_, __, comments, body) => {
+      for (const eol of ['\n', '\r\n']) {
+        const plain = `# Doc\n\n\`\`\`mermaid\n${body}\`\`\`\n`;
+        const commented = `# Doc\n\n${comments}\`\`\`mermaid\n${body}\`\`\`\n`;
+        const shift = comments.split('\n').length - 1;
+        const expected = pick(await lint(plain.replaceAll('\n', eol))).map(
+          (m) => ({ ...m, line: m.line + shift }),
+        );
+        expect(expected).toHaveLength(1);
+        expect(pick(await lint(commented.replaceAll('\n', eol)))).toEqual(
+          expected,
+        );
+      }
+    });
+
+    it("reports an undetected type on the diagram's first line", async () => {
+      const text =
+        '<!-- eslint-disable no-undef -->\n```mermaid\nnotadiagram\n  A --> B\n```\n';
+      expect(pick(await lint(text))).toEqual(
+        syntaxAt(
+          3,
+          1,
+          'No diagram type detected matching given configuration for text: notadiagram',
+        ),
+      );
+    });
+
+    it('keeps the line and column of a located error', async () => {
+      const text = `# Doc\n\n<!-- global foo -->\n<!-- eslint-disable no-undef -->\n\`\`\`mermaid\n${BROKEN}\`\`\`\n`;
+      expect(pick(await lint(text))).toEqual(syntaxAt(7, 4));
+    });
+  });
+
   describe('what a fence body does not reach', () => {
     it("ignores a file's mermaid-lint-disable-file directive", async () => {
       // The processor hands over the body alone, so core never sees the
@@ -198,6 +261,40 @@ describe("Markdown through @eslint/markdown's processor", () => {
           'No diagram type detected matching given configuration for text: notadiagram',
         ),
       );
+    });
+  });
+
+  describe('what the processor mode does not do', () => {
+    const PROSE = `# Doc\n\nA [link]() here.\n\n\`\`\`mermaid\n${BROKEN}\`\`\`\n`;
+
+    it('lints only code blocks: a prose problem is not reported', async () => {
+      const proseRule: Linter.Config = {
+        files: ['**/*.md'],
+        rules: { 'markdown/no-empty-links': 'error' },
+      };
+      // The language mode reports the prose problem and the fence.
+      expect(
+        (await lint(PROSE, [...languageConfig, proseRule])).map(
+          (m) => m.ruleId,
+        ),
+      ).toEqual(['markdown/no-empty-links', 'mermaid-lint/syntax']);
+      // The processor mode lints the fence alone...
+      expect(pick(await lint(PROSE))).toEqual(syntaxAt(7, 4));
+      // ...and cannot run a prose rule at all: the .md file has no language.
+      await expect(
+        lint(PROSE, [...processorConfig, proseRule]),
+      ).rejects.toThrow('do not support the language "js/js"');
+    });
+
+    it.each([
+      ['naming only the other kind', ['tilde']],
+      ['set to a value the language mode rejects', 'bogus'],
+    ])('has no fences setting: one %s changes nothing', async (_, fences) => {
+      const config = [
+        ...processorConfig,
+        { settings: { 'mermaid-lint': { fences } } },
+      ];
+      expect(pick(await lint(PROSE, config))).toEqual(syntaxAt(7, 4));
     });
   });
 
@@ -233,7 +330,7 @@ describe("Markdown through @eslint/markdown's processor", () => {
     });
 
     // A line the processor would inject, written by the author inside the
-    // fence: the virtual file cannot tell the two apart, so it is blanked too.
+    // fence: the virtual file cannot tell the two apart, so it is stripped too.
     describe('a body whose own first line is /* eslint-disable */', () => {
       const comment = '/* eslint-disable */\n';
 

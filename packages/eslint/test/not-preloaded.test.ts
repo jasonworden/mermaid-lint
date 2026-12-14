@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { mkdtemp, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -111,6 +112,75 @@ describe('without preload()', () => {
       ]);
       expect(messages).toEqual([]);
     });
+  });
+
+  // A fence's virtual file reaches the plugin's language, whose `parse`
+  // fails it. Under an `<!-- eslint... -->` comment the processor injects
+  // `/* ... */` lines first and drops any message on them, so the error has
+  // to land below them.
+  describe("on a fence through @eslint/markdown's processor", () => {
+    const BROKEN = 'flowchart TD\n  A[open --> B\n';
+    const VALID = 'flowchart TD\n  A --> B\n';
+
+    it.each([
+      ['a broken fence', '', BROKEN, 4],
+      ['a valid fence', '', VALID, 4],
+      [
+        'a broken fence under an eslint comment',
+        '<!-- eslint-disable no-undef -->\n',
+        BROKEN,
+        5,
+      ],
+      [
+        'a valid fence under an eslint comment',
+        '<!-- eslint-disable mermaid-lint/syntax -->\n',
+        VALID,
+        5,
+      ],
+      [
+        'a valid fence under two comments',
+        '<!-- eslint-disable\n  no-undef -->\n<!-- global foo -->\n',
+        VALID,
+        7,
+      ],
+    ])('fails %s', async (_, comments, body, line) => {
+      const cwd = await realpath(
+        await mkdtemp(join(tmpdir(), 'mermaid-lint-')),
+      );
+      const eslint = new ESLint({
+        cwd,
+        overrideConfigFile: true,
+        overrideConfig: [
+          {
+            files: ['**/*.md'],
+            plugins: { markdown },
+            processor: 'markdown/markdown',
+          },
+          ...plugin.configs.recommended,
+        ],
+      });
+      const text = `# Doc\n\n${comments}\`\`\`mermaid\n${body}\`\`\`\n`;
+      const [result] = await eslint.lintText(text, {
+        filePath: join(cwd, 'doc.md'),
+      });
+      expect(result.messages).toEqual([
+        expect.objectContaining({
+          fatal: true,
+          severity: 2,
+          line,
+          message: `Parsing error: ${NOT_READY}`,
+        }),
+      ]);
+    });
+  });
+
+  // Before `preload()` there is no mermaid to name, so the cache key is the
+  // package's own version.
+  it('versions the plugin as the package alone', () => {
+    const pkg = JSON.parse(
+      readFileSync(join(import.meta.dirname, '../package.json'), 'utf8'),
+    ) as { version: string };
+    expect(plugin.meta.version).toBe(pkg.version);
   });
 
   it('never lints without mermaid', () => {

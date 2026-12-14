@@ -7,6 +7,7 @@ import type {
   SourceRange,
 } from '@eslint/core';
 import { TextSourceCodeBase, VisitNodeStep } from '@eslint/plugin-kit';
+import { injectedComments } from './injected.js';
 import { ADD_PRELOAD, getHandle } from './state.js';
 
 /** The message a diagram file, or a fence, reports before `preload()`. */
@@ -56,6 +57,9 @@ function diagramNode(text: string): DiagramNode {
  *
  * Before `preload()` has resolved, `parse` fails the file: a fatal error no
  * rule setting or directive can hide, so a diagram never passes unchecked.
+ * In a processor's virtual file it goes on the first line after the comments
+ * the processor injected, since the processor drops a message on one of
+ * those.
  */
 export const mermaidLanguage: Language<{
   LangOptions: Record<string, never>;
@@ -70,9 +74,13 @@ export const mermaidLanguage: Language<{
   validateLanguageOptions() {},
   parse(file: File): ParseResult<DiagramNode> {
     if (getHandle() === undefined) {
+      const line =
+        file.path === file.physicalPath
+          ? 1
+          : injectedComments(String(file.body)).lines + 1;
       return {
         ok: false,
-        errors: [{ message: NOT_READY, line: 1, column: 1 }],
+        errors: [{ message: NOT_READY, line, column: 1 }],
       };
     }
     return { ok: true, ast: diagramNode(String(file.body)) };
