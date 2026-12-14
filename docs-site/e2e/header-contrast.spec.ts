@@ -1,0 +1,95 @@
+import { type Page, expect, test } from '@playwright/test';
+
+// The header buttons' contrast, by WCAG 2.1's formula, in both themes and on
+// hover: text against the button at 4.5:1 or more (AA for normal text), and
+// each icon against the button at 3:1 or more (non-text). The buttons have no
+// outline, and AA does not ask a labelled button's fill to stand out from the
+// header, so the grey fill is kept quiet and not checked against it.
+
+type Rgb = [number, number, number];
+interface Button {
+  name: string;
+  text: Rgb;
+  fill: Rgb;
+  icon: Rgb | null;
+}
+
+/** Every header button's colours, as rgb; `hover` hovers each first. */
+async function colours(page: Page, hover: boolean): Promise<Button[]> {
+  const buttons = page.locator('header .header-button:visible');
+  const out: Button[] = [];
+  for (const button of await buttons.all()) {
+    if (hover) await button.hover();
+    out.push(
+      await button.evaluate((el) => {
+        // Normalise any CSS colour (color-mix included) to sRGB bytes.
+        const ctx = document.createElement('canvas').getContext('2d');
+        const rgb = (css: string): [number, number, number] => {
+          if (!ctx) throw new Error('no canvas');
+          ctx.clearRect(0, 0, 1, 1);
+          ctx.fillStyle = css;
+          ctx.fillRect(0, 0, 1, 1);
+          const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+          return [r, g, b];
+        };
+        const style = getComputedStyle(el);
+        const svg = el.querySelector('svg');
+        return {
+          name: (el as HTMLElement).innerText.replace(/\s+/g, ' ').trim(),
+          text: rgb(style.color),
+          fill: rgb(style.backgroundColor),
+          icon: svg ? rgb(getComputedStyle(svg).color) : null,
+        };
+      }),
+    );
+  }
+  await page.mouse.move(0, 400);
+  return out;
+}
+
+function luminance([r, g, b]: Rgb): number {
+  const f = (v: number) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+
+function contrast(a: Rgb, b: Rgb): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+test.use({ viewport: { width: 1280, height: 800 } });
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`header buttons meet contrast in the ${theme} theme`, async ({
+    page,
+  }) => {
+    await page.addInitScript((t) => {
+      localStorage.setItem('starlight-theme', t);
+    }, theme);
+    // The home page has every header button.
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    for (const hover of [false, true]) {
+      const found = await colours(page, hover);
+      expect(found.map((b) => b.name)).toEqual([
+        'Docs',
+        'Playground',
+        'llms.txt',
+      ]);
+      for (const { name, text, fill, icon } of found) {
+        const label = `${name}${hover ? ' (hover)' : ''}`;
+        expect(contrast(text, fill), `${label}: text`).toBeGreaterThanOrEqual(
+          4.5,
+        );
+        if (icon) {
+          expect(contrast(icon, fill), `${label}: icon`).toBeGreaterThanOrEqual(
+            3,
+          );
+        }
+      }
+    }
+  });
+}

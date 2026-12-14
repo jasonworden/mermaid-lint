@@ -77,6 +77,9 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   writes them beside the manifest pages. They are listed in the Rules
   topic's sidebar under their diagram type, each page opens with a link back
   to the rules index, and the index (`docs/semantic-rules.md`) links to each.
+- **A prerelease page gets a badge, not a title suffix**: a manifest entry's
+  `badge` (e.g. `'Beta'`) shows beside its sidebar link (Starlight's
+  `caution` variant). mermaid 13 support and the ESLint plugin have one.
 - **The site has three topics, each with its own sidebar**
   ([starlight-sidebar-topics](https://starlight-sidebar-topics.netlify.app)):
   Docs, Rules and Core API (the `@mermaid-lint/core` reference). `sidebarTopics()` in
@@ -192,15 +195,27 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `astro.config.ts`, the plugin's `details`): what the files hold, the MCP
   server, and a "Start here" list. `test/built-site.test.ts` fails if one of
   its links is not a built page.
+- **On pages with no sidebar a Docs button follows the search box**
+  (`src/components/Search.astro`, a `Search` override): nothing else in the
+  header leads to the docs there. Desktop only; the mobile menu lists Docs at
+  its top. The header buttons' look (`.header-button`) lives in
+  `src/styles/site.css`, shared by Search and SocialIcons. Between 50rem and
+  56rem they drop their glyphs and tighten so the wordmark is not clipped;
+  check 800px and 820px on the home page after changing the header.
+- **Header button contrast is tested** (`e2e/header-contrast.spec.ts`): text
+  at 4.5:1 and icons at 3:1 against the button in both themes and on hover.
+  The buttons have no outline, and their grey fill is quiet by choice: AA
+  does not ask a labelled button's fill to stand out from the header.
 - **The header has an `llms.txt` button** next to the Playground button
   (`src/components/SocialIcons.astro`), linking the AI tools page's list of
   the files, on every page and in the mobile menu. Playground is solid accent,
   llms.txt solid grey. Their glyphs' viewBoxes are cropped to the drawing, so
   the padding is even. Below 56rem the buttons drop their glyphs, so the row still fits with the theme switch; check 800px,
   820px and a phone after changing it.
-- **The home page and the playground have their own mobile menu**
+- **The pages with no sidebar have their own mobile menu**: the home page,
+  the playground, the 404 page, and any page added later without one
   (`src/components/Header.astro`, a `Header` override). Starlight's mobile
-  menu is the sidebar, and those two pages have none, so on a phone they had
+  menu is the sidebar, and those pages have none, so on a phone they had
   no menu and no header buttons. The override adds a ☰ button and a popover
   with the three topics and Starlight's `MobileMenuFooter`, only where the
   page has no sidebar. `e2e/mobile-menu.spec.ts` checks it at phone width.

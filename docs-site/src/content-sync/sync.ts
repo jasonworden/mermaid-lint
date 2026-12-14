@@ -185,6 +185,10 @@ function pageLinks(group: Group): SidebarItem[] {
   return PAGES.filter((p) => p.group === group).map((p) => ({
     label: p.title,
     slug: p.slug,
+    // A prerelease feature's page says so with a badge, not in its title.
+    ...(p.badge
+      ? { badge: { text: p.badge, variant: 'caution' as const } }
+      : {}),
   }));
 }
 
