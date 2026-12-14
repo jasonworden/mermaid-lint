@@ -50,14 +50,14 @@ test('hides the mobile menu on a desktop screen', async ({ page }) => {
   await expect(page.locator('header .right-group')).toBeVisible();
 });
 
-test.describe('Docs button in the desktop header', () => {
+test.describe('Docs link joined to the search box', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
   for (const path of ['/', '/playground/', '/no-such-page/']) {
     test(`is there on ${path}`, async ({ page }) => {
       await page.goto(path);
       await expect(
-        page.locator('header .right-group').getByRole('link', {
+        page.locator('header .search-group').getByRole('link', {
           name: 'Docs',
           exact: true,
         }),
@@ -69,6 +69,6 @@ test.describe('Docs button in the desktop header', () => {
     page,
   }) => {
     await page.goto('/docs/cli/');
-    await expect(page.locator('header .docs-link')).toHaveCount(0);
+    await expect(page.locator('header .search-group')).toHaveCount(0);
   });
 });

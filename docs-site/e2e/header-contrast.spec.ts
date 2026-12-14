@@ -63,16 +63,12 @@ for (const theme of ['dark', 'light'] as const) {
     await page.addInitScript((t) => {
       localStorage.setItem('starlight-theme', t);
     }, theme);
-    // The home page has all three buttons: Playground, Docs and llms.txt.
+    // The header's buttons, on the home page.
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     for (const hover of [false, true]) {
       const found = await colours(page, hover);
-      expect(found.map((b) => b.name)).toEqual([
-        'Playground',
-        'Docs',
-        'llms.txt',
-      ]);
+      expect(found.map((b) => b.name)).toEqual(['Playground', 'llms.txt']);
       for (const { name, text, fill, header } of found) {
         const label = `${name}${hover ? ' (hover)' : ''}`;
         expect(contrast(text, fill), `${label} text`).toBeGreaterThanOrEqual(

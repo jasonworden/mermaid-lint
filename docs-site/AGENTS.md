@@ -192,11 +192,12 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `astro.config.ts`, the plugin's `details`): what the files hold, the MCP
   server, and a "Start here" list. `test/built-site.test.ts` fails if one of
   its links is not a built page.
-- **On pages with no sidebar the header also has a Docs button**, after
-  Playground, since nothing else there leads to the docs; it is left out of the mobile
-  menu's bottom row, which lists Docs at its top. Between 50rem and 56rem the
-  buttons' padding tightens so the wordmark is not clipped; check 800px and
-  820px on the home page after changing the header.
+- **On pages with no sidebar a Docs link is joined to the search box**
+  (`src/components/Search.astro`, a `Search` override), as Mintlify joins
+  "Ask Assistant" to its search: nothing else in the header leads to the
+  docs there. Desktop only; the mobile menu lists Docs at its top. Between
+  50rem and 56rem the header buttons' padding tightens so the wordmark is not
+  clipped; check 800px and 820px on the home page after changing the header.
 - **The header has an `llms.txt` button** next to the Playground button
   (`src/components/SocialIcons.astro`), linking the AI tools page's list of
   the files, on every page and in the mobile menu. Playground is solid accent,

@@ -175,6 +175,9 @@ export default defineConfig({
         // The default header, plus a mobile menu on the pages with no
         // sidebar (the home page and the playground).
         Header: './src/components/Header.astro',
+        // The default search, plus a Docs link joined to it on the pages
+        // with no sidebar.
+        Search: './src/components/Search.astro',
         // The default title, plus the package name and import line on a
         // generated API reference page.
         PageTitle: './src/components/PageTitle.astro',
