@@ -17,6 +17,9 @@ import { getHandle } from './state.js';
 
 const SEMANTIC = new Set<string>(ALL_RULE_IDS);
 
+/** Markdown files already told that `preload()` has not resolved. */
+const notReadyReported = new WeakSet<object>();
+
 /**
  * The fence kinds `settings["mermaid-lint"].fences` names, as core's `fences`
  * option takes them, or `undefined` when it is not set.
@@ -74,7 +77,14 @@ function makeRule(
         root() {
           const fences = fencesSetting(context);
           if (getHandle() === undefined) {
-            context.report({ loc: { line: 1, column: 1 }, message: NOT_READY });
+            // Once per file: the first enabled rule to get here reports it.
+            if (!notReadyReported.has(sourceCode)) {
+              notReadyReported.add(sourceCode);
+              context.report({
+                loc: { line: 1, column: 1 },
+                message: NOT_READY,
+              });
+            }
             return;
           }
           report(
