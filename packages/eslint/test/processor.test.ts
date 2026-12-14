@@ -240,6 +240,26 @@ describe("Markdown through @eslint/markdown's processor", () => {
       expect(await lint(text, languageConfig)).toEqual([]);
     });
 
+    it('reports no document-level finding', async () => {
+      // An unused file directive is a document-level finding: the language
+      // mode reports it, and the processor mode never sees the directive.
+      const text =
+        '<!-- mermaid-lint-disable-file no-self-loop: drawn on purpose -->\n\n```mermaid\nflowchart TD\n  A --> B\n```\n';
+      expect((await lint(text, languageConfig)).map((m) => m.ruleId)).toEqual([
+        'mermaid-lint/suppression-unused',
+      ]);
+      expect(await lint(text)).toEqual([]);
+    });
+
+    it('honors a %% directive inside the fence', async () => {
+      const text =
+        '# Doc\n\n```mermaid\nflowchart TD\n  %% mermaid-lint-disable-next-line no-self-loop: drawn on purpose\n  A --> A\n```\n';
+      expect(await lint(text)).toEqual([]);
+      expect(
+        (await lint(text.replace(/ {2}%%.*\n/, ''))).map((m) => m.ruleId),
+      ).toEqual(['mermaid-lint/no-self-loop']);
+    });
+
     it('lints an unclosed fence as a body that runs to the end', async () => {
       const text = `# Doc\n\n\`\`\`mermaid\n${BROKEN}`;
       expect(pick(await lint(text))).toEqual(syntaxAt(5, 4));
