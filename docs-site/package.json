@@ -18,7 +18,7 @@
     "@fontsource-variable/fredoka": "5.3.1",
     "@mermaid-lint/core": "workspace:*",
     "astro": "7.5.0",
-    "astro-mermaid-kit": "0.1.0",
+    "astro-mermaid-kit": "0.2.0",
     "codemirror": "6.0.2",
     "github-slugger": "2.0.0",
     "mdast-util-from-markdown": "2.1.0",
