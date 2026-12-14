@@ -17,6 +17,16 @@ import { SIDEBAR_CURRENT_SCRIPT } from './src/sidebar-current.js';
 
 const site = 'https://mermaidlint.com';
 
+const LLMS_TXT_DETAILS = `Every diagram in these files is its \`mermaid\` source. To lint diagrams from an agent rather than read about it, use the MCP server: \`claude mcp add mermaid-lint -- npx -y @mermaid-lint/mcp\`.
+
+Start here:
+
+- [Getting started](${site}/docs/getting-started/): install and first run
+- [Use with AI tools](${site}/docs/ai-tools/): the MCP server and these files
+- [CLI](${site}/docs/cli/): check, fix, fmt and the flags
+- [Configuration](${site}/docs/configuration/): config files, keys and rule severities
+- [Semantic rules](${site}/rules/): diagrams that parse but render wrong`;
+
 // The logo and favicon live with core's assets; they are served from there
 // rather than moved, so the root README's <img> keeps working.
 const faviconPath = '../packages/core/assets/favicon.svg';
@@ -98,18 +108,31 @@ export default defineConfig({
         starlightLlmsTxt({
           description:
             'Validate, fix and format Mermaid diagrams in Markdown and `.mmd` files: a CLI, an MCP server, and plugins for markdownlint, remark, textlint, Prettier, Jest, Vitest and VS Code.',
+          // Under the description in /llms.txt: which file to read for what,
+          // and where to start. Markdown, no headings.
+          details: LLMS_TXT_DETAILS,
+          // The home page, then Getting started, then the rest of the guides.
+          promote: ['index*', 'docs/getting-started'],
           // The rule pages, then the generated core API reference, after the
           // guides; the playground is an interactive page with no prose.
           demote: ['rules/**', 'api/**', 'playground'],
           // The abridged set keeps the guides and rules for small context
           // windows. The full set still has everything.
           exclude: ['api/**', 'playground'],
+          // One set per topic. The file name comes from the label:
+          // /_llms-txt/docs.txt, rules.txt and core-api-reference.txt.
           customSets: [
+            {
+              label: 'Docs',
+              description:
+                'setup, the CLI, integrations and concepts, without the rules or the API',
+              paths: ['docs/**'],
+            },
             {
               label: 'Rules',
               description:
                 'every semantic rule, with an incorrect and a correct example',
-              paths: ['rules/**', 'semantic-rules'],
+              paths: ['rules', 'rules/**'],
             },
             {
               label: 'Core API reference',
