@@ -158,6 +158,39 @@ describe('validateWithMermaid13Sync', () => {
     );
   });
 
+  // `scripts/sync13-probe.mjs` found these on mermaid's own syntax docs and
+  // the parity corpus. mermaid compiles gantt tasks when it renders, not when
+  // it parses, so `renderSync` reports a task defect that `parse` accepts.
+  // They are not parity fixtures: that suite holds the two paths equal. If a
+  // later mermaid compiles at parse time, this fails and the note in
+  // docs/mermaid-13.md goes.
+  describe('known difference: gantt task defects', () => {
+    const cases: [string, string, string][] = [
+      [
+        'a task with no start',
+        'gantt\n  dateFormat YYYY-MM-DD\n  section A\n    Task A : 20',
+        'Task "Task A" has no start',
+      ],
+      [
+        'a trailing comma after a duration',
+        'gantt\n  dateFormat YYYY-MM-DD\n  section A\n    Task A : 2024-01-01, 7d,',
+        'Invalid date:7d',
+      ],
+    ];
+    for (const [what, body, message] of cases) {
+      it(`renderSync rejects ${what}; parse accepts it`, async () => {
+        expect(await validateWithMermaid13(asyncInstance, body)).toEqual({
+          ok: true,
+        });
+        const sync = validateWithMermaid13Sync(handle, body);
+        expect(sync).toMatchObject({ ok: false, error: { line: 4 } });
+        expect(
+          (sync as { error: { message: string } }).error.message,
+        ).toContain(message);
+      });
+    }
+  });
+
   describe('parity with the async path', () => {
     for (const dir of ['valid', 'invalid']) {
       const root = join(import.meta.dirname, 'fixtures', 'parity', dir);

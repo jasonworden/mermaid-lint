@@ -192,6 +192,9 @@ broken bodies raw merman accepts, by diagram type. Pass
 repo, and `--json <file>` for per-body verdicts; see the header of
 `scripts/parity-probe.mjs`.
 
+The mermaid 13 synchronous path has a probe of its own,
+`pnpm probe:sync13`; see [mermaid 13](mermaid-13.md#the-synchronous-path).
+
 On the merman 0.12.2 pin with mermaid 12.4.1, the corpus is 5,656 bodies, 4,052
 of them broken. The pipeline reports none of them as clean, and merman rejects
 49 valid bodies, which then take the slow path. Raw merman accepts 943 of the
