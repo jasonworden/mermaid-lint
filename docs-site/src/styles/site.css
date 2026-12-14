@@ -1,14 +1,11 @@
-/* Enlarge button and dialog for Mermaid diagrams; themed below. Unlayered, so
-   Starlight's own layers never override it. */
-@import "mermaid-lightbox/style.css";
-
 /* The display font: the wordmark in the header (SiteTitle.astro, which loads
    it) and the home page's headings. */
 :root {
   --ml-font-display: "Fredoka Variable", var(--__sl-font);
 }
 
-/* Starlight's accent is the diagram palette's accent (client/palette.ts): the
+/* Starlight's accent is the diagram palette's accent (astro-mermaid-kit's
+   rose-teal preset, src/mermaid-options.ts): the
    pink one in light mode, the green one in dark mode. */
 :root {
   --sl-color-accent-low: #17352b;
@@ -25,98 +22,30 @@
   --sl-color-text-accent: var(--sl-color-accent-high);
 }
 
-/* The --mermaid-* colours come from client/palette.ts, which
-   MermaidRuntime.astro writes out for both themes. What sits behind a diagram
-   is Starlight's page background, not the palette's `page`, which the
-   palette's own comments say must match the page. */
+/* Mermaid figures: astro-mermaid-kit's stylesheet styles them, with the
+   --mermaid-* colours it writes out for both themes. These rules keep this
+   site's look where it differs. What sits behind a diagram is Starlight's page
+   background, not the palette's `page`. */
 :root {
   --mermaid-lightbox-bg: var(--sl-color-bg);
   --mermaid-lightbox-text: var(--sl-color-text);
-  /* Whatever sits behind a diagram: the page, or the enlarged panel below. */
   --diagram-surface: var(--sl-color-bg);
-}
-.mermaid-lightbox-inner {
-  --diagram-surface: var(--mermaid-lightbox-bg);
-}
-
-/* Mermaid renders into <pre class="mermaid">. Draw the diagram directly on the
-   page background and centre it. */
-pre.mermaid {
-  margin-inline: auto;
-  padding: 0;
-  background: transparent;
-  color: inherit;
-  text-align: center;
-  overflow-x: auto;
-  cursor: zoom-in;
 }
 /* An inline svg would ignore auto inline margins, so make it a block. */
 pre.mermaid svg {
   display: block;
-  max-width: 100%;
-  height: auto;
-  margin-inline: auto;
 }
-/* Subgraph/cluster titles read as section headers, in the palette's
-   clusterTitle colour. !important because
-   mermaid injects ID-scoped label colours. The lightbox copy sits outside the
-   page content, so it needs the same rules. */
-:is(pre.mermaid, .mermaid-lightbox-inner) .cluster-label .nodeLabel {
-  font-weight: 700 !important;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 0.78em;
-  color: var(--mermaid-cluster-title) !important;
-}
-/* Sequence message labels sit on lifelines. A halo in the surface colour
-   breaks the line behind the text so it stays readable. !important because
-   mermaid injects ID-scoped `stroke: none` on message text. */
-:is(pre.mermaid, .mermaid-lightbox-inner) .messageText {
-  paint-order: stroke fill;
-  stroke: var(--diagram-surface) !important;
-  stroke-width: 6px !important;
-  stroke-linejoin: round;
-}
-/* Pad edge-label backgrounds without moving the text. */
-:is(pre.mermaid, .mermaid-lightbox-inner) .edgeLabel foreignObject {
-  overflow: visible !important;
-}
-:is(pre.mermaid, .mermaid-lightbox-inner) .edgeLabel p:not(:empty) {
-  padding: 2px 4px !important;
-  margin: -2px -4px !important;
-}
-/* Auto-generated caption under each diagram. The figure and caption carry
-   `not-content`, so these rules and Mermaid's own SVG styles are not overridden
-   by Starlight's Markdown styles. */
-/* mermaid-lightbox leaves a gutter below each figure; the caption belongs to
-   the diagram, so it sits closer. */
-.mermaid-figure:has(+ .mermaid-caption) {
-  padding-bottom: 0.5rem;
-}
-.mermaid-caption {
-  margin-top: 0;
-  text-align: center;
-  font-size: 0.8rem;
-  font-style: italic;
-  line-height: 1.5;
+/* The caption under each diagram, in Starlight's muted grey rather than the
+   palette's line colour; a link in it turns to the accent on hover. `p.` to
+   match the kit's selector. */
+p.mermaid-caption {
   color: var(--sl-color-gray-3);
-}
-.mermaid-caption a {
-  color: inherit;
-  text-decoration-line: underline;
-  text-underline-offset: 0.18em;
 }
 .mermaid-caption a:hover {
   color: var(--sl-color-text-accent);
 }
-/* Inline code in captions: a boxy dotted outline rather than a filled chip.
-   Code inside a link stays inline, so the link's underline and hover colour
-   run through it. Caption keywords stay italic, like the rest of the caption. */
 .mermaid-caption code {
-  border: 1px dotted var(--sl-color-gray-3);
-  border-radius: 2px;
-  padding: 0 0.15em;
-  font-size: 0.92em;
+  border-color: var(--sl-color-gray-3);
 }
 
 /* The home page (the only one with a hero) sets its section headings in the
