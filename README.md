@@ -171,7 +171,7 @@ CLI flags always override config values. A starter template is provided at [`mer
 }
 ```
 
-To get the verdict from the `mermaid` your project installs (12.x, or 13.x as an experiment), set `"mermaid": "project"`; see [Matching your mermaid version](docs/mermaid-version.md).
+To get the verdict from the `mermaid` your project installs (12.x, or 13.x as an experiment), set `"mermaid": "project"`; see [Matching your mermaid version](docs/mermaid-version.md) and [mermaid 13 (beta)](docs/mermaid-13.md).
 
 The full reference, including the JavaScript form and the `package.json` form, is in [docs/configuration.md](docs/configuration.md).
 

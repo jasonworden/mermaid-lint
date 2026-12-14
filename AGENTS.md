@@ -65,7 +65,7 @@ core's formatter, never the lint adapter.
   it; core bundles 12 and tests against the dev-only alias `mermaid-13`). 13
   needs no merman, jsdom, `preprocess.ts` or `explain/`, so **13-only logic
   stays in that file** and the 12 path in `validate.ts` holds one dispatch
-  line. User-facing limits are in [docs/mermaid-version.md](docs/mermaid-version.md#mermaid-13-experimental).
+  line. User-facing limits are in [docs/mermaid-13.md](docs/mermaid-13.md).
 - `host.ts` — the platform's pieces of the validator (run merman, load
   mermaid, the filesystem), which `validate.ts` and the rules call instead of
   importing Node modules. Each entry registers one: `index.ts` imports
@@ -521,4 +521,5 @@ Workflow rules:
 - [docs/node-support.md](docs/node-support.md) — supported Node versions and how the CI matrix proves compatibility.
 - [docs/configuration.md](docs/configuration.md) — the configuration reference (config files, keys, `fmt`).
 - [docs/mermaid-version.md](docs/mermaid-version.md) — the `"mermaid": "project"` setting and how it picks the project's mermaid.
+- [docs/mermaid-13.md](docs/mermaid-13.md) — linting with a project's mermaid 13 (experimental): which parser decides, and what differs from 12.
 - [README.md](README.md) — overview, quick start, CLI, and short pointers to the docs and package READMEs.
