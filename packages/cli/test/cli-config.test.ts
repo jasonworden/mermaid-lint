@@ -10,7 +10,10 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { makeMermaidProject } from '../../core/test/helpers/mermaid-project.js';
+import {
+  makeMermaid13Project,
+  makeMermaidProject,
+} from '../../core/test/helpers/mermaid-project.js';
 import { run, runWithStdin } from './cli-helpers.js';
 
 // The CLI suite is split across cli*.test.ts files by topic so vitest can run
@@ -501,12 +504,35 @@ describe('mermaid-lint CLI', () => {
       }
     });
 
+    it('validates with a project mermaid 13, and says it is experimental', async () => {
+      const dir = await makeMermaid13Project();
+      writeFileSync(
+        join(dir, '.mermaidlintrc.json'),
+        JSON.stringify({ mermaid: 'project' }),
+      );
+      writeFileSync(join(dir, 'ok.mmd'), 'flowchart TD\n  A --> B\n');
+      writeFileSync(
+        join(dir, 'bad.md'),
+        '# T\n\n```mermaid\nflowchart TD\n  A[open --> B\n```\n',
+      );
+      const ok = run(['ok.mmd'], dir);
+      expect(ok.status).toBe(0);
+      expect(ok.stderr).toMatch(
+        /^note: using project mermaid 13\.\S+; mermaid 13 support is experimental, and its verdicts can differ from mermaid 12's$/m,
+      );
+      const bad = run(['bad.md', '--format', 'json'], dir);
+      expect(bad.status).toBe(1);
+      const json = JSON.parse(bad.stdout);
+      expect(json.versions.mermaid).toMatch(/^13\./);
+      expect(bad.stdout).toContain('Unclosed node label');
+    });
+
     it('refuses another major with a config error, before linting', async () => {
       const dir = await project('11.4.0');
       const r = run(['a.mmd'], dir);
       expect(r.status).toBe(2);
       expect(r.stderr).toContain(
-        'config error: project mermaid 11.4.0 is not supported; mermaid-lint supports 12.x (tested with 12.4.1)',
+        'config error: project mermaid 11.4.0 is not supported; mermaid-lint supports 12.x (tested with 12.4.1) and 13.x (experimental)',
       );
       expect(r.stderr).not.toContain('checked');
     });

@@ -24,7 +24,10 @@ export interface Host {
   validateWithMerman(body: string): Promise<MermanResult>;
   loadMermaid(
     source: MermaidSource,
-  ): Promise<Pick<LoadedMermaid, 'mermaid' | 'matchesBundled'>>;
+  ): Promise<
+    Pick<LoadedMermaid, 'mermaid' | 'matchesBundled'> &
+      Partial<Pick<LoadedMermaid, 'major'>>
+  >;
   /** Absent where there is no filesystem (the browser). */
   files?: HostFiles;
 }

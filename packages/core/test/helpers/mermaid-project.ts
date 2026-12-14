@@ -1,6 +1,7 @@
-import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, symlink, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 export interface MermaidProjectOptions {
   version: string;
@@ -51,5 +52,24 @@ ${opts.throwOnInit ? "    throw new Error('boom');\n" : ''}  },
 ${parse}};
 `,
   );
+  return dir;
+}
+
+/**
+ * Write a throwaway project whose `node_modules/mermaid` is the real mermaid
+ * 13 that core installs for its tests (the `mermaid-13` dev dependency), and
+ * return its directory. A junction, so Windows needs no privilege for it.
+ */
+export async function makeMermaid13Project(): Promise<string> {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'mermaid-lint-')));
+  await mkdir(join(dir, 'node_modules'));
+  await writeFile(
+    join(dir, 'package.json'),
+    JSON.stringify({ name: 'fixture', dependencies: { mermaid: '*' } }),
+  );
+  const real = dirname(
+    createRequire(import.meta.url).resolve('mermaid-13/package.json'),
+  );
+  await symlink(real, join(dir, 'node_modules', 'mermaid'), 'junction');
   return dir;
 }

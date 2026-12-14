@@ -136,7 +136,9 @@ export async function prepareRun(
       const quiet = format === 'json' || format === 'sarif';
       if (!loaded.matchesBundled && !quiet) {
         process.stderr.write(
-          `note: using project mermaid ${loaded.version} (tested with ${loaded.bundledVersion}); line numbers may be off where mermaid changed its preprocessing\n`,
+          loaded.major === 13
+            ? `note: using project mermaid ${loaded.version}; mermaid 13 support is experimental, and its verdicts can differ from mermaid 12's\n`
+            : `note: using project mermaid ${loaded.version} (tested with ${loaded.bundledVersion}); line numbers may be off where mermaid changed its preprocessing\n`,
         );
       }
     } catch (err: unknown) {
