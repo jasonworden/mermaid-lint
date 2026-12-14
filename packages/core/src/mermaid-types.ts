@@ -59,5 +59,17 @@ export interface LoadedMermaid {
   major: number;
 }
 
+/**
+ * A mermaid 13 with every diagram type and theme preloaded, ready for
+ * synchronous validation.
+ *
+ * @public
+ */
+export interface Mermaid13Handle {
+  readonly version: string;
+  /** @internal */
+  readonly mermaid: { renderSync(text: string, options?: object): unknown };
+}
+
 /** The copy core bundles. @internal */
 export const BUNDLED: MermaidSource = { from: 'bundled' };

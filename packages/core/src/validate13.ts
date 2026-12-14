@@ -8,7 +8,7 @@
 // error carries `line` and `column`) and no `explain/` translation (13 writes
 // its own readable messages). Keep 13-only logic here, so removing either
 // backend later is deleting a file.
-import type { MermaidLike } from './mermaid-types.js';
+import type { Mermaid13Handle, MermaidLike } from './mermaid-types.js';
 import type { ValidationError } from './validate.js';
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -61,26 +61,57 @@ export async function validateWithMermaid13(
     await mermaid.parse(body, {});
     return { ok: true };
   } catch (err: unknown) {
-    const e = isRecord(err) ? err : {};
-    const own = err instanceof Error ? err.message : String(err);
-    const first = Array.isArray(e.diagnostics) ? e.diagnostics[0] : undefined;
-    // `UNSUPPORTED_DIAGRAM` reports 1:1 as a placeholder, not a located defect.
-    const located = e.code !== 'UNSUPPORTED_DIAGRAM';
-    const line = located ? positive(e.line) : undefined;
-    const col = located ? positive(e.column) : undefined;
-    // Without a diagnostic, mermaid's message is all there is. Its first line
-    // is the sentence; below it come the echoed body or a code frame.
-    const message =
-      isRecord(first) && typeof first.message === 'string'
-        ? first.message
-        : own.split('\n')[0];
+    return { ok: false, error: toValidationError(err) };
+  }
+}
+
+/**
+ * The synchronous twin of {@link validateWithMermaid13}, for hosts that cannot
+ * await (an ESLint rule). It runs mermaid's `renderSync`, which throws the same
+ * errors `parse` rejects with, and discards the result. The handle has every
+ * diagram type and theme preloaded, so a `NOT_LOADED` error is never a pass: it
+ * is reported, and never suppressible.
+ *
+ * @internal
+ */
+export function validateWithMermaid13Sync(
+  handle: Mermaid13Handle,
+  body: string,
+): { ok: true } | { ok: false; error: ValidationError } {
+  try {
+    handle.mermaid.renderSync(body);
+    return { ok: true };
+  } catch (err: unknown) {
+    return { ok: false, error: toValidationError(err) };
+  }
+}
+
+/** Turn what mermaid 13 threw into a {@link ValidationError}. */
+function toValidationError(err: unknown): ValidationError {
+  const e = isRecord(err) ? err : {};
+  const own = err instanceof Error ? err.message : String(err);
+  if (e.code === 'NOT_LOADED') {
+    // Mermaid's message runs on past its first sentence into how to fix it.
+    const what = own.split('\n')[0].split('.')[0];
     return {
-      ok: false,
-      error: {
-        message: withoutOwnLine(message, line),
-        ...(line !== undefined ? { line } : {}),
-        ...(col !== undefined ? { col } : {}),
-      },
+      message: `this diagram was not checked: mermaid 13 had not loaded what it needs (${what})`,
+      structural: true,
     };
   }
+  const first = Array.isArray(e.diagnostics) ? e.diagnostics[0] : undefined;
+  // `UNSUPPORTED_DIAGRAM` reports 1:1 as a placeholder, not a located defect.
+  const located = e.code !== 'UNSUPPORTED_DIAGRAM';
+  const line = located ? positive(e.line) : undefined;
+  const col = located ? positive(e.column) : undefined;
+  // Without a diagnostic, mermaid's message is all there is. Its first line
+  // is the sentence; below it come the echoed body or a code frame.
+  const message =
+    isRecord(first) && typeof first.message === 'string'
+      ? first.message
+      : own.split('\n')[0];
+  return {
+    message: withoutOwnLine(message, line),
+    ...(line !== undefined ? { line } : {}),
+    ...(col !== undefined ? { col } : {}),
+  };
 }

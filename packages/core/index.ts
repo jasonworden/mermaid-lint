@@ -66,9 +66,11 @@ export {
   isMermaidSetting,
   loadMermaid,
   mermaidSource,
+  preloadMermaid13,
 } from './src/mermaid-source.js';
 export type {
   LoadedMermaid,
+  Mermaid13Handle,
   MermaidSetting,
   MermaidSource,
 } from './src/mermaid-source.js';
