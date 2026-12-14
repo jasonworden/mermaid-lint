@@ -42,6 +42,29 @@ This is faster than the default pipeline, not slower; see
 The semantic rules are mermaid-lint's own and do not use a parser, so they
 run as they do on 12.
 
+### Why the fast parser is not used
+
+merman exists because mermaid 12 is slow to start in Node: it needs jsdom, and
+its first use costs about 225 ms. The default pipeline asks merman first and
+loads mermaid 12 only when it has to. With mermaid 13 that reason is gone, and
+keeping merman would make verdicts worse:
+
+- **mermaid 13 is as fast as the shortcut.** It needs no DOM, starts in about
+  the time merman does, and parses a diagram faster (see
+  [Performance](#performance)).
+- **merman follows mermaid 12.** Its verdicts were only checked against the
+  bundled 12.4.1. A diagram it accepted on the fast path would get mermaid
+  12's verdict in a run you asked mermaid 13 to judge, and the two disagree on
+  some input (see [below](#verdicts-can-differ-from-mermaid-12)).
+- **merman accepts some input mermaid rejects.** The default pipeline guards
+  against that with a list of known cases, each found by comparing merman
+  with mermaid 12. None of that list has been checked against 13.
+- **It is the rule for 12.x too.** A project copy of any version other than
+  the bundled one already skips the fast path, for the same reason.
+
+The default pipeline is unchanged: without a mermaid 13 project, merman still
+runs first.
+
 ## What is different
 
 | | mermaid 12 (default) | mermaid 13 project |
