@@ -1,10 +1,9 @@
 ---
 // Starlight's Search (0.43.2), unchanged on the docs pages. On a page with no
 // sidebar (the home page, the playground, the 404 page) nothing in the header
-// led to the docs, so a Docs link is joined to the search box's end, the way
-// Mintlify's docs join "Ask Assistant" to theirs: one control, the same
-// height and border, with a divider between. Desktop only; on a phone the
-// search box is an icon and the mobile menu lists Docs at its top.
+// led to the docs, so a Docs button follows the search box, styled like the
+// header's other buttons (.header-button in site.css). Desktop only: on a
+// phone the search box is an icon and the mobile menu lists Docs at its top.
 import { Icon } from '@astrojs/starlight/components';
 import Default from '@astrojs/starlight/components/Search.astro';
 
@@ -17,7 +16,7 @@ const { hasSidebar } = Astro.locals.starlightRoute;
   ) : (
     <div class="search-group">
       <Default />
-      <a href="/docs/getting-started/" class="docs-link md:sl-flex">
+      <a href="/docs/getting-started/" class="header-button docs-link">
         <Icon name="open-book" />
         Docs
       </a>
@@ -26,66 +25,20 @@ const { hasSidebar } = Astro.locals.starlightRoute;
 }
 
 <style>
-  @layer starlight.core {
-    .search-group {
-      display: flex;
-      align-items: stretch;
-      width: 100%;
-      max-width: 27rem;
-    }
-    .docs-link {
-      display: none;
-      align-items: center;
-      gap: 0.4rem;
-      flex-shrink: 0;
-      height: 2.5rem;
-      padding-inline: 0.75rem;
-      border: 1px solid var(--sl-color-gray-5);
-      border-inline-start-color: transparent;
-      border-start-end-radius: 0.5rem;
-      border-end-end-radius: 0.5rem;
-      background-color: var(--sl-color-black);
-      color: var(--sl-color-gray-2);
-      font-size: var(--sl-text-sm);
-      font-weight: 600;
-      text-decoration: none;
-      white-space: nowrap;
-      position: relative;
-    }
-    /* The divider between the search box and Docs. */
-    .docs-link::before {
-      content: '';
-      position: absolute;
-      inset-inline-start: -1px;
-      inset-block: 0.5rem;
-      border-inline-start: 1px solid var(--sl-color-gray-5);
-    }
-    .docs-link:hover {
-      border-color: var(--sl-color-gray-2);
-      color: var(--sl-color-white);
-    }
-    .docs-link :global(svg) {
-      color: var(--sl-color-text-accent);
-    }
-    /* Just above Starlight's 50rem breakpoint the header has no room to
-       spare: like the header buttons, Docs drops its glyph there, so the
-       wordmark stays whole. */
-    @media (min-width: 50rem) and (max-width: 56rem) {
-      .docs-link {
-        padding-inline: 0.6rem;
-      }
-      .docs-link :global(svg) {
-        display: none;
-      }
-    }
+  .search-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    max-width: 30rem;
   }
-  /* Starlight's search button, squared off where Docs joins it. Outside the
-     layer, to beat Starlight's own rule for it. */
+  .search-group .docs-link {
+    display: none;
+    flex-shrink: 0;
+  }
   @media (min-width: 50rem) {
-    .search-group :global(button[data-open-modal]) {
-      border-start-end-radius: 0;
-      border-end-end-radius: 0;
-      border-inline-end-width: 0;
+    .search-group .docs-link {
+      display: inline-flex;
     }
   }
 </style>

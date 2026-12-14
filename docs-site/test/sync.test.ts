@@ -240,8 +240,20 @@ describe('sidebarTopics', () => {
         PAGES.filter((p) => p.group === g.label).map((p) => ({
           label: p.title,
           slug: p.slug,
+          ...(p.badge ? { badge: { text: p.badge, variant: 'caution' } } : {}),
         })),
       );
+    }
+  });
+
+  it('marks the prerelease pages with a Beta badge, not in their titles', () => {
+    for (const slug of [
+      'docs/configuration/mermaid-13',
+      'docs/integrations/eslint',
+    ]) {
+      const page = PAGES.find((p) => p.slug === slug);
+      expect(page?.badge, slug).toBe('Beta');
+      expect(page?.title, slug).not.toMatch(/beta/i);
     }
   });
 

@@ -18,13 +18,16 @@ export interface PageEntry {
   slug: string;
   title: string;
   group: Group;
+  /** A badge beside the sidebar link, e.g. 'Beta' for a prerelease feature. */
+  badge?: string;
 }
 
-const pkg = (dir: string, title: string): PageEntry => ({
+const pkg = (dir: string, title: string, badge?: string): PageEntry => ({
   source: `packages/${dir}/README.md`,
   slug: `docs/integrations/${dir}`,
   title,
   group: 'Integrations',
+  ...(badge ? { badge } : {}),
 });
 
 const doc = (
@@ -50,12 +53,15 @@ export const PAGES: PageEntry[] = [
     'Matching your mermaid version',
     'Start',
   ),
-  doc(
-    'mermaid-13.md',
-    'docs/configuration/mermaid-13',
-    'mermaid 13 (beta)',
-    'Start',
-  ),
+  {
+    ...doc(
+      'mermaid-13.md',
+      'docs/configuration/mermaid-13',
+      'mermaid 13',
+      'Start',
+    ),
+    badge: 'Beta',
+  },
   doc('diagram-types.md', 'docs/diagram-types', 'Diagram types', 'Start'),
   doc('ai-tools.md', 'docs/ai-tools', 'Use with AI tools', 'Start'),
   doc('cli.md', 'docs/cli', 'CLI', 'CLI'),
@@ -77,7 +83,7 @@ export const PAGES: PageEntry[] = [
   pkg('markdownlint', 'markdownlint'),
   pkg('remark', 'remark'),
   pkg('textlint', 'textlint'),
-  pkg('eslint', 'ESLint'),
+  pkg('eslint', 'ESLint', 'Beta'),
   pkg('prettier', 'Prettier'),
   pkg('mcp', 'MCP server'),
   pkg('vscode', 'VS Code'),

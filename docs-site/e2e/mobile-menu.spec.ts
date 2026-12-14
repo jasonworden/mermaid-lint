@@ -50,7 +50,7 @@ test('hides the mobile menu on a desktop screen', async ({ page }) => {
   await expect(page.locator('header .right-group')).toBeVisible();
 });
 
-test.describe('Docs link joined to the search box', () => {
+test.describe('Docs button beside the search box', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
   for (const path of ['/', '/playground/', '/no-such-page/']) {
