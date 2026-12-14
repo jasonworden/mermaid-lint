@@ -29,11 +29,13 @@ let asyncInstance: Awaited<
   ReturnType<ReturnType<typeof host>['loadMermaid']>
 >['mermaid'];
 
+// Loading every mermaid 13 diagram type is slow on a Windows runner;
+// vitest's 10 s default for a hook leaves too little room.
 beforeAll(async () => {
   source = { from: 'project', baseDir: await makeMermaid13Project() };
   handle = await preloadMermaid13(source);
   asyncInstance = (await host().loadMermaid(source)).mermaid;
-});
+}, 60_000);
 
 describe('preloadMermaid13', () => {
   it('resolves with a handle on mermaid 13', () => {

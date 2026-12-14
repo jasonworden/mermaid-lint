@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import markdown from '@eslint/markdown';
 import { ALL_RULE_IDS } from '@mermaid-lint/core';
 import { ESLint } from 'eslint';
@@ -163,7 +163,7 @@ async function eslintFindings(cwd: string): Promise<Map<string, Finding[]>> {
   const results = await eslint.lintFiles(Object.keys(FILES));
   return new Map(
     results.map((r) => [
-      r.filePath.slice(cwd.length + 1),
+      basename(r.filePath),
       sorted(
         r.messages.map((m) => ({
           line: m.line,
@@ -180,6 +180,8 @@ describe('the plugin and the CLI agree', () => {
   let cli: Map<string, CliRun>;
   let eslint: Map<string, Finding[]>;
 
+  // Seven CLI starts, each loading mermaid: about 1.3 s apiece on a
+  // Windows runner, past vitest's 10 s default for a hook.
   beforeAll(async () => {
     const cwd = await makeMermaid13Project();
     await writeFile(
@@ -192,7 +194,7 @@ describe('the plugin and the CLI agree', () => {
     await plugin.preload({ cwd });
     cli = cliRuns(cwd);
     eslint = await eslintFindings(cwd);
-  });
+  }, 60_000);
 
   it.each(Object.keys(FILES))('on %s', (name) => {
     expect(eslint.get(name)).toEqual(cli.get(name)?.findings);

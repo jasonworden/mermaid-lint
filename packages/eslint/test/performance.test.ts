@@ -41,11 +41,13 @@ let cwd: string;
 /** How many times `preload()` had loaded mermaid once `beforeAll` was done. */
 let loadsAtStart: number;
 
+// Loading every mermaid 13 diagram type is slow on a Windows runner;
+// vitest's 10 s default for a hook leaves too little room.
 beforeAll(async () => {
   cwd = await makeMermaid13Project();
   await plugin.preload({ cwd });
   loadsAtStart = vi.mocked(preloadMermaid13).mock.calls.length;
-});
+}, 60_000);
 
 afterEach(() => {
   vi.mocked(lintDocumentSync).mockClear();

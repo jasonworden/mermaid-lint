@@ -22,10 +22,12 @@ import {
 let source: MermaidSource;
 let handle: Mermaid13Handle;
 
+// Loading every mermaid 13 diagram type is slow on a Windows runner;
+// vitest's 10 s default for a hook leaves too little room.
 beforeAll(async () => {
   source = { from: 'project', baseDir: await makeMermaid13Project() };
   handle = await preloadMermaid13(source);
-});
+}, 60_000);
 
 /** The sync result, after asserting it equals the async one. */
 async function both(
