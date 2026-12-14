@@ -1,0 +1,101 @@
+---
+import config from 'virtual:starlight/user-config';
+// Starlight's Footer, unchanged, plus a credit line on the home page only:
+// the same footer as astro-mermaid-starter's (`Base.astro`), what the site is
+// built with on the left and the header's GitHub and npm icons on the right. Docs pages keep
+// Starlight's footer alone, with its edit link and pagination.
+import { Icon } from '@astrojs/starlight/components';
+import Default from '@astrojs/starlight/components/Footer.astro';
+
+const isHome = Astro.locals.starlightRoute.id === '';
+// The same links as the header's icons (`social` in astro.config.ts).
+const social = config.social || [];
+const links = [
+  ['Astro', 'https://astro.build'],
+  ['Starlight', 'https://starlight.astro.build'],
+  ['Mermaid', 'https://mermaid.js.org'],
+  ['astro-mermaid-kit', 'https://github.com/jasonworden/astro-mermaid-kit'],
+  [
+    'mermaid-lightbox',
+    'https://jasonworden.com/blog/introducing-mermaid-lightbox/',
+  ],
+] as const;
+---
+
+<Default />
+{
+  isHome && (
+    <div class="site-footer">
+      <p>
+        Site built with{' '}
+        {links.map(([text, href], i) => (
+          <>
+            <a {href} target="_blank" rel="noopener">
+              {text}
+            </a>
+            {i < links.length - 2 ? ', ' : i === links.length - 2 ? ' and ' : '.'}
+          </>
+        ))}
+      </p>
+      <ul class="icons">
+        {social.map(({ label, href, icon }) => (
+          <li>
+            <a {href} target="_blank" rel="noopener" aria-label={label}>
+              <Icon name={icon} size="1.25rem" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+<style>
+  @layer starlight.core {
+    /* Stacked and centred on a narrow screen; side by side from 48rem, where
+       the credit fits on one line beside the icons. */
+    .site-footer {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem 1.5rem;
+      margin-top: 3rem;
+      padding-block: 1.5rem;
+      border-top: 1px solid var(--sl-color-hairline);
+      font-size: var(--sl-text-sm);
+      color: var(--sl-color-gray-3);
+      text-align: center;
+    }
+    .site-footer p {
+      margin: 0;
+      text-wrap: balance;
+    }
+    .site-footer a {
+      color: inherit;
+      white-space: nowrap;
+    }
+    .icons {
+      display: flex;
+      gap: 1rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .icons a {
+      display: flex;
+      padding: 0.25rem;
+      margin: -0.25rem;
+    }
+    .site-footer a:hover {
+      color: var(--sl-color-text-accent);
+    }
+    @media (min-width: 48rem) {
+      .site-footer {
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        text-align: start;
+      }
+    }
+  }
+</style>
