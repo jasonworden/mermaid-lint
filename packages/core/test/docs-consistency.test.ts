@@ -8,6 +8,7 @@ type PackageJson = {
   name: string;
   version?: string;
   private?: boolean;
+  homepage?: string;
   repository?: { type?: string; url?: string; directory?: string };
   packageManager?: string;
   scripts?: Record<string, string>;
@@ -295,6 +296,23 @@ describe('docs consistency', () => {
         url: 'git+https://github.com/jasonworden/mermaid-lint.git',
         directory: pkg.dir,
       });
+    }
+  });
+
+  // npm shows `homepage` as the package's Homepage link, and falls back to
+  // the repository's README without one.
+  it('points every public @mermaid-lint package at mermaidlint.com', () => {
+    const publicPackages = packages.filter(
+      (pkg) =>
+        pkg.manifest.name.startsWith('@mermaid-lint/') &&
+        pkg.manifest.private !== true,
+    );
+
+    expect(publicPackages.length).toBeGreaterThan(0);
+    for (const pkg of publicPackages) {
+      expect(pkg.manifest.homepage, pkg.manifestPath).toBe(
+        'https://mermaidlint.com/',
+      );
     }
   });
 

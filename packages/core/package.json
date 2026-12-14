@@ -1,8 +1,9 @@
 {
   "name": "@mermaid-lint/core",
-  "version": "0.77.0",
+  "version": "0.77.1",
   "type": "module",
   "description": "Core extraction, validation, and discovery utilities for mermaid-lint",
+  "homepage": "https://mermaidlint.com/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/jasonworden/mermaid-lint.git",
