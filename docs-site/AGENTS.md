@@ -181,10 +181,26 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
 ## llms.txt
 
 - **[starlight-llms-txt](https://delucis.github.io/starlight-llms-txt/)
-  writes `/llms.txt`, `/llms-full.txt`, `/llms-small.txt`** and two custom
-  sets under `/_llms-txt/` (Rules, Core API reference), from the same pages
+  writes `/llms.txt`, `/llms-full.txt`, `/llms-small.txt`** and three custom
+  sets under `/_llms-txt/` (Docs, Rules, Core API reference), from the same pages
   the site builds, rule and API pages included. Its options are in
   `astro.config.ts`: the API and playground are left out of the abridged set.
+  There is one custom set per topic (Docs, Rules, Core API reference); the
+  file name comes from the set's label, and `docs/ai-tools.md` links each by
+  URL, so renaming a label breaks that page.
+- **`/llms.txt` carries a hand-written part** (`LLMS_TXT_DETAILS` in
+  `astro.config.ts`, the plugin's `details`): what the files hold, the MCP
+  server, and a "Start here" list. `test/built-site.test.ts` fails if one of
+  its links is not a built page.
+- **The header has an `llms.txt` button** next to the Playground button
+  (`src/components/SocialIcons.astro`), linking the AI tools page's list of
+  the files, on every page and in the mobile menu. Playground is solid accent,
+  llms.txt solid grey. Their glyphs' viewBoxes are cropped to the drawing, so
+  the padding is even. Below 56rem the buttons drop their glyphs, so the row still fits with the theme switch; check 800px,
+  820px and a phone after changing it.
+- **`public/_headers` adds `Link: </llms.txt>; rel="llms-txt"`** to every
+  response, so a tool that fetches any page can find the index. Cloudflare
+  Pages reads it; `astro dev` does not.
 - **Its `customSelectors` drop `pre.mermaid` and `.sl-anchor-link`**, so each
   diagram comes out once, as its `mermaid` source, without the "Section
   titled" link. A selector there tests one element at a time: no combinators.

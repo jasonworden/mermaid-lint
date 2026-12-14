@@ -1,21 +1,36 @@
 ---
 // Starlight's SocialIcons (0.43.2) with two changes: the links open in a new
-// tab, so leaving for GitHub doesn't lose the docs page, and a link to the
-// playground comes first, so every page's header has one.
+// tab, so leaving for GitHub doesn't lose the docs page, and two buttons come
+// first, so every page's header has them: the playground, and llms.txt, which
+// links the section of docs/ai-tools.md that lists the plain-text files AI
+// tools read. The two share a tighter gap than Starlight's 1rem, so they read
+// as a pair beside the icons. The llms.txt icon is a page with a folded corner
+// and lines of text, with a sparkle where its lower right corner would be.
 import config from 'virtual:starlight/user-config';
 import { Icon } from '@astrojs/starlight/components';
 
 const links = config.social || [];
+const onPlayground = Astro.url.pathname.replace(/\/$/, '') === '/playground';
 ---
 
-<a
-  href="/playground/"
-  class="playground-link"
-  aria-current={Astro.url.pathname.replace(/\/$/, '') === '/playground' ? 'page' : undefined}
->
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14z" /></svg>
-  Playground
-</a>
+<span class="header-buttons">
+  <a
+    href="/playground/"
+    class="header-button primary"
+    aria-current={onPlayground ? 'page' : undefined}
+  >
+    <svg viewBox="7.5 4.9 14 14.6" aria-hidden="true" class="solid"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14z" /></svg>
+    Playground
+  </a>
+  <a
+    href="/docs/ai-tools/#read-these-docs-from-an-ai-tool"
+    class="header-button llms-link"
+    title="Read these docs from an AI tool"
+  >
+    <svg viewBox="3 2 20.5 21.5" aria-hidden="true" class="outline"><path d="M12 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8l5 5v4M14 3v4a1 1 0 0 0 1 1h4M8 9h1.5M8 13h6M8 17h2.5M18 13.5q.6 3.9 4.5 4.5-3.9.6-4.5 4.5-.6-3.9-4.5-4.5 3.9-.6 4.5-4.5z" /></svg>
+    llms.txt
+  </a>
+</span>
 {
   links.length > 0 && (
     <>
@@ -39,17 +54,22 @@ const links = config.social || [];
     a:hover {
       color: var(--sl-color-white);
     }
-    /* A pill, so it reads as a destination beside the two icons and not as
-       a third, wordier icon. */
-    .playground-link {
+    .header-buttons {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    /* Solid buttons with the search box's corners, so they read as
+       destinations beside the two icons. Playground is the main one, in the
+       accent colour; llms.txt is a grey a step off the header's. */
+    .header-button {
       display: inline-flex;
       align-items: center;
       gap: 0.4rem;
       margin: 0;
-      padding: 0.3rem 0.8rem;
-      border: 1px solid var(--sl-color-gray-5);
-      border-radius: 999px;
-      background: var(--sl-color-gray-6);
+      padding: 0.35rem 0.85rem;
+      border-radius: 0.5rem;
+      background: var(--sl-color-gray-5);
       color: var(--sl-color-white);
       font-size: var(--sl-text-sm);
       font-weight: 600;
@@ -57,19 +77,62 @@ const links = config.social || [];
       text-decoration: none;
       white-space: nowrap;
     }
-    .playground-link:hover,
-    .playground-link[aria-current='page'] {
-      border-color: var(--sl-color-accent);
+    .header-button:hover {
+      background: var(--sl-color-gray-4);
       color: var(--sl-color-white);
     }
-    .playground-link svg {
-      width: 0.9rem;
-      height: 0.9rem;
-      fill: currentColor;
+    :global(:root[data-theme='light']) .header-button {
+      background: color-mix(in srgb, var(--sl-color-gray-6), var(--sl-color-gray-5) 35%);
+    }
+    :global(:root[data-theme='light']) .header-button:hover {
+      background: var(--sl-color-gray-5);
+    }
+    .header-button.primary,
+    :global(:root[data-theme='light']) .header-button.primary {
+      background: var(--sl-color-accent);
+      color: var(--sl-color-text-invert);
+    }
+    .header-button.primary:hover,
+    .header-button.primary[aria-current='page'],
+    :global(:root[data-theme='light']) .header-button.primary:hover {
+      background: var(--sl-color-accent-high);
+      color: var(--sl-color-text-invert);
+    }
+    /* The glyphs' viewBoxes are cropped to their drawing, so the button's
+       padding is the whole gap on every side. */
+    .header-button svg {
+      width: auto;
+      height: 0.95rem;
+      color: var(--sl-color-accent-high);
+    }
+    :global(:root[data-theme='light']) .header-button svg {
       color: var(--sl-color-accent);
+    }
+    .header-button.primary svg,
+    :global(:root[data-theme='light']) .header-button.primary svg {
+      color: currentColor;
+    }
+    .header-button svg.solid {
+      fill: currentColor;
+    }
+    .header-button svg.outline {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
     .icon-link {
       color: var(--sl-color-gray-2);
+    }
+    /* Below 56rem the row is tight: just above Starlight's 50rem breakpoint
+       the header holds the search box, both buttons, the icons and the theme
+       switch, and below it the mobile menu's footer holds the same row.
+       Dropping the buttons' glyphs keeps the theme switch on that row. */
+    @media (max-width: 56rem) {
+      .header-button svg {
+        display: none;
+      }
     }
   }
 </style>
