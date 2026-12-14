@@ -87,7 +87,7 @@ parse error that names the fix, and the first Markdown file in language mode
 stops the run with a `mermaid-lint config error` that names it. No file
 passes unchecked.
 
-`preload()` is the plugin's largest single cost, about 230 ms, paid once per
+`preload()` is the plugin's largest single cost, about 220 ms, paid once per
 process, not per file. A Markdown file with no mermaid fence never calls
 mermaid. The measurements are in
 [Performance](https://github.com/jasonworden/mermaid-lint/blob/main/docs/performance.md#eslint-plugin).

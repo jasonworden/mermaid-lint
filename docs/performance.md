@@ -107,19 +107,22 @@ breaks one of these fails CI.
 Measured with mermaid 13.0.0-beta.6, ESLint 10.17.0 and `@eslint/markdown`
 9.0.0 on an Apple M5 Pro (64 GB), Node.js 26. The corpus is the 34 valid
 parity fixtures as `.mmd` files, plus 200 Markdown files: 20 with two mermaid
-fences each, 180 with none. Values are medians of seven runs.
+fences each, 180 with none. Values are medians of seven runs. The two
+`lintFiles` rows are warmed up and timed in alternation, so neither pays for
+the other's warm-up: the plugin lints each file once whichever config is on,
+and the two cost the same.
 
 | Measure | Time |
 |---|---|
-| `preload()`, once per process | 230 ms |
-| `lintFiles` over the corpus, `configs.recommended` | 64 ms |
-| `lintFiles` over the corpus, `configs.all` | 52 ms |
-| `lintFiles`, `configs.all`, with ESLint's `stats` timing on | 58 ms |
-| of which in mermaid's `renderSync` (74 diagrams) | 12.5 ms |
-| of which in the rest of the plugin's rules | 4.4 ms |
-| of which in ESLint and `@eslint/markdown` | 40.7 ms |
+| `preload()`, once per process | 221 ms |
+| `lintFiles` over the corpus, `configs.recommended` | 60 ms |
+| `lintFiles` over the corpus, `configs.all` | 60 ms |
+| `lintFiles`, `configs.all`, with ESLint's `stats` timing on | 64 ms |
+| of which in mermaid's `renderSync` (74 diagrams) | 14.2 ms |
+| of which in the rest of the plugin's rules | 5.1 ms |
+| of which in ESLint and `@eslint/markdown` | 44.9 ms |
 | Turning the plugin on, per fence-free Markdown file | 0.04 ms |
-| `eslint` over the corpus in a fresh process | 477 ms |
+| `eslint` over the corpus in a fresh process | 506 ms |
 | `mermaid-lint` over the corpus in a fresh process, `"mermaid": "project"` | 262 ms |
 
 The `lintFiles` rows run after `preload()`, in the process that called it,
@@ -133,7 +136,7 @@ paid once per process, not per file.
 
 Most of `renderSync`'s time is drawing the SVG, which the plugin discards:
 on the same diagrams, each given a text mermaid has not seen before so no
-cache answers, mermaid 13's async `parse` takes 25% of `renderSync`'s time
+cache answers, mermaid 13's async `parse` takes about a quarter of `renderSync`'s time
 and gives the same verdicts. mermaid 13 has no synchronous parse-only call,
 so the plugin renders. Its semantic rules take about 2.5 ms of core's pass
 over the whole corpus, so it runs every rule once and lets ESLint pick what

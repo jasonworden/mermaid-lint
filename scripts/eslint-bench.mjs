@@ -145,17 +145,30 @@ async function lintMs(configs, files, stats = false) {
   return { elapsed, results };
 }
 
-async function medianLint(configs, files, runs = RUNS) {
-  // One warm-up run, so the JIT and ESLint's caches are not the number.
-  await lintMs(configs, files);
-  const times = [];
-  for (let i = 0; i < runs; i++)
-    times.push((await lintMs(configs, files)).elapsed);
-  return median(times);
+/**
+ * The median `lintFiles` time of each config in `configs`, compared fairly:
+ * every config is warmed up several times before any is timed, and the timed
+ * runs alternate between them. Timed one after the other with one warm-up
+ * each, whichever went first was slower (`recommended` read slower than
+ * `all`, which runs more rules), because the JIT was still warming up.
+ */
+async function medianLints(configs, files, runs = RUNS, warmups = 3) {
+  for (let i = 0; i < warmups; i++) {
+    for (const c of configs) await lintMs(c, files);
+  }
+  const times = configs.map(() => []);
+  for (let i = 0; i < runs; i++) {
+    for (const [j, c] of configs.entries()) {
+      times[j].push((await lintMs(c, files)).elapsed);
+    }
+  }
+  return times.map(median);
 }
 
-const recommendedMs = await medianLint(plugin.configs.recommended, allFiles);
-const allMs = await medianLint(plugin.configs.all, allFiles);
+const [recommendedMs, allMs] = await medianLints(
+  [plugin.configs.recommended, plugin.configs.all],
+  allFiles,
+);
 
 // One `configs.all` run, split three ways so the parts sum to its total:
 // mermaid's renderSync (wrapped on the plugin's handle), the rest of the
@@ -256,8 +269,11 @@ const parseAloneMs = await parseOnlyMs();
 
 // Fence-free Markdown: @eslint/markdown alone, then with the plugin's rules.
 // The difference is small beside GC noise, so it takes more runs.
-const noPluginMs = await medianLint([], fenceFree, 3 * RUNS);
-const withPluginMs = await medianLint(plugin.configs.all, fenceFree, 3 * RUNS);
+const [noPluginMs, withPluginMs] = await medianLints(
+  [[], plugin.configs.all],
+  fenceFree,
+  3 * RUNS,
+);
 
 // --- fresh processes -----------------------------------------------------
 
