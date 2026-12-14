@@ -1,0 +1,46 @@
+{
+  "name": "@mermaid-lint/eslint-plugin",
+  "version": "0.77.1",
+  "type": "module",
+  "description": "ESLint plugin that lints Mermaid diagrams with the project's mermaid 13 (experimental)",
+  "homepage": "https://mermaidlint.com/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jasonworden/mermaid-lint.git",
+    "directory": "packages/eslint"
+  },
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "files": ["dist", "index.ts", "src"],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "tsc"
+  },
+  "peerDependencies": {
+    "@eslint/markdown": ">=9.0.0",
+    "eslint": ">=9.15.0",
+    "mermaid": ">=13.0.0-0"
+  },
+  "peerDependenciesMeta": {
+    "@eslint/markdown": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "@eslint/plugin-kit": "^0.7.3",
+    "@mermaid-lint/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@eslint/core": "^1.2.1",
+    "@types/node": "catalog:",
+    "eslint": "^10.17.0"
+  }
+}
