@@ -123,8 +123,8 @@ Last run, on `mermaid@13.0.0-beta.6` and the docs at that tag
 
 The docs fence their examples as `mermaid-example`, which the extractor does
 not read, so the probe reads that (and `mermaid-nocode`) as `mermaid`. The
-probe exits 1 on any disagreement, so it exits 1 on this run; the seven below
-are known.
+probe lists the seven below as known and exits 1 only on a new disagreement,
+so this run exits 0 (7 known, 0 new).
 
 All seven are gantt diagrams that `renderSync` rejects and `parse` accepts: a
 task with no start (`Task A : 20`), a trailing comma after a task's last field,
@@ -132,8 +132,11 @@ too many fields. mermaid compiles gantt tasks when it renders, not when it
 parses, so only the render path reports them. The two paths agree on every
 other diagram type. The synchronous path is the stricter one here: it reports
 what a renderer would fail on, which the async path (and so the CLI and the
-other adapters) does not. The difference is pinned in
-`packages/core/test/validate13-sync.test.ts`.
+other adapters) does not. The ESLint plugin uses `renderSync`; the CLI and the
+other adapters use `parse`; so on these gantt defects ESLint reports an error
+the CLI does not. The difference is pinned in
+`packages/core/test/validate13-sync.test.ts`, which fails if a mermaid release
+changes either side.
 
 To rerun it, build, clone the docs outside the repo, and pass the directory:
 

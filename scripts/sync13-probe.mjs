@@ -10,7 +10,8 @@
 // run on one mermaid 13, the dev-only `mermaid-13` that core's tests use,
 // linked into a temporary project as `node_modules/mermaid`. A body both paths
 // reject is agreement; only a difference in verdict, line, column or message
-// is a disagreement. Each is printed as JSON, and the script exits 1 on any.
+// is a disagreement. Each is printed as JSON. A known one (see `isKnown`) is
+// listed apart; the script exits 1 only on a new one.
 //
 // Run `pnpm -r build` first; the probe imports @mermaid-lint/core's dist.
 //
@@ -65,6 +66,14 @@ const core = await dist('index.js');
 const { loadMermaid } = await dist('src/mermaid-source.js');
 const { validateWithMermaid13, validateWithMermaid13Sync } =
   await dist('src/validate13.js');
+
+// The one accepted difference: mermaid compiles gantt tasks at render, not at
+// parse, so `renderSync` rejects a task defect that `parse` accepts. Keep this
+// narrow; anything else is new. See "The synchronous path" in
+// docs/mermaid-13.md.
+function isKnown({ body, sync, async: async_ }) {
+  return core.detectDiagramType(body) === 'gantt' && async_.ok && !sync.ok;
+}
 
 function* markdownFiles(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
@@ -135,12 +144,16 @@ try {
   for (const [origin, [ok, rejected]] of Object.entries(tally)) {
     console.log(`  ${origin}: ${ok} accepted, ${rejected} rejected`);
   }
-  console.log(`disagreements: ${disagreements.length}`);
-  for (const d of disagreements) console.log(JSON.stringify(d));
+  const known = disagreements.filter(isKnown);
+  const fresh = disagreements.filter((d) => !isKnown(d));
+  console.log(`known disagreements (gantt, see docs): ${known.length}`);
+  for (const d of known) console.log(JSON.stringify(d));
+  console.log(`new disagreements: ${fresh.length}`);
+  for (const d of fresh) console.log(JSON.stringify(d));
   if (jsonOut) {
     writeFileSync(jsonOut, `${JSON.stringify(disagreements, null, 1)}\n`);
   }
-  exitCode = disagreements.length > 0 ? 1 : 0;
+  exitCode = fresh.length > 0 ? 1 : 0;
 } finally {
   await rm(project, { recursive: true, force: true });
 }

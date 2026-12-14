@@ -165,28 +165,37 @@ describe('validateWithMermaid13Sync', () => {
   // later mermaid compiles at parse time, this fails and the note in
   // docs/mermaid-13.md goes.
   describe('known difference: gantt task defects', () => {
-    const cases: [string, string, string][] = [
+    const cases: [string, string, unknown][] = [
       [
         'a task with no start',
         'gantt\n  dateFormat YYYY-MM-DD\n  section A\n    Task A : 20',
-        'Task "Task A" has no start',
+        {
+          message:
+            'Task "Task A" has no start: the first task needs a start date or "after <id>".',
+          line: 4,
+          col: 12,
+        },
       ],
       [
         'a trailing comma after a duration',
         'gantt\n  dateFormat YYYY-MM-DD\n  section A\n    Task A : 2024-01-01, 7d,',
-        'Invalid date:7d',
+        {
+          message:
+            'Invalid date:7d (it is not a date in the "YYYY-MM-DD" format, nor one JavaScript can read).',
+          line: 4,
+          col: 12,
+        },
       ],
     ];
-    for (const [what, body, message] of cases) {
+    for (const [what, body, error] of cases) {
       it(`renderSync rejects ${what}; parse accepts it`, async () => {
         expect(await validateWithMermaid13(asyncInstance, body)).toEqual({
           ok: true,
         });
-        const sync = validateWithMermaid13Sync(handle, body);
-        expect(sync).toMatchObject({ ok: false, error: { line: 4 } });
-        expect(
-          (sync as { error: { message: string } }).error.message,
-        ).toContain(message);
+        expect(validateWithMermaid13Sync(handle, body)).toEqual({
+          ok: false,
+          error,
+        });
       });
     }
   });
