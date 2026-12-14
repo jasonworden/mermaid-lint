@@ -194,8 +194,11 @@ core's formatter, never the lint adapter.
   logic lives in the package: a behavior change goes in core, and 13-only
   logic in `validate13.ts`.
 - **mermaid 13 only, never a silent pass.** `preload()` rejects mermaid 12 or
-  none. Without it, a `.mmd` file gets a fatal parse error and a Markdown file
-  throws, failing the run. An ESLint run never loads jsdom, merman or the
+  none. Without it, a `.mmd` file and a processor's fence get a fatal parse
+  error and a Markdown file in language mode throws, failing the run. In
+  processor mode, `@eslint/markdown` drops any message on the `/* */` lines
+  it injects for an `<!-- eslint... -->` comment above a fence, so the plugin
+  strips those lines and reports below them (`src/injected.ts`). An ESLint run never loads jsdom, merman or the
   bundled mermaid 12; `test/performance.test.ts` counts the calls that hold
   that, and the cost per file.
 - **Two entry points.** Its own `mermaid` language for `.mmd`/`.mermaid`

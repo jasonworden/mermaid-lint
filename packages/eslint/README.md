@@ -62,20 +62,30 @@ Then run `npx eslint .`.
 
 - **`await mermaidLint.preload()` is required**, before the exported array.
   It loads the project's mermaid 13 once per process, with every diagram type
-  and theme, so each file after that is validated synchronously. It resolves
-  `mermaid` from the current directory; pass `{ cwd }` to resolve it from
-  somewhere else. Calling it again is harmless.
+  and theme, so each file after that is validated synchronously. Under
+  ESLint's `--concurrency`, each worker thread loads the config, and so
+  mermaid, once. Calling it again is harmless.
+- **It resolves `mermaid` from the current directory** (`process.cwd()`). An
+  editor's ESLint server, or a run from the root of a monorepo, may start
+  somewhere else, so resolve it from the config's own directory:
+
+  ```js
+  await mermaidLint.preload({ cwd: import.meta.dirname });
+  ```
 - **The `@eslint/markdown` line is yours to write.** `configs.recommended`
-  turns the rules on for `**/*.md` but sets no language for it, so a project
-  that already configures `@eslint/markdown` keeps its own setup. Without
-  that line (or your own equivalent) ESLint parses `.md` files as JavaScript.
-  `markdown/commonmark` works the same as `markdown/gfm`.
+  turns the rules on for `**/*.md` and `**/*.markdown` but sets no language
+  for them, so a project that already configures `@eslint/markdown` keeps its
+  own setup. Without that line (or your own equivalent) ESLint parses those
+  files as JavaScript; add `"**/*.markdown"` to its `files` to lint `.markdown`
+  files too. `markdown/commonmark` works the same as `markdown/gfm`.
 - `.mmd` and `.mermaid` files need nothing more: `configs.recommended` selects
   the plugin's own language for them.
 
-Without `preload()`, every `.mmd` and `.mermaid` file fails with a fatal
-parse error that names the fix, and the first Markdown file stops the run with
-a `mermaid-lint config error` that names it. No file passes unchecked.
+Without `preload()`, every `.mmd` and `.mermaid` file, and every fence the
+[processor](#processor-mode-and-its-limits) hands over, fails with a fatal
+parse error that names the fix, and the first Markdown file in language mode
+stops the run with a `mermaid-lint config error` that names it. No file
+passes unchecked.
 
 `preload()` is the plugin's largest single cost, about 230 ms, paid once per
 process, not per file. A Markdown file with no mermaid fence never calls
@@ -90,8 +100,9 @@ rule id:
 
 | Rule | What it reports |
 | --- | --- |
-| `mermaid-lint/syntax` | mermaid rejects the diagram (it won't render), and every finding no semantic rule owns, such as an empty or unclosed fence, or a broken or unused file directive |
+| `mermaid-lint/syntax` | mermaid rejects the diagram (it won't render), and every finding no other rule owns, such as an empty or unclosed fence |
 | `mermaid-lint/<rule-id>` | one [semantic rule](https://mermaidlint.com/rules/), such as `mermaid-lint/no-self-loop` |
+| `mermaid-lint/suppression-malformed`, `mermaid-lint/suppression-unknown-rule`, `mermaid-lint/suppression-unused` | a broken, unknown or unused `mermaid-lint-disable` directive (`warn` under `configs.recommended`) |
 
 Two configs:
 
@@ -162,7 +173,7 @@ differences from the language mode above. Each is pinned by a test in
 `packages/eslint/test/processor.test.ts`.
 
 - **Only code blocks are linted.** `@eslint/markdown`'s prose rules need its
-  language, so a second config for the same files.
+  language, which a file linted through the processor does not have.
 - **Extraction is the processor's**, not mermaid-lint's: there is no `fences`
   setting, and fences tagged `mmd` and fences inside a blockquote **are**
   linted (the language mode and the CLI skip both).
@@ -175,13 +186,14 @@ differences from the language mode above. Each is pinned by a test in
   reported on the diagram's first line, where the CLI and the language mode
   report it on the fence's opening line.
 - **`<!-- eslint-disable ... -->` above a fence does not silence this
-  plugin's rules.** The processor turns that comment into a `/* ... */` line
-  at the top of the fence's body; the plugin blanks such lines so mermaid
-  never sees them, and reads no directive from them. (Without the blanking,
-  mermaid failed on the injected line and the processor dropped that message,
-  so a broken fence passed.) `<!-- eslint-skip -->` above a fence does skip
-  it, and `%%` directives inside it work.
-- **A fence whose own first line is `/* eslint... */`** is blanked the same
+  plugin's rules.** The processor turns that comment (and `<!-- global ... -->`)
+  into a `/* ... */` line at the top of the fence's body, and drops every
+  message reported on such a line. The plugin strips those lines before
+  mermaid sees the body, reads no directive from them, and reports every
+  finding at its place in the fence, so a fence under such a comment reports
+  exactly what it reports without one. `<!-- eslint-skip -->` above a fence
+  does skip it, and `%%` directives inside it work.
+- **A fence whose own first line is `/* eslint... */`** is stripped the same
   way, since the virtual file cannot tell it from an injected comment. The CLI
   and the language mode report mermaid's error on it.
 
