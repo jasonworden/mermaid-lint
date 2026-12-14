@@ -1,0 +1,44 @@
+# Use with AI tools
+
+mermaid-lint works with AI coding agents in two ways: an agent can lint the
+diagrams it writes, and it can read these docs as plain text.
+
+## Lint diagrams from an AI tool
+
+| Resource | What it does | Where |
+|---|---|---|
+| **MCP server** | Gives an agent tools to validate, fix and format a diagram as it writes it, and to explain a rule. It runs locally over stdio, with the same engine as the CLI. | [`@mermaid-lint/mcp`](../packages/mcp/README.md) |
+| **CLI** | `mermaid-lint check` exits non-zero on a broken or unformatted diagram, so an agent that runs commands can check its own work. `--format json` gives it output to parse. | [CLI](cli.md), [JSON output](json-output.md) |
+
+The quickest setup, in Claude Code:
+
+```bash
+claude mcp add mermaid-lint -- npx -y @mermaid-lint/mcp
+```
+
+The [MCP server page](../packages/mcp/README.md#setup) has the setup for
+Cursor, VS Code and other clients.
+
+## Read these docs from an AI tool
+
+The site publishes its pages as plain text, following the
+[llms.txt](https://llmstxt.org/) convention. Every diagram in them is its
+`mermaid` source, so a model can read and reuse it.
+
+| File | What it holds |
+|---|---|
+| [`/llms.txt`](https://mermaidlint.com/llms.txt) | The index: what mermaid-lint is, where to start, and links to the files below. |
+| [`/llms-full.txt`](https://mermaidlint.com/llms-full.txt) | Every page: these docs, every rule and the core API reference. |
+| [`/llms-small.txt`](https://mermaidlint.com/llms-small.txt) | These docs and the rules, without notes, tips or the API reference, for a small context window. |
+| [`/_llms-txt/docs.txt`](https://mermaidlint.com/_llms-txt/docs.txt) | These docs only: setup, the CLI, integrations and concepts. |
+| [`/_llms-txt/rules.txt`](https://mermaidlint.com/_llms-txt/rules.txt) | Every semantic rule, with an incorrect and a correct example. |
+| [`/_llms-txt/core-api-reference.txt`](https://mermaidlint.com/_llms-txt/core-api-reference.txt) | The `@mermaid-lint/core` API, generated from its types. |
+
+Give an agent `/llms.txt` and let it pick, or paste the one file the task
+needs. Each response from the site also carries a
+`Link: </llms.txt>; rel="llms-txt"` header, so a tool that fetches any page
+can find the index.
+
+A docs search server for agents and a question box on this site are planned.
+[Issue #408](https://github.com/jasonworden/mermaid-lint/issues/408) tracks
+them.

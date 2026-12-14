@@ -245,6 +245,7 @@ describe('llms.txt', () => {
     for (const file of [
       'llms-full.txt',
       'llms-small.txt',
+      '_llms-txt/docs.txt',
       '_llms-txt/rules.txt',
       '_llms-txt/core-api-reference.txt',
     ]) {
@@ -297,4 +298,47 @@ describe('docs under /docs/', () => {
       expect(redirects).toContain('/cli/* /docs/cli/:splat 301\n');
     },
   );
+});
+
+describe('AI discovery', () => {
+  it.skipIf(!built)('links only built pages from llms.txt "Start here"', () => {
+    const index = readFileSync(join(dist, 'llms.txt'), 'utf8');
+    const links = [
+      ...index.matchAll(/\]\(https:\/\/mermaidlint\.com(\/[^)]*\/)\)/g),
+    ].map(([, path]) => path);
+    expect(links).toContain('/docs/getting-started/');
+    for (const path of links) {
+      expect(existsSync(join(dist, path, 'index.html')), path).toBe(true);
+    }
+  });
+
+  it.skipIf(!built)(
+    'opens llms-full.txt on the home page, then Getting started',
+    () => {
+      const titles = [
+        ...readFileSync(join(dist, 'llms-full.txt'), 'utf8').matchAll(
+          /^# (.+)$/gm,
+        ),
+      ].map(([, title]) => title);
+      expect(titles.indexOf('Getting started')).toBe(1);
+    },
+  );
+
+  it.skipIf(!built)(
+    'links the llms.txt files from the header of every page',
+    () => {
+      for (const file of htmlFiles()) {
+        if (file.endsWith('404.html')) continue;
+        expect(readFileSync(file, 'utf8'), file).toMatch(
+          /<a href="\/docs\/ai-tools\/#read-these-docs-from-an-ai-tool"[^>]*class="header-button llms-link/,
+        );
+      }
+    },
+  );
+
+  it.skipIf(!built)('points every response at /llms.txt', () => {
+    expect(readFileSync(join(dist, '_headers'), 'utf8')).toBe(
+      '/*\n  Link: </llms.txt>; rel="llms-txt"\n',
+    );
+  });
 });
