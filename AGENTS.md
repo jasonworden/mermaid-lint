@@ -210,10 +210,14 @@ core's formatter, never the lint adapter.
   "project"` on mermaid 13). The one known verdict difference, gantt task
   defects that `renderSync` rejects and `parse` accepts, is in
   [docs/mermaid-13.md](docs/mermaid-13.md#the-synchronous-path).
-- **A prerelease of the lockstep version.** Its `version` is the lockstep
-  version plus `-beta.N`, and `release.yml` publishes it with `--tag beta`,
-  apart from the recursive publish, so it never becomes `latest`. It leaves
-  the beta when mermaid 13 is stable.
+- **A prerelease of the lockstep version.** Its `version` is
+  `<lockstep version>-beta.N`: N is 0 on every lockstep bump, and may be
+  raised for a fix to the plugin alone between lockstep releases (a bump
+  that changes no other package). `release.yml` publishes it with
+  `--tag beta`, apart from the recursive publish and as the release job's
+  last step, so it never becomes `latest` and a failure there cannot hold
+  back the other packages, the tag or the GitHub Release; a rerun publishes
+  just the plugin. It leaves the beta when mermaid 13 is stable.
 
 ## Build, test, lint
 
@@ -337,8 +341,9 @@ Workflow rules:
   fields in `packages/mcp/server.json` (the MCP registry listing, which
   release.yml's `mcp-registry` job publishes; a registry version can never be
   published twice). `@mermaid-lint/eslint-plugin` takes the same version
-  plus `-beta.0` (`x.y.z-beta.0`), and its tests check that; it is published
-  under the `beta` dist-tag. pre-commit installs
+  plus `-beta.N` (`x.y.z-beta.N`): N is 0 on every lockstep bump, and may be
+  raised for a plugin-only fix between lockstep releases. Its tests check
+  the base; it is published under the `beta` dist-tag. pre-commit installs
   this repo's root as an npm git dependency, so keep the root `prepare` script
   as `husky || true`: npm runs it there without the dev dependencies.
 - **A stack of PRs (`gh stack`) that will merge together bumps the version
