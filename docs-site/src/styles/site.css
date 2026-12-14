@@ -119,3 +119,18 @@ h1#_top {
     background-color: var(--sl-color-bg-sidebar);
   }
 }
+
+/* On a phone, the menu's last row (Playground, llms.txt, GitHub, npm and the
+   theme switch) stays pinned to the bottom of the pane, as on Mintlify's
+   docs, instead of coming after the whole sidebar. Starlight wraps it in a
+   div in the docs pages' menu; Header.astro's menu has it bare. */
+@media (max-width: 49.99rem) {
+  .sidebar-content > :has(> .mobile-preferences),
+  .menu-content > .mobile-preferences {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin-top: auto;
+    background-color: var(--sl-color-black);
+  }
+}

@@ -1,13 +1,13 @@
 ---
 import config from 'virtual:starlight/user-config';
-// Starlight's Footer, unchanged, plus a credit line on the home page only:
-// the same footer as astro-mermaid-starter's (`Base.astro`), what the site is
-// built with on the left and the header's GitHub and npm icons on the right. Docs pages keep
-// Starlight's footer alone, with its edit link and pagination.
+// Starlight's Footer, unchanged, plus a credit line on every page: the same
+// footer as astro-mermaid-starter's (`Base.astro`), what the site is built
+// with on the left and the header's GitHub and npm icons on the right. On a
+// docs page it comes after Starlight's edit link and pagination. It is also
+// where a phone reaches GitHub and npm: the mobile menu leaves them out.
 import { Icon } from '@astrojs/starlight/components';
 import Default from '@astrojs/starlight/components/Footer.astro';
 
-const isHome = Astro.locals.starlightRoute.id === '';
 // The same links as the header's icons (`social` in astro.config.ts).
 const social = config.social || [];
 const links = [
@@ -23,32 +23,28 @@ const links = [
 ---
 
 <Default />
-{
-  isHome && (
-    <div class="site-footer">
-      <p>
-        Site built with{' '}
-        {links.map(([text, href], i) => (
-          <>
-            <a {href} target="_blank" rel="noopener">
-              {text}
-            </a>
-            {i < links.length - 2 ? ', ' : i === links.length - 2 ? ' and ' : '.'}
-          </>
-        ))}
-      </p>
-      <ul class="icons">
-        {social.map(({ label, href, icon }) => (
-          <li>
-            <a {href} target="_blank" rel="noopener" aria-label={label}>
-              <Icon name={icon} size="1.25rem" />
-            </a>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
+<div class="site-footer">
+  <p>
+    Site built with{' '}
+    {links.map(([text, href], i) => (
+      <>
+        <a {href} target="_blank" rel="noopener">
+          {text}
+        </a>
+        {i < links.length - 2 ? ', ' : i === links.length - 2 ? ' and ' : '.'}
+      </>
+    ))}
+  </p>
+  <ul class="icons">
+    {social.map(({ label, href, icon }) => (
+      <li>
+        <a {href} target="_blank" rel="noopener" aria-label={label}>
+          <Icon name={icon} size="1.25rem" />
+        </a>
+      </li>
+    ))}
+  </ul>
+</div>
 
 <style>
   @layer starlight.core {

@@ -172,6 +172,9 @@ export default defineConfig({
       // Keeps the current page's sidebar link in view; see sidebar-current.ts.
       head: [{ tag: 'script', content: SIDEBAR_CURRENT_SCRIPT }],
       components: {
+        // The default header, plus a mobile menu on the pages with no
+        // sidebar (the home page and the playground).
+        Header: './src/components/Header.astro',
         // The default title, plus the package name and import line on a
         // generated API reference page.
         PageTitle: './src/components/PageTitle.astro',

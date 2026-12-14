@@ -188,8 +188,8 @@ describe('home page', () => {
     }
   });
 
-  // The Footer override adds it on the home page only.
-  it.skipIf(!built)('has the credit footer, and no docs page does', () => {
+  // The Footer override adds it on every page.
+  it.skipIf(!built)('has the credit footer, as every docs page does', () => {
     const html = readFileSync(join(dist, 'index.html'), 'utf8');
     expect(html).toMatch(
       /Site built with <a [^>]*>Astro<\/a>, <a [^>]*>Starlight<\/a>, <a [^>]*>Mermaid<\/a>, <a [^>]*>astro-mermaid-kit<\/a> and <a [^>]*>mermaid-lightbox<\/a>\./,
@@ -208,7 +208,7 @@ describe('home page', () => {
       join(dist, 'docs', 'getting-started', 'index.html'),
       'utf8',
     );
-    expect(docs).not.toContain('class="site-footer');
+    expect(docs).toContain('class="site-footer');
   });
 });
 

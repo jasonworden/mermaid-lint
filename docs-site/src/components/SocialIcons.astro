@@ -125,14 +125,21 @@ const onPlayground = Astro.url.pathname.replace(/\/$/, '') === '/playground';
     .icon-link {
       color: var(--sl-color-gray-2);
     }
-    /* Below 56rem the row is tight: just above Starlight's 50rem breakpoint
-       the header holds the search box, both buttons, the icons and the theme
-       switch, and below it the mobile menu's footer holds the same row.
-       Dropping the buttons' glyphs keeps the theme switch on that row. */
-    @media (max-width: 56rem) {
+    /* Just above Starlight's 50rem breakpoint the header holds the search
+       box, both buttons, the icons and the theme switch with no room to
+       spare; dropping the buttons' glyphs keeps the theme switch on screen. */
+    @media (min-width: 50rem) and (max-width: 56rem) {
       .header-button svg {
         display: none;
       }
     }
+  }
+
+  /* In the mobile menu's bottom row, GitHub and npm are left out: every
+     page's footer has them (Footer.astro), so the row is the two buttons and
+     the theme switch. Outside the layer, so it beats Starlight's .sl-flex,
+     which sits in a later one. */
+  :global(.mobile-preferences) .icon-link {
+    display: none;
   }
 </style>

@@ -125,8 +125,8 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   astro-mermaid-starter),
   `SocialIcons` and `EditLink` (open in a new tab), `SiteTitle` (the title as
   a wordmark beside the unchanged logo), `Hero` (the home page's hero),
-  `Footer` (Starlight's, plus the home page's credit line and the `social`
-  icons, kept like astro-mermaid-starter's footer in `Base.astro`) and
+  `Footer` (Starlight's, plus a credit line and the `social` icons on every
+  page, kept like astro-mermaid-starter's footer in `Base.astro`) and
   `PageTitle` (the default title; on a generated API reference page it adds
   the package name above and the import line below, from `src/api-symbol.ts`).
 - **An override replaces Starlight's component outright**, so upstream fixes
@@ -198,6 +198,12 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   llms.txt solid grey. Their glyphs' viewBoxes are cropped to the drawing, so
   the padding is even. Below 56rem the buttons drop their glyphs, so the row still fits with the theme switch; check 800px,
   820px and a phone after changing it.
+- **The home page and the playground have their own mobile menu**
+  (`src/components/Header.astro`, a `Header` override). Starlight's mobile
+  menu is the sidebar, and those two pages have none, so on a phone they had
+  no menu and no header buttons. The override adds a ☰ button and a popover
+  with the three topics and Starlight's `MobileMenuFooter`, only where the
+  page has no sidebar. `e2e/mobile-menu.spec.ts` checks it at phone width.
 - **`public/_headers` adds `Link: </llms.txt>; rel="llms-txt"`** to every
   response, so a tool that fetches any page can find the index. Cloudflare
   Pages reads it; `astro dev` does not.
@@ -265,7 +271,8 @@ must set both attributes; `test/built-site.test.ts` checks every built link.
   and links. It runs in CI's `quality` job after the site build, type-check and
   Cloudflare check. A new built-output check goes there; never write a test
   that builds the site itself.
-- `e2e/` holds the playground's Playwright tests (`pnpm docs-site:e2e`), run
+- `e2e/` holds the Playwright tests (`pnpm docs-site:e2e`): the playground's,
+  and the mobile menu's on pages with no sidebar. They run
   in CI's `quality` job after the build. They serve `dist/` with
   `e2e/serve.mjs`, so build first. `playground.spec.ts` covers the page's
   behaviour, that a hostile diagram runs nothing, that a failed engine never
