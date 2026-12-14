@@ -1,12 +1,15 @@
+import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { AstroIntegration } from 'astro';
 import { PAGES } from './manifest.js';
+import { legacyRedirects } from './redirects.js';
 import { rulePages } from './rule-pages.js';
 import { syncContent } from './sync.js';
 
 /**
  * Generates the docs pages from the repo's Markdown, and one page per rule
- * from core's rule data. Paths come from Astro's
+ * from core's rule data, and writes the `_redirects` file that sends the
+ * Docs topic's old URLs to `/docs/` (see redirects.ts). Paths come from Astro's
  * resolved project root rather than `import.meta.url`, which Vite changes when
  * it bundles `astro.config.ts`.
  */
@@ -27,6 +30,12 @@ export function contentSync(): AstroIntegration {
         };
         const { pages, assets } = syncContent(options);
         logger.info(`generated ${pages} pages and ${assets} images`);
+      },
+      'astro:build:done': ({ dir }) => {
+        writeFileSync(
+          fileURLToPath(new URL('_redirects', dir)),
+          legacyRedirects(),
+        );
       },
       'astro:server:setup': ({ server, logger }) => {
         const sources = new Set(

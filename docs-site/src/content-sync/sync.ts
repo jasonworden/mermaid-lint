@@ -226,7 +226,7 @@ export function sidebarTopics(apiItems: SidebarItem[] = []): SidebarTopic[] {
       id: 'docs',
       label: 'Docs',
       icon: 'open-book',
-      link: '/getting-started/',
+      link: '/docs/getting-started/',
       items: DOCS_GROUPS.flatMap(pageGroup),
     },
     {

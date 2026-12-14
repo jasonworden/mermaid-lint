@@ -14,7 +14,7 @@ export interface PageEntry {
   source: string;
   /** Exact `##` heading texts, in page order; omit for the whole file. */
   sections?: string[];
-  /** No leading or trailing slash, e.g. 'integrations/remark'. */
+  /** No leading or trailing slash, e.g. 'docs/integrations/remark'. */
   slug: string;
   title: string;
   group: Group;
@@ -22,7 +22,7 @@ export interface PageEntry {
 
 const pkg = (dir: string, title: string): PageEntry => ({
   source: `packages/${dir}/README.md`,
-  slug: `integrations/${dir}`,
+  slug: `docs/integrations/${dir}`,
   title,
   group: 'Integrations',
 });
@@ -39,40 +39,40 @@ export const PAGES: PageEntry[] = [
   {
     source: 'README.md',
     sections: ['Quick start', 'Why mermaid-lint'],
-    slug: 'getting-started',
+    slug: 'docs/getting-started',
     title: 'Getting started',
     group: 'Start',
   },
-  doc('configuration.md', 'configuration', 'Configuration', 'Start'),
+  doc('configuration.md', 'docs/configuration', 'Configuration', 'Start'),
   doc(
     'mermaid-version.md',
-    'configuration/mermaid-version',
+    'docs/configuration/mermaid-version',
     'Matching your mermaid version',
     'Start',
   ),
   doc(
     'mermaid-13.md',
-    'configuration/mermaid-13',
+    'docs/configuration/mermaid-13',
     'mermaid 13 (beta)',
     'Start',
   ),
-  doc('diagram-types.md', 'diagram-types', 'Diagram types', 'Start'),
-  doc('cli.md', 'cli', 'CLI', 'CLI'),
+  doc('diagram-types.md', 'docs/diagram-types', 'Diagram types', 'Start'),
+  doc('cli.md', 'docs/cli', 'CLI', 'CLI'),
   doc(
     'ci-and-precommit.md',
-    'cli/ci-and-precommit',
+    'docs/cli/ci-and-precommit',
     'CI and pre-commit',
     'CLI',
   ),
   {
     source: 'README.md',
     sections: ['GitHub Actions'],
-    slug: 'cli/github-action',
+    slug: 'docs/cli/github-action',
     title: 'GitHub Action',
     group: 'CLI',
   },
-  doc('json-output.md', 'cli/json-output', 'JSON output', 'CLI'),
-  doc('sarif-output.md', 'cli/sarif-output', 'SARIF output', 'CLI'),
+  doc('json-output.md', 'docs/cli/json-output', 'JSON output', 'CLI'),
+  doc('sarif-output.md', 'docs/cli/sarif-output', 'SARIF output', 'CLI'),
   pkg('markdownlint', 'markdownlint'),
   pkg('remark', 'remark'),
   pkg('textlint', 'textlint'),
@@ -82,10 +82,15 @@ export const PAGES: PageEntry[] = [
   pkg('vscode', 'VS Code'),
   pkg('jest', 'Jest'),
   pkg('vitest', 'Vitest'),
-  doc('integrations/astro.md', 'integrations/astro', 'Astro', 'Integrations'),
+  doc(
+    'integrations/astro.md',
+    'docs/integrations/astro',
+    'Astro',
+    'Integrations',
+  ),
   doc(
     'integrations/slidev.md',
-    'integrations/slidev',
+    'docs/integrations/slidev',
     'Slidev',
     'Integrations',
   ),
@@ -93,25 +98,35 @@ export const PAGES: PageEntry[] = [
   {
     source: 'README.md',
     sections: ['How it works'],
-    slug: 'concepts/how-it-works',
+    slug: 'docs/concepts/how-it-works',
     title: 'How it works',
     group: 'Concepts',
   },
   doc(
     'parsing-vs-linting.md',
-    'concepts/parsing-vs-linting',
+    'docs/concepts/parsing-vs-linting',
     'Parsing vs. linting',
     'Concepts',
   ),
   doc(
     'error-messages.md',
-    'concepts/error-messages',
+    'docs/concepts/error-messages',
     'Error messages',
     'Concepts',
   ),
-  doc('performance.md', 'concepts/performance', 'Performance', 'Concepts'),
-  doc('node-support.md', 'concepts/node-support', 'Node support', 'Concepts'),
-  doc('release-history.md', 'release-history', 'Release history', 'Project'),
+  doc('performance.md', 'docs/concepts/performance', 'Performance', 'Concepts'),
+  doc(
+    'node-support.md',
+    'docs/concepts/node-support',
+    'Node support',
+    'Concepts',
+  ),
+  doc(
+    'release-history.md',
+    'docs/release-history',
+    'Release history',
+    'Project',
+  ),
   // The API group's overview. starlight-typedoc generates the reference pages
   // under api/, which it owns, so this page lives outside that folder.
   {
@@ -125,12 +140,12 @@ export const PAGES: PageEntry[] = [
 /** Root README `##` heading text → slug ('' is the landing page). */
 export const README_ALIASES: Record<string, string> = {
   Packages: '',
-  Configuration: 'configuration',
-  CLI: 'cli',
+  Configuration: 'docs/configuration',
+  CLI: 'docs/cli',
   Integrations: '',
-  'Diagram types': 'diagram-types',
+  'Diagram types': 'docs/diagram-types',
   'Semantic rules': 'rules',
-  Performance: 'concepts/performance',
+  Performance: 'docs/concepts/performance',
 };
 
 /** Root README `##` headings that are on no page. */

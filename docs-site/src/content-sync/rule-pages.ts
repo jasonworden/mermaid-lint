@@ -128,8 +128,8 @@ export async function rulePage(ruleId: RuleId): Promise<GeneratedPage> {
   const enabled = defaultSeverity === 'off' ? 'warn' : defaultSeverity;
   const configure =
     defaultSeverity === 'off'
-      ? `This rule is off by default. Turn it on in your [config](/configuration/) with \`"warn"\` or \`"error"\`:\n\n${fence('json', `{\n  "rules": {\n    "${ruleId}": "warn"\n  }\n}`)}`
-      : `It is \`${defaultSeverity}\` by default. Change that in your [config](/configuration/) with \`"off"\`, \`"warn"\` or \`"error"\`:\n\n${fence('json', `{\n  "rules": {\n    "${ruleId}": "off"\n  }\n}`)}`;
+      ? `This rule is off by default. Turn it on in your [config](/docs/configuration/) with \`"warn"\` or \`"error"\`:\n\n${fence('json', `{\n  "rules": {\n    "${ruleId}": "warn"\n  }\n}`)}`
+      : `It is \`${defaultSeverity}\` by default. Change that in your [config](/docs/configuration/) with \`"off"\`, \`"warn"\` or \`"error"\`:\n\n${fence('json', `{\n  "rules": {\n    "${ruleId}": "off"\n  }\n}`)}`;
   const suppress =
     group.id === 'suppressions'
       ? ''

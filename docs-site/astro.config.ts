@@ -6,6 +6,7 @@ import mermaidKit from 'astro-mermaid-kit';
 import { mermaidGrammar } from 'astro-mermaid-kit/grammar';
 import { defineConfig } from 'astro/config';
 import starlightLinksValidator from 'starlight-links-validator';
+import starlightLlmsTxt from 'starlight-llms-txt';
 import starlightSidebarTopics from 'starlight-sidebar-topics';
 import starlightTypeDoc, { typeDocSidebarGroup } from 'starlight-typedoc';
 import { contentSync } from './src/content-sync/integration.js';
@@ -93,6 +94,41 @@ export default defineConfig({
           topics: { api: ['/api/**/*'] },
         }),
         starlightLinksValidator(),
+        // /llms.txt, /llms-full.txt and /llms-small.txt for AI tools.
+        starlightLlmsTxt({
+          description:
+            'Validate, fix and format Mermaid diagrams in Markdown and `.mmd` files: a CLI, an MCP server, and plugins for markdownlint, remark, textlint, Prettier, Jest, Vitest and VS Code.',
+          // The rule pages, then the generated core API reference, after the
+          // guides; the playground is an interactive page with no prose.
+          demote: ['rules/**', 'api/**', 'playground'],
+          // The abridged set keeps the guides and rules for small context
+          // windows. The full set still has everything.
+          exclude: ['api/**', 'playground'],
+          customSets: [
+            {
+              label: 'Rules',
+              description:
+                'every semantic rule, with an incorrect and a correct example',
+              paths: ['rules/**', 'semantic-rules'],
+            },
+            {
+              label: 'Core API reference',
+              description:
+                'the @mermaid-lint/core API, generated from its types',
+              paths: ['api/**'],
+            },
+          ],
+          customSelectors: {
+            all: [
+              // astro-mermaid-kit puts each diagram in the page twice: drawn
+              // from `pre.mermaid`, and as highlighted source in its source
+              // view. The source view comes out as a `mermaid` fence.
+              'pre.mermaid',
+              // The "Section titled" link beside each heading.
+              '.sl-anchor-link',
+            ],
+          },
+        }),
         starlightTypeDoc({
           entryPoints: ['../packages/core/index.ts'],
           tsconfig: '../packages/core/tsconfig.json',
