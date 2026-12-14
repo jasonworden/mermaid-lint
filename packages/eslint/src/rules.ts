@@ -1,6 +1,14 @@
-import type { RuleDefinition, TextSourceCode } from '@eslint/core';
-import { ALL_RULE_IDS, type Diagnostic, explainRule } from '@mermaid-lint/core';
+import type { RuleContext, RuleDefinition, TextSourceCode } from '@eslint/core';
+import {
+  ALL_RULE_IDS,
+  type Diagnostic,
+  type FenceMarker,
+  explainRule,
+  isFenceMarker,
+} from '@mermaid-lint/core';
+import { NOT_READY } from './language.js';
 import { diagnosticsFor } from './lint.js';
+import { getHandle } from './state.js';
 
 // One ESLint rule per core check, as the markdownlint package has: `syntax`
 // for mermaid's own verdict and every finding no semantic rule owns, and
@@ -9,6 +17,26 @@ import { diagnosticsFor } from './lint.js';
 
 const SEMANTIC = new Set<string>(ALL_RULE_IDS);
 
+/**
+ * The fence kinds `settings["mermaid-lint"].fences` names, as core's `fences`
+ * option takes them, or `undefined` when it is not set.
+ *
+ * @throws {Error} if it is set to anything else.
+ */
+function fencesSetting(context: RuleContext): FenceMarker[] | undefined {
+  const settings = context.settings['mermaid-lint'] as
+    | { fences?: unknown }
+    | undefined;
+  const fences = settings?.fences;
+  if (fences === undefined) return undefined;
+  if (!(Array.isArray(fences) && fences.every(isFenceMarker))) {
+    throw new Error(
+      'mermaid-lint config error: settings["mermaid-lint"].fences must be an array of "backtick" | "tilde"',
+    );
+  }
+  return fences;
+}
+
 function makeRule(
   meta: NonNullable<RuleDefinition['meta']>,
   owns: (d: Diagnostic) => boolean,
@@ -16,24 +44,48 @@ function makeRule(
   return {
     meta,
     create(context) {
+      // Both entry points are text languages.
+      const sourceCode = context.sourceCode as TextSourceCode;
+      const report = (diagnostics: Diagnostic[]) => {
+        for (const d of diagnostics) {
+          if (!owns(d)) continue;
+          context.report({
+            loc: { line: d.line, column: d.column },
+            message: d.message,
+          });
+        }
+      };
       return {
+        // This plugin's language: the whole file is one diagram. Its `parse`
+        // has already failed the file if `preload()` has not resolved.
         Diagram() {
-          // Both entry points are text languages.
-          const sourceCode = context.sourceCode as TextSourceCode;
-          const diagnostics = diagnosticsFor(
-            sourceCode,
-            context.filename,
-            sourceCode.text,
-            'diagram',
-            undefined,
+          report(
+            diagnosticsFor(
+              sourceCode,
+              context.filename,
+              sourceCode.text,
+              'diagram',
+              undefined,
+            ),
           );
-          for (const d of diagnostics) {
-            if (!owns(d)) continue;
-            context.report({
-              loc: { line: d.line, column: d.column },
-              message: d.message,
-            });
+        },
+        // `@eslint/markdown`'s language: core lints the mermaid fences in the
+        // whole document, as the CLI does.
+        root() {
+          const fences = fencesSetting(context);
+          if (getHandle() === undefined) {
+            context.report({ loc: { line: 1, column: 1 }, message: NOT_READY });
+            return;
           }
+          report(
+            diagnosticsFor(
+              sourceCode,
+              context.filename,
+              sourceCode.text,
+              'markdown',
+              fences,
+            ),
+          );
         },
       };
     },
