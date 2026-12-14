@@ -160,6 +160,37 @@ describe('validateWithMermaid13Sync', () => {
     );
   });
 
+  // The two paths share one mapper, so the async path reads the same error
+  // as the same structural finding.
+  it('maps NOT_LOADED from the async path to the same error', async () => {
+    const notLoaded = Object.assign(
+      new Error('Not loaded: theme "x". Call prepare()...'),
+      { code: 'NOT_LOADED' },
+    );
+    const stub = {
+      version: '13.0.0',
+      mermaid: {
+        renderSync() {
+          throw notLoaded;
+        },
+      },
+    } as Mermaid13Handle;
+    const asyncStub = {
+      parse: () => Promise.reject(notLoaded),
+    } as unknown as Parameters<typeof validateWithMermaid13>[0];
+    const body = 'flowchart TD\n  A --> B\n';
+    const r = await validateWithMermaid13(asyncStub, body);
+    expect(r).toEqual({
+      ok: false,
+      error: {
+        message:
+          'this diagram was not checked: mermaid 13 had not loaded what it needs (Not loaded: theme "x")',
+        structural: true,
+      },
+    });
+    expect(r).toEqual(validateWithMermaid13Sync(stub, body));
+  });
+
   // `scripts/sync13-probe.mjs` found these on mermaid's own syntax docs and
   // the parity corpus. mermaid compiles gantt tasks when it renders, not when
   // it parses, so `renderSync` reports a task defect that `parse` accepts.
@@ -184,6 +215,16 @@ describe('validateWithMermaid13Sync', () => {
         {
           message:
             'Invalid date:7d (it is not a date in the "YYYY-MM-DD" format, nor one JavaScript can read).',
+          line: 4,
+          col: 12,
+        },
+      ],
+      [
+        'too many fields',
+        'gantt\n  dateFormat YYYY-MM-DD\n  section A\n    Task A : a1, 2024-01-01, 7d, extra, more',
+        {
+          message:
+            'Task "Task A" has too many fields: a task takes tags, then an id, a start, and an end or a duration.',
           line: 4,
           col: 12,
         },
