@@ -132,11 +132,12 @@ const mdLanguage = {
   language: 'markdown/gfm',
 };
 
-async function lintMs(configs, files) {
+async function lintMs(configs, files, stats = false) {
   const eslint = new ESLint({
     cwd,
     overrideConfigFile: true,
     overrideConfig: [mdLanguage, ...configs],
+    stats,
   });
   const t = performance.now();
   const results = await eslint.lintFiles(files);
@@ -156,9 +157,13 @@ async function medianLint(configs, files, runs = RUNS) {
 const recommendedMs = await medianLint(plugin.configs.recommended, allFiles);
 const allMs = await medianLint(plugin.configs.all, allFiles);
 
-// Time spent in renderSync during a `configs.all` run. The plugin's handle is
-// module state; `getHandle` is not public, so wrap renderSync on the mermaid
-// instance's own object, which every lint calls through.
+// One `configs.all` run, split three ways so the parts sum to its total:
+// mermaid's renderSync (wrapped on the plugin's handle), the rest of the
+// plugin's rules (ESLint's `stats` times every rule's create and listeners;
+// the first rule on a file runs core's pass), and everything else, which is
+// ESLint and @eslint/markdown. `stats` adds a little timing overhead, so this
+// run's total is printed with its parts. The plugin's handle is module
+// state; `getHandle` is not public, so it is read from the built module.
 const { getHandle } = await import(
   pathToFileURL(join(root, 'packages/eslint/dist/src/state.js'))
 );
@@ -179,11 +184,19 @@ const splitRuns = [];
 for (let i = 0; i < RUNS; i++) {
   renderMs = 0;
   renderCalls = 0;
-  const { elapsed, results } = await lintMs(plugin.configs.all, allFiles);
+  const { elapsed, results } = await lintMs(plugin.configs.all, allFiles, true);
   if (results.some((r) => r.messages.some((m) => m.fatal))) {
     throw new Error('a file failed to lint');
   }
-  splitRuns.push({ elapsed, renderMs, renderCalls });
+  let rulesMs = 0;
+  for (const r of results) {
+    for (const pass of r.stats.times.passes) {
+      for (const [id, { total }] of Object.entries(pass.rules ?? {})) {
+        if (id.startsWith('mermaid-lint/')) rulesMs += total;
+      }
+    }
+  }
+  splitRuns.push({ elapsed, renderMs, renderCalls, rulesMs });
 }
 pluginHandle.mermaid.renderSync = original;
 const split = splitRuns.sort((a, b) => a.elapsed - b.elapsed)[
@@ -208,7 +221,11 @@ function corePassMs(rules) {
 const coreOnMs = corePassMs(rulesAt('error'));
 const coreOffMs = corePassMs(rulesAt('off'));
 
-// The same texts through mermaid alone: renderSync, and the async parse.
+// The same diagrams through mermaid alone: renderSync, and the async parse.
+// Each call gets a text never seen before (a leading `%% n` comment), so
+// mermaid's cache of recent analyses cannot serve either side.
+let serial = 0;
+const fresh = (body) => `%% ${serial++}\n${body}`;
 const bodies = [
   ...fixtures.map((f) => f.body),
   ...Array.from({ length: 20 }, (_, i) => [
@@ -220,7 +237,7 @@ function renderOnlyMs() {
   const times = [];
   for (let i = 0; i <= RUNS; i++) {
     const t = performance.now();
-    for (const b of bodies) handle.mermaid.renderSync(b);
+    for (const b of bodies) handle.mermaid.renderSync(fresh(b));
     if (i > 0) times.push(performance.now() - t);
   }
   return median(times);
@@ -229,7 +246,7 @@ async function parseOnlyMs() {
   const times = [];
   for (let i = 0; i <= RUNS; i++) {
     const t = performance.now();
-    for (const b of bodies) await handle.mermaid.parse(b, {});
+    for (const b of bodies) await handle.mermaid.parse(fresh(b), {});
     if (i > 0) times.push(performance.now() - t);
   }
   return median(times);
@@ -287,19 +304,27 @@ const rows = [
   ['`preload()`, once per process', ms(preloadMs)],
   ['`lintFiles`, `configs.recommended`', ms(recommendedMs)],
   ['`lintFiles`, `configs.all`', ms(allMs)],
+  ['`lintFiles`, `configs.all`, timed with `stats`', ms(split.elapsed)],
   [
     '  of which in `renderSync`',
-    `${ms(split.renderMs)} (${split.renderCalls} calls, ${((100 * split.renderMs) / split.elapsed).toFixed(0)}%)`,
+    `${ms(split.renderMs)} (${split.renderCalls} calls)`,
   ],
-  ['  of which in the rest of core', ms(Math.max(0, coreOnMs - renderAloneMs))],
   [
-    '  of which in ESLint and the plugin',
-    ms(Math.max(0, split.elapsed - coreOnMs)),
+    "  of which in the rest of the plugin's rules",
+    ms(split.rulesMs - split.renderMs),
+  ],
+  [
+    '  of which in ESLint and @eslint/markdown',
+    ms(split.elapsed - split.rulesMs),
   ],
   ["Core's pass alone, every rule on", ms(coreOnMs)],
   ["Core's pass alone, every rule off", ms(coreOffMs)],
   ['mermaid `renderSync` alone, every diagram', ms(renderAloneMs)],
   ['mermaid `parse` (async) alone, every diagram', ms(parseAloneMs)],
+  [
+    '`parse` time as a share of `renderSync` time',
+    `${((100 * parseAloneMs) / renderAloneMs).toFixed(0)}%`,
+  ],
   [
     'Fence-free `.md`: plugin on vs off, per file',
     `${((withPluginMs - noPluginMs) / fenceFree.length).toFixed(3)} ms (${ms(noPluginMs)} -> ${ms(withPluginMs)} for ${fenceFree.length})`,

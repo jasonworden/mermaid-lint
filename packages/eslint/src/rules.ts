@@ -6,7 +6,6 @@ import {
   explainRule,
   isFenceMarker,
 } from '@mermaid-lint/core';
-import { DiagramSourceCode } from './language.js';
 import { diagnosticsFor } from './lint.js';
 import { ADD_PRELOAD, getHandle } from './state.js';
 
@@ -60,8 +59,13 @@ function makeRule(
       };
       // One listener, for the language the file is in: ESLint registers
       // every listener every rule returns, per file, so a second one that
-      // never fires is a cost on every file.
-      if (sourceCode instanceof DiagramSourceCode) {
+      // never fires is a cost on every file. The language is told apart by
+      // its root node, not by `instanceof`: with two installed copies of the
+      // plugin, the language may come from the other copy, and a rule that
+      // missed it would pass the file unchecked.
+      if (
+        (sourceCode.ast as { type?: unknown } | undefined)?.type === 'Diagram'
+      ) {
         return {
           // This plugin's language: the whole file is one diagram. Its
           // `parse` has already failed the file if `preload()` has not

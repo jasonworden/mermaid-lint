@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
+import * as nodeModule from 'node:module';
 import { join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { RuleContext } from '@eslint/core';
@@ -186,12 +186,50 @@ describe("each rule's listeners", () => {
     }
   });
 
-  it('return only root in any other language', () => {
+  it("return Diagram for a Diagram root that is not this module's class", () => {
+    // What a language from another installed copy of the plugin hands over.
+    const foreign = { text: '', ast: { type: 'Diagram' } };
+    expect(foreign).not.toBeInstanceOf(DiagramSourceCode);
     for (const [id, rule] of Object.entries(plugin.rules)) {
-      expect(Object.keys(rule.create(contextFor({ text: '' }))), id).toEqual([
-        'root',
+      expect(Object.keys(rule.create(contextFor(foreign))), id).toEqual([
+        'Diagram',
       ]);
     }
+  });
+
+  it('return only root in any other language', () => {
+    for (const sourceCode of [
+      { text: '' },
+      { text: '', ast: { type: 'root' } },
+    ]) {
+      for (const [id, rule] of Object.entries(plugin.rules)) {
+        expect(Object.keys(rule.create(contextFor(sourceCode))), id).toEqual([
+          'root',
+        ]);
+      }
+    }
+  });
+
+  it("checks a .mmd file whose language comes from another copy's module", async () => {
+    // A second instance of the language module, as a second install would load.
+    const copy = (await import(
+      // @ts-expect-error: the query only makes the module load a second time.
+      '../src/language.js?second-copy'
+    )) as typeof import('../src/language.js');
+    expect(copy.mermaidLanguage).not.toBe(plugin.languages.mermaid);
+    const messages = await lint(BROKEN, 'a.mmd', [
+      {
+        files: ['**/*.mmd'],
+        plugins: { other: { languages: { mermaid: copy.mermaidLanguage } } },
+        language: 'other/mermaid',
+      },
+      {
+        files: ['**/*.mmd'],
+        plugins: { 'mermaid-lint': plugin },
+        rules: { 'mermaid-lint/syntax': 'error' },
+      },
+    ]);
+    expect(provoked(messages)).toEqual([['mermaid-lint/syntax', 2]]);
   });
 });
 
@@ -240,9 +278,18 @@ describe('preload', () => {
 });
 
 // Needs `pnpm -r build`: the child process runs the built plugin and core.
-describe('what linting loads', () => {
+// The hook below is `module.registerHooks`, new in Node 22.15, so these skip
+// on Node 22.12-22.14 (the repo's floor). CI's Node 22 leg installs the latest
+// 22.x, so they run there and on every newer Node.
+const hasRegisterHooks =
+  typeof (nodeModule as unknown as Record<string, unknown>).registerHooks ===
+  'function';
+
+describe.skipIf(!hasRegisterHooks)('what linting loads', () => {
   const root = resolve(import.meta.dirname, '../../..');
-  const fromPlugin = createRequire(join(root, 'packages/eslint/package.json'));
+  const fromPlugin = nodeModule.createRequire(
+    join(root, 'packages/eslint/package.json'),
+  );
   /** The real directory of core's dependency `name`. */
   const packageDir = (name: string) =>
     realpathSync(join(root, 'packages/core/node_modules', name));

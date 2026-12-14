@@ -111,27 +111,33 @@ fences each, 180 with none. Values are medians of seven runs.
 
 | Measure | Time |
 |---|---|
-| `preload()`, once per process | 200 ms |
-| `lintFiles` over the corpus, `configs.recommended` | 60 ms |
-| `lintFiles` over the corpus, `configs.all` | 54 ms |
-| of which in mermaid's `renderSync` (74 diagrams) | 12 ms |
-| of which in the rest of core's pass | 6 ms |
-| of which in ESLint, `@eslint/markdown` and the plugin | 38 ms |
+| `preload()`, once per process | 230 ms |
+| `lintFiles` over the corpus, `configs.recommended` | 64 ms |
+| `lintFiles` over the corpus, `configs.all` | 52 ms |
+| `lintFiles`, `configs.all`, with ESLint's `stats` timing on | 58 ms |
+| of which in mermaid's `renderSync` (74 diagrams) | 12.5 ms |
+| of which in the rest of the plugin's rules | 4.4 ms |
+| of which in ESLint and `@eslint/markdown` | 40.7 ms |
 | Turning the plugin on, per fence-free Markdown file | 0.04 ms |
-| `eslint` over the corpus in a fresh process | 480 ms |
-| `mermaid-lint` over the corpus in a fresh process, `"mermaid": "project"` | 265 ms |
+| `eslint` over the corpus in a fresh process | 477 ms |
+| `mermaid-lint` over the corpus in a fresh process, `"mermaid": "project"` | 262 ms |
 
 The `lintFiles` rows run after `preload()`, in the process that called it,
-which is where an editor's ESLint server spends its time. A fresh `eslint`
-process pays its own startup, the plugin's import and the one-time
-`preload()` before linting starts. `preload()` is the plugin's largest single
-cost, and it is paid once per process, not per file.
+which is where an editor's ESLint server spends its time. The three "of
+which" rows split one run and sum to its total; that run times every rule
+with ESLint's `stats` option, which adds a few milliseconds of its own, and
+the first rule on each file runs core's pass. A fresh `eslint` process pays
+its own startup, the plugin's import and the one-time `preload()` before
+linting starts. `preload()` is the plugin's largest single cost, and it is
+paid once per process, not per file.
 
-Three quarters of `renderSync`'s time is drawing the SVG, which the plugin
-discards: mermaid 13's async `parse` gives the same verdicts in about a
-quarter of the time. mermaid 13 has no synchronous parse-only call, so the
-plugin renders. Its semantic rules take about 2 ms of core's pass over the
-whole corpus, so it runs every rule once and lets ESLint pick what to report.
+Most of `renderSync`'s time is drawing the SVG, which the plugin discards:
+on the same diagrams, each given a text mermaid has not seen before so no
+cache answers, mermaid 13's async `parse` takes 25% of `renderSync`'s time
+and gives the same verdicts. mermaid 13 has no synchronous parse-only call,
+so the plugin renders. Its semantic rules take about 2.5 ms of core's pass
+over the whole corpus, so it runs every rule once and lets ESLint pick what
+to report.
 
 ## History
 
