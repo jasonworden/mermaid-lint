@@ -16,7 +16,7 @@
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.44.3",
     "@fontsource-variable/fredoka": "5.3.1",
-    "@merfolk-js/astro-mermaid-kit": "0.4.0",
+    "@merfolk-js/astro-mermaid-kit": "0.4.1",
     "@mermaid-lint/core": "workspace:*",
     "astro": "7.5.0",
     "codemirror": "6.0.2",
