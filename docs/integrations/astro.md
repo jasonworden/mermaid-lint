@@ -142,7 +142,7 @@ separate diagram-only check. The whole setup is written up in
 
 ## Starter template
 
-[`jasonworden/astro-mermaid-starter`](https://github.com/jasonworden/astro-mermaid-starter) is a
+[`merfolk-js/astro-mermaid-starter`](https://github.com/merfolk-js/astro-mermaid-starter) is a
 GitHub template with this setup already wired together. It includes:
 
 - `markdownlint-cli2` with `@mermaid-lint/markdownlint`
@@ -152,8 +152,8 @@ GitHub template with this setup already wired together. It includes:
 
 It also renders diagrams with light and dark themes and a zoomable view, and has a gallery of
 14 diagram types, which you can browse on the live demo at
-[astro.mermaidlint.com](https://astro.mermaidlint.com). Use it to start a new Astro site, or as a
-reference for wiring an existing one.
+[astro-starter.merfolkjs.com](https://astro-starter.merfolkjs.com). Use it to start a new Astro
+site, or as a reference for wiring an existing one.
 [Introducing astro-mermaid-starter](https://jasonworden.com/blog/introducing-astro-mermaid-starter/)
 walks through what it includes and how to scaffold a site from it.
 

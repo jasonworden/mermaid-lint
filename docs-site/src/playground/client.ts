@@ -8,6 +8,7 @@ import {
 } from '@codemirror/lint';
 import { EditorState } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
+import { resolveMermaidConfig } from '@merfolk-js/astro-mermaid-kit/mermaid-config';
 import {
   type Diagnostic,
   type MermaidLintConfig,
@@ -19,7 +20,6 @@ import {
   resolveRules,
   validateConfig,
 } from '@mermaid-lint/core/browser';
-import { resolveMermaidConfig } from 'astro-mermaid-kit/mermaid-config';
 import { basicSetup } from 'codemirror';
 import { MERMAID_OPTIONS } from '../mermaid-options';
 import type { PlaygroundExample } from './examples';

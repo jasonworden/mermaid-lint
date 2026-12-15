@@ -34,8 +34,9 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
 
 ## Mermaid diagrams
 
-- **[astro-mermaid-kit](https://github.com/jasonworden/astro-mermaid-kit) draws
-  the diagrams** (`mermaidKit()` in `astro.config.ts`, with its options in
+- **[astro-mermaid-kit](https://github.com/merfolk-js/astro-mermaid-kit)
+  (`@merfolk-js/astro-mermaid-kit` on npm) draws the diagrams**
+  (`mermaidKit()` in `astro.config.ts`, with its options in
   `src/mermaid-options.ts`). It turns each `mermaid` fence into a figure with
   a caption, an Enlarge button and the highlighted source, injects its
   browser runtime and stylesheet on every page, and re-renders when
@@ -56,12 +57,12 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `caption={false}` and `sourceView={false}`, so it keeps the Enlarge button.
 - **The playground's preview draws with the kit's config**:
   `resolveMermaidConfig(MERMAID_OPTIONS, mode)` from
-  `astro-mermaid-kit/mermaid-config` (the entry that is safe in the browser),
-  plus `securityLevel: 'strict'`. Pass it the same options object the
+  `@merfolk-js/astro-mermaid-kit/mermaid-config` (the entry that is safe in
+  the browser), plus `securityLevel: 'strict'`. Pass it the same options object the
   integration gets, so the preview matches the site's figures.
 - **Code blocks use the kit's grammar** (`mermaidGrammar` from
-  `astro-mermaid-kit/grammar`, registered with Expressive Code in
-  `astro.config.ts`): Shiki's grammar plus rules for `timeline` and the
+  `@merfolk-js/astro-mermaid-kit/grammar`, registered with Expressive Code
+  in `astro.config.ts`): Shiki's grammar plus rules for `timeline` and the
   diagram types Shiki has none for, which would otherwise show in one color.
   `test/built-site.test.ts` fails if a Mermaid block is built in one color.
 
