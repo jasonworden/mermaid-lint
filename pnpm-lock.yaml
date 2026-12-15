@@ -74,15 +74,15 @@ importers:
       '@fontsource-variable/fredoka':
         specifier: 5.3.1
         version: 5.3.1
+      '@merfolk-js/astro-mermaid-kit':
+        specifier: 0.4.0
+        version: 0.4.0(@mermaid-lint/core@packages+core)(@playwright/test@1.66.0)(astro-expressive-code@0.44.4(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(mermaid@12.4.1)(playwright@1.66.0)(satteri@0.11.7)
       '@mermaid-lint/core':
         specifier: workspace:*
         version: link:../packages/core
       astro:
         specifier: 7.5.0
         version: 7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)
-      astro-mermaid-kit:
-        specifier: 0.2.0
-        version: 0.2.0(@mermaid-lint/core@packages+core)(@playwright/test@1.66.0)(astro-expressive-code@0.44.4(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(mermaid@12.4.1)(playwright@1.66.0)(satteri@0.11.7)
       codemirror:
         specifier: 6.0.2
         version: 6.0.2
@@ -1658,6 +1658,37 @@ packages:
   '@mdx-js/mdx@3.1.1':
     resolution: {integrity: sha512-f6ZO2ifpwAQIpzGWaBQT2TXxPv6z3RBzQKpVftEWN78Vl/YweF1uwussDx8ECAXVtr3Rs89fKyG9YlzUs9DyGQ==}
 
+  '@merfolk-js/astro-mermaid-kit@0.4.0':
+    resolution: {integrity: sha512-h3suF7mQmn5n+Jccr2fTEbaRMhvE07RkpaSkO6aA1dNUVss7ZFgEs++dsEVtAdNT+yF8GU/ywJxaFYDAY6I9yg==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      '@mermaid-lint/core': '>=0.76.0'
+      '@playwright/test': '>=1.40.0'
+      astro: ^7.0.0
+      astro-expressive-code: '>=0.44.0'
+      mermaid: ^12.4.0
+      playwright: '>=1.40.0'
+      satteri: ^0.11.7
+    peerDependenciesMeta:
+      '@mermaid-lint/core':
+        optional: true
+      '@playwright/test':
+        optional: true
+      astro-expressive-code:
+        optional: true
+      playwright:
+        optional: true
+      satteri:
+        optional: true
+
+  '@merfolk-js/mermaid-lightbox@0.9.0':
+    resolution: {integrity: sha512-+dHv1TQdtAfUnykdXcNCEzN9DDaPoGcWwGkG8WwhxkbodfvP1WhU55e8eEERCBFEzaL7/KKThQtXbhhoHxIMhw==}
+    peerDependencies:
+      mermaid: ^11.0.0 || ^12.0.0
+    peerDependenciesMeta:
+      mermaid:
+        optional: true
+
   '@mermaid-js/core@13.0.0-beta.6':
     resolution: {integrity: sha512-+8HaS9Di1JmsYAcIKqdbCY19Xf0ms0XHLJXf2dIxl6pQftTaml85SQ61Yi4RSCpfEynSJWPDrNn6kzGcxQ5LPA==}
     engines: {node: '>=20'}
@@ -3061,29 +3092,6 @@ packages:
     resolution: {integrity: sha512-TxdQ/E1xP7P6gq9Z5XHuLNpWzgOP2xz7aKyW3w2FDkIOkXbcyXh/C7of7E+NYIX3Ws2Oq+Aaliuwy/ewavH+UQ==}
     peerDependencies:
       astro: ^4.0.0-beta || ^5.0.0-beta || ^3.3.0 || ^6.0.0-beta || ^7.0.0
-
-  astro-mermaid-kit@0.2.0:
-    resolution: {integrity: sha512-3c96rVED637bW6bKEV6poAVVDnFCXd4/74IF6hmYIk/aC0ZRx56WTHcfRmvH+8fZoyFmDb61reT8QNJwM2XH/Q==}
-    engines: {node: '>=22.12.0'}
-    peerDependencies:
-      '@mermaid-lint/core': '>=0.76.0'
-      '@playwright/test': '>=1.40.0'
-      astro: ^7.0.0
-      astro-expressive-code: '>=0.44.0'
-      mermaid: ^12.4.0
-      playwright: '>=1.40.0'
-      satteri: ^0.11.7
-    peerDependenciesMeta:
-      '@mermaid-lint/core':
-        optional: true
-      '@playwright/test':
-        optional: true
-      astro-expressive-code:
-        optional: true
-      playwright:
-        optional: true
-      satteri:
-        optional: true
 
   astro@7.5.0:
     resolution: {integrity: sha512-1Sage0lcKu/MIs19H9WgFb96lLBX82AP/l68P2ts7WMDYA1tg1Oe9p/bMKl/05jW5Lm/eHX94D6dkFFAP6jG7w==}
@@ -5110,14 +5118,6 @@ packages:
   merge2@1.4.1:
     resolution: {integrity: sha512-8q7VEgMJW4J8tcfVPy8g09NcQwZdbwFEqhe/WZkoIzjn/3TGDwtOCYtXGxA3O8tPzpczCCDgv+P2P5y00ZJOOg==}
     engines: {node: '>= 8'}
-
-  mermaid-lightbox@0.7.1:
-    resolution: {integrity: sha512-Wv8rYz7nkukgZubMMa/cgjHZaZXgVV4RVhC8f0DOcSMuF+hB55OP1S9aDXga+8EWWEW7Hbv3GrfwaKkg7/Bp6w==}
-    peerDependencies:
-      mermaid: ^11.0.0 || ^12.0.0
-    peerDependenciesMeta:
-      mermaid:
-        optional: true
 
   mermaid@12.4.1:
     resolution: {integrity: sha512-8uCLCSeow+N6CrNzAB54lbNFipC1DOPXZeOTeSlfvJaNUohg0A9eebmJNxs4Ik/OyEDqmF2thvyCzkwkmNnTtg==}
@@ -8249,6 +8249,29 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@merfolk-js/astro-mermaid-kit@0.4.0(@mermaid-lint/core@packages+core)(@playwright/test@1.66.0)(astro-expressive-code@0.44.4(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(mermaid@12.4.1)(playwright@1.66.0)(satteri@0.11.7)':
+    dependencies:
+      '@merfolk-js/mermaid-lightbox': 0.9.0(mermaid@12.4.1)
+      '@types/hast': 3.0.5
+      '@types/mdast': 4.0.4
+      astro: 7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)
+      hast-util-from-html: 2.1.0
+      hast-util-select: 7.0.0
+      hast-util-to-html: 9.0.7
+      hastscript: 9.0.3
+      mermaid: 12.4.1
+      shiki: 4.6.1
+    optionalDependencies:
+      '@mermaid-lint/core': link:packages/core
+      '@playwright/test': 1.66.0
+      astro-expressive-code: 0.44.4(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))
+      playwright: 1.66.0
+      satteri: 0.11.7
+
+  '@merfolk-js/mermaid-lightbox@0.9.0(mermaid@12.4.1)':
+    optionalDependencies:
+      mermaid: 12.4.1
+
   '@mermaid-js/core@13.0.0-beta.6': {}
 
   '@mermaid-js/diagram-agentflow@13.0.0-beta.4(@mermaid-js/core@13.0.0-beta.6)(@mermaid-js/shared@13.0.0-beta.3(@mermaid-js/core@13.0.0-beta.6))':
@@ -9521,25 +9544,6 @@ snapshots:
       astro: 7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)
       rehype-expressive-code: 0.44.4
       url-extras: 0.1.0
-
-  astro-mermaid-kit@0.2.0(@mermaid-lint/core@packages+core)(@playwright/test@1.66.0)(astro-expressive-code@0.44.4(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(mermaid@12.4.1)(playwright@1.66.0)(satteri@0.11.7):
-    dependencies:
-      '@types/hast': 3.0.5
-      '@types/mdast': 4.0.4
-      astro: 7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)
-      hast-util-from-html: 2.1.0
-      hast-util-select: 7.0.0
-      hast-util-to-html: 9.0.7
-      hastscript: 9.0.3
-      mermaid: 12.4.1
-      mermaid-lightbox: 0.7.1(mermaid@12.4.1)
-      shiki: 4.6.1
-    optionalDependencies:
-      '@mermaid-lint/core': link:packages/core
-      '@playwright/test': 1.66.0
-      astro-expressive-code: 0.44.4(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))
-      playwright: 1.66.0
-      satteri: 0.11.7
 
   astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1):
     dependencies:
@@ -12258,10 +12262,6 @@ snapshots:
   merge-stream@2.0.0: {}
 
   merge2@1.4.1: {}
-
-  mermaid-lightbox@0.7.1(mermaid@12.4.1):
-    optionalDependencies:
-      mermaid: 12.4.1
 
   mermaid@12.4.1:
     dependencies:

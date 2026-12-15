@@ -1,5 +1,5 @@
-import type { MermaidKitOptions } from 'astro-mermaid-kit';
-import { definePalette } from 'astro-mermaid-kit/mermaid-config';
+import type { MermaidKitOptions } from '@merfolk-js/astro-mermaid-kit';
+import { definePalette } from '@merfolk-js/astro-mermaid-kit/mermaid-config';
 
 /**
  * The options `astro.config.ts` passes to `mermaidKit()`. The playground's
