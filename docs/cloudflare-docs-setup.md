@@ -98,11 +98,12 @@ Search Console is where Google's view of the site is checked and steered:
 which pages are indexed, which old URLs it still shows, and requests to
 crawl a page again. Nothing in this repo needs it to build or deploy.
 
-As of 2026-12-17 there is no property for this site yet. Google still listed
-the old `docs.mermaidlint.com` home page, with its old title, under the
-`mermaidlint.com` site name. The redirect above sends it to the apex, so the
-listing corrects itself once Google crawls the old URL again; the steps
-below make that sooner. When the property exists, update this paragraph.
+The site has a Domain property, `sc-domain:mermaidlint.com`, set up on
+2026-12-17 with the steps below (1 to 4). When it was created, Google still
+listed the old `docs.mermaidlint.com` home page, with its old title, under
+the `mermaidlint.com` site name. The redirect above sends it to the apex, so
+the listing corrects itself once Google crawls the old URL again; step 4
+asks for that crawl.
 
 1. **Add a Domain property** for `mermaidlint.com`, not a URL-prefix
    property: one Domain property covers the apex, `docs.` and `www.`.
