@@ -1,12 +1,13 @@
 ---
 import config from 'virtual:starlight/user-config';
 // Starlight's Footer, unchanged, plus two rows on every page, laid out like
-// merfolkjs.com's footer: links (the header's GitHub and npm, and Report an
-// issue), then Built with on the left and Made by on the right, over the
-// licence and a note that mermaid-lint is independent of Mermaid. Each row wraps
-// on its own. On a docs page it comes after Starlight's edit link and
-// pagination. It is also where a phone reaches GitHub and npm: the mobile menu
-// leaves them out.
+// merfolkjs.com's footer. The top row has the licence note on the left and the
+// links (the header's npm and GitHub, and Report an issue) on the right; the
+// bottom row has Site built with on the left and Made by on the right. Each row
+// wraps on its own, so in a docs page's narrow column the right side drops under
+// the left. On a docs page it comes after Starlight's edit link and pagination.
+// It is also where a phone reaches GitHub and npm: the mobile menu leaves them
+// out.
 import { Icon } from '@astrojs/starlight/components';
 import Default from '@astrojs/starlight/components/Footer.astro';
 
@@ -28,6 +29,8 @@ const author = { name: 'Jason Worden', href: 'https://jasonworden.com/' };
 
 <Default />
 <div class="site-footer">
+  <div class="row">
+  <p>MIT licensed. Not affiliated with Mermaid or Mermaid Chart.</p>
   <ul class="links">
     {social.map(({ label, href, icon }) => (
       <li>
@@ -44,7 +47,8 @@ const author = { name: 'Jason Worden', href: 'https://jasonworden.com/' };
       </a>
     </li>
   </ul>
-  <div class="credits">
+  </div>
+  <div class="row credits">
     <p>
       Site built with{' '}
       {links.map(([text, href], i) => (
@@ -65,7 +69,6 @@ const author = { name: 'Jason Worden', href: 'https://jasonworden.com/' };
         set:text={author.name}
       />.
     </p>
-    <p class="notice">MIT licensed. Not affiliated with Mermaid or Mermaid Chart.</p>
   </div>
 </div>
 
@@ -79,6 +82,13 @@ const author = { name: 'Jason Worden', href: 'https://jasonworden.com/' };
       border-top: 1px solid var(--sl-color-hairline);
       font-size: var(--sl-text-sm);
       color: var(--sl-color-gray-3);
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1.5rem;
+      align-items: center;
+      justify-content: space-between;
     }
     .links {
       display: flex;
@@ -95,21 +105,12 @@ const author = { name: 'Jason Worden', href: 'https://jasonworden.com/' };
       text-decoration: none;
     }
     .credits {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem 1.5rem;
-      justify-content: space-between;
       padding-top: 1rem;
       border-top: 1px solid var(--sl-color-hairline);
     }
     .site-footer p {
       margin: 0;
       text-wrap: balance;
-    }
-    /* A footnote under the credits, on a line of its own. */
-    .notice {
-      flex-basis: 100%;
-      font-size: var(--sl-text-xs);
     }
     .site-footer a {
       color: inherit;
