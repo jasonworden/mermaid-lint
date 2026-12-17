@@ -14,3 +14,22 @@ docs/specs/
 .claude/worktrees/
 .superpowers/
 .playwright-mcp/
+
+# Secrets (keep the example file)
+.env
+.env.*
+!.env.example
+
+# Test output
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Agent and local tooling
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Misc
+*.tsbuildinfo
+*.log
