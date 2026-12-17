@@ -81,16 +81,17 @@ export default defineConfig({
       title: 'mermaid-lint',
       logo: { src: faviconPath },
       favicon: '/favicon.svg',
+      // npm first, so GitHub sits in the corner, as on merfolkjs.com.
       social: [
-        {
-          icon: 'github',
-          label: 'GitHub',
-          href: 'https://github.com/jasonworden/mermaid-lint',
-        },
         {
           icon: 'npm',
           label: 'npm',
           href: 'https://www.npmjs.com/package/@mermaid-lint/cli',
+        },
+        {
+          icon: 'github',
+          label: 'GitHub',
+          href: 'https://github.com/jasonworden/mermaid-lint',
         },
       ],
       plugins: [

@@ -194,16 +194,28 @@ describe('home page', () => {
     expect(html).toMatch(
       /Site built with <a [^>]*>Astro<\/a>, <a [^>]*>Starlight<\/a>, <a [^>]*>Mermaid<\/a>, <a [^>]*>astro-mermaid-kit<\/a> and <a [^>]*>mermaid-lightbox<\/a>\./,
     );
+    expect(html).toContain('href="https://astro.merfolkjs.com"');
+    expect(html).toContain('href="https://mermaid-lightbox.merfolkjs.com"');
+    expect(html).toMatch(
+      /<a href="https:\/\/github\.com\/jasonworden\/mermaid-lint\/issues\/new\?template=bug_report\.yml" target="_blank" rel="noopener"[^>]*>[\s\S]*?<\/svg>\s*Report an issue\s*<\/a>/,
+    );
+    expect(html).toMatch(
+      /Made by\s*<a href="https:\/\/jasonworden\.com\/" target="_blank" rel="noopener"[^>]*>\s*Jason Worden\s*<\/a>\s*\./,
+    );
     const footer =
       html.match(/<div class="site-footer[\s\S]*?<\/ul>/)?.[0] ?? '';
+    expect(footer).toContain('Report an issue');
+    expect(html).toContain(
+      'MIT licensed. Not affiliated with Mermaid or Mermaid Chart.',
+    );
     expect(footer).toContain(
       'href="https://github.com/jasonworden/mermaid-lint"',
     );
     expect(footer).toContain(
       'href="https://www.npmjs.com/package/@mermaid-lint/cli"',
     );
-    expect(footer).toContain('aria-label="GitHub"');
-    expect(footer).toContain('aria-label="npm"');
+    expect(footer).toMatch(/<\/svg>\s*GitHub\s*<\/a>/);
+    expect(footer).toMatch(/<\/svg>\s*npm\s*<\/a>/);
     const docs = readFileSync(
       join(dist, 'docs', 'getting-started', 'index.html'),
       'utf8',
