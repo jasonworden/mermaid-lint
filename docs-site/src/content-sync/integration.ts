@@ -1,15 +1,43 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AstroIntegration } from 'astro';
 import { PAGES } from './manifest.js';
-import { legacyRedirects } from './redirects.js';
+import { type ApiPage, legacyRedirects, oldApiRedirects } from './redirects.js';
 import { rulePages } from './rule-pages.js';
 import { syncContent } from './sync.js';
 
 /**
+ * The core API reference's symbol pages in the built site: each
+ * `api/<kind>/<slug>/index.html`, with the symbol's name from its heading.
+ */
+function builtApiPages(apiDir: string): ApiPage[] {
+  const pages: ApiPage[] = [];
+  for (const kind of readdirSync(apiDir, { withFileTypes: true })) {
+    if (!kind.isDirectory()) continue;
+    for (const slug of readdirSync(join(apiDir, kind.name), {
+      withFileTypes: true,
+    })) {
+      if (!slug.isDirectory()) continue;
+      const html = readFileSync(
+        join(apiDir, kind.name, slug.name, 'index.html'),
+        'utf8',
+      );
+      const name = /<h1 id="_top"[^>]*>([^<]+)<\/h1>/.exec(html)?.[1];
+      if (!name) {
+        throw new Error(`no heading on api/${kind.name}/${slug.name}/`);
+      }
+      pages.push({ kind: kind.name, slug: slug.name, name });
+    }
+  }
+  return pages;
+}
+
+/**
  * Generates the docs pages from the repo's Markdown, and one page per rule
  * from core's rule data, and writes the `_redirects` file that sends the
- * Docs topic's old URLs to `/docs/` (see redirects.ts). Paths come from Astro's
+ * Docs topic's old URLs to `/docs/` and the old typedoc site's symbol URLs to
+ * `/api/` (see redirects.ts). Paths come from Astro's
  * resolved project root rather than `import.meta.url`, which Vite changes when
  * it bundles `astro.config.ts`.
  */
@@ -32,9 +60,18 @@ export function contentSync(): AstroIntegration {
         logger.info(`generated ${pages} pages and ${assets} images`);
       },
       'astro:build:done': ({ dir }) => {
+        const dist = fileURLToPath(dir);
+        const docs = legacyRedirects();
+        // Every top-level path the site serves or already redirects.
+        const taken = new Set(
+          [
+            ...readdirSync(dist).map((entry) => entry.replace(/\.[^.]+$/, '')),
+            ...docs.split('\n').map((line) => line.split(/[ /]/)[1] ?? ''),
+          ].map((name) => name.toLowerCase()),
+        );
         writeFileSync(
-          fileURLToPath(new URL('_redirects', dir)),
-          legacyRedirects(),
+          join(dist, '_redirects'),
+          docs + oldApiRedirects(builtApiPages(join(dist, 'api')), taken),
         );
       },
       'astro:server:setup': ({ server, logger }) => {

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { PAGES } from '../src/content-sync/manifest';
-import { legacyRedirects } from '../src/content-sync/redirects';
+import {
+  legacyRedirects,
+  oldApiRedirects,
+} from '../src/content-sync/redirects';
 
 describe('legacyRedirects', () => {
   const rules = legacyRedirects()
@@ -37,5 +40,41 @@ describe('legacyRedirects', () => {
       100,
     );
     expect(rules.length).toBeLessThan(2000);
+  });
+});
+
+describe('oldApiRedirects', () => {
+  const pages = [
+    { kind: 'functions', slug: 'validateblock', name: 'validateBlock' },
+    { kind: 'interfaces', slug: 'lintfilesoptions', name: 'LintFilesOptions' },
+    { kind: 'variables', slug: 'rules', name: 'RULES' },
+  ];
+  const rules = oldApiRedirects(pages, new Set(['rules', 'api', 'docs']))
+    .trimEnd()
+    .split('\n')
+    .map((line) => line.split(' '));
+
+  it('sends each old symbol URL, with or without .html, to its /api/ page', () => {
+    expect(rules).toContainEqual([
+      '/validateBlock',
+      '/api/functions/validateblock/',
+      '301',
+    ]);
+    expect(rules).toContainEqual([
+      '/LintFilesOptions.html',
+      '/api/interfaces/lintfilesoptions/',
+      '301',
+    ]);
+  });
+
+  it('sends the old index pages to /api/', () => {
+    expect(rules).toContainEqual(['/modules', '/api/', '301']);
+    expect(rules).toContainEqual(['/hierarchy.html', '/api/', '301']);
+  });
+
+  it('never shadows a top-level path the site already has, in any case', () => {
+    expect(
+      rules.some(([from]) => from.toLowerCase().startsWith('/rules')),
+    ).toBe(false);
   });
 });

@@ -97,7 +97,11 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `packages/core/src/rules.ts`), so the Rules folder never moves. The Docs
   pages were at the root until they moved under `/docs/`; the
   `_redirects` file `src/content-sync/redirects.ts` writes at build sends the
-  old URLs on, from the manifest, so it needs no edit for a new page.
+  old URLs on, from the manifest, so it needs no edit for a new page. The
+  same file sends the old typedoc site's symbol URLs (`/<Name>` and
+  `/<Name>.html`, from before the API moved under `/api/`) to their API pages,
+  read from the built pages, so a new export is covered too. A symbol whose
+  name is already a top-level path of the site, in any case, gets no rule.
 - **The topics are pinned at the top of the sidebar** (`position: sticky` in
   `src/styles/site.css`), so the list scrolls under them. `sidebar-current.ts`
   allows for the pinned block when it decides whether a link is in view.

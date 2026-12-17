@@ -300,6 +300,23 @@ describe('docs under /docs/', () => {
   );
 });
 
+describe('old API URLs', () => {
+  it.skipIf(!built)('redirects every API page from its old typedoc URL', () => {
+    const redirects = readFileSync(join(dist, '_redirects'), 'utf8');
+    const api = join(dist, 'api');
+    for (const kind of ['classes', 'functions', 'interfaces']) {
+      for (const slug of readdirSync(join(api, kind))) {
+        expect(redirects, `${kind}/${slug}`).toMatch(
+          new RegExp(`^/\\w+ /api/${kind}/${slug}/ 301$`, 'm'),
+        );
+      }
+    }
+    expect(redirects).toContain(
+      '/checkSemantics.html /api/functions/checksemantics/ 301\n',
+    );
+  });
+});
+
 describe('AI discovery', () => {
   it.skipIf(!built)('links only built pages from llms.txt "Start here"', () => {
     const index = readFileSync(join(dist, 'llms.txt'), 'utf8');

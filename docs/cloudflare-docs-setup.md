@@ -92,6 +92,12 @@ query on `mermaidlint.com`, so old links, including the rule URLs that
 earlier package versions print, keep working. It is deployed by hand with
 `wrangler deploy` and is independent of the docs Pages project.
 
+The paths themselves moved too, so the site's own `_redirects` file finishes
+the job: the Docs pages' old root paths go to `/docs/`, and the old typedoc
+reference's `/<Name>` and `/<Name>.html` pages go to `/api/<kind>/<name>/`.
+The build writes it (`docs-site/src/content-sync/redirects.ts`). An old API
+link therefore takes two 301s: the Worker's, then this one.
+
 ## Google Search Console
 
 Search Console is where Google's view of the site is checked and steered:
