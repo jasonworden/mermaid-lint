@@ -205,6 +205,9 @@ describe('home page', () => {
     const footer =
       html.match(/<div class="site-footer[\s\S]*?<\/ul>/)?.[0] ?? '';
     expect(footer).toContain('Report an issue');
+    expect(html).toContain(
+      'MIT licensed. Not affiliated with Mermaid or Mermaid Chart.',
+    );
     expect(footer).toContain(
       'href="https://github.com/jasonworden/mermaid-lint"',
     );

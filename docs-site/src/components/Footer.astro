@@ -2,7 +2,8 @@
 import config from 'virtual:starlight/user-config';
 // Starlight's Footer, unchanged, plus two rows on every page, laid out like
 // merfolkjs.com's footer: links (the header's GitHub and npm, and Report an
-// issue), then Built with on the left and Made by on the right. Each row wraps
+// issue), then Built with on the left and Made by on the right, over the
+// licence and a note that mermaid-lint is independent of Mermaid. Each row wraps
 // on its own. On a docs page it comes after Starlight's edit link and
 // pagination. It is also where a phone reaches GitHub and npm: the mobile menu
 // leaves them out.
@@ -64,6 +65,7 @@ const author = { name: 'Jason Worden', href: 'https://jasonworden.com/' };
         set:text={author.name}
       />.
     </p>
+    <p class="notice">MIT licensed. Not affiliated with Mermaid or Mermaid Chart.</p>
   </div>
 </div>
 
@@ -103,6 +105,11 @@ const author = { name: 'Jason Worden', href: 'https://jasonworden.com/' };
     .site-footer p {
       margin: 0;
       text-wrap: balance;
+    }
+    /* A footnote under the credits, on a line of its own. */
+    .notice {
+      flex-basis: 100%;
+      font-size: var(--sl-text-xs);
     }
     .site-footer a {
       color: inherit;
