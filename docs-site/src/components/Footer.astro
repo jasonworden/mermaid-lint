@@ -14,12 +14,14 @@ const links = [
   ['Astro', 'https://astro.build'],
   ['Starlight', 'https://starlight.astro.build'],
   ['Mermaid', 'https://mermaid.js.org'],
-  ['astro-mermaid-kit', 'https://github.com/merfolk-js/astro-mermaid-kit'],
-  [
-    'mermaid-lightbox',
-    'https://jasonworden.com/blog/introducing-mermaid-lightbox/',
-  ],
+  ['astro-mermaid-kit', 'https://astro.merfolkjs.com'],
+  ['mermaid-lightbox', 'https://mermaid-lightbox.merfolkjs.com'],
 ] as const;
+// A wrong verdict is the report a linter most needs, so the footer links the
+// bug form (.github/ISSUE_TEMPLATE/bug_report.yml) on every page.
+const newIssue =
+  'https://github.com/jasonworden/mermaid-lint/issues/new?template=bug_report.yml';
+const author = { name: 'Jason Worden', href: 'https://jasonworden.com/' };
 ---
 
 <Default />
@@ -35,7 +37,13 @@ const links = [
       </>
     ))}
   </p>
-  <ul class="icons">
+  <div class="end">
+    <p class="made-by">
+      <a href={newIssue} target="_blank" rel="noopener">Report an issue</a> ·
+      Made by{' '}
+      <a href={author.href} target="_blank" rel="noopener">{author.name}</a>.
+    </p>
+    <ul class="icons">
     {social.map(({ label, href, icon }) => (
       <li>
         <a {href} target="_blank" rel="noopener" aria-label={label}>
@@ -43,7 +51,8 @@ const links = [
         </a>
       </li>
     ))}
-  </ul>
+    </ul>
+  </div>
 </div>
 
 <style>
@@ -69,6 +78,13 @@ const links = [
     .site-footer a {
       color: inherit;
       white-space: nowrap;
+    }
+    .end {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 1rem 1.5rem;
     }
     .icons {
       display: flex;

@@ -1,0 +1,63 @@
+name: Bug report
+description: mermaid-lint got a diagram wrong, or something does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. The most useful ones are wrong verdicts: a valid diagram flagged, or a broken one passed. If [Mermaid's live editor](https://mermaid.live) draws the diagram differently from what you expect, that may be a [Mermaid issue](https://github.com/mermaid-js/mermaid/issues) instead.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What went wrong?
+      options:
+        - A valid diagram was reported as an error (false positive)
+        - A broken diagram passed (false negative)
+        - Wrong message, rule or position
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: diagram
+    attributes:
+      label: Diagram source
+      description: The smallest Mermaid source that shows it.
+      render: mermaid
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: What mermaid-lint said, and what you expected
+      description: Paste its output, and whether Mermaid itself draws the diagram.
+      render: shell
+    validations:
+      required: true
+  - type: dropdown
+    id: integration
+    attributes:
+      label: Where you ran it
+      multiple: true
+      options:
+        - CLI (@mermaid-lint/cli)
+        - Core library (@mermaid-lint/core)
+        - ESLint plugin
+        - Prettier plugin
+        - markdownlint
+        - remark
+        - textlint
+        - Jest or Vitest matchers
+        - MCP server
+        - VS Code extension
+        - GitHub Action
+        - Playground on mermaidlint.com
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: The mermaid-lint package version, and Node if you ran it locally.
+      placeholder: '@mermaid-lint/cli 0.76.0, Node 26.5.0'
+    validations:
+      required: true

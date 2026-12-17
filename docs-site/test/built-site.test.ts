@@ -194,6 +194,14 @@ describe('home page', () => {
     expect(html).toMatch(
       /Site built with <a [^>]*>Astro<\/a>, <a [^>]*>Starlight<\/a>, <a [^>]*>Mermaid<\/a>, <a [^>]*>astro-mermaid-kit<\/a> and <a [^>]*>mermaid-lightbox<\/a>\./,
     );
+    expect(html).toContain('href="https://astro.merfolkjs.com"');
+    expect(html).toContain('href="https://mermaid-lightbox.merfolkjs.com"');
+    expect(html).toMatch(
+      /<a href="https:\/\/github\.com\/jasonworden\/mermaid-lint\/issues\/new\?template=bug_report\.yml" target="_blank" rel="noopener"[^>]*>Report an issue<\/a>/,
+    );
+    expect(html).toMatch(
+      /Made by\s*<a href="https:\/\/jasonworden\.com\/" target="_blank" rel="noopener"[^>]*>Jason Worden<\/a>\./,
+    );
     const footer =
       html.match(/<div class="site-footer[\s\S]*?<\/ul>/)?.[0] ?? '';
     expect(footer).toContain(
