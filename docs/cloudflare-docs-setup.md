@@ -92,6 +92,43 @@ query on `mermaidlint.com`, so old links, including the rule URLs that
 earlier package versions print, keep working. It is deployed by hand with
 `wrangler deploy` and is independent of the docs Pages project.
 
+## Google Search Console
+
+Search Console is where Google's view of the site is checked and steered:
+which pages are indexed, which old URLs it still shows, and requests to
+crawl a page again. Nothing in this repo needs it to build or deploy.
+
+The site has a Domain property, `sc-domain:mermaidlint.com`, set up on
+2026-12-17 with the steps below (1 to 4). When it was created, Google still
+listed the old `docs.mermaidlint.com` home page, with its old title, under
+the `mermaidlint.com` site name. The redirect above sends it to the apex, so
+the listing corrects itself once Google crawls the old URL again; step 4
+asks for that crawl.
+
+1. **Add a Domain property** for `mermaidlint.com`, not a URL-prefix
+   property: one Domain property covers the apex, `docs.` and `www.`.
+2. **Verify it with a DNS TXT record** in the `mermaidlint.com` zone on
+   Cloudflare. Search Console offers to add the record through Cloudflare
+   itself. Keep the record: deleting it drops the verification.
+3. **Submit the sitemap**, `https://mermaidlint.com/sitemap-index.xml`.
+   Starlight writes it at build time from the `site` setting in
+   `docs-site/astro.config.ts`.
+4. **Request indexing** with URL Inspection, for `https://mermaidlint.com/`
+   and for `https://docs.mermaidlint.com/`, so Google fetches the old URL,
+   follows its 301 and replaces the stale listing.
+5. Optional: **Removals > Temporary removal** on the
+   `https://docs.mermaidlint.com/` prefix hides the old listings for about
+   six months while the redirect takes effect.
+
+What Google shows comes from the built pages: each title is
+`<page title> | mermaid-lint`, except the home page's, and the snippet is
+usually the page's `description`. Search Console only reports what Google
+has crawled, typically a few days behind a deploy.
+
+`robots.txt` is not part of the build: Cloudflare serves its managed one
+(content signals only, no rules), so it neither blocks crawlers nor names
+the sitemap. The sitemap reaches Google through step 3.
+
 ## Local preview
 
 ```sh
