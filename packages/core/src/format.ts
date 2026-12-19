@@ -106,9 +106,8 @@ const FAMILIES: Record<string, Family> = {
 
 /**
  * The families laid out without re-indenting: every line keeps the leading
- * whitespace it has, and the formatter only trims the trailing whitespace it
- * owns (none in sankey, see {@link KEEPS_EVERY_TAIL}) and collapses runs of
- * blank lines.
+ * whitespace it has and its tail (see {@link TRIMS_TAILS}), and the formatter
+ * only collapses runs of blank lines.
  */
 const LIGHT_FAMILIES: ReadonlySet<Family> = new Set<Family>(['sankey']);
 
@@ -563,7 +562,8 @@ const LEXIS: Partial<Record<Family, Lexis>> = {
   },
   zenuml: {
     quotes: '"',
-    brackets: '',
+    // A condition or argument list reads its text across lines as written.
+    brackets: '(',
     blockComments: true,
     lineComments: ['%%', '//'],
     text: /^title(?:\s|$)/,
@@ -644,23 +644,21 @@ function countQuotes(s: string): number {
 }
 
 /**
- * Whether a statement's trailing whitespace is part of what renders, so the
- * formatter keeps it (beside the cases `layoutBody` handles itself). Under
- * `securityLevel: 'loose'` a class `style` line carries its trailing spaces
- * into the SVG's style attribute, and an ER `classDef` or `style` line with
- * trailing spaces styles its entities differently from the trimmed line. A C4
- * `title` keeps its trailing spaces in the SVG's text.
- *
- * In some families every line keeps its tail ({@link KEEPS_EVERY_TAIL}).
+ * Whether the formatter keeps a line's trailing whitespace (beside the lines
+ * that open a region, which `layoutBody` keeps itself). It trims a tail only
+ * in a family of {@link TRIMS_TAILS}, and there only off a line that holds no
+ * `%` (a comment or a directive, which mermaid strips and which can leave
+ * the blank before the line break to the statement around it) and does not
+ * read its tail as text: a C4 `title` keeps its trailing spaces in the SVG,
+ * a zenuml `//` comment in its message's comment, and a wardley link label
+ * runs from its `;` to the end of the line, where one of spaces alone is
+ * still a label and none is a syntax error.
  */
-function tailRenders(trimmed: string, family: Family): boolean {
-  if (family === 'class') return /^style\s/.test(trimmed);
-  if (family === 'er') return /^(?:classDef|style)\s/.test(trimmed);
+function keepsTail(trimmed: string, family: Family): boolean {
+  if (!TRIMS_TAILS.has(family)) return true;
+  if (trimmed.includes('%')) return true;
   if (family === 'c4') return /^title\s/.test(trimmed);
-  if (KEEPS_EVERY_TAIL.has(family)) return true;
   if (family === 'zenuml') return trimmed.startsWith('//');
-  // A wardley link label runs from its `;` to the end of the line, and one
-  // of spaces alone is still a label, where none is a syntax error.
   if (family === 'wardley') return trimmed.includes(';');
   return false;
 }
@@ -721,34 +719,39 @@ const trimLineStart = (s: string) => s.replace(/^[ \t]+/, '');
 const trimLineEnd = (s: string) => s.replace(/[ \t]+$/, '');
 
 /**
- * The families whose every line keeps its trailing whitespace. Their lexers
- * read it in too many places to list: jison's `\s` takes a line break, so a
- * gantt task `A : ` with its trailing space parses where `A :` does not, a
- * quadrant point `A:::c ` reads its `: [x, y]` from the next line, an
- * xychart `line ` its values, and a gantt or journey `title` or `section`
- * keeps the spaces in its text. timeline reads a period (`2004  `), an event,
- * a title and a section to the end of the line. A sankey value of spaces
- * alone is a value. And agentflow keeps a style's trailing spaces wherever it
- * sits (after a `;`, past a directive), reads `flow ` as a flow with no id,
- * and rejects them after `connector`, `global`, `end` and `click`.
+ * The families whose trailing whitespace the formatter trims (see
+ * {@link keepsTail}); every other family keeps the tail of every line. A
+ * trailing blank is harmless to keep and can be anything but harmless to
+ * trim, so a family is listed only where its lexer reads blanks and line
+ * breaks apart: blanks are skipped, a line break ends the statement, and only
+ * strings, brackets and comments run on past it, which the formatter keeps as
+ * regions. Rendered before and after with a blank added at every token
+ * boundary of every statement (a statement cut there and continued on the
+ * next line, or a whole one), these never changed.
  *
- * The flowchart lexer (flowchart, graph, flowchart-elk, swimlane) reads a
- * style list's whitespace with the line break in it, so `classDef c fill:#f00, `
- * runs on into the next line's `stroke:#0f0` where `fill:#f00,` ends the
- * statement and fails; it reads a subgraph header's trailing whitespace
- * (`subgraph S ` gets a generated id instead of S, and `subgraph S [T] ` fails
- * to parse, #283), keeps a `linkStyle`'s and a `classDef`'s in its style, and
- * accepts or rejects `click` and `class` statements by it.
+ * The rest read the blank in too many places to list. Their lexers are ports
+ * of jison grammars, whose `\s` takes a line break, so a blank before the
+ * break lets a statement run on into the next line where the line break
+ * alone ends it: a state `A --> ` or `A : `, a sequence `A->> ` or
+ * `Note over A `, a class or ER `A --> B : `, a requirement `id: `, a
+ * flowchart `classDef c fill:#f00, `. Trimming then fails a valid diagram, and
+ * the reverse happens too: a sequence `title ` with nothing after it is a
+ * syntax error that the trimmed `title` is not, and a flowchart reads a
+ * subgraph header's tail (`subgraph S ` gets a generated id, #283), and a
+ * `linkStyle`'s or `classDef`'s in its style. Others read a keyword's argument
+ * to the end of the line (a gantt or journey `title` or `section`, a timeline
+ * period or event), take the line break after `A : ` as the argument (a gantt
+ * task), or count it (xychart); a sankey value of spaces alone is a value, and
+ * agentflow keeps a style's trailing spaces wherever it sits.
  */
-const KEEPS_EVERY_TAIL: ReadonlySet<Family> = new Set<Family>([
-  'flowchart',
-  'gantt',
-  'journey',
-  'timeline',
-  'flat',
-  'xychart',
-  'sankey',
-  'agentflow',
+const TRIMS_TAILS: ReadonlySet<Family> = new Set<Family>([
+  'c4',
+  'block',
+  'rules',
+  'cynefin',
+  'usecase',
+  'wardley',
+  'zenuml',
 ]);
 
 /**
@@ -1043,13 +1046,13 @@ function layoutBody(
     region = openRegion(trimmed, family);
     // A line that opens a text region keeps its tail: its trailing whitespace
     // may be inside the string it opens.
-    const keepsTail = region !== null || tailRenders(trimmed, family);
+    const keepsLineTail = region !== null || keepsTail(trimmed, family);
     if (isVerbatim(trimmed, family)) {
       out.push(line);
     } else if (LIGHT_FAMILIES.has(family)) {
-      out.push(keepsTail ? line : trimLineEnd(line));
+      out.push(keepsLineTail ? line : trimLineEnd(line));
     } else {
-      const content = keepsTail ? trimLineStart(line) : trimmed;
+      const content = keepsLineTail ? trimLineStart(line) : trimmed;
       out.push(unit.repeat(level) + content);
     }
 

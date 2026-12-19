@@ -328,10 +328,42 @@ describe('formatBlockBody', () => {
     );
   });
 
-  it('keeps the trailing whitespace of a class style line', () => {
+  it('keeps the trailing whitespace of every class line', () => {
     const input = lines('classDiagram', 'class A  ', '  style A fill:#f00  ');
     expect(formatBlockBody(input)).toBe(
-      lines('classDiagram', '    class A', '    style A fill:#f00  '),
+      lines('classDiagram', '    class A  ', '    style A fill:#f00  '),
+    );
+  });
+
+  // In these lexers a blank before a line break lets a statement run on into
+  // the next line, where the line break alone ends it; trimming the blank
+  // fails a valid diagram, and in sequence it can make an invalid one parse.
+  it.each([
+    'stateDiagram-v2\n  A --> \n  B',
+    'stateDiagram-v2\n  A --> B : \n  label next',
+    'stateDiagram-v2\n  A : \n  desc',
+    'stateDiagram-v2\n  [*] --> \n  A',
+    'stateDiagram-v2\n  note right of A : \n  text',
+    'stateDiagram\n  A -->\t\n  B',
+    'classDiagram\n  A --> B : \n  label',
+    'erDiagram\n  A ||--|| B : \n  label',
+    'erDiagram\n  A\n  classDef c fill:#f00, \n  stroke:#0f0',
+    'sequenceDiagram\n  A->> \n  B: hi',
+    'sequenceDiagram\n  Note over \n  A: hi',
+    'sequenceDiagram\n  title \n  T',
+    'sequenceDiagram\n  participant A@{ "type" : "database" } \n  A->>A: m',
+    'requirementDiagram\n  requirement r {\n  id: \n  1\n  }',
+    'requirementDiagram\n  element e {\n  type: t\n  }\n  requirement r {\n  id: 1\n  }\n  e - \n  satisfies -> r',
+    'usecase-beta\n  %% \n  comment\n  A',
+    'gitGraph\n  %%{}%% \n  commit',
+    'zenuml\n  if(x \n    is big) {\n    A->B: m\n  }',
+  ])('keeps the tail and the verdict of %j', async (input) => {
+    const out = formatBlockBody(input);
+    const tails = (t: string) =>
+      t.split('\n').map((l) => /[ \t]*$/.exec(l)?.[0]);
+    expect(tails(out)).toEqual(tails(input));
+    expect((await validateWithMermaidJS(out)).ok).toBe(
+      (await validateWithMermaidJS(input)).ok,
     );
   });
 
@@ -362,7 +394,7 @@ describe('formatBlockBody', () => {
     );
   });
 
-  it('indents ER entity bodies and keeps the tail of classDef and style', () => {
+  it('indents ER entity bodies and keeps every tail', () => {
     const input = lines(
       'erDiagram',
       'CUSTOMER {',
@@ -377,12 +409,12 @@ describe('formatBlockBody', () => {
       lines(
         'erDiagram',
         '    CUSTOMER {',
-        '        string name PK "the  name"',
+        '        string name PK "the  name"  ',
         '    }',
         '    A { string x }',
         '    classDef big fill:#f9f  ',
         '    style A fill:#ccc ',
-        '    class A big',
+        '    class A big  ',
       ),
     );
   });
@@ -410,7 +442,7 @@ describe('formatBlockBody', () => {
     );
   });
 
-  it('indents requirement and element bodies', () => {
+  it('indents requirement and element bodies and keeps every tail', () => {
     const input = lines(
       'requirementDiagram',
       'requirement r {',
@@ -427,7 +459,7 @@ describe('formatBlockBody', () => {
         'requirementDiagram',
         '    requirement r {',
         '        id: 1',
-        '        text: the  text',
+        '        text: the  text  ',
         '    }',
         '    element e {',
         '        type: t',
