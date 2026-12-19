@@ -454,18 +454,23 @@ describe('mermaid 13 warnings, one finding per occurrence', () => {
   });
 
   it('turns a related message into a sentence of its own', async () => {
-    const radar = 'radar-beta\n  axis a, b, c\n  curve x{1, 2}\n  curve y{1}\n';
+    const wardley =
+      'wardley-beta\ntitle T\ncomponent A [0.5, 0.5]\nA -> Ghost\nA -> Phantom\n';
     expect(
-      (await inBoth(radar, ours('radar-curve-length-mismatch'))).map(
+      (await inBoth(wardley, ours('wardley-undefined-component'))).map(
         ([line, , id, message]) => [line, id, message],
       ),
     ).toEqual([
       [
-        3,
-        'mermaid/RADAR_CURVE_SKIPPED',
-        expect.stringMatching(/^The curve `x`/),
+        4,
+        'mermaid/WARDLEY_LINK_DROPPED',
+        expect.stringMatching(/^The link `A -> Ghost`/),
       ],
-      [4, 'mermaid/RADAR_CURVE_SKIPPED', 'The curve `y`, with 1 value.'],
+      [
+        5,
+        'mermaid/WARDLEY_LINK_DROPPED',
+        'The link `A -> Phantom` is not drawn either: `Phantom` names no anchor or component.',
+      ],
     ]);
   });
 
