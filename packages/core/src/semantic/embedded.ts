@@ -165,6 +165,21 @@ function nodeIdBefore(line: string, end: number): string {
 const FOLDS_RE = /\bview["']?\s*:\s*["']?collapsed\b/;
 
 /**
+ * The index of the first `@{` in `line` at or after `from` that is outside a
+ * `"…"` string, or -1. `from` is a line start or just past a shape data's `}`,
+ * so the text there is outside a string. A `@{` in a label (`A["mail@{x"]`)
+ * opens no shape data: mermaid reads the label as text.
+ */
+function shapeDataAt(line: string, from: number): number {
+  let quoted = false;
+  for (let k = from; k < line.length - 1; k++) {
+    if (line[k] === '"') quoted = !quoted;
+    else if (!quoted && line[k] === '@' && line[k + 1] === '{') return k;
+  }
+  return -1;
+}
+
+/**
  * The node ids a host folds with `<id>@{ ... view: collapsed ... }`
  * (quoted or not, on a node line or an edge, on one line or several), read
  * in one pass over the lines. mermaid 13 draws a folded block as its node
@@ -176,7 +191,7 @@ export function foldedIds(lines: readonly string[]): Set<string> {
   let from = 0;
   while (n < lines.length) {
     const line = lines[n];
-    const at = line.indexOf('@{', from);
+    const at = shapeDataAt(line, from);
     if (at === -1) {
       n++;
       from = 0;

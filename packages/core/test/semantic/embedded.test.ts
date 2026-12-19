@@ -167,6 +167,18 @@ describe('embedded diagrams in the semantic pass', () => {
     expect(only(block(two), 'pie-duplicate-label')).toEqual([]);
   });
 
+  it('reads no shape data from a `@{` inside a quoted label', () => {
+    // The label's `@{` has no `}` on its line; read as shape data, it would
+    // run on to the fold's `}` and hide the fold.
+    const body = [
+      'flowchart LR',
+      '  A["mail@{x"] --> B',
+      ...pieInFlowchart.split('\n').slice(1),
+      '  chart@{ view: collapsed }',
+    ].join('\n');
+    expect(only(block(body), 'pie-duplicate-label')).toEqual([]);
+  });
+
   it('reads a folded node id as mermaid does: whole, past a link', () => {
     const blocks = (id: string) =>
       [
