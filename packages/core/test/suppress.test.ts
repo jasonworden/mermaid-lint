@@ -108,6 +108,19 @@ describe('parseBodyDirectives', () => {
     ]);
   });
 
+  it('accepts any well-formed mermaid warning id, and flags a malformed one', () => {
+    const [ok] = parseBodyDirectives([
+      '%% mermaid-lint-disable-next-line mermaid/STYLE_UNKNOWN_NODE, mermaid/NOT_YET_A_CODE: why',
+    ]);
+    expect(ok.problems).toEqual([]);
+    const [bad] = parseBodyDirectives([
+      '%% mermaid-lint-disable-next-line mermaid/style: why',
+    ]);
+    expect(bad.problems).toEqual([
+      { kind: 'unknown-rule', rule: 'mermaid/style' },
+    ]);
+  });
+
   it('flags `mermaid` named at line scope', () => {
     const [d] = parseBodyDirectives([
       '%% mermaid-lint-disable-next-line mermaid: bleeding edge',
@@ -311,6 +324,43 @@ describe('buildSuppressionIndex', () => {
     expect(i.isSuppressed('duplicate-ids', 3)).toBe(true);
     expect(i.isSuppressed('duplicate-ids', 4)).toBe(false);
     expect(i.isSuppressed('no-self-loop', 3)).toBe(false);
+  });
+
+  it('suppresses a mermaid warning code named by itself or by mermaid-warnings', () => {
+    const byCode = idx(
+      'flowchart LR\n%% mermaid-lint-disable-next-line mermaid/A_CODE: why\n  A --> B',
+    );
+    expect(byCode.isSuppressed('mermaid/A_CODE', 3)).toBe(true);
+    expect(byCode.isSuppressed('mermaid/B_CODE', 3)).toBe(false);
+    expect(byCode.isSuppressed('mermaid-warnings', 3)).toBe(false);
+    const byGroup = idx(
+      'flowchart LR\n%% mermaid-lint-disable-next-line mermaid-warnings: why\n  A --> B',
+    );
+    expect(byGroup.isSuppressed('mermaid/A_CODE', 3)).toBe(true);
+    expect(byGroup.isSuppressed('mermaid/B_CODE', 3)).toBe(true);
+    expect(byGroup.unused()).toEqual([]);
+  });
+
+  it("ends a code's range at an enable naming the code or its group", () => {
+    const body = (disable: string, enable: string) =>
+      `flowchart LR\n%% mermaid-lint-disable ${disable}: gen\n  A --> B\n%% mermaid-lint-enable ${enable}\n  C --> D`;
+    for (const [disable, enable] of [
+      ['mermaid-warnings', 'mermaid-warnings'],
+      ['mermaid-warnings', 'mermaid/A_CODE'],
+      ['mermaid/A_CODE', 'mermaid-warnings'],
+      ['all', 'mermaid-warnings'],
+    ]) {
+      const i = idx(body(disable, enable));
+      expect(i.isSuppressed('mermaid/A_CODE', 3), `${disable}/${enable}`).toBe(
+        true,
+      );
+      expect(i.isSuppressed('mermaid/A_CODE', 5), `${disable}/${enable}`).toBe(
+        false,
+      );
+    }
+    // Enabling one code leaves the group's range open for the others.
+    const one = idx(body('mermaid-warnings', 'mermaid/A_CODE'));
+    expect(one.isSuppressed('mermaid/B_CODE', 5)).toBe(true);
   });
 
   it('skips over stacked directives to find the next real line', () => {

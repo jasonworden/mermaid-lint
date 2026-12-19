@@ -51,18 +51,20 @@ npx mermaid-lint --format sarif --all > mermaid-lint.sarif
 - **One run**, whose `tool.driver.rules[]` lists `mermaid-syntax` followed by
   every semantic rule (including ones that are `off`, which carry
   `"enabled": false`; each `defaultConfiguration` is the default on mermaid
-  13, the CLI's bundled copy, so `frontmatter-must-be-first`, `off` there, is
-  disabled), each with its one-line description and a `helpUri` (a semantic rule's is
-  its own page on mermaidlint.com). A
-  result's `ruleIndex` points into that list.
+  13, the CLI's bundled copy, so `frontmatter-must-be-first` and the rules
+  mermaid 13 reports in their place, `off` there, are disabled), each with its one-line description and a `helpUri` (a semantic rule's is
+  its own page on mermaidlint.com). After them comes one rule per mermaid 13
+  warning code the results name (`mermaid/STYLE_UNKNOWN_NODE`), sorted, whose
+  `helpUri` is the page of `mermaid-warnings`, the rule that reports every
+  code. A result's `ruleIndex` points into that list.
 - **One result per finding**, from the same diagnostics the JSON report is
   built from. That includes the document-level findings JSON reports in
   `files[].warnings[]` (file-scope directive problems and unused file
   directives): they follow the file's diagram results, are located at the
   directive's own line, and map `ruleId` and `level` like any semantic
   finding:
-  - **`ruleId`** — the semantic rule id, or `mermaid-syntax` for a parse
-    failure. (A suppression directive still names a parse failure `mermaid`;
+  - **`ruleId`** — the semantic rule id, `mermaid/<CODE>` for a warning
+    mermaid 13 returns, or `mermaid-syntax` for a parse failure. (A suppression directive still names a parse failure `mermaid`;
     see [semantic-rules.md](semantic-rules.md#suppressions).)
   - **`level`** — `error` for parse failures and for semantic findings at
     `error` severity; `warning` for the rest, as in the JSON `severity`.

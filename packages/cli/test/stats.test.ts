@@ -102,6 +102,16 @@ describe('addFile', () => {
     expect(t.suppressionsByRule).toEqual({ 'no-self-loop': 1 });
   });
 
+  it('counts a directive naming a mermaid warning code by that code', async () => {
+    const t = await tallyOf({
+      'a.md': fence(
+        'flowchart LR\n  A --> B\n  %% mermaid-lint-disable-next-line mermaid/STYLE_UNKNOWN_NODE: x\n  style ghost fill:#cfc',
+      ),
+    });
+    expect(t.suppressionsByRule).toEqual({ 'mermaid/STYLE_UNKNOWN_NODE': 1 });
+    expect(t.warningsByRule).not.toHaveProperty(['mermaid/STYLE_UNKNOWN_NODE']);
+  });
+
   it('counts a file directive once however many blocks the file has', async () => {
     const t = await tallyOf({
       'a.md': `<!-- mermaid-lint-disable-file duplicate-ids: y -->\n\n${fence('flowchart LR\n  A --> B')}\n${fence('flowchart LR\n  C --> D')}`,

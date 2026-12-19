@@ -20,6 +20,7 @@ import {
 } from '../src/rules.js';
 import { SYNTAX_RULE_ID } from '../src/suppress.js';
 import { validateWithMermaidJS } from '../src/validate.js';
+import { overlappingMermaidWarnings } from '../src/validate13.js';
 import {
   MERMAID_12,
   validateWithMermaidJS as validateWithMermaid12,
@@ -136,7 +137,14 @@ describe.each(RULE_GROUPS.map((group) => [group.title, group] as const))(
       it('incorrect: the rule reports it, and nothing else does', async () => {
         const diagnostics = await lint(examples.incorrect, onlyRule(ruleId));
         const rejected = INCORRECT_DOES_NOT_PARSE.includes(ruleId);
-        const ids = [...new Set(diagnostics.map((d) => d.ruleId))];
+        // A mermaid 13 warning's id (`mermaid/<CODE>`) is mermaid-warnings'.
+        const ids = [
+          ...new Set(
+            diagnostics.map((d) =>
+              d.ruleId.startsWith('mermaid/') ? 'mermaid-warnings' : d.ruleId,
+            ),
+          ),
+        ];
         // A rule for mermaid 12 alone has nothing to report on 13: the
         // diagram is a syntax error there, or 13 draws it correctly.
         if (on13) expect(ids).toEqual([ruleId]);
@@ -144,6 +152,25 @@ describe.each(RULE_GROUPS.map((group) => [group.title, group] as const))(
         const parses = (await validateWithMermaidJS(examples.incorrect)).ok;
         expect(parses).toBe(!rejected);
       });
+
+      // A rule `off` by default on mermaid 13 because mermaid 13 reports the
+      // defect itself: there the default rules report the example as
+      // mermaid's code alone, never as the rule.
+      const codes = overlappingMermaidWarnings(ruleId);
+      const givesWay =
+        on13 && defaultSeverityOn(ruleId, 13) === 'off' && codes.length > 0;
+
+      if (givesWay) {
+        it("incorrect: the default rules report it as mermaid's code alone", async () => {
+          const ids = new Set(
+            (await lint(examples.incorrect))
+              .map((d) => d.ruleId)
+              .filter((id) => id === ruleId || id.startsWith('mermaid/')),
+          );
+          expect(ids.size).toBeGreaterThan(0);
+          for (const id of ids) expect(codes).toContain(id);
+        });
+      }
 
       // A rule for mermaid 13 alone checks a diagram only 13 draws (ZenUML,
       // an embedded diagram), which mermaid 12 rejects.

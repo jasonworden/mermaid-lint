@@ -93,6 +93,23 @@ describe('computeMermaidDiagnostics — markdown', () => {
   });
 });
 
+describe('computeMermaidDiagnostics — mermaid 13 warnings', () => {
+  // The extension shows no rule id, so a warning's id leads its message.
+  it('leads a mermaid warning with its id, mermaid/<CODE>', async () => {
+    const diags = await computeMermaidDiagnostics(
+      'test.md',
+      '```mermaid\nflowchart LR\n  A --> B\n  style ghost fill:#cfc\n```\n',
+    );
+    expect(diags.map((d) => [d.startLine, d.message, d.severity])).toEqual([
+      [
+        3,
+        'mermaid/STYLE_UNKNOWN_NODE: Style applied to unknown node "ghost". This may indicate a typo. The node will be created automatically.',
+        'warning',
+      ],
+    ]);
+  });
+});
+
 describe('computeMermaidDiagnostics — .mmd files', () => {
   it('flags an invalid .mmd diagram at the correct line (no off-by-one)', async () => {
     const mmd = 'flowchart LR\n  A -->|broken label B\n';

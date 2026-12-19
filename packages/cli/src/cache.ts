@@ -26,8 +26,10 @@ import type { SuppressionCounts } from './stats.js';
  * 3: the key holds each rule's severity per mermaid major
  * (`effectiveRules`), not the resolved rules map, so a schema-2 cache that
  * hashed the map is never reused.
+ * 4: the key also holds each mermaid warning code the config sets
+ * (`mermaid/<CODE>`), and entries carry findings under those ids.
  */
-const SCHEMA = 3;
+const SCHEMA = 4;
 
 /**
  * One diagram's lint result, as the formatters need it. Stored before any

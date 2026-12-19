@@ -38,6 +38,14 @@ export interface ComputeOptions {
   mermaid?: MermaidSource;
 }
 
+/**
+ * The message to show for `d`. A mermaid 13 warning's id (`mermaid/<CODE>`)
+ * leads it: this host shows no rule id, and the id is what a `rules` entry
+ * or a suppression directive names to act on that one code.
+ */
+const withId = (d: { ruleId: string; message: string }): string =>
+  d.ruleId.startsWith('mermaid/') ? `${d.ruleId}: ${d.message}` : d.message;
+
 function makeDiag(
   lines: string[],
   docLine1: number,
@@ -144,7 +152,7 @@ export async function computeMermaidDiagnostics(
       d.ruleId === SYNTAX_RULE_ID || d.severity === 'error' || strict
         ? 'error'
         : 'warning';
-    return makeDiag(lines, d.line, d.column, d.message, severity);
+    return makeDiag(lines, d.line, d.column, withId(d), severity);
   });
 
   out.sort((a, b) => a.startLine - b.startLine || a.startCol - b.startCol);

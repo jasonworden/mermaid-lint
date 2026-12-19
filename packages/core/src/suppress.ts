@@ -1,5 +1,5 @@
 import { scanFencedBlock } from './fences.js';
-import { ALL_RULE_IDS } from './rules.js';
+import { ALL_RULE_IDS, isMermaidWarningId } from './rules.js';
 
 /**
  * Scope of a suppression directive.
@@ -132,7 +132,7 @@ function parseDirective(
       rules = ids;
       emptyRules = ids.length === 0;
       for (const id of ids) {
-        if (!KNOWN_RULES.has(id))
+        if (!KNOWN_RULES.has(id) && !isMermaidWarningId(id))
           laterProblems.push({ kind: 'unknown-rule', rule: id });
       }
       // A parse failure is not reliably attributable to one line, so the
@@ -482,13 +482,22 @@ export function unusedFileDirectives(
   );
 }
 
+/** The rule that groups every mermaid warning code (`mermaid/<CODE>`). */
+const MERMAID_WARNINGS_GROUP = 'mermaid-warnings';
+
 /**
  * Does this directive name `ruleId`? `all` excludes the syntax rule and the
- * suppression meta-rules (see {@link RULE_IDS_EXCLUDED_FROM_ALL}).
+ * suppression meta-rules (see {@link RULE_IDS_EXCLUDED_FROM_ALL}). A mermaid
+ * warning id (`mermaid/<CODE>`) is named by the code itself or by its group,
+ * `mermaid-warnings`.
  */
 function names(directive: Directive, ruleId: string): boolean {
   if (directive.rules === 'all') return !RULE_IDS_EXCLUDED_FROM_ALL.has(ruleId);
-  return directive.rules.includes(ruleId);
+  return (
+    directive.rules.includes(ruleId) ||
+    (isMermaidWarningId(ruleId) &&
+      directive.rules.includes(MERMAID_WARNINGS_GROUP))
+  );
 }
 
 /** The next line a `next-line` directive targets, skipping further directives. */
@@ -645,7 +654,14 @@ export function buildSuppressionIndex(
       } else if (d.kind === 'next-line' && line !== undefined) {
         matches = nextTargetLine(bodyLines, d.line) === line;
       } else if (d.kind === 'range-start' && line !== undefined) {
-        const end = rangeEnds.get(d)?.get(ruleId) ?? Number.POSITIVE_INFINITY;
+        // A code no range directive names ends where its group's range does.
+        const perRule = rangeEnds.get(d);
+        const end =
+          perRule?.get(ruleId) ??
+          (isMermaidWarningId(ruleId)
+            ? perRule?.get(MERMAID_WARNINGS_GROUP)
+            : undefined) ??
+          Number.POSITIVE_INFINITY;
         matches = line >= d.line && line < end;
       }
 

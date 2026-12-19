@@ -184,6 +184,32 @@ describe('validateConfig', () => {
     expect(validateConfig({ fmt: {} })).toBeUndefined();
     expect(validateConfig({ mermaid: 'project' })).toBeUndefined();
     expect(validateConfig({ mermaid: 'bundled' })).toBeUndefined();
+    // Any well-formed mermaid warning code: the codes are an open set.
+    expect(
+      validateConfig({
+        rules: {
+          'mermaid/SANKEY_INVALID_VALUE': 'off',
+          'mermaid/A_CODE_NO_LIST_KNOWS': 'error',
+        },
+      }),
+    ).toBeUndefined();
+  });
+
+  it.each(['mermaid/foo', 'mermaid/', 'mermaid/X-Y'])(
+    'rejects the malformed mermaid warning id %s',
+    (id) => {
+      expect(validateConfig({ rules: { [id]: 'off' } })).toBe(
+        `rules has an unknown rule id "${id}": a mermaid warning code is written mermaid/ and the code in capitals, e.g. "mermaid/SANKEY_INVALID_VALUE"`,
+      );
+    },
+  );
+
+  it("checks a mermaid warning code's severity like any rule's", () => {
+    expect(
+      validateConfig({ rules: { 'mermaid/STYLE_UNKNOWN_NODE': 'loud' } }),
+    ).toBe(
+      'rules.mermaid/STYLE_UNKNOWN_NODE must be "off", "warn", or "error", got: "loud"',
+    );
   });
 
   // A config file is untyped: these are what a user can actually write.

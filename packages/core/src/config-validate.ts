@@ -3,7 +3,7 @@
 import type { MermaidLintConfig } from './config.js';
 import { isFenceMarker } from './fences.js';
 import { isMermaidSetting } from './mermaid-types.js';
-import { isRuleSeverity } from './rules.js';
+import { isMermaidWarningId, isRuleSeverity } from './rules.js';
 
 const FORMATS: readonly string[] = ['text', 'json', 'sarif'];
 
@@ -42,6 +42,11 @@ export function validateConfig(config: MermaidLintConfig): string | undefined {
       return 'rules must be an object';
     }
     for (const [rule, severity] of Object.entries(rules)) {
+      // Any `mermaid/<CODE>` is accepted (the codes are mermaid's, an open
+      // set), but one that cannot be a code is a typo that would match none.
+      if (rule.startsWith('mermaid/') && !isMermaidWarningId(rule)) {
+        return `rules has an unknown rule id "${rule}": a mermaid warning code is written mermaid/ and the code in capitals, e.g. "mermaid/SANKEY_INVALID_VALUE"`;
+      }
       if (!isRuleSeverity(severity)) {
         return `rules.${rule} must be "off", "warn", or "error", got: ${JSON.stringify(severity)}`;
       }

@@ -65,10 +65,13 @@ describe('rule pages', () => {
         // so its page says that instead.
         // `includes`, not `toContain`: a failure must not print the page.
         const { majors } = explainRule(ruleId);
+        // `mermaid-warnings` reports under the code's own id.
         const shown =
-          majors === undefined || majors.includes(13)
-            ? `: ${ruleId}: `
-            : 'This rule runs only when';
+          ruleId === 'mermaid-warnings'
+            ? ': mermaid/STYLE_UNKNOWN_NODE: '
+            : majors === undefined || majors.includes(13)
+              ? `: ${ruleId}: `
+              : 'This rule runs only when';
         expect(html.includes(shown), `${ruleId} output`).toBe(true);
         expect(
           index.includes(`href="/rules/${ruleId}/"`),

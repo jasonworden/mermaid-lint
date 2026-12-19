@@ -11,6 +11,7 @@ import {
   explainRule,
   fixText,
   getEngineVersions,
+  isMermaidWarningId,
   isRuleId,
 } from '@mermaid-lint/core';
 import chalk from 'chalk';
@@ -230,6 +231,8 @@ function printExplainUsage(out: NodeJS.WritableStream = process.stderr): void {
 
   rule-id            A semantic rule id, e.g. duplicate-ids, no-self-loop.
                      See docs/semantic-rules.md for the full rule list.
+                     A mermaid 13 warning code, e.g. mermaid/STYLE_UNKNOWN_NODE,
+                     is explained by mermaid-warnings.
 `);
 }
 
@@ -260,7 +263,10 @@ function runExplain(args: string[]): number {
     printExplainUsage(process.stderr);
     return 2;
   }
-  const ruleArg = args[0];
+  const asked = args[0];
+  // A mermaid warning code is explained by its group, `mermaid-warnings`.
+  const code = isMermaidWarningId(asked) ? asked : undefined;
+  const ruleArg = code === undefined ? asked : 'mermaid-warnings';
   if (!isRuleId(ruleArg)) {
     process.stderr.write(
       `error: unknown rule id "${ruleArg}"\nSee https://mermaidlint.com/rules/ for the full rule list.\n`,
@@ -280,8 +286,16 @@ function runExplain(args: string[]): number {
       ? defaultSeverity
       : `${defaultSeverity}; off by default on mermaid ${offByDefaultOn.join(', ')}`;
   const indent = (source: string) => source.replace(/^(?=.)/gm, '    ');
+  const about =
+    code === undefined
+      ? ''
+      : `${chalk.bold(code)} is the mermaid 13 warning code ${code.slice('mermaid/'.length)}, one of the codes the rule mermaid-warnings reports.\n\n`;
+  const configure =
+    code === undefined
+      ? `rules: { "${ruleArg}": "off" | "warn" | "error" }`
+      : `rules: { "${code}": "off" | "warn" | "error" } (this code), or { "${ruleArg}": ... } (every code)`;
   process.stdout.write(
-    `${chalk.bold(ruleArg)} (${severity}, ${docsScope})\n\n${formatRuleDescription(description)}.\n\nIncorrect:\n\n${indent(examples.incorrect)}\n\nCorrect:\n\n${indent(examples.correct)}\n\nConfigure: rules: { "${ruleArg}": "off" | "warn" | "error" }\nDocs: ${docsUrl}\n`,
+    `${about}${chalk.bold(ruleArg)} (${severity}, ${docsScope})\n\n${formatRuleDescription(description)}.\n\nIncorrect:\n\n${indent(examples.incorrect)}\n\nCorrect:\n\n${indent(examples.correct)}\n\nConfigure: ${configure}\nDocs: ${docsUrl}\n`,
   );
   return 0;
 }
