@@ -60,7 +60,7 @@ which already starts with `mermaid-`, keeps its name rather than become
 | `mermaid-no-orphan-nodes` | A node is declared but never connected | — (`all` only) |
 | `mermaid-prefer-explicit-participants` | Sequence participant used before being declared | — (`all` only) |
 | `mermaid-frontmatter-must-be-first` | Frontmatter below a comment or blank line, which mermaid 12 does not read | — (`all` only; see below) |
-| `mermaid-venn-no-sets` and the six others mermaid 13 reports itself | A defect mermaid 13 reports as a warning, which `mermaid-warnings` reports there | — (`all` only; see below) |
+| `mermaid-venn-no-sets` and the six others mermaid 13 reports itself | A defect mermaid 13 reports itself: the rule reports on mermaid 12, `mermaid-warnings` on 13 (see below) | ✅ |
 | `mermaid-warnings` | A warning mermaid 13 returns for a diagram it parses (see [below](#mermaid-warnings-and-the-shared-pass)) | ✅ |
 | `mermaid-format` | Diagram `mermaid-lint fmt` would change (report-only; see [below](#reporting-unformatted-diagrams-mermaid-format)) | — (`all` only) |
 
@@ -73,7 +73,10 @@ bundles. So it leaves out `mermaid-frontmatter-must-be-first`, a portability
 check that is `off` by default on mermaid 13, which reads frontmatter wherever
 it sits. A project on mermaid 12, or one whose diagrams must still render
 there, registers `mermaid.rules['frontmatter-must-be-first']` itself (or uses
-`all`); registered, it reports on mermaid 13 too.
+`all`); registered, it reports on mermaid 13 too. The seven rules mermaid 13
+reports itself are the other exception: they are `off` by default on 13 and
+still in `recommended`, because on mermaid 12 nothing else reports their
+defects (see [below](#mermaid-warnings-and-the-shared-pass)).
 
 It also leaves out the seven rules mermaid 13 reports in their place
 (`venn-no-sets`, `venn-duplicate-set`, `venn-duplicate-union`, `wardley-undefined-component`, `eventmodeling-undefined-frame`, `requirement-undefined-reference` and `railroad-duplicate-rule`, each `mermaid-` and the id here). Their defects are

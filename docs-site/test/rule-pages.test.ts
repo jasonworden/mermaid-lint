@@ -128,7 +128,7 @@ describe('rule pages', () => {
     const { body } = await rulePage('venn-no-sets');
     expect(body).toContain('| `off` (`error` on mermaid 12) |');
     expect(body).toMatch(
-      /this rule is off by default: mermaid reports the defect itself[\s\S]*```text\nexample\.mmd:\d+:\d+: warning: mermaid\/VENN_EMPTY: /,
+      /this rule is off by default: mermaid reports the defect itself[\s\S]*```text\nexample\.mmd:\d+:\d+: error: mermaid\/VENN_EMPTY: /,
     );
     expect(body).toContain('reports, with the rule set to `warn`:');
     expect(body).toMatch(/warning: venn-no-sets: /);

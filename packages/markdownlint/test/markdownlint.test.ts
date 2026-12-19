@@ -170,9 +170,11 @@ describe('@mermaid-lint/markdownlint — rules mermaid 13 reports itself', () =>
   const REPEATED_SET =
     '```mermaid\nvenn-beta\n  set A\n  set B\n  set A\n```\n';
 
-  it('leaves them out of recommended and keeps them in all', () => {
+  // On mermaid 12 nothing else reports these defects, so the rules stay
+  // registered; on 13 they report nothing (see the tests below).
+  it('keeps them in recommended and in all', () => {
     for (const id of GIVE_WAY) {
-      expect(recommended, id).not.toContain(rules[id]);
+      expect(recommended, id).toContain(rules[id]);
       expect(all, id).toContain(rules[id]);
     }
   });

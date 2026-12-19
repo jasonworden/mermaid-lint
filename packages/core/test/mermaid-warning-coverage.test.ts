@@ -91,7 +91,7 @@ async function probe(c: Case): Promise<Pick<Case, 'mermaid' | 'ours'>> {
   const fromMermaid = await lintMarkdown('a.mmd', c.body, {}, ONLY_MERMAID);
   const fromOurs = await lintMarkdown('a.mmd', c.body, {}, ONLY_OURS);
   expect(
-    [...fromMermaid, ...fromOurs].filter((d) => d.severity === 'error'),
+    [...fromMermaid, ...fromOurs].filter((d) => d.ruleId === 'mermaid'),
     'mermaid accepts the diagram',
   ).toEqual([]);
   return {

@@ -495,6 +495,49 @@ describe('MERMAID_WARNING_OVERLAPS', () => {
   }
 });
 
+describe('a code that stands in for a rule whose default is error', () => {
+  const EMPTY_VENN = 'venn-beta\n  title T\n';
+  const found = async (rules?: Record<string, string>) =>
+    (
+      await lintMarkdown(
+        'a.mmd',
+        EMPTY_VENN,
+        {},
+        resolveRules({ rules: { 'no-experimental': 'off', ...rules } }),
+      )
+    )
+      .filter((d) => d.ruleId !== 'require-acc-title')
+      .map((d) => [d.ruleId, d.severity]);
+
+  it('is an error by default, as the rule was', async () => {
+    expect(await found()).toEqual([['mermaid/VENN_EMPTY', 'error']]);
+  });
+
+  it('takes the severity set for the code', async () => {
+    expect(await found({ 'mermaid/VENN_EMPTY': 'warn' })).toEqual([
+      ['mermaid/VENN_EMPTY', 'warning'],
+    ]);
+  });
+
+  it('is silent with mermaid-warnings off', async () => {
+    expect(await found({ 'mermaid-warnings': 'off' })).toEqual([]);
+  });
+
+  it('leaves a code for a warn rule a warning', async () => {
+    const d = await lintMarkdown(
+      'a.mmd',
+      'venn-beta\n  set A\n  set B\n  set A\n',
+      {},
+      resolveRules({ rules: { 'no-experimental': 'off' } }),
+    );
+    expect(
+      d
+        .filter((x) => x.ruleId.startsWith('mermaid/'))
+        .map((x) => [x.ruleId, x.severity]),
+    ).toEqual([['mermaid/VENN_DUPLICATE', 'warning']]);
+  });
+});
+
 describe("a warning's related entries", () => {
   const mermaidFindings = async (body: string) =>
     (await lintMarkdown('a.mmd', body))

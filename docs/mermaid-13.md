@@ -173,9 +173,10 @@ returns no warnings, every rule below reports as before.
 What changes for you on mermaid 13:
 
 - **The finding's id.** These defects are reported as `mermaid/<CODE>`, at
-  `mermaid-warnings`' severity (`warn` by default), so `venn-no-sets` and
-  `eventmodeling-undefined-frame`, which default to `error`, no longer fail a
-  run unless `--strict` is set or the code is set to `error`.
+  `mermaid-warnings`' severity (`warn` by default). The codes that stand in
+  for `venn-no-sets` and `eventmodeling-undefined-frame`, which default to
+  `error`, are reported as errors, so those defects still fail a run without
+  `--strict`; set the code to `warn` to lower one.
 - **Config entries and directives naming the old rule** no longer affect these
   findings. `"venn-duplicate-set": "off"` does not silence
   `mermaid/VENN_DUPLICATE`; set `"mermaid/VENN_DUPLICATE": "off"` (or name the
@@ -188,11 +189,14 @@ What changes for you on mermaid 13:
   defect is still reported once.
 - **With `mermaid-warnings` off** and the rule left at its default, nothing
   reports these defects on 13. Turn the rule on to see them.
-- **markdownlint and ESLint.** Their `recommended` sets leave these seven
-  rules out and report the defects through `mermaid-warnings`, as the CLI
-  does. Their shared pass cannot see which rules you turned on, so on 13 the
-  rule itself reports nothing there, even when registered or turned on;
-  keep `mermaid-warnings` on to see the defects.
+- **markdownlint and ESLint.** They report these defects through
+  `mermaid-warnings`, as the CLI does. Their shared pass cannot see which
+  rules you turned on, so on 13 the rule itself reports nothing there, even
+  when registered or turned on; keep `mermaid-warnings` on to see the
+  defects. ESLint's `configs.recommended` leaves the seven rules `off`, and
+  reports `mermaid-warnings` as `warn`, so the two that were errors are
+  warnings there. markdownlint's `recommended` keeps the seven registered,
+  for a project on mermaid 12, where nothing else reports them.
 
 ### Verdicts differ from mermaid 12
 

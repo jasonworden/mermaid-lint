@@ -14,7 +14,9 @@ import {
   type MermaidWarningId,
   type ResolvedRules,
   type RuleId,
+  defaultSeverityOn,
   mermaidWarningSeverity,
+  severityOn,
 } from './rules.js';
 import { commonIndent, isDroppedComment } from './semantic/embedded.js';
 import type { SemanticWarning } from './semantic/index.js';
@@ -330,11 +332,24 @@ export function mermaidWarningFindings(
   const seen = new Set<string>();
   for (const w of warnings) {
     const id: MermaidWarningId = `mermaid/${w.code}`;
-    const severity = mermaidWarningSeverity(rules, id);
+    const own = overlappingRule(w, lines);
+    let severity = mermaidWarningSeverity(rules, id);
     if (severity === 'off') continue;
+    // A code that stands in for a rule whose default is `error` keeps that
+    // severity, so the defect still fails a run without `strict` (and the
+    // adapters that show errors only still show it). A setting for the code
+    // itself wins.
+    if (
+      rules[id] === undefined &&
+      own !== undefined &&
+      severityOn(rules, own, 13) === 'off' &&
+      // The rule's default where it is on: mermaid 12's.
+      defaultSeverityOn(own, 12) === 'error'
+    ) {
+      severity = 'error';
+    }
     const at = `${id} ${w.line}:${w.col}`;
     if (seen.has(at)) continue;
-    const own = overlappingRule(w, lines);
     if (reported.some((f) => f.rule === own && f.line === w.line)) continue;
     if (index.isSuppressed(id, w.line)) continue;
     seen.add(at);

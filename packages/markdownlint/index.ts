@@ -614,16 +614,22 @@ export const all: Rule[] = [
  * Excludes the higher-false-positive `off`-by-default rules
  * (`no-orphan-nodes`, `prefer-explicit-participants`), the portability check
  * `frontmatter-must-be-first` (`off` by default on mermaid 13; a project on
- * mermaid 12 registers it itself), the rules mermaid 13 reports itself
- * (`venn-no-sets` and six more; `mermaid-warnings` reports each defect) and
- * the report-only `mermaid-format` — opt into those via `all` or by
- * registering them individually.
+ * mermaid 12 registers it itself) and the report-only `mermaid-format` — opt
+ * into those via `all` or by registering them individually. The rules mermaid
+ * 13 reports itself (`venn-no-sets` and six more) are included for mermaid
+ * 12; on 13 they report nothing and `mermaid-warnings` reports each defect.
  */
 export const recommended: Rule[] = [
   syntaxRule,
-  ...ALL_RULE_IDS.filter((id) => defaultSeverityOn(id, 13) !== 'off').map(
-    (id) => semanticRules[id],
-  ),
+  ...ALL_RULE_IDS.filter(
+    (id) =>
+      defaultSeverityOn(id, 13) !== 'off' ||
+      // Off on 13 only because mermaid reports the defect there: on mermaid
+      // 12 nothing else does, so the rule stays registered. On 13 it reports
+      // nothing and `mermaid-warnings` reports the defect.
+      (overlappingMermaidWarnings(id).length > 0 &&
+        defaultSeverityOn(id, 12) !== 'off'),
+  ).map((id) => semanticRules[id]),
 ];
 
 // Default export is the `recommended` array. A markdownlint custom-rule module
