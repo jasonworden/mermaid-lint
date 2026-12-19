@@ -344,6 +344,30 @@ describe('formatBlockBody', () => {
     );
   });
 
+  // mermaid 13 accepts each of these keywords without `-beta` too; the two
+  // spellings name one type, so they get one layout.
+  it.each([
+    ['swimlane', ' LR\nsubgraph S\na --> b  \nend'],
+    ['block', '\ncolumns 2\nblock:g\na b\nend'],
+    ['cynefin', '\ncomplex\n"Probe"  \nclear\n"Do"'],
+    ['agentflow', ' TB\nflow F\nA --> B\nend'],
+    ['usecase', '\nactor U\nU --> Login  '],
+    ['wardley', '\ntitle T  \ncomponent A [0.1, 0.2]'],
+    ['packet', '\n0-7: "a"  \n\n\n8-15: "b"'],
+    ['architecture', '\ngroup g(cloud)[G]\nservice a(server)[A] in g  '],
+    ['radar', '\naxis A, B, C\ncurve c{1, 2, 3}  '],
+    ['xychart', '\nx-axis [a, b]\n\n\nline [1, 2]'],
+    ['sankey', '\n\nA,B,1\n\n\nB,C,2'],
+  ])('lays out %s and its -beta spelling alike', async (keyword, rest) => {
+    const plain = `${keyword}${rest}`;
+    const beta = `${keyword}-beta${rest}`;
+    expect((await validateWithMermaidJS(plain)).ok).toBe(true);
+    expect(formatBlockBody(plain)).toBe(
+      formatBlockBody(beta).replace(`${keyword}-beta`, keyword),
+    );
+    expect(formatBlockBody(beta)).not.toBe(beta);
+  });
+
   it('keeps the trailing whitespace of every class line', () => {
     const input = lines('classDiagram', 'class A  ', '  style A fill:#f00  ');
     expect(formatBlockBody(input)).toBe(
