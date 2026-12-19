@@ -139,6 +139,22 @@ describe('validateWithMermaid13Sync', () => {
     ).toEqual({ ok: true, warnings: [] });
   });
 
+  // mermaid loads the block pass embedded diagrams need on the first parse
+  // of a text with a block; preloading every diagram type does not load it.
+  it('validates an embedded diagram as the async path does', async () => {
+    const valid =
+      'flowchart LR\n  mermaid auth["Auth"] {\n    sequenceDiagram\n      A->>B: hi\n  }\n  auth --> B\n';
+    expect(validateWithMermaid13Sync(handle, valid)).toEqual({
+      ok: true,
+      warnings: [],
+    });
+    const broken =
+      'flowchart LR\n  mermaid auth["Auth"] {\n    sequenceDiagram\n      A->>: hi\n  }\n';
+    const sync = validateWithMermaid13Sync(handle, broken);
+    expect(sync).toEqual(await validateWithMermaid13(asyncInstance, broken));
+    expect(sync).toMatchObject({ ok: false, error: { line: 4 } });
+  });
+
   it('never passes a diagram that mermaid had not loaded what it needs for', () => {
     const stub = {
       version: '13.0.0',
