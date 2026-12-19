@@ -28,8 +28,10 @@ import type { SuppressionCounts } from './stats.js';
  * hashed the map is never reused.
  * 4: the key also holds each mermaid warning code the config sets
  * (`mermaid/<CODE>`), and entries carry findings under those ids.
+ * 5: a finding may carry `related` locations, which a schema-4 entry never
+ * holds, so its findings would replay without them.
  */
-const SCHEMA = 4;
+const SCHEMA = 5;
 
 /**
  * One diagram's lint result, as the formatters need it. Stored before any
@@ -151,7 +153,16 @@ function isDiagnostic(v: unknown): v is Diagnostic {
     typeof v.severity === 'string' &&
     isOptionalString(v.raw) &&
     isOptionalString(v.suggestion) &&
-    (v.fixable === undefined || typeof v.fixable === 'boolean')
+    (v.fixable === undefined || typeof v.fixable === 'boolean') &&
+    (v.related === undefined ||
+      (Array.isArray(v.related) &&
+        v.related.every(
+          (r) =>
+            isObject(r) &&
+            typeof r.line === 'number' &&
+            typeof r.column === 'number' &&
+            typeof r.message === 'string',
+        )))
   );
 }
 

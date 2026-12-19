@@ -72,7 +72,10 @@ interface DiagramResult {
     fixable?: boolean;
   };
   warnings: Array<
-    Pick<Diagnostic, 'ruleId' | 'message' | 'line' | 'column' | 'severity'>
+    Pick<
+      Diagnostic,
+      'ruleId' | 'message' | 'line' | 'column' | 'severity' | 'related'
+    >
   >;
 }
 
@@ -141,6 +144,7 @@ export async function runJsonMode(
       line: d.line,
       column: d.column,
       severity: d.severity,
+      ...(d.related !== undefined ? { related: d.related } : {}),
     });
     for (const block of blocks) {
       const { diagnostics } = block;

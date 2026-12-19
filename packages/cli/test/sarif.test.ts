@@ -162,6 +162,37 @@ describe('--format sarif', () => {
     }
   });
 
+  it('gives a result with related locations schema-valid relatedLocations', () => {
+    const tmp = tmpDir();
+    // A repeated venn set: the finding at body line 4 (file line 5), first
+    // declared at body line 2 (file line 3).
+    writeFileSync(
+      join(tmp, 'venn.md'),
+      '```mermaid\nvenn-beta\n  set A\n  set B\n  set A\n```\n',
+    );
+    writeFileSync(
+      join(tmp, '.mermaidlintrc.json'),
+      '{"rules":{"no-experimental":"off","require-acc-title":"off"}}',
+    );
+    const r = run(['--format', 'sarif', join(tmp, 'venn.md')], tmp);
+    const sarif = expectValidSarif(r.stdout);
+    const [result] = sarif.runs[0].results;
+    expect(result.ruleId).toBe('mermaid/VENN_DUPLICATE');
+    expect(result.locations[0].physicalLocation.region).toEqual({
+      startLine: 5,
+      startColumn: 3,
+    });
+    expect(result.relatedLocations).toEqual([
+      {
+        physicalLocation: {
+          artifactLocation: { uri: 'venn.md' },
+          region: { startLine: 3, startColumn: 3 },
+        },
+        message: { text: 'First declared here: `set A`.' },
+      },
+    ]);
+  });
+
   it('maps a syntax error to an error-level mermaid-syntax result at its 1-based position', () => {
     const tmp = tmpDir();
     writeFileSync(join(tmp, 'bad.md'), SYNTAX);

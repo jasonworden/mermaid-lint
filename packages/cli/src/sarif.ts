@@ -197,6 +197,20 @@ export function buildSarif(opts: {
             },
           },
         ],
+        ...(d.related !== undefined
+          ? {
+              relatedLocations: d.related.map((r) => ({
+                physicalLocation: {
+                  artifactLocation: { uri },
+                  region: {
+                    startLine: Math.max(1, r.line),
+                    startColumn: Math.max(1, r.column),
+                  },
+                },
+                message: { text: r.message },
+              })),
+            }
+          : {}),
         ...(Object.keys(properties).length > 0 ? { properties } : {}),
       };
     });
