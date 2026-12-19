@@ -33,9 +33,10 @@ export function runWithStdin(
  * that list, so a new alias needs a body here.
  */
 export const UNSUFFIXED_DIAGRAMS: Record<string, string> = {
-  architecture: 'architecture\n  group api(cloud)[API]\n',
+  architecture:
+    'architecture\n  service a(server)[A]\n  service b(database)[B]\n  a:R --> L:b\n',
   cynefin: 'cynefin\n  complex\n    "Investigate root cause"\n',
-  ishikawa: 'ishikawa\n  Problem\n    Cause A\n',
+  ishikawa: 'ishikawa\n  Problem\n    Cause A\n      Sub cause\n',
   packet: 'packet\n  0-15: "Src"\n',
   radar: 'radar\n  axis a, b\n  curve c{1, 2}\n',
   railroad: 'railroad\n  digit = choice(terminal("0"), terminal("1")) ;\n',

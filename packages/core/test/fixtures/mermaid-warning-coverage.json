@@ -554,14 +554,14 @@
     "name": "header railroad (no -beta)",
     "body": "railroad\n  a = terminal(\"x\") ;\n  a = terminal(\"y\") ;\n",
     "mermaid": [["RAILROAD_DUPLICATE_RULE", 3]],
-    "ours": []
+    "ours": [3]
   },
   {
     "rule": "railroad-duplicate-rule",
     "name": "header railroad-ebnf (no -beta)",
     "body": "railroad-ebnf\n  a = \"x\" ;\n  a = \"y\" ;\n",
     "mermaid": [["RAILROAD_DUPLICATE_RULE", 3]],
-    "ours": []
+    "ours": [3]
   },
   {
     "rule": "railroad-duplicate-rule",

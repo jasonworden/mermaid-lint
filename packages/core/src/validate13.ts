@@ -1,3 +1,4 @@
+import { ruleDiagramType } from './explain/diagram-types.js';
 // The mermaid 13 backend (#229), and the default: core bundles a mermaid 13,
 // and a project's own 13 comes here too.
 //
@@ -913,7 +914,9 @@ function placeInHost(
 ): ValidationError {
   if (error.structural || !mayEmbed(body)) return error;
   const lines = body.split('\n');
-  const afterSemicolon = EMBED_AFTER_SEMICOLON.has(detectDiagramType(body));
+  const afterSemicolon = EMBED_AFTER_SEMICOLON.has(
+    ruleDiagramType(detectDiagramType(body), 13),
+  );
   for (const embed of findEmbeddedDiagrams(lines, afterSemicolon)) {
     let thrown: unknown;
     try {

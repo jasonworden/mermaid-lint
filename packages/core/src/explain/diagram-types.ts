@@ -202,6 +202,32 @@ export function isKnownDiagramType(word: string): boolean {
 }
 
 /**
+ * The type the semantic rules key on for a header keyword: the `-beta`
+ * keyword for a spelling mermaid accepts without it (`treemap` →
+ * `treemap-beta`), the keyword itself otherwise. The rules were written
+ * against the `-beta` spellings, and mermaid 13 documents the plain ones as
+ * the same diagram, so both get the same rules. On mermaid 12 only the plain
+ * spellings 12 accepts map; the rest are its parse errors and stay as
+ * written. A trailing `:` (`radar:`, which radar's grammar allows) is kept.
+ *
+ * @internal
+ */
+export function ruleDiagramType(keyword: string, major: number): string {
+  const colon = keyword.endsWith(':') ? ':' : '';
+  const word = colon ? keyword.slice(0, -1) : keyword;
+  const info = INFO_BY_KEYWORD.get(word);
+  if (
+    info === undefined ||
+    word.endsWith('-beta') ||
+    !info.type.endsWith('-beta') ||
+    (major < 13 && MERMAID_13_ONLY.has(word))
+  ) {
+    return keyword;
+  }
+  return info.type + colon;
+}
+
+/**
  * Iterative two-row Levenshtein distance. Bails out early once every entry
  * in the current row already exceeds `maxDistance`, since the distance can
  * only grow from there.
