@@ -476,3 +476,31 @@ describe('a fence left open above a mermaid fence', () => {
     expect(await lint(md)).toEqual([]);
   });
 });
+
+describe('@mermaid-lint/remark — render option', () => {
+  const GANTT =
+    '# Plan\n\n```mermaid\ngantt\n  dateFormat YYYY-MM-DD\n  section A\n    Task A : 20\n```\n';
+  async function lintWith(render: unknown) {
+    return remark()
+      .use(remarkLint)
+      .use(remarkLintMermaid, { render } as never)
+      .process(GANTT);
+  }
+
+  it('is off by default: a gantt task with no start passes', async () => {
+    expect((await lintWith(undefined)).messages).toEqual([]);
+  });
+  it('reports what a render finds when set', async () => {
+    const { messages } = await lintWith(true);
+    expect(messages).toHaveLength(1);
+    expect(messages[0].line).toBe(7);
+    expect(messages[0].reason).toContain('has no start');
+  });
+  it('rejects a value that is not a boolean', async () => {
+    expect(
+      (await lintWith('yes')).messages.map((m) => m.reason).join('\n'),
+    ).toContain(
+      'remark-lint:mermaid: render must be true or false, got: "yes"',
+    );
+  });
+});

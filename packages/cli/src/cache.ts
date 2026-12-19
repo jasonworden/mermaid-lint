@@ -116,6 +116,8 @@ export function openLintCache(options: {
   cliVersion: string;
   /** The `mermaid` the run validates with: its version is part of the key. */
   mermaid: MermaidSource;
+  /** Whether the render check is on: it changes verdicts and findings. */
+  render: boolean;
   rules: ResolvedRules;
   fences: readonly FenceMarker[];
 }): LintCache {
@@ -127,6 +129,7 @@ export function openLintCache(options: {
         ...getEngineVersions(options.mermaid),
       },
       mermaidSource: options.mermaid.from,
+      render: options.render,
       node: process.versions.node,
       // Not the map itself: which rules the config named is recorded off its
       // entries, and it decides whether a rule off by default on one mermaid

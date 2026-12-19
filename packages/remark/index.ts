@@ -48,6 +48,14 @@ export interface Options {
    * `mermaid` is found.
    */
   mermaid?: MermaidSetting;
+  /**
+   * The render check: also render every diagram mermaid 13 parses, as a
+   * renderer would, so a defect only a render finds (a gantt task with no
+   * start) is an error, and render warnings with no position are reported at
+   * the diagram's first line. Off by default; does nothing on mermaid 12. It
+   * is not read from `.mermaidlintrc`.
+   */
+  render?: boolean;
 }
 
 /**
@@ -82,6 +90,13 @@ function readMermaid(mermaid: unknown): MermaidSetting | undefined {
   );
 }
 
+/** The `render` option, checked: anything but a boolean throws. */
+function readRender(render: unknown): boolean {
+  const problem = validateConfig({ render } as { render?: boolean });
+  if (problem) throw new Error(`remark-lint:mermaid: ${problem}`);
+  return render === true;
+}
+
 const remarkLintMermaid = lintRule<Root, Options>(
   {
     origin: 'remark-lint:mermaid',
@@ -93,6 +108,7 @@ const remarkLintMermaid = lintRule<Root, Options>(
     const fmt = readFmt(options.fmt);
     // Read at lint time: the project is wherever the linter runs.
     const mermaid = mermaidSource(readMermaid(options.mermaid), process.cwd());
+    const render = readRender(options.render);
     const source = String(file.value ?? '');
     const sourceLines = source.split('\n');
     let fmtFrom = 0; // 0-based start of the text since the last block ended
@@ -114,18 +130,20 @@ const remarkLintMermaid = lintRule<Root, Options>(
         .map((block) => [block.line, block]),
     );
     const reportAll = (block: Block): Promise<void> =>
-      blockToDiagnostics(block, resolved, { mermaid }).then((diagnostics) => {
-        for (const d of diagnostics) {
-          // Syntax errors always report; semantic warnings only in strict mode.
-          if (d.severity === 'error' || strict) {
-            file.message(
-              withId(d),
-              { line: d.line, column: d.column },
-              'remark-lint:mermaid',
-            );
+      blockToDiagnostics(block, resolved, { mermaid, render }).then(
+        (diagnostics) => {
+          for (const d of diagnostics) {
+            // Syntax errors always report; semantic warnings only in strict mode.
+            if (d.severity === 'error' || strict) {
+              file.message(
+                withId(d),
+                { line: d.line, column: d.column },
+                'remark-lint:mermaid',
+              );
+            }
           }
-        }
-      });
+        },
+      );
 
     visit(tree, 'code', (node: Code) => {
       if (!node.position) return;

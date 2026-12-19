@@ -48,7 +48,7 @@ describe('runWatch start-up order', () => {
       files: [file],
       rules: resolveRules(),
       fences: ['backtick', 'tilde'],
-      mermaid: BUNDLED,
+      engine: { mermaid: BUNDLED, render: false },
       strict: false,
       quiet: false,
     });

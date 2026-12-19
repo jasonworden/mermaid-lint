@@ -125,6 +125,14 @@ export interface ValidateOptions {
    * verdicts were checked against.
    */
   mermaid?: MermaidSource;
+  /**
+   * The render check: also render, with mermaid 13's `render`, every diagram
+   * its `parse` accepts, so what only a render rejects (a gantt task with no
+   * start) is the diagram's syntax error, and the warnings a render returns
+   * with no position are reported. Off by default. Ignored on the legacy
+   * mermaid 12 pipeline.
+   */
+  render?: boolean;
 }
 
 function getMermaid(source: MermaidSource): Promise<MermaidLike> {
@@ -531,13 +539,15 @@ type Verdict =
 async function runMermaidValidation(
   body: string,
   source: MermaidSource,
+  render = false,
 ): Promise<Verdict> {
   // Outside the try: a source that cannot load is the caller's problem to
   // report, not a verdict on this diagram.
   const { mermaid, major } = await host().loadMermaid(source);
   // mermaid 13, the default: a different parser with its own error shape
-  // (#229). Everything below is the legacy mermaid 12 pipeline.
-  if (major === 13) return validateWithMermaid13(mermaid, body);
+  // (#229). Everything below is the legacy mermaid 12 pipeline, which has no
+  // render check.
+  if (major === 13) return validateWithMermaid13(mermaid, body, { render });
   try {
     await mermaid.parse(body, { suppressErrors: false });
     return { ok: true as const };
@@ -626,7 +636,8 @@ async function runMermaidValidation(
  * for the full pipeline.
  *
  * @param body - Raw Mermaid diagram source.
- * @param options - Which `mermaid` to parse with (see {@link ValidateOptions}).
+ * @param options - Which `mermaid` to parse with, and whether to render too
+ *   (see {@link ValidateOptions}).
  * @returns `{ ok: true }` if mermaid.js parses it, else `{ ok: false, error }`.
  * @throws `MermaidSourceError` if `options.mermaid` cannot be loaded.
  * @public
@@ -635,7 +646,11 @@ export async function validateWithMermaidJS(
   body: string,
   options: ValidateOptions = {},
 ): Promise<{ ok: true } | { ok: false; error: ValidationError }> {
-  const verdict = await runMermaidValidation(body, options.mermaid ?? BUNDLED);
+  const verdict = await runMermaidValidation(
+    body,
+    options.mermaid ?? BUNDLED,
+    options.render,
+  );
   // mermaid 13's warnings reach a caller as `mermaid-warnings` findings,
   // through `validateBlock`; this verdict stays a verdict.
   return verdict.ok ? { ok: true } : verdict;
@@ -1303,9 +1318,9 @@ function withinBody(body: string, error: ValidationError): ValidationError {
  *   to {@link RULE_DEFAULTS}.
  * @param index - Suppression index to consult for semantic findings. Forwarded
  *   to {@link checkSemantics}.
- * @param options - Which `mermaid` gives the verdict (see
- *   {@link ValidateOptions}). Structural defects are reported without
- *   loading it.
+ * @param options - Which `mermaid` gives the verdict, and whether to render
+ *   too (see {@link ValidateOptions}). Structural defects are reported
+ *   without loading it.
  * @returns A {@link ValidationResult} carrying the verdict and any warnings.
  * @throws `MermaidSourceError` if `options.mermaid` cannot be loaded.
  * @public
@@ -1342,7 +1357,10 @@ export async function validateBlock(
   // mermaid.js is authoritative for error location and the final verdict. On
   // the legacy pipeline this is also the fallback for anything merman did not
   // accept (it may be stricter than mermaid on edge cases).
-  return afterParse(prepared, await runMermaidValidation(parsed, source));
+  return afterParse(
+    prepared,
+    await runMermaidValidation(parsed, source, options.render),
+  );
 }
 
 /**

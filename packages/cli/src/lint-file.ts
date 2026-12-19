@@ -16,6 +16,15 @@ import {
 import { countDirectives } from './stats.js';
 
 /**
+ * What decides a file's verdict besides its text, its rules and fences: which
+ * `mermaid` validates it, and whether the render check is on.
+ */
+export interface Engine {
+  mermaid: MermaidSource;
+  render: boolean;
+}
+
+/**
  * Reduce a {@link lintDocument} result to what the formatters and the tally
  * read: the findings, plus each block's line count and suppression counts.
  */
@@ -64,7 +73,7 @@ export async function lintContent(
   text: string,
   rules: ResolvedRules,
   fences: readonly FenceMarker[],
-  mermaid: MermaidSource,
+  engine: Engine,
   cache?: LintCache,
 ): Promise<CachedFile> {
   const hash = cache ? hashContent(text) : '';
@@ -73,7 +82,12 @@ export async function lintContent(
   const result = summarizeDocument(
     filePath,
     text,
-    await lintDocument(filePath, text, { fences, mermaid }, rules),
+    await lintDocument(
+      filePath,
+      text,
+      { fences, mermaid: engine.mermaid, render: engine.render },
+      rules,
+    ),
   );
   cache?.set(filePath, hash, result);
   return result;

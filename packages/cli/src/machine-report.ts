@@ -4,13 +4,12 @@ import {
   type Diagnostic,
   type EngineVersions,
   type FenceMarker,
-  type MermaidSource,
   type ResolvedRules,
   SYNTAX_RULE_ID,
   getEngineVersions,
 } from '@mermaid-lint/core';
 import type { LintCache } from './cache.js';
-import { lintContent } from './lint-file.js';
+import { type Engine, lintContent } from './lint-file.js';
 import {
   type SarifFileInput,
   type SarifReadError,
@@ -110,7 +109,7 @@ export async function runJsonMode(
   rules: ResolvedRules,
   strict: boolean,
   fences: readonly FenceMarker[],
-  mermaid: MermaidSource,
+  engine: Engine,
   { stdinEntry, cache, layout, unreadableExitCode = 1 }: RunOptions = {},
 ): Promise<number> {
   let failures = 0;
@@ -135,7 +134,7 @@ export async function runJsonMode(
       text,
       rules,
       fences,
-      mermaid,
+      engine,
       fileCache,
     );
     const toWarning = (d: Diagnostic) => ({
@@ -243,7 +242,7 @@ export async function runJsonMode(
 
   const output: JsonOutput = {
     version,
-    versions: getEngineVersions(mermaid),
+    versions: getEngineVersions(engine.mermaid),
     files: fileResults,
     summary: {
       files: fileResults.length,
@@ -270,7 +269,7 @@ export async function runSarifMode(
   rules: ResolvedRules,
   strict: boolean,
   fences: readonly FenceMarker[],
-  mermaid: MermaidSource,
+  engine: Engine,
   { stdinEntry, cache, layout, unreadableExitCode = 1 }: RunOptions = {},
 ): Promise<number> {
   let failures = 0;
@@ -291,7 +290,7 @@ export async function runSarifMode(
       text,
       rules,
       fences,
-      mermaid,
+      engine,
       fileCache,
     );
     // Each diagram's findings, then the document-level ones, at the

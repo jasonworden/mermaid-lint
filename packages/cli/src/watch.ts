@@ -1,13 +1,9 @@
 import { type FSWatcher, readFileSync, watch } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import type {
-  FenceMarker,
-  MermaidSource,
-  ResolvedRules,
-} from '@mermaid-lint/core';
+import type { FenceMarker, ResolvedRules } from '@mermaid-lint/core';
 import chalk from 'chalk';
 import type { CachedFile } from './cache.js';
-import { lintContent } from './lint-file.js';
+import { type Engine, lintContent } from './lint-file.js';
 import {
   createFindingCounts,
   printFindings,
@@ -18,7 +14,7 @@ export interface WatchOptions {
   files: string[];
   rules: ResolvedRules;
   fences: readonly FenceMarker[];
-  mermaid: MermaidSource;
+  engine: Engine;
   strict: boolean;
   quiet: boolean;
   /**
@@ -49,7 +45,7 @@ const CLEAR = '\x1b[2J\x1b[3J\x1b[H';
  * and the config is read once. Resolves with 0 on SIGINT or SIGTERM.
  */
 export async function runWatch(opts: WatchOptions): Promise<number> {
-  const { files, rules, fences, mermaid, strict, quiet } = opts;
+  const { files, rules, fences, engine, strict, quiet } = opts;
   const debounceMs = opts.debounceMs ?? 100;
   const showWarnings = !quiet || strict;
   const states = new Map<string, FileState>();
@@ -66,7 +62,7 @@ export async function runWatch(opts: WatchOptions): Promise<number> {
     }
     return {
       kind: 'linted',
-      result: await lintContent(file, text, rules, fences, mermaid),
+      result: await lintContent(file, text, rules, fences, engine),
     };
   };
 

@@ -9,7 +9,7 @@ const FORMATS: readonly string[] = ['text', 'json', 'sarif'];
 
 /**
  * Check the values of a loaded config that decide a lint run: `format`,
- * `fences`, `mermaid`, `rules` and `fmt`. A config file is untyped input, so a value can be
+ * `fences`, `mermaid`, `render`, `rules` and `fmt`. A config file is untyped input, so a value can be
  * anything despite what {@link MermaidLintConfig} declares.
  *
  * Every integration that honors a project config reports the same problem in
@@ -21,7 +21,7 @@ const FORMATS: readonly string[] = ['text', 'json', 'sarif'];
  * @public
  */
 export function validateConfig(config: MermaidLintConfig): string | undefined {
-  const { format, fences, mermaid, rules, fmt } = config as Record<
+  const { format, fences, mermaid, render, rules, fmt } = config as Record<
     string,
     unknown
   >;
@@ -36,6 +36,9 @@ export function validateConfig(config: MermaidLintConfig): string | undefined {
   }
   if (mermaid !== undefined && !isMermaidSetting(mermaid)) {
     return `mermaid must be "bundled" or "project", got: "${mermaid}"`;
+  }
+  if (render !== undefined && typeof render !== 'boolean') {
+    return `render must be true or false, got: ${JSON.stringify(render)}`;
   }
   if (rules !== undefined) {
     if (typeof rules !== 'object' || rules === null) {

@@ -47,7 +47,7 @@ Standalone `.mmd` file (coverage the markdownlint rule can't provide):
 - **Config-aware** — respects your project's mermaid-lint config file
   (`.mermaidlintrc`, `mermaid-lint.config.js`, the `mermaidLint` key in
   `package.json`, …). `strict`, `semantic`, per-rule `rules`, `fences`,
-  `fmt.indent` and `mermaid` settings all carry over from the CLI.
+  `fmt.indent`, `mermaid` and `render` settings all carry over from the CLI.
 - **Your project's mermaid** — with `"mermaid": "project"` in the config, a
   diagram is judged by the `mermaid` your project installs, not the bundled
   copy. See [Using your project's mermaid](#using-your-projects-mermaid).

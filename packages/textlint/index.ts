@@ -49,6 +49,14 @@ export interface Options {
    * `mermaid` is found.
    */
   mermaid?: MermaidSetting;
+  /**
+   * The render check: also render every diagram mermaid 13 parses, as a
+   * renderer would, so a defect only a render finds (a gantt task with no
+   * start) is an error, and render warnings with no position are reported at
+   * the diagram's first line. Off by default; does nothing on mermaid 12. It
+   * is not read from `.mermaidlintrc`.
+   */
+  render?: boolean;
 }
 
 /**
@@ -83,6 +91,13 @@ function readMermaid(mermaid: unknown): MermaidSetting | undefined {
   );
 }
 
+/** The `render` option, checked: anything but a boolean throws. */
+function readRender(render: unknown): boolean {
+  const problem = validateConfig({ render } as { render?: boolean });
+  if (problem) throw new Error(`@mermaid-lint/textlint: ${problem}`);
+  return render === true;
+}
+
 /**
  * textlint rule that validates Mermaid code blocks. Unlike ESLint, textlint
  * awaits a Promise returned from a node handler, so the rule can run core's
@@ -103,6 +118,7 @@ const reporter: TextlintRuleReporter<Options> = (context, options = {}) => {
   const fmt = readFmt(options?.fmt);
   // Read at lint time: the project is wherever the linter runs.
   const mermaid = mermaidSource(readMermaid(options?.mermaid), process.cwd());
+  const render = readRender(options?.render);
   // textlint calls the reporter once per file and visits code blocks in
   // document order, so this tracks where the previous Mermaid block ended.
   let fmtFrom = 0;
@@ -127,7 +143,7 @@ const reporter: TextlintRuleReporter<Options> = (context, options = {}) => {
         );
         const open = leftOpen.get(node.loc.start.line);
         if (!open) return;
-        return blockToDiagnostics(open, resolved, { mermaid }).then(
+        return blockToDiagnostics(open, resolved, { mermaid, render }).then(
           (diagnostics) => {
             for (const d of diagnostics) {
               if (d.severity !== 'error' && !strict) continue;
@@ -175,7 +191,7 @@ const reporter: TextlintRuleReporter<Options> = (context, options = {}) => {
       };
 
       // Returning the Promise makes textlint wait for async validation.
-      return blockToDiagnostics(block, resolved, { mermaid }).then(
+      return blockToDiagnostics(block, resolved, { mermaid, render }).then(
         (diagnostics) => {
           const nodeSource = getSource(node);
           const sourceLines = nodeSource.split('\n');

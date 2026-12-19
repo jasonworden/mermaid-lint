@@ -422,3 +422,21 @@ describe('computeFix', () => {
     if (fixed !== null) expect(fixed).not.toBe(md);
   });
 });
+
+describe('computeMermaidDiagnostics — render', () => {
+  const GANTT =
+    'gantt\n  dateFormat YYYY-MM-DD\n  section A\n    Task A : 20\n';
+
+  it('is off by default', async () => {
+    expect(await computeMermaidDiagnostics('plan.mmd', GANTT)).toEqual([]);
+  });
+  it("reports what a render finds with the config's render on", async () => {
+    const diags = await computeMermaidDiagnostics('plan.mmd', GANTT, {
+      render: true,
+    });
+    expect(diags).toHaveLength(1);
+    expect(diags[0].startLine).toBe(3);
+    expect(diags[0].severity).toBe('error');
+    expect(diags[0].message).toContain('has no start');
+  });
+});

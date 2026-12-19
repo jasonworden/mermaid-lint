@@ -9,6 +9,7 @@
 // logic here, so removing the 12 pipeline later is deleting code from
 // `validate.ts` and leaving this file alone.
 import { fixBlockBody } from './fix.js';
+import { locateHeader } from './header.js';
 import type { Mermaid13Handle, MermaidLike } from './mermaid-types.js';
 import {
   type MermaidWarningId,
@@ -18,7 +19,11 @@ import {
   mermaidWarningSeverity,
   severityOn,
 } from './rules.js';
-import { commonIndent, isDroppedComment } from './semantic/embedded.js';
+import {
+  commonIndent,
+  findEmbeddedDiagrams,
+  isDroppedComment,
+} from './semantic/embedded.js';
 import type { SemanticRelated, SemanticWarning } from './semantic/index.js';
 import type { SuppressionIndex } from './suppress.js';
 import type { ValidationError } from './validate.js';
@@ -51,6 +56,26 @@ export interface Mermaid13Warning {
    * start of its range; absent when there is none.
    */
   related?: SemanticRelated[];
+  /**
+   * Set when mermaid gave the warning no range (a render-stage warning such
+   * as `GANTT_UNKNOWN_TASK`): `line` and `col` are then the diagram's first
+   * line, column 1 (see {@link rangelessWarnings}), not a place mermaid named.
+   */
+  rangeless?: true;
+}
+
+/**
+ * Options for {@link validateWithMermaid13}.
+ *
+ * @internal
+ */
+export interface Mermaid13Options {
+  /**
+   * Render a diagram `parse` accepts, as a renderer would (the render check):
+   * a throw is the diagram's syntax error, and the warnings rendering returns
+   * with no range are reported too (see {@link rangelessWarnings}).
+   */
+  render?: boolean;
 }
 
 /** What the mermaid 13 backend says about a diagram. */
@@ -189,10 +214,10 @@ const LISTS_OCCURRENCES: ReadonlySet<string> = new Set([
  * Context goes on the findings as `related` (see {@link assignContext}),
  * each entry made one sentence on one line, as an occurrence's message is.
  *
- * Only a warning with a `range` is kept. `renderSync` also returns what the
+ * Only a warning with a `range` is kept here. A render also returns what the
  * renderer warns about (`GANTT_UNKNOWN_TASK`, `STYLE_VALUE_DROPPED`), with no
- * position, and `parse` never sees those; keeping only the positioned ones
- * makes the two paths, and so the CLI and the ESLint plugin, report the same.
+ * position, and `parse` never sees those: {@link rangelessWarnings} reads
+ * them, from a render only.
  */
 function positionedWarnings(result: unknown, text: string): Mermaid13Warning[] {
   const warnings = isRecord(result) ? result.warnings : undefined;
@@ -242,6 +267,71 @@ function positionedWarnings(result: unknown, text: string): Mermaid13Warning[] {
         context,
       ),
     );
+  }
+  return out;
+}
+
+/**
+ * Render-stage codes that describe mermaid-lint's own renderer rather than
+ * the diagram: each says an extension mermaid-lint's mermaid 13 does not
+ * register (`@mermaid-js/layout-elk`, an icons or math extension) is
+ * missing, and a site that renders with it would draw the diagram fully. Two
+ * are deprecated aliases mermaid 13.0.0 sends beside the new code. Checked on
+ * 13.0.0 with an elk layout, an icon shape, an architecture icon and `$$`
+ * math in a flowchart and a sequence diagram; none of them is reported.
+ */
+const RENDERER_CODES: ReadonlySet<string> = new Set([
+  'ICON_UNAVAILABLE',
+  'LOOK_REMOVED',
+  'SEQUENCE_MATH',
+]);
+
+/**
+ * Whether a render-stage code describes the renderer (see
+ * {@link RENDERER_CODES}). mermaid builds a missing layout's code from the
+ * layout's name (`ELK_NOT_INSTALLED`, `TIDY_TREE_NOT_INSTALLED`,
+ * `GRID_NOT_INSTALLED`) and names what an extension would have drawn
+ * `<WHAT>_NOT_RENDERED` (icons, math, HTML in labels), so the two endings are
+ * matched and not listed.
+ */
+function isRendererCode(code: string): boolean {
+  return (
+    RENDERER_CODES.has(code) ||
+    code.endsWith('_NOT_INSTALLED') ||
+    code.endsWith('_NOT_RENDERED')
+  );
+}
+
+/**
+ * The warnings in what a render returned that carry no range, at the
+ * diagram's first line (its type keyword, after front matter and comments),
+ * column 1: mermaid names no place, and that line is where a reader looks for
+ * what is wrong with the diagram as a whole.
+ *
+ * A render returns every warning `parse` returns too, with its range, and an
+ * embedded diagram's at their place in the host; those are read by
+ * {@link positionedWarnings} (and, on the async path, `embeddedWarnings`),
+ * so only the rangeless ones are taken here. One with the code and message of
+ * a warning in `known` is left out, so a warning is never reported twice, nor
+ * is one of {@link RENDERER_CODES}.
+ */
+function rangelessWarnings(
+  result: unknown,
+  text: string,
+  known: readonly Mermaid13Warning[],
+): Mermaid13Warning[] {
+  const warnings = isRecord(result) ? result.warnings : undefined;
+  if (!Array.isArray(warnings)) return [];
+  const out: Mermaid13Warning[] = [];
+  let line: number | undefined;
+  for (const w of warnings) {
+    if (!isRecord(w) || rangeOf(w) !== undefined) continue;
+    const code = String(w.code);
+    if (isRendererCode(code)) continue;
+    const message = oneLine(String(w.message));
+    if (known.some((k) => k.code === code && k.message === message)) continue;
+    line ??= locateHeader(text.split('\n')).line;
+    out.push({ code, message, line, col: 1, rangeless: true });
   }
   return out;
 }
@@ -333,6 +423,36 @@ export const MERMAID_WARNING_OVERLAPS: Readonly<Record<string, RuleId>> = {
 };
 
 /**
+ * {@link MERMAID_WARNING_OVERLAPS} for a warning a render returns with no
+ * range (see {@link rangelessWarnings}): such a warning has no line to
+ * compare, so it is dropped when its rule reported any finding in the block.
+ * mermaid 13.0.0 raises each of these once per diagram, naming every
+ * occurrence in one message (`No task has the id "zz", "yy"`), so the rule's
+ * findings, one per occurrence and each at its line, are the report; with the
+ * rule off, the warning is. Found by rendering every rule example's
+ * `incorrect` diagram and listing the rangeless codes:
+ *
+ * - `EMBED_CONFIG_IGNORED`: an embedded diagram's config sets more than a
+ *   diagram section (`embedded-config-ignored`).
+ * - `GANTT_UNKNOWN_TASK`: an `after` names no task
+ *   (`gantt-undefined-dependency`).
+ * - `JOURNEY_SCORE`: a score outside 0 to 5 (`journey-score-out-of-range`).
+ * - `VENN_ZERO_SET`: a set of size 0 (`venn-non-positive-size`, which
+ *   reports a zero alone on 13).
+ * - `XYCHART_MISSING_VALUE`: a series shorter than the axis
+ *   (`xychart-series-length-mismatch`).
+ *
+ * The `correct` diagrams return none.
+ */
+const RANGELESS_OVERLAPS: Readonly<Record<string, RuleId>> = {
+  EMBED_CONFIG_IGNORED: 'embedded-config-ignored',
+  GANTT_UNKNOWN_TASK: 'gantt-undefined-dependency',
+  JOURNEY_SCORE: 'journey-score-out-of-range',
+  VENN_ZERO_SET: 'venn-non-positive-size',
+  XYCHART_MISSING_VALUE: 'xychart-series-length-mismatch',
+};
+
+/**
  * The mermaid 13 warning ids that report what `ruleId` reports, one per code
  * {@link MERMAID_WARNING_OVERLAPS} maps to the rule, in that table's order;
  * empty for a rule no code overlaps. A rule that is `off` by default on
@@ -358,6 +478,7 @@ function overlappingRule(
   warning: Mermaid13Warning,
   lines: readonly string[],
 ): RuleId | undefined {
+  if (warning.rangeless) return RANGELESS_OVERLAPS[warning.code];
   // mermaid reads a keyword in any case (`SET A`), so the word is lowered.
   const word = (lines[warning.line - 1] ?? '')
     .slice(warning.col - 1)
@@ -370,6 +491,41 @@ function overlappingRule(
 }
 
 /**
+ * How to read, from a rangeless warning's message, the names of what it warns
+ * about, for the codes whose one warning can hold a defect its rule does not
+ * report: a `click` on an unknown gantt task (the rule reads `after` and
+ * `until` only), a journey score that is not a number (the rule reads
+ * numbers). Checked on mermaid 13.0.0's wording; a code not listed is taken as
+ * covered whenever its rule reports in the block.
+ */
+const RANGELESS_NAMES: Readonly<Record<string, RegExp>> = {
+  GANTT_UNKNOWN_TASK: /has the id "([^"]+)"/g,
+  JOURNEY_SCORE: /"([^"]+)" \(/g,
+};
+
+/**
+ * Whether the findings of `rule` among `reported` cover what a rangeless
+ * warning is about. With no line to compare, the names decide, for the codes
+ * in {@link RANGELESS_NAMES}: the warning is covered when each name it gives
+ * is in one of the rule's messages. Otherwise it is reported beside the
+ * rule's findings, since it is the only report of the other defect.
+ */
+function namesAllOf(
+  warning: Mermaid13Warning,
+  reported: readonly SemanticWarning[],
+  rule: RuleId,
+): boolean {
+  const pattern = RANGELESS_NAMES[warning.code];
+  if (pattern === undefined) return true;
+  const names = [...warning.message.matchAll(pattern)].map((m) => m[1]);
+  const text = reported
+    .filter((f) => f.rule === rule)
+    .map((f) => f.message)
+    .join('\n');
+  return names.every((name) => text.includes(name));
+}
+
+/**
  * Turn the warnings mermaid 13 returned for a block, one per occurrence (see
  * {@link positionedWarnings}), into findings with the id `mermaid/<CODE>`, as
  * the semantic pass turns a rule's findings into warnings: at the code's
@@ -378,8 +534,9 @@ function overlappingRule(
  * suppression directive naming the code, `mermaid-warnings` or `all` covers.
  * An occurrence is dropped where `reported`, the block's semantic findings,
  * has one of the rule it maps to on its line (see
- * {@link MERMAID_WARNING_OVERLAPS}), and where a finding of the same id is
- * already at its line and column.
+ * {@link MERMAID_WARNING_OVERLAPS}; for a rangeless warning, anywhere in the
+ * block: {@link RANGELESS_OVERLAPS}), and where a finding of the same id is
+ * already at its line and column (and, rangeless, with its message).
  *
  * @param reported - The findings the semantic pass reported for the block,
  *   suppressed ones already left out.
@@ -414,9 +571,21 @@ export function mermaidWarningFindings(
     ) {
       severity = 'error';
     }
-    const at = `${id} ${w.line}:${w.col}`;
+    // Every rangeless warning shares one position, so its message tells two
+    // apart.
+    const at = `${id} ${w.line}:${w.col}${w.rangeless ? ` ${w.message}` : ''}`;
     if (seen.has(at)) continue;
-    if (reported.some((f) => f.rule === own && f.line === w.line)) continue;
+    if (
+      reported.some(
+        (f) =>
+          f.rule === own &&
+          (w.rangeless === true
+            ? namesAllOf(w, reported, own)
+            : f.line === w.line),
+      )
+    ) {
+      continue;
+    }
     if (index.isSuppressed(id, w.line)) continue;
     seen.add(at);
     out.push({
@@ -479,6 +648,9 @@ function withFix(error: ValidationError, body: string): ValidationError {
   return { ...error, suggestion: fixed, fixable: true };
 }
 
+/** The id a render check gives mermaid's `render`; nothing reads the SVG. */
+const RENDER_ID = 'mermaid-lint-render-check';
+
 /**
  * Validate raw diagram source with a loaded mermaid 13.
  *
@@ -488,13 +660,26 @@ function withFix(error: ValidationError, body: string): ValidationError {
  * diagram that parses comes with the warnings mermaid returned for it that
  * carry a position (see {@link positionedWarnings}).
  *
+ * With `options.render` (the render check), a diagram that parses is also
+ * drawn with mermaid's async `render`, which needs no DOM. What it throws is
+ * the diagram's error, placed as {@link validateWithMermaid13Sync} places
+ * what `renderSync` throws, and the warnings it returns with no range are
+ * added (see {@link rangelessWarnings}). `render` and not `renderSync`:
+ * `renderSync` needs every diagram type and theme preloaded, which this
+ * instance (from `loadMermaid`) is not, and `render` loads what one text
+ * needs. The two return the same errors and warnings (checked on 13.0.0 with
+ * the gantt task defects and every rangeless code `validate13.test.ts`
+ * names).
+ *
  * @param mermaid - An instance from mermaid 13's `createMermaid()`.
  * @param body - Raw Mermaid diagram source, front matter and comments included.
+ * @param options - Whether to render too (see {@link Mermaid13Options}).
  * @internal
  */
 export async function validateWithMermaid13(
   mermaid: MermaidLike,
   body: string,
+  options: Mermaid13Options = {},
 ): Promise<Mermaid13Verdict> {
   let result: unknown;
   try {
@@ -510,9 +695,38 @@ export async function validateWithMermaid13(
   } catch {
     embedded = [];
   }
+  const warnings = [...positionedWarnings(result, body), ...embedded];
+  if (!options.render) return { ok: true, warnings };
+  // Rendering the host renders its embedded diagrams too: their rangeless
+  // warnings come back here, and `embeddedWarnings` above only parses them.
+  let rendered: unknown;
+  try {
+    const { render } = mermaid as {
+      render?: (id: string, text: string) => Promise<unknown>;
+    };
+    if (typeof render !== 'function') {
+      return {
+        ok: false,
+        error: {
+          message:
+            'this diagram was not render-checked: this mermaid 13 has no render()',
+          structural: true,
+        },
+      };
+    }
+    rendered = await render.call(mermaid, RENDER_ID, body);
+  } catch (err: unknown) {
+    // `render` has loaded every type and theme this text needs, so its
+    // embedded diagrams can be drawn again synchronously to place the error.
+    const { renderSync } = mermaid as { renderSync?: RenderSync };
+    return {
+      ok: false,
+      error: located(err, body, renderSync?.bind(mermaid)),
+    };
+  }
   return {
     ok: true,
-    warnings: [...positionedWarnings(result, body), ...embedded],
+    warnings: [...warnings, ...rangelessWarnings(rendered, body, warnings)],
   };
 }
 
@@ -610,12 +824,15 @@ async function embeddedWarnings(
 }
 
 /**
- * The synchronous twin of {@link validateWithMermaid13}, for hosts that cannot
- * await (an ESLint rule). It runs mermaid's `renderSync`, which throws the same
- * errors `parse` rejects with and returns the same warnings, plus render
- * warnings with no position, which are left out. The handle has every
- * diagram type and theme preloaded, so a `NOT_LOADED` error is never a pass: it
- * is reported, and never suppressible.
+ * The synchronous twin of {@link validateWithMermaid13} with the render check
+ * on, for hosts that cannot await (an ESLint rule). It runs mermaid's
+ * `renderSync`, which throws the same errors `parse` rejects with, and those
+ * only a render finds (the gantt task defects), and returns the same
+ * warnings, plus render warnings with no position, which are reported as the
+ * render check reports them (see {@link rangelessWarnings}). It cannot parse
+ * without rendering, so there is no render check to turn off. The handle has
+ * every diagram type and theme preloaded, so a `NOT_LOADED` error is never a
+ * pass: it is reported, and never suppressible.
  *
  * @internal
  */
@@ -623,17 +840,80 @@ export function validateWithMermaid13Sync(
   handle: Mermaid13Handle,
   body: string,
 ): Mermaid13Verdict {
+  let result: unknown;
+  const renderSync: RenderSync = (text) => handle.mermaid.renderSync(text);
   try {
-    const result = handle.mermaid.renderSync(body);
-    return { ok: true, warnings: positionedWarnings(result, body) };
+    result = renderSync(body);
   } catch (err: unknown) {
-    return { ok: false, error: located(err, body) };
+    return { ok: false, error: located(err, body, renderSync) };
   }
+  const warnings = positionedWarnings(result, body);
+  return {
+    ok: true,
+    warnings: [...warnings, ...rangelessWarnings(result, body, warnings)],
+  };
 }
 
-/** The error for what mermaid 13 threw on `body`, placed and with its fix. */
-function located(err: unknown, body: string): ValidationError {
-  return withFix(onContentLine(toValidationError(err), body), body);
+/** A synchronous render: mermaid 13's `renderSync`. */
+type RenderSync = (text: string) => unknown;
+
+/**
+ * The error for what mermaid 13 threw on `body`, placed and with its fix.
+ * `renderSync` is given for what a render threw (see {@link placeInHost}).
+ */
+function located(
+  err: unknown,
+  body: string,
+  renderSync?: RenderSync,
+): ValidationError {
+  const error = toValidationError(err);
+  const placed =
+    renderSync === undefined ? error : placeInHost(error, body, renderSync);
+  return withFix(onContentLine(placed, body), body);
+}
+
+/**
+ * Move an error a render threw for an embedded diagram into the host's lines.
+ *
+ * mermaid 13.0.0 places an error it raises while drawing an embedded diagram
+ * (a gantt task with no start in a `mermaid id { ... }` block) in the inner
+ * diagram's own text, its common indentation removed, not in the host's; a
+ * syntax error there it places in the host. So each embedded diagram is
+ * drawn alone, and the first that throws the same message is where the error
+ * is: its place there (found the same way, for a block inside a block) is
+ * moved into the host. An error none of them throws is the host's own and
+ * stays where mermaid put it. One drawn alone takes its config from itself
+ * rather than the host, which only matters for a message that names a
+ * setting.
+ */
+function placeInHost(
+  error: ValidationError,
+  body: string,
+  renderSync: RenderSync,
+): ValidationError {
+  if (error.structural || !mayEmbed(body)) return error;
+  const lines = body.split('\n');
+  for (const embed of findEmbeddedDiagrams(lines)) {
+    let thrown: unknown;
+    try {
+      renderSync(embed.body);
+      continue;
+    } catch (err: unknown) {
+      thrown = err;
+    }
+    const own = toValidationError(thrown);
+    if (own.message !== error.message) continue;
+    const inner = placeInHost(own, embed.body, renderSync);
+    if (inner.line === undefined) return error;
+    const indent = commonIndent(lines.slice(embed.opener, embed.close - 1));
+    const { col: _col, ...rest } = error;
+    return {
+      ...rest,
+      line: embed.opener + inner.line,
+      ...(inner.col !== undefined ? { col: inner.col + indent } : {}),
+    };
+  }
+  return error;
 }
 
 /** Turn what mermaid 13 threw into a {@link ValidationError}. */

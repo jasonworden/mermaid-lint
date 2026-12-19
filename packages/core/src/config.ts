@@ -48,6 +48,14 @@ export interface MermaidLintConfig {
    */
   mermaid?: MermaidSetting;
   /**
+   * The render check: also render every diagram mermaid 13 parses, as a
+   * renderer would, so a defect only a render finds (a gantt task with no
+   * start) is an error, and the warnings a render returns with no position
+   * are reported. Off by default; the CLI's `--render` turns it on too. It
+   * does nothing on mermaid 12.
+   */
+  render?: boolean;
+  /**
    * Settings for `mermaid-lint fmt` (and anything else that formats with
    * `formatText`, such as the MCP server's `format_mermaid`), so every
    * formatter in a repo agrees with the one its CI runs. `indent` is one

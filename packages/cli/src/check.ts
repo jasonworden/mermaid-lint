@@ -8,7 +8,7 @@ import chalk from 'chalk';
 import { parseArgs } from './args.js';
 import { openLintCache } from './cache.js';
 import { DIFF_STYLE, unifiedDiff } from './diff.js';
-import { lintContent } from './lint-file.js';
+import { type Engine, lintContent } from './lint-file.js';
 import {
   type LayoutCheck,
   runJsonMode,
@@ -28,13 +28,13 @@ export const CHECK_FIX_HINT = 'mermaid-lint fix';
 export function printCheckHelp(
   out: NodeJS.WritableStream = process.stdout,
 ): void {
-  out.write(`Usage: mermaid-lint check [--diff] [--format text|json|sarif] [--cache] [--cache-location <path>] [--strict] [--quiet] [--no-semantic] [--all] [--changed | --since <ref>] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [paths...] [-]
+  out.write(`Usage: mermaid-lint check [--diff] [--format text|json|sarif] [--cache] [--cache-location <path>] [--strict] [--quiet] [--no-semantic] [--render] [--all] [--changed | --since <ref>] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [paths...] [-]
 
 Lint every diagram, then check its layout as mermaid-lint fmt --check does,
 in one pass over one set of files: the check to run in CI and pre-commit.
 Both checks always run, so one run reports everything. Files are found as
 mermaid-lint finds them, and the config file applies as it does to each
-command: "rules", "semantic" and "strict" to the lint, "fmt.indent" to the
+command: "rules", "semantic", "strict" and "render" to the lint, "fmt.indent" to the
 layout check, and "files", "ignore", "extensions" and "fences" to both.
 check writes nothing.
 
@@ -54,6 +54,7 @@ on stderr, as fmt notes it, and is not a failure.
   --quiet            Print only failures and the summary: no warnings (unless
                      --strict), no progress, no left-unformatted notes.
   --no-semantic      Disable all semantic rule checks.
+  --render           Lint with the render check, as mermaid-lint --render does.
   --all, --no-gitignore, --include, --exclude, --ext, --changed, --since
                      Choose files as for a lint run; see mermaid-lint --help.
   --format json      The lint run's JSON report on stdout, plus each file's
@@ -99,7 +100,9 @@ export async function runCheck(argv: string[]): Promise<number> {
   }
   const prepared = await prepareRun(args);
   if (typeof prepared === 'number') return prepared;
-  const { files, rules, strict, fences, mermaid, stdinEntry } = prepared;
+  const { files, rules, strict, fences, mermaid, render, stdinEntry } =
+    prepared;
+  const engine: Engine = { mermaid, render };
   if (stdinEntry && files.length > 0) {
     // As for fmt: one document per run when it comes from stdin.
     process.stderr.write('error: - cannot be combined with paths for check\n');
@@ -115,6 +118,7 @@ export async function runCheck(argv: string[]): Promise<number> {
           location: args.cacheLocation,
           cliVersion: version,
           mermaid,
+          render,
           rules,
           fences,
         })
@@ -150,7 +154,7 @@ export async function runCheck(argv: string[]): Promise<number> {
     };
     const run = args.format === 'json' ? runJsonMode : runSarifMode;
     // An unreadable file exits 2, as in check's text mode.
-    const code = await run(files, rules, strict, fences, mermaid, {
+    const code = await run(files, rules, strict, fences, engine, {
       stdinEntry,
       cache,
       layout,
@@ -187,7 +191,7 @@ export async function runCheck(argv: string[]): Promise<number> {
   ) => {
     printFindings(
       name,
-      await lintContent(path, text, rules, fences, mermaid, fileCache),
+      await lintContent(path, text, rules, fences, engine, fileCache),
       showWarnings,
       counts,
     );

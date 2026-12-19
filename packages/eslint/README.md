@@ -236,13 +236,23 @@ differences from the language mode above. Each is pinned by a test in
 ## Known difference from the CLI
 
 The plugin validates with mermaid 13's `renderSync`, the only synchronous
-call that gives mermaid's verdict; the CLI validates with `parse`. The two
-agree on every diagram checked except some **gantt** task defects (a task
-with no start, a trailing comma after a task's last field, too many fields):
-`renderSync` rejects them and `parse` accepts them, because mermaid compiles
-gantt tasks when it renders. On those, ESLint reports an error the CLI does
-not, and the diagram would not render. See
-[The synchronous path](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#the-synchronous-path).
+call that gives mermaid's verdict, so it always renders. The CLI renders only
+with its render check on (`"render": true` in the config, or `--render`);
+with it, the two agree, which a test holds them to. Without it, the CLI
+validates with `parse` alone, and two things differ:
+
+- **Some gantt task defects** (a task with no start, a trailing comma after a
+  task's last field, too many fields): `renderSync` rejects them and `parse`
+  accepts them, because mermaid compiles gantt tasks when it renders. ESLint
+  reports an error the CLI does not, and the diagram would not render.
+- **mermaid's warnings with no position** (a dropped `style` property, an
+  unknown gantt dependency): only a render returns them. ESLint reports each
+  at the diagram's first line, as `mermaid-warnings`; the CLI does not.
+
+See
+[The synchronous path](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#the-synchronous-path)
+and
+[Render check](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#render-check).
 
 ### `mermaid-warnings` and the shared pass
 
