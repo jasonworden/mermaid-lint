@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import type { ConfigObject } from '@eslint/core';
-import { RULE_DEFAULTS, type RuleId } from '@mermaid-lint/core';
+import { type RuleId, defaultSeverityOn } from '@mermaid-lint/core';
 import { mermaidLanguage } from './src/language.js';
 import { rules } from './src/rules.js';
 import { getHandle, preload } from './src/state.js';
@@ -19,8 +19,8 @@ const plugin = {
   meta: {
     name: '@mermaid-lint/eslint-plugin',
     /**
-     * The package's version, plus the project's mermaid as build metadata
-     * once `preload()` has resolved (`0.78.1-beta.0+mermaid.13.0.0`).
+     * The package's version, plus the loaded mermaid's as build metadata
+     * once `preload()` has resolved (`0.79.0-beta.0+mermaid.13.0.0`).
      * `eslint --cache` hashes this, so a mermaid upgrade, which can change
      * verdicts, invalidates cached results as a plugin upgrade does.
      */
@@ -63,9 +63,12 @@ function config(
   ];
 }
 
-/** `syntax` as an error and each core rule at core's default severity. */
+/**
+ * `syntax` as an error and each core rule at core's default severity on
+ * mermaid 13, the only major the plugin runs.
+ */
 plugin.configs.recommended = config('recommended', (id) =>
-  id === 'syntax' ? 'error' : RULE_DEFAULTS[id as RuleId],
+  id === 'syntax' ? 'error' : defaultSeverityOn(id as RuleId, 13),
 );
 /** Every rule as an error, as `strict` turns every check on elsewhere. */
 plugin.configs.all = config('all', () => 'error');

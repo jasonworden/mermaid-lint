@@ -12,6 +12,7 @@ import {
   c4UndefinedRelationshipStyleEndpoint,
 } from './rules/c4.js';
 import { classDuplicateClass, noDuplicateMethods } from './rules/class.js';
+import { embeddedConfigIgnored } from './rules/embedded.js';
 import {
   erDuplicateAttribute,
   erDuplicateEntity,
@@ -138,6 +139,7 @@ import {
   xychartNoSeries,
   xychartSeriesLengthMismatch,
 } from './rules/xychart.js';
+import { zenumlEmptyGroup, zenumlLateAlias } from './rules/zenuml.js';
 import type { Rule } from './types.js';
 
 export const RULES: Rule[] = [
@@ -241,6 +243,9 @@ export const RULES: Rule[] = [
   ishikawaDuplicateSibling,
   clickTargetNotFound,
   railroadDuplicateRule,
+  zenumlLateAlias,
+  zenumlEmptyGroup,
+  embeddedConfigIgnored,
   requireAccTitle,
   lowContrastStyle,
 ];

@@ -1,11 +1,14 @@
 import {
   ALL_RULE_IDS,
+  type MermaidMajor,
+  type MermaidWarningId,
   type RuleDocsScope,
   type RuleExample,
   type RuleId,
   type RuleSeverity,
   SYNTAX_RULE_ID,
   explainRule,
+  isMermaidWarningId,
   isRuleId,
 } from '@mermaid-lint/core';
 
@@ -17,6 +20,12 @@ import {
 export interface RuleExplanation {
   /** The rule id, as diagnostics and config `rules` keys name it. */
   ruleId: RuleId;
+  /**
+   * The mermaid 13 warning code asked for (`mermaid/<CODE>`), when one was:
+   * every code is explained by the rule `mermaid-warnings`, which `ruleId`
+   * then names.
+   */
+  code?: MermaidWarningId;
   /** The severity the rule has when no config changes it. */
   defaultSeverity: RuleSeverity;
   /** The diagram types the rule checks. */
@@ -30,6 +39,17 @@ export interface RuleExplanation {
   examples?: RuleExample;
   /** The rule's page on mermaidlint.com. */
   docsUrl: string;
+  /**
+   * The mermaid majors the rule runs on, when not every one: a rule that
+   * holds on mermaid 12 alone reports nothing on mermaid 13.
+   */
+  majors?: readonly MermaidMajor[];
+  /**
+   * The mermaid majors the rule is `off` by default on, though it runs there
+   * when the config turns it on; `defaultSeverity` is its default on the
+   * others.
+   */
+  offByDefaultOn?: readonly MermaidMajor[];
 }
 
 /**
@@ -50,8 +70,9 @@ function explain(ruleId: RuleId): RuleExplanation {
  * Explain one semantic rule, or list every rule when given none — the data
  * behind `mermaid-lint explain <rule-id>`, from core's `explainRule`.
  *
- * @param ruleId - A rule id, as a diagnostic's `ruleId` names it. Omit it to
- *   list every rule.
+ * @param ruleId - A rule id, as a diagnostic's `ruleId` names it, or a
+ *   mermaid 13 warning code (`mermaid/<CODE>`), which `mermaid-warnings`
+ *   explains. Omit it to list every rule.
  * @returns The rule, or every rule, with its default severity, scope,
  *   rationale and docs page; one rule also carries its examples.
  * @throws When `ruleId` is not a known rule; the message names the valid ids.
@@ -65,6 +86,9 @@ export function explainRules(ruleId?: string): ExplainResult {
         return summary;
       }),
     };
+  }
+  if (isMermaidWarningId(ruleId)) {
+    return { rules: [{ ...explain('mermaid-warnings'), code: ruleId }] };
   }
   if (!isRuleId(ruleId)) {
     // A syntax error's diagnostic carries ruleId "mermaid", so an agent may

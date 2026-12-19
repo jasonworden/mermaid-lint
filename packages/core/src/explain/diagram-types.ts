@@ -73,6 +73,8 @@ export const DIAGRAM_TYPE_INFO: readonly DiagramTypeInfo[] = Object.freeze([
   entry('graph', 'flowchart', 'flowchart', 'flowchart'),
   entry('ishikawa-beta', 'Ishikawa diagram', 'ishikawa'),
   entry('journey', 'user journey', 'userJourney'),
+  entry('json', 'JSON diagram', 'json'),
+  entry('json-beta', 'JSON diagram', 'json', 'json'),
   entry('kanban', 'Kanban board', 'kanban'),
   entry('mindmap', 'mindmap', 'mindmap'),
   entry('packet-beta', 'packet diagram', 'packet'),
@@ -96,6 +98,9 @@ export const DIAGRAM_TYPE_INFO: readonly DiagramTypeInfo[] = Object.freeze([
   entry('venn-beta', 'Venn diagram', 'venn'),
   entry('wardley-beta', 'Wardley map', 'wardley'),
   entry('xychart-beta', 'XY chart', 'xyChart'),
+  entry('yaml', 'YAML diagram', 'json'),
+  entry('yaml-beta', 'YAML diagram', 'json', 'yaml'),
+  entry('zenuml', 'ZenUML diagram', 'zenuml'),
 ]);
 
 const INFO_BY_KEYWORD: ReadonlyMap<string, DiagramTypeInfo> = new Map(
@@ -118,20 +123,31 @@ export function getDiagramTypeInfo(
 }
 
 /**
- * The diagram-type keywords mermaid recognizes at the top of a diagram
+ * Keywords only mermaid 13 recognizes: mermaid 12 bundles neither the JSON
+ * and YAML diagrams nor ZenUML, and reports each as "No diagram type
+ * detected".
+ */
+const MERMAID_13_ONLY: ReadonlySet<string> = new Set([
+  'json',
+  'json-beta',
+  'yaml',
+  'yaml-beta',
+  'zenuml',
+]);
+
+/**
+ * The diagram-type keywords mermaid 12 recognizes at the top of a diagram
  * (`flowchart`, `sequenceDiagram`, ...), used to suggest a correction when
- * mermaid's parser rejects an unrecognized header keyword with
+ * mermaid 12's parser rejects an unrecognized header keyword with
  * `No diagram type detected matching given configuration for text: ...`.
- * Derived from {@link DIAGRAM_TYPE_INFO}, so every keyword has an entry.
- *
- * Every keyword in the table in `docs/diagram-types.md` is one of these
- * (checked by `test/rule-docs.test.ts`).
+ * Derived from {@link DIAGRAM_TYPE_INFO}, so every keyword has an entry; the
+ * keywords mermaid 13 added are left out, since 12 rejects them.
  *
  * @internal
  */
 export const KNOWN_DIAGRAM_TYPES: readonly string[] = DIAGRAM_TYPE_INFO.map(
   (info) => info.keyword,
-);
+).filter((keyword) => !MERMAID_13_ONLY.has(keyword));
 
 /**
  * Whether `word` is exactly one of the diagram-type keywords above, compared
@@ -145,7 +161,7 @@ export const KNOWN_DIAGRAM_TYPES: readonly string[] = DIAGRAM_TYPE_INFO.map(
  * @public
  */
 export function isKnownDiagramType(word: string): boolean {
-  return KNOWN_DIAGRAM_TYPES.includes(word);
+  return INFO_BY_KEYWORD.has(word);
 }
 
 /**

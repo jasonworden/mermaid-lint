@@ -1,3 +1,5 @@
+import { mkdtemp, realpath } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import markdown from '@eslint/markdown';
 import {
@@ -8,7 +10,6 @@ import {
 } from '@mermaid-lint/core';
 import { ESLint, type Linter } from 'eslint';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { makeMermaid13Project } from '../../core/test/helpers/mermaid-project.js';
 import plugin from '../index.js';
 import { getHandle } from '../src/state.js';
 
@@ -17,8 +18,9 @@ let cwd: string;
 // Loading every mermaid 13 diagram type is slow on a Windows runner;
 // vitest's 10 s default for a hook leaves too little room.
 beforeAll(async () => {
-  cwd = await makeMermaid13Project();
-  await plugin.preload({ cwd });
+  // No mermaid of its own: `preload()` loads the copy core bundles.
+  cwd = await realpath(await mkdtemp(join(tmpdir(), 'mermaid-lint-')));
+  await plugin.preload();
 }, 60_000);
 
 /** `@eslint/markdown`'s language for `.md`, then the plugin's rules. */
@@ -77,6 +79,31 @@ describe("Markdown through @eslint/markdown's language", () => {
         message: core(DOC)[0].message,
       },
     ]);
+  });
+
+  it('reports inside an embedded diagram at its lines in the file', async () => {
+    // The fence opens on line 3; the duplicate slice is on line 9.
+    const text = [
+      '# Doc',
+      '',
+      '```mermaid',
+      'flowchart LR',
+      '  A --> chart',
+      '  mermaid chart {',
+      '    pie',
+      '      "x" : 1',
+      '      "x" : 2',
+      '  }',
+      '```',
+      '',
+    ].join('\n');
+    const messages = await lint(text);
+    expect(messages.map((m) => [m.ruleId, m.line])).toEqual([
+      ['mermaid-lint/pie-duplicate-label', 9],
+    ]);
+    expect(messages[0].message).toBe(
+      core(text).find((d) => d.ruleId === 'pie-duplicate-label')?.message,
+    );
   });
 
   it('reports a broken fence in a .markdown file', async () => {

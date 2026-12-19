@@ -52,10 +52,10 @@ describe('preloadMermaid13', () => {
     expect((err as Error).message).toContain('12.4.1');
   });
 
-  it('rejects the bundled mermaid', async () => {
-    const err = await preloadMermaid13(BUNDLED).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(MermaidSourceError);
-    expect((err as Error).message).toContain('bundled mermaid is 12');
+  it('preloads the bundled mermaid too', async () => {
+    const bundled = await preloadMermaid13(BUNDLED);
+    expect(bundled.version).toBe('13.0.0');
+    expect(typeof bundled.mermaid.renderSync).toBe('function');
   });
 
   it('rejects a directory with no mermaid, naming it', async () => {
@@ -108,7 +108,7 @@ describe('validateWithMermaid13Sync', () => {
   it('accepts a valid diagram', () => {
     expect(
       validateWithMermaid13Sync(handle, 'flowchart TD\n  A --> B\n'),
-    ).toEqual({ ok: true });
+    ).toEqual({ ok: true, warnings: [] });
   });
 
   it('reports what the async path reports', async () => {
@@ -119,8 +119,8 @@ describe('validateWithMermaid13Sync', () => {
       ok: false,
       error: { line: 2, col: 4 },
     });
-    expect((sync as { error: { message: string } }).error.message).toContain(
-      'here',
+    expect((sync as { error: { message: string } }).error.message).toBe(
+      'Unclosed node label: the `[` has no closing `]`. Add `]` to close it.',
     );
   });
 
@@ -130,13 +130,29 @@ describe('validateWithMermaid13Sync', () => {
         handle,
         '%%{init: {"theme":"dark"}}%%\nflowchart TD\n  A --> B\n',
       ),
-    ).toEqual({ ok: true });
+    ).toEqual({ ok: true, warnings: [] });
     expect(
       validateWithMermaid13Sync(
         handle,
         '---\nconfig: { theme: forest }\n---\nflowchart TD\n  A --> B\n',
       ),
-    ).toEqual({ ok: true });
+    ).toEqual({ ok: true, warnings: [] });
+  });
+
+  // mermaid loads the block pass embedded diagrams need on the first parse
+  // of a text with a block; preloading every diagram type does not load it.
+  it('validates an embedded diagram as the async path does', async () => {
+    const valid =
+      'flowchart LR\n  mermaid auth["Auth"] {\n    sequenceDiagram\n      A->>B: hi\n  }\n  auth --> B\n';
+    expect(validateWithMermaid13Sync(handle, valid)).toEqual({
+      ok: true,
+      warnings: [],
+    });
+    const broken =
+      'flowchart LR\n  mermaid auth["Auth"] {\n    sequenceDiagram\n      A->>: hi\n  }\n';
+    const sync = validateWithMermaid13Sync(handle, broken);
+    expect(sync).toEqual(await validateWithMermaid13(asyncInstance, broken));
+    expect(sync).toMatchObject({ ok: false, error: { line: 4 } });
   });
 
   it('never passes a diagram that mermaid had not loaded what it needs for', () => {
@@ -191,6 +207,43 @@ describe('validateWithMermaid13Sync', () => {
     expect(r).toEqual(validateWithMermaid13Sync(stub, body));
   });
 
+  it('returns the warnings the async path returns', async () => {
+    const body =
+      'flowchart LR\n  cart[Cart] --> checkout[Checkout]\n  style pay fill:#cfc\n';
+    const sync = validateWithMermaid13Sync(handle, body);
+    expect(sync).toEqual(await validateWithMermaid13(asyncInstance, body));
+    expect(sync).toEqual({
+      ok: true,
+      warnings: [
+        {
+          code: 'STYLE_UNKNOWN_NODE',
+          message:
+            'Style applied to unknown node "pay". This may indicate a typo. The node will be created automatically.',
+          line: 3,
+          col: 9,
+        },
+      ],
+    });
+  });
+
+  // `renderSync` also returns what the renderer warns about, with no
+  // position (an unknown gantt dependency, a dropped style). The async path
+  // never sees those, so neither path reports a warning with no `range`, and
+  // the CLI and the ESLint plugin agree.
+  it('leaves out a render warning with no position', () => {
+    const body =
+      'gantt\n  dateFormat YYYY-MM-DD\n  section A\n    Task A :a1, 2024-01-01, 3d\n    Task B :after zz, 2d\n';
+    const rendered = handle.mermaid.renderSync(body) as {
+      warnings: { code: string; range?: unknown }[];
+    };
+    expect(rendered.warnings).toMatchObject([{ code: 'GANTT_UNKNOWN_TASK' }]);
+    expect(rendered.warnings[0].range).toBeUndefined();
+    expect(validateWithMermaid13Sync(handle, body)).toEqual({
+      ok: true,
+      warnings: [],
+    });
+  });
+
   // `scripts/sync13-probe.mjs` found these on mermaid's own syntax docs and
   // the parity corpus. mermaid compiles gantt tasks when it renders, not when
   // it parses, so `renderSync` reports a task defect that `parse` accepts.
@@ -234,6 +287,7 @@ describe('validateWithMermaid13Sync', () => {
       it(`renderSync rejects ${what}; parse accepts it`, async () => {
         expect(await validateWithMermaid13(asyncInstance, body)).toEqual({
           ok: true,
+          warnings: [],
         });
         expect(validateWithMermaid13Sync(handle, body)).toEqual({
           ok: false,
@@ -241,6 +295,46 @@ describe('validateWithMermaid13Sync', () => {
         });
       });
     }
+  });
+
+  // Pins mermaid's behaviour, not ours: on 13.0.0, `preload` with every
+  // diagram type does not load the pass embedded diagrams (`mermaid id
+  // { ... }` blocks) need, so `renderSync` rejects one as NOT_LOADED until a
+  // text with a block has been parsed. `preloadMermaid13` parses one to load
+  // it ('validates an embedded diagram as the async path does', under
+  // validateWithMermaid13Sync). When this starts failing, a mermaid release
+  // loads the pass on `preload`: drop the warm-up parse in `preloadMermaid13`
+  // and the subsection in docs/mermaid-13.md#embedded-diagrams-after-preload.
+  describe('known upstream behaviour: preload leaves out embedded diagrams', () => {
+    it('renderSync rejects an embedded diagram after preload alone', async () => {
+      const mod = (await import('mermaid')) as unknown as {
+        createMermaid(): {
+          getRegisteredDiagramsMetadata(): { id: string }[];
+          preload(options: { types: string[] }): Promise<void>;
+          renderSync(text: string): unknown;
+        };
+      };
+      const mermaid = mod.createMermaid();
+      const types = mermaid
+        .getRegisteredDiagramsMetadata()
+        .map((d) => d.id)
+        .filter((id) => id !== 'error' && id !== '---');
+      await mermaid.preload({ types });
+      const embedded =
+        'flowchart LR\n  mermaid a {\n    flowchart LR\n      b\n  }\n';
+      let thrown: unknown;
+      try {
+        mermaid.renderSync(embedded);
+      } catch (err) {
+        thrown = err;
+      }
+      expect(thrown).toMatchObject({
+        code: 'NOT_LOADED',
+        message: expect.stringContaining(
+          'Not loaded: diagram "mermaid blocks"',
+        ),
+      });
+    }, 60_000);
   });
 
   describe('parity with the async path', () => {

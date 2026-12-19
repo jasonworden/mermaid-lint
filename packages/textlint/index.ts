@@ -49,6 +49,14 @@ export interface Options {
   mermaid?: MermaidSetting;
 }
 
+/**
+ * The message to show for `d`. A mermaid 13 warning's id (`mermaid/<CODE>`)
+ * leads it: this host shows no rule id, and the id is what a `rules` entry
+ * or a suppression directive names to act on that one code.
+ */
+const withId = (d: { ruleId: string; message: string }): string =>
+  d.ruleId.startsWith('mermaid/') ? `${d.ruleId}: ${d.message}` : d.message;
+
 /** The `fmt` option as formatter options, or `undefined` when it is off. */
 function readFmt(fmt: Options['fmt']): FormatOptions | undefined {
   if (!fmt) return undefined;
@@ -73,8 +81,7 @@ function readMermaid(mermaid: unknown): MermaidSetting | undefined {
 /**
  * textlint rule that validates Mermaid code blocks. Unlike ESLint, textlint
  * awaits a Promise returned from a node handler, so the rule can run core's
- * fully async validator (merman + mermaid.js) — see issue #39 for the ESLint
- * limitation. Validation, semantic checks, and line mapping all come from the
+ * async validator (mermaid.js) — see issue #39 for the ESLint limitation. Validation, semantic checks, and line mapping all come from the
  * shared `@mermaid-lint/core` Markdown adapter.
  *
  * The rule is also a textlint **fixer**: `textlint --fix` applies the same
@@ -121,7 +128,7 @@ const reporter: TextlintRuleReporter<Options> = (context, options = {}) => {
               if (d.severity !== 'error' && !strict) continue;
               report(
                 node,
-                new RuleError(d.message, { padding: locator.at(0) }),
+                new RuleError(withId(d), { padding: locator.at(0) }),
               );
             }
           },
@@ -207,7 +214,7 @@ const reporter: TextlintRuleReporter<Options> = (context, options = {}) => {
             if (attachFix) fixAttached = true;
             report(
               node,
-              new RuleError(d.message, {
+              new RuleError(withId(d), {
                 padding: locator.at(index),
                 ...(attachFix ? { fix: fixCommand } : {}),
               }),

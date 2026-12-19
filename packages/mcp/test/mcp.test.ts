@@ -33,6 +33,7 @@ import {
   type FormatResult,
   formatMermaid,
 } from '../src/format.js';
+import { ruleDocument } from '../src/resources.js';
 import { MAX_DIAGRAM_LENGTH, createServer } from '../src/server.js';
 import { type TidyResult, tidyMermaid } from '../src/tidy.js';
 import { type ValidateResult, validateMermaid } from '../src/validate.js';
@@ -115,12 +116,15 @@ describe('validateMermaid', () => {
     expect(result.errors).toHaveLength(1);
     expect(result.errors[0]).toMatchObject({
       line: 2,
-      column: 4,
+      column: 9,
       ruleId: 'mermaid',
       severity: 'error',
     });
-    expect(result.errors[0].message).toContain('found the end of the diagram');
-    expect(result.errors[0].raw).toContain('Parse error on line 2');
+    // mermaid 13's own message; it has no separate `raw` text.
+    expect(result.errors[0].message).toBe(
+      'Expected a node id, got the end of the text.',
+    );
+    expect(result.errors[0].raw).toBeUndefined();
   });
 
   it('reports an error-severity semantic rule as an error', async () => {
@@ -168,7 +172,9 @@ describe('validateMermaid', () => {
     // Line 10 of the text that was passed in, not line 2 of the second block.
     expect(result.errors[0]).toMatchObject({
       line: 10,
-      message: 'sequence message is missing a colon',
+      message: expect.stringMatching(
+        /^Expected a message text such as `: Hello`/,
+      ),
       suggestion: '  Alice->>Bob: hello',
       fixable: true,
     });
@@ -195,6 +201,20 @@ describe('validateMermaid with a project config', () => {
     expect(result.ok).toBe(false);
     expect(result.errors.map((e) => e.ruleId)).toEqual(['no-self-loop']);
     expect(result.warnings).toEqual([]);
+  });
+
+  it('turns frontmatter-must-be-first on for mermaid 13 when the config names it', async () => {
+    // mermaid 13 (bundled) reads frontmatter below a comment, so the
+    // portability rule is off by default there, even at its 12 default.
+    const diagram = '%% note\n---\ntitle: T\n---\nflowchart LR\n  A --> B\n';
+    expect((await validateMermaid({ diagram })).ok).toBe(true);
+    const result = await validateMermaid(
+      { diagram },
+      { rules: { 'frontmatter-must-be-first': 'error' } },
+    );
+    expect(result.errors.map((e) => e.ruleId)).toEqual([
+      'frontmatter-must-be-first',
+    ]);
   });
 
   it('drops a rule the config turns off', async () => {
@@ -692,6 +712,28 @@ describe('explain_rule', () => {
     const [{ text }] = response.content as Array<{ text: string }>;
     expect(text).toContain('unknown rule id "no-such-rule"');
     for (const ruleId of ALL_RULE_IDS) expect(text).toContain(ruleId);
+  });
+
+  it('explains a mermaid warning code by mermaid-warnings, naming the code', async () => {
+    const code = 'mermaid/SANKEY_INVALID_VALUE';
+    const response = await explain({ ruleId: code });
+    expect(response.isError).toBeFalsy();
+    expect(response.structuredContent).toEqual({
+      rules: [
+        {
+          ruleId: 'mermaid-warnings',
+          code,
+          ...explainRule('mermaid-warnings'),
+        },
+      ],
+    });
+    const doc = ruleDocument(code);
+    expect(doc).toMatch(
+      /^# mermaid-warnings\n\n`mermaid\/SANKEY_INVALID_VALUE` is a mermaid 13 warning code/,
+    );
+    expect(() => explainRules('mermaid/lower')).toThrow(
+      /unknown rule id "mermaid\/lower"/,
+    );
   });
 
   it('says the syntax-error ruleId is not a rule', async () => {
@@ -2550,6 +2592,23 @@ describe('MCP server rule resources', () => {
     );
     expect(text).toContain(
       `## Correct\n\n\`\`\`mermaid\n${examples.correct}\n\`\`\``,
+    );
+  });
+
+  it('names the majors a rule is off by default on, in its resource and the index', async () => {
+    const client = await connect();
+    const ruleId = 'frontmatter-must-be-first';
+    const read = async (uri: string) =>
+      String((await client.readResource({ uri })).contents[0].text);
+
+    expect(await read(`mermaid-lint://rules/${ruleId}`)).toContain(
+      '- Default severity: `error`; `off` by default on mermaid 13\n',
+    );
+    expect(await read('mermaid-lint://rules')).toContain(
+      `- [${ruleId}](mermaid-lint://rules/${ruleId}) (\`error\`; \`off\` by default on mermaid 13; all):`,
+    );
+    expect(await read('mermaid-lint://rules/duplicate-ids')).toContain(
+      '- Default severity: `error`\n',
     );
   });
 

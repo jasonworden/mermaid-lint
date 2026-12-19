@@ -4,9 +4,12 @@ import { pathToFileURL } from 'node:url';
 import {
   ALL_RULE_IDS,
   type Diagnostic,
+  type MermaidWarningId,
   type RuleSeverity,
   SYNTAX_RULE_ID,
+  defaultSeverityOn,
   explainRule,
+  ruleDocsUrl,
 } from '@mermaid-lint/core';
 
 /**
@@ -76,7 +79,29 @@ const FMT_RULE: SarifRule = {
   defaultConfiguration: { level: 'error' },
 };
 
-function sarifRules(layoutChecked: boolean): SarifRule[] {
+/**
+ * A rule entry for one mermaid 13 warning code a result names
+ * (`mermaid/<CODE>`). The codes are mermaid's, an open set, so they are listed
+ * only when they occur; each is documented by the rule `mermaid-warnings`,
+ * whose default it takes.
+ */
+function codeRule(id: string): SarifRule {
+  return {
+    id,
+    shortDescription: {
+      text: `The mermaid 13 warning ${id.slice('mermaid/'.length)}, reported by the rule mermaid-warnings`,
+    },
+    helpUri: ruleDocsUrl(id as MermaidWarningId),
+    defaultConfiguration: defaultConfiguration(
+      defaultSeverityOn('mermaid-warnings', 13),
+    ),
+  };
+}
+
+function sarifRules(
+  layoutChecked: boolean,
+  codes: readonly string[],
+): SarifRule[] {
   return [
     {
       id: SARIF_SYNTAX_RULE_ID,
@@ -87,14 +112,17 @@ function sarifRules(layoutChecked: boolean): SarifRule[] {
       defaultConfiguration: { level: 'error' },
     },
     ...ALL_RULE_IDS.map((id): SarifRule => {
-      const { defaultSeverity, description, docsUrl } = explainRule(id);
+      const { description, docsUrl } = explainRule(id);
       return {
         id,
         shortDescription: { text: description },
         helpUri: docsUrl,
-        defaultConfiguration: defaultConfiguration(defaultSeverity),
+        // The default on mermaid 13, which the CLI bundles: a rule that is
+        // `off` by default there (`frontmatter-must-be-first`) is disabled.
+        defaultConfiguration: defaultConfiguration(defaultSeverityOn(id, 13)),
       };
     }),
+    ...codes.map(codeRule),
     ...(layoutChecked ? [FMT_RULE] : []),
   ];
 }
@@ -131,7 +159,16 @@ export function buildSarif(opts: {
   /** `check`: list the fmt rule, and report files fmt would reformat. */
   layoutChecked?: boolean;
 }): object {
-  const rules = sarifRules(opts.layoutChecked ?? false);
+  const codes = [
+    ...new Set(
+      opts.files.flatMap((f) =>
+        f.diagnostics
+          .map((d) => d.ruleId)
+          .filter((id) => id.startsWith('mermaid/')),
+      ),
+    ),
+  ].sort();
+  const rules = sarifRules(opts.layoutChecked ?? false, codes);
   const ruleIndex = new Map(rules.map((r, i) => [r.id, i]));
 
   const results = opts.files.flatMap(({ path, diagnostics, reformatLine }) => {

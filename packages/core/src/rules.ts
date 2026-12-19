@@ -137,8 +137,12 @@ export type RuleId =
   | 'suppression-malformed'
   | 'click-target-not-found'
   | 'railroad-duplicate-rule'
+  | 'zenuml-late-alias'
+  | 'zenuml-empty-group'
+  | 'embedded-config-ignored'
   | 'require-acc-title'
-  | 'low-contrast-style';
+  | 'low-contrast-style'
+  | 'mermaid-warnings';
 
 /**
  * User-facing `rules` configuration: a partial map of rule id to desired
@@ -146,14 +150,60 @@ export type RuleId =
  *
  * @public
  */
-export type RulesConfig = Partial<Record<RuleId, RuleSeverity>>;
+export type RulesConfig = Partial<
+  Record<RuleId | MermaidWarningId, RuleSeverity>
+>;
+
+/**
+ * The id of a finding raised from a warning mermaid 13 returns: `mermaid/`
+ * and mermaid's own code, verbatim, e.g. `mermaid/SANKEY_INVALID_VALUE`.
+ *
+ * The codes are mermaid's, and a project's newer mermaid 13 may return one
+ * mermaid-lint has never seen, so no list of them is kept: every one belongs
+ * to the rule `mermaid-warnings`, which documents them and is the switch for
+ * all of them. A `rules` entry or a suppression directive naming one code
+ * acts on that code alone.
+ *
+ * @public
+ */
+export type MermaidWarningId = `mermaid/${string}`;
+
+const MERMAID_WARNING_ID = /^mermaid\/[A-Z][A-Z0-9_]*$/;
+
+/**
+ * Type guard for a {@link MermaidWarningId}: `mermaid/` and a code in capitals,
+ * digits and underscores, starting with a capital. The code itself is not
+ * checked against a list (see {@link MermaidWarningId}).
+ *
+ * @param value - The value to test.
+ * @returns `true` if `value` names one mermaid warning code.
+ * @public
+ */
+export function isMermaidWarningId(value: unknown): value is MermaidWarningId {
+  return typeof value === 'string' && MERMAID_WARNING_ID.test(value);
+}
 
 /**
  * A fully-resolved severity for every rule, as consumed by the semantic engine.
  *
+ * A rule that is `off` by default on one mermaid major (`offByDefaultOn` in
+ * {@link explainRule}) holds its other majors' default here, so the map alone
+ * cannot say whether the user asked for it. {@link resolveRules} and
+ * {@link RULE_DEFAULTS} record that alongside the map; a map built any other
+ * way, a spread copy included, carries no record and is read literally: every
+ * rule runs at the severity it holds, so `frontmatter-must-be-first` runs on
+ * mermaid 13 at its mermaid 12 default. Build maps with {@link resolveRules}
+ * to keep each major's defaults.
+ *
  * @public
  */
-export type ResolvedRules = Record<RuleId, RuleSeverity>;
+export type ResolvedRules = Record<RuleId, RuleSeverity> & {
+  /**
+   * A severity set for one mermaid warning code. A code with none takes
+   * `mermaid-warnings`' severity (see {@link mermaidWarningSeverity}).
+   */
+  [code: MermaidWarningId]: RuleSeverity | undefined;
+};
 
 /**
  * A semantic rule's documentation scope — the diagram type(s) it applies to,
@@ -170,6 +220,7 @@ export type RuleDocsScope =
   | 'classDiagram'
   | 'C4Context'
   | 'erDiagram'
+  | 'embedded diagrams'
   | 'eventmodeling'
   | 'flowchart / graph / classDiagram / stateDiagram / erDiagram / requirementDiagram / block-beta / treemap-beta / swimlane-beta / usecase-beta / agentflow'
   | 'flowchart / graph'
@@ -196,7 +247,8 @@ export type RuleDocsScope =
   | 'treeView-beta'
   | 'venn-beta'
   | 'wardley-beta'
-  | 'xychart-beta';
+  | 'xychart-beta'
+  | 'zenuml';
 
 /**
  * A rule's two examples, each a whole diagram as it would stand in a `.mmd`
@@ -242,7 +294,30 @@ export interface RuleMetadata {
   description: string;
   /** The diagram types the rule checks, as its docs page and `explain` name them. */
   docsScope: RuleDocsScope;
+  /**
+   * The mermaid majors the rule runs on, when not every one: the rule is
+   * skipped for a block another major validates. Set it when the defect is
+   * gone on a major, because that mermaid rejects the diagram itself or draws
+   * it correctly; the description says which.
+   */
+  majors?: readonly MermaidMajor[];
+  /**
+   * The mermaid majors the rule runs on but is `off` by default on: there it
+   * runs only where the user's `rules` turn it on, and `defaultSeverity` is
+   * its default on the other majors. Set it for a check that is no defect on
+   * that major but is one on another, such as a diagram that only an older
+   * mermaid fails to draw; the description says so.
+   */
+  offByDefaultOn?: readonly MermaidMajor[];
 }
+
+/**
+ * A mermaid major version mermaid-lint validates with: 13, bundled, or 12, a
+ * project's legacy mermaid.
+ *
+ * @public
+ */
+export type MermaidMajor = 12 | 13;
 
 /**
  * Internal metadata for each rule. This is the source of truth for the public
@@ -343,7 +418,7 @@ export interface RuleMetadata {
  * The radar-beta rules are all advisory `warn`: `radar-no-curves` (axes but no
  * `curve` rows — renders an empty grid, the analogue of `xychart-no-series`),
  * `radar-curve-length-mismatch` (a positional curve whose value count does not
- * match the declared axis count, which renders a misaligned polygon), and
+ * match the declared axis count, which mermaid 12 and 13 both leave undrawn), and
  * `radar-duplicate-axis` (two spokes rendering the same label). The length rule
  * deliberately skips the keyed `{axis: value}` curve form: Mermaid rejects an
  * incomplete keyed curve as a parse error, so there is nothing left to warn
@@ -381,9 +456,10 @@ export interface RuleMetadata {
  * The wardley-beta rules cover the coordinate space and reference integrity,
  * the two things a Wardley map can get wrong while still parsing.
  * `wardley-undefined-component` (`warn`) catches a link endpoint or `evolve`
- * target naming a component that was never declared — mermaid drops both
- * silently, the renderer filtering links whose endpoints have no position and
- * populateDb skipping an unresolvable `evolve`. It deliberately ignores the
+ * target naming a component that was never declared — mermaid drops both,
+ * the renderer filtering links whose endpoints have no position and
+ * populateDb skipping an unresolvable `evolve` (silently on mermaid 12; mermaid
+ * 13 warns). It deliberately ignores the
  * `pipeline <parent>` reference, which mermaid validates itself.
  *
  * `wardley-orphan-component` (`off`) reports a component no link, `evolve`, or
@@ -422,9 +498,10 @@ export interface RuleMetadata {
  * wardley-beta ones — reference integrity and reachability — plus one more
  * that mermaid ships a validator for but never runs.
  * `eventmodeling-undefined-frame` catches a `->>` naming a frame id that no
- * frame declares; Mermaid drops the relation silently rather than reporting
- * an error (render probe, mermaid 11.15.0: the relation `<path>` count goes
- * from 1 to 0), so the arrow the author wrote never appears. It is `error`
+ * frame declares; Mermaid drops the relation (render probe, mermaid 11.15.0:
+ * the relation `<path>` count goes from 1 to 0; mermaid 12 still drops it
+ * silently, mermaid 13 drops it with a warning), so the arrow the author
+ * wrote never appears. It is `error`
  * rather than `warn` — the one departure from the all-`warn` precedent set by
  * the other diagram-type rules — because an undeclared source meets the bar
  * above: it is unambiguously wrong and renders nothing, the same class of
@@ -601,8 +678,22 @@ export interface RuleMetadata {
  *
  * `frontmatter-must-be-first` is `error`, joining `duplicate-ids`,
  * `eventmodeling-undefined-frame`, and `venn-no-sets` as the only
- * non-advisory rules: a diagram whose frontmatter is preceded by anything does
- * not render at all, so there is no judgment call to defer to the user.
+ * non-advisory rules: on mermaid 12 a diagram whose frontmatter is preceded by
+ * anything does not render, so there is no judgment call to defer to the user.
+ * mermaid 13 reads that frontmatter and draws the diagram, so there the rule
+ * is a portability check and `off` by default (`offByDefaultOn`).
+ *
+ * Seven more rules are `off` by default on mermaid 13 because mermaid 13
+ * reports the same defect itself, as a warning core reports as
+ * `mermaid/<CODE>`, on every line the rule reports (the cases in
+ * `test/fixtures/mermaid-warning-coverage.json`): `venn-no-sets`,
+ * `venn-duplicate-set`, `venn-duplicate-union`, `wardley-undefined-component`,
+ * `eventmodeling-undefined-frame`, `requirement-undefined-reference` and
+ * `railroad-duplicate-rule` (#439). Turned on, each runs on 13 as on 12, and
+ * mermaid's finding on a line the rule reports is left out
+ * (`MERMAID_WARNING_OVERLAPS` in `validate13.ts`). `venn-non-positive-size`
+ * and `sankey-non-positive-value` stay on, and on 13 report a zero alone, the
+ * one case mermaid accepts without a warning.
  *
  * `click-target-not-found` defaults to `off`, joining `no-orphan-nodes`,
  * `prefer-explicit-participants`, `er-standalone-entity`, and
@@ -673,8 +764,9 @@ export const RULE_METADATA = {
   'xychart-no-series': {
     defaultSeverity: 'warn',
     description:
-      'An `xychart-beta` with no `line [...]` or `bar [...]` series; parses but renders empty',
+      'An `xychart-beta` with no `line [...]` or `bar [...]` series; mermaid 12 parses it and renders an empty chart. Mermaid 12 only: mermaid 13 rejects the diagram itself',
     docsScope: 'xychart-beta',
+    majors: [12],
   },
   'xychart-series-length-mismatch': {
     defaultSeverity: 'warn',
@@ -691,7 +783,7 @@ export const RULE_METADATA = {
   'radar-curve-length-mismatch': {
     defaultSeverity: 'warn',
     description:
-      'A `radar-beta` positional `curve` whose value count does not match the declared axis count; renders a misaligned polygon',
+      'A `radar-beta` positional `curve` whose value count does not match the declared axis count; the curve is not drawn',
     docsScope: 'radar-beta',
   },
   'radar-duplicate-axis': {
@@ -726,7 +818,7 @@ export const RULE_METADATA = {
   'sankey-non-positive-value': {
     defaultSeverity: 'warn',
     description:
-      'A `sankey-beta` link with a value of `0` or below; the flow has no positive weight',
+      'A `sankey-beta` link with a value of `0` or below; the flow has no positive weight. Mermaid 13 reports a negative value itself, as `mermaid/SANKEY_INVALID_VALUE`, and draws a `0` silently, so there the rule reports a value of `0` alone',
     docsScope: 'sankey-beta',
   },
   'sankey-duplicate-link': {
@@ -738,8 +830,9 @@ export const RULE_METADATA = {
   'sankey-self-loop': {
     defaultSeverity: 'warn',
     description:
-      'A `sankey-beta` link whose source and target are the same; usually a copy-paste mistake',
+      'A `sankey-beta` link whose source and target are the same; usually a copy-paste mistake. Mermaid 12 only: mermaid 13 rejects the diagram itself',
     docsScope: 'sankey-beta',
+    majors: [12],
   },
   'block-no-blocks': {
     defaultSeverity: 'warn',
@@ -839,7 +932,7 @@ export const RULE_METADATA = {
   'pie-duplicate-label': {
     defaultSeverity: 'warn',
     description:
-      'The same pie slice label defined more than once; usually a copy-paste mistake',
+      'The same pie slice label defined more than once; mermaid keeps the first value and ignores the rest',
     docsScope: 'pie',
   },
   'pie-zero-value': {
@@ -904,7 +997,7 @@ export const RULE_METADATA = {
   'gantt-undefined-dependency': {
     defaultSeverity: 'warn',
     description:
-      'A task whose `after`/`until` references an id no task defines; Mermaid places it at the chart start',
+      'A task whose `after`/`until` references an id no task defines; mermaid 12 places it at the chart start, and mermaid 13 at midnight today',
     docsScope: 'gantt',
   },
   'gantt-empty-section': {
@@ -928,8 +1021,9 @@ export const RULE_METADATA = {
   'requirement-undefined-reference': {
     defaultSeverity: 'warn',
     description:
-      'A relationship endpoint whose requirement or element name is never defined in the diagram',
+      'A relationship endpoint whose requirement or element name is never defined in the diagram. Mermaid 13 reports the defect itself, as `mermaid/REQUIREMENT_UNKNOWN_NODE`, so the rule is off by default there',
     docsScope: 'requirementDiagram',
+    offByDefaultOn: [13],
   },
   'journey-empty-section': {
     defaultSeverity: 'warn',
@@ -982,7 +1076,7 @@ export const RULE_METADATA = {
   'timeline-empty-event': {
     defaultSeverity: 'warn',
     description:
-      'A time period with a blank event field; renders an empty event bubble',
+      'A time period with a blank event field; mermaid 12 renders an empty event bubble, and on mermaid 13 a trailing `:` makes the next line one more event of the period',
     docsScope: 'timeline',
   },
   'timeline-no-entries': {
@@ -1047,8 +1141,10 @@ export const RULE_METADATA = {
   },
   'c4-undefined-relationship-endpoint': {
     defaultSeverity: 'warn',
-    description: 'A C4 relationship whose source or target id is not declared',
+    description:
+      'A C4 relationship whose source or target id is not declared. Mermaid 12 only: mermaid 13 rejects the diagram itself',
     docsScope: 'C4Context',
+    majors: [12],
   },
   'c4-undefined-element-style': {
     defaultSeverity: 'warn',
@@ -1065,8 +1161,9 @@ export const RULE_METADATA = {
   'wardley-undefined-component': {
     defaultSeverity: 'warn',
     description:
-      'A `wardley-beta` link endpoint or `evolve` target naming a component that was never declared; Mermaid drops it silently',
+      'A `wardley-beta` link endpoint or `evolve` target naming a component that was never declared; Mermaid drops it. Mermaid 12 does so silently; mermaid 13 reports the defect itself, as `mermaid/WARDLEY_LINK_DROPPED`, `mermaid/WARDLEY_UNKNOWN_TARGET` or `mermaid/WARDLEY_EVOLVE_PIPELINE_COMPONENT`, so the rule is off by default there',
     docsScope: 'wardley-beta',
+    offByDefaultOn: [13],
   },
   'wardley-orphan-component': {
     defaultSeverity: 'off',
@@ -1095,25 +1192,26 @@ export const RULE_METADATA = {
   'eventmodeling-undefined-frame': {
     defaultSeverity: 'error',
     description:
-      'An `eventmodeling` `->>` naming a frame id that no frame declares; Mermaid drops the relation silently and the arrow never renders',
+      'An `eventmodeling` `->>` naming a frame id that no frame declares; Mermaid drops the relation and the arrow never renders. Mermaid 12 does so silently; mermaid 13 reports the defect itself, as `mermaid/EVENTMODELING_UNKNOWN_SOURCE`, so the rule is off by default there',
     docsScope: 'eventmodeling',
+    offByDefaultOn: [13],
   },
   'eventmodeling-invalid-flow': {
     defaultSeverity: 'warn',
     description:
-      "An `eventmodeling` frame sourced from a type Mermaid's own validator forbids; the validator ships but never runs, so nothing else reports it",
+      "An `eventmodeling` frame sourced from a type Mermaid's own validator forbids; mermaid 12 ships that validator but never runs it, and mermaid 13 only warns",
     docsScope: 'eventmodeling',
   },
   'kanban-duplicate-column': {
     defaultSeverity: 'warn',
     description:
-      'A `kanban` column whose id is already taken; against another column Mermaid also hands every card under either one to both, so cards render many times over and in the wrong column',
+      'A `kanban` column whose id is already taken; against another column, mermaid 13 folds the two into one and mermaid 12 hands every card under either one to both, so cards render many times over and in the wrong column',
     docsScope: 'kanban',
   },
   'kanban-duplicate-task-id': {
     defaultSeverity: 'warn',
     description:
-      'A `kanban` card whose id is already taken by another card or a column; both render, but the document ends up with two elements carrying one DOM id',
+      'A `kanban` card whose id is already taken by another card or a column; both render, and on mermaid 12 the document ends up with two elements carrying one DOM id',
     docsScope: 'kanban',
   },
   'kanban-empty-column': {
@@ -1131,13 +1229,14 @@ export const RULE_METADATA = {
   'venn-duplicate-set': {
     defaultSeverity: 'warn',
     description:
-      'A `venn-beta` set declared twice; Mermaid adds a second circle coincident with the first rather than replacing it, and both draw the last label, so an earlier one never renders',
+      'A `venn-beta` set declared twice; Mermaid adds a second circle coincident with the first rather than replacing it, and both draw the last label, so an earlier one never renders. Mermaid 13 reports the defect itself, as `mermaid/VENN_DUPLICATE`, so the rule is off by default there',
     docsScope: 'venn-beta',
+    offByDefaultOn: [13],
   },
   'venn-non-positive-size': {
     defaultSeverity: 'warn',
     description:
-      'A `venn-beta` set or union with an explicit size of zero or less; a zero-sized set erases itself and every intersection over it, and a negative one distorts the layout, or throws out of it entirely for a `union`',
+      'A `venn-beta` set or union with an explicit size of zero or less; a zero-sized set erases itself and every intersection over it, and a negative one distorts the layout on mermaid 12 (or throws out of it, for a `union`). Mermaid 13 reports a negative size itself, as `mermaid/VENN_INVALID_SIZE`, and draws a `0` silently, so there the rule reports a size of `0` alone',
     docsScope: 'venn-beta',
   },
   'venn-single-set': {
@@ -1155,14 +1254,16 @@ export const RULE_METADATA = {
   'venn-no-sets': {
     defaultSeverity: 'error',
     description:
-      'A `venn-beta` diagram declaring no `set`; unlike the other no-data rules it does not render an empty frame — the renderer throws',
+      "A `venn-beta` diagram declaring no `set`; unlike the other no-data rules it does not render an empty frame: mermaid 12's renderer throws, and mermaid 13 draws the title alone. Mermaid 13 reports the defect itself, as `mermaid/VENN_EMPTY`, so the rule is off by default there",
     docsScope: 'venn-beta',
+    offByDefaultOn: [13],
   },
   'venn-duplicate-union': {
     defaultSeverity: 'warn',
     description:
-      'A `venn-beta` intersection declared twice; each list is sorted but never deduplicated, so `union B, A` collides with `union A, B` and a second region is drawn over the first',
+      'A `venn-beta` intersection declared twice; each list is sorted but never deduplicated, so `union B, A` collides with `union A, B` and a second region is drawn over the first. Mermaid 13 reports the defect itself, as `mermaid/VENN_DUPLICATE`, so the rule is off by default there',
     docsScope: 'venn-beta',
+    offByDefaultOn: [13],
   },
   'treeview-no-nodes': {
     defaultSeverity: 'warn',
@@ -1205,8 +1306,9 @@ export const RULE_METADATA = {
   'frontmatter-must-be-first': {
     defaultSeverity: 'error',
     description:
-      'A `%%` comment or blank line before the YAML frontmatter; the diagram fails to render, and not every Mermaid parser rejects it',
+      'A `%%` comment or blank line before the YAML frontmatter; mermaid 12 fails to render the diagram, and not every one of its parsers rejects it. Mermaid 13 reads the frontmatter there and draws the diagram, so the rule is off by default on mermaid 13: turn it on where an older mermaid must render the diagram too',
     docsScope: 'all',
+    offByDefaultOn: [13],
   },
   // Directive-correctness rules. They describe the suppression comments
   // themselves rather than any diagram type.
@@ -1237,8 +1339,33 @@ export const RULE_METADATA = {
   'railroad-duplicate-rule': {
     defaultSeverity: 'warn',
     description:
-      'A railroad grammar rule defined more than once; each definition renders as its own diagram instead of merging',
+      'A railroad grammar rule defined more than once; each definition renders as its own diagram instead of merging. Mermaid 13 reports the defect itself, as `mermaid/RAILROAD_DUPLICATE_RULE`, so the rule is off by default there',
     docsScope: 'railroad-*',
+    offByDefaultOn: [13],
+  },
+  // ZenUML is bundled by mermaid 13 only, so both run on 13 alone.
+  'zenuml-late-alias': {
+    defaultSeverity: 'warn',
+    description:
+      'A ZenUML participant given an alias (`B as Bob`) below the first message; mermaid 13 keeps the name on the lifeline and draws the name and the alias as two more messages',
+    docsScope: 'zenuml',
+    majors: [13],
+  },
+  'zenuml-empty-group': {
+    defaultSeverity: 'warn',
+    description:
+      'A ZenUML `group` with no participants; mermaid 13 does not draw it',
+    docsScope: 'zenuml',
+    majors: [13],
+  },
+  // Embedded diagrams (`mermaid <id> { ... }` in a flowchart or state
+  // diagram) are new in mermaid 13.
+  'embedded-config-ignored': {
+    defaultSeverity: 'warn',
+    description:
+      "An embedded diagram's config setting anything but a diagram type's section (`theme`, `look`, …); mermaid 13 drops it, warning only when it draws the diagram",
+    docsScope: 'embedded diagrams',
+    majors: [13],
   },
   'require-acc-title': {
     defaultSeverity: 'off',
@@ -1254,6 +1381,14 @@ export const RULE_METADATA = {
     docsScope:
       'flowchart / graph / classDiagram / stateDiagram / erDiagram / requirementDiagram / block-beta / treemap-beta / swimlane-beta / usecase-beta / agentflow',
   },
+  // Raised by `validate13.ts` from what mermaid 13 itself returns, not by a
+  // rule under `semantic/rules/`, so it reports nothing on mermaid 12.
+  'mermaid-warnings': {
+    defaultSeverity: 'warn',
+    description:
+      "A warning mermaid 13 itself returns for a diagram it parses, such as a `style` naming a node that does not exist, reported once per defect as `mermaid/` and mermaid's code (`mermaid/STYLE_UNKNOWN_NODE`), which `rules` and directives can also name on its own; dropped where one of mermaid-lint's own rules reports the same defect on the same line",
+    docsScope: 'all',
+  },
 } satisfies Record<RuleId, RuleMetadata>;
 
 /** Every known rule id, derived from the metadata table. */
@@ -1266,9 +1401,6 @@ function defaultsFromMetadata(): ResolvedRules {
   }
   return defaults;
 }
-
-/** Default severity for each rule, derived from the metadata table. */
-export const RULE_DEFAULTS: ResolvedRules = defaultsFromMetadata();
 
 /**
  * Type guard for a {@link RuleSeverity} string, for validating config input.
@@ -1298,11 +1430,58 @@ export function isRuleId(value: unknown): value is RuleId {
 }
 
 /**
+ * Where {@link resolveRules} and {@link RULE_DEFAULTS} record the rules the
+ * user's `rules` named, so a rule `off` by default on one major
+ * (`offByDefaultOn`) runs there when the user set it to the severity it
+ * defaults to on the others.
+ */
+const CONFIGURED = Symbol('configured rules');
+
+/**
+ * Attach the record of configured rule ids. Not enumerable, so the map still
+ * equals and serializes as the plain one.
+ */
+function withConfigured(
+  rules: ResolvedRules,
+  configured: readonly string[],
+): ResolvedRules {
+  Object.defineProperty(rules, CONFIGURED, { value: configured });
+  return rules;
+}
+
+/**
+ * Whether `rules` asks for `ruleId`. A map with a record (from
+ * {@link resolveRules} or {@link RULE_DEFAULTS}) asks for the rules it names
+ * and any it holds at a severity other than the default. A map with none,
+ * built by hand or spread from another, is read literally, so it asks for
+ * every rule it holds.
+ */
+function isConfigured(rules: ResolvedRules, ruleId: RuleId): boolean {
+  const named = (rules as { [CONFIGURED]?: readonly string[] })[CONFIGURED];
+  return (
+    named === undefined ||
+    named.includes(ruleId) ||
+    rules[ruleId] !== RULE_METADATA[ruleId].defaultSeverity
+  );
+}
+
+/**
+ * Default severity for each rule, derived from the metadata table. It records
+ * that no rule was configured, so a rule `off` by default on one mermaid major
+ * stays off there; a spread copy loses that record (see {@link ResolvedRules}).
+ */
+export const RULE_DEFAULTS: ResolvedRules = withConfigured(
+  defaultsFromMetadata(),
+  [],
+);
+
+/**
  * Resolve user configuration into a concrete severity for every rule.
  *
  * - `semantic: false` is a hard override that disables every rule (it backs the
  *   `--no-semantic` flag and the `semantic: false` config key).
- * - Otherwise the user's `rules` map is layered over {@link RULE_DEFAULTS}.
+ * - Otherwise the user's `rules` map is layered over {@link RULE_DEFAULTS},
+ *   its `mermaid/<CODE>` entries (one mermaid warning code each) included.
  *
  * @param opts - `rules` (per-rule overrides) and `semantic` (master switch).
  * @returns A {@link ResolvedRules} with a severity for every known rule.
@@ -1319,7 +1498,11 @@ export function resolveRules(
     for (const id of ALL_RULE_IDS) allOff[id] = 'off';
     return allOff;
   }
-  return { ...RULE_DEFAULTS, ...(opts.rules ?? {}) };
+  const configured = opts.rules ?? {};
+  return withConfigured(
+    { ...RULE_DEFAULTS, ...configured },
+    Object.keys(configured),
+  );
 }
 
 /**
@@ -1339,12 +1522,31 @@ export const RULE_GROUPS: readonly RuleGroup[] = RULE_EXAMPLE_GROUPS.map(
 /**
  * The page that documents a rule, with its examples rendered.
  *
- * @param ruleId - A semantic rule id.
+ * @param ruleId - A semantic rule id, or a mermaid warning id, whose page is
+ *   `mermaid-warnings`'.
  * @returns `https://mermaidlint.com/rules/<ruleId>/`.
  * @public
  */
-export function ruleDocsUrl(ruleId: RuleId): string {
-  return `https://mermaidlint.com/rules/${ruleId}/`;
+export function ruleDocsUrl(ruleId: RuleId | MermaidWarningId): string {
+  const page = ruleId.startsWith('mermaid/') ? 'mermaid-warnings' : ruleId;
+  return `https://mermaidlint.com/rules/${page}/`;
+}
+
+/**
+ * The severity of a finding with the id `id`, one mermaid warning code: the
+ * one `rules` sets for that code, or else `mermaid-warnings`' severity. A
+ * per-code setting wins either way, so a code can be turned on while the
+ * group is `off`, or off while the group is on.
+ *
+ * @param rules - Resolved per-rule severities.
+ * @param id - A mermaid warning id, e.g. `mermaid/SANKEY_INVALID_VALUE`.
+ * @internal
+ */
+export function mermaidWarningSeverity(
+  rules: ResolvedRules,
+  id: MermaidWarningId,
+): RuleSeverity {
+  return rules[id] ?? rules['mermaid-warnings'];
 }
 
 /**
@@ -1353,7 +1555,7 @@ export function ruleDocsUrl(ruleId: RuleId): string {
  *
  * @param ruleId - A semantic rule id.
  * @returns The rule's default severity, docs scope, one-line description,
- *   example pair and docs page.
+ *   example pair and docs page, and the mermaid majors it runs on when not every one.
  * @public
  */
 export function explainRule(ruleId: RuleId): {
@@ -1362,13 +1564,119 @@ export function explainRule(ruleId: RuleId): {
   description: string;
   examples: RuleExample;
   docsUrl: string;
+  /** The mermaid majors the rule runs on; absent when it runs on every one. */
+  majors?: readonly MermaidMajor[];
+  /**
+   * The mermaid majors the rule is `off` by default on, though it runs there
+   * when configured; absent when `defaultSeverity` holds on every one.
+   */
+  offByDefaultOn?: readonly MermaidMajor[];
 } {
-  const { defaultSeverity, docsScope, description } = RULE_METADATA[ruleId];
+  const {
+    defaultSeverity,
+    docsScope,
+    description,
+    majors,
+    offByDefaultOn,
+  }: RuleMetadata = RULE_METADATA[ruleId];
   return {
     defaultSeverity,
     docsScope,
     description,
     examples: RULE_EXAMPLES[ruleId],
     docsUrl: ruleDocsUrl(ruleId),
+    ...(majors === undefined ? {} : { majors }),
+    ...(offByDefaultOn === undefined ? {} : { offByDefaultOn }),
   };
+}
+
+/**
+ * Whether a rule runs on a block that mermaid `major` validates. A rule with
+ * no `majors` runs on every one.
+ */
+function ruleRunsOn(ruleId: RuleId, major: number): boolean {
+  const { majors }: RuleMetadata = RULE_METADATA[ruleId];
+  return majors === undefined || (majors as readonly number[]).includes(major);
+}
+
+/**
+ * Whether a rule's default is `off` on mermaid `major` (`offByDefaultOn`).
+ */
+function offByDefaultOn(ruleId: RuleId, major: number): boolean {
+  const { offByDefaultOn: off }: RuleMetadata = RULE_METADATA[ruleId];
+  return off !== undefined && (off as readonly number[]).includes(major);
+}
+
+/**
+ * A rule's default severity on a block that mermaid `major` validates: its
+ * `defaultSeverity`, or `off` where its metadata says it is off by default on
+ * that major. {@link RULE_DEFAULTS} holds `defaultSeverity`.
+ *
+ * @param ruleId - A semantic rule id.
+ * @param major - The major version of the validating mermaid.
+ * @public
+ */
+export function defaultSeverityOn(ruleId: RuleId, major: number): RuleSeverity {
+  return offByDefaultOn(ruleId, major)
+    ? 'off'
+    : RULE_METADATA[ruleId].defaultSeverity;
+}
+
+/**
+ * The severity a rule runs at on a block that mermaid `major` validates:
+ * `off` where it does not run on that major (`majors`), or where it is off by
+ * default there (`offByDefaultOn`) and `rules` does not turn it on; otherwise
+ * its severity in `rules`.
+ *
+ * @param rules - Resolved per-rule severities.
+ * @param ruleId - A semantic rule id.
+ * @param major - The major version of the validating mermaid.
+ * @internal
+ */
+export function severityOn(
+  rules: ResolvedRules,
+  ruleId: RuleId,
+  major: number,
+): RuleSeverity {
+  if (!ruleRunsOn(ruleId, major)) return 'off';
+  if (offByDefaultOn(ruleId, major) && !isConfigured(rules, ruleId)) {
+    return 'off';
+  }
+  return rules[ruleId];
+}
+
+/** Every mermaid major a rule's severity can depend on. */
+const MERMAID_MAJORS: readonly MermaidMajor[] = [12, 13];
+
+/**
+ * What a resolved rules map decides, as plain data: for each mermaid major,
+ * the severity every rule runs at there ({@link severityOn}). Two maps that
+ * lint alike give equal results, and two that lint differently do not, which
+ * the map itself cannot promise once serialized: which rules the user's
+ * `rules` named is recorded off the map's enumerable entries, and it decides
+ * whether a rule `off` by default on one major runs there. Use this, never
+ * the map, wherever a rules map is hashed, compared or stored (the CLI's
+ * `--cache` key does).
+ *
+ * @param rules - Resolved per-rule severities.
+ * @returns For each supported major, a severity per rule id.
+ * @public
+ */
+export function effectiveRules(
+  rules: ResolvedRules,
+): Record<MermaidMajor, Record<RuleId | MermaidWarningId, RuleSeverity>> {
+  const result = {} as Record<
+    MermaidMajor,
+    Record<RuleId | MermaidWarningId, RuleSeverity>
+  >;
+  // The per-code settings, sorted so two maps naming the same codes agree.
+  const codes = Object.keys(rules).filter(isMermaidWarningId).sort();
+  for (const major of MERMAID_MAJORS) {
+    const severities = {} as Record<RuleId | MermaidWarningId, RuleSeverity>;
+    for (const id of ALL_RULE_IDS)
+      severities[id] = severityOn(rules, id, major);
+    for (const id of codes) severities[id] = mermaidWarningSeverity(rules, id);
+    result[major] = severities;
+  }
+  return result;
 }

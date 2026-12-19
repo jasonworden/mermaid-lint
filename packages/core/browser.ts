@@ -34,7 +34,9 @@ export type { MermaidLintConfig } from './src/config.js';
 export {
   RULE_DEFAULTS,
   RULE_GROUPS,
+  defaultSeverityOn,
   explainRule,
+  isMermaidWarningId,
   resolveRules,
 } from './src/rules.js';
 export type * from './src/rules.js';

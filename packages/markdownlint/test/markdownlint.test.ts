@@ -14,7 +14,10 @@ vi.mock('@mermaid-lint/core', async (importActual) => {
 });
 
 import { lintMarkdown } from '@mermaid-lint/core';
-import { makeMermaidProject } from '../../core/test/helpers/mermaid-project.js';
+import {
+  makeMermaid12Project,
+  makeMermaidProject,
+} from '../../core/test/helpers/mermaid-project.js';
 import mermaidRules, { all, recommended, rules } from '../index.js';
 
 /** Build a markdownlint config that enables exactly the given rules by name. */
@@ -76,6 +79,173 @@ describe('@mermaid-lint/markdownlint exports', () => {
     expect(rules['no-self-loop'].names).toContain('mermaid-no-self-loop');
     expect(rules.syntax.tags).toEqual(['mermaid-diagram', 'code']);
     expect(typeof rules['no-self-loop'].description).toBe('string');
+  });
+});
+
+describe('@mermaid-lint/markdownlint — mermaid-warnings', () => {
+  // mermaid 13 warns about a `style` naming a node that does not exist, and
+  // no rule of mermaid-lint's own reports it.
+  const UNKNOWN_STYLE =
+    '```mermaid\nflowchart LR\n  A --> B\n  style pay fill:#f00\n```\n';
+  // A pie label used twice: mermaid 13 warns (PIE_DUPLICATE_SLICE), and so
+  // does mermaid-lint's own `pie-duplicate-label`.
+  const DUPLICATE_SLICE =
+    '```mermaid\npie\n  "Dogs" : 40\n  "Cats" : 30\n  "Dogs" : 25\n```\n';
+
+  it('is named mermaid-warnings, an exception to mermaid-<rule-id>', () => {
+    expect(rules['mermaid-warnings'].names).toEqual(['mermaid-warnings']);
+    const names = all.flatMap((r) => r.names);
+    expect(names).toContain('mermaid-warnings');
+    expect(names).not.toContain('mermaid-mermaid-warnings');
+    expect(recommended.flatMap((r) => r.names)).toContain('mermaid-warnings');
+  });
+
+  it('reports a mermaid warning when registered as mermaid-warnings', async () => {
+    const result = await lintWith(UNKNOWN_STYLE, [rules['mermaid-warnings']]);
+    expect(firedNames(result)).toEqual(new Set(['mermaid-warnings']));
+    expect(result['test.md'][0].errorDetail).toBe(
+      'STYLE_UNKNOWN_NODE: Style applied to unknown node "pay". This may indicate a typo. The node will be created automatically.',
+    );
+  });
+
+  // markdownlint's rules are a fixed list: `mermaid-warnings` reports every
+  // mermaid 13 warning code (`mermaid/<CODE>`), the code leading the detail,
+  // and no other rule reports one.
+  it('reports each code as mermaid-warnings, once per occurrence, the code first', async () => {
+    const twoBadValues = '```mermaid\nsankey-beta\n\nA,B,abc\nB,C,xyz\n```\n';
+    const result = await lintWith(twoBadValues, [...all]);
+    const warnings = result['test.md'].filter((e) =>
+      e.ruleNames.includes('mermaid-warnings'),
+    );
+    expect(warnings.map((e) => [e.lineNumber, e.errorDetail])).toEqual([
+      [
+        4,
+        'SANKEY_INVALID_VALUE: The value "abc" of the link from "A" to "B" is not a number: it counts as 0.',
+      ],
+      [
+        5,
+        'SANKEY_INVALID_VALUE: The value "xyz" of the link from "B" to "C" is not a number: it counts as 0.',
+      ],
+    ]);
+    expect(
+      result['test.md'].filter((e) => e.ruleNames.includes('mermaid-syntax')),
+    ).toEqual([]);
+  });
+
+  // KNOWN GAP: the rules share one validation pass with every core rule on,
+  // so core sees `pie-duplicate-label` report the line and leaves mermaid's
+  // PIE_DUPLICATE_SLICE out. With only `mermaid-warnings` registered, nothing
+  // reports the defect, where the CLI (with `pie-duplicate-label` off) would
+  // report it as `mermaid/PIE_DUPLICATE_SLICE`. Registering the specific rule
+  // shows it.
+  // Documented in the README ("mermaid-warnings and the shared pass").
+  it('reports nothing for a defect a core rule also reports, unless that rule is registered (known gap)', async () => {
+    const warningsOnly = await lintWith(DUPLICATE_SLICE, [
+      rules['mermaid-warnings'],
+    ]);
+    expect(warningsOnly['test.md']).toEqual([]);
+
+    const withRule = await lintWith(DUPLICATE_SLICE, [
+      rules['mermaid-warnings'],
+      rules['pie-duplicate-label'],
+    ]);
+    expect(firedNames(withRule)).toEqual(
+      new Set(['mermaid-pie-duplicate-label']),
+    );
+  });
+});
+
+describe('@mermaid-lint/markdownlint — rules mermaid 13 reports itself', () => {
+  // `off` by default on mermaid 13 (core's offByDefaultOn), since mermaid 13
+  // reports every line each reports, as a warning: here `mermaid-warnings`.
+  const GIVE_WAY = [
+    'venn-no-sets',
+    'venn-duplicate-set',
+    'venn-duplicate-union',
+    'wardley-undefined-component',
+    'eventmodeling-undefined-frame',
+    'requirement-undefined-reference',
+    'railroad-duplicate-rule',
+  ] as const;
+  const REPEATED_SET =
+    '```mermaid\nvenn-beta\n  set A\n  set B\n  set A\n```\n';
+
+  // On mermaid 12 nothing else reports these defects, so the rules stay
+  // registered; on 13 they report nothing (see the tests below).
+  it('keeps them in recommended and in all', () => {
+    for (const id of GIVE_WAY) {
+      expect(recommended, id).toContain(rules[id]);
+      expect(all, id).toContain(rules[id]);
+    }
+  });
+
+  it('reports the defect once, as mermaid-warnings, under recommended and under all', async () => {
+    for (const bundle of [recommended, all]) {
+      const result = await lintWith(REPEATED_SET, bundle);
+      const found = result['test.md'].filter(
+        (e) =>
+          e.ruleNames.includes('mermaid-warnings') ||
+          e.ruleNames.includes('mermaid-venn-duplicate-set'),
+      );
+      expect(found.map((e) => [e.lineNumber, e.ruleNames[0]])).toEqual([
+        [5, 'mermaid-warnings'],
+      ]);
+      expect(found[0].errorDetail).toMatch(/^VENN_DUPLICATE: /);
+    }
+  });
+
+  // The shared pass cannot tell which rules are registered, so it leaves
+  // these at core's defaults: on mermaid 13 the rule reports nothing, and
+  // registering it alone shows nothing. Documented in the README.
+  it('reports nothing through the rule alone on mermaid 13', async () => {
+    const result = await lintWith(REPEATED_SET, [rules['venn-duplicate-set']]);
+    expect(result['test.md']).toEqual([]);
+  });
+
+  it('reports through the rule on mermaid 12, where mermaid returns no warnings', async () => {
+    const dir = await makeMermaid12Project();
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    try {
+      const result = await lintWith(
+        REPEATED_SET,
+        [rules['venn-duplicate-set']],
+        { 'mermaid-venn-duplicate-set': { mermaid: 'project' } },
+      );
+      expect(firedNames(result)).toEqual(
+        new Set(['mermaid-venn-duplicate-set']),
+      );
+    } finally {
+      cwd.mockRestore();
+    }
+  });
+});
+
+describe('@mermaid-lint/markdownlint — frontmatter-must-be-first', () => {
+  // A comment above the frontmatter: mermaid 13 (bundled) reads it, so the
+  // portability rule is off by default there, and registering it turns it on.
+  const MISPLACED =
+    '```mermaid\n%% note\n---\ntitle: T\n---\nflowchart LR\n  A --> B\n```\n';
+
+  it('reports on mermaid 13 when registered', async () => {
+    const result = await lintWith(MISPLACED, [
+      rules['frontmatter-must-be-first'],
+    ]);
+    expect(result['test.md']).toHaveLength(1);
+    expect(result['test.md'][0].ruleNames).toContain(
+      'mermaid-frontmatter-must-be-first',
+    );
+    expect(result['test.md'][0].lineNumber).toBe(3);
+  });
+
+  it('reports through the all bundle', async () => {
+    expect(firedNames(await lintWith(MISPLACED, all))).toContain(
+      'mermaid-frontmatter-must-be-first',
+    );
+  });
+
+  it('is not in recommended, matching the CLI default on mermaid 13', async () => {
+    expect(recommended).not.toContain(rules['frontmatter-must-be-first']);
+    expect((await lintWith(MISPLACED, recommended))['test.md']).toHaveLength(0);
   });
 });
 
@@ -342,10 +512,9 @@ describe('@mermaid-lint/markdownlint — autofix (--fix)', () => {
     // One finding, not one for the error and a second for the same fix.
     expect(rest).toEqual([]);
     expect(finding.lineNumber).toBe(3);
-    // The parser's half, in its translated wording — the message no longer
-    // opens with mermaid's `Parse error on line N:`, so match what it says now.
+    // The parser's half, in mermaid 13's own wording.
     expect(finding.errorDetail).toContain(
-      '`->` is not a flowchart arrow — flowchart arrows need two dashes',
+      'links are written like `-->`, `---`, `-.->`, `==>` or `~~~`',
     );
     expect(finding.errorDetail).toContain('`A -> B` → `A --> B`');
     expect(finding.fixInfo).toBeDefined();

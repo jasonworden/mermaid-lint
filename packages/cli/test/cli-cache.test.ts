@@ -140,6 +140,64 @@ describe('mermaid-lint CLI', () => {
       expect(r.stdout).not.toContain('prefer-flowchart');
     });
 
+    // `frontmatter-must-be-first` is off by default on mermaid 13 and runs
+    // there only when the config names it, even at its default severity
+    // (`error`). So `{}` and `{ rules: { 'frontmatter-must-be-first':
+    // 'error' } }` resolve to maps with equal entries that lint differently:
+    // the key has to see which rules the config named.
+    it('invalidates the cache when a rule that is off by default on mermaid 13 is turned on, then off', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-cache-'));
+      writeFileSync(
+        join(dir, 'late.mmd'),
+        '%% a comment above the frontmatter\n---\ntitle: Late\n---\nflowchart LR\n  A --> B\n',
+      );
+      const rc = join(dir, '.mermaidlintrc.json');
+      const lint = () => run(['--cache', 'late.mmd'], dir);
+
+      writeFileSync(rc, JSON.stringify({}));
+      const off = lint();
+      expect(off.status).toBe(0);
+      expect(off.stdout).not.toContain('frontmatter-must-be-first');
+
+      writeFileSync(
+        rc,
+        JSON.stringify({ rules: { 'frontmatter-must-be-first': 'error' } }),
+      );
+      const on = lint();
+      expect(on.status).toBe(1);
+      expect(on.stdout).toContain('frontmatter-must-be-first');
+
+      writeFileSync(rc, JSON.stringify({}));
+      const offAgain = lint();
+      expect(offAgain.status).toBe(0);
+      expect(offAgain.stdout).not.toContain('frontmatter-must-be-first');
+    });
+
+    it("invalidates the cache when one mermaid warning code's severity changes", () => {
+      const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-cache-'));
+      writeFileSync(
+        join(dir, 'style.mmd'),
+        'flowchart LR\n  accTitle: T\n  A --> B\n  style ghost fill:#cfc\n',
+      );
+      const rc = join(dir, '.mermaidlintrc.json');
+      const lint = () => run(['--cache', 'style.mmd'], dir);
+
+      writeFileSync(rc, JSON.stringify({}));
+      expect(lint().stdout).toContain('warning: mermaid/STYLE_UNKNOWN_NODE');
+      writeFileSync(
+        rc,
+        JSON.stringify({ rules: { 'mermaid/STYLE_UNKNOWN_NODE': 'error' } }),
+      );
+      const error = lint();
+      expect(error.status).toBe(1);
+      expect(error.stdout).toContain('error: mermaid/STYLE_UNKNOWN_NODE');
+      writeFileSync(
+        rc,
+        JSON.stringify({ rules: { 'mermaid/STYLE_UNKNOWN_NODE': 'off' } }),
+      );
+      expect(lint().stdout).not.toContain('STYLE_UNKNOWN_NODE');
+    });
+
     it('invalidates the cache when a result-changing flag changes', () => {
       const dir = cacheProject();
       run(['--cache', ...FILES], dir);

@@ -3,8 +3,9 @@
 // and checks that `"mermaid": "project"` finds the project's own mermaid the
 // way that manager lays it out.
 //
-// The fixture pins mermaid 12.4.0, one patch behind the 12.4.1 core bundles,
-// so a run that reports 12.4.0 used the project's copy. Every leg also checks
+// The fixture pins mermaid 12.4.0, where core bundles mermaid 13, so a run
+// that reports 12.4.0 used the project's copy (on the legacy mermaid 12
+// pipeline, jsdom and merman included). Every leg also checks
 // that each installed @mermaid-lint/core is the packed build of this checkout,
 // not the registry release with the same version number.
 //
@@ -41,7 +42,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const FIXTURE = join(ROOT, 'scripts/pm-integration/fixture');
-// Not core's bundled 12.4.1, so the reported version proves which copy ran.
+// Not the mermaid core bundles, so the reported version proves which copy ran.
 const MERMAID = '12.4.0';
 // Yarn Berry comes from npm rather than corepack: Node 25 and later no longer
 // ship corepack, and CI runs Node 26. Pinned so a Yarn release can't move it.

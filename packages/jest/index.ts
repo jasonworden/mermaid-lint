@@ -19,6 +19,14 @@ export interface MermaidTestOptions extends LintFilesOptions {
 }
 
 /**
+ * The message to show for `d`. A mermaid 13 warning's id (`mermaid/<CODE>`)
+ * leads it: this host shows no rule id, and the id is what a `rules` entry
+ * or a suppression directive names to act on that one code.
+ */
+const withId = (d: { ruleId: string; message: string }): string =>
+  d.ruleId.startsWith('mermaid/') ? `${d.ruleId}: ${d.message}` : d.message;
+
+/**
  * Register one Jest test per Mermaid block found under `opts`, failing any block
  * whose diagnostics include a syntax error or (under `strict`) a semantic
  * warning. Blocks are collected synchronously so tests register during Jest's
@@ -48,7 +56,7 @@ export function defineMermaidTests(opts: MermaidTestOptions = {}): void {
       });
       const failures = selectFailures(diagnostics, strict);
       if (failures.length > 0) {
-        const detail = failures.map((d) => d.message).join('; ');
+        const detail = failures.map(withId).join('; ');
         throw new Error(`${block.path}:${block.line}: ${detail}`);
       }
     });

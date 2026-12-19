@@ -1,8 +1,9 @@
+import { mkdtemp, realpath } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import markdown from '@eslint/markdown';
 import { ESLint, type Linter } from 'eslint';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { makeMermaid13Project } from '../../core/test/helpers/mermaid-project.js';
 import plugin from '../index.js';
 
 // `@eslint/markdown`'s processor hands each fenced block to ESLint as a
@@ -35,8 +36,9 @@ let cwd: string;
 // Loading every mermaid 13 diagram type is slow on a Windows runner;
 // vitest's 10 s default for a hook leaves too little room.
 beforeAll(async () => {
-  cwd = await makeMermaid13Project();
-  await plugin.preload({ cwd });
+  // No mermaid of its own: `preload()` loads the copy core bundles.
+  cwd = await realpath(await mkdtemp(join(tmpdir(), 'mermaid-lint-')));
+  await plugin.preload();
 }, 60_000);
 
 const processorConfig: Linter.Config[] = [
@@ -71,7 +73,7 @@ const pick = (ms: Linter.LintMessage[]) =>
 const BROKEN = 'flowchart TD\n  A[open --> B\n';
 const VALID = 'flowchart TD\n  A --> B\n';
 const UNCLOSED_LABEL =
-  'Unclosed node label: the `[` here has no closing `]`. Add `]` to close it.';
+  'Unclosed node label: the `[` has no closing `]`. Add `]` to close it.';
 
 /** One `mermaid-lint/syntax` message at `line`, `column`. */
 const syntaxAt = (line: number, column: number, message = UNCLOSED_LABEL) => [

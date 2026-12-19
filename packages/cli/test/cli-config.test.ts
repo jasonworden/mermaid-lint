@@ -58,6 +58,28 @@ describe('mermaid-lint CLI', () => {
     expect(r.stdout).toContain('prefer-flowchart');
   });
 
+  it('config rules turn frontmatter-must-be-first on for mermaid 13, at its 12 default too', () => {
+    // A comment above the frontmatter: the bundled mermaid 13 reads it, so the
+    // rule is off by default and only config turns it on.
+    const diagram =
+      '```mermaid\n%% note\n---\ntitle: T\n---\nflowchart LR\n  A-->B\n```\n';
+    const off = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(join(off, 'a.md'), diagram);
+    const byDefault = run([join(off, 'a.md')], off);
+    expect(byDefault.status).toBe(0);
+    expect(byDefault.stdout).not.toContain('frontmatter-must-be-first');
+
+    const on = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(on, '.mermaidlintrc.json'),
+      JSON.stringify({ rules: { 'frontmatter-must-be-first': 'error' } }),
+    );
+    writeFileSync(join(on, 'a.md'), diagram);
+    const r = run([join(on, 'a.md')], on);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain('a.md:3:1: error: frontmatter-must-be-first:');
+  });
+
   it('exits 2 with a clear message on an invalid rule severity', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
     writeFileSync(
@@ -69,6 +91,70 @@ describe('mermaid-lint CLI', () => {
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('config error');
     expect(r.stderr).toContain('prefer-flowchart');
+  });
+
+  describe('a mermaid warning code in rules', () => {
+    // mermaid 13 warns about the style; no rule of ours reports it.
+    const STYLE =
+      '```mermaid\nflowchart LR\n  accTitle: T\n  A --> B\n  style ghost fill:#cfc\n```\n';
+    const project = (rules: Record<string, string>) => {
+      const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      writeFileSync(
+        join(tmp, '.mermaidlintrc.json'),
+        JSON.stringify({ rules }),
+      );
+      writeFileSync(join(tmp, 'a.md'), STYLE);
+      return tmp;
+    };
+
+    it('reports the code under its own id, with no code after the message', () => {
+      const tmp = project({});
+      const text = run(['a.md'], tmp);
+      expect(text.status).toBe(0);
+      expect(text.stdout).toContain(
+        'a.md:5:9: warning: mermaid/STYLE_UNKNOWN_NODE: Style applied to unknown node "ghost".',
+      );
+      expect(text.stdout).not.toContain('(STYLE_UNKNOWN_NODE)');
+      const json = JSON.parse(run(['--format', 'json', 'a.md'], tmp).stdout);
+      expect(json.files[0].diagrams[0].warnings).toEqual([
+        expect.objectContaining({
+          ruleId: 'mermaid/STYLE_UNKNOWN_NODE',
+          line: 5,
+          column: 9,
+          severity: 'warning',
+        }),
+      ]);
+    });
+
+    it('sets that code apart from mermaid-warnings, either way', () => {
+      const promoted = run(
+        ['a.md'],
+        project({ 'mermaid/STYLE_UNKNOWN_NODE': 'error' }),
+      );
+      expect(promoted.status).toBe(1);
+      expect(promoted.stdout).toContain('error: mermaid/STYLE_UNKNOWN_NODE');
+      const silenced = run(
+        ['a.md'],
+        project({ 'mermaid/STYLE_UNKNOWN_NODE': 'off' }),
+      );
+      expect(silenced.stdout).not.toContain('STYLE_UNKNOWN_NODE');
+      const alone = run(
+        ['a.md'],
+        project({
+          'mermaid-warnings': 'off',
+          'mermaid/STYLE_UNKNOWN_NODE': 'warn',
+        }),
+      );
+      expect(alone.stdout).toContain('warning: mermaid/STYLE_UNKNOWN_NODE');
+    });
+
+    it('exits 2 on a malformed code', () => {
+      const r = run(['a.md'], project({ 'mermaid/style': 'off' }));
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain(
+        'rules has an unknown rule id "mermaid/style"',
+      );
+    });
   });
 
   it('CLI --no-semantic suppresses warnings so config strict:true does not trigger exit 1', () => {
@@ -439,7 +525,7 @@ describe('mermaid-lint CLI', () => {
   describe('"mermaid": "project"', () => {
     const BROKEN = 'graph TD\n  A-->\n';
     const NOTE =
-      'note: using project mermaid 12.9.0 (tested with 12.4.1); line numbers may be off where mermaid changed its preprocessing';
+      'note: using project mermaid 12.9.0 on the legacy mermaid 12 pipeline (tested with 12.4.1); line numbers may be off where mermaid changed its preprocessing';
 
     /** A stub-mermaid project holding a diagram the bundled parsers reject. */
     async function project(
@@ -477,7 +563,7 @@ describe('mermaid-lint CLI', () => {
     it('reports the bundled version in --format json when unset', async () => {
       const dir = await project('12.9.0', null);
       const r = run(['--format', 'json', 'a.mmd'], dir);
-      expect(JSON.parse(r.stdout).versions.mermaid).toBe('12.4.1');
+      expect(JSON.parse(r.stdout).versions.mermaid).toBe('13.0.0');
     });
 
     it('notes a different version once on stderr', async () => {
@@ -486,9 +572,14 @@ describe('mermaid-lint CLI', () => {
       expect(r.stderr.split(NOTE)).toHaveLength(2);
     });
 
-    it('does not note the tested version', async () => {
+    it('notes the tested mermaid 12 as the legacy pipeline, once', async () => {
       const dir = await project('12.4.1');
-      expect(run(['a.mmd'], dir).stderr).not.toContain('note: using');
+      const r = run(['a.mmd'], dir);
+      expect(
+        r.stderr.split(
+          "note: using project mermaid 12.4.1 on the legacy mermaid 12 pipeline; its verdicts can differ from mermaid 13's, the default",
+        ),
+      ).toHaveLength(2);
     });
 
     it('does not note anything when the setting is unset', async () => {
@@ -504,7 +595,7 @@ describe('mermaid-lint CLI', () => {
       }
     });
 
-    it('validates with a project mermaid 13, and says it is experimental', async () => {
+    it('validates with a project mermaid 13, and notes nothing for the bundled version', async () => {
       const dir = await makeMermaid13Project();
       writeFileSync(
         join(dir, '.mermaidlintrc.json'),
@@ -517,9 +608,8 @@ describe('mermaid-lint CLI', () => {
       );
       const ok = run(['ok.mmd'], dir);
       expect(ok.status).toBe(0);
-      expect(ok.stderr).toMatch(
-        /^note: using project mermaid 13\.\S+; mermaid 13 support is experimental, and its verdicts can differ from mermaid 12's$/m,
-      );
+      // The helper links the mermaid 13 core bundles: same version, no note.
+      expect(ok.stderr).not.toContain('note: using');
       const bad = run(['bad.md', '--format', 'json'], dir);
       expect(bad.status).toBe(1);
       const json = JSON.parse(bad.stdout);
@@ -532,7 +622,7 @@ describe('mermaid-lint CLI', () => {
       const r = run(['a.mmd'], dir);
       expect(r.status).toBe(2);
       expect(r.stderr).toContain(
-        'config error: project mermaid 11.4.0 is not supported; mermaid-lint supports 12.x (tested with 12.4.1) and 13.x (experimental)',
+        'config error: project mermaid 11.4.0 is not supported; mermaid-lint supports 13.x from 13.0.0 (tested with 13.0.0) and 12.x (legacy, tested with 12.4.1)',
       );
       expect(r.stderr).not.toContain('checked');
     });
@@ -565,6 +655,79 @@ describe('mermaid-lint CLI', () => {
       expect(r.stderr).toContain('note: using project mermaid 12.9.0');
     });
 
+    describe('the installed-mermaid hint, with no setting', () => {
+      const hint = (version: string) =>
+        `note: this project installs mermaid ${version}; linting with the bundled 13.0.0. Set "mermaid": "project" to lint with yours, or "bundled" to silence this note`;
+      const unsupported = (version: string) =>
+        `note: this project installs mermaid ${version}, which mermaid-lint cannot lint with; linting with the bundled 13.0.0. Set "mermaid": "bundled" to silence this note`;
+
+      it('names a supported mermaid 12, once', async () => {
+        const dir = await project('12.9.0', null);
+        const r = run(['a.mmd'], dir);
+        expect(r.stderr.split(hint('12.9.0'))).toHaveLength(2);
+      });
+
+      it('names a later mermaid 13', async () => {
+        const dir = await project('13.2.1', null);
+        expect(run(['a.mmd'], dir).stderr).toContain(hint('13.2.1'));
+      });
+
+      it('names a mermaid it cannot lint with', async () => {
+        const dir = await project('11.4.0', null);
+        expect(run(['a.mmd'], dir).stderr).toContain(unsupported('11.4.0'));
+      });
+
+      it('names a mermaid 13 prerelease as one it cannot lint with', async () => {
+        const dir = await project('13.0.0-beta.6', null);
+        expect(run(['a.mmd'], dir).stderr).toContain(
+          unsupported('13.0.0-beta.6'),
+        );
+      });
+
+      it("looks from the config file's directory when there is one", async () => {
+        const root = await project('12.9.0', null);
+        writeFileSync(join(root, '.mermaidlintrc.json'), '{}');
+        const sub = join(root, 'sub');
+        mkdirSync(join(sub, 'node_modules', 'mermaid'), { recursive: true });
+        writeFileSync(
+          join(sub, 'node_modules', 'mermaid', 'package.json'),
+          JSON.stringify({ name: 'mermaid', version: '11.4.0' }),
+        );
+        const r = run(['../a.mmd'], sub);
+        expect(r.stderr).toContain(hint('12.9.0'));
+        expect(r.stderr).not.toContain('11.4.0');
+      });
+
+      it('is silent under "bundled"', async () => {
+        const dir = await project('12.9.0', 'bundled');
+        expect(run(['a.mmd'], dir).stderr).not.toContain('note:');
+      });
+
+      it('is silent when no mermaid is installed', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+        writeFileSync(join(dir, 'a.mmd'), BROKEN);
+        expect(run(['a.mmd'], dir).stderr).not.toContain('note:');
+      });
+
+      it('is silent when the installed version is the bundled one', async () => {
+        const dir = await makeMermaid13Project();
+        writeFileSync(join(dir, 'a.mmd'), BROKEN);
+        expect(run(['a.mmd'], dir).stderr).not.toContain('note:');
+      });
+
+      it('is silent in --format json and sarif', async () => {
+        const dir = await project('12.9.0', null);
+        for (const format of ['json', 'sarif']) {
+          expect(run(['--format', format, 'a.mmd'], dir).stderr).toBe('');
+        }
+      });
+
+      it('is not printed by fmt, which never validates', async () => {
+        const dir = await project('12.9.0', null);
+        expect(run(['fmt', 'a.mmd'], dir).stderr).not.toContain('note:');
+      });
+    });
+
     describe('check and fix', () => {
       it('check --format json validates with it and reports its version', async () => {
         const dir = await project('12.9.0');
@@ -579,7 +742,7 @@ describe('mermaid-lint CLI', () => {
         const dir = await project('12.9.0', null);
         const r = run(['check', '--format', 'json', 'a.mmd'], dir);
         const json = JSON.parse(r.stdout);
-        expect(json.versions.mermaid).toBe('12.4.1');
+        expect(json.versions.mermaid).toBe('13.0.0');
         expect(json.files[0].diagrams[0].ok).toBe(false);
       });
 

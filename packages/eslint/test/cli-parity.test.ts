@@ -43,6 +43,29 @@ const FENCES = [
   '',
 ].join('\n');
 
+// A host with an embedded diagram: an inner rule finding, an inner mermaid
+// warning, and a folded block whose inner diagram neither checks.
+const EMBEDDED = [
+  'flowchart LR',
+  '  A --> chart',
+  '  mermaid chart {',
+  '    pie',
+  '      "x" : 1',
+  '      "x" : 2',
+  '  }',
+  '  mermaid outer {',
+  '    flowchart TB',
+  '      style ghost fill:#cfc',
+  '  }',
+  '  mermaid folded {',
+  '    pie',
+  '      "y" : 1',
+  '      "y" : 2',
+  '  }',
+  '  folded@{ view: collapsed }',
+  '',
+].join('\n');
+
 const FILES: Record<string, string> = {
   'valid.mmd': 'flowchart TD\n  A --> B\n',
   'broken.mmd': BROKEN,
@@ -60,6 +83,8 @@ const FILES: Record<string, string> = {
   ].join('\n'),
   'unclosed.md': `# Open\n\n\`\`\`mermaid\n${BROKEN}`,
   'crlf.md': FENCES.replaceAll('\n', '\r\n'),
+  'embedded.mmd': EMBEDDED,
+  'embedded.md': `# Embedded\n\n\`\`\`mermaid\n${EMBEDDED}\`\`\`\n`,
 };
 
 interface Finding {
@@ -109,12 +134,21 @@ interface CliRun {
  * per file so each file's exit status is its own.
  */
 function cliRuns(cwd: string): Map<string, CliRun> {
-  const rule = (id: string) => (SEMANTIC.has(id) ? id : 'syntax');
+  const rule = (id: string) =>
+    SEMANTIC.has(id)
+      ? id
+      : id.startsWith('mermaid/')
+        ? 'mermaid-warnings'
+        : 'syntax';
+  // The plugin's `mermaid-warnings` reports every mermaid code, the code
+  // leading its message.
   const finding = (w: CliFinding): Finding => ({
     line: w.line,
     column: w.column,
     ruleId: rule(w.ruleId),
-    message: w.message,
+    message: w.ruleId.startsWith('mermaid/')
+      ? `${w.ruleId.slice('mermaid/'.length)}: ${w.message}`
+      : w.message,
   });
   const runs = new Map<string, CliRun>();
   for (const name of Object.keys(FILES)) {
@@ -180,7 +214,7 @@ describe('the plugin and the CLI agree', () => {
   let cli: Map<string, CliRun>;
   let eslint: Map<string, Finding[]>;
 
-  // Seven CLI starts, each loading mermaid: about 1.3 s apiece on a
+  // Nine CLI starts, each loading mermaid: about 1.3 s apiece on a
   // Windows runner, past vitest's 10 s default for a hook.
   beforeAll(async () => {
     const cwd = await makeMermaid13Project();
@@ -191,7 +225,7 @@ describe('the plugin and the CLI agree', () => {
     for (const [name, text] of Object.entries(FILES)) {
       await writeFile(join(cwd, name), text);
     }
-    await plugin.preload({ cwd });
+    await plugin.preload({ mermaid: 'project', cwd });
     cli = cliRuns(cwd);
     eslint = await eslintFindings(cwd);
   }, 60_000);

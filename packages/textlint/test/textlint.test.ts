@@ -70,6 +70,20 @@ describe('@mermaid-lint/textlint', () => {
     expect(strict.messages.length).toBeGreaterThan(0);
   });
 
+  // textlint shows no rule id, so a mermaid 13 warning's id leads its message.
+  it('leads a mermaid warning with its id, mermaid/<CODE>', async () => {
+    const { messages } = await lint(
+      '```mermaid\nflowchart LR\n  A --> B\n  style ghost fill:#cfc\n```\n',
+      { strict: true },
+    );
+    expect(messages.map((m) => [m.line, m.message])).toEqual([
+      [
+        4,
+        'mermaid/STYLE_UNKNOWN_NODE: Style applied to unknown node "ghost". This may indicate a typo. The node will be created automatically.',
+      ],
+    ]);
+  });
+
   it('rules: enables an off-by-default rule', async () => {
     // no-orphan-nodes is `off` by default: C is declared but never connected.
     const md = '```mermaid\nflowchart LR\n  A --> B\n  C[Orphan]\n```\n';
@@ -78,6 +92,21 @@ describe('@mermaid-lint/textlint', () => {
 
     const enabled = await lint(md, { rules: { 'no-orphan-nodes': 'error' } });
     expect(enabled.messages.length).toBeGreaterThan(0);
+  });
+
+  it('rules: turns frontmatter-must-be-first on for mermaid 13, at its 12 default too', async () => {
+    // mermaid 13 (bundled) reads frontmatter below a comment, so the
+    // portability rule is off by default there.
+    const md =
+      '```mermaid\n%% note\n---\ntitle: T\n---\nflowchart LR\n  A --> B\n```\n';
+    expect((await lint(md)).messages).toHaveLength(0);
+    const enabled = await lint(md, {
+      rules: { 'frontmatter-must-be-first': 'error' },
+    });
+    expect(enabled.messages).toHaveLength(1);
+    expect(enabled.messages[0].message).toContain(
+      'frontmatter is not the first thing in the diagram',
+    );
   });
 
   it('rules: silences a rule even under strict', async () => {

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ALL_RULE_IDS } from '@mermaid-lint/core';
+import { ALL_RULE_IDS, explainRule } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import { isExternal } from '../src/rehype-external-links';
 import { SIDEBAR_CURRENT_SCRIPT } from '../src/sidebar-current';
@@ -60,9 +60,19 @@ describe('rule pages', () => {
         const file = join(dist, 'rules', ruleId, 'index.html');
         expect(existsSync(file), ruleId).toBe(true);
         const html = readFileSync(file, 'utf8');
-        // The linter's own output for the incorrect example.
+        // The linter's own output for the incorrect example, linted with the
+        // bundled mermaid 13. A rule for mermaid 12 alone does not run there,
+        // so its page says that instead.
         // `includes`, not `toContain`: a failure must not print the page.
-        expect(html.includes(`: ${ruleId}: `), `${ruleId} output`).toBe(true);
+        const { majors } = explainRule(ruleId);
+        // `mermaid-warnings` reports under the code's own id.
+        const shown =
+          ruleId === 'mermaid-warnings'
+            ? ': mermaid/STYLE_UNKNOWN_NODE: '
+            : majors === undefined || majors.includes(13)
+              ? `: ${ruleId}: `
+              : 'This rule runs only when';
+        expect(html.includes(shown), `${ruleId} output`).toBe(true);
         expect(
           index.includes(`href="/rules/${ruleId}/"`),
           `${ruleId} index link`,
@@ -194,16 +204,28 @@ describe('home page', () => {
     expect(html).toMatch(
       /Site built with <a [^>]*>Astro<\/a>, <a [^>]*>Starlight<\/a>, <a [^>]*>Mermaid<\/a>, <a [^>]*>astro-mermaid-kit<\/a> and <a [^>]*>mermaid-lightbox<\/a>\./,
     );
+    expect(html).toContain('href="https://astro.merfolkjs.com"');
+    expect(html).toContain('href="https://mermaid-lightbox.merfolkjs.com"');
+    expect(html).toMatch(
+      /<a href="https:\/\/github\.com\/jasonworden\/mermaid-lint\/issues\/new\?template=bug_report\.yml" target="_blank" rel="noopener"[^>]*>[\s\S]*?<\/svg>\s*Report an issue\s*<\/a>/,
+    );
+    expect(html).toMatch(
+      /Made by\s*<a href="https:\/\/jasonworden\.com\/" target="_blank" rel="noopener"[^>]*>\s*Jason Worden\s*<\/a>\s*\./,
+    );
     const footer =
       html.match(/<div class="site-footer[\s\S]*?<\/ul>/)?.[0] ?? '';
+    expect(footer).toContain('Report an issue');
+    expect(html).toContain(
+      'MIT licensed. Not affiliated with Mermaid or Mermaid Chart.',
+    );
     expect(footer).toContain(
       'href="https://github.com/jasonworden/mermaid-lint"',
     );
     expect(footer).toContain(
       'href="https://www.npmjs.com/package/@mermaid-lint/cli"',
     );
-    expect(footer).toContain('aria-label="GitHub"');
-    expect(footer).toContain('aria-label="npm"');
+    expect(footer).toMatch(/<\/svg>\s*GitHub\s*<\/a>/);
+    expect(footer).toMatch(/<\/svg>\s*npm\s*<\/a>/);
     const docs = readFileSync(
       join(dist, 'docs', 'getting-started', 'index.html'),
       'utf8',
@@ -296,6 +318,28 @@ describe('docs under /docs/', () => {
       expect(existsSync(join(dist, 'getting-started'))).toBe(false);
       const redirects = readFileSync(join(dist, '_redirects'), 'utf8');
       expect(redirects).toContain('/cli/* /docs/cli/:splat 301\n');
+    },
+  );
+});
+
+describe('link previews', () => {
+  it.skipIf(!built)(
+    'gives every page the share card, and the home page the hero tagline',
+    () => {
+      const card = readFileSync(join(dist, 'og-card.png'));
+      // A PNG's IHDR holds its width and height at bytes 16 and 20.
+      expect([card.readUInt32BE(16), card.readUInt32BE(20)]).toEqual([
+        1200, 630,
+      ]);
+      for (const page of htmlFiles()) {
+        expect(readFileSync(page, 'utf8'), page).toContain(
+          '<meta property="og:image" content="https://mermaidlint.com/og-card.png"',
+        );
+      }
+      const home = readFileSync(join(dist, 'index.html'), 'utf8');
+      expect(home).toContain(
+        '<meta name="description" content="mermaid-lint checks every Mermaid diagram in your Markdown with mermaid.js itself',
+      );
     },
   );
 });

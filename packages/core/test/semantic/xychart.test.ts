@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RULE_DEFAULTS } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
 import { block } from './helpers.js';
-import { only } from './helpers.js';
+import { only, only12 } from './helpers.js';
 
 describe('experimental diagram-specific rules', () => {
   it('flags xychart-beta with series but no x-axis', () => {
@@ -48,7 +48,7 @@ describe('experimental diagram-specific rules', () => {
       'xychart-beta\n  x-axis [Jan, Feb, Mar]\n  y-axis "Revenue" 0 --> 10',
       'xychart-beta',
     );
-    const warnings = only(b, 'xychart-no-series');
+    const warnings = only12(b, 'xychart-no-series');
     expect(warnings).toHaveLength(1);
     expect(warnings[0].severity).toBe('warn');
     expect(warnings[0].message).toContain('no data series');
@@ -59,7 +59,7 @@ describe('experimental diagram-specific rules', () => {
       'xychart-beta\n  x-axis [Jan, Feb, Mar]\n  y-axis "Revenue" 0 --> 10\n  line [1, 2, 3]',
       'xychart-beta',
     );
-    expect(only(b, 'xychart-no-series')).toEqual([]);
+    expect(only12(b, 'xychart-no-series')).toEqual([]);
   });
 
   it('flags xychart-beta when a series length does not match the categorical x-axis', () => {
@@ -97,7 +97,7 @@ describe('xychart-beta rules', () => {
     const b = xychartBlock(
       'xychart-beta\n  x-axis [Jan, Feb]\n  bar [10, 20]\n  line [12, 18]',
     );
-    expect(only(b, 'xychart-no-series')).toEqual([]);
+    expect(only12(b, 'xychart-no-series')).toEqual([]);
     expect(only(b, 'xychart-series-length-mismatch')).toEqual([]);
   });
 
@@ -105,7 +105,7 @@ describe('xychart-beta rules', () => {
     const b = xychartBlock(
       'xychart-beta\n  title "Quarterly Revenue"\n  x-axis [Q1, Q2]',
     );
-    const warnings = only(b, 'xychart-no-series');
+    const warnings = only12(b, 'xychart-no-series');
     expect(warnings).toHaveLength(1);
     expect(warnings[0].severity).toBe('warn');
     expect(warnings[0].message).toContain('renders no data');
@@ -132,7 +132,7 @@ describe('xychart-beta rules', () => {
     const suppressed = xychartBlock(
       'xychart-beta\n  %% mermaid-lint-disable-diagram xychart-no-series: legacy suppression test\n  x-axis [Jan, Feb]',
     );
-    expect(only(suppressed, 'xychart-no-series')).toEqual([]);
+    expect(only12(suppressed, 'xychart-no-series')).toEqual([]);
 
     const b = xychartBlock('xychart-beta\n  x-axis [Jan, Feb]\n  line [1]');
     const rules: ResolvedRules = {
@@ -140,5 +140,16 @@ describe('xychart-beta rules', () => {
       'xychart-series-length-mismatch': 'off',
     };
     expect(only(b, 'xychart-series-length-mismatch', rules)).toEqual([]);
+  });
+
+  // mermaid 13 rejects this diagram itself ("No Plot to render"), so the
+  // syntax error is the report there; the rule holds on mermaid 12 alone.
+  it('leaves a chart with no series to mermaid 13', () => {
+    const b = block(
+      'xychart-beta\n  x-axis [Jan, Feb, Mar]\n  y-axis "Revenue" 0 --> 10',
+      'xychart-beta',
+    );
+    expect(only(b, 'xychart-no-series')).toEqual([]);
+    expect(only12(b, 'xychart-no-series')).toHaveLength(1);
   });
 });

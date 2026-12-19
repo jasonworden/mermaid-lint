@@ -12,6 +12,7 @@ import {
   type FenceMarker,
   type MermaidSource,
   type ResolvedRules,
+  effectiveRules,
   getEngineVersions,
 } from '@mermaid-lint/core';
 import type { SuppressionCounts } from './stats.js';
@@ -22,8 +23,13 @@ import type { SuppressionCounts } from './stats.js';
  *
  * 2: entries carry document-level findings and the counts the run summary
  * reads (block line counts, suppression directives).
+ * 3: the key holds each rule's severity per mermaid major
+ * (`effectiveRules`), not the resolved rules map, so a schema-2 cache that
+ * hashed the map is never reused.
+ * 4: the key also holds each mermaid warning code the config sets
+ * (`mermaid/<CODE>`), and entries carry findings under those ids.
  */
-const SCHEMA = 2;
+const SCHEMA = 4;
 
 /**
  * One diagram's lint result, as the formatters need it. Stored before any
@@ -120,7 +126,10 @@ export function openLintCache(options: {
       },
       mermaidSource: options.mermaid.from,
       node: process.versions.node,
-      rules: options.rules,
+      // Not the map itself: which rules the config named is recorded off its
+      // entries, and it decides whether a rule off by default on one mermaid
+      // major runs there.
+      rules: effectiveRules(options.rules),
       fences: options.fences,
     }),
   );

@@ -1,10 +1,13 @@
 ---
 import config from 'virtual:starlight/user-config';
-// Starlight's Footer, unchanged, plus a credit line on every page: the same
-// footer as astro-mermaid-starter's (`Base.astro`), what the site is built
-// with on the left and the header's GitHub and npm icons on the right. On a
-// docs page it comes after Starlight's edit link and pagination. It is also
-// where a phone reaches GitHub and npm: the mobile menu leaves them out.
+// Starlight's Footer, unchanged, plus two rows on every page, laid out like
+// merfolkjs.com's footer. The top row has the licence note on the left and the
+// links (the header's npm and GitHub, and Report an issue) on the right; the
+// bottom row has Site built with on the left and Made by on the right. Each row
+// wraps on its own, so in a docs page's narrow column the right side drops under
+// the left. On a docs page it comes after Starlight's edit link and pagination.
+// It is also where a phone reaches GitHub and npm: the mobile menu leaves them
+// out.
 import { Icon } from '@astrojs/starlight/components';
 import Default from '@astrojs/starlight/components/Footer.astro';
 
@@ -14,53 +17,96 @@ const links = [
   ['Astro', 'https://astro.build'],
   ['Starlight', 'https://starlight.astro.build'],
   ['Mermaid', 'https://mermaid.js.org'],
-  ['astro-mermaid-kit', 'https://github.com/merfolk-js/astro-mermaid-kit'],
-  [
-    'mermaid-lightbox',
-    'https://jasonworden.com/blog/introducing-mermaid-lightbox/',
-  ],
+  ['astro-mermaid-kit', 'https://astro.merfolkjs.com'],
+  ['mermaid-lightbox', 'https://mermaid-lightbox.merfolkjs.com'],
 ] as const;
+// A wrong verdict is the report a linter most needs, so the footer links the
+// bug form (.github/ISSUE_TEMPLATE/bug_report.yml) on every page.
+const newIssue =
+  'https://github.com/jasonworden/mermaid-lint/issues/new?template=bug_report.yml';
+const author = { name: 'Jason Worden', href: 'https://jasonworden.com/' };
 ---
 
 <Default />
 <div class="site-footer">
-  <p>
-    Site built with{' '}
-    {links.map(([text, href], i) => (
-      <>
-        <a {href} target="_blank" rel="noopener">
-          {text}
-        </a>
-        {i < links.length - 2 ? ', ' : i === links.length - 2 ? ' and ' : '.'}
-      </>
-    ))}
-  </p>
-  <ul class="icons">
+  <div class="row">
+  <p>MIT licensed. Not affiliated with Mermaid or Mermaid Chart.</p>
+  <ul class="links">
     {social.map(({ label, href, icon }) => (
       <li>
-        <a {href} target="_blank" rel="noopener" aria-label={label}>
-          <Icon name={icon} size="1.25rem" />
+        <a {href} target="_blank" rel="noopener">
+          <Icon name={icon} size="1rem" />
+          {label}
         </a>
       </li>
     ))}
+    <li>
+      <a href={newIssue} target="_blank" rel="noopener">
+        <Icon name="warning" size="1rem" />
+        Report an issue
+      </a>
+    </li>
   </ul>
+  </div>
+  <div class="row credits">
+    <p>
+      Site built with{' '}
+      {links.map(([text, href], i) => (
+        <>
+          <a {href} target="_blank" rel="noopener">
+            {text}
+          </a>
+          {i < links.length - 2 ? ', ' : i === links.length - 2 ? ' and ' : '.'}
+        </>
+      ))}
+    </p>
+    <p class="made-by">
+      Made by{' '}
+      <a
+        href={author.href}
+        target="_blank"
+        rel="noopener"
+        set:text={author.name}
+      />.
+    </p>
+  </div>
 </div>
 
 <style>
   @layer starlight.core {
-    /* Stacked and centred on a narrow screen; side by side from 48rem, where
-       the credit fits on one line beside the icons. */
     .site-footer {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 1rem 1.5rem;
+      display: grid;
+      gap: 1rem;
       margin-top: 3rem;
       padding-block: 1.5rem;
       border-top: 1px solid var(--sl-color-hairline);
       font-size: var(--sl-text-sm);
       color: var(--sl-color-gray-3);
-      text-align: center;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1.5rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1.5rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .links a {
+      display: inline-flex;
+      gap: 0.4rem;
+      align-items: center;
+      text-decoration: none;
+    }
+    .credits {
+      padding-top: 1rem;
+      border-top: 1px solid var(--sl-color-hairline);
     }
     .site-footer p {
       margin: 0;
@@ -70,27 +116,12 @@ const links = [
       color: inherit;
       white-space: nowrap;
     }
-    .icons {
-      display: flex;
-      gap: 1rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    .icons a {
-      display: flex;
-      padding: 0.25rem;
-      margin: -0.25rem;
-    }
     .site-footer a:hover {
       color: var(--sl-color-text-accent);
     }
-    @media (min-width: 48rem) {
-      .site-footer {
-        flex-direction: row;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        text-align: start;
+    @media print {
+      .links {
+        display: none;
       }
     }
   }

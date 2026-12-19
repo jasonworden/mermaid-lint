@@ -399,11 +399,12 @@ function resultDiagnostics(
     diagnostics.push({
       line: toAbsLine(block, error.line),
       column: error.col ?? 1,
-      // Translated text is ours and citation-free, so it crosses the body→file
-      // hop untouched and is never run through the citation patterns. When the
-      // message *is* mermaid's prose — a module error, passed through byte for
-      // byte — it takes the mapped copy, so the sentence and the position
-      // beside it name the same line.
+      // On the legacy mermaid 12 pipeline, translated text is ours and
+      // citation-free, so it crosses the body→file hop untouched and is never
+      // run through the citation patterns. When the message *is* mermaid's
+      // prose — a module error, passed through byte for byte — it takes the
+      // mapped copy, so the sentence and the position beside it name the same
+      // line. mermaid 13's message (no `raw`) cites no line.
       message:
         raw !== undefined && error.message === error.raw ? raw : error.message,
       raw,
@@ -419,7 +420,9 @@ function resultDiagnostics(
   for (const w of result.warnings) {
     diagnostics.push({
       line: toAbsLine(block, w.line),
-      column: block.col,
+      // Only mermaid's warnings have a column, which is read as a syntax
+      // error's is.
+      column: w.col ?? block.col,
       message: w.message,
       ruleId: w.rule,
       // A semantic rule resolved to `error` is reported as an error diagnostic;

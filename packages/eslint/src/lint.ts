@@ -3,20 +3,50 @@ import {
   type Diagnostic,
   type FenceMarker,
   type ResolvedRules,
+  type RuleId,
+  defaultSeverityOn,
   lintDocumentSync,
+  overlappingMermaidWarnings,
+  resolveRules,
 } from '@mermaid-lint/core';
 import { injectedComments } from './injected.js';
 import { NOT_READY } from './language.js';
 import { getHandle } from './state.js';
 
 /**
+ * Whether mermaid 13 reports a rule's defect itself, as a warning, and the
+ * rule is `off` by default there for that reason (`venn-no-sets`, which
+ * mermaid 13 reports as `mermaid/VENN_EMPTY`).
+ */
+function mermaid13ReportsIt(id: RuleId): boolean {
+  return (
+    defaultSeverityOn(id, 13) === 'off' &&
+    defaultSeverityOn(id, 12) !== 'off' &&
+    overlappingMermaidWarnings(id).length > 0
+  );
+}
+
+/**
  * Every core rule at a reporting severity for the one shared pass. Each ESLint
  * rule then reports only its own findings, so ESLint's severity, not this
- * one, decides what the user sees.
+ * one, decides what the user sees. Resolved as configuration, so a rule that
+ * is off by default on mermaid 13 for being no defect there
+ * (`frontmatter-must-be-first`) runs too.
+ *
+ * The rules mermaid 13 reports itself stay at their defaults, `off` on 13, so
+ * `mermaid-lint/mermaid-warnings` reports each defect: a rule cannot read
+ * another rule's ESLint severity, and with the rule on, core would drop
+ * mermaid's warning for it, so `configs.recommended`, which turns the rule
+ * off, would report the defect nowhere.
  */
-const ALL_ON: ResolvedRules = Object.fromEntries(
-  ALL_RULE_IDS.map((id) => [id, 'error']),
-) as ResolvedRules;
+const ALL_ON: ResolvedRules = resolveRules({
+  rules: Object.fromEntries(
+    ALL_RULE_IDS.filter((id) => !mermaid13ReportsIt(id)).map((id) => [
+      id,
+      'error',
+    ]),
+  ),
+});
 
 /**
  * Core's pass per source code object. ESLint gives every rule the same object

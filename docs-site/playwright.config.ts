@@ -1,6 +1,6 @@
 // End-to-end tests for the playground (e2e/), in a real browser against the
-// built site: merman's WASM only starts in a browser, so nothing else can
-// check that the browser entry of core gives the verdicts the Node one does.
+// built site: nothing else can check that the browser entry of core, bundled
+// with mermaid 13 by Vite, gives the verdicts the Node one does.
 // Run with `pnpm docs-site:e2e`, after `pnpm docs-site:build`.
 import { defineConfig, devices } from '@playwright/test';
 

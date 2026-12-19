@@ -34,10 +34,15 @@ const faviconPath = '../packages/core/assets/favicon.svg';
 export default defineConfig({
   site,
   vite: {
-    // merman finds its WASM with `new URL(..., import.meta.url)`. Vite's
-    // dependency pre-bundling moves the module and breaks that path in dev,
-    // so the playground's copy is served as it is.
-    optimizeDeps: { exclude: ['@mermanjs/web-analysis'] },
+    // Core finds the mermaid it validates with by resolving `mermaid` from its
+    // own file. Vite would bundle a workspace package into the prerender
+    // chunks, where that resolves this site's mermaid (12, which
+    // astro-mermaid-kit still needs) and not core's (13). Left external, core
+    // loads from packages/core and gives the verdicts the CLI does.
+    environments: {
+      prerender: { resolve: { external: ['@mermaid-lint/core'] } },
+      ssr: { resolve: { external: ['@mermaid-lint/core'] } },
+    },
   },
   markdown: {
     // The remark pipeline rather than Astro's default Sätteri one. The
@@ -81,16 +86,17 @@ export default defineConfig({
       title: 'mermaid-lint',
       logo: { src: faviconPath },
       favicon: '/favicon.svg',
+      // npm first, so GitHub sits in the corner, as on merfolkjs.com.
       social: [
-        {
-          icon: 'github',
-          label: 'GitHub',
-          href: 'https://github.com/jasonworden/mermaid-lint',
-        },
         {
           icon: 'npm',
           label: 'npm',
           href: 'https://www.npmjs.com/package/@mermaid-lint/cli',
+        },
+        {
+          icon: 'github',
+          label: 'GitHub',
+          href: 'https://github.com/jasonworden/mermaid-lint',
         },
       ],
       plugins: [
@@ -170,7 +176,29 @@ export default defineConfig({
       },
       customCss: ['./src/styles/site.css'],
       // Keeps the current page's sidebar link in view; see sidebar-current.ts.
-      head: [{ tag: 'script', content: SIDEBAR_CURRENT_SCRIPT }],
+      head: [
+        { tag: 'script', content: SIDEBAR_CURRENT_SCRIPT },
+        // The share card for link previews, on every page. Starlight sets
+        // twitter:card to summary_large_image but adds no image of its own.
+        // public/og-card.png is drawn with merfolk-js/brand's share-card
+        // layout (scripts/og.mjs) and mermaid-lint's own mark.
+        {
+          tag: 'meta',
+          attrs: {
+            property: 'og:image',
+            content: 'https://mermaidlint.com/og-card.png',
+          },
+        },
+        { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
+        { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
+        {
+          tag: 'meta',
+          attrs: {
+            property: 'og:image:alt',
+            content: 'mermaid-lint: Stop shipping broken diagrams',
+          },
+        },
+      ],
       components: {
         // The default header, plus a mobile menu on the pages with no
         // sidebar (the home page and the playground).

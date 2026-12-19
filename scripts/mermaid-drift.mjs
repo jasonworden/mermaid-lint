@@ -1,17 +1,21 @@
 #!/usr/bin/env node
-// Checks a mermaid 12.x release against the parity fixtures, to catch a new
-// minor or patch that changes a verdict before a project running it with
-// `"mermaid": "project"` does.
+// Checks a mermaid release against the parity fixtures, to catch a new minor
+// or patch that changes a verdict before a project running it with
+// `"mermaid": "project"` does. Works for either supported major: 13, the
+// default, and 12, the legacy pipeline.
 //
 // Loads the mermaid installed in <dir> as a project source and runs
 // validateWithMermaidJS on every fixture: those under valid/ must parse, those
-// under invalid/ must not. Each mismatch prints one line:
+// under invalid/ must not. The fixtures record mermaid 12's verdicts; for a
+// mermaid 13, the invalid/ fixtures listed in the fixtures' mermaid-13.json
+// must parse instead. Each mismatch prints one line:
 //
 //   drift: <file> expected <valid|invalid>, got <valid|invalid>
 //
 // Run `pnpm -r build` first; the script imports @mermaid-lint/core's dist.
-// The weekly mermaid-drift workflow runs it on the latest mermaid@^12:
-//   npm install --prefix /tmp/drift mermaid@^12
+// The weekly mermaid-drift workflow runs it on the latest mermaid@^13 and
+// mermaid@^12:
+//   npm install --prefix /tmp/drift mermaid@^13
 //   node scripts/mermaid-drift.mjs /tmp/drift
 //
 // Exits 1 on any drift, 2 if mermaid can't be loaded from <dir>, else 0.
@@ -39,12 +43,21 @@ const { loadMermaid, mermaidSource, validateWithMermaidJS } = await import(
 
 const source = mermaidSource('project', dir);
 let version;
+let major;
 try {
-  ({ version } = await loadMermaid(source));
+  ({ version, major } = await loadMermaid(source));
 } catch (err) {
   console.error(err instanceof Error ? err.message : String(err));
   process.exit(2);
 }
+
+// What mermaid 13 accepts among the fixtures mermaid 12 rejects.
+const accepts13 = new Set(
+  major === 13
+    ? JSON.parse(readFileSync(join(FIXTURES, 'mermaid-13.json'), 'utf8'))
+        .acceptsInvalid
+    : [],
+);
 
 let checked = 0;
 let drifted = 0;
@@ -57,12 +70,12 @@ for (const expected of ['valid', 'invalid']) {
     const body = readFileSync(join(sub, file), 'utf8').trim();
     const result = await validateWithMermaidJS(body, { mermaid: source });
     const got = result.ok ? 'valid' : 'invalid';
+    const want =
+      expected === 'invalid' && accepts13.has(file) ? 'valid' : expected;
     checked++;
-    if (got !== expected) {
+    if (got !== want) {
       drifted++;
-      console.log(
-        `drift: ${expected}/${file} expected ${expected}, got ${got}`,
-      );
+      console.log(`drift: ${expected}/${file} expected ${want}, got ${got}`);
     }
   }
 }

@@ -11,10 +11,25 @@ import { ADD_PRELOAD, getHandle } from './state.js';
 
 // One ESLint rule per core check, as the markdownlint package has: `syntax`
 // for mermaid's own verdict and every finding no semantic rule owns, and
-// `<rule-id>` for each semantic rule. Every rule reads the same cached pass
+// `<rule-id>` for each semantic rule (`mermaid-warnings` for every mermaid 13
+// warning code). Every rule reads the same cached pass
 // and reports the diagnostics it owns.
 
 const SEMANTIC = new Set<string>(ALL_RULE_IDS);
+
+/**
+ * Whether `d` is a mermaid 13 warning (`mermaid/<CODE>`). ESLint rules are a
+ * fixed list, so `mermaid-warnings` reports every code, the code leading its
+ * message.
+ */
+const isMermaidWarning = (d: Diagnostic): boolean =>
+  d.ruleId.startsWith('mermaid/');
+
+/** What a rule reports for `d`: its message, after the code for a warning. */
+const messageOf = (d: Diagnostic): string =>
+  isMermaidWarning(d)
+    ? `${d.ruleId.slice('mermaid/'.length)}: ${d.message}`
+    : d.message;
 
 /** Thrown when a Markdown file is linted before `preload()` has resolved. */
 const MARKDOWN_NOT_READY = `mermaid-lint config error: ${ADD_PRELOAD}`;
@@ -53,7 +68,7 @@ function makeRule(
           if (!owns(d)) continue;
           context.report({
             loc: { line: d.line, column: d.column },
-            message: d.message,
+            message: messageOf(d),
           });
         }
       };
@@ -116,7 +131,7 @@ const syntax = makeRule(
     docs: { description: 'Mermaid: the diagram must parse and render' },
     schema: [],
   },
-  (d) => !SEMANTIC.has(d.ruleId),
+  (d) => !SEMANTIC.has(d.ruleId) && !isMermaidWarning(d),
 );
 
 /** `syntax`, then one rule per core rule id, named as core names it. */
@@ -133,7 +148,9 @@ export const rules: Record<string, RuleDefinition> = {
             docs: { description, url: docsUrl },
             schema: [],
           },
-          (d) => d.ruleId === id,
+          id === 'mermaid-warnings'
+            ? (d) => d.ruleId === id || isMermaidWarning(d)
+            : (d) => d.ruleId === id,
         ),
       ];
     }),

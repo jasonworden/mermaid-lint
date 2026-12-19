@@ -1,5 +1,6 @@
-// The platform's pieces of the validator: how to run merman, how to load
-// mermaid, and whether there is a filesystem. This module imports nothing from
+// The platform's pieces of the validator: how to load mermaid, how to run
+// merman (the legacy mermaid 12 pipeline's fast path), and whether there is a
+// filesystem. This module imports nothing from
 // Node, so everything on the lint path can call it; each entry point registers
 // its own implementation (`host-node.ts` from `index.ts`, `host-browser.ts`
 // from `browser.ts`).
@@ -24,10 +25,7 @@ export interface Host {
   validateWithMerman(body: string): Promise<MermanResult>;
   loadMermaid(
     source: MermaidSource,
-  ): Promise<
-    Pick<LoadedMermaid, 'mermaid' | 'matchesBundled'> &
-      Partial<Pick<LoadedMermaid, 'major'>>
-  >;
+  ): Promise<Pick<LoadedMermaid, 'mermaid' | 'major' | 'fastPath'>>;
   /** Absent where there is no filesystem (the browser). */
   files?: HostFiles;
 }

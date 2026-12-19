@@ -8,7 +8,12 @@ import {
   extractMermaidBlocks,
   lintDocument,
   lintMarkdown,
+  resolveRules,
+  selectFailures,
 } from '../index.js';
+// The legacy mermaid 12 pipeline, for the tests of what only it reports
+// (mermaid 12's own text in `raw`, its end-of-input positions).
+import { lintMarkdown as lintMarkdown12 } from './helpers/legacy.js';
 import { makeMermaidProject } from './helpers/mermaid-project.js';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
@@ -119,8 +124,9 @@ describe('blockToDiagnostics', () => {
 
   // https://github.com/jasonworden/mermaid-lint/issues/123 — the diagram
   // parses, so before this rule the whole document came back clean. Still true
-  // under mermaid 12 for the Langium grammars, pie among them.
-  it('reports frontmatter-must-be-first as an error diagnostic', async () => {
+  // under mermaid 12 for the Langium grammars, pie among them. On 13, which
+  // draws the diagram, the rule is off by default (tested below).
+  it('reports frontmatter-must-be-first as an error diagnostic on mermaid 12', async () => {
     const text = [
       '# Doc',
       '',
@@ -133,7 +139,7 @@ describe('blockToDiagnostics', () => {
       '  "A" : 40',
       '```',
     ].join('\n');
-    const diags = await lintMarkdown('doc.md', text);
+    const diags = await lintMarkdown12('doc.md', text);
     expect(diags).toHaveLength(1);
     expect(diags[0].ruleId).toBe('frontmatter-must-be-first');
     expect(diags[0].severity).toBe('error');
@@ -144,7 +150,7 @@ describe('blockToDiagnostics', () => {
   // mermaid 12 parses a body once, so every jison grammar rejects the stray
   // `---` itself. The rule's finding would restate that syntax error at the
   // same position, so only the syntax error is reported — in the rule's words.
-  it('reports misplaced frontmatter once when the parser rejects it too', async () => {
+  it('reports misplaced frontmatter once when mermaid 12 rejects it too', async () => {
     const text = [
       '# Doc',
       '',
@@ -157,7 +163,7 @@ describe('blockToDiagnostics', () => {
       '  A --> B',
       '```',
     ].join('\n');
-    const diags = await lintMarkdown('doc.md', text);
+    const diags = await lintMarkdown12('doc.md', text);
     expect(diags).toHaveLength(1);
     expect(diags[0].ruleId).toBe('mermaid');
     expect(diags[0].severity).toBe('error');
@@ -165,6 +171,68 @@ describe('blockToDiagnostics', () => {
     expect(diags[0].message).toBe(
       'YAML frontmatter must open the diagram, but a `%%` comment precedes it — move the comment below the closing `---`',
     );
+  });
+
+  // mermaid 13 reads frontmatter below a comment and draws the diagram with
+  // its title, so by default there is nothing to report; the diagram's own
+  // rules still run, at file lines.
+  it('reports nothing for misplaced frontmatter on mermaid 13, and checks the diagram below it', async () => {
+    const text = [
+      '# Doc',
+      '',
+      '```mermaid',
+      '%% a note',
+      '---',
+      'title: T',
+      '---',
+      'flowchart LR',
+      '  A --> B',
+      '```',
+    ].join('\n');
+    expect(await lintMarkdown('doc.md', text)).toEqual([]);
+
+    const duplicate = text.replace(
+      '  A --> B',
+      '  A[Start] --> B\n  A[Begin] --> C',
+    );
+    const diags = await lintMarkdown('doc.md', duplicate);
+    expect(diags.map((d) => [d.line, d.ruleId])).toEqual([
+      [10, 'duplicate-ids'],
+    ]);
+  });
+
+  // On mermaid 13 the rule is off by default, a portability check a config
+  // turns on; it reports the `---` at its file line, fenced or not.
+  it('reports misplaced frontmatter on mermaid 13 once rules turn the rule on', async () => {
+    const body = ['%% a note', '---', 'title: T', '---', 'pie', '  "A" : 40'];
+    const rules = resolveRules({
+      rules: { 'frontmatter-must-be-first': 'warn' },
+    });
+    const message =
+      'frontmatter is not the first thing in the diagram; mermaid 13 reads it, but mermaid 12 and older do not. Move the `---` block to the top if the diagram must render on an older mermaid.';
+    const fencedText = ['# Doc', '', '```mermaid', ...body, '```'].join('\n');
+    expect(await lintMarkdown('doc.md', fencedText, {}, rules)).toEqual([
+      {
+        line: 5,
+        column: 1,
+        message,
+        ruleId: 'frontmatter-must-be-first',
+        severity: 'warning',
+      },
+    ]);
+    expect(
+      await lintMarkdown('a.mmd', `${body.join('\n')}\n`, {}, rules),
+    ).toEqual([
+      {
+        line: 2,
+        column: 1,
+        message,
+        ruleId: 'frontmatter-must-be-first',
+        severity: 'warning',
+      },
+    ]);
+    // Off by default: the same file with no config is clean.
+    expect(await lintMarkdown('doc.md', fencedText)).toEqual([]);
   });
 
   it('reports nothing when the frontmatter opens the diagram', async () => {
@@ -203,13 +271,13 @@ describe('blockToDiagnostics', () => {
       '',
       ...block,
     ].join('\n');
-    const diags = await lintMarkdown('doc.md', text);
+    const diags = await lintMarkdown12('doc.md', text);
     expect(diags.some((d) => d.ruleId === 'frontmatter-must-be-first')).toBe(
       false,
     );
 
     // Non-vacuous: the same document without the directive still reports.
-    const without = await lintMarkdown('doc.md', block.join('\n'));
+    const without = await lintMarkdown12('doc.md', block.join('\n'));
     expect(without.some((d) => d.ruleId === 'frontmatter-must-be-first')).toBe(
       true,
     );
@@ -242,6 +310,62 @@ describe('line citations in messages', () => {
     // The duplicate is on file line 11; the first `"A"` on file line 9.
     expect(found[0].line).toBe(11);
     expect(found[0].message).toContain('first on line 9');
+  });
+
+  it('cites file lines for a ZenUML late alias and inside an embedded diagram', async () => {
+    // An embedded diagram is checked as a block of its own, whose body
+    // starts below the host's `mermaid <id> {` line; both its finding's
+    // position and the line its message names are the file's. The
+    // `PIE_DUPLICATE_SLICE` mermaid also returns there is left out, as
+    // `pie-duplicate-label` reports that line.
+    const text = [
+      '# Title',
+      '',
+      '```mermaid',
+      'flowchart LR',
+      '  A --> chart',
+      '  mermaid chart {',
+      '    pie',
+      '      "x" : 1',
+      '      "x" : 2',
+      '  }',
+      '```',
+      '',
+      '```mermaid',
+      'zenuml',
+      '  A->B: hi',
+      '  B as Bob',
+      '```',
+    ].join('\n');
+    const diags = await lintMarkdown('embedded.md', text);
+    expect(
+      diags.map((d) => [d.ruleId, d.line, /line (\d+)/.exec(d.message)?.[1]]),
+    ).toEqual([
+      ['pie-duplicate-label', 9, '8'],
+      ['zenuml-late-alias', 16, '15'],
+    ]);
+  });
+
+  it("reports only mermaid's error for a block nested five deep", async () => {
+    const depth = (n: number) => {
+      const lines = ['flowchart LR'];
+      for (let k = 1; k <= n; k++) {
+        lines.push(`${'  '.repeat(k)}mermaid b${k} {`);
+        if (k < n) lines.push(`${'  '.repeat(k + 1)}flowchart LR`);
+      }
+      const pie = '  '.repeat(n + 1);
+      lines.push(`${pie}pie`, `${pie}  "x" : 1`, `${pie}  "x" : 2`);
+      for (let k = n; k >= 1; k--) lines.push(`${'  '.repeat(k)}}`);
+      return lines.join('\n');
+    };
+    const four = await lintMarkdown('four.mmd', depth(4));
+    expect(four.map((d) => [d.ruleId, d.line])).toEqual([
+      ['pie-duplicate-label', 11],
+    ]);
+    const five = await lintMarkdown('five.mmd', depth(5));
+    expect(five).toHaveLength(1);
+    expect(five[0].severity).toBe('error');
+    expect(five[0].message).toContain('nested more than 4 deep');
   });
 
   it('cites the file line for an ishikawa duplicate sibling', async () => {
@@ -282,7 +406,13 @@ describe('line citations in messages', () => {
       '  a = "z" ;',
       '```',
     ].join('\n');
-    const diags = await lintMarkdown('grammar.md', text);
+    // Off by default on mermaid 13, which reports the defect itself.
+    const diags = await lintMarkdown(
+      'grammar.md',
+      text,
+      {},
+      resolveRules({ rules: { 'railroad-duplicate-rule': 'warn' } }),
+    );
     const found = diags.filter((d) => d.ruleId === 'railroad-duplicate-rule');
     expect(found).toHaveLength(1);
     // The repeat is on file line 7; the first `a` on file line 5.
@@ -368,7 +498,13 @@ describe('line citations in messages', () => {
       '  set A',
       '```',
     ].join('\n');
-    const diags = await lintMarkdown('sets.md', text);
+    // Off by default on mermaid 13, which reports the defect itself.
+    const diags = await lintMarkdown(
+      'sets.md',
+      text,
+      {},
+      resolveRules({ rules: { 'venn-duplicate-set': 'warn' } }),
+    );
 
     const found = diags.filter((d) => d.ruleId === 'venn-duplicate-set');
     expect(found).toHaveLength(1);
@@ -392,7 +528,13 @@ describe('line citations in messages', () => {
       '  union B, A',
       '```',
     ].join('\n');
-    const diags = await lintMarkdown('sets.md', text);
+    // Off by default on mermaid 13, which reports the defect itself.
+    const diags = await lintMarkdown(
+      'sets.md',
+      text,
+      {},
+      resolveRules({ rules: { 'venn-duplicate-union': 'warn' } }),
+    );
 
     const found = diags.filter((d) => d.ruleId === 'venn-duplicate-union');
     expect(found).toHaveLength(1);
@@ -628,7 +770,9 @@ describe('line citations shift with the fence offset', () => {
   });
 });
 
-describe('parser prose cites file lines, not body lines', () => {
+describe('parser prose cites file lines, not body lines (mermaid 12)', () => {
+  // mermaid 12 only: mermaid 13 errors carry no `raw`, and the one kind of
+  // citation its messages hold is handled in validate13.ts.
   // Covers the fence offset reaching the parser's own prose, across every
   // message shape mermaid emits. Why the mapping lives on the finished string
   // rather than at an interpolation site: see `mapParserMessageLines`.
@@ -645,7 +789,7 @@ describe('parser prose cites file lines, not body lines', () => {
     path: string,
     text: string,
   ): Promise<Diagnostic> => {
-    const errors = (await lintMarkdown(path, text)).filter(
+    const errors = (await lintMarkdown12(path, text)).filter(
       (d) => d.ruleId === 'mermaid',
     );
     expect(errors).toHaveLength(1);
@@ -1511,24 +1655,48 @@ describe('a .mmd file is parsed as written, final line breaks included', () => {
     expect(errors[0].line).toBe(2);
   });
 
-  // The final line break puts mermaid's end of input on the empty line below
-  // the diagram, which is not a line of the file.
-  it.each([
+  // The final line break puts mermaid 12's end of input on the empty line
+  // below the diagram, which is not a line of the file. mermaid 13 blames the
+  // unclosed opener instead, so the question does not come up there.
+  const END_OF_INPUT = [
     ['LF', 'flowchart TD\nsubgraph x\nA\n'],
     ['CRLF', 'flowchart TD\r\nsubgraph x\r\nA\r\n'],
     ['blank lines at the end', 'flowchart TD\nsubgraph x\nA\n\n\n'],
     ['no final line break', 'flowchart TD\nsubgraph x\nA'],
-  ])('keeps an end-of-input error on the last line (%s)', async (_n, text) => {
-    const errors = await syntaxErrors('a.mmd', text);
-    expect(errors).toHaveLength(1);
-    expect(errors[0].line).toBe(3);
-    expect(errors[0].raw).toContain('Parse error on line 3:');
-    const fenced = await syntaxErrors(
-      'a.md',
-      `\`\`\`mermaid\n${text.trimEnd()}\n\`\`\`\n`,
-    );
-    expect(fenced.map((d) => d.line)).toEqual([4]);
-  });
+  ] as const;
+
+  it.each(END_OF_INPUT)(
+    'keeps an end-of-input error on the last line on mermaid 12 (%s)',
+    async (_n, text) => {
+      const syntaxErrors12 = async (path: string, source: string) =>
+        (await lintMarkdown12(path, source, { semantic: false })).filter(
+          (d) => d.ruleId === SYNTAX_RULE_ID,
+        );
+      const errors = await syntaxErrors12('a.mmd', text);
+      expect(errors).toHaveLength(1);
+      expect(errors[0].line).toBe(3);
+      expect(errors[0].raw).toContain('Parse error on line 3:');
+      const fenced = await syntaxErrors12(
+        'a.md',
+        `\`\`\`mermaid\n${text.trimEnd()}\n\`\`\`\n`,
+      );
+      expect(fenced.map((d) => d.line)).toEqual([4]);
+    },
+  );
+
+  it.each(END_OF_INPUT)(
+    'reports an unclosed block at its opener, in a file and in a fence (%s)',
+    async (_n, text) => {
+      const errors = await syntaxErrors('a.mmd', text);
+      expect(errors).toHaveLength(1);
+      expect(errors[0].line).toBe(2);
+      const fenced = await syntaxErrors(
+        'a.md',
+        `\`\`\`mermaid\n${text.trimEnd()}\n\`\`\`\n`,
+      );
+      expect(fenced.map((d) => d.line)).toEqual([3]);
+    },
+  );
 });
 
 describe('lintMarkdown with a project mermaid', () => {
@@ -1547,5 +1715,46 @@ describe('lintMarkdown with a project mermaid', () => {
     expect(syntax[0].severity).toBe('error');
     // The stub cites line 1 of the body, which is file line 4.
     expect(syntax[0].line).toBe(4);
+  });
+});
+
+describe("mermaid 13's warnings (mermaid/<CODE>)", () => {
+  const body =
+    'flowchart LR\n  cart[Cart] --> checkout[Checkout]\n  style pay fill:#cfc\n';
+  const fenced = (b: string) => `# Title\n\n\`\`\`mermaid\n${b}\`\`\`\n`;
+  const warnings = (diags: Diagnostic[]) =>
+    diags.filter((d) => d.ruleId.startsWith('mermaid/'));
+
+  it("reports a warning inside a fenced block on the file's line", async () => {
+    const [d, ...rest] = warnings(await lintMarkdown('a.md', fenced(body)));
+    expect(rest).toEqual([]);
+    // The fence opens on line 3; the `style` line is body line 3.
+    expect(d).toMatchObject({
+      line: 6,
+      column: 9,
+      severity: 'warning',
+      ruleId: 'mermaid/STYLE_UNKNOWN_NODE',
+    });
+    expect(d.message).not.toContain('STYLE_UNKNOWN_NODE');
+  });
+
+  it('is silenced by a suppression directive', async () => {
+    const suppressed = body.replace(
+      '  style',
+      '  %% mermaid-lint-disable-next-line mermaid-warnings: styled later\n  style',
+    );
+    expect(await lintMarkdown('a.md', fenced(suppressed))).toEqual([]);
+  });
+
+  it('is silenced by "mermaid-warnings": "off"', async () => {
+    const rules = resolveRules({ rules: { 'mermaid-warnings': 'off' } });
+    expect(await lintMarkdown('a.md', fenced(body), {}, rules)).toEqual([]);
+  });
+
+  it('fails the run under strict only', async () => {
+    const diags = await lintMarkdown('a.md', fenced(body));
+    expect(warnings(diags)).toHaveLength(1);
+    expect(selectFailures(diags)).toEqual([]);
+    expect(selectFailures(diags, true)).toEqual(warnings(diags));
   });
 });

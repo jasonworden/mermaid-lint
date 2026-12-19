@@ -12,11 +12,15 @@ export type {
   SemanticWarning,
 } from './src/validate.js';
 export { checkSemantics } from './src/semantic/index.js';
+export { overlappingMermaidWarnings } from './src/validate13.js';
 export {
   ALL_RULE_IDS,
   RULE_DEFAULTS,
   RULE_GROUPS,
+  defaultSeverityOn,
+  effectiveRules,
   explainRule,
+  isMermaidWarningId,
   isRuleId,
   isRuleSeverity,
   resolveRules,
@@ -25,6 +29,8 @@ export {
 export type {
   EmittedSeverity,
   ResolvedRules,
+  MermaidMajor,
+  MermaidWarningId,
   RuleDocsScope,
   RuleExample,
   RuleGroup,
@@ -64,6 +70,7 @@ export {
 export type { DiagramTypeInfo } from './src/explain/diagram-types.js';
 export {
   MermaidSourceError,
+  installedMermaid,
   isMermaidSetting,
   loadMermaid,
   mermaidSource,

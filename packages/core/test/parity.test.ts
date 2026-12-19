@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { Block } from '../src/extract.js';
 import { isMermanUnsupported, validateWithMerman } from '../src/merman.js';
 import { detectDiagramType } from '../src/type-detect.js';
-import { validateBlock, validateWithMermaidJS } from '../src/validate.js';
+import { validateBlock, validateWithMermaidJS } from './helpers/legacy.js';
 
 const FIXTURES_DIR = join(
   fileURLToPath(import.meta.url),

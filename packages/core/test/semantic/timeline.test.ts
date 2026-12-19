@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { block } from './helpers.js';
-import { only } from './helpers.js';
+import { only, only12 } from './helpers.js';
 
 describe('timeline-empty-section rule', () => {
   function timelineBlock(body: string): Block {
@@ -48,6 +48,24 @@ describe('timeline-empty-event rule', () => {
   it('does not flag a bare period with no events', () => {
     const b = timelineBlock('timeline\n  2002\n  2004 : Facebook');
     expect(only(b, 'timeline-empty-event')).toEqual([]);
+  });
+
+  // mermaid 13 reads a line ending in `:` as going on: the next line becomes
+  // one more event of this period, and its own period is lost.
+  it('says a trailing colon swallows the next line on mermaid 13', () => {
+    const b = timelineBlock(
+      'timeline\n  2019 : Prototype built :\n  2021 : Public launch',
+    );
+    const [on13] = only(b, 'timeline-empty-event');
+    expect(on13.line).toBe(2);
+    expect(on13.message).toContain('reads the next line as one more event');
+    const [on12] = only12(b, 'timeline-empty-event');
+    expect(on12.message).toContain('empty event bubble');
+    // Nothing follows on the last line, so there is nothing to swallow.
+    const last = timelineBlock('timeline\n  2019 : Prototype built :');
+    expect(only(last, 'timeline-empty-event')[0].message).toContain(
+      'empty event bubble',
+    );
   });
 
   it('flags an empty event between two colons', () => {

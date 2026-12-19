@@ -52,13 +52,7 @@ questions. The pipeline lives in
 diagram body
    │
    ├── 1. PARSE (well-formed?) ────────────────────────────────
-   │      merman  (Rust → WASM, fast)        validate.ts → merman.ts
-   │        │  valid?  ── yes ──▶ verdict trustworthy here?
-   │        │                       │  yes ──▶ accept (fast path)
-   │        │  no / unsupported     │  no
-   │        │  / panic              ▼
-   │        ▼      ◀────────────────┘
-   │      mermaid.js  (the real parser, authoritative)
+   │      mermaid.js  (the real parser, authoritative)   validate13.ts
    │        parse(body) throws ──▶ syntax error  { message, line, col }
    │
    └── 2. LINT (any smells?) ──────────────────────────────────
@@ -68,12 +62,21 @@ diagram body
 
 Two layers, two meanings:
 
-1. **Parsing / "does it compile?"** — Stage 1 is a two-tier parser. **merman**
-   ([`merman.ts`](../packages/core/src/merman.ts)) is a fast Rust/WASM parser
-   used as a fast path; when it can't give a confident *valid* verdict,
-   `mermaid-lint` falls back to **mermaid.js itself**, which is authoritative
-   (it's the same parser the renderer uses). A failure here is a **syntax error**
-   (`severity: 'error'`) — the diagram is malformed and would not render.
+1. **Parsing / "does it compile?"** — Stage 1 is **mermaid.js itself**, which
+   is authoritative (it's the same parser the renderer uses). By default that
+   is the bundled mermaid 13, whose `parse` needs no DOM and starts fast, so
+   every diagram goes straight to it
+   ([`validate13.ts`](../packages/core/src/validate13.ts)). A failure here is a
+   **syntax error** (`severity: 'error'`) — the diagram is malformed and would
+   not render.
+
+   **The legacy mermaid 12 pipeline is two-tier.** A project that installs
+   mermaid 12 and sets `"mermaid": "project"` runs it (see
+   [mermaid 13](mermaid-13.md#linting-with-mermaid-12)). mermaid 12 is slow to
+   start in Node (it needs jsdom), so **merman**
+   ([`merman.ts`](../packages/core/src/merman.ts)), a fast Rust/WASM parser,
+   runs first; when it can't give a confident *valid* verdict, `mermaid-lint`
+   falls back to mermaid 12. The rest of this item is about that pipeline.
 
    The asymmetry between the two tiers is worth stating plainly, because only
    one direction is safe. merman **rejecting** a valid diagram costs nothing but
@@ -160,9 +163,9 @@ integration reports them consistently.
 
 ## Why this distinction drives the integration design
 
-The parse step is **expensive and asynchronous**: mermaid.js needs a DOM
-(`mermaid-lint` bootstraps `jsdom`) and is imported and run dynamically; even the
-WASM parser initializes asynchronously. That single fact decides which host
+The parse step is **asynchronous**: mermaid.js is imported dynamically and its
+`parse` returns a Promise (and mermaid 12 also needs a DOM, for which
+`mermaid-lint` bootstraps `jsdom`). That single fact decides which host
 linters `mermaid-lint` can plug into:
 
 | Host | Rule model | Can it run our parser? |
@@ -170,7 +173,7 @@ linters `mermaid-lint` can plug into:
 | **markdownlint** | async custom rules | ✅ yes |
 | **remark-lint** | async transforms | ✅ yes |
 | **textlint** | rule may return a Promise | ✅ yes |
-| **ESLint** | **synchronous** rules only | ⚠️ mermaid 13 only — the config awaits a one-time load, then mermaid 13 validates synchronously ([`@mermaid-lint/eslint-plugin`](../packages/eslint/README.md), experimental); mermaid 12 can't run inside a rule ([#39](https://github.com/jasonworden/mermaid-lint/issues/39)) |
+| **ESLint** | **synchronous** rules only | ⚠️ mermaid 13 only — the config awaits a one-time load, then mermaid 13 validates synchronously ([`@mermaid-lint/eslint-plugin`](../packages/eslint/README.md), a beta); mermaid 12 can't run inside a rule ([#39](https://github.com/jasonworden/mermaid-lint/issues/39)) |
 | **Biome** | GritQL *pattern matching*; no Markdown linting yet | ❌ no — can't invoke an external async validator ([#38](https://github.com/jasonworden/mermaid-lint/issues/38)) |
 
 The pattern to notice: a host linter can only delegate to `mermaid-lint` if its
@@ -181,12 +184,12 @@ first". That's not a Mermaid limitation — it's the parsing/linting boundary
 showing up in tooling architecture.
 
 ESLint has one way around it, and only for mermaid 13. An ESLint config file
-can `await`, so `await mermaidLint.preload()` loads the project's mermaid 13
-once, before any rule runs. After that load, mermaid 13's `renderSync`
+can `await`, so `await mermaidLint.preload()` loads mermaid 13 (the copy
+mermaid-lint bundles, or the project's) once, before any rule runs. After that load, mermaid 13's `renderSync`
 validates a diagram synchronously, with no DOM, so the rules never wait.
 mermaid 12 has no such call: it needs jsdom and an async `parse`, so ESLint
 still cannot host it, and won't until ESLint rules can be async. See
-[mermaid 13 (beta)](mermaid-13.md#the-synchronous-path), and
+[mermaid 13](mermaid-13.md#the-synchronous-path), and
 [ESLint plugin design](eslint-plugin-design.md) for the decisions behind the
 plugin.
 
@@ -201,7 +204,9 @@ plugin.
   diagram types the parser accepts the diagram, but it will not render at all,
   so the only layer that can catch it is the semantic one. (mermaid 12 moved
   most types the other way: their parsers now reject it, and the rule steps
-  aside for the syntax error.)
+  aside for the syntax error. mermaid 13 reads front matter below a comment
+  and draws the diagram, so there the rule is `off` by default, a portability
+  check to turn on.)
 - **Async parsing is the architectural pivot.** Whether a linter can host
   `mermaid-lint` comes down to whether its rule model can await the parse — the
   same reason `textlint` works with mermaid 12 and `ESLint` cannot. ESLint

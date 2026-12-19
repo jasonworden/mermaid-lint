@@ -77,6 +77,30 @@ describe('@mermaid-lint/remark', () => {
     expect(fileStrict.messages.length).toBeGreaterThan(0);
   });
 
+  // remark shows no rule id, so a mermaid 13 warning's id leads its message.
+  it('leads a mermaid warning with its id, mermaid/<CODE>', async () => {
+    const file = await remark()
+      .use(remarkLint)
+      .use(remarkLintMermaid, { strict: true })
+      .process(
+        '```mermaid\nflowchart LR\n  A --> B\n  style ghost fill:#cfc\n```\n',
+      );
+    expect(file.messages.map((m) => [m.line, m.reason])).toEqual([
+      [
+        4,
+        'mermaid/STYLE_UNKNOWN_NODE: Style applied to unknown node "ghost". This may indicate a typo. The node will be created automatically.',
+      ],
+    ]);
+  });
+
+  // venn-no-sets is an error and off on mermaid 13, where mermaid's own
+  // finding stands in for it at the same severity, so it shows without strict.
+  it('reports an error rule mermaid 13 covers without strict', async () => {
+    const reasons = await lint('```mermaid\nvenn-beta\n  title T\n```\n');
+    expect(reasons).toHaveLength(1);
+    expect(reasons[0]).toMatch(/^mermaid\/VENN_EMPTY: /);
+  });
+
   it('rules: enables an off-by-default rule', async () => {
     // no-orphan-nodes is `off` by default: C is declared but never connected.
     const md = '```mermaid\nflowchart LR\n  A --> B\n  C[Orphan]\n```\n';
@@ -92,6 +116,29 @@ describe('@mermaid-lint/remark', () => {
       .use(remarkLintMermaid, { rules: { 'no-orphan-nodes': 'error' } })
       .process(md);
     expect(fileEnabled.messages.length).toBeGreaterThan(0);
+  });
+
+  it('rules: turns frontmatter-must-be-first on for mermaid 13, at its 12 default too', async () => {
+    // mermaid 13 (bundled) reads frontmatter below a comment, so the
+    // portability rule is off by default there.
+    const md =
+      '```mermaid\n%% note\n---\ntitle: T\n---\nflowchart LR\n  A --> B\n```\n';
+    const byDefault = await remark()
+      .use(remarkLint)
+      .use(remarkLintMermaid)
+      .process(md);
+    expect(byDefault.messages).toHaveLength(0);
+
+    const enabled = await remark()
+      .use(remarkLint)
+      .use(remarkLintMermaid, {
+        rules: { 'frontmatter-must-be-first': 'error' },
+      })
+      .process(md);
+    expect(enabled.messages).toHaveLength(1);
+    expect(enabled.messages[0].reason).toContain(
+      'frontmatter is not the first thing in the diagram',
+    );
   });
 
   it('rules: silences a rule even under strict', async () => {

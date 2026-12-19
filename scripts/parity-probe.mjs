@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// Measures how far merman's verdicts can be trusted, against mermaid.js.
+// Measures how far merman's verdicts can be trusted, against mermaid 12.
+//
+// This is the legacy pipeline, which runs for a project on mermaid 12
+// (`"mermaid": "project"`); the default, mermaid 13, has no fast path. The
+// probe names the mermaid 12 core's tests use as its mermaid source.
 //
 // The fast path returns "valid" without consulting mermaid.js, so the costly
 // mistake is merman accepting a diagram mermaid.js rejects: that diagram ships
@@ -27,6 +31,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { mermaid12Source } from './lib/mermaid12-project.mjs';
 import { buildCorpus } from './lib/parity-corpus.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -107,6 +112,7 @@ const extras = [];
 for (const dir of mermanDirs) extras.push(await loadMerman(dir));
 
 const corpus = buildCorpus(ROOT, core);
+const mermaid = await mermaid12Source(ROOT);
 let broken = 0;
 const leaks = {};
 const needless = {};
@@ -116,9 +122,14 @@ const rows = [];
 
 for (const [name, body] of corpus) {
   const type = core.detectDiagramType(body);
-  const truth = (await core.validateWithMermaidJS(body)).ok;
+  const truth = (await core.validateWithMermaidJS(body, { mermaid })).ok;
   const pipeline = (
-    await core.validateBlock({ path: 'probe.mmd', line: 1, col: 1, body, type })
+    await core.validateBlock(
+      { path: 'probe.mmd', line: 1, col: 1, body, type },
+      undefined,
+      undefined,
+      { mermaid },
+    )
   ).ok;
   const merman = (await validateWithMerman(body)).valid;
   const others = Object.fromEntries(

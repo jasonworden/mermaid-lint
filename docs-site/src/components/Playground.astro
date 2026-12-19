@@ -19,7 +19,6 @@ const groupLabel = (group: string) =>
 const versions = {
   core: corePackage.version,
   mermaid: corePackage.dependencies.mermaid,
-  merman: corePackage.dependencies['@mermanjs/web-analysis'],
 };
 ---
 
@@ -153,7 +152,7 @@ const versions = {
 
       <footer>
         <span>Runs in your browser: nothing you paste leaves this page.</span>
-        <span>mermaid-lint {versions.core} · mermaid {versions.mermaid} · merman {versions.merman}</span>
+        <span>mermaid-lint {versions.core} · mermaid {versions.mermaid}</span>
       </footer>
     </section>
   </div>

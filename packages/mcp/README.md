@@ -53,9 +53,8 @@ It returns `{ ok, errors, warnings, diagramCount, diagrams, engine, formatted }`
   "errors": [
     {
       "line": 2,
-      "column": 11,
-      "message": "sequence message is missing a colon",
-      "raw": "Parse error on line 2:\n...  Alice->>Bob hello\n----------------------^\nExpecting 'TXT', got 'NEWLINE'",
+      "column": 20,
+      "message": "Expected a message text such as `: Hello`, got a line break; write a message as `<from><arrow><to>: <text>`, e.g. `Alice->>Bob: Hello`.",
       "suggestion": "  Alice->>Bob: hello",
       "fixable": true,
       "ruleId": "mermaid",
@@ -65,7 +64,7 @@ It returns `{ ok, errors, warnings, diagramCount, diagrams, engine, formatted }`
   "warnings": [],
   "diagramCount": 1,
   "diagrams": [{ "type": "sequenceDiagram", "line": 1 }],
-  "engine": { "core": "0.78.1", "mermaid": "12.4.1", "merman": "0.12.4" },
+  "engine": { "core": "0.79.0", "mermaid": "13.0.0", "merman": "0.12.4" },
   "formatted": true
 }
 ```
@@ -75,12 +74,12 @@ It returns `{ ok, errors, warnings, diagramCount, diagrams, engine, formatted }`
 - **`warnings`** — semantic findings: the diagram parses but likely renders wrong, such as a self-loop.
 - **`diagramCount`** — how many diagrams were checked. See [What was checked](#what-was-checked).
 - **`diagrams`** — one `{ type, line }` per diagram checked, in order: its detected type (`flowchart`, `sequenceDiagram`, …) and the 1-indexed line of the text it starts on.
-- **`engine`** — the versions of `@mermaid-lint/core`, mermaid.js, and merman (the WASM fast path) that produced the verdict. A verdict depends on all three, so two results only agree if these match. Include them when you report a wrong verdict.
+- **`engine`** — the versions of `@mermaid-lint/core`, mermaid.js, and merman (the WASM fast path of the legacy mermaid 12 pipeline) that produced the verdict. A verdict depends on all three, so two results only agree if these match. Include them when you report a wrong verdict.
 - **`formatted`** — whether the text is already laid out as [`format_mermaid`](#the-format_mermaid-tool) would lay it out, which is when `mermaid-lint fmt --check` passes on it. It is computed with the same `formatText` call `format_mermaid` makes, with the same `fences`, `.mmd`-or-Markdown mode and `fmt.indent`. A block the formatter leaves alone (a `%% mermaid-lint-fmt: off` line, unbalanced blocks) counts as formatted, as it does for `fmt --check`. It is reported, never applied, and it does not change `ok`.
 - **`formatHint`** — present only when `formatted` is `false`: a short reminder to pass the text through [`tidy_mermaid`](#the-tidy_mermaid-tool) (fixes and layout, the finished text) or `format_mermaid` (layout only) before saving. It is there so a clean verdict still tells an agent that formatting is left to do.
 - **`config`** — the path of the mermaid-lint config that was applied. Absent when the built-in defaults were used, so an agent can tell why a verdict differs from them.
 
-Each entry carries a 1-indexed `line` and `column` in the text that was passed in, a `ruleId`, a `severity`, and a `message`. A syntax error also carries `raw` (mermaid.js's own message) and, when one fix is certain, the corrected line as `suggestion`.
+Each entry carries a 1-indexed `line` and `column` in the text that was passed in, a `ruleId`, a `severity`, and a `message`. A syntax error's `message` is mermaid 13's own, and when [`fix_mermaid`](#the-fix_mermaid-tool) would correct the line, the corrected line is there as `suggestion`. (On the legacy mermaid 12 pipeline the message is mermaid-lint's translation, and mermaid 12's own text is in `raw`.)
 
 An invalid diagram is a successful call with `ok: false`, not a tool error.
 
@@ -303,6 +302,8 @@ It returns `{ rules }`, one entry for the rule asked for, or one for every [sema
 - **`description`**: what the rule catches, and why, in one line.
 - **`examples`**: a diagram the rule reports (`incorrect`) and the same diagram fixed (`correct`), each a whole diagram. Present when a `ruleId` was given; the list of every rule leaves it out.
 - **`docsUrl`**: the rule's page on mermaidlint.com, where both examples are rendered.
+- **`majors`**: the mermaid majors the rule runs on, present only for a rule that does not run on every one (`[12]` for the three that mermaid 13 makes moot).
+- **`offByDefaultOn`**: the mermaid majors the rule is `off` by default on, though it runs there when the config turns it on, present only for such a rule (`[13]` for `frontmatter-must-be-first`, which only an older mermaid fails on, and for the seven rules whose defects mermaid 13 reports itself, as `mermaid/<CODE>`). `defaultSeverity` is its default on the other majors.
 
 An unknown `ruleId` fails the call with a tool error that lists the valid ids, as the CLI exits 2. `mermaid`, the `ruleId` of a syntax error, is not a rule and fails the same way.
 
@@ -314,8 +315,8 @@ The same rule data as `explain_rule`, as [MCP resources](https://modelcontextpro
 
 | URI | What it holds |
 | --- | --- |
-| `mermaid-lint://rules` | Every rule, in order, with its default severity and diagram types, linking to its own resource. |
-| `mermaid-lint://rules/<ruleId>` | One rule: its default severity, the diagram types it checks, what it catches and why, and an incorrect and a correct example. One is listed for each rule, from the template `mermaid-lint://rules/{ruleId}`, which also completes rule ids. |
+| `mermaid-lint://rules` | Every rule, in order, with its default severity (and any mermaid major it is `off` by default on) and diagram types, linking to its own resource. |
+| `mermaid-lint://rules/<ruleId>` | One rule: its default severity (and any mermaid major it is `off` by default on), the diagram types it checks, what it catches and why, and an incorrect and a correct example. One is listed for each rule, from the template `mermaid-lint://rules/{ruleId}`, which also completes rule ids. |
 
 ````markdown
 # no-self-loop

@@ -4,6 +4,7 @@ import { architectureExamples } from './architecture.js';
 import { blockExamples } from './block.js';
 import { c4Examples } from './c4.js';
 import { classExamples } from './class.js';
+import { embeddedExamples } from './embedded.js';
 import { erExamples } from './er.js';
 import { eventmodelingExamples } from './eventmodeling.js';
 import { flowchartExamples } from './flowchart.js';
@@ -13,6 +14,7 @@ import { gitgraphExamples } from './gitgraph.js';
 import { ishikawaExamples } from './ishikawa.js';
 import { journeyExamples } from './journey.js';
 import { kanbanExamples } from './kanban.js';
+import { mermaidExamples } from './mermaid.js';
 import { mindmapExamples } from './mindmap.js';
 import { packetExamples } from './packet.js';
 import { pieExamples } from './pie.js';
@@ -30,14 +32,16 @@ import { treeviewExamples } from './treeview.js';
 import { vennExamples } from './venn.js';
 import { wardleyExamples } from './wardley.js';
 import { xychartExamples } from './xychart.js';
+import { zenumlExamples } from './zenuml.js';
 
 /**
  * The groups, in the order the rules index lists them. A group's id is the
  * name of its file here, which is also the name of the module under
  * `semantic/rules/` that holds its rules (`suppressions` has none: those
- * three are raised by `suppress.ts`). rule-examples.test.ts holds the two
- * to each other, so a rule's example lives beside the examples of the rules
- * it shares a diagram type with.
+ * three are raised by `suppress.ts`; nor has `mermaid`, whose one rule is
+ * raised by `validate13.ts` from mermaid 13's own warnings).
+ * rule-examples.test.ts holds the two to each other, so a rule's example
+ * lives beside the examples of the rules it shares a diagram type with.
  */
 const GROUPS: readonly [
   id: string,
@@ -73,7 +77,10 @@ const GROUPS: readonly [
   ['wardley', 'Wardley map', wardleyExamples],
   ['eventmodeling', 'Event modeling', eventmodelingExamples],
   ['railroad', 'Railroad diagram', railroadExamples],
+  ['zenuml', 'ZenUML', zenumlExamples],
+  ['embedded', 'Embedded diagrams', embeddedExamples],
   ['accessibility', 'Accessibility', accessibilityExamples],
+  ['mermaid', "Mermaid's own warnings", mermaidExamples],
   ['suppressions', 'Suppression directives', suppressionsExamples],
 ];
 
@@ -112,7 +119,10 @@ export const RULE_EXAMPLES = {
   ...wardleyExamples,
   ...eventmodelingExamples,
   ...railroadExamples,
+  ...zenumlExamples,
+  ...embeddedExamples,
   ...accessibilityExamples,
+  ...mermaidExamples,
   ...suppressionsExamples,
 } satisfies Record<RuleId, RuleExample>;
 

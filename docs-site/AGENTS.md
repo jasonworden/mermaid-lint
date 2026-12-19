@@ -80,7 +80,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   to the rules index, and the index (`docs/semantic-rules.md`) links to each.
 - **A prerelease page gets a badge, not a title suffix**: a manifest entry's
   `badge` (e.g. `'Beta'`) shows beside its sidebar link (Starlight's
-  `caution` variant). mermaid 13 support and the ESLint plugin have one.
+  `caution` variant). The ESLint plugin has one.
 - **The site has three topics, each with its own sidebar**
   ([starlight-sidebar-topics](https://starlight-sidebar-topics.netlify.app)):
   Docs, Rules and Core API (the `@mermaid-lint/core` reference). `sidebarTopics()` in
@@ -153,7 +153,10 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   pseudo-element, revealed with `clip-path`. `text-decoration: underline wavy`
   can't be revealed along its length. It is the same line as
   astro-mermaid-starter's hero (`.accent` in `HomeHero.astro`); keep the two
-  alike. It does not animate under `prefers-reduced-motion`.
+  alike. It does not animate under `prefers-reduced-motion`. The mask is one
+  image with one long path and empty space above and below the wave: a
+  repeated tile breaks at every join, and a wave that touches the mask's edge
+  leaves dashes along the opposite edge.
 - **The logo is `packages/core/assets/favicon.svg` and stays as it is.** The
   hero's drawing reuses its colours and diagram shapes; it is not the logo.
 - **The demo's findings are never typed in.** `src/home/demo-examples.ts`
@@ -170,6 +173,13 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   example): an underlined strip, the arrow keys, Home and End move between
   them, and only the selected tab is a Tab stop. Pills are for actions (the
   hero's buttons, Run `--fix`), so keep the two looking different.
+- **The Install section's package-manager tabs look like the demo's.** They
+  are Starlight's `<Tabs syncKey="pkg">`, restyled in `site.css` to the
+  demo's `.tab` (font, rule, accent underline, line height), so the page has
+  one tab look; only their package-manager icons are extra. Change both
+  together, and check that all four still fit on a phone. Yarn's icon is
+  its current logo, `public/icons/yarn.svg`, drawn as a mask over the third
+  tab's `seti:yarn` (Starlight has no other): keep Yarn the third tab.
 - **Below 40rem the demo is its first example only**, with no tabs or arrows
   and no raw mermaid error; the rest is CSS in `LintDemo.astro`. Keep the
   first entry of `DEMO_SOURCES` the one that reads best alone.
@@ -280,8 +290,17 @@ must set both attributes; `test/built-site.test.ts` checks every built link.
   collapsed below 50rem.
 - **Each "i" is a button with a `role="tooltip"`** shown by CSS on hover and
   focus; Escape hides it. Explain a new control the same way.
-- **merman is excluded from Vite's dependency pre-bundling**
-  (`astro.config.ts`): it finds its WASM relative to its own file.
+- **The playground validates and draws with mermaid 13.** Core's browser
+  entry validates with the mermaid 13 it depends on, and the preview imports
+  the same version through the `mermaid-13` alias in `package.json`; keep the
+  two versions equal. The site's own figures are drawn by astro-mermaid-kit
+  with `mermaid` 12, which the kit still requires (and validated with core's
+  mermaid 13, so a figure the two disagree on can stay a code block).
+  `astro.config.ts` keeps `@mermaid-lint/core` external in the prerender
+  build: bundled into a chunk, core would resolve this site's mermaid 12 as
+  its own. No merman WASM is loaded:
+  it belongs to core's legacy mermaid 12 pipeline, which a browser never
+  reaches.
 
 ## Tests and CI
 

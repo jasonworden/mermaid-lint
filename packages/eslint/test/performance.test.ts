@@ -17,7 +17,10 @@ import {
   onTestFinished,
   vi,
 } from 'vitest';
-import { makeMermaid13Project } from '../../core/test/helpers/mermaid-project.js';
+import {
+  makeMermaid12Project,
+  makeMermaid13Project,
+} from '../../core/test/helpers/mermaid-project.js';
 import plugin from '../index.js';
 import { DiagramSourceCode } from '../src/language.js';
 import { getHandle } from '../src/state.js';
@@ -45,7 +48,7 @@ let loadsAtStart: number;
 // vitest's 10 s default for a hook leaves too little room.
 beforeAll(async () => {
   cwd = await makeMermaid13Project();
-  await plugin.preload({ cwd });
+  await plugin.preload({ mermaid: 'project', cwd });
   loadsAtStart = vi.mocked(preloadMermaid13).mock.calls.length;
 }, 60_000);
 
@@ -260,20 +263,35 @@ describe('preload', () => {
 
   it('reuses the load for every spelling of the same directory', async () => {
     const before = vi.mocked(preloadMermaid13).mock.calls.length;
-    await plugin.preload({ cwd });
-    await plugin.preload({ cwd: `${cwd}/` });
-    await plugin.preload({ cwd: join(cwd, 'sub', '..') });
-    await plugin.preload({ cwd: relative(process.cwd(), cwd) || '.' });
+    await plugin.preload({ mermaid: 'project', cwd });
+    await plugin.preload({ mermaid: 'project', cwd: `${cwd}/` });
+    await plugin.preload({ mermaid: 'project', cwd: join(cwd, 'sub', '..') });
+    await plugin.preload({
+      mermaid: 'project',
+      cwd: relative(process.cwd(), cwd) || '.',
+    });
     expect(preloadMermaid13).toHaveBeenCalledTimes(before);
+  });
+
+  it('loads the bundled copy once, whatever the directory', async () => {
+    const before = vi.mocked(preloadMermaid13).mock.calls.length;
+    await plugin.preload();
+    await plugin.preload({ cwd });
+    await plugin.preload({ mermaid: 'bundled', cwd: join(cwd, 'sub') });
+    expect(preloadMermaid13).toHaveBeenCalledTimes(before + 1);
+    // Still once after a project load in between.
+    await plugin.preload({ mermaid: 'project', cwd });
+    await plugin.preload();
+    expect(preloadMermaid13).toHaveBeenCalledTimes(before + 1);
   });
 
   it('shares one load between concurrent calls', async () => {
     const dir = await makeMermaid13Project();
     const before = vi.mocked(preloadMermaid13).mock.calls.length;
     await Promise.all([
-      plugin.preload({ cwd: dir }),
-      plugin.preload({ cwd: dir }),
-      plugin.preload({ cwd: dir }),
+      plugin.preload({ mermaid: 'project', cwd: dir }),
+      plugin.preload({ mermaid: 'project', cwd: dir }),
+      plugin.preload({ mermaid: 'project', cwd: dir }),
     ]);
     expect(preloadMermaid13).toHaveBeenCalledTimes(before + 1);
   });
@@ -295,10 +313,14 @@ describe.skipIf(!hasRegisterHooks)('what linting loads', () => {
   /** The real directory of core's dependency `name`. */
   const packageDir = (name: string) =>
     realpathSync(join(root, 'packages/core/node_modules', name));
+  // The legacy mermaid 12 pipeline: mermaid 12 (core's `mermaid-12` dev
+  // dependency) and what only it needs. (The project's mermaid 13 in these
+  // tests is a link to the copy core bundles, so the bundled mermaid 13 and
+  // the project's are one directory.)
   const FORBIDDEN = {
     jsdom: packageDir('jsdom'),
     merman: packageDir('@mermanjs/web-analysis'),
-    'bundled mermaid': packageDir('mermaid'),
+    'mermaid 12': packageDir('mermaid-12'),
   };
 
   /**
@@ -339,9 +361,12 @@ process.stdout.write(JSON.stringify(loaded));
   const inside = (files: string[], dir: string) =>
     files.filter((f) => f.startsWith(`${dir}${sep}`));
 
-  it('loads no jsdom, merman or bundled mermaid after preload()', async () => {
+  it.each([
+    ['preload()', '{}'],
+    ['preload({ mermaid: "project" })', "{ mermaid: 'project' }"],
+  ])('loads no jsdom or merman after %s', async (_, options) => {
     const files = await loadedBy(`
-await plugin.preload();
+await plugin.preload(${options});
 const eslint = new ESLint({
   overrideConfigFile: true,
   overrideConfig: [
@@ -366,10 +391,23 @@ if (!results.every((r) => r.messages.some((m) => m.ruleId === 'mermaid-lint/synt
     }
   });
 
-  it("sees each of them load on core's async path", async () => {
-    // The control: the same harness does see what the plugin must not load.
+  it("loads none of them on core's default async path", async () => {
     const files = await loadedBy(`
 const result = await core.lintDocument('a.mmd', ${JSON.stringify(BROKEN)});
+if (result.blocks[0].diagnostics.length !== 1) throw new Error('not linted');
+`);
+    for (const [name, dir] of Object.entries(FORBIDDEN)) {
+      expect(inside(files, dir), name).toEqual([]);
+    }
+  });
+
+  it('sees each of them load on the legacy mermaid 12 pipeline', async () => {
+    // The control: the same harness does see what the two above must not load.
+    const legacy = await makeMermaid12Project();
+    const files = await loadedBy(`
+const result = await core.lintDocument('a.mmd', ${JSON.stringify(BROKEN)}, {
+  mermaid: { from: 'project', baseDir: ${JSON.stringify(legacy)} },
+});
 if (result.blocks[0].diagnostics.length !== 1) throw new Error('not linted');
 `);
     for (const [name, dir] of Object.entries(FORBIDDEN)) {

@@ -56,13 +56,17 @@ flowchart TD
 
 ### 1. mermaid gives the verdict
 
-The plugin validates with the mermaid the project installs, the same one its
-site or docs render with. "ESLint passes" then means "my mermaid accepts it".
-A linter-owned parser can be faster to start, but it answers a different
-question, and the two drift apart with every mermaid release.
+The plugin validates with mermaid 13 itself: by default the copy
+`@mermaid-lint/core` bundles, the same one the CLI and every other adapter
+use, so a project needs no `mermaid` of its own and ESLint agrees with the
+CLI. With `preload({ mermaid: "project" })` it uses the mermaid the project
+installs, the one its site or docs render with, and "ESLint passes" then means
+"my mermaid accepts it". A linter-owned parser can be faster to start, but it
+answers a different question, and the two drift apart with every mermaid
+release.
 
-*Cost:* mermaid 13 only. A project on mermaid 12 gets a clear error from
-`preload()`, not a weaker lint.
+*Cost:* mermaid 13 only. A project that asks for its own mermaid and has
+mermaid 12 gets a clear error from `preload()`, not a weaker lint.
 
 ### 2. A transport over core, with no logic of its own
 
@@ -131,7 +135,8 @@ path where mermaid is not ready is an error:
 |---|---|
 | `preload()` never called, `.mmd` file | Fatal parse error on the file |
 | `preload()` never called, Markdown | The run stops with a config error |
-| Project has mermaid 12, or none | `preload()` rejects; ESLint cannot load the config |
+| `mermaid: "project"`, and the project has mermaid 12, a 13 prerelease, or none | `preload()` rejects; ESLint cannot load the config |
+| `mermaid` set to anything but `"bundled"` or `"project"` | `preload()` throws |
 | mermaid reports a type or theme it had not loaded | An error on the diagram that directives cannot suppress |
 
 The Markdown case throws, where a reported message would seem friendlier. A
@@ -155,15 +160,15 @@ count calls, not by timings that flake:
 - no jsdom, merman or mermaid 12 loaded during a run.
 
 Measured numbers are in [Performance](performance.md#eslint-plugin). In short:
-about 220 ms to preload, once, and about 60 ms for a 234-file corpus, most of
+about 210 ms to preload, once, and about 50 ms for a 234-file corpus, most of
 it ESLint's own work.
 
 ## Checking the synchronous path against mermaid
 
 `renderSync` is not `parse`, so the plugin could disagree with the CLI. A
 probe compares the two on every diagram in mermaid's own syntax docs and on a
-generated corpus of valid and broken diagrams: 8,779 bodies at the last run.
-They agreed on verdict, line, column and message for all but seven, all gantt
+generated corpus of valid and broken diagrams: 8,808 bodies at the last run,
+on mermaid 13.0.0. They agreed on verdict, line, column and message for all but seven, all gantt
 diagrams with task defects that mermaid only detects when it renders. On
 those the plugin reports an error the CLI does not, and the diagram would not
 render. [Linting with mermaid 13](mermaid-13.md#the-synchronous-path) has the
@@ -178,8 +183,13 @@ table and the command to rerun it.
 - **ESLint async rules.** If the RFC ships, `preload()` and the mermaid 13
   requirement can go, and the plugin can use the same validator as every
   other adapter. The rules, the config and the two entry points stay.
-- **mermaid 13 going stable.** The plugin is published as a prerelease
-  (`@beta`) while mermaid 13 is in beta.
+- **Leaving the beta.** The plugin is published as a prerelease (`@beta`)
+  while its synchronous path is newer than the CLI's. It lints with core's
+  bundled mermaid 13 by default, as the CLI does, but `renderSync` still
+  differs from `parse` on the gantt task defects above, and the embedded
+  diagram finding ([Embedded diagrams after `preload`](mermaid-13.md#embedded-diagrams-after-preload))
+  turned up only on mermaid 13.0.0. A stable release follows once the path
+  has held on more mermaid 13 releases.
 
 ## Not in scope
 

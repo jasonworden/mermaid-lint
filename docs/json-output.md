@@ -12,8 +12,8 @@ npx mermaid-lint --format json --all
 
 ```json
 {
-  "version": "0.78.1",
-  "versions": { "core": "0.78.1", "mermaid": "12.4.1", "merman": "0.12.4" },
+  "version": "0.79.0",
+  "versions": { "core": "0.79.0", "mermaid": "13.0.0", "merman": "0.12.4" },
   "files": [
     {
       "path": "docs/api.md",
@@ -21,8 +21,8 @@ npx mermaid-lint --format json --all
         { "line": 42, "column": 1, "type": "flowchart", "ok": true,
           "warnings": [{ "ruleId": "duplicate-ids", "message": "node \"A\" declared with label \"Start\" (line 44) and \"Begin\" (line 49)", "line": 49, "column": 1, "severity": "error" }] },
         { "line": 89, "column": 1, "type": "sequenceDiagram", "ok": false,
-          "error": { "message": "sequence message is missing a colon", "line": 91, "column": 5,
-                     "raw": "Expecting 'TXT', got 'NEWLINE'", "suggestion": "Alice->>Bob: hello", "fixable": true },
+          "error": { "message": "Expected a message text such as `: Hello`, got a line break; write a message as `<from><arrow><to>: <text>`, e.g. `Alice->>Bob: Hello`.",
+                     "line": 91, "column": 18, "suggestion": "Alice->>Bob: hello", "fixable": true },
           "warnings": [] }
       ],
       "warnings": []
@@ -44,8 +44,9 @@ see [Changed in 0.62.0](#changed-in-0620).
 ## Fields
 
 - **`version`** — the mermaid-lint version that produced the report.
-- **`versions`** — the parsers behind the verdicts: `core`, `mermaid` and `merman`.
-  `mermaid` is the copy the run used, so with `"mermaid": "project"` in the
+- **`versions`** — the parsers behind the verdicts: `core`, `mermaid` and `merman`
+  (the fast parser of the legacy mermaid 12 pipeline; the default, mermaid 13,
+  does not run it). `mermaid` is the copy the run used, so with `"mermaid": "project"` in the
   config it is the project's own version rather than the bundled one.
   `mermaid-lint check --format json` reports it too.
 - **`files[]`** — one entry per scanned file, including files with no diagrams and files that could not be read.
@@ -57,27 +58,33 @@ see [Changed in 0.62.0](#changed-in-0620).
     - **`ok`** — `true` if the diagram parses.
     - **`error`** — present when `ok` is `false`: `{ message, line, column }` with the
       precise location of the syntax error, plus three optional fields:
-      - **`message`** — human-readable and, for a parser failure, *translated*:
-        it names the defect (see [error-messages.md](error-messages.md)) rather
-        than echoing mermaid's grammar-level wording, and cites no line of its
-        own — the position is already carried structurally in `line`/`column`.
-      - **`raw`** — mermaid's own original message, present only for parser
-        failures (structural defects like an unclosed fence never reach a
-        parser and carry none). Any line number mermaid cites inside it is
-        mapped into file coordinates exactly like every other `line` in this
-        report — see the callout below.
-      - **`suggestion`** — the one corrected version of the offending source
-        line the translation is confident about, when it is confident about
-        one. This is quoted source, not prose, so unlike `raw` it is never
-        line-mapped: rewriting a number inside it could corrupt a number the
-        author actually typed.
+      - **`message`** — human-readable. For a parser failure on mermaid 13,
+        the default, it is mermaid's own message, which names the defect. On
+        the legacy mermaid 12 pipeline it is *translated* (see
+        [error-messages.md](error-messages.md)) rather than echoing mermaid
+        12's grammar-level wording. Either way the position is carried
+        structurally in `line`/`column`.
+      - **`raw`** — mermaid 12's own original message, present only for parser
+        failures on the legacy mermaid 12 pipeline (mermaid 13's message is
+        already `message`, and structural defects like an unclosed fence never
+        reach a parser). Any line number mermaid cites inside it is mapped
+        into file coordinates exactly like every other `line` in this report —
+        see the callout below.
+      - **`suggestion`** — the corrected version of the offending source line,
+        when there is one: on mermaid 13, what `--fix` would write there; on
+        the legacy pipeline, the one the translation is confident about. This
+        is quoted source, not prose, so unlike `raw` it is never line-mapped:
+        rewriting a number inside it could corrupt a number the author
+        actually typed.
       - **`fixable`** — `true` when `--fix` would write `suggestion` verbatim.
     - **`warnings[]`** — semantic findings:
       `{ ruleId, message, line, column, severity }`. `severity` is `"error"` or
       `"warning"`: a rule configured as `"warn"` reports `"warning"` here. (The
       config file's own values, `"off" | "warn" | "error"`, are unchanged.) See
       [semantic-rules.md](semantic-rules.md) for the rule list and how to tune
-      severity.
+      severity. `ruleId` is a rule id, or for a warning mermaid 13 returns,
+      `mermaid/` and mermaid's code (`mermaid/STYLE_UNKNOWN_NODE`), one
+      finding per defect; see [mermaid-13.md](mermaid-13.md#warnings).
   - **`warnings[]`** — document-level findings no single diagram owns:
     file-scope directive problems and unused file directives. Same item shape
     as `diagrams[].warnings[]`; `line` is the line of the HTML comment. Always
@@ -162,7 +169,7 @@ if out['summary']['errors']:
 
 ```json
 {
-  "version": "0.78.1",
+  "version": "0.79.0",
   "files": { "scanned": 18, "withDiagrams": 4, "unreadable": 0 },
   "diagrams": 5,
   "types": { "flowchart": 3, "graph": 1, "timeline": 1 },
@@ -178,6 +185,12 @@ if out['summary']['errors']:
 ```
 
 - **`version`** — the mermaid-lint version that produced the report.
+- **`mermaid`** — the `mermaid` behind the verdicts: `version`, `source`
+  (`bundled` or `project`), `from` (a project copy's directory) and `tested`
+  (the release mermaid-lint was tested with). With no `mermaid` setting in
+  the config, `installed` is `{ version, supported }` for a `mermaid` the
+  project installs that is not the bundled version, and is absent otherwise
+  (see [Matching your mermaid version](mermaid-version.md#the-version-policy)).
 - **`files`** — `scanned`, `withDiagrams`, and `unreadable` file counts.
   `scanned` counts only the files that were read; a file that could not be
   read is in `unreadable` instead. The lint run counts differently: its

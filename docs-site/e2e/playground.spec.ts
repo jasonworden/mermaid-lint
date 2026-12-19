@@ -35,6 +35,11 @@ async function act(page: Page, action: 'fix' | 'format' | 'tidy') {
   await expect(root).not.toHaveAttribute('data-run', before ?? '');
 }
 
+// mermaid 13, the engine: Vite names the chunk of a package's `dist/index.js`
+// `dist.<hash>.js`, and mermaid and each of its diagram packages has one.
+// (The site's own figures use mermaid 12, in `mermaid.core.<hash>.js`.)
+const ENGINE = '**/_astro/dist.*.js';
+
 test("reports a syntax error where it is, in core's words", async ({
   page,
 }) => {
@@ -43,7 +48,7 @@ test("reports a syntax error where it is, in core's words", async ({
   await expect(findings(page)).toHaveCount(1);
   await expect(findings(page).locator('.where')).toHaveText('7:8');
   await expect(findings(page).locator('.message')).toContainText(
-    'is not a flowchart arrow',
+    'links are written like',
   );
   // The same position is marked in the editor.
   await expect(page.locator('.cm-lintRange-error')).toHaveCount(1);
@@ -298,7 +303,7 @@ test('another playground link opened in the same tab is loaded', async ({
 });
 
 test('Fix and Format work when the linter cannot load', async ({ page }) => {
-  await page.route('**/*.wasm', (route) => route.abort());
+  await page.route(ENGINE, (route) => route.abort());
   await page.goto('/playground/');
   await expect(page.locator('.playground')).toHaveAttribute(
     'data-state',
@@ -381,7 +386,7 @@ test.describe('on a phone', () => {
 test('an engine that fails to load is an error, never a pass', async ({
   page,
 }) => {
-  await page.route('**/*.wasm', (route) => route.abort());
+  await page.route(ENGINE, (route) => route.abort());
   await page.goto('/playground/');
   await expect(page.locator('.playground')).toHaveAttribute(
     'data-state',

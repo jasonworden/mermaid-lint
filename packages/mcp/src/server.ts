@@ -549,7 +549,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
           .string()
           .optional()
           .describe(
-            'A rule id, such as "no-self-loop" or "duplicate-ids". Omit it to list every rule. An unknown id fails the call with a message listing the valid ids.',
+            'A rule id, such as "no-self-loop" or "duplicate-ids", or a mermaid 13 warning code such as "mermaid/STYLE_UNKNOWN_NODE" (explained by the rule mermaid-warnings). Omit it to list every rule. An unknown id fails the call with a message listing the valid ids.',
           ),
       },
       outputSchema: {
@@ -557,6 +557,12 @@ export function createServer(options: ServerOptions = {}): McpServer {
           .array(
             z.object({
               ruleId: z.string(),
+              code: z
+                .string()
+                .optional()
+                .describe(
+                  'The mermaid 13 warning code asked for, when one was; ruleId is then mermaid-warnings, the rule that reports every code.',
+                ),
               defaultSeverity: z
                 .enum(['off', 'warn', 'error'])
                 .describe('The severity when no config changes it.'),
@@ -578,6 +584,18 @@ export function createServer(options: ServerOptions = {}): McpServer {
               docsUrl: z
                 .string()
                 .describe("The rule's page, with the examples rendered."),
+              majors: z
+                .array(z.number())
+                .optional()
+                .describe(
+                  'The mermaid majors the rule runs on. Absent when it runs on every one.',
+                ),
+              offByDefaultOn: z
+                .array(z.number())
+                .optional()
+                .describe(
+                  'The mermaid majors the rule is off by default on, though it runs there when the config turns it on. Absent when defaultSeverity holds on every one.',
+                ),
             }),
           )
           .describe('The rule asked for, or every rule when none was given.'),

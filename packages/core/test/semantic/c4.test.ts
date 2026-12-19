@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { block } from './helpers.js';
-import { only } from './helpers.js';
+import { only, only12 } from './helpers.js';
 
 describe('C4Context rules', () => {
   function c4Block(body: string): Block {
@@ -40,12 +40,21 @@ describe('C4Context rules', () => {
     const b = c4Block(
       'C4Context\n  Person(customer, "Customer")\n  Rel(customer, banking, "Uses")\n  BiRel(visitor, customer, "Talks to")',
     );
-    const warnings = only(b, 'c4-undefined-relationship-endpoint');
+    const warnings = only12(b, 'c4-undefined-relationship-endpoint');
     expect(warnings).toHaveLength(2);
     expect(warnings[0].message).toContain('`banking`');
     expect(warnings[0].line).toBe(3);
     expect(warnings[1].message).toContain('`visitor`');
     expect(warnings[1].line).toBe(4);
+  });
+
+  // mermaid 13 rejects such a relationship itself ("references an unknown
+  // shape or boundary"), so the syntax error is the report there.
+  it('leaves undeclared relationship endpoints to mermaid 13', () => {
+    const b = c4Block(
+      'C4Context\n  Person(customer, "Customer")\n  Rel(customer, banking, "Uses")',
+    );
+    expect(only(b, 'c4-undefined-relationship-endpoint')).toEqual([]);
   });
 
   it('flags UpdateElementStyle targets that are not declared', () => {

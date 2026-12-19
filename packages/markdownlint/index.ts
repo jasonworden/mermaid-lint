@@ -4,10 +4,10 @@ import {
   type FenceMarker,
   type FormatOptions,
   type MermaidSetting,
-  RULE_DEFAULTS,
   type ResolvedRules,
   type RuleId,
   bodyLineToFileLine,
+  defaultSeverityOn,
   extractMermaidBlocks,
   fixBlockBody,
   formatText,
@@ -15,6 +15,8 @@ import {
   isMermaidSetting,
   lintMarkdown,
   mermaidSource,
+  overlappingMermaidWarnings,
+  resolveRules,
   validateConfig,
 } from '@mermaid-lint/core';
 import type { Rule, RuleOnError, RuleParams } from 'markdownlint';
@@ -22,7 +24,7 @@ import type { Rule, RuleOnError, RuleParams } from 'markdownlint';
 // One markdownlint rule per core check (mirroring ESLint / textlint / markdownlint
 // itself, which all use one rule per check rather than severity buckets). Each
 // rule's NAME mirrors its core rule id (`mermaid-<id>`, plus `mermaid-syntax` for
-// the parse check), so there's no separate numbering scheme to maintain — the
+// the parse check, and `mermaid-warnings` as itself rather than doubled), so there's no separate numbering scheme to maintain — the
 // only stability contract is core's rule ids, which the CLI already depends on.
 //
 // markdownlint has no severity levels (a rule reports or it doesn't) and a rule
@@ -33,13 +35,40 @@ import type { Rule, RuleOnError, RuleParams } from 'markdownlint';
 // which rules you register — not by a config map.
 
 /**
- * Force every core semantic rule to a surfacing severity for the shared pass.
- * Severity is irrelevant downstream — each rule filters by `ruleId` and reports
- * whatever it owns — so registration, not severity, is the real gate.
+ * Whether mermaid 13 reports a rule's defect itself, as a warning, and the
+ * rule is `off` by default there for that reason (`venn-no-sets`, which
+ * mermaid 13 reports as `mermaid/VENN_EMPTY`).
  */
-const ALL_ON: ResolvedRules = Object.fromEntries(
-  ALL_RULE_IDS.map((id) => [id, 'error']),
-) as ResolvedRules;
+function mermaid13ReportsIt(id: RuleId): boolean {
+  return (
+    defaultSeverityOn(id, 13) === 'off' &&
+    defaultSeverityOn(id, 12) !== 'off' &&
+    overlappingMermaidWarnings(id).length > 0
+  );
+}
+
+/**
+ * Turn every core semantic rule to a surfacing severity for the shared pass.
+ * Severity is irrelevant downstream — each rule filters by `ruleId` and reports
+ * whatever it owns — so registration, not severity, is the real gate. A rule
+ * `off` by default on mermaid 13 for being no defect there
+ * (`frontmatter-must-be-first`) runs there too, and registering it is what
+ * turns it on.
+ *
+ * The rules mermaid 13 reports itself are left at their defaults: off on 13,
+ * where `mermaid-warnings` reports the defect, and on with mermaid 12. Which
+ * rules are registered is unknown here, and with the rule on, core would drop
+ * mermaid's warning for it, so `recommended`, which leaves the rule out, would
+ * report the defect nowhere.
+ */
+const ALL_ON: ResolvedRules = resolveRules({
+  rules: Object.fromEntries(
+    ALL_RULE_IDS.filter((id) => !mermaid13ReportsIt(id)).map((id) => [
+      id,
+      'error',
+    ]),
+  ),
+});
 
 /**
  * Read an optional `fences` array from a rule's markdownlint config, e.g.
@@ -74,8 +103,8 @@ function readMermaid(
 }
 
 // Shared, memoized validation. markdownlint invokes each registered rule's
-// function independently for a file, but validation (merman WASM + the mermaid.js
-// fallback) is expensive — re-running it per rule would be an N× cliff. markdownlint
+// function independently for a file, but validation (mermaid.js parsing every
+// block) is expensive — re-running it per rule would be an N× cliff. markdownlint
 // passes the SAME `lines` array reference to every rule for a given file, so we
 // key an in-flight-Promise cache on that reference (via WeakMap, so the entry is
 // GC'd with the file) with a small per-`fences`-and-`mermaid` sub-map. Net: one validation —
@@ -115,7 +144,21 @@ function validateDocument(
   return pending;
 }
 
-/** Report every diagnostic tagged with `ruleId` through markdownlint's onError. */
+/**
+ * The part of a mermaid 13 warning's id (`mermaid/<CODE>`) after `mermaid/`,
+ * or `undefined` for any other id.
+ */
+function mermaidCode(ruleId: string): string | undefined {
+  return ruleId.startsWith('mermaid/')
+    ? ruleId.slice('mermaid/'.length)
+    : undefined;
+}
+
+/**
+ * Report every diagnostic tagged with `ruleId` through markdownlint's onError.
+ * The rules are a fixed list, so `mermaid-warnings` reports every mermaid 13
+ * warning code (`mermaid/<CODE>`), with the code leading its detail.
+ */
 function reportMatching(
   diagnostics: Diagnostic[],
   ruleId: string,
@@ -123,12 +166,15 @@ function reportMatching(
   onError: RuleOnError,
 ): void {
   for (const d of diagnostics) {
-    if (d.ruleId !== ruleId) continue;
+    const code = mermaidCode(d.ruleId);
+    const owned =
+      code === undefined ? d.ruleId === ruleId : ruleId === 'mermaid-warnings';
+    if (!owned) continue;
     const errorLine = lines[d.line - 1] ?? '';
     const rangeLength = errorLine.length - d.column + 1;
     onError({
       lineNumber: d.line,
-      detail: d.message,
+      detail: code === undefined ? d.message : `${code}: ${d.message}`,
       ...(rangeLength > 0 ? { range: [d.column, rangeLength] } : {}),
     });
   }
@@ -388,9 +434,15 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
     'Mermaid: a click target is a local relative path that does not exist',
   'railroad-duplicate-rule':
     'Mermaid: a railroad grammar rule is defined more than once',
+  'zenuml-late-alias':
+    'Mermaid: a ZenUML alias is declared below the first message',
+  'zenuml-empty-group': 'Mermaid: a ZenUML group has no participants',
+  'embedded-config-ignored':
+    "Mermaid: an embedded diagram's config sets a key mermaid drops",
   'require-acc-title': 'Mermaid: a diagram has no accTitle for screen readers',
   'low-contrast-style':
     'Mermaid: a classDef or style sets fill and color with too little contrast',
+  'mermaid-warnings': 'Mermaid: mermaid 13 warns about a diagram it parses',
 };
 
 /**
@@ -520,10 +572,19 @@ const formatRule: Rule = {
   },
 };
 
+/**
+ * The markdownlint name of a core rule: `mermaid-<id>`, except
+ * `mermaid-warnings`, which already starts with `mermaid-` and keeps its id
+ * rather than become `mermaid-mermaid-warnings`.
+ */
+function markdownlintName(id: RuleId): string {
+  return id === 'mermaid-warnings' ? id : `mermaid-${id}`;
+}
+
 const semanticRules = Object.fromEntries(
   ALL_RULE_IDS.map((id) => [
     id,
-    makeRule(`mermaid-${id}`, id, RULE_DESCRIPTIONS[id]),
+    makeRule(markdownlintName(id), id, RULE_DESCRIPTIONS[id]),
   ]),
 ) as Record<RuleId, Rule>;
 
@@ -548,17 +609,27 @@ export const all: Rule[] = [
 ];
 
 /**
- * Syntax + every core rule whose default severity isn't `off` (i.e. core's
- * default-on set). Excludes the higher-false-positive `off`-by-default rules
- * (`no-orphan-nodes`, `prefer-explicit-participants`) and the report-only
- * `mermaid-format` — opt into those via `all` or by registering them
- * individually.
+ * Syntax + every core rule whose default severity on mermaid 13 isn't `off`
+ * (i.e. core's default-on set, as the CLI lints with its bundled mermaid 13).
+ * Excludes the higher-false-positive `off`-by-default rules
+ * (`no-orphan-nodes`, `prefer-explicit-participants`), the portability check
+ * `frontmatter-must-be-first` (`off` by default on mermaid 13; a project on
+ * mermaid 12 registers it itself) and the report-only `mermaid-format` — opt
+ * into those via `all` or by registering them individually. The rules mermaid
+ * 13 reports itself (`venn-no-sets` and six more) are included for mermaid
+ * 12; on 13 they report nothing and `mermaid-warnings` reports each defect.
  */
 export const recommended: Rule[] = [
   syntaxRule,
-  ...ALL_RULE_IDS.filter((id) => RULE_DEFAULTS[id] !== 'off').map(
-    (id) => semanticRules[id],
-  ),
+  ...ALL_RULE_IDS.filter(
+    (id) =>
+      defaultSeverityOn(id, 13) !== 'off' ||
+      // Off on 13 only because mermaid reports the defect there: on mermaid
+      // 12 nothing else does, so the rule stays registered. On 13 it reports
+      // nothing and `mermaid-warnings` reports the defect.
+      (overlappingMermaidWarnings(id).length > 0 &&
+        defaultSeverityOn(id, 12) !== 'off'),
+  ).map((id) => semanticRules[id]),
 ];
 
 // Default export is the `recommended` array. A markdownlint custom-rule module

@@ -37,6 +37,11 @@ export interface DoctorReport {
     /** Where a project's `mermaid` was loaded from. */
     from?: string;
     tested: string;
+    /**
+     * With no `mermaid` setting, the `mermaid` the project installs when it
+     * is not the bundled version, and whether mermaid-lint can lint with it.
+     */
+    installed?: { version: string; supported: boolean };
   };
   files: { scanned: number; withDiagrams: number; unreadable: number };
   diagrams: number;
@@ -171,6 +176,13 @@ export function formatText(r: DoctorReport): string {
       chalk.dim(
         `mermaid ${r.mermaid.version} (${r.mermaid.source}, tested with ${r.mermaid.tested})`,
       ),
+      ...(r.mermaid.installed
+        ? [
+            chalk.dim(
+              `this project installs mermaid ${r.mermaid.installed.version}${r.mermaid.installed.supported ? '' : ', which mermaid-lint cannot lint with'}`,
+            ),
+          ]
+        : []),
     ],
   ];
   if (r.diagrams > 0) {
@@ -389,8 +401,8 @@ Exit codes:
 async function describeMermaid(
   source: MermaidSource,
 ): Promise<DoctorReport['mermaid']> {
-  const tested = getEngineVersions().mermaid;
   if (source.from === 'bundled') {
+    const tested = getEngineVersions().mermaid;
     return { version: tested, source: 'bundled', tested };
   }
   const loaded = await loadMermaid(source);
@@ -398,7 +410,9 @@ async function describeMermaid(
     version: loaded.version,
     source: 'project',
     from: dirname(loaded.entry),
-    tested,
+    // Per major: a project on mermaid 12 is held to the 12 the legacy
+    // pipeline was tested with, not to the bundled 13.
+    tested: loaded.testedVersion,
   };
 }
 
@@ -421,7 +435,7 @@ export async function runDoctor(
 
   const prepared = await prepareRun(args);
   if (typeof prepared === 'number') return prepared;
-  const { files, rules, fences, mermaid } = prepared;
+  const { files, rules, fences, mermaid, installedMermaid } = prepared;
 
   const progress = format === 'text' && !!process.stderr.isTTY;
   const tally = createTally();
@@ -443,7 +457,10 @@ export async function runDoctor(
 
   const report = buildReport(tally, {
     version,
-    mermaid: await describeMermaid(mermaid),
+    mermaid: {
+      ...(await describeMermaid(mermaid)),
+      ...(installedMermaid && { installed: installedMermaid }),
+    },
     staleKnown: rules['suppression-unused'] !== 'off',
   });
   const formatters = {

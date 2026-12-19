@@ -1,6 +1,7 @@
 ---
 title: mermaid-lint
-description: Validate Mermaid diagrams embedded in Markdown files.
+# Also the search snippet and link preview text: keep it the hero's tagline.
+description: mermaid-lint checks every Mermaid diagram in your Markdown with mermaid.js itself, so a typo fails your build instead of reaching a reader.
 # Starlight writes "<title> | <site title>", which here would repeat the name.
 head:
   - tag: title
@@ -29,7 +30,7 @@ hero:
         rel: noopener
 ---
 
-import { Card, CardGrid } from '@astrojs/starlight/components';
+import { Card, CardGrid, TabItem, Tabs } from '@astrojs/starlight/components';
 import LintDemo from '../../components/LintDemo.astro';
 
 ## Break one, then fix it
@@ -42,10 +43,32 @@ site's build.
 
 ## Install
 
-```sh
-npm install -D @mermaid-lint/cli
-npx mermaid-lint
-```
+<Tabs syncKey="pkg">
+  <TabItem label="npm" icon="npm">
+    ```sh
+    npm install -D @mermaid-lint/cli
+    npx mermaid-lint
+    ```
+  </TabItem>
+  <TabItem label="pnpm" icon="pnpm">
+    ```sh
+    pnpm add -D @mermaid-lint/cli
+    pnpm exec mermaid-lint
+    ```
+  </TabItem>
+  <TabItem label="Yarn" icon="seti:yarn">
+    ```sh
+    yarn add -D @mermaid-lint/cli
+    yarn mermaid-lint
+    ```
+  </TabItem>
+  <TabItem label="Bun" icon="bun">
+    ```sh
+    bun add -d @mermaid-lint/cli
+    bunx mermaid-lint
+    ```
+  </TabItem>
+</Tabs>
 
 ## Where it runs
 
@@ -55,7 +78,7 @@ npx mermaid-lint
   </Card>
   <Card title="Integrations" icon="puzzle">
     markdownlint, remark, textlint, Prettier, Jest, Vitest, VS Code and MCP,
-    plus ESLint (experimental, mermaid 13).
+    plus ESLint (beta).
     [See the integrations](/docs/integrations/markdownlint/).
   </Card>
   <Card title="Rules" icon="approve-check-circle">
@@ -77,7 +100,8 @@ mermaid-lint works and why:
   the same setup as a ready-to-use Astro template, with a live demo at
   [astro-starter.merfolkjs.com](https://astro-starter.merfolkjs.com)
 - [Trusting a Fast Parser That Disagrees With the Official One](https://jasonworden.com/blog/trusting-a-fast-parser/):
-  how the Rust/WASM fast path is checked against mermaid.js
+  how the Rust/WASM fast path of the mermaid 12 pipeline is checked against
+  mermaid.js
 - [Publishing to npm, the VS Code Marketplace and Open VSX Without Tokens](https://jasonworden.com/blog/publishing-without-tokens/):
   the trusted-publishing setup this repo releases with
 - [Let Your Agent Check Its Own Mermaid Diagrams](https://jasonworden.com/blog/mermaid-lint-mcp-server/):

@@ -3,10 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { extractMermaidBlocks } from '../../src/extract.js';
-import { RULE_DEFAULTS } from '../../src/rules.js';
+import { RULE_DEFAULTS, resolveRules } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
+import { checkSemantics } from '../../src/semantic/index.js';
 import { block } from './helpers.js';
-import { only } from './helpers.js';
+import { only, only12 } from './helpers.js';
 
 describe('prefer-flowchart rule', () => {
   it('flags the legacy `graph` keyword (warn)', () => {
@@ -120,12 +121,12 @@ describe('frontmatter-must-be-first rule', () => {
   it('returns [] when frontmatter opens the diagram', () => {
     const b = fenced('---', 'title: T', '---', 'flowchart LR', '  A --> B');
     expect(b.type).toBe('flowchart');
-    expect(only(b, 'frontmatter-must-be-first')).toEqual([]);
+    expect(only12(b, 'frontmatter-must-be-first')).toEqual([]);
   });
 
   it('returns [] when the diagram has no frontmatter at all', () => {
     const b = fenced('%% a note', 'flowchart LR', '  A --> B');
-    expect(only(b, 'frontmatter-must-be-first')).toEqual([]);
+    expect(only12(b, 'frontmatter-must-be-first')).toEqual([]);
   });
 
   it('reports a %% comment before the frontmatter', () => {
@@ -138,7 +139,7 @@ describe('frontmatter-must-be-first rule', () => {
       '  A --> B',
     );
     expect(b.type).toBe('---');
-    const findings = only(b, 'frontmatter-must-be-first');
+    const findings = only12(b, 'frontmatter-must-be-first');
     expect(findings).toHaveLength(1);
     expect(findings[0].severity).toBe('error');
     expect(findings[0].line).toBe(2);
@@ -151,7 +152,7 @@ describe('frontmatter-must-be-first rule', () => {
     // a bare blank line breaks rendering too — so the rule fires on anything.
     const b = fenced('', '---', 'title: T', '---', 'flowchart LR', '  A --> B');
     expect(b.type).toBe('---');
-    const findings = only(b, 'frontmatter-must-be-first');
+    const findings = only12(b, 'frontmatter-must-be-first');
     expect(findings).toHaveLength(1);
     expect(findings[0].line).toBe(2);
     expect(findings[0].message).toContain('a blank line precedes');
@@ -167,7 +168,7 @@ describe('frontmatter-must-be-first rule', () => {
       'flowchart LR',
       '  A --> B',
     );
-    const findings = only(b, 'frontmatter-must-be-first');
+    const findings = only12(b, 'frontmatter-must-be-first');
     expect(findings).toHaveLength(1);
     expect(findings[0].line).toBe(3);
   });
@@ -186,7 +187,7 @@ describe('frontmatter-must-be-first rule', () => {
       '---',
       'flowchart LR',
     );
-    const a = only(first, 'frontmatter-must-be-first');
+    const a = only12(first, 'frontmatter-must-be-first');
     expect(a).toHaveLength(1);
     expect(a[0].message).toContain('`%%` comment');
 
@@ -199,7 +200,7 @@ describe('frontmatter-must-be-first rule', () => {
       '%% a note',
       'flowchart LR',
     );
-    const b = only(second, 'frontmatter-must-be-first');
+    const b = only12(second, 'frontmatter-must-be-first');
     expect(b).toHaveLength(1);
     expect(b[0].message).toContain('a blank line precedes');
   });
@@ -211,7 +212,7 @@ describe('frontmatter-must-be-first rule', () => {
     // Reporting here would say the same thing twice.
     const b = fenced('---', 'title: T', 'flowchart LR', '  A --> B');
     expect(b.type).toBe('---');
-    expect(only(b, 'frontmatter-must-be-first')).toEqual([]);
+    expect(only12(b, 'frontmatter-must-be-first')).toEqual([]);
   });
 
   it('honors an off override', () => {
@@ -220,7 +221,7 @@ describe('frontmatter-must-be-first rule', () => {
       ...RULE_DEFAULTS,
       'frontmatter-must-be-first': 'off',
     };
-    expect(only(b, 'frontmatter-must-be-first', rules)).toEqual([]);
+    expect(only12(b, 'frontmatter-must-be-first', rules)).toEqual([]);
   });
 
   it('fires the same way on a standalone .mmd file', () => {
@@ -231,9 +232,148 @@ describe('frontmatter-must-be-first rule', () => {
       ),
     );
     expect(b.type).toBe('---');
-    const findings = only(b, 'frontmatter-must-be-first');
+    const findings = only12(b, 'frontmatter-must-be-first');
     expect(findings).toHaveLength(1);
     expect(findings[0].line).toBe(2);
+  });
+
+  // mermaid 13 reads frontmatter that only comments or blank lines precede,
+  // and draws the diagram with its title and config, so on 13 the rule is a
+  // portability check: off by default, and on only where `rules` turns it on.
+  const MESSAGE_13 =
+    'frontmatter is not the first thing in the diagram; mermaid 13 reads it, but mermaid 12 and older do not. Move the `---` block to the top if the diagram must render on an older mermaid.';
+
+  it('is off by default on mermaid 13, which reads the frontmatter there', () => {
+    const comment = fenced(
+      '%% a note',
+      '---',
+      'title: T',
+      '---',
+      'flowchart LR',
+    );
+    const blank = fenced('', '---', 'title: T', '---', 'flowchart LR');
+    for (const b of [comment, blank]) {
+      expect(only(b, 'frontmatter-must-be-first')).toEqual([]);
+      expect(only(b, 'frontmatter-must-be-first', resolveRules())).toEqual([]);
+      // Non-vacuous: the same block on mermaid 12, at its default `error`.
+      expect(only12(b, 'frontmatter-must-be-first')).toMatchObject([
+        { severity: 'error' },
+      ]);
+    }
+  });
+
+  it('reports on mermaid 13 when rules turn it on, with a message for 13', () => {
+    const b = fenced('%% a note', '---', 'title: T', '---', 'flowchart LR');
+    for (const severity of ['warn', 'error'] as const) {
+      const rules = resolveRules({
+        rules: { 'frontmatter-must-be-first': severity },
+      });
+      expect(only(b, 'frontmatter-must-be-first', rules)).toEqual([
+        {
+          rule: 'frontmatter-must-be-first',
+          severity,
+          message: MESSAGE_13,
+          line: 2,
+        },
+      ]);
+    }
+    // A map built by hand is read literally, so it turns it on at any
+    // severity, its mermaid 12 default `error` included.
+    for (const severity of ['warn', 'error'] as const) {
+      expect(
+        only(b, 'frontmatter-must-be-first', {
+          ...RULE_DEFAULTS,
+          'frontmatter-must-be-first': severity,
+        }),
+      ).toMatchObject([{ severity }]);
+    }
+    // `off` keeps it off, as on mermaid 12.
+    const off = resolveRules({ rules: { 'frontmatter-must-be-first': 'off' } });
+    expect(only(b, 'frontmatter-must-be-first', off)).toEqual([]);
+  });
+
+  it('anchors to the `---` on mermaid 13 too, below blank lines', () => {
+    const b = fenced('', '', '---', 'title: T', '---', 'flowchart LR');
+    const rules = resolveRules({
+      rules: { 'frontmatter-must-be-first': 'warn' },
+    });
+    expect(only(b, 'frontmatter-must-be-first', rules)).toMatchObject([
+      { line: 3, message: MESSAGE_13 },
+    ]);
+  });
+
+  it('stays silent on mermaid 13 for unterminated frontmatter, which 13 rejects', () => {
+    const b = fenced('%% a note', '---', 'title: T', 'flowchart LR');
+    const rules = resolveRules({
+      rules: { 'frontmatter-must-be-first': 'warn' },
+    });
+    expect(only(b, 'frontmatter-must-be-first', rules)).toEqual([]);
+  });
+
+  it('honors a suppression directive naming it on mermaid 13', () => {
+    const b = fenced(
+      '%% mermaid-lint-disable frontmatter-must-be-first: a portable copy exists',
+      '---',
+      'title: T',
+      '---',
+      'flowchart LR',
+    );
+    const rules = resolveRules({
+      rules: { 'frontmatter-must-be-first': 'warn' },
+    });
+    expect(only(b, 'frontmatter-must-be-first', rules)).toEqual([]);
+  });
+
+  it("runs the diagram type's rules below misplaced frontmatter on 13 with the rule on", () => {
+    const b = fenced(
+      '%% a note',
+      '---',
+      'title: T',
+      '---',
+      'flowchart LR',
+      '  A[Start] --> B',
+      '  A[Begin] --> C',
+    );
+    const rules = resolveRules({
+      rules: { 'frontmatter-must-be-first': 'warn' },
+    });
+    expect(checkSemantics(b, rules).map((w) => [w.line, w.rule])).toEqual([
+      [2, 'frontmatter-must-be-first'],
+      [7, 'duplicate-ids'],
+    ]);
+  });
+
+  // On mermaid 13 the diagram below a misplaced block is an ordinary one, so
+  // its own type's rules check it, at their usual lines.
+  it("runs the diagram type's rules below misplaced frontmatter on mermaid 13", () => {
+    const b = fenced(
+      '%% a note',
+      '---',
+      'title: T',
+      '---',
+      'flowchart LR',
+      '  A[Start] --> B',
+      '  A[Begin] --> C',
+    );
+    expect(b.type).toBe('---');
+    const findings = only(b, 'duplicate-ids');
+    expect(findings).toHaveLength(1);
+    expect(findings[0].line).toBe(7);
+    // mermaid 12 does not strip that block, so no flowchart rule runs there.
+    expect(only12(b, 'duplicate-ids')).toEqual([]);
+  });
+
+  it('keeps a suppression directive above misplaced frontmatter on mermaid 13', () => {
+    const b = fenced(
+      '%% mermaid-lint-disable duplicate-ids: legacy labels',
+      '---',
+      'title: T',
+      '---',
+      'flowchart LR',
+      '  A[Start] --> B',
+      '  A[Begin] --> C',
+    );
+    expect(only(b, 'duplicate-ids')).toEqual([]);
   });
 });
 

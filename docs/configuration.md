@@ -26,12 +26,17 @@ export default {
 
   // Per-rule severity ('off' | 'warn' | 'error'), layered over the defaults.
   // Most rules default to 'warn'; 'duplicate-ids' and
-  // 'frontmatter-must-be-first' default to 'error'.
+  // 'frontmatter-must-be-first' default to 'error' (the latter is 'off' on
+  // mermaid 13, the default, and on only where set here; so are seven rules
+  // whose defects mermaid 13 reports itself, as `mermaid/<CODE>`).
   rules: {
     'prefer-flowchart': 'warn',  // legacy `graph` keyword → prefer `flowchart`
     'require-direction': 'warn', // `flowchart`/`graph` with no direction (defaults to TD)
     'no-experimental': 'warn',   // `*-beta` diagram types (unstable syntax)
     'duplicate-ids': 'error',    // same node id, conflicting labels (wrong output)
+    // A mermaid 13 warning code, 'mermaid/' and mermaid's code, apart from
+    // 'mermaid-warnings' (the switch for every code); see mermaid 13 → Warnings.
+    'mermaid/STYLE_UNKNOWN_NODE': 'off',
   },
 
   // 'text' (default), 'json', or 'sarif'
@@ -75,4 +80,10 @@ Or inline in `package.json`:
 }
 ```
 
-To have the verdict come from the `mermaid` your project installs instead of the bundled copy, see [Matching your mermaid version](mermaid-version.md). That setting also accepts a project's mermaid 13; see [mermaid 13 (beta)](mermaid-13.md).
+A `rules` key is a rule id or a mermaid 13 warning code: `mermaid/` and the
+code mermaid gives it, in capitals (`mermaid/SANKEY_INVALID_VALUE`). A code's
+setting wins over `mermaid-warnings` either way, and any well-formed code is
+accepted, since a newer mermaid 13 may add codes; a malformed one
+(`mermaid/foo`) is a config error. See [mermaid 13](mermaid-13.md#warnings).
+
+To have the verdict come from the `mermaid` your project installs instead of the bundled copy, see [Matching your mermaid version](mermaid-version.md). The bundled copy is mermaid 13; a project on mermaid 12 is linted on the legacy pipeline. See [mermaid 13](mermaid-13.md).

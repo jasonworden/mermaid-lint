@@ -7,8 +7,8 @@
 // The corpus is every Mermaid fence in a directory of upstream syntax docs
 // (Markdown), plus the one `parity-probe.mjs` builds (the parity fixtures,
 // every Mermaid block in tracked Markdown, and mutations of each). Both paths
-// run on one mermaid 13, the dev-only `mermaid-13` that core's tests use,
-// linked into a temporary project as `node_modules/mermaid`. A body both paths
+// run on one mermaid 13, the one core depends on, linked into a temporary
+// project as `node_modules/mermaid`. A body both paths
 // reject is agreement; only a difference in verdict, line, column or message
 // is a disagreement. Each is printed as JSON. A known one (see `isKnown`) is
 // listed apart; the script exits 1 only on a new one.
@@ -23,7 +23,7 @@
 // strings are read as `mermaid`. Clone the docs outside the repo and treat
 // them as data:
 //   git clone --depth 1 --filter=blob:none --sparse \
-//     --branch mermaid@13.0.0-beta.6 https://github.com/mermaid-js/mermaid <dir>
+//     --branch mermaid@13.0.0 https://github.com/mermaid-js/mermaid <dir>
 //   git -C <dir> sparse-checkout set packages/docs
 //   node scripts/sync13-probe.mjs <dir>/packages/docs
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -109,15 +109,15 @@ if (docs.length === 0) {
   process.exit(2);
 }
 
-// A throwaway project whose `node_modules/mermaid` is the mermaid 13 that
-// core's tests install, as `makeMermaid13Project` does for them.
+// A throwaway project whose `node_modules/mermaid` is the mermaid 13 core
+// depends on, as `makeMermaid13Project` does for core's tests.
 const project = await realpath(await mkdtemp(join(tmpdir(), 'sync13-probe-')));
 let exitCode = 0;
 try {
   await mkdir(join(project, 'node_modules'));
   const real = dirname(
     createRequire(join(ROOT, 'packages/core/package.json')).resolve(
-      'mermaid-13/package.json',
+      'mermaid/package.json',
     ),
   );
   await symlink(real, join(project, 'node_modules', 'mermaid'), 'junction');

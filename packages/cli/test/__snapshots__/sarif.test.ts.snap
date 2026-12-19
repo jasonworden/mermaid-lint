@@ -21,20 +21,14 @@ exports[`--format sarif > emits schema-valid SARIF 2.1.0 for a syntax error and 
                   "uri": "docs/bad.md",
                 },
                 "region": {
-                  "startColumn": 9,
+                  "startColumn": 8,
                   "startLine": 3,
                 },
               },
             },
           ],
           "message": {
-            "text": "expected \`]\`, \`)))\`, \`)\`, \`])\`, \`]]\`, or 9 more, found the end of the line",
-          },
-          "properties": {
-            "raw": "Parse error on line 3:
-...t LR  A -->|broken
----------------------^
-Expecting 'SQE', 'DOUBLECIRCLEEND', 'PE', '-)', 'STADIUMEND', 'SUBROUTINEEND', 'PIPE', 'CYLINDEREND', 'DIAMOND_STOP', 'TAGEND', 'TRAPEND', 'INVTRAPEND', 'UNICODE_TEXT', 'TEXT', 'TAGSTART', got '1'",
+            "text": "Unclosed edge label: the \`|\` has no closing \`|\`. Add \`|\` to close it.",
           },
           "ruleId": "mermaid-syntax",
           "ruleIndex": 0,

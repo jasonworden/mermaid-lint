@@ -1,6 +1,6 @@
 # Diagram types
 
-mermaid-lint validates all 32 Mermaid diagram types with mermaid's own
+mermaid-lint validates all 35 Mermaid diagram types with mermaid's own
 `mermaid.parse()`. None of them is passed through unchecked. Some other
 linters (for example [`maid`](https://github.com/egoist/maid)) validate 5
 types and pass everything else, including gantt, erDiagram, journey, mindmap
@@ -45,11 +45,14 @@ diagram type, and each rule's page names the types it checks.
 | [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad-beta` | Experimental, [note](#railroad) |
 | [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin-beta` | Experimental |
 | [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase-beta` | Experimental, [note](#use-case) |
-| ZenUML | `zenuml` | Not supported, [note](#zenuml) |
+| [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | Stable, [note](#zenuml) |
+| [JSON](https://mermaid.js.org/syntax/json.html) | `json` / `json-beta` | Syntax only, [note](#json-and-yaml) |
+| [YAML](https://mermaid.js.org/syntax/json.html) | `yaml` / `yaml-beta` | Syntax only, [note](#json-and-yaml) |
 
 *Experimental* is every `*-beta` keyword. The
 [`no-experimental`](https://mermaidlint.com/rules/no-experimental/) rule warns
-on all of them, without any per-type wiring.
+on all of them, without any per-type wiring. *Syntax only* is a type mermaid
+13 added, which mermaid validates and mermaid-lint has no rules for.
 
 ## Notes
 
@@ -100,17 +103,43 @@ Needs mermaid 12.0 or later.
 
 ### ZenUML
 
-ZenUML isn't bundled in mermaid 12. It needs the separate
+mermaid 13 bundles ZenUML, so a `zenuml` block gets mermaid's own verdict,
+and two rules check it on mermaid 13:
+[`zenuml-late-alias`](https://mermaidlint.com/rules/zenuml-late-alias/) and
+[`zenuml-empty-group`](https://mermaidlint.com/rules/zenuml-empty-group/).
+`fmt` leaves it as written.
+
+mermaid 12 does not bundle it (it needs the separate
 [`@mermaid-js/mermaid-zenuml`](https://www.npmjs.com/package/@mermaid-js/mermaid-zenuml)
-package, so verdicts are unreliable: a block the Rust fast path accepts passes
-without mermaid.js checking it, and a broken one is reported as
-``unknown diagram type `zenuml` `` rather than at its defect. See
+package), so on the legacy mermaid 12 pipeline verdicts are unreliable: a
+block the Rust fast path accepts passes without mermaid.js checking it, and a
+broken one is reported as ``unknown diagram type `zenuml` `` rather than at
+its defect. See
 [#212](https://github.com/jasonworden/mermaid-lint/issues/212).
+
+### JSON and YAML
+
+New in mermaid 13, which draws a JSON or YAML document as a tree, and in beta
+there. A block gets mermaid's own verdict; mermaid-lint has no semantic rules
+for either, and `fmt` leaves them as written. `no-experimental` flags the
+`json-beta` and `yaml-beta` spellings. mermaid 12 has neither, and reports
+each as an unknown diagram type.
+
+No rule was added because none was needed. Probing mermaid 13.0.0 found
+nothing it accepts and draws wrong without saying so: a duplicate key, in
+JSON or YAML, nested or escaped, gets a warning with a position
+(`JSON_DUPLICATE_KEY`), which mermaid-lint reports as
+`mermaid/JSON_DUPLICATE_KEY`, a code of
+[`mermaid-warnings`](https://mermaidlint.com/rules/mermaid-warnings/), and so
+do a `class`, `style` or fold naming a path that does not exist. Comments,
+trailing commas, tabs used for indentation, tags and a second document are
+syntax errors. YAML anchors and aliases are drawn as references, and a merge
+key (`<<: *base`) as a row of its own, as YAML 1.2 reads them.
 
 ## Why mermaid is pinned
 
 The table is only true of one mermaid release, so `@mermaid-lint/core` pins
-mermaid exactly (12.4.1) rather than accepting a range. The newest rows are the
+mermaid exactly (13.0.0) rather than accepting a range. The newest rows are the
 reason: `usecase-beta` and `agentflow` arrived in mermaid 12, `swimlane-beta`,
 `railroad-beta` and `cynefin-beta` in 11.16, and `venn-beta`, `ishikawa-beta`,
 `wardley-beta`, `treeView-beta` and `eventmodeling` in 11.15. An older mermaid

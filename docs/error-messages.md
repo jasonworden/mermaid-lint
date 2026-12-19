@@ -1,7 +1,14 @@
 # Error messages
 
-> How `mermaid-lint` turns mermaid.js parser failures into messages that name
+> How `mermaid-lint` turns mermaid 12 parser failures into messages that name
 > the actual defect, instead of the grammar's internal vocabulary.
+
+**This page describes the legacy mermaid 12 pipeline.** mermaid-lint validates
+with mermaid 13 by default, and mermaid 13's own messages already name the
+defect, so they are reported as they are, with no translation and no `raw`
+field. What follows applies to a project that lints with its own mermaid 12
+(`"mermaid": "project"`); see
+[mermaid 13](mermaid-13.md#linting-with-mermaid-12).
 
 ## The problem
 
