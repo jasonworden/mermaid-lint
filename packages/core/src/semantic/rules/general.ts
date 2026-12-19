@@ -394,3 +394,130 @@ function directionMessage(
       : `Reword it so "direction" is not followed by a space and a direction, e.g. "direction: ${lexed.dir}".`;
   return `mermaid reads "${quoted}" in this line as a direction statement and drops the whole line, so nothing on it is drawn${layout}. ${remedy}`;
 }
+
+/**
+ * Where a type reads a trailing `%%` comment as text, and so draws it.
+ * Each entry was probed on mermaid 12.4.1 and 13.0.0, which agree: the
+ * statement's text runs to the end of the line, so the comment is drawn as
+ * part of it. A statement left out here either treats the comment as one
+ * (a state transition without a label, a gantt task, a kanban card with a
+ * label) or rejects it (most of flowchart, ER).
+ */
+type CommentReader = (pre: string, at: TrailingCommentAt) => boolean;
+
+interface TrailingCommentAt {
+  /** Inside a `{ ... }` body: a class body or a requirement block. */
+  inBody: boolean;
+}
+
+/** A statement whose text follows a `:`: a message, a label, a member. */
+const HAS_COLON = (pre: string) => pre.includes(':');
+const STYLE_LINE_RE = /^\s*(?:classDef|style|class|cssClass|linkStyle)\b/;
+const SEQUENCE_TEXT_RE =
+  /^\s*(?:(?:participant|actor)\s+\S|(?:title|box|loop|alt|else|opt|par|and|critical|option|break)\b)/;
+/** A mindmap or kanban node written as bare text, with no shape. */
+const BARE_NODE = (pre: string) =>
+  !/[[\](){}]/.test(pre) && !pre.trimStart().startsWith('::');
+
+const TRAILING_COMMENT_READERS: Record<string, CommentReader> = {
+  sequenceDiagram: (pre) => SEQUENCE_TEXT_RE.test(pre) || HAS_COLON(pre),
+  classDiagram: (pre, at) =>
+    at.inBody || (HAS_COLON(pre) && !STYLE_LINE_RE.test(pre)),
+  stateDiagram: (pre) => HAS_COLON(pre) && !STYLE_LINE_RE.test(pre),
+  mindmap: BARE_NODE,
+  kanban: BARE_NODE,
+  journey: () => true,
+  timeline: () => true,
+  'ishikawa-beta': () => true,
+  'block-beta': (pre) => !STYLE_LINE_RE.test(pre),
+  gantt: (pre) => /^\s*(?:title|section|axisFormat)\b/.test(pre),
+  quadrantChart: (pre) => /^\s*title\b/.test(pre),
+  C4Context: (pre) => /^\s*title\b/.test(pre),
+  requirementDiagram: (pre, at) => at.inBody && /^\s*\w+\s*:/.test(pre),
+  zenuml: HAS_COLON,
+};
+TRAILING_COMMENT_READERS['classDiagram-v2'] =
+  TRAILING_COMMENT_READERS.classDiagram;
+TRAILING_COMMENT_READERS['stateDiagram-v2'] =
+  TRAILING_COMMENT_READERS.stateDiagram;
+TRAILING_COMMENT_READERS.block = TRAILING_COMMENT_READERS['block-beta'];
+TRAILING_COMMENT_READERS.ishikawa = TRAILING_COMMENT_READERS['ishikawa-beta'];
+
+/** The offset of a `%%` that is not in double quotes, or -1. */
+function trailingCommentAt(line: string): number {
+  let quoted = false;
+  for (let i = 0; i < line.length - 1; i++) {
+    const ch = line[i];
+    if (ch === '"') quoted = !quoted;
+    else if (!quoted && ch === '%' && line[i + 1] === '%') return i;
+  }
+  return -1;
+}
+
+/** A class relation with no label: two classes joined by `--` or `..`. */
+const CLASS_RELATION_RE = /^\s*\S.*(?:-{2}|\.{2}).*\S\s*$/;
+/** A class member line, `Name : member`. */
+const CLASS_MEMBER_LINE_RE = /^\s*([A-Za-z_][\w-]*)\s*:/;
+
+/**
+ * mermaid takes a `%%` comment only on a line of its own. After a
+ * statement whose text runs to the end of the line, it is text: mermaid
+ * draws it as part of a sequence message, a participant alias, a class
+ * member or relation label, a state label or note, a mindmap or kanban
+ * node, a journey or timeline line, a gantt title or section, and so on
+ * (`TRAILING_COMMENT_READERS`). After a class relation with no label it
+ * joins the next line too: `Animal <|-- Duck %% c` above `Cat : +int age`
+ * draws a class "DuckCat". mermaid 12 and 13 do the same.
+ *
+ * There is no fix: moving the comment to a line of its own adds a line.
+ */
+export const trailingCommentDrawn: Rule = {
+  id: 'trailing-comment-drawn',
+  appliesTo: (block) => Object.hasOwn(TRAILING_COMMENT_READERS, block.type),
+  evaluate: ({ block, lines, headerLine }) => {
+    if (!Object.hasOwn(TRAILING_COMMENT_READERS, block.type)) return [];
+    const reads = TRAILING_COMMENT_READERS[block.type];
+    const isClass = block.type.startsWith('classDiagram');
+    const findings: RuleFinding[] = [];
+    const acc: AccDescrState = { open: false };
+    let depth = 0;
+    for (let i = headerLine; i < lines.length; i++) {
+      const raw = lines[i].replace(/\r$/, '');
+      if (raw.trimStart().startsWith('%%')) continue;
+      if (scanAccDescr(acc, lines, i, false) !== null) continue;
+      const inBody = depth > 0;
+      const at = trailingCommentAt(raw);
+      if (at > 0 && raw[at + 2] !== '{') {
+        const pre = raw.slice(0, at);
+        const comment = raw.slice(at).trim();
+        if (pre.trim() !== '') {
+          if (reads(pre, { inBody })) {
+            findings.push({
+              message: `mermaid draws \`${comment}\` as part of this line's text: a \`%%\` comment is only a comment on a line of its own. Move it to the line above.`,
+              line: i + 1,
+            });
+          } else if (
+            isClass &&
+            !inBody &&
+            CLASS_RELATION_RE.test(pre) &&
+            !pre.includes(':')
+          ) {
+            let next = i + 1;
+            while (next < lines.length && lines[next].trim() === '') next++;
+            const member = CLASS_MEMBER_LINE_RE.exec(lines[next] ?? '');
+            if (member !== null && next === i + 1) {
+              const target = /(\S+)\s*$/.exec(pre)?.[1] ?? '';
+              findings.push({
+                message: `mermaid reads \`${comment}\` and the next line into this relation, and draws a class "${target}${member[1]}" in place of ${target}: a \`%%\` comment is only a comment on a line of its own. Move it to the line above.`,
+                line: i + 1,
+              });
+            }
+          }
+        }
+      }
+      const code = at === -1 ? raw : raw.slice(0, at);
+      depth = Math.max(0, depth + braceDelta(code));
+    }
+    return findings;
+  },
+};

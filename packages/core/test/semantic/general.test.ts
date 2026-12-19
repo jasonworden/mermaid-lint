@@ -733,3 +733,121 @@ describe('direction-text-drops-line rule', () => {
     ).toEqual([2]);
   });
 });
+
+describe('trailing-comment-drawn rule', () => {
+  const rule = 'trailing-comment-drawn';
+  const typed = (body: string, type?: string) =>
+    block(body, type ?? body.split(/\s/)[0]);
+  const lines = (body: string, type?: string, major = 13) =>
+    only(typed(body, type), rule, undefined, major).map((w) => w.line);
+
+  it('reports a comment mermaid draws as part of the statement (warn)', () => {
+    const w = only(
+      typed('sequenceDiagram\n  A->>B: hi %% retried\n  B->>A: yo'),
+      rule,
+    );
+    expect(w.map((x) => [x.line, x.severity])).toEqual([[2, 'warn']]);
+    expect(w[0].message).toContain('mermaid draws `%% retried`');
+  });
+
+  it('reads each type its own way', () => {
+    const cases: [string, number[]][] = [
+      [
+        'sequenceDiagram\n  participant A as Alice %% c\n  actor B %% c\n  title T %% c\n  A->>B: hi\n  activate A\n  loop daily %% c\n  Note over A: n %% c\n  end %% c\n  autonumber %% c\n  rect rgb(0,0,255) %% c\n  end',
+        [2, 3, 4, 7, 8],
+      ],
+      [
+        'classDiagram\n  Animal : +int x %% c\n  class A {\n    +int y %% c\n  }\n  A --> B : uses %% c\n  A <|-- C %% c\n  classDef hot fill:#f00 %% c',
+        [2, 4, 6],
+      ],
+      [
+        'stateDiagram-v2\n  A --> B %% c\n  A --> C : go %% c\n  A : desc %% c\n  note left of A : n %% c\n  state "D" as D %% c\n  classDef hot fill:#f00 %% c',
+        [3, 4, 5],
+      ],
+      [
+        'mindmap\n  root\n    A %% c\n    B[Square] %% c\n    ::icon(fa fa-book) %% c',
+        [3],
+      ],
+      ['kanban\n  Todo %% c\n    t1[A] %% c\n    t2 %% c', [2, 4]],
+      [
+        'journey\n  title Day %% c\n  section S %% c\n    Wake: 5: Me %% c',
+        [2, 3, 4],
+      ],
+      ['timeline\n  title T %% c\n  2020 : A %% c\n       : B %% c', [2, 3, 4]],
+      ['ishikawa-beta\n  Problem %% c\n    Cause A %% c', [2, 3]],
+      [
+        'block-beta\n  columns 2 %% c\n  a["A"] %% c\n  classDef hot fill:#f00 %% c',
+        [2, 3],
+      ],
+      [
+        'gantt\n  title G %% c\n  dateFormat YYYY-MM-DD\n  axisFormat %d %% c\n  excludes weekends %% c\n  section S %% c\n  T1 : 2024-01-01, 3d %% c',
+        [2, 4, 6],
+      ],
+      [
+        'quadrantChart\n  title Q %% c\n  x-axis Low --> High %% c\n  P1: [0.3, 0.5] %% c',
+        [2],
+      ],
+      ['C4Context\n  title Sys %% c\n  Person(a, "A")', [2]],
+      [
+        'requirementDiagram\n  requirement r {\n  id: 1 %% c\n  text: t %% c\n  }',
+        [3, 4],
+      ],
+      ['zenuml\n  A->B: hi %% c\n  B->A: yo', [2]],
+    ];
+    for (const [body, expected] of cases) {
+      expect(lines(body), body).toEqual(expected);
+    }
+  });
+
+  it('says a class relation with no label joins the next line', () => {
+    const w = only(
+      typed('classDiagram\n  Animal <|-- Duck %% ducks\n  Cat : +int age'),
+      rule,
+    );
+    expect(w.map((x) => x.line)).toEqual([2]);
+    expect(w[0].message).toContain('draws a class "DuckCat" in place of Duck');
+    // At the end, or above a blank line (which mermaid rejects), it is not.
+    expect(lines('classDiagram\n  Animal <|-- Duck %% ducks')).toEqual([]);
+    expect(
+      lines('classDiagram\n  Animal <|-- Duck %% ducks\n\n  Cat : +int age'),
+    ).toEqual([]);
+  });
+
+  it('leaves own-line comments, quoted %% and other types alone', () => {
+    for (const body of [
+      'sequenceDiagram\n  %% a comment\n  A->>B: hi',
+      'sequenceDiagram\n  A->>B: "50%% done"',
+      'pie\n  "A" : 1 %% c',
+      'gitGraph\n  commit id: "a" %% c',
+      'flowchart LR\n  A --> B',
+      'sequenceDiagram\n  %%{init: {"theme": "dark"}}%%\n  A->>B: hi',
+    ]) {
+      expect(lines(body), body).toEqual([]);
+    }
+  });
+
+  it('accepts the fixed form, CRLF and frontmatter', () => {
+    expect(
+      lines('sequenceDiagram\n  %% retried\n  A->>B: hi\n  B->>A: yo'),
+    ).toEqual([]);
+    expect(lines('sequenceDiagram\r\n  A->>B: hi %% c\r\n  B->>A: yo')).toEqual(
+      [2],
+    );
+    expect(
+      lines(
+        '---\ntitle: x %% y\n---\nsequenceDiagram\n  A->>B: hi %% c',
+        'sequenceDiagram',
+      ),
+    ).toEqual([5]);
+  });
+
+  it('runs on mermaid 12 too, which draws the comment the same way', () => {
+    expect(
+      lines(
+        'journey\n  title Day %% c\n  section S\n    Wake: 5: Me',
+        undefined,
+        12,
+      ),
+    ).toEqual([2]);
+  });
+});

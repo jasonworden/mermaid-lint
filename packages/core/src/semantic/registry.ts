@@ -47,6 +47,7 @@ import {
   noExperimental,
   preferFlowchart,
   requireDirection,
+  trailingCommentDrawn,
 } from './rules/general.js';
 import {
   gitgraphDuplicateCommitId,
@@ -266,4 +267,5 @@ export const RULES: Rule[] = [
   lowContrastStyle,
   directionTextDropsLine,
   unclosedAccDescr,
+  trailingCommentDrawn,
 ];

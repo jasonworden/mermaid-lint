@@ -2360,4 +2360,88 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
     ]);
     expect((await validateWith12(xy)).ok).toBe(true);
   }, 60_000);
+  it('draws a trailing `%%` comment after text that runs to the end of the line (trailing-comment-drawn)', async () => {
+    // "mermaid draws `%% c` as part of this line's text" / "reads `%% c` and
+    // the next line into this relation, and draws a class "DuckCat"".
+    expect(
+      await onBoth(
+        'sequenceDiagram\n  A->>B: hi %% c',
+        async (b) =>
+          (await probeDb<{ getMessages(): { message: string }[] }>(b))
+            .getMessages()
+            .map((m) => m.message),
+        async (b) =>
+          (
+            await model13<{ statements: { kind: string; text: string }[] }>(b)
+          ).statements
+            .filter((m) => m.kind === 'message')
+            .map((m) => m.text),
+      ),
+    ).toEqual(['hi %% c']);
+    expect(
+      await onBoth(
+        'journey\n  title Day %% c\n  section S\n    Wake: 5: Me',
+        async (b) =>
+          (await probeDb<{ getDiagramTitle(): string }>(b)).getDiagramTitle(),
+        async (b) => (await model13<{ title: string }>(b)).title,
+      ),
+    ).toBe('Day %% c');
+    const merged =
+      'classDiagram\n  Animal <|-- Duck %% ducks\n  Cat : +int age';
+    expect(
+      await onBoth(
+        merged,
+        async (b) => [
+          ...(await probeDb<{ getClasses(): Map<string, unknown> }>(b))
+            .getClasses()
+            .keys(),
+        ],
+        async (b) =>
+          (await model13<{ classes: { id: string }[] }>(b)).classes.map(
+            (c) => c.id,
+          ),
+      ),
+    ).toEqual(['Animal', 'DuckCat']);
+    // What mermaid 13 draws for each kind the rule reads.
+    for (const body of [
+      'sequenceDiagram\n  participant A as Alice %% c\n  A->>B: hi',
+      'sequenceDiagram\n  A->>B: hi\n  loop daily %% c\n  A->>B: x\n  end',
+      'classDiagram\n  Animal : +int x %% c',
+      'classDiagram\n  class A {\n    +int y %% c\n  }',
+      'stateDiagram-v2\n  A --> B : go %% c',
+      'stateDiagram-v2\n  A --> B\n  note left of A : n %% c',
+      'mindmap\n  root\n    A %% c',
+      'kanban\n  Todo %% c\n    t1[A]',
+      'timeline\n  2020 : A %% c',
+      'ishikawa-beta\n  Problem\n    Cause A %% c',
+      'gantt\n  title G %% c\n  dateFormat YYYY-MM-DD\n  section S\n  T1 : 2024-01-01, 3d',
+      'quadrantChart\n  title Q %% c\n  x-axis Low --> High\n  P1: [0.3, 0.5]',
+      'C4Context\n  title Sys %% c\n  Person(a, "A")',
+      'requirementDiagram\n  requirement r {\n  id: 1\n  text: t %% c\n  }',
+      'zenuml\n  A->B: hi %% c',
+    ]) {
+      expect(
+        (await drawn13(body)).some((t) => t.includes('%% c')),
+        body,
+      ).toBe(true);
+    }
+    expect(await drawn13('block-beta\n  a["A"] %% c\n  b')).toEqual(
+      expect.arrayContaining(['%%', 'c']),
+    );
+    // A real comment where the statement's text has ended.
+    for (const body of [
+      'stateDiagram-v2\n  A --> B %% c',
+      'pie\n  "A" : 1 %% c',
+      'gantt\n  dateFormat YYYY-MM-DD\n  section S\n  T1 : 2024-01-01, 3d %% c',
+      'kanban\n  Todo\n    t1[A] %% c',
+      'mindmap\n  root\n    B[Square] %% c',
+      'classDiagram\n  Animal <|-- Duck %% c',
+      'sequenceDiagram\n  A->>B: hi\n  rect rgb(0,0,255) %% c\n  A->>B: x\n  end',
+    ]) {
+      expect(
+        (await drawn13(body)).some((t) => t.includes('%%')),
+        body,
+      ).toBe(false);
+    }
+  }, 60_000);
 });

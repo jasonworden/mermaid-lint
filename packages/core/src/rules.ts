@@ -138,6 +138,7 @@ export type RuleId =
   | 'suppression-malformed'
   | 'click-target-not-found'
   | 'direction-text-drops-line'
+  | 'trailing-comment-drawn'
   | 'railroad-duplicate-rule'
   | 'zenuml-late-alias'
   | 'zenuml-empty-group'
@@ -232,6 +233,7 @@ export type RuleDocsScope =
   | 'flowchart / graph'
   | 'flowchart / graph / gantt'
   | 'flowchart / graph / swimlane-beta / agentflow'
+  | 'sequenceDiagram / classDiagram / stateDiagram / mindmap / kanban / journey / timeline / ishikawa-beta / block-beta / gantt / quadrantChart / C4Context / requirementDiagram / zenuml'
   | 'flowchart / graph / swimlane-beta / agentflow / sequenceDiagram / stateDiagram / requirementDiagram / radar-beta / xychart-beta'
   | 'flowchart / graph / swimlane-beta / agentflow / classDiagram / stateDiagram / erDiagram'
   | 'gantt'
@@ -1359,6 +1361,13 @@ export const RULE_METADATA = {
       'A line with `direction LR` (or TB, BT, RL, TD) in its text: a label, a note or a trailing comment. mermaid 12 and 13 read the whole line as a direction statement, so nothing on it is drawn, and it sets the direction of its subgraph, or of a class, state or ER diagram',
     docsScope:
       'flowchart / graph / swimlane-beta / agentflow / classDiagram / stateDiagram / erDiagram',
+  },
+  'trailing-comment-drawn': {
+    defaultSeverity: 'warn',
+    description:
+      'A `%%` comment after a statement whose text runs to the end of the line (a sequence message, a class member, a state label, a mindmap node, a journey or timeline line, ...); mermaid 12 and 13 draw the comment as part of the text, or after a class relation join it to the next line',
+    docsScope:
+      'sequenceDiagram / classDiagram / stateDiagram / mindmap / kanban / journey / timeline / ishikawa-beta / block-beta / gantt / quadrantChart / C4Context / requirementDiagram / zenuml',
   },
   'railroad-duplicate-rule': {
     defaultSeverity: 'warn',

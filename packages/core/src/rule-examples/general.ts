@@ -61,4 +61,13 @@ pie
     config[Read settings] --> layout["Set direction: LR"]
     layout --> render[Render page]`,
   },
+  'trailing-comment-drawn': {
+    incorrect: `sequenceDiagram
+    Client->>Shop: placeOrder() %% retried on timeout
+    Shop-->>Client: confirmation`,
+    correct: `sequenceDiagram
+    %% retried on timeout
+    Client->>Shop: placeOrder()
+    Shop-->>Client: confirmation`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;
