@@ -312,6 +312,28 @@ describe('docs under /docs/', () => {
   );
 });
 
+describe('link previews', () => {
+  it.skipIf(!built)(
+    'gives every page the share card, and the home page the hero tagline',
+    () => {
+      const card = readFileSync(join(dist, 'og-card.png'));
+      // A PNG's IHDR holds its width and height at bytes 16 and 20.
+      expect([card.readUInt32BE(16), card.readUInt32BE(20)]).toEqual([
+        1200, 630,
+      ]);
+      for (const page of htmlFiles()) {
+        expect(readFileSync(page, 'utf8'), page).toContain(
+          '<meta property="og:image" content="https://mermaidlint.com/og-card.png"',
+        );
+      }
+      const home = readFileSync(join(dist, 'index.html'), 'utf8');
+      expect(home).toContain(
+        '<meta name="description" content="mermaid-lint checks every Mermaid diagram in your Markdown with mermaid.js itself',
+      );
+    },
+  );
+});
+
 describe('AI discovery', () => {
   it.skipIf(!built)('links only built pages from llms.txt "Start here"', () => {
     const index = readFileSync(join(dist, 'llms.txt'), 'utf8');
