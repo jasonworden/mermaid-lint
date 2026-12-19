@@ -445,6 +445,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'zenuml-empty-group': 'Mermaid: a ZenUML group has no participants',
   'zenuml-redeclared-participant':
     'Mermaid: a ZenUML participant is declared again with a different attribute',
+  'zenuml-participant-in-two-groups':
+    'Mermaid: a ZenUML participant is listed in two groups',
   'yaml-folded-line-break':
     'Mermaid: a YAML folded block scalar keeps a line break, drawn as a visible \\n',
   'embedded-config-ignored':

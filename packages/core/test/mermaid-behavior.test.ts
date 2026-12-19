@@ -1942,6 +1942,27 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
       { label: 'Alice', color: '#f00' },
     );
   }, 30_000);
+
+  it('draws both ZenUML groups around a participant listed in each, overlapping', async () => {
+    // What `zenuml-participant-in-two-groups` says; mermaid warns about it
+    // neither.
+    const body = 'zenuml\n  group G1 { A B }\n  group G2 { B C }\n  A->B: hi';
+    expect(await parseWarnings13(body)).toEqual([]);
+    const model = await model13<{
+      groups: { label?: string; participants: string[] }[];
+    }>(body);
+    expect(model.groups.map((g) => g.participants)).toEqual([
+      ['A', 'B'],
+      ['B', 'C'],
+    ]);
+    const spans = [
+      ...(await svg13(body)).matchAll(
+        /<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)"[^>]*zenuml-group-rect/g,
+      ),
+    ].map((m) => [Number(m[1]), Number(m[1]) + Number(m[2])]);
+    expect(spans).toHaveLength(2);
+    expect(spans[1][0]).toBeLessThan(spans[0][1]);
+  }, 30_000);
   it('draws a line break in a YAML folded block as a visible `\\n`, and a literal block line by line', async () => {
     // What `yaml-folded-line-break` says; mermaid warns about it neither.
     const clip = 'yaml\na: >\n  b\n  c';

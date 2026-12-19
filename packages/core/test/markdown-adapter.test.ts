@@ -384,7 +384,7 @@ describe('line citations in messages', () => {
     ).toEqual([[8, '5']]);
   });
 
-  it('cites the file line zenuml-redeclared-participant names', async () => {
+  it('cites the file lines the ZenUML participant rules name', async () => {
     const text = [
       '# Title',
       '',
@@ -401,7 +401,10 @@ describe('line citations in messages', () => {
       diags
         .filter((d) => d.ruleId.startsWith('zenuml-'))
         .map((d) => [d.ruleId, d.line, /line (\d+)/.exec(d.message)?.[1]]),
-    ).toEqual([['zenuml-redeclared-participant', 7, '6']]);
+    ).toEqual([
+      ['zenuml-redeclared-participant', 7, '6'],
+      ['zenuml-participant-in-two-groups', 6, '5'],
+    ]);
   });
 
   it("reports only mermaid's error for a block nested five deep", async () => {

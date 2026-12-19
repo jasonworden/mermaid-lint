@@ -46,4 +46,16 @@ export const zenumlExamples = {
     Shop as WebShop
     Client->Shop: placeOrder()`,
   },
+  'zenuml-participant-in-two-groups': {
+    incorrect: `zenuml
+    group Storefront { Client Shop }
+    group Backend { Shop Bank }
+    Client->Shop: placeOrder()
+    Shop->Bank: charge()`,
+    correct: `zenuml
+    group Storefront { Client Shop }
+    group Backend { Bank }
+    Client->Shop: placeOrder()
+    Shop->Bank: charge()`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;

@@ -141,6 +141,7 @@ export type RuleId =
   | 'zenuml-late-alias'
   | 'zenuml-empty-group'
   | 'zenuml-redeclared-participant'
+  | 'zenuml-participant-in-two-groups'
   | 'yaml-folded-line-break'
   | 'embedded-config-ignored'
   | 'require-acc-title'
@@ -1374,6 +1375,13 @@ export const RULE_METADATA = {
     defaultSeverity: 'warn',
     description:
       'A ZenUML participant declared again with a different alias, annotator, stereotype, colour or width; mermaid 13 draws only the last, without a warning',
+    docsScope: 'zenuml',
+    majors: [13],
+  },
+  'zenuml-participant-in-two-groups': {
+    defaultSeverity: 'warn',
+    description:
+      'A ZenUML participant listed in two `group`s; mermaid 13 draws both groups around it, so they overlap',
     docsScope: 'zenuml',
     majors: [13],
   },

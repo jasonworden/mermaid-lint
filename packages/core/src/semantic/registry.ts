@@ -144,6 +144,7 @@ import { yamlFoldedLineBreak } from './rules/yaml.js';
 import {
   zenumlEmptyGroup,
   zenumlLateAlias,
+  zenumlParticipantInTwoGroups,
   zenumlRedeclaredParticipant,
 } from './rules/zenuml.js';
 import type { Rule } from './types.js';
@@ -252,6 +253,7 @@ export const RULES: Rule[] = [
   zenumlLateAlias,
   zenumlEmptyGroup,
   zenumlRedeclaredParticipant,
+  zenumlParticipantInTwoGroups,
   embeddedConfigIgnored,
   yamlFoldedLineBreak,
   agentflowNodeSharesFlowId,

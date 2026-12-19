@@ -246,7 +246,8 @@ describe('the ZenUML scanners on long adversarial lines', () => {
 });
 
 // Render probes, mermaid 13.0.0: a participant declared twice keeps one of
-// each attribute, the later, and mermaid does not warn about it.
+// each attribute, the later; and a participant listed in two groups is drawn
+// inside both group boxes, which overlap. mermaid warns about neither.
 describe('zenuml-redeclared-participant rule', () => {
   const RULE = 'zenuml-redeclared-participant';
   const lines = (body: string) => only(zen(body), RULE).map((w) => w.line);
@@ -327,5 +328,63 @@ describe('zenuml-redeclared-participant rule', () => {
     expect(only12(zen('zenuml\n  A as Alice\n  A as Alicia'), RULE)).toEqual(
       [],
     );
+  });
+});
+
+describe('zenuml-participant-in-two-groups rule', () => {
+  const RULE = 'zenuml-participant-in-two-groups';
+  const lines = (body: string) => only(zen(body), RULE).map((w) => w.line);
+
+  it('flags a participant in a second group, naming the first', () => {
+    const [finding] = only(
+      zen('zenuml\n  group G1 { A B }\n  group G2 { B C }\n  A->B: hi'),
+      RULE,
+    );
+    expect(finding.line).toBe(3);
+    expect(finding.severity).toBe('warn');
+    expect(finding.message).toContain('group "G1" (line 2) and in group "G2"');
+  });
+
+  it('flags multi-line, unnamed and same-named groups, and CRLF', () => {
+    expect(
+      lines(
+        'zenuml\n  group G1 {\n    A\n    B\n  }\n  group G2 {\n    B\n  }\n  A->B: hi',
+      ),
+    ).toEqual([7]);
+    const [unnamed] = only(
+      zen('zenuml\n  group { A B }\n  group { B C }\n  A->B: hi'),
+      RULE,
+    );
+    expect(unnamed.message).toContain(
+      'an unnamed group (line 2) and in another unnamed group',
+    );
+    expect(
+      lines('zenuml\n  group G { A B }\n  group G { B }\n  A->B: hi'),
+    ).toEqual([3]);
+    expect(
+      lines(
+        'zenuml\r\n  group G1 { A B }\r\n  group G2 { B }\r\n  A->B: hi\r\n',
+      ),
+    ).toEqual([3]);
+  });
+
+  it('stays quiet for a participant in one group', () => {
+    for (const body of [
+      // The fixed form.
+      'zenuml\n  group G1 { A B }\n  group G2 { C }\n  A->B: hi',
+      // Named twice in one group, or again outside any group.
+      'zenuml\n  group G1 { A B B }\n  A->B: hi',
+      'zenuml\n  group G1 { A B }\n  B\n  A->B: hi',
+      // In a comment.
+      'zenuml\n  group G1 { A B }\n  // group G2 { B }\n  A->B: hi',
+    ]) {
+      expect(lines(body), body).toEqual([]);
+    }
+  });
+
+  it('does not run on mermaid 12', () => {
+    expect(
+      only12(zen('zenuml\n  group G1 { A }\n  group G2 { A }'), RULE),
+    ).toEqual([]);
   });
 });

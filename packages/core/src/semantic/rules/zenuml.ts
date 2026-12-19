@@ -529,3 +529,35 @@ export const zenumlRedeclaredParticipant: Rule = {
     return findings;
   },
 };
+
+export const zenumlParticipantInTwoGroups: Rule = {
+  id: 'zenuml-participant-in-two-groups',
+  appliesTo: isZenuml,
+  evaluate: ({ lines, headerLine, fileLine }) => {
+    const findings: RuleFinding[] = [];
+    const firstGroup = new Map<string, NonNullable<Placed['group']>>();
+    for (const { declaration, line, group } of placedDeclarations(
+      lines,
+      headerLine,
+    )) {
+      if (group === undefined) continue;
+      const prior = firstGroup.get(declaration.name);
+      if (prior === undefined) {
+        firstGroup.set(declaration.name, group);
+        continue;
+      }
+      if (prior.index === group.index) continue;
+      const earlier =
+        prior.name === '' ? 'an unnamed group' : `group "${prior.name}"`;
+      const later =
+        group.name === ''
+          ? `${prior.name === '' ? 'another' : 'an'} unnamed group`
+          : `group "${group.name}"`;
+      findings.push({
+        message: `participant "${declaration.name}" is in ${earlier} (line ${fileLine(prior.line)}) and in ${later} too; mermaid 13 draws each group around it, so the two groups overlap. Put the participant in one group.`,
+        line,
+      });
+    }
+    return findings;
+  },
+};
