@@ -121,7 +121,7 @@ const MERMAID_WARNINGS_RULE = 'mermaid-warnings' satisfies RuleId;
  * rules reports. The key is mermaid's code, or the code, a space and the word
  * at the start of the warning's range where one code covers two rules
  * (`VENN_DUPLICATE` starts on a repeated `set` or a repeated `union`
- * statement); the value is the rule.
+ * statement, the word in lower case); the value is the rule.
  *
  * A mapped warning is dropped when that rule reported a finding on the same
  * body line of the same block, so one defect is reported once. Anywhere else
@@ -167,9 +167,11 @@ function overlappingRule(
   warning: Mermaid13Warning,
   lines: readonly string[],
 ): RuleId | undefined {
+  // mermaid reads a keyword in any case (`SET A`), so the word is lowered.
   const word = (lines[warning.line - 1] ?? '')
     .slice(warning.col - 1)
-    .match(/^\S+/)?.[0];
+    .match(/^\S+/)?.[0]
+    .toLowerCase();
   return (
     MERMAID_WARNING_OVERLAPS[`${warning.code} ${word}`] ??
     MERMAID_WARNING_OVERLAPS[warning.code]
