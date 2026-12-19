@@ -363,7 +363,9 @@ describe('treeView label scanning', () => {
       // nodes in it. The lookahead still runs once per line, which is what
       // this measures; the verdict just changed sides with the grammar.
       expect(findings).toEqual([]);
-      expect(elapsed).toBeLessThan(500);
+      // Every rule's pass over 60 000 lines is in this number, and a Windows
+      // runner has taken 700ms for it; the quadratic version took 8s.
+      expect(elapsed).toBeLessThan(2000);
     },
   );
 

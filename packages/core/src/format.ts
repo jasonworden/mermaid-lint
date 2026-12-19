@@ -359,7 +359,9 @@ function openRegion(trimmed: string, family: Family): Region {
   if (clickReadsOn(trimmed, family)) return restOfBody();
   // A `%%{` directive left open, at the start of the line or after text
   // (`--%%{`), runs on to its `}%%` as written.
-  if (/%%\{(?![\s\S]*\}%%)/.test(trimmed.replace(/%%\{[\s\S]*?\}%%/g, ''))) {
+  const bare = withoutDirectives(trimmed);
+  const lastOpen = bare.lastIndexOf('%%{');
+  if (lastOpen !== -1 && !bare.includes('}%%', lastOpen + 3)) {
     return { until: (t) => t.includes('}%%'), reason: 'unbalanced-blocks' };
   }
   // A Markdown string ("` … `") runs to its closing backtick and quote, so
@@ -369,7 +371,7 @@ function openRegion(trimmed: string, family: Family): Region {
   }
   // An HTML tag left open, even in a comment: mermaid takes the text up to
   // its `>`, quotes and line breaks included, for the tag.
-  if (/<[A-Za-z!/][^>]*$/.test(trimmed)) {
+  if (/<[A-Za-z!/]/.test(trimmed.slice(trimmed.lastIndexOf('>') + 1))) {
     return { until: (t) => t.includes('>'), reason: 'unbalanced-blocks' };
   }
   // A directive that ends a statement's line takes the line break with it,
@@ -559,7 +561,7 @@ function edgeLabelRegion(trimmed: string): Region {
 }
 
 /** An arrow or link that ends an edge's text (`-->`, `---`, `==>`, `.->`). */
-const EDGE_CLOSER_RE = /-->|--[-xo]|==>|==[=xo]|\.->|\.-[xo]|-\.-/;
+const EDGE_CLOSER_RE = /-{2}>|--[-xo]|==>|==[=xo]|\.->|\.-[xo]|-\.-/;
 
 /** Whether `code` ends inside an edge's text: an opener with no closer after. */
 function openEdgeText(code: string): boolean {
@@ -858,7 +860,17 @@ function isVerbatim(trimmed: string, family: Family): boolean {
 
 /** A line without its `%%{ … }%%` directives, which mermaid strips. */
 function withoutDirectives(line: string): string {
-  return line.replace(/%%\{[\s\S]*?\}%%/g, '');
+  // By index, not a lazy regex: that one is quadratic on a line of `%%{`
+  // with no `}%%`.
+  let out = '';
+  let at = 0;
+  for (;;) {
+    const open = line.indexOf('%%{', at);
+    const close = open === -1 ? -1 : line.indexOf('}%%', open + 3);
+    if (close === -1) return out + line.slice(at);
+    out += line.slice(at, open);
+    at = close + 3;
+  }
 }
 
 /**
@@ -877,7 +889,13 @@ const OTHER_LINE_BREAK_RE = /[\r\v\f\u0085\u2028\u2029]/;
  */
 const trimLine = (s: string) => trimLineEnd(trimLineStart(s));
 const trimLineStart = (s: string) => s.replace(/^[ \t]+/, '');
-const trimLineEnd = (s: string) => s.replace(/[ \t]+$/, '');
+const trimLineEnd = (s: string) => {
+  // A loop, not `/[ \t]+$/`, which is quadratic on a long run of blanks
+  // that does not end the line.
+  let end = s.length;
+  while (end > 0 && (s[end - 1] === ' ' || s[end - 1] === '\t')) end--;
+  return s.slice(0, end);
+};
 
 /**
  * The families whose trailing whitespace the formatter trims (see
