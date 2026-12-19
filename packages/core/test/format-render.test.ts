@@ -56,7 +56,18 @@ const RENDER_CHECKS: Record<string, 'exact' | 'numbers'> = {
   packet: 'exact',
   'packet-beta': 'exact',
   'architecture-beta': 'numbers',
+  architecture: 'numbers',
   'radar-beta': 'exact',
+  radar: 'exact',
+  info: 'exact',
+  timeline: 'exact',
+  'cynefin-beta': 'exact',
+  'wardley-beta': 'exact',
+  'usecase-beta': 'exact',
+  'agentflow-beta': 'exact',
+  agentflow: 'exact',
+  zenuml: 'exact',
+  'swimlane-beta': 'exact',
 };
 
 const lines = (...ls: string[]) => ls.join('\n');
@@ -179,6 +190,52 @@ const TEXT_FIXTURES: [string, string][] = [
   [
     'sankey multi-line quoted field',
     lines('sankey-beta', '"multi  ', 'line  ",B,10  ', '', '', 'B,C,5  '),
+  ],
+  // A bare keyword or an event with no text reads the next line, leading
+  // whitespace included, as its argument.
+  [
+    'timeline event and section with no text',
+    lines(
+      'timeline',
+      'section',
+      '   Early',
+      '2002 :',
+      '   LinkedIn',
+      '2004 : b',
+    ),
+  ],
+  // The shared rule lexer skips a `---` block anywhere, and counts its
+  // closer only at the start of a line.
+  [
+    'pie hidden --- block',
+    lines('pie', '---', 'title: Hidden', '---', '"A" : 1'),
+  ],
+  // A gantt `call` reads its arguments across lines.
+  [
+    'gantt call arguments over lines',
+    lines(
+      'gantt',
+      'dateFormat YYYY-MM-DD',
+      'a : id1, 2024-01-01, 1d',
+      'click id1 call f(1,',
+      '   2)',
+    ),
+  ],
+  // An edge label left open reads on into the next line.
+  [
+    'flowchart edge label over lines',
+    lines(
+      'flowchart TB',
+      'A -- first',
+      '   second --> B',
+      'C -->|one',
+      '  two| D',
+    ),
+  ],
+  // xychart leaves a statement's context one line break at a time.
+  [
+    'xychart blank lines after a context',
+    lines('xychart', 'x-axis A; line [1]; line [2]', '', '', 'title Q1'),
   ],
   // mermaid keeps a linkStyle's trailing spaces in the edge's style.
   [

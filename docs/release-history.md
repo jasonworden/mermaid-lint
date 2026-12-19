@@ -5,32 +5,32 @@ or how people use it. It is intentionally not a full changelog.
 
 ```mermaid
 timeline TD
-  title mermaid-lint
-  v0.1 : CLI + core extraction
-  v0.2 : Globs, .mdx/.mmd, JSON output
-  v0.5 : Rust WASM fast path + JS fallback parity harness
-  v0.6 : GitHub Action
-  v0.7 : stdin, --include/--exclude, --no-gitignore
-  v0.9 : remark / unified plugin
-  v0.10 : markdownlint custom rule
-  v0.11 : VS Code extension
-  v0.12 : custom file extensions (--ext)
-  v0.13 : shared markdown adapter + textlint rule
-  v0.14 : CommonMark fence support + hosted API docs
-  v0.17 : broader semantic rule set + per-rule severity
-  v0.23 : adapter parity rollup: per-rule config + host autofix coverage across the Markdown integrations
-  v0.35 : expanded semantic coverage (journey, timeline, C4Context, experimental diagrams) + docs consistency guards
-  v0.41 : Node.js floor raised to 22 (Node 20 dropped)
-  v0.54 : mermaid 12 (use case + agentflow diagrams) + Node.js floor raised to 22.12
-  v0.57 : SARIF output, --changed / --since, --cache, published pre-commit hooks
-  v0.60 : MCP server for AI coding agents, with a validate_mermaid tool that honors project config
-  v0.62 : breaking change to --format json, which now uses core's diagnostic field names (ruleId, column, warning)
-  v0.68 : mermaid-lint check (lint + fmt --check in one run) and mermaid-lint fix (--fix, then fmt)
-  v0.69 : check and fix gain stdin, --diff, check --format json/sarif and --cache; MCP tidy_mermaid (fix, then format, in one call)
-  v0.70 : fmt trims whitespace in diagram types with no nesting (gantt, pie, gitGraph, ...); MCP rule resources and a tidy_diagram prompt
-  v0.71 : "mermaid": "project" validates with the project's own installed mermaid, in the CLI, MCP server, adapters and VS Code extension
-  v0.77 : "mermaid": "project" accepts a project's mermaid 13 beta (experimental), validated by mermaid 13 alone
-  v0.79 : mermaid 13 is the bundled, default parser; mermaid 12 becomes a legacy pipeline behind "mermaid": "project"
+    title mermaid-lint
+    v0.1 : CLI + core extraction
+    v0.2 : Globs, .mdx/.mmd, JSON output
+    v0.5 : Rust WASM fast path + JS fallback parity harness
+    v0.6 : GitHub Action
+    v0.7 : stdin, --include/--exclude, --no-gitignore
+    v0.9 : remark / unified plugin
+    v0.10 : markdownlint custom rule
+    v0.11 : VS Code extension
+    v0.12 : custom file extensions (--ext)
+    v0.13 : shared markdown adapter + textlint rule
+    v0.14 : CommonMark fence support + hosted API docs
+    v0.17 : broader semantic rule set + per-rule severity
+    v0.23 : adapter parity rollup: per-rule config + host autofix coverage across the Markdown integrations
+    v0.35 : expanded semantic coverage (journey, timeline, C4Context, experimental diagrams) + docs consistency guards
+    v0.41 : Node.js floor raised to 22 (Node 20 dropped)
+    v0.54 : mermaid 12 (use case + agentflow diagrams) + Node.js floor raised to 22.12
+    v0.57 : SARIF output, --changed / --since, --cache, published pre-commit hooks
+    v0.60 : MCP server for AI coding agents, with a validate_mermaid tool that honors project config
+    v0.62 : breaking change to --format json, which now uses core's diagnostic field names (ruleId, column, warning)
+    v0.68 : mermaid-lint check (lint + fmt --check in one run) and mermaid-lint fix (--fix, then fmt)
+    v0.69 : check and fix gain stdin, --diff, check --format json/sarif and --cache; MCP tidy_mermaid (fix, then format, in one call)
+    v0.70 : fmt trims whitespace in diagram types with no nesting (gantt, pie, gitGraph, ...); MCP rule resources and a tidy_diagram prompt
+    v0.71 : "mermaid": "project" validates with the project's own installed mermaid, in the CLI, MCP server, adapters and VS Code extension
+    v0.77 : "mermaid": "project" accepts a project's mermaid 13 beta (experimental), validated by mermaid 13 alone
+    v0.79 : mermaid 13 is the bundled, default parser; mermaid 12 becomes a legacy pipeline behind "mermaid": "project"
 ```
 
 The `v0.9` milestone refers to the `remark` plugin surface in the

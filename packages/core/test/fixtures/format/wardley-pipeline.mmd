@@ -1,0 +1,12 @@
+wardley-beta
+  title Tea shop
+  size [1100, 600]
+  anchor Customer [0.95, 0.63]
+  component Cup of Tea [0.79, 0.61]
+  component Kettle [0.43, 0.35]
+  pipeline Kettle {
+    component "Electric" [0.62]
+    component "Campfire" [0.35]
+  }
+  Customer -> Cup of Tea
+  Cup of Tea -> Kettle

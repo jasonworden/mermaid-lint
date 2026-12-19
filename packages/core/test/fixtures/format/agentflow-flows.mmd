@@ -1,0 +1,12 @@
+agentflow-beta TB
+  flow outer[Outer]
+    flow inner
+      plan["Plan"] --> act["Act"]
+    end
+    review["Review"]
+  end
+  global
+    log["Log"]
+  end
+  classDef hot fill:#f96
+  act:::hot --> review
