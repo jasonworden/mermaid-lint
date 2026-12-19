@@ -273,6 +273,16 @@ describe("Markdown through @eslint/markdown's processor", () => {
       );
     });
 
+    it('does not count an eslint comment above the fence in a related line', async () => {
+      const text =
+        '# Doc\n\n<!-- eslint-disable-next-line foo -->\n```mermaid\nvenn-beta\n  set A\n  set B\n  set A\n```\n';
+      const found = pick(await lint(text)).filter(
+        (m) => m.ruleId === 'mermaid-lint/mermaid-warnings',
+      );
+      expect(found.map((m) => m.line)).toEqual([8]);
+      expect(found[0].message).toContain('(line 2: First declared here:');
+    });
+
     it("counts a related location's line in its message from the fence", async () => {
       // The finding is at its document line, but the "(line N: ...)" written
       // into its message is the virtual file's line: the fence's second
