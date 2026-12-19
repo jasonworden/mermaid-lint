@@ -16,16 +16,24 @@ interface RadarCurve {
    */
   keyed: boolean;
   valueCount: number;
+  /** The curve's numbers, and for the keyed form the axis each names. */
+  values: number[];
+  keys: string[];
   line: number;
 }
 
 interface ParsedRadar {
   axes: RadarAxis[];
   curves: RadarCurve[];
+  /** The last `min` and `max` options, as mermaid keeps the last. */
+  min?: { value: number; line: number };
+  max?: { value: number; line: number };
 }
 
 const RADAR_AXIS_RE = /^axis\s+(.+)$/;
 const RADAR_CURVE_RE = /^curve\b[^{]*\{(.*)\}\s*$/;
+const RADAR_OPTION_RE = /^(min|max)[ \t]+(-?\d+(?:\.\d+)?)$/;
+const RADAR_ENTRY_KEY_RE = /^\s*"?([^":,]+?)"?\s*:/;
 /** `m[Math]` — quotes are already stripped by {@link parseCsvCells}. */
 const RADAR_AXIS_LABEL_RE = /^[^[\]]*\[(.*)\]$/;
 
@@ -60,11 +68,28 @@ function parseRadar(lines: string[]): ParsedRadar {
       continue;
     }
 
+    const option = RADAR_OPTION_RE.exec(trimmed);
+    if (option !== null) {
+      parsed[option[1] as 'min' | 'max'] = {
+        value: Number(option[2]),
+        line: i + 1,
+      };
+      continue;
+    }
+
     const curve = RADAR_CURVE_RE.exec(trimmed);
     if (curve === null) continue;
+    const entries = curve[1].split(',');
     parsed.curves.push({
       keyed: curve[1].includes(':'),
       valueCount: commaItemCount(curve[1]),
+      values: entries
+        .map((e) => Number(e.slice(e.indexOf(':') + 1).trim()))
+        .filter((n) => Number.isFinite(n)),
+      keys: entries.flatMap((e) => {
+        const key = RADAR_ENTRY_KEY_RE.exec(e)?.[1];
+        return key === undefined ? [] : [key.trim()];
+      }),
       line: i + 1,
     });
   }
@@ -112,7 +137,24 @@ export const radarDuplicateAxis: Rule = {
   evaluate: ({ lines, fileLine }) => {
     const seen = new Map<string, number>(); // label -> first line
     const findings: RuleFinding[] = [];
-    for (const axis of parseRadar(lines).axes) {
+    const radar = parseRadar(lines);
+    // A keyed curve that names one axis twice: mermaid 12 and 13 draw the
+    // first value and drop the second, silently.
+    for (const curve of radar.curves) {
+      if (!curve.keyed) continue;
+      const keys = new Set<string>();
+      for (const key of curve.keys) {
+        if (keys.has(key)) {
+          findings.push({
+            message: `radar-beta curve gives axis "${key}" more than one value; mermaid draws the first and ignores the rest. Keep one.`,
+            line: curve.line,
+          });
+          break;
+        }
+        keys.add(key);
+      }
+    }
+    for (const axis of radar.axes) {
       const firstLine = seen.get(axis.label);
       if (firstLine === undefined) {
         seen.set(axis.label, axis.line);
@@ -131,5 +173,44 @@ export const radarDuplicateAxis: Rule = {
       });
     }
     return findings;
+  },
+};
+
+/**
+ * A `min` above the scale's top: the explicit `max`, else the largest value
+ * of any curve, which mermaid uses when `max` is unset. mermaid 12 and 13
+ * then draw every value on the rim. A `min` equal to the top is mermaid
+ * 13's own `RADAR_EMPTY_RANGE` (every curve at the centre), so it is
+ * reported here on mermaid 12 alone, which draws no curve for it (its
+ * points are NaN).
+ */
+export const radarMinAboveMax: Rule = {
+  id: 'radar-min-above-max',
+  appliesTo: isRadar,
+  evaluate: ({ lines, fileLine, major }) => {
+    const { min, max, curves } = parseRadar(lines);
+    if (min === undefined) return [];
+    const values = curves.flatMap((c) => c.values);
+    const top =
+      max?.value ??
+      (values.length > 0
+        ? values.reduce((a, b) => (b > a ? b : a))
+        : undefined);
+    if (top === undefined || min.value < top) return [];
+    if (min.value === top && major >= 13) return [];
+    const what =
+      max === undefined
+        ? `the largest value, ${top}, which sets the scale's top when \`max\` is unset`
+        : `\`max ${max.value}\` (line ${fileLine(max.line)})`;
+    const drawn =
+      min.value > top
+        ? 'mermaid draws every value on the rim, so the curves show nothing'
+        : 'mermaid 12 draws no curve';
+    return [
+      {
+        message: `radar-beta \`min ${min.value}\` is not below ${what}, so ${drawn}. Make \`min\` smaller than \`max\`.`,
+        line: max !== undefined && max.line > min.line ? max.line : min.line,
+      },
+    ];
   },
 };

@@ -30,4 +30,18 @@ export const radarExamples = {
   axis design, backend, frontend, testing
   curve alice{4, 2, 3, 5}`,
   },
+  'radar-min-above-max': {
+    incorrect: `radar-beta
+  title Team skills
+  axis design, backend, frontend
+  curve alice{4, 2, 3}
+  max 5
+  min 10`,
+    correct: `radar-beta
+  title Team skills
+  axis design, backend, frontend
+  curve alice{4, 2, 3}
+  max 5
+  min 0`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;

@@ -47,6 +47,7 @@ export type RuleId =
   | 'radar-no-curves'
   | 'radar-curve-length-mismatch'
   | 'radar-duplicate-axis'
+  | 'radar-min-above-max'
   | 'treemap-zero-value'
   | 'treemap-no-leaves'
   | 'treemap-duplicate-sibling'
@@ -811,7 +812,14 @@ export const RULE_METADATA = {
   },
   'radar-duplicate-axis': {
     defaultSeverity: 'warn',
-    description: 'A `radar-beta` with two axes rendering the same label',
+    description:
+      'A `radar-beta` with two axes rendering the same label, or a keyed curve naming one axis twice (mermaid draws the first value and ignores the rest)',
+    docsScope: 'radar-beta',
+  },
+  'radar-min-above-max': {
+    defaultSeverity: 'warn',
+    description:
+      'A `radar-beta` `min` above `max` (or above the largest value, when `max` is unset): mermaid 12 and 13 draw every value on the rim, so the curves show nothing. On mermaid 12 a `min` equal to `max` too, which draws no curve (13 warns about that itself)',
     docsScope: 'radar-beta',
   },
   'treemap-zero-value': {

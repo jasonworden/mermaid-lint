@@ -2968,4 +2968,46 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
       await init('{"theme": "forest"}'),
     );
   }, 60_000);
+
+  it('draws a radar curve at one radius when min is not below max (radar-min-above-max, radar-duplicate-axis)', async () => {
+    const curve = async (b: string) =>
+      /<path[^>]*radarCurve[^>]*\bd="([^"]*)"/.exec(await svg13(b))?.[1];
+    const base = 'radar-beta\n  axis a, b, c\n  curve c1{1, 2, 3}';
+    // "on the rim": with min above max every point sits at the outer radius,
+    // as it does for values all equal to max.
+    expect(await curve(`${base}\n  max 1\n  min 5`)).toBe(
+      await curve('radar-beta\n  axis a, b, c\n  curve c1{1, 1, 1}\n  max 1'),
+    );
+    // With no max, the largest value is the top: min 5 does the same.
+    expect(await curve(`${base}\n  min 5`)).toBe(
+      await curve(`${base}\n  max 1\n  min 5`),
+    );
+    // A min equal to max is 13's own warning, so the rule leaves it to 13.
+    expect(
+      (
+        (await parseWarnings13(`${base}\n  max 3\n  min 3`)) as {
+          code: string;
+        }[]
+      ).map((w) => w.code),
+    ).toEqual(['RADAR_EMPTY_RANGE']);
+    expect(await parseWarnings13(`${base}\n  max 1\n  min 5`)).toEqual([]);
+    const options12 = (
+      await probeDb<{ getOptions(): { min: number; max: number } }>(
+        `${base}\n  max 1\n  min 5`,
+      )
+    ).getOptions();
+    expect([options12.min, options12.max]).toEqual([5, 1]);
+    // A keyed curve naming an axis twice: the first value is drawn.
+    const keyed =
+      'radar-beta\n  axis a, b, c\n  curve c1{a: 1, a: 2, b: 3, c: 4}';
+    expect(await curve(keyed)).toBe(
+      await curve('radar-beta\n  axis a, b, c\n  curve c1{a: 1, b: 3, c: 4}'),
+    );
+    expect(await parseWarnings13(keyed)).toEqual([]);
+    expect(
+      (
+        await probeDb<{ getCurves(): { entries: number[] }[] }>(keyed)
+      ).getCurves()[0].entries,
+    ).toEqual([1, 3, 4]);
+  }, 60_000);
 });

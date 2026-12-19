@@ -364,6 +364,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'radar-no-curves': 'Mermaid: a radar chart has no curves',
   'radar-curve-length-mismatch':
     'Mermaid: a radar curve has a different value count than the axes',
+  'radar-min-above-max':
+    'Mermaid: radar-beta min is above max, so every value is drawn on the rim',
   'radar-duplicate-axis':
     'Mermaid: a radar chart declares the same axis label twice',
   'treemap-zero-value': 'Mermaid: a treemap leaf has a value of 0',

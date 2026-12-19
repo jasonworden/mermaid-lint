@@ -988,6 +988,8 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
     `direction LR${blanks}`,
     `columns${blanks}x`,
     `x-axis${blanks}x`,
+    `curve c{${'a: 1, '.repeat(run / 6)}}`,
+    `min${blanks}1`,
   ];
   const types = [
     'flowchart LR',
@@ -1005,6 +1007,7 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
     'erDiagram',
     'block-beta',
     'pie',
+    'radar-beta',
   ];
 
   // These rules only: some older flowchart rules take about half a second on
@@ -1024,6 +1027,8 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
         'undefined-target',
         'gantt-date-format-replaced',
         'setting-replaced',
+        'radar-min-above-max',
+        'radar-duplicate-axis',
       ].includes(id)
         ? 'warn'
         : 'off',

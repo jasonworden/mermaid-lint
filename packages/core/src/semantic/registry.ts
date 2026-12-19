@@ -95,6 +95,7 @@ import {
 import {
   radarCurveLengthMismatch,
   radarDuplicateAxis,
+  radarMinAboveMax,
   radarNoCurves,
 } from './rules/radar.js';
 import { railroadDuplicateRule } from './rules/railroad.js';
@@ -284,4 +285,5 @@ export const RULES: Rule[] = [
   undefinedTarget,
   ganttDateFormatReplaced,
   settingReplaced,
+  radarMinAboveMax,
 ];

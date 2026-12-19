@@ -804,6 +804,10 @@ const CITING_RULES: ReadonlyArray<readonly [string, string]> = [
     'quadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  quadrant-1 X\n  quadrant-1 Y',
   ],
   ['c4-duplicate-id', 'C4Context\n  Person(a, "A")\n  Person(a, "B")'],
+  [
+    'radar-min-above-max',
+    'radar-beta\n  axis a, b, c\n  curve c1{1, 2, 3}\n  max 1\n  min 5',
+  ],
   ['setting-replaced', 'pie\n  title T1\n  "a" : 1\n  title T2'],
   [
     'gantt-date-format-replaced',
