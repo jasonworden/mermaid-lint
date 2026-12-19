@@ -399,12 +399,30 @@ function openRegion(trimmed: string, family: Family): Region {
         reason: 'unbalanced-blocks',
       };
     }
-    // A `call` with no arguments, and a subgraph whose title starts with
-    // `click`, read the next line as the rest of the statement.
-    if (/^click\s.*\bcall\b/.test(code) && !code.includes('(')) {
+    // The lexer reads `click` and `end` as keywords wherever they stand, so
+    // these read the next line as the rest of the statement: a `click` with
+    // no callback, or a `call` with no arguments; a `click` after the start
+    // of a line (`style A fill:red click ""`, `A:click ""`); and a subgraph
+    // title holding the word `click` or `end`.
+    if (
+      /^click\s+\S+$/.test(code) ||
+      (/^click\s.*\bcall\b/.test(code) && !code.includes('(')) ||
+      /.\bclick\b/.test(code) ||
+      /^subgraph\s[^;]*(?:click|\bend)\b/.test(code)
+    ) {
       return nextStatementLine();
     }
-    if (/^subgraph\s+click\b/.test(code)) return nextStatementLine();
+    // A node's shape (`A[`, `A(`, `A{`, `A@{`) left open reads its text, or
+    // its YAML, on into the next lines as written.
+    const shape = lexisRegion(trimmed, FLOWCHART_SHAPES);
+    if (shape) return shape;
+  }
+  if (family === 'usecase') {
+    // A `<<stereotype>>` left open reads on into the next line as written.
+    const code = trimmed.replace(/"[^"]*"/g, '""');
+    if (code.split('<<').length > code.split('>>').length) {
+      return { until: (t) => t.includes('>>'), reason: 'unbalanced-blocks' };
+    }
   }
   if (family === 'class') {
     // A backtick name and a `~` generic read their text across lines as
@@ -579,6 +597,15 @@ interface Lexis {
 
 const RULE_TEXT_RE = /^(?:title(?:\s|$)|accTitle\s*:|accDescr\s*:)/;
 
+/** The flowchart lexer's strings and shapes, for {@link lexisRegion}. */
+const FLOWCHART_SHAPES: Lexis = {
+  quotes: '"',
+  brackets: '{[(',
+  blockComments: false,
+  lineComments: ['%%'],
+  text: null,
+};
+
 const LEXIS: Partial<Record<Family, Lexis>> = {
   rules: {
     quotes: `"'`,
@@ -733,9 +760,9 @@ function keepsTail(trimmed: string, family: Family): boolean {
  *   mermaid strips it before parsing, and those lexers read the whitespace
  *   it leaves (gantt rejects one that ends the text with no trailing space;
  *   xychart counts the line breaks around it).
- * - A flowchart or agentflow `accTitle:` or `accDescr:` line whose text
- *   holds `direction` and a word, which mermaid reads as written only at
- *   the start of a line.
+ * - A flowchart or agentflow line holding `direction` and a word anywhere
+ *   (in an `accTitle:`, a label, a style), which the lexer's direction rule
+ *   reads differently at the start of a line than after indentation.
  * - A line that starts with a single `%`, which no type reads as a
  *   statement: gantt rejects a directive after one that is indented.
  * - In a family whose lexer skips `---` … `---` blocks ({@link Lexis.yaml}),
@@ -746,14 +773,17 @@ function isVerbatim(trimmed: string, family: Family): boolean {
   if (trimmed.startsWith('%%{') && READS_DIRECTIVE_BLANKS.has(family)) {
     return true;
   }
+  // xychart reads a statement after an indented comment differently.
+  if (family === 'xychart' && trimmed.startsWith('%%')) return true;
   // A line starting with one `%` is no statement in any type, and gantt
   // reads a directive after an indented one differently.
   if (trimmed.startsWith('%') && !trimmed.startsWith('%%')) return true;
-  // An indented accessibility line that says `direction LR` loses its text
-  // to the flowchart lexer's direction rule.
+  // `direction LR` anywhere on an indented line can be taken by the
+  // flowchart lexer's direction rule, or left to the statement, by where the
+  // line starts.
   if (
     (family === 'flowchart' || family === 'agentflow') &&
-    /^acc(?:Title|Descr)\s*:.*\bdirection\s+\S/.test(trimmed)
+    /\bdirection\s+\S/.test(trimmed)
   ) {
     return true;
   }
@@ -818,6 +848,12 @@ const TRIMS_TAILS: ReadonlySet<Family> = new Set<Family>([
   'usecase',
   'wardley',
   'zenuml',
+]);
+
+/** The families that reject a line of blanks where they accept an empty one. */
+const READS_BLANK_LINES: ReadonlySet<Family> = new Set<Family>([
+  'sankey',
+  'xychart',
 ]);
 
 /**
@@ -1079,6 +1115,19 @@ function layoutBody(
       continue;
     }
     const trimmed = trimLine(line);
+    // A line of blanks is a syntax error in sankey and xychart, where an
+    // empty line is not: it stays as written.
+    if (
+      trimmed.length === 0 &&
+      line.length > 0 &&
+      seenHeader &&
+      READS_BLANK_LINES.has(family)
+    ) {
+      for (let b = 0; b < pendingBlanks; b++) out.push('');
+      pendingBlanks = 0;
+      out.push(line);
+      continue;
+    }
     if (trimmed.length === 0) {
       if (out.length > fmLength) pendingBlanks++;
       continue;

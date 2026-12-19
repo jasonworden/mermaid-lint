@@ -338,6 +338,13 @@ describe('formatBlockBody', () => {
     ['flowchart LR\n  subgraph S[foo \n      bar]\n  A\n  end', 2],
     ['flowchart LR\n  subgraph click \n      me\n  A\n  end', 2],
     ['pie\n  "<b class=" \n      x">A</b>":1', 2],
+    ['flowchart LR\n  A[a\n      b]\n  B', 2],
+    ['flowchart TB\n  A@{\n      label: x\n  }', 2],
+    ['flowchart LR\n  A\n  click A\n      cb', 3],
+    ['flowchart LR\n  A\n  style A fill:red click ""\n      x', 3],
+    ['flowchart LR\n  subgraph 1click me\n      A\n  end', 2],
+    ['flowchart LR\n  subgraph Front end\n      A\n  end', 2],
+    ['usecase-beta\n  A <<\n      Human>>', 2],
   ])('keeps the text of %j that runs on past a line', (input, line) => {
     expect(formatBlockBody(input).split('\n')[line]).toBe(
       input.split('\n')[line],
@@ -366,6 +373,18 @@ describe('formatBlockBody', () => {
       formatBlockBody(beta).replace(`${keyword}-beta`, keyword),
     );
     expect(formatBlockBody(beta)).not.toBe(beta);
+  });
+
+  // Each of these changes what mermaid reads once the line moves.
+  it.each([
+    ['flowchart LR\nA\n  style A direction TB', 2],
+    ['agentflow-beta TB\n  connector C["direction LR"]', 1],
+    ['sankey\n   \na,b,1', 1],
+    ['xychart\nx-axis A; line [1]\n %%\ntitle Q1', 2],
+  ])('keeps that line of %j as written', (input, line) => {
+    expect(formatBlockBody(input).split('\n')[line]).toBe(
+      input.split('\n')[line],
+    );
   });
 
   it('keeps the trailing whitespace of every class line', () => {
