@@ -4,6 +4,7 @@ import {
   type Diagnostic,
   type EngineVersions,
   type FenceMarker,
+  type MermaidMajor,
   type ResolvedRules,
   SYNTAX_RULE_ID,
   getEngineVersions,
@@ -22,6 +23,14 @@ import type { StdinEntry } from './setup.js';
  * sarif`, which `check` reuses so the two commands cannot disagree about a
  * finding.
  */
+
+/**
+ * The major of the mermaid `engine` validates with: 12 for a project's legacy
+ * mermaid 12, else 13.
+ */
+function mermaidMajor(engine: Engine): MermaidMajor {
+  return getEngineVersions(engine.mermaid).mermaid.startsWith('12.') ? 12 : 13;
+}
 
 /**
  * `check`'s layout check of one document, as `fmt --check` makes it:
@@ -343,6 +352,7 @@ export async function runSarifMode(
     files: fileResults,
     readErrors,
     layoutChecked: layout !== undefined,
+    major: mermaidMajor(engine),
   });
   process.stdout.write(`${JSON.stringify(sarif, null, 2)}\n`);
   if (readErrors.length > 0) return unreadableExitCode;

@@ -94,13 +94,17 @@ describe('zenuml-late-alias rule', () => {
         lines.join(' / '),
       ).toEqual([line]);
     }
-    // The rest of the line holding that message is read after it.
-    expect(
-      only(
-        zen('zenuml\n  @Starter(A)\n  B C as Carol\n  A->C: hi'),
-        'zenuml-late-alias',
-      ).map((w) => w.line),
-    ).toEqual([3]);
+    // The rest of the line holding that message is read after it, and the
+    // message says the alias is on that line, not below it.
+    const sameLine = only(
+      zen('zenuml\n  @Starter(A)\n  B C as Carol\n  A->C: hi'),
+      'zenuml-late-alias',
+    );
+    expect(sameLine.map((w) => w.line)).toEqual([3]);
+    expect(sameLine[0].message).toContain(
+      'after the first message, on its line (line 3)',
+    );
+    expect(sameLine[0].message).not.toContain('below');
   });
 
   it('reads several declarations on one line as the head, as ZenUML does', () => {
@@ -172,6 +176,23 @@ describe('zenuml-late-alias rule', () => {
 });
 
 describe('zenuml-empty-group rule', () => {
+  // mermaid 13.0.0 draws `group "a{b" { C }` with its name, and draws nothing
+  // for `group "a{b" { }`: the brace in the quoted name opens no block.
+  it('reads a brace inside a quoted group name as part of the name', () => {
+    const warnings = only(
+      zen('zenuml\n  group "a{b" { }\n  A->B: hi'),
+      'zenuml-empty-group',
+    );
+    expect(warnings.map((w) => w.line)).toEqual([2]);
+    expect(warnings[0].message).toContain('group "a{b"');
+    expect(
+      only(
+        zen('zenuml\n  group "a{b" { C }\n  A->B: hi'),
+        'zenuml-empty-group',
+      ),
+    ).toEqual([]);
+  });
+
   it('flags a group with no participants, named or not', () => {
     for (const [decl, name] of [
       ['group Backend { }', '"Backend"'],

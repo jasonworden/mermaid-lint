@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { ALL_RULE_IDS } from '@mermaid-lint/core';
 import Ajv from 'ajv';
 import { describe, expect, it } from 'vitest';
+import { makeMermaid12Project } from '../../core/test/helpers/mermaid-project.js';
 
 const BIN = resolve(import.meta.dirname, '../dist/cli.js');
 const { version } = JSON.parse(
@@ -124,7 +125,35 @@ describe('--format sarif', () => {
       level: 'warning',
       enabled: false,
     });
+    // A rule that runs on mermaid 12 only is disabled on 13.
+    expect(config('xychart-no-series')).toEqual({
+      level: 'warning',
+      enabled: false,
+    });
+    expect(config('zenuml-late-alias')).toEqual({ level: 'warning' });
     expect(sarif.runs[0].results).toEqual([]);
+  });
+
+  it('gives each rule its default on mermaid 12 under a project on mermaid 12', async () => {
+    const dir = await makeMermaid12Project();
+    writeFileSync(
+      join(dir, '.mermaidlintrc.json'),
+      JSON.stringify({ mermaid: 'project' }),
+    );
+    writeFileSync(join(dir, 'ok.mmd'), 'flowchart LR\n  A-->B\n');
+    const r = run(['--format', 'sarif', 'ok.mmd'], dir);
+    expect(r.status).toBe(0);
+    const { driver } = expectValidSarif(r.stdout).runs[0].tool;
+    const config = (id: string) =>
+      driver.rules.find((rule: { id: string }) => rule.id === id)
+        .defaultConfiguration;
+    expect(config('frontmatter-must-be-first')).toEqual({ level: 'error' });
+    expect(config('xychart-no-series')).toEqual({ level: 'warning' });
+    expect(config('venn-duplicate-set')).toEqual({ level: 'warning' });
+    expect(config('zenuml-late-alias')).toEqual({
+      level: 'warning',
+      enabled: false,
+    });
   });
 
   it('lists a rule for each mermaid warning code a result names, documented by mermaid-warnings', () => {

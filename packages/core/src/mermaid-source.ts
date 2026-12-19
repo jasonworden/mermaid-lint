@@ -22,6 +22,7 @@ export {
 export type {
   LoadedMermaid,
   Mermaid13Handle,
+  MermaidLike,
   MermaidSetting,
   MermaidSource,
 } from './mermaid-types.js';
@@ -272,9 +273,11 @@ async function load(
 
 /**
  * Load the `mermaid` `source` names, once per resolved entry file. A rejected
- * load is not cached, so a fixed `node_modules` works on the next call.
+ * load is not cached, so a fixed `node_modules` works on the next call. The
+ * CLI (`doctor`, the setup that checks a project's mermaid) and the MCP
+ * server call it to report which mermaid a project would use.
  *
- * @internal
+ * @public
  * @throws {MermaidSourceError} if it cannot be used.
  */
 export async function loadMermaid(

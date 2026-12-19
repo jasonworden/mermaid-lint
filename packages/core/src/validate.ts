@@ -16,6 +16,7 @@ import {
   type SemanticRelated,
   type SemanticWarning,
   checkSemantics,
+  inLineOrder,
 } from './semantic/index.js';
 import { type SuppressionIndex, buildSuppressionIndex } from './suppress.js';
 import { detectDiagramType } from './type-detect.js';
@@ -1484,7 +1485,7 @@ function afterParse(prepared: Prepared, verdict: Verdict): ValidationResult {
   if (verdict.ok) {
     return {
       ok: true,
-      warnings: [
+      warnings: inLineOrder([
         ...warnings,
         ...mermaidWarningFindings(
           verdict.warnings ?? [],
@@ -1493,7 +1494,7 @@ function afterParse(prepared: Prepared, verdict: Verdict): ValidationResult {
           index,
           warnings,
         ),
-      ],
+      ]),
     };
   }
   const error = withinBody(body, verdict.error);

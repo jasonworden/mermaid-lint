@@ -11,6 +11,7 @@ import {
 import { type SuppressionIndex, buildSuppressionIndex } from '../suppress.js';
 import { detectDiagramType } from '../type-detect.js';
 import {
+  EMBED_AFTER_SEMICOLON,
   EMBED_HOSTS,
   MAX_EMBED_DEPTH,
   findEmbeddedDiagrams,
@@ -159,8 +160,28 @@ export function checkSemantics(
   const suppression =
     index ??
     buildSuppressionIndex(block.body.split('\n'), block.fileDirectives);
-  return checkBlock(block, rules, major, 0, (id, line) =>
-    suppression.isSuppressed(id, line),
+  return inLineOrder(
+    checkBlock(block, rules, major, 0, (id, line) =>
+      suppression.isSuppressed(id, line),
+    ),
+  );
+}
+
+/**
+ * A block's findings in line order, then column order (a finding with no
+ * column counts as at the line's start, one with no line as at the block's
+ * opener). Findings at the same position keep the order they came in, which
+ * is the registry's for rule findings (`registry.ts`), so an embedded
+ * diagram's findings sit among the host's at their lines.
+ *
+ * @internal
+ */
+export function inLineOrder<T extends { line?: number; col?: number }>(
+  findings: readonly T[],
+): T[] {
+  // `sort` is stable, so ties keep their order.
+  return [...findings].sort(
+    (a, b) => (a.line ?? 0) - (b.line ?? 0) || (a.col ?? 1) - (b.col ?? 1),
   );
 }
 
@@ -183,14 +204,13 @@ function checkBlock(
   const lines = block.body.split('\n');
   const embeds =
     major >= 13 && EMBED_HOSTS.has(block.type)
-      ? findEmbeddedDiagrams(lines)
+      ? findEmbeddedDiagrams(lines, EMBED_AFTER_SEMICOLON.has(block.type))
       : [];
   if (embeds.length === 0) {
     return runRules(block, rules, major, embedded, isSuppressed);
   }
   for (const e of embeds) {
-    const indent = /^\s*/.exec(lines[e.opener - 1])?.[0] ?? '';
-    lines[e.opener - 1] = `${indent}${e.id}`;
+    lines[e.opener - 1] = e.hostLine;
     for (let n = e.opener; n < e.close; n++) lines[n] = '';
   }
   const out = runRules(

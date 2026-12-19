@@ -55,6 +55,9 @@ see [Changed in 0.62.0](#changed-in-0620).
     - **`line` / `column`** — 1-indexed position of the fence opener in the file.
       A file that could not be read is reported as one diagram at `0` / `0`.
     - **`type`** — detected diagram type (e.g. `flowchart`, `sequenceDiagram`).
+      A diagram whose frontmatter a `%%` comment or blank line precedes has
+      the type below it on mermaid 13, which draws it, and `---` on mermaid
+      12, which does not.
     - **`ok`** — `true` if the diagram parses.
     - **`error`** — present when `ok` is `false`: `{ message, line, column }` with the
       precise location of the syntax error, plus three optional fields:

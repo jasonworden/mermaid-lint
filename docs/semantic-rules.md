@@ -49,8 +49,9 @@ host's rules read the block as the node `<id>` it is drawn as. A folded
 block (`<id>@{ view: collapsed }`) is not checked, since mermaid draws it as
 its node alone and never parses it. As in mermaid, `%%` comment lines do not
 count when finding a block's closing `}`, and a block nests at most four
-deep. An opener written after a `;` on a flowchart line is not recognized,
-so its block is read as part of the host.
+deep. An opener written after a `;` on a line is recognized in a flowchart
+(and `graph` and `swimlane-beta`), as mermaid reads it there; a state
+diagram rejects one.
 
 ## Rule Reference
 
@@ -163,11 +164,10 @@ Where one of mermaid-lint's own rules reports the same defect
 the warning is left out, so the defect is reported once; the map is
 `MERMAID_WARNING_OVERLAPS` in `packages/core/src/validate13.ts`. Where that
 rule is off, did not report the line, or a directive suppressed its finding
-there, the warning is reported. That holds for the CLI and every adapter that
-takes a `rules` map, but not for markdownlint and the ESLint plugin, which run
-one shared pass with every rule on: there the warning is always left out, so a
-defect is reported only if its specific rule is registered (markdownlint) or
-on (ESLint). Their rules are a fixed list, so their `mermaid-warnings` rule
+there, the warning is reported. That holds for every adapter: in
+markdownlint and the ESLint plugin the specific rule counts as off when it is
+not registered (markdownlint) or is off (ESLint). Their rules are a fixed
+list, so their `mermaid-warnings` rule
 reports every code, the code leading the message. The other places mermaid
 lists with a warning, such as where a repeated name was first declared, come
 with the finding as related locations (a `note` line in the text output). mermaid 12

@@ -6,6 +6,17 @@
 // semantic pass can read the host without them and each inner diagram as the
 // diagram it is.
 
+/**
+ * The hosts whose lexer also reads a block opened after a `;` on a line
+ * (`A --> B; mermaid chart {`), in mermaid 13.0.0: the flowchart family. A
+ * state diagram rejects it.
+ */
+export const EMBED_AFTER_SEMICOLON: ReadonlySet<string> = new Set([
+  'flowchart',
+  'graph',
+  'swimlane-beta',
+]);
+
 /** The diagram types whose lexer reads embedded blocks, in mermaid 13.0.0. */
 export const EMBED_HOSTS: ReadonlySet<string> = new Set([
   'flowchart',
@@ -29,6 +40,11 @@ export interface EmbeddedDiagram {
   nodeId: string;
   /** 1-indexed host body line of `mermaid <id> {`. */
   opener: number;
+  /**
+   * The opener line as the host reads it: the block replaced by its node,
+   * `<id>` (`  chart`, or `  A --> B; chart` after a `;`).
+   */
+  hostLine: string;
   /** 1-indexed host body line of the `}` that closes the block. */
   close: number;
   /** The inner diagram's lines, their common indentation removed. */
@@ -74,12 +90,8 @@ function endsInBrace(line: string): boolean {
   return last === '{' && !lastQuoted;
 }
 
-/**
- * The id of a block opener (`mermaid`, a blank, then an id before the line's
- * last `{`), or `undefined` for any other line. Parsed by hand, in linear time.
- */
-function openerId(line: string): string | undefined {
-  const text = line.trim();
+/** The id of `text` if it is a block opener (`mermaid`, a blank, an id, `{`). */
+function openerId(text: string): string | undefined {
   if (!text.startsWith('mermaid') || !text.endsWith('{')) return undefined;
   if (text[7] !== ' ' && text[7] !== '\t') return undefined;
   const id = text.slice(7, -1).trim();
@@ -87,20 +99,60 @@ function openerId(line: string): string | undefined {
 }
 
 /**
+ * A block opener on `line`: first on the line, or, with `afterSemicolon`,
+ * after a `;` outside a `"…"` string. Gives its id and the line as the host
+ * reads it. Parsed by hand, in linear time.
+ */
+function opener(
+  line: string,
+  afterSemicolon: boolean,
+): { id: string; hostLine: string } | undefined {
+  const text = line.trim();
+  if (!text.endsWith('{')) return undefined;
+  const indent = line.slice(0, line.length - line.trimStart().length);
+  const first = openerId(text);
+  if (first !== undefined) return { id: first, hostLine: `${indent}${first}` };
+  if (!afterSemicolon) return undefined;
+  // Each `;` is tested by index, and the line is sliced only for one that
+  // `mermaid` and a blank follow, so a line of many `;` costs linear time.
+  let quoted = false;
+  for (let k = 0; k < line.length; k++) {
+    if (line[k] === '"') quoted = !quoted;
+    if (quoted || line[k] !== ';') continue;
+    let p = k + 1;
+    while (p < line.length && (line[p] === ' ' || line[p] === '\t')) p++;
+    const blank = line[p + 7];
+    if (!line.startsWith('mermaid', p) || (blank !== ' ' && blank !== '\t')) {
+      continue;
+    }
+    const id = openerId(line.slice(p).trim());
+    if (id !== undefined) {
+      return { id, hostLine: `${line.slice(0, k + 1)} ${id}` };
+    }
+  }
+  return undefined;
+}
+
+/**
  * The embedded blocks of a host body, outermost only: a block inside one is
- * found when its own diagram is read. Only an opener first on its line is
- * found; mermaid also reads one after a `;` in a flowchart.
+ * found when its own diagram is read. An opener is found first on its line,
+ * and with `afterSemicolon` (a host in {@link EMBED_AFTER_SEMICOLON}) after a
+ * `;` too, as mermaid reads it.
  *
  * A block that is never closed ends the scan. mermaid's lexers do the same:
  * `embedBody` takes the rest of the text as the body when `closingLine`
  * finds no close, and mermaid then rejects the diagram ("Unclosed block").
  * Stopping there also keeps the scan linear: each line is read once.
  */
-export function findEmbeddedDiagrams(lines: string[]): EmbeddedDiagram[] {
+export function findEmbeddedDiagrams(
+  lines: string[],
+  afterSemicolon = false,
+): EmbeddedDiagram[] {
   const out: EmbeddedDiagram[] = [];
   for (let i = 0; i < lines.length; i++) {
-    const id = openerId(lines[i]);
-    if (id === undefined) continue;
+    const found = opener(lines[i], afterSemicolon);
+    if (found === undefined) continue;
+    const { id, hostLine } = found;
     let depth = 1;
     let close = -1;
     for (let j = i + 1; j < lines.length; j++) {
@@ -118,6 +170,7 @@ export function findEmbeddedDiagrams(lines: string[]): EmbeddedDiagram[] {
       id,
       nodeId: nodeIdOf(id),
       opener: i + 1,
+      hostLine,
       close: close + 1,
       body: inner
         .map((line) => (isBlank(line) ? '' : line.slice(indent)))
@@ -165,6 +218,21 @@ function nodeIdBefore(line: string, end: number): string {
 const FOLDS_RE = /\bview["']?\s*:\s*["']?collapsed\b/;
 
 /**
+ * The index of the first `@{` in `line` at or after `from` that is outside a
+ * `"…"` string, or -1. `from` is a line start or just past a shape data's `}`,
+ * so the text there is outside a string. A `@{` in a label (`A["mail@{x"]`)
+ * opens no shape data: mermaid reads the label as text.
+ */
+function shapeDataAt(line: string, from: number): number {
+  let quoted = false;
+  for (let k = from; k < line.length - 1; k++) {
+    if (line[k] === '"') quoted = !quoted;
+    else if (!quoted && line[k] === '@' && line[k + 1] === '{') return k;
+  }
+  return -1;
+}
+
+/**
  * The node ids a host folds with `<id>@{ ... view: collapsed ... }`
  * (quoted or not, on a node line or an edge, on one line or several), read
  * in one pass over the lines. mermaid 13 draws a folded block as its node
@@ -176,7 +244,7 @@ export function foldedIds(lines: readonly string[]): Set<string> {
   let from = 0;
   while (n < lines.length) {
     const line = lines[n];
-    const at = line.indexOf('@{', from);
+    const at = shapeDataAt(line, from);
     if (at === -1) {
       n++;
       from = 0;

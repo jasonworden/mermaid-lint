@@ -14,7 +14,10 @@ import {
   ruleDocsUrl,
   severityOn,
 } from '../src/rules.js';
-import { overlappingMermaidWarnings } from '../src/validate13.js';
+import {
+  coversMermaidWarnings,
+  overlappingMermaidWarnings,
+} from '../src/validate13.js';
 
 /**
  * The rules `off` by default on mermaid 13 because mermaid 13 reports every
@@ -251,6 +254,16 @@ describe('a rule that is off by default on one major', () => {
         'so the rule is off by default there',
       );
     }
+  });
+
+  it('says which rules stand in for a mermaid warning, positioned or rangeless', () => {
+    expect(coversMermaidWarnings('pie-duplicate-label')).toBe(true);
+    // RANGELESS_OVERLAPS only: the render check's warning with no position.
+    expect(coversMermaidWarnings('journey-score-out-of-range')).toBe(true);
+    expect(overlappingMermaidWarnings('journey-score-out-of-range')).toEqual(
+      [],
+    );
+    expect(coversMermaidWarnings('no-self-loop')).toBe(false);
   });
 
   it('is explained as such', () => {

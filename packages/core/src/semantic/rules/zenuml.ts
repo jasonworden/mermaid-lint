@@ -272,8 +272,13 @@ export const zenumlLateAlias: Rule = {
       // that names the starter; only a plain alias is lost.
       for (const { name, alias, styled, starter: named } of units) {
         if (alias === undefined || styled || named) continue;
+        // The first message may be on this very line, before the alias.
+        const where =
+          at === line
+            ? `after the first message, on its line (line ${fileLine(at)})`
+            : `below the first message (line ${fileLine(at)})`;
         findings.push({
-          message: `participant "${name}" is given the alias "${alias}" below the first message (line ${fileLine(at)}), so mermaid 13 does not apply it: the lifeline keeps the name it had, and "${name}" and "${alias}" are each drawn as one more message. Declare the participant above that message.`,
+          message: `participant "${name}" is given the alias "${alias}" ${where}, so mermaid 13 does not apply it: the lifeline keeps the name it had, and "${name}" and "${alias}" are each drawn as one more message. Declare the participant above that message.`,
           line,
         });
       }

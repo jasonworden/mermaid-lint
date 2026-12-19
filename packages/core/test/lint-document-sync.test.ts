@@ -368,7 +368,6 @@ describe('mermaid 13 warnings, one finding per occurrence', () => {
     expect(
       await inBoth('sankey-beta\n\nA,B,abc\nB,C,-2\nC,D,0\n', ours()),
     ).toEqual([
-      [5, 1, 'sankey-non-positive-value', expect.stringContaining('(0)')],
       [
         3,
         5,
@@ -376,6 +375,7 @@ describe('mermaid 13 warnings, one finding per occurrence', () => {
         'The value "abc" of the link from "A" to "B" is not a number: it counts as 0.',
       ],
       [4, 5, 'mermaid/SANKEY_INVALID_VALUE', expect.stringContaining('-2')],
+      [5, 1, 'sankey-non-positive-value', expect.stringContaining('(0)')],
     ]);
   });
 
@@ -402,8 +402,8 @@ describe('mermaid 13 warnings, one finding per occurrence', () => {
         await inBoth(body, on('venn-duplicate-set', 'venn-duplicate-union'))
       ).map(([line, , id]) => [line, id]),
     ).toEqual([
-      [6, 'venn-duplicate-set'],
       [5, 'venn-duplicate-union'],
+      [6, 'venn-duplicate-set'],
     ]);
     expect(
       (await inBoth(body, on('venn-duplicate-union'))).map(

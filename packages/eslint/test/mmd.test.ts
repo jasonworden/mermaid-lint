@@ -234,19 +234,23 @@ describe('the mermaid language on .mmd files', () => {
     expect(await lint(text, 'a.mmd', ruleOnly)).toEqual([]);
   });
 
-  // KNOWN GAP: the plugin runs one pass with every core rule on, so core sees
-  // `pie-duplicate-label` report the line and leaves mermaid's
-  // PIE_DUPLICATE_SLICE out. With that rule off in ESLint, nothing reports
-  // the defect, where core (and so the CLI) with it off reports
-  // `mermaid/PIE_DUPLICATE_SLICE`. Documented in the README
-  // ("`mermaid-warnings` and the shared pass").
-  it('reports nothing for a defect an own rule also reports, when that rule is off (known gap)', async () => {
+  // The shared pass turns `pie-duplicate-label` off when its ESLint rule is
+  // off, so core keeps mermaid's PIE_DUPLICATE_SLICE and mermaid-warnings
+  // reports it, as the CLI does with that rule off. With the rule on, the
+  // rule reports the defect once.
+  it('reports a defect an own rule also reports as mermaid-warnings, when that rule is off', async () => {
     const text = 'pie\n  "x" : 1\n  "x" : 2\n';
     const off = [
       ...plugin.configs.recommended,
       { rules: { 'mermaid-lint/pie-duplicate-label': 'off' as const } },
     ];
-    expect(await lint(text, 'a.mmd', off)).toEqual([]);
+    expect(
+      (await lint(text, 'a.mmd', off)).map((m) => [
+        m.ruleId,
+        m.line,
+        m.message.split(':')[0],
+      ]),
+    ).toEqual([['mermaid-lint/mermaid-warnings', 3, 'PIE_DUPLICATE_SLICE']]);
     expect((await lint(text)).map((m) => m.ruleId)).toEqual([
       'mermaid-lint/pie-duplicate-label',
     ]);

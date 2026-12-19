@@ -13,7 +13,10 @@ import {
 } from '../index.js';
 // The legacy mermaid 12 pipeline, for the tests of what only it reports
 // (mermaid 12's own text in `raw`, its end-of-input positions).
-import { lintMarkdown as lintMarkdown12 } from './helpers/legacy.js';
+import {
+  MERMAID_12,
+  lintMarkdown as lintMarkdown12,
+} from './helpers/legacy.js';
 import { makeMermaidProject } from './helpers/mermaid-project.js';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
@@ -402,8 +405,8 @@ describe('line citations in messages', () => {
         .filter((d) => d.ruleId.startsWith('zenuml-'))
         .map((d) => [d.ruleId, d.line, /line (\d+)/.exec(d.message)?.[1]]),
     ).toEqual([
-      ['zenuml-redeclared-participant', 7, '6'],
       ['zenuml-participant-in-two-groups', 6, '5'],
+      ['zenuml-redeclared-participant', 7, '6'],
     ]);
   });
 
@@ -1817,5 +1820,21 @@ describe("mermaid 13's warnings (mermaid/<CODE>)", () => {
     expect(warnings(diags)).toHaveLength(1);
     expect(selectFailures(diags)).toEqual([]);
     expect(selectFailures(diags, true)).toEqual(warnings(diags));
+  });
+});
+
+describe('the type of a block whose frontmatter is not first', () => {
+  const text = '%% note\n---\ntitle: T\n---\nflowchart LR\n  A --> B\n';
+
+  it('is the type below the frontmatter on mermaid 13, which draws it', async () => {
+    const { blocks } = await lintDocument('a.mmd', text);
+    expect(blocks.map((b) => b.block.type)).toEqual(['flowchart']);
+  });
+
+  it('stays `---` on mermaid 12, which does not draw it', async () => {
+    const { blocks } = await lintDocument('a.mmd', text, {
+      mermaid: MERMAID_12,
+    });
+    expect(blocks.map((b) => b.block.type)).toEqual(['---']);
   });
 });

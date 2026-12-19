@@ -7,7 +7,7 @@ import {
   isFenceMarker,
   withRelated,
 } from '@mermaid-lint/core';
-import { diagnosticsFor } from './lint.js';
+import { diagnosticsFor, markActive } from './lint.js';
 import { ADD_PRELOAD, getHandle } from './state.js';
 
 // One ESLint rule per core check, as the markdownlint package has: `syntax`
@@ -63,6 +63,7 @@ function fencesSetting(context: RuleContext): FenceMarker[] | undefined {
 }
 
 function makeRule(
+  id: string,
   meta: NonNullable<RuleDefinition['meta']>,
   owns: (d: Diagnostic) => boolean,
 ): RuleDefinition {
@@ -71,6 +72,9 @@ function makeRule(
     create(context) {
       // Both entry points are text languages.
       const sourceCode = context.sourceCode as TextSourceCode;
+      // Before any listener runs, so the shared pass knows every rule that
+      // is on for this file.
+      markActive(sourceCode, id);
       const report = (diagnostics: Diagnostic[]) => {
         for (const d of diagnostics) {
           if (!owns(d)) continue;
@@ -134,6 +138,7 @@ function makeRule(
 }
 
 const syntax = makeRule(
+  'syntax',
   {
     type: 'problem',
     docs: { description: 'Mermaid: the diagram must parse and render' },
@@ -151,6 +156,7 @@ export const rules: Record<string, RuleDefinition> = {
       return [
         id,
         makeRule(
+          id,
           {
             type: 'suggestion',
             docs: { description, url: docsUrl },

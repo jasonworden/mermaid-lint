@@ -20,12 +20,14 @@ import {
   severityOn,
 } from './rules.js';
 import {
+  EMBED_AFTER_SEMICOLON,
   commonIndent,
   findEmbeddedDiagrams,
   isDroppedComment,
 } from './semantic/embedded.js';
 import type { SemanticRelated, SemanticWarning } from './semantic/index.js';
 import type { SuppressionIndex } from './suppress.js';
+import { detectDiagramType } from './type-detect.js';
 import type { ValidationError } from './validate.js';
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -473,6 +475,24 @@ export function overlappingMermaidWarnings(
   return [...new Set(ids)];
 }
 
+/**
+ * Whether a finding of `ruleId` can stand in for a mermaid 13 warning, so that
+ * core leaves the warning out (see {@link MERMAID_WARNING_OVERLAPS}, and
+ * `RANGELESS_OVERLAPS` for the render check). An integration that runs one
+ * shared pass for several host rules turns such a rule `off` in that pass when
+ * the host has it off, so the warning is reported in its place, as the CLI
+ * reports it with the rule `off`.
+ *
+ * @param ruleId - A semantic rule id.
+ * @public
+ */
+export function coversMermaidWarnings(ruleId: RuleId): boolean {
+  return (
+    Object.values(MERMAID_WARNING_OVERLAPS).includes(ruleId) ||
+    Object.values(RANGELESS_OVERLAPS).includes(ruleId)
+  );
+}
+
 /** The rule of mermaid-lint's own that reports what `warning` names, if any. */
 function overlappingRule(
   warning: Mermaid13Warning,
@@ -893,7 +913,8 @@ function placeInHost(
 ): ValidationError {
   if (error.structural || !mayEmbed(body)) return error;
   const lines = body.split('\n');
-  for (const embed of findEmbeddedDiagrams(lines)) {
+  const afterSemicolon = EMBED_AFTER_SEMICOLON.has(detectDiagramType(body));
+  for (const embed of findEmbeddedDiagrams(lines, afterSemicolon)) {
     let thrown: unknown;
     try {
       renderSync(embed.body);

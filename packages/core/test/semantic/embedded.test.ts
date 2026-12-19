@@ -130,6 +130,54 @@ describe('embedded diagrams in the semantic pass', () => {
     expect(only(block(body), 'pie-duplicate-label')).toEqual([]);
   });
 
+  // mermaid 13.0.0 reads a block opened after a `;` in a flowchart (and
+  // graph and swimlane-beta), not in a state diagram, which rejects it.
+  it('reads a block opened after a `;` in a flowchart', () => {
+    const body = [
+      'flowchart LR',
+      '  A --> B; mermaid chart {',
+      '    pie',
+      '      "x" : 1',
+      '      "x" : 2',
+      '  }',
+    ].join('\n');
+    expect(only(block(body), 'pie-duplicate-label').map((w) => w.line)).toEqual(
+      [5],
+    );
+    // The host keeps what precedes the `;`, and reads the block as `chart`.
+    expect(findEmbeddedDiagrams(body.split('\n'), true)).toMatchObject([
+      { id: 'chart', opener: 2, close: 6, hostLine: '  A --> B; chart' },
+    ]);
+    expect(findEmbeddedDiagrams(body.split('\n'))).toEqual([]);
+    // A `;` in a quoted label opens nothing; one after it does.
+    expect(findEmbeddedDiagrams(['  A["x; mermaid c {', '  }'], true)).toEqual(
+      [],
+    );
+    expect(
+      findEmbeddedDiagrams(['  A["x; mermaid c {"]; mermaid d {', '  }'], true),
+    ).toMatchObject([{ id: 'd', hostLine: '  A["x; mermaid c {"]; d' }]);
+  });
+
+  it('reads a long line of `;` in linear time', () => {
+    const line = `  A${';'.repeat(50_000)} {`;
+    const started = performance.now();
+    expect(findEmbeddedDiagrams([line, '  }'], true)).toEqual([]);
+    only(block(`flowchart LR\n${line}\n  }`), 'pie-duplicate-label');
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it("puts an inner diagram's findings among the host's, in line order", () => {
+    const body = `${pieInFlowchart}\n  A --> A`;
+    expect(
+      checkSemantics(block(body), rulesWith({ 'no-self-loop': 'warn' })).map(
+        (w) => [w.line, w.rule],
+      ),
+    ).toEqual([
+      [6, 'pie-duplicate-label'],
+      [8, 'no-self-loop'],
+    ]);
+  });
+
   it('skips a folded block, whose inner diagram mermaid never parses', () => {
     for (const fold of [
       '  chart@{ view: collapsed }',
@@ -165,6 +213,18 @@ describe('embedded diagrams in the semantic pass', () => {
       '  } --> other@{ view: collapsed }',
     ].join('\n');
     expect(only(block(two), 'pie-duplicate-label')).toEqual([]);
+  });
+
+  it('reads no shape data from a `@{` inside a quoted label', () => {
+    // The label's `@{` has no `}` on its line; read as shape data, it would
+    // run on to the fold's `}` and hide the fold.
+    const body = [
+      'flowchart LR',
+      '  A["mail@{x"] --> B',
+      ...pieInFlowchart.split('\n').slice(1),
+      '  chart@{ view: collapsed }',
+    ].join('\n');
+    expect(only(block(body), 'pie-duplicate-label')).toEqual([]);
   });
 
   it('reads a folded node id as mermaid does: whole, past a link', () => {
@@ -310,6 +370,24 @@ describe('embedded-config-ignored rule', () => {
         warnings.map((w) => w.line),
         directive,
       ).toEqual([4]);
+    }
+  });
+
+  // mermaid 13.0.0 reads a directive split over lines, and warns
+  // EMBED_CONFIG_IGNORED for it as for a one-line directive.
+  it('reads an init directive split over lines, at its first line', () => {
+    for (const directive of [
+      '%%{init: {\n  "theme": "dark"\n}}%%',
+      '%%{\n  init: {"theme": "dark", "pie": {"textPosition": 0.5}}\n}%%',
+    ]) {
+      const warnings = only(
+        host(`${directive}\npie\n  "x" : 1`),
+        'embedded-config-ignored',
+      );
+      expect(
+        warnings.map((w) => [w.line, w.message.includes('"theme"')]),
+        directive,
+      ).toEqual([[4, true]]);
     }
   });
 

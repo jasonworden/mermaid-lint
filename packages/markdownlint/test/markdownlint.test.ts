@@ -150,18 +150,21 @@ describe('@mermaid-lint/markdownlint — mermaid-warnings', () => {
     );
   });
 
-  // KNOWN GAP: the rules share one validation pass with every core rule on,
-  // so core sees `pie-duplicate-label` report the line and leaves mermaid's
-  // PIE_DUPLICATE_SLICE out. With only `mermaid-warnings` registered, nothing
-  // reports the defect, where the CLI (with `pie-duplicate-label` off) would
-  // report it as `mermaid/PIE_DUPLICATE_SLICE`. Registering the specific rule
-  // shows it.
-  // Documented in the README ("mermaid-warnings and the shared pass").
-  it('reports nothing for a defect a core rule also reports, unless that rule is registered (known gap)', async () => {
+  // The shared pass turns `pie-duplicate-label` off when that rule is not
+  // registered, so core keeps mermaid's PIE_DUPLICATE_SLICE and
+  // `mermaid-warnings` reports it, as the CLI does with the rule off.
+  // Registering the specific rule reports the defect once, through it.
+  it('reports a defect a core rule also reports through mermaid-warnings, unless that rule is registered', async () => {
     const warningsOnly = await lintWith(DUPLICATE_SLICE, [
       rules['mermaid-warnings'],
     ]);
-    expect(warningsOnly['test.md']).toEqual([]);
+    expect(
+      warningsOnly['test.md'].map((e) => [
+        e.lineNumber,
+        e.ruleNames[0],
+        e.errorDetail?.split(':')[0],
+      ]),
+    ).toEqual([[5, 'mermaid-warnings', 'PIE_DUPLICATE_SLICE']]);
 
     const withRule = await lintWith(DUPLICATE_SLICE, [
       rules['mermaid-warnings'],
@@ -194,6 +197,18 @@ describe('@mermaid-lint/markdownlint — rules mermaid 13 reports itself', () =>
     for (const id of GIVE_WAY) {
       expect(recommended, id).toContain(rules[id]);
       expect(all, id).toContain(rules[id]);
+    }
+  });
+
+  // The major is read when a rule runs, not at registration, so a rule that
+  // runs on one major only is in recommended either way.
+  it('keeps the rules that run on one major only in recommended', () => {
+    for (const id of [
+      'xychart-no-series',
+      'zenuml-late-alias',
+      'zenuml-empty-group',
+    ] as const) {
+      expect(recommended, id).toContain(rules[id]);
     }
   });
 
