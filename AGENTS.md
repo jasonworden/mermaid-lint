@@ -74,10 +74,14 @@ core's formatter, never the lint adapter.
   dispatch line to it. Its error message is mermaid's own `shortMessage`, on
   one line; `suggestion` and `fixable` come from `fixBlockBody` for the
   error's line. The warnings mermaid returns for a diagram that parses become
-  findings of the rule `mermaid-warnings` there too (`mermaidWarningFindings`;
-  `MERMAID_WARNING_OVERLAPS` drops one an own rule already reports on the
-  same line). That rule has metadata and an example pair like any other, but
-  no module under `semantic/rules/`. User-facing notes are in
+  findings there too (`mermaidWarningFindings`), one per defect, each with
+  the id `mermaid/<CODE>` (`isMermaidWarningId` in `rules.ts`), an open set
+  that `rules` and directives accept by pattern; `MERMAID_WARNING_OVERLAPS`
+  drops one an own rule already reports on the same line. They belong to the
+  rule `mermaid-warnings`, the switch for every code, which has metadata and
+  an example pair like any other, but no module under `semantic/rules/`. An
+  adapter with a fixed rule list (markdownlint, ESLint) reports every code
+  through that rule. User-facing notes are in
   [docs/mermaid-13.md](docs/mermaid-13.md).
 - `validate.ts` + `merman.ts` — the entry points every caller uses, and the
   **legacy mermaid 12 pipeline** (WASM → mermaid 12 on jsdom, with

@@ -21,7 +21,8 @@ answer is the verdict.
 The semantic rules are mermaid-lint's own and do not use a parser. They were
 checked again on 13, and the few that differ are listed under
 [Semantic rules](#semantic-rules). One rule, `mermaid-warnings`, reports what
-mermaid 13 itself warns about; see [Warnings](#warnings).
+mermaid 13 itself warns about, each code under its own id; see
+[Warnings](#warnings).
 
 To check which version a run used, look at `versions.mermaid` in
 `--format json`, or run `mermaid-lint doctor`.
@@ -39,7 +40,7 @@ If you are upgrading from a mermaid-lint that bundled mermaid 12:
 | Errors reported per diagram | One | One (the first mermaid reports) |
 | Semantic rules, suppression directives | Yes | Yes |
 | `--fix`, `fmt`, the Prettier plugin | Yes | Yes |
-| mermaid's own warnings | None | Reported as `mermaid-warnings` |
+| mermaid's own warnings | None | Reported as `mermaid/<CODE>` |
 
 - **Positions.** The line and column are the ones mermaid 13 reports, which
   are often more exact than mermaid 12's: an unclosed `[` is reported at the
@@ -62,13 +63,38 @@ If you are upgrading from a mermaid-lint that bundled mermaid 12:
 mermaid 13's `parse` returns warnings for a diagram it accepts, each with a
 code and a position (`STYLE_UNKNOWN_NODE` for a `style` naming a node that does
 not exist, `GIT_DUPLICATE_ID` for a commit id used twice). mermaid-lint
-reports them as findings of the rule
-[`mermaid-warnings`](https://mermaidlint.com/rules/mermaid-warnings/), `warn`
-by default:
+reports each as a finding whose id is `mermaid/` and mermaid's code, `warn` by
+default. They all belong to the rule
+[`mermaid-warnings`](https://mermaidlint.com/rules/mermaid-warnings/), which
+documents them and turns them all on or off:
 
 ```text
-docs/flow.mmd:3:9: warning: mermaid-warnings: Style applied to unknown node "pay". This may indicate a typo. The node will be created automatically. (STYLE_UNKNOWN_NODE)
+docs/flow.mmd:3:9: warning: mermaid/STYLE_UNKNOWN_NODE: Style applied to unknown node "pay". This may indicate a typo. The node will be created automatically.
 ```
+
+- **One finding per defect.** mermaid raises most codes once per diagram, at
+  the first defect, and lists the others in the warning; mermaid-lint reports
+  each at its own line, with its own message. Three bad sankey values are
+  three findings, each naming its value, not one that counts them. Where
+  mermaid also points at where a repeated name was first declared, that is
+  not reported (#439 tracks showing it).
+- **One code at a time.** A code's id is a `rules` key like a rule's, and its
+  setting wins over `mermaid-warnings` either way: a code set to `"warn"` is
+  reported while `mermaid-warnings` is `"off"`, and a code set to `"off"` is
+  silent while it is on. A suppression directive naming the code silences
+  that code; one naming `mermaid-warnings`, or `all`, silences every code. The
+  codes are mermaid's, so any `mermaid/` and a code in capitals is accepted,
+  including one a newer mermaid 13 adds; a malformed one (`mermaid/foo`) is a
+  config error.
+
+  ```json
+  {
+    "rules": {
+      "mermaid-warnings": "warn",
+      "mermaid/STYLE_UNKNOWN_NODE": "off"
+    }
+  }
+  ```
 
 - **At mermaid's position**, the start of what it warns about, mapped to a
   line of the file like every other finding.
@@ -91,22 +117,30 @@ docs/flow.mmd:3:9: warning: mermaid-warnings: Style applied to unknown node "pay
   parses its inner diagram (a syntax error there passes), so mermaid-lint
   reports neither warnings nor rule findings for it.
 - **Not twice.** Where one of mermaid-lint's own rules reports the same defect
-  on the same line of the diagram, the warning is left out. Where that rule is
-  `off`, reports nothing on the warning's line (mermaid also warns about a
-  sankey value that is not a number, which no rule flags), or had its finding
-  there suppressed by a directive, the warning is reported; a directive
-  naming `mermaid-warnings`, or `all`, suppresses it as any other. The
-  overlaps found on 13.0.0, by running every rule's example and every parity
-  fixture through mermaid, are `MERMAID_WARNING_OVERLAPS` in
+  on the same line of the diagram, that finding is left out, one defect at a
+  time. Where that rule is `off`, reports nothing on the line (mermaid also
+  warns about a sankey value that is not a number, which no rule flags), or
+  had its finding there suppressed by a directive, the warning is reported.
+  The overlaps found on 13.0.0, by running every rule's example and every
+  parity fixture through mermaid, are `MERMAID_WARNING_OVERLAPS` in
   `packages/core/src/validate13.ts`.
-- **A rule like the others.** `rules`, `strict`, `--no-semantic` and
-  suppression directives apply to it, in SARIF and in every adapter that
-  takes a `rules` map. markdownlint and the ESLint plugin run one shared pass
-  per file with every rule on, and each of their rules reports its own
-  findings. There the rule that overlaps a warning always runs, so the
-  warning is always left out: with that rule not registered (markdownlint) or
-  off (ESLint), nothing reports the defect, where the CLI would report it as
-  `mermaid-warnings`. Turn the specific rule on, or use the CLI, to see it.
+- **In every output and adapter.** `rules`, `strict`, `--no-semantic` and
+  suppression directives apply to the codes. JSON, SARIF and the text output
+  give the `mermaid/<CODE>` id; SARIF lists a rule for each code a result
+  names, linked to `mermaid-warnings`' page; `mermaid-lint explain
+  mermaid/<CODE>` explains `mermaid-warnings`. remark, textlint, the test
+  runners and the VS Code extension show no rule id, so the id leads the
+  message there.
+- **markdownlint and the ESLint plugin** have a fixed list of rules, so their
+  `mermaid-warnings` rule reports every code, with the code leading the
+  message (`STYLE_UNKNOWN_NODE: Style applied ...`), and a single code cannot
+  be turned off there (a directive naming it still works). They also run one
+  shared pass per file with every rule on, and each of their rules reports
+  its own findings. There the rule that overlaps a warning always runs, so
+  the warning is always left out: with that rule not registered
+  (markdownlint) or off (ESLint), nothing reports the defect, where the CLI
+  would report it as `mermaid/<CODE>`. Turn the specific rule on, or use the
+  CLI, to see it.
 
 ### Verdicts differ from mermaid 12
 

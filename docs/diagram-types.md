@@ -129,6 +129,7 @@ No rule was added because none was needed. Probing mermaid 13.0.0 found
 nothing it accepts and draws wrong without saying so: a duplicate key, in
 JSON or YAML, nested or escaped, gets a warning with a position
 (`JSON_DUPLICATE_KEY`), which mermaid-lint reports as
+`mermaid/JSON_DUPLICATE_KEY`, a code of
 [`mermaid-warnings`](https://mermaidlint.com/rules/mermaid-warnings/), and so
 do a `class`, `style` or fold naming a path that does not exist. Comments,
 trailing commas, tabs used for indentation, tags and a second document are

@@ -135,15 +135,19 @@ reported once, on the statement, however many nodes use the class.
 
 mermaid 13 returns warnings for a diagram it parses: a `style` naming a node
 that does not exist, a commit id used twice. **`mermaid-warnings`** reports
-each one that carries a position, with mermaid's message and its code in
-parentheses:
+each one that carries a position, once per defect, under the id `mermaid/`
+and mermaid's code, with mermaid's message:
 
 ```text
-docs/flow.mmd:3:9: warning: mermaid-warnings: Style applied to unknown node "pay". This may indicate a typo. The node will be created automatically. (STYLE_UNKNOWN_NODE)
+docs/flow.mmd:3:9: warning: mermaid/STYLE_UNKNOWN_NODE: Style applied to unknown node "pay". This may indicate a typo. The node will be created automatically.
 ```
 
-It is a rule like the others: `rules`, `strict` and suppression directives
-apply to it. Where one of mermaid-lint's own rules reports the same defect
+`mermaid-warnings` is the switch for every code: `rules`, `strict` and
+suppression directives apply to it. A code's own id sets that code apart, in
+`rules` (`"mermaid/STYLE_UNKNOWN_NODE": "off"`, which wins over
+`mermaid-warnings` either way) and in a directive
+(`%% mermaid-lint-disable-next-line mermaid/STYLE_UNKNOWN_NODE: reason`).
+Where one of mermaid-lint's own rules reports the same defect
 (`GIT_DUPLICATE_ID` and `gitgraph-duplicate-commit-id`, say) on the same line,
 the warning is left out, so the defect is reported once; the map is
 `MERMAID_WARNING_OVERLAPS` in `packages/core/src/validate13.ts`. Where that
@@ -152,7 +156,8 @@ there, the warning is reported. That holds for the CLI and every adapter that
 takes a `rules` map, but not for markdownlint and the ESLint plugin, which run
 one shared pass with every rule on: there the warning is always left out, so a
 defect is reported only if its specific rule is registered (markdownlint) or
-on (ESLint). mermaid 12
+on (ESLint). Their rules are a fixed list, so their `mermaid-warnings` rule
+reports every code, the code leading the message. mermaid 12
 returns no warnings, so on the legacy pipeline the rule reports nothing. See
 [mermaid 13](mermaid-13.md#warnings) for which warnings are left out.
 
@@ -188,7 +193,9 @@ flowchart LR
 | `%% mermaid-lint-disable-diagram <rules>: <reason>` | the whole diagram |
 | `<!-- mermaid-lint-disable-file <rules>: <reason> -->` | every diagram in the Markdown file |
 
-`<rules>` is a space- or comma-separated list of rule ids, or `all`.
+`<rules>` is a space- or comma-separated list of rule ids, or `all`. A
+mermaid 13 warning code (`mermaid/STYLE_UNKNOWN_NODE`) is an id too: it
+suppresses that code, and `mermaid-warnings` suppresses every code.
 
 To keep [`mermaid-lint fmt`](cli.md#turning-formatting-off-for-one-diagram)
 from laying out one diagram, put `%% mermaid-lint-fmt: off` on a line of its

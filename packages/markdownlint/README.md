@@ -83,10 +83,27 @@ same line (a repeated pie label is both mermaid's `PIE_DUPLICATE_SLICE` and
 `pie-duplicate-label`), so the defect is reported once. In that pass the
 specific rule always runs, so the warning is always left out: if you register
 `mermaid-warnings` but not the specific rule, nothing reports that defect.
-The CLI, with the specific rule `off`, would report it as `mermaid-warnings`.
+The CLI, with the specific rule `off`, would report it as `mermaid/<CODE>`.
 To see it, register the specific rule (`mermaid-pie-duplicate-label` here, or
 use `all`), or run the CLI. The pairs are `MERMAID_WARNING_OVERLAPS` in
 `packages/core/src/validate13.ts`.
+
+### One rule for every mermaid warning code
+
+The CLI and core report each mermaid 13 warning under its own id,
+`mermaid/` and mermaid's code (`mermaid/STYLE_UNKNOWN_NODE`), and their
+`rules` map can set one code apart from the rest. markdownlint's rules are a
+fixed list, so here `mermaid-warnings` reports every code, once per defect,
+with the code leading the detail:
+
+```text
+docs/flow.md:6 mermaid-warnings ... [STYLE_UNKNOWN_NODE: Style applied to unknown node "pay". ...]
+```
+
+Turning a single code off is a CLI and core config feature that is not
+available here. A suppression directive naming the code
+(`%% mermaid-lint-disable-next-line mermaid/STYLE_UNKNOWN_NODE: reason`)
+still works, as does one naming `mermaid-warnings`.
 
 ## Choosing which rules to run
 
