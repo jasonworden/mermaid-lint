@@ -8,7 +8,15 @@ errors, plus mermaid-lint's semantic rules, one ESLint rule per check.
 
 **[Full docs and examples →](https://mermaidlint.com)**
 
-## mermaid 13 only
+## Beta: mermaid 13 only
+
+This plugin is a **beta**, published as an npm prerelease under the `beta`
+dist-tag. It is a beta because its synchronous path is newer than the CLI's:
+it differs from the CLI in the [known ways](#known-difference-from-the-cli)
+below, and one finding on that path, diagrams that embed another diagram,
+turned up only on mermaid 13.0.0 (see
+[The synchronous path](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#the-synchronous-path)).
+It works only with **mermaid 13**:
 
 - By default it validates with the mermaid 13 that mermaid-lint bundles, as
   the CLI and the other integrations do, so your project needs no `mermaid`
@@ -30,9 +38,12 @@ How it is built, and why each choice was made:
 ## Install
 
 ```bash
-npm install --save-dev eslint @eslint/markdown @mermaid-lint/eslint-plugin
+npm install --save-dev eslint @eslint/markdown @mermaid-lint/eslint-plugin@beta
 ```
 
+Install the plugin with its `@beta` tag: its releases are published only under
+`beta`, and `latest` points at an empty placeholder version that reserved the
+name, so a plain `npm install @mermaid-lint/eslint-plugin` gets that instead.
 `@eslint/markdown` is needed only to lint Markdown. `mermaid` is an optional
 peer dependency: install it (`mermaid@13`) only to lint with your project's
 own copy.

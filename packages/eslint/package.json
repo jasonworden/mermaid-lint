@@ -1,8 +1,8 @@
 {
   "name": "@mermaid-lint/eslint-plugin",
-  "version": "0.78.1",
+  "version": "0.78.1-beta.0",
   "type": "module",
-  "description": "ESLint plugin that lints Mermaid diagrams with mermaid 13: the bundled copy, or the project's",
+  "description": "ESLint plugin that lints Mermaid diagrams with mermaid 13: the bundled copy, or the project's (beta)",
   "homepage": "https://mermaidlint.com/",
   "repository": {
     "type": "git",

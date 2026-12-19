@@ -158,7 +158,7 @@ diagram.
 
 ## ESLint plugin
 
-`@mermaid-lint/eslint-plugin` lints with mermaid 13 (the bundled copy by
+`@mermaid-lint/eslint-plugin`, a beta, lints with mermaid 13 (the bundled copy by
 default, or the project's), synchronously: `await mermaidLint.preload()` in the
 ESLint config loads mermaid once, with every diagram type and theme, and each
 file after that costs one pass of core, however many of the plugin's rules are

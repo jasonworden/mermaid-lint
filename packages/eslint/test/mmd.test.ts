@@ -206,7 +206,9 @@ describe('the plugin object', () => {
       name: pkg.name,
       version: `${pkg.version}+mermaid.${mermaid}`,
     });
-    expect(plugin.meta.version).toMatch(/^\d+\.\d+\.\d+\+mermaid\.13\./);
+    expect(plugin.meta.version).toMatch(
+      /^\d+\.\d+\.\d+-beta\.\d+\+mermaid\.13\./,
+    );
   });
 
   it("puts the loaded mermaid in the config ESLint's cache hashes", async () => {

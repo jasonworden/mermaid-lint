@@ -317,10 +317,13 @@ How to read these:
   or a 13 prerelease (`13.0.0-beta.6`), is a config error. So is a mermaid 13
   build that does not export `createMermaid`; it is
   never a silent fallback.
-- **The ESLint plugin is 13 only.** Its `preload()` loads the bundled
-  mermaid 13 by default; with `mermaid: "project"` it loads the project's,
-  and rejects a project on mermaid 12 or a 13 prerelease. ESLint cannot await
-  mermaid 12's `parse`.
+- **The ESLint plugin is 13 only, and still a beta.** Its `preload()` loads
+  the bundled mermaid 13 by default; with `mermaid: "project"` it loads the
+  project's, and rejects a project on mermaid 12 or a 13 prerelease. ESLint
+  cannot await mermaid 12's `parse`. It is a beta because its synchronous
+  path is newer than the CLI's: it differs from the CLI in the known ways
+  under [The synchronous path](#the-synchronous-path) (the gantt task
+  defects), and the embedded-diagram finding there was found only on 13.0.0.
 - **The browser entry is 13 only.** The
   [playground](https://mermaidlint.com/playground/) and
   `@mermaid-lint/core/browser` validate with the bundled mermaid 13; the legacy

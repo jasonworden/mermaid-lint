@@ -183,6 +183,13 @@ table and the command to rerun it.
 - **ESLint async rules.** If the RFC ships, `preload()` and the mermaid 13
   requirement can go, and the plugin can use the same validator as every
   other adapter. The rules, the config and the two entry points stay.
+- **Leaving the beta.** The plugin is published as a prerelease (`@beta`)
+  while its synchronous path is newer than the CLI's. It lints with core's
+  bundled mermaid 13 by default, as the CLI does, but `renderSync` still
+  differs from `parse` on the gantt task defects above, and the embedded
+  diagram finding ([The synchronous path](mermaid-13.md#the-synchronous-path))
+  turned up only on mermaid 13.0.0. A stable release follows once the path
+  has held on more mermaid 13 releases.
 
 ## Not in scope
 

@@ -75,7 +75,7 @@ export const PAGES: PageEntry[] = [
   pkg('markdownlint', 'markdownlint'),
   pkg('remark', 'remark'),
   pkg('textlint', 'textlint'),
-  pkg('eslint', 'ESLint'),
+  pkg('eslint', 'ESLint', 'Beta'),
   pkg('prettier', 'Prettier'),
   pkg('mcp', 'MCP server'),
   pkg('vscode', 'VS Code'),
