@@ -71,9 +71,14 @@ core's formatter, never the lint adapter.
   bundles mermaid 13, and `mermaid-source.ts` loads it (or a project's own 13
   under `"mermaid": "project"`). 13 needs no merman, jsdom, `preprocess.ts` or
   `explain/`, so **13-only logic stays in that file**; `validate.ts` holds one
-  dispatch line to it. Its error message is mermaid's own; `suggestion` and
-  `fixable` come from `fixBlockBody` for the error's line. User-facing notes
-  are in [docs/mermaid-13.md](docs/mermaid-13.md).
+  dispatch line to it. Its error message is mermaid's own `shortMessage`, on
+  one line; `suggestion` and `fixable` come from `fixBlockBody` for the
+  error's line. The warnings mermaid returns for a diagram that parses become
+  findings of the rule `mermaid-warnings` there too (`mermaidWarningFindings`;
+  `MERMAID_WARNING_OVERLAPS` drops one an own rule already reports). That rule
+  has metadata and an example pair like any other, but no module under
+  `semantic/rules/`. User-facing notes are in
+  [docs/mermaid-13.md](docs/mermaid-13.md).
 - `validate.ts` + `merman.ts` — the entry points every caller uses, and the
   **legacy mermaid 12 pipeline** (WASM → mermaid 12 on jsdom, with
   `preprocess.ts` and `explain/`). It runs only for a project on mermaid 12
@@ -521,9 +526,8 @@ Workflow rules:
 - **The next three bullets are about the legacy mermaid 12 pipeline.** On
   mermaid 13 the position comes from the error's own `line`/`column` (already
   counted in the body mermaid was handed, front matter and comments included),
-  its message cites no line (13.0.0; `mapMermaid13MessageLines` in
-  `validate13.ts` maps one if a later release does), and nothing is
-  preprocessed or translated.
+  its message cites no line (13.0.0; `validate13.test.ts` fails if a release
+  starts citing one), and nothing is preprocessed or translated.
 - **Parser prose is body-relative too, and is mapped on the way out.** Every
   "on line N" mermaid prints counts from the diagram body, because the body is
   all it was handed. There is no interpolation site to wrap as there is for

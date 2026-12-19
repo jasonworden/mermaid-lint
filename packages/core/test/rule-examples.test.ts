@@ -88,9 +88,11 @@ describe('rule groups', () => {
   it("hold the rules of the semantic/rules module they're named after", () => {
     for (const group of RULE_GROUPS) {
       const file = resolve(rulesDir, `${group.id}.ts`);
-      // `suppressions` has no module: suppress.ts raises those three.
+      // Two groups have no module: suppress.ts raises the three
+      // `suppressions` rules, and validate13.ts raises `mermaid-warnings` from
+      // what mermaid 13 returns.
       if (!existsSync(file)) {
-        expect(group.id).toBe('suppressions');
+        expect(['suppressions', 'mermaid']).toContain(group.id);
         continue;
       }
       const ids = [

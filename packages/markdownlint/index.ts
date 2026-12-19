@@ -391,6 +391,7 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'require-acc-title': 'Mermaid: a diagram has no accTitle for screen readers',
   'low-contrast-style':
     'Mermaid: a classDef or style sets fill and color with too little contrast',
+  'mermaid-warnings': 'Mermaid: mermaid 13 warns about a diagram it parses',
 };
 
 /**

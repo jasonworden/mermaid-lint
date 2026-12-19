@@ -21,7 +21,6 @@ import {
   validateBlock,
   validateBlockSync,
 } from './validate.js';
-import { mapMermaid13MessageLines } from './validate13.js';
 
 /**
  * Options for {@link lintDocument} and {@link lintMarkdown}: which fences to
@@ -397,14 +396,6 @@ function resultDiagnostics(
         : mapParserMessageLines(error.raw, (bodyLine) =>
             bodyLineToFileLine(block, bodyLine),
           );
-    // A parser failure with no `raw` is mermaid 13's: its message is mermaid's
-    // own prose, and any other line it cites counts from the body too.
-    const message =
-      raw === undefined && !error.structural
-        ? mapMermaid13MessageLines(error.message, (bodyLine) =>
-            bodyLineToFileLine(block, bodyLine),
-          )
-        : error.message;
     diagnostics.push({
       line: toAbsLine(block, error.line),
       column: error.col ?? 1,
@@ -413,8 +404,9 @@ function resultDiagnostics(
       // run through the citation patterns. When the message *is* mermaid's
       // prose — a module error, passed through byte for byte — it takes the
       // mapped copy, so the sentence and the position beside it name the same
-      // line.
-      message: raw !== undefined && error.message === error.raw ? raw : message,
+      // line. mermaid 13's message (no `raw`) cites no line.
+      message:
+        raw !== undefined && error.message === error.raw ? raw : error.message,
       raw,
       // Never mapped. It quotes the author's own line, where a number is text
       // they typed rather than a citation — see `ValidationError.suggestion`.
@@ -428,7 +420,9 @@ function resultDiagnostics(
   for (const w of result.warnings) {
     diagnostics.push({
       line: toAbsLine(block, w.line),
-      column: block.col,
+      // Only mermaid's warnings have a column, which is read as a syntax
+      // error's is.
+      column: w.col ?? block.col,
       message: w.message,
       ruleId: w.rule,
       // A semantic rule resolved to `error` is reported as an error diagnostic;

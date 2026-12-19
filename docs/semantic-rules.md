@@ -62,6 +62,7 @@ The groups are `RULE_GROUPS` in `packages/core/src/rules.ts`, and
 | Event modeling | [`eventmodeling-undefined-frame`](https://mermaidlint.com/rules/eventmodeling-undefined-frame/) (`error`), [`eventmodeling-invalid-flow`](https://mermaidlint.com/rules/eventmodeling-invalid-flow/) |
 | Railroad diagram | [`railroad-duplicate-rule`](https://mermaidlint.com/rules/railroad-duplicate-rule/) |
 | Accessibility | [`require-acc-title`](https://mermaidlint.com/rules/require-acc-title/) (`off`), [`low-contrast-style`](https://mermaidlint.com/rules/low-contrast-style/) |
+| Mermaid's own warnings | [`mermaid-warnings`](https://mermaidlint.com/rules/mermaid-warnings/) |
 | Suppression directives | [`suppression-unknown-rule`](https://mermaidlint.com/rules/suppression-unknown-rule/), [`suppression-unused`](https://mermaidlint.com/rules/suppression-unused/), [`suppression-malformed`](https://mermaidlint.com/rules/suppression-malformed/) |
 
 ## Accessibility rules
@@ -102,6 +103,25 @@ when it cannot judge the pair: a statement that sets only one of `fill` and
 `color` (the other comes from the theme), a translucent color (it blends with
 whatever is behind it), or a value it cannot parse, such as `hsl()`. It is
 reported once, on the statement, however many nodes use the class.
+
+## Mermaid's own warnings
+
+mermaid 13 returns warnings for a diagram it parses: a `style` naming a node
+that does not exist, a commit id used twice. **`mermaid-warnings`** reports
+each one that carries a position, with mermaid's message and its code in
+parentheses:
+
+```text
+docs/flow.mmd:3:9: warning: mermaid-warnings: Style applied to unknown node "pay". This may indicate a typo. The node will be created automatically. (STYLE_UNKNOWN_NODE)
+```
+
+It is a rule like the others: `rules`, `strict` and suppression directives
+apply to it. Where one of mermaid-lint's own rules reports the same defect
+(`GIT_DUPLICATE_ID` and `gitgraph-duplicate-commit-id`, say), the warning is
+left out while that rule is on, so the defect is reported once; the map is
+`MERMAID_WARNING_OVERLAPS` in `packages/core/src/validate13.ts`. mermaid 12
+returns no warnings, so on the legacy pipeline the rule reports nothing. See
+[mermaid 13](mermaid-13.md#warnings) for which warnings are left out.
 
 ## Example Output
 

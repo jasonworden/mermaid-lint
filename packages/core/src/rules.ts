@@ -138,7 +138,8 @@ export type RuleId =
   | 'click-target-not-found'
   | 'railroad-duplicate-rule'
   | 'require-acc-title'
-  | 'low-contrast-style';
+  | 'low-contrast-style'
+  | 'mermaid-warnings';
 
 /**
  * User-facing `rules` configuration: a partial map of rule id to desired
@@ -1253,6 +1254,14 @@ export const RULE_METADATA = {
       'A `classDef` or `style` setting both `fill` and `color` with a contrast below 4.5:1 (WCAG AA); the label is hard to read',
     docsScope:
       'flowchart / graph / classDiagram / stateDiagram / erDiagram / requirementDiagram / block-beta / treemap-beta / swimlane-beta / usecase-beta / agentflow',
+  },
+  // Raised by `validate13.ts` from what mermaid 13 itself returns, not by a
+  // rule under `semantic/rules/`, so it reports nothing on mermaid 12.
+  'mermaid-warnings': {
+    defaultSeverity: 'warn',
+    description:
+      "A warning mermaid 13 itself returns for a diagram it parses, such as a `style` naming a node that does not exist, with mermaid's code; dropped where one of mermaid-lint's own rules reports the same defect",
+    docsScope: 'all',
   },
 } satisfies Record<RuleId, RuleMetadata>;
 
