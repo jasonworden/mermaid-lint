@@ -50,7 +50,9 @@ npx mermaid-lint --format sarif --all > mermaid-lint.sarif
 
 - **One run**, whose `tool.driver.rules[]` lists `mermaid-syntax` followed by
   every semantic rule (including ones that are `off`, which carry
-  `"enabled": false`), each with its one-line description and a `helpUri` (a semantic rule's is
+  `"enabled": false`; each `defaultConfiguration` is the default on mermaid
+  13, the CLI's bundled copy, so `frontmatter-must-be-first`, `off` there, is
+  disabled), each with its one-line description and a `helpUri` (a semantic rule's is
   its own page on mermaidlint.com). A
   result's `ruleIndex` points into that list.
 - **One result per finding**, from the same diagnostics the JSON report is

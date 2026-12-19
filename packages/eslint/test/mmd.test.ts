@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   ALL_RULE_IDS,
-  RULE_DEFAULTS,
   type ResolvedRules,
+  defaultSeverityOn,
   lintDocumentSync,
   mermaidSource,
   preloadMermaid13,
@@ -86,6 +86,22 @@ describe('the mermaid language on .mmd files', () => {
     expect(messages.map((m) => m.ruleId)).toContain(
       'mermaid-lint/no-self-loop',
     );
+  });
+
+  // Off by default on mermaid 13, and reported once the ESLint config turns
+  // it on, at its own default severity or another.
+  it('reports frontmatter-must-be-first only when the config turns it on', async () => {
+    const text = '%% a note\n---\ntitle: T\n---\nflowchart TD\n  A --> B\n';
+    expect(await lint(text)).toEqual([]);
+    for (const severity of ['error', 'warn'] as const) {
+      const messages = await lint(text, 'a.mmd', [
+        ...plugin.configs.recommended,
+        { rules: { 'mermaid-lint/frontmatter-must-be-first': severity } },
+      ]);
+      expect(messages).toMatchObject([
+        { ruleId: 'mermaid-lint/frontmatter-must-be-first', line: 2 },
+      ]);
+    }
   });
 
   it("honors core's suppression directives", async () => {
@@ -225,15 +241,23 @@ describe('the plugin object', () => {
     });
   });
 
-  it("sets recommended to core's default severities and all to error", () => {
+  it("sets recommended to core's default severities on mermaid 13 and all to error", () => {
     const rules = (configs: Linter.Config[]) =>
       Object.assign({}, ...configs.map((c) => c.rules ?? {}));
     expect(rules(plugin.configs.recommended)).toEqual({
       'mermaid-lint/syntax': 'error',
       ...Object.fromEntries(
-        ALL_RULE_IDS.map((id) => [`mermaid-lint/${id}`, RULE_DEFAULTS[id]]),
+        ALL_RULE_IDS.map((id) => [
+          `mermaid-lint/${id}`,
+          defaultSeverityOn(id, 13),
+        ]),
       ),
     });
+    expect(
+      rules(plugin.configs.recommended)[
+        'mermaid-lint/frontmatter-must-be-first'
+      ],
+    ).toBe('off');
     expect(rules(plugin.configs.all)).toEqual(
       Object.fromEntries(
         ['syntax', ...ALL_RULE_IDS].map((id) => [

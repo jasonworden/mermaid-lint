@@ -4,10 +4,10 @@ import {
   type FenceMarker,
   type FormatOptions,
   type MermaidSetting,
-  RULE_DEFAULTS,
   type ResolvedRules,
   type RuleId,
   bodyLineToFileLine,
+  defaultSeverityOn,
   extractMermaidBlocks,
   fixBlockBody,
   formatText,
@@ -22,7 +22,7 @@ import type { Rule, RuleOnError, RuleParams } from 'markdownlint';
 // One markdownlint rule per core check (mirroring ESLint / textlint / markdownlint
 // itself, which all use one rule per check rather than severity buckets). Each
 // rule's NAME mirrors its core rule id (`mermaid-<id>`, plus `mermaid-syntax` for
-// the parse check), so there's no separate numbering scheme to maintain — the
+// the parse check, and `mermaid-warnings` as itself rather than doubled), so there's no separate numbering scheme to maintain — the
 // only stability contract is core's rule ids, which the CLI already depends on.
 //
 // markdownlint has no severity levels (a rule reports or it doesn't) and a rule
@@ -35,7 +35,10 @@ import type { Rule, RuleOnError, RuleParams } from 'markdownlint';
 /**
  * Force every core semantic rule to a surfacing severity for the shared pass.
  * Severity is irrelevant downstream — each rule filters by `ruleId` and reports
- * whatever it owns — so registration, not severity, is the real gate.
+ * whatever it owns — so registration, not severity, is the real gate. Built by
+ * hand, so core reads it literally: a rule `off` by default on mermaid 13
+ * (`frontmatter-must-be-first`) runs there too, and registering it is what
+ * turns it on.
  */
 const ALL_ON: ResolvedRules = Object.fromEntries(
   ALL_RULE_IDS.map((id) => [id, 'error']),
@@ -521,10 +524,19 @@ const formatRule: Rule = {
   },
 };
 
+/**
+ * The markdownlint name of a core rule: `mermaid-<id>`, except
+ * `mermaid-warnings`, which already starts with `mermaid-` and keeps its id
+ * rather than become `mermaid-mermaid-warnings`.
+ */
+function markdownlintName(id: RuleId): string {
+  return id === 'mermaid-warnings' ? id : `mermaid-${id}`;
+}
+
 const semanticRules = Object.fromEntries(
   ALL_RULE_IDS.map((id) => [
     id,
-    makeRule(`mermaid-${id}`, id, RULE_DESCRIPTIONS[id]),
+    makeRule(markdownlintName(id), id, RULE_DESCRIPTIONS[id]),
   ]),
 ) as Record<RuleId, Rule>;
 
@@ -549,15 +561,17 @@ export const all: Rule[] = [
 ];
 
 /**
- * Syntax + every core rule whose default severity isn't `off` (i.e. core's
- * default-on set). Excludes the higher-false-positive `off`-by-default rules
- * (`no-orphan-nodes`, `prefer-explicit-participants`) and the report-only
- * `mermaid-format` — opt into those via `all` or by registering them
- * individually.
+ * Syntax + every core rule whose default severity on mermaid 13 isn't `off`
+ * (i.e. core's default-on set, as the CLI lints with its bundled mermaid 13).
+ * Excludes the higher-false-positive `off`-by-default rules
+ * (`no-orphan-nodes`, `prefer-explicit-participants`), the portability check
+ * `frontmatter-must-be-first` (`off` by default on mermaid 13; a project on
+ * mermaid 12 registers it itself) and the report-only `mermaid-format` — opt
+ * into those via `all` or by registering them individually.
  */
 export const recommended: Rule[] = [
   syntaxRule,
-  ...ALL_RULE_IDS.filter((id) => RULE_DEFAULTS[id] !== 'off').map(
+  ...ALL_RULE_IDS.filter((id) => defaultSeverityOn(id, 13) !== 'off').map(
     (id) => semanticRules[id],
   ),
 ];

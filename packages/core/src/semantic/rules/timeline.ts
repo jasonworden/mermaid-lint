@@ -68,7 +68,7 @@ export const timelineEmptySection: Rule = {
 export const timelineEmptyEvent: Rule = {
   id: 'timeline-empty-event',
   appliesTo: isTimeline,
-  evaluate: ({ lines }) => {
+  evaluate: ({ lines, major }) => {
     const findings: RuleFinding[] = [];
     for (let i = 0; i < lines.length; i++) {
       const trimmed = lines[i].trim();
@@ -78,13 +78,19 @@ export const timelineEmptyEvent: Rule = {
       const hasEmptyEvent = fields
         .slice(1)
         .some((event) => event.trim().length === 0);
-      if (hasEmptyEvent) {
-        findings.push({
-          message:
-            'time period has an empty event (a blank `:` field); it renders as an empty event bubble.',
-          line: i + 1,
-        });
-      }
+      if (!hasEmptyEvent) continue;
+      // mermaid 13 reads a line that ends in `:` as continuing on the next
+      // one: that line becomes one more event of this period.
+      const swallows =
+        major >= 13 &&
+        fields[fields.length - 1].trim().length === 0 &&
+        (lines[i + 1]?.trim().length ?? 0) > 0;
+      findings.push({
+        message: swallows
+          ? 'time period ends in an empty event (a trailing `:`); mermaid 13 reads the next line as one more event of this period, so what that line declares is lost.'
+          : 'time period has an empty event (a blank `:` field); it renders as an empty event bubble.',
+        line: i + 1,
+      });
     }
     return findings;
   },

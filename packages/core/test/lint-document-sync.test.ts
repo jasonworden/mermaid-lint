@@ -123,6 +123,33 @@ describe('lintDocumentSync', () => {
     expect(all(r).map((d) => d.ruleId)).toContain('no-self-loop');
   });
 
+  // A mermaid 13 warning is dropped only where the rule it maps to reports
+  // the same line (MERMAID_WARNING_OVERLAPS); both paths decide it alike.
+  it("reports mermaid's warnings where no rule reports their line", async () => {
+    const venn = `venn-beta\n  set A: ${'9'.repeat(155)}\n  set B\n`;
+    expect(
+      all(await both('a.mmd', venn)).map((d) => [d.line, d.ruleId]),
+    ).toEqual([
+      [1, 'no-experimental'],
+      [2, 'mermaid-warnings'],
+    ]);
+    const negative = 'sankey-beta\nA,B,10\nB,C,-5\n';
+    expect(
+      all(await both('a.mmd', negative)).map((d) => [d.line, d.ruleId]),
+    ).toEqual([
+      [1, 'no-experimental'],
+      [3, 'sankey-non-positive-value'],
+    ]);
+    const suppressed =
+      'sankey-beta\nA,B,10\n%% mermaid-lint-disable-next-line sankey-non-positive-value: a refund\nB,C,-5\n';
+    expect(
+      all(await both('a.mmd', suppressed)).map((d) => [d.line, d.ruleId]),
+    ).toEqual([
+      [1, 'no-experimental'],
+      [4, 'mermaid-warnings'],
+    ]);
+  });
+
   it('honors a diagram directive on a syntax error', async () => {
     const r = await both(
       'a.mmd',
@@ -202,11 +229,11 @@ describe('lintDocumentSync', () => {
     }
   });
 
-  // mermaid 13 accepts a body with something above its frontmatter, so no real
-  // diagram makes it restate `frontmatter-must-be-first` (as mermaid 12 does).
-  // A stub that rejects the `---` line, as 12 does, holds both paths to
-  // dropping the finding.
-  it('drops a semantic finding that restates the syntax error', async () => {
+  // `frontmatter-must-be-first` is off by default on mermaid 13 (13 reads the
+  // frontmatter and draws the diagram), so on 13 neither path reports it. A
+  // stub 13 that rejects the `---` line, as 12 does, holds both paths to the
+  // syntax error alone.
+  it('reports only the syntax error for misplaced frontmatter a mermaid 13 rejects', async () => {
     const stub = await makeStubMermaid13Project(`function check(text) {
   if (text.includes('%% a note'))
     throw Object.assign(new Error('frontmatter must open the diagram'), {
@@ -243,10 +270,8 @@ export function createMermaid() {
     const r = await both('doc.md', text, undefined, undefined, via);
     expect(all(r).map((d) => [d.line, d.ruleId])).toEqual([[5, 'mermaid']]);
 
-    // Non-vacuous: the real mermaid 13 accepts it, so the finding is reported.
+    // The real mermaid 13 accepts it, and the rule is off by default there.
     const real = await both('doc.md', text);
-    expect(all(real).map((d) => [d.line, d.ruleId])).toEqual([
-      [5, 'frontmatter-must-be-first'],
-    ]);
+    expect(all(real)).toEqual([]);
   });
 });

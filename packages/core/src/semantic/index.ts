@@ -5,6 +5,7 @@ import {
   RULE_DEFAULTS,
   type ResolvedRules,
   type RuleId,
+  severityOn,
 } from '../rules.js';
 import { type SuppressionIndex, buildSuppressionIndex } from '../suppress.js';
 import { RULES } from './registry.js';
@@ -66,6 +67,37 @@ function blankFrontmatter(lines: string[]): string[] {
 }
 
 /**
+ * Blank a frontmatter block that only `%%` comments or blank lines precede,
+ * as mermaid 13 reads it, and return the lines and the block with the type
+ * named by the header below it.
+ *
+ * mermaid 12 strips frontmatter only at the very start of a body, so there a
+ * `---` after a comment is the header, the block's type is `---`, and
+ * `frontmatter-must-be-first` reports it. mermaid 13 reads the frontmatter
+ * there too and draws the diagram, so without this every rule for the
+ * diagram's own type would skip it. The comments above stay: a suppression
+ * directive among them still applies. The `---` line is returned too, for
+ * `frontmatter-must-be-first`, which on 13 is a portability check.
+ */
+function blankMisplacedFrontmatter(
+  block: Block,
+  lines: string[],
+): { block: Block; lines: string[]; misplacedFrontmatterLine?: number } {
+  const header = locateHeader(lines);
+  if (header.text !== '---') return { block, lines };
+  const open = header.line - 1;
+  const close = lines.findIndex((l, i) => i > open && l.trim() === '---');
+  if (close === -1) return { block, lines };
+  const blanked = lines.map((line, i) => (i >= open && i <= close ? '' : line));
+  const type = locateHeader(blanked).text.split(/\s+/)[0] || 'unknown';
+  return {
+    block: { ...block, type },
+    lines: blanked,
+    misplacedFrontmatterLine: header.line,
+  };
+}
+
+/**
  * Run every semantic rule over a parsed {@link Block} and return all findings.
  * Each rule decides its own applicability (by diagram type), reads its severity
  * from `rules` (skipping when `off`), and honors suppression directives via the
@@ -76,6 +108,10 @@ function blankFrontmatter(lines: string[]): string[] {
  * @param index - Suppression index to consult. Callers that already built one
  *   (`blockToDiagnostics`) pass it in so directives are parsed once; direct
  *   callers get one built here.
+ * @param major - The major version of the mermaid that validates the block
+ *   (13, bundled, by default). A rule that holds on one major only is skipped
+ *   on the other, and one that is off by default on it runs only where
+ *   `rules` turns it on.
  * @returns Any {@link SemanticWarning}s found (empty when none apply).
  * @public
  */
@@ -83,25 +119,36 @@ export function checkSemantics(
   block: Block,
   rules: ResolvedRules = RULE_DEFAULTS,
   index?: SuppressionIndex,
+  major = 13,
 ): SemanticWarning[] {
   const rawLines = block.body.split('\n');
   const suppression =
     index ?? buildSuppressionIndex(rawLines, block.fileDirectives);
-  const lines = blankFrontmatter(rawLines);
+  const read: ReturnType<typeof blankMisplacedFrontmatter> =
+    major >= 13
+      ? blankMisplacedFrontmatter(block, blankFrontmatter(rawLines))
+      : { block, lines: blankFrontmatter(rawLines) };
+  const { lines } = read;
   const header = locateHeader(lines);
   const ctx: RuleContext = {
-    block,
+    block: read.block,
     lines,
     headerLine: header.line,
     headerText: header.text,
     fileLine: (bodyLine) => bodyLineToFileLine(block, bodyLine),
+    major,
+    ...(read.misplacedFrontmatterLine === undefined
+      ? {}
+      : { misplacedFrontmatterLine: read.misplacedFrontmatterLine }),
   };
   const out: SemanticWarning[] = [];
 
   for (const rule of RULES) {
-    const severity = rules[rule.id];
+    // `off` too where the rule does not run on this major, or is off by
+    // default on it and `rules` leaves it at that (see `severityOn`).
+    const severity = severityOn(rules, rule.id, major);
     if (severity === 'off') continue;
-    if (!rule.appliesTo(block)) continue;
+    if (!rule.appliesTo(read.block)) continue;
     for (const f of rule.evaluate(ctx)) {
       if (suppression.isSuppressed(rule.id, f.line)) continue;
       out.push({ rule: rule.id, severity, message: f.message, line: f.line });

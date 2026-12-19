@@ -45,7 +45,7 @@ export const pieDuplicateLabel: Rule = {
         seen.set(slice.label, slice.line);
       } else {
         findings.push({
-          message: `pie slice "${slice.label}" is defined more than once (first on line ${fileLine(firstLine)}); duplicate labels render as separate slices and are usually a copy-paste mistake.`,
+          message: `pie slice "${slice.label}" is defined more than once (first on line ${fileLine(firstLine)}); mermaid keeps the first value and ignores this one, so the slice is drawn once, at the first value.`,
           line: slice.line,
         });
       }

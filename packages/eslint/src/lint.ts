@@ -4,6 +4,7 @@ import {
   type FenceMarker,
   type ResolvedRules,
   lintDocumentSync,
+  resolveRules,
 } from '@mermaid-lint/core';
 import { injectedComments } from './injected.js';
 import { NOT_READY } from './language.js';
@@ -12,11 +13,12 @@ import { getHandle } from './state.js';
 /**
  * Every core rule at a reporting severity for the one shared pass. Each ESLint
  * rule then reports only its own findings, so ESLint's severity, not this
- * one, decides what the user sees.
+ * one, decides what the user sees. Resolved as configuration, so a rule that
+ * is off by default on mermaid 13 runs too.
  */
-const ALL_ON: ResolvedRules = Object.fromEntries(
-  ALL_RULE_IDS.map((id) => [id, 'error']),
-) as ResolvedRules;
+const ALL_ON: ResolvedRules = resolveRules({
+  rules: Object.fromEntries(ALL_RULE_IDS.map((id) => [id, 'error'])),
+});
 
 /**
  * Core's pass per source code object. ESLint gives every rule the same object

@@ -14,8 +14,20 @@ Tune rules through the `rules` config key. Most rules default to `warn`. Four
 default to `error`, because none leaves a judgment call to the reader:
 `duplicate-ids` (Mermaid renders the wrong result),
 `eventmodeling-undefined-frame` (Mermaid drops the arrow, which never renders),
-`venn-no-sets` (Mermaid's renderer throws, so the diagram never appears), and
-`frontmatter-must-be-first` (Mermaid does not render the diagram at all).
+`venn-no-sets` (no set is drawn: mermaid 12's renderer throws, and mermaid 13
+draws the title alone), and `frontmatter-must-be-first` (mermaid 12 does not
+render the diagram at all; `off` by default on mermaid 13, below).
+
+The rules were written against mermaid 12 and checked again on mermaid 13,
+which mermaid-lint bundles. Three run only when a project's mermaid 12 lints:
+`c4-undefined-relationship-endpoint`, `sankey-self-loop` and
+`xychart-no-series`, because mermaid 13 rejects those diagrams itself.
+`frontmatter-must-be-first` runs on both but is `off` by default on mermaid
+13, which reads frontmatter below a comment or blank line and draws the
+diagram: turn it on with `"frontmatter-must-be-first": "warn"` (or `"error"`)
+to keep diagrams portable to a renderer that still runs mermaid 12 or older.
+A few others say something different on each, where the two draw the defect
+differently; [mermaid 13](mermaid-13.md#semantic-rules) lists them.
 
 ## Rule Reference
 
@@ -32,7 +44,7 @@ The groups are `RULE_GROUPS` in `packages/core/src/rules.ts`, and
 
 | Diagram type | Rules |
 |---|---|
-| General | [`prefer-flowchart`](https://mermaidlint.com/rules/prefer-flowchart/), [`require-direction`](https://mermaidlint.com/rules/require-direction/), [`no-experimental`](https://mermaidlint.com/rules/no-experimental/), [`frontmatter-must-be-first`](https://mermaidlint.com/rules/frontmatter-must-be-first/) (`error`), [`click-target-not-found`](https://mermaidlint.com/rules/click-target-not-found/) (`off`) |
+| General | [`prefer-flowchart`](https://mermaidlint.com/rules/prefer-flowchart/), [`require-direction`](https://mermaidlint.com/rules/require-direction/), [`no-experimental`](https://mermaidlint.com/rules/no-experimental/), [`frontmatter-must-be-first`](https://mermaidlint.com/rules/frontmatter-must-be-first/) (`error`; `off` on mermaid 13), [`click-target-not-found`](https://mermaidlint.com/rules/click-target-not-found/) (`off`) |
 | Flowchart | [`duplicate-ids`](https://mermaidlint.com/rules/duplicate-ids/) (`error`), [`no-duplicate-edges`](https://mermaidlint.com/rules/no-duplicate-edges/), [`no-self-loop`](https://mermaidlint.com/rules/no-self-loop/), [`no-empty-labels`](https://mermaidlint.com/rules/no-empty-labels/), [`no-orphan-nodes`](https://mermaidlint.com/rules/no-orphan-nodes/) (`off`), [`no-duplicate-node-declarations`](https://mermaidlint.com/rules/no-duplicate-node-declarations/) |
 | Sequence diagram | [`no-activate-without-deactivate`](https://mermaidlint.com/rules/no-activate-without-deactivate/), [`prefer-explicit-participants`](https://mermaidlint.com/rules/prefer-explicit-participants/) (`off`), [`sequence-duplicate-participant`](https://mermaidlint.com/rules/sequence-duplicate-participant/) |
 | Class diagram | [`class-duplicate-class`](https://mermaidlint.com/rules/class-duplicate-class/), [`no-duplicate-methods`](https://mermaidlint.com/rules/no-duplicate-methods/) |
@@ -117,9 +129,15 @@ docs/flow.mmd:3:9: warning: mermaid-warnings: Style applied to unknown node "pay
 
 It is a rule like the others: `rules`, `strict` and suppression directives
 apply to it. Where one of mermaid-lint's own rules reports the same defect
-(`GIT_DUPLICATE_ID` and `gitgraph-duplicate-commit-id`, say), the warning is
-left out while that rule is on, so the defect is reported once; the map is
-`MERMAID_WARNING_OVERLAPS` in `packages/core/src/validate13.ts`. mermaid 12
+(`GIT_DUPLICATE_ID` and `gitgraph-duplicate-commit-id`, say) on the same line,
+the warning is left out, so the defect is reported once; the map is
+`MERMAID_WARNING_OVERLAPS` in `packages/core/src/validate13.ts`. Where that
+rule is off, did not report the line, or a directive suppressed its finding
+there, the warning is reported. That holds for the CLI and every adapter that
+takes a `rules` map, but not for markdownlint and the ESLint plugin, which run
+one shared pass with every rule on: there the warning is always left out, so a
+defect is reported only if its specific rule is registered (markdownlint) or
+on (ESLint). mermaid 12
 returns no warnings, so on the legacy pipeline the rule reports nothing. See
 [mermaid 13](mermaid-13.md#warnings) for which warnings are left out.
 
@@ -162,9 +180,11 @@ from laying out one diagram, put `%% mermaid-lint-fmt: off` on a line of its
 own anywhere in it. It turns off formatting, not linting, for the whole
 diagram.
 
-**Directives must sit below any YAML frontmatter.** Mermaid only recognizes
-frontmatter at the very start of a diagram, so a comment above it breaks
-rendering:
+**Directives must sit below any YAML frontmatter.** mermaid 12 only
+recognizes frontmatter at the very start of a diagram, so a comment above it
+breaks rendering there (mermaid 13 reads frontmatter below comments and blank
+lines, and draws the diagram; turn `frontmatter-must-be-first` on to be told
+about one anyway):
 
 ```
 ---
@@ -175,8 +195,8 @@ flowchart LR
   A[Start] --> B[End]
 ```
 
-mermaid-lint reports this placement mistake either way, but how depends on the
-diagram type. For most types — flowcharts, sequence, class, state and ER
+On mermaid 12, mermaid-lint reports this placement mistake either way, but how
+depends on the diagram type. For most types — flowcharts, sequence, class, state and ER
 diagrams among them — mermaid's own parser rejects the misplaced block, so it
 is a syntax error. A few types (`pie`, `gitGraph`, `packet-beta`,
 `architecture-beta`, `radar-beta`, `eventmodeling`, `wardley-beta`) still parse

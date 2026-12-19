@@ -80,14 +80,27 @@ const MERMAID_WARNINGS_RULE = 'mermaid-warnings' satisfies RuleId;
 
 /**
  * Where a warning mermaid 13 returns names a defect one of mermaid-lint's own
- * rules reports: the warning is dropped while that rule is not `off`, so one
- * defect is reported once. Keyed by mermaid's code, or by the code and the
- * first word of the statement the warning starts on where one code covers two
- * rules (`VENN_DUPLICATE` is a repeated `set` or a repeated `union`).
+ * rules reports. The key is mermaid's code, or the code, a space and the word
+ * at the start of the warning's range where one code covers two rules
+ * (`VENN_DUPLICATE` starts on a repeated `set` or a repeated `union`
+ * statement); the value is the rule.
  *
- * Found by running every rule example's `incorrect` diagram and every parity
- * fixture through mermaid 13.0.0 and listing the codes; each entry has a test
- * in `validate13.test.ts`.
+ * A mapped warning is dropped when that rule reported a finding on the same
+ * body line of the same block, so one defect is reported once. Anywhere else
+ * it is reported: the rule is `off`, does not run on the major, did not report
+ * that line, or its finding there was suppressed by a directive (a directive
+ * naming `mermaid-warnings`, or `all`, still suppresses the warning). So a
+ * code can be listed though it covers inputs the rule does not flag:
+ * `VENN_INVALID_SIZE` also covers a size too large to lay out (155 digits or
+ * so), and `SANKEY_INVALID_VALUE` a value that is not a number (`A,B,abc`);
+ * no rule reports either, so the warning does.
+ *
+ * Found by running every rule example's `incorrect` diagram, every rule test's
+ * fixtures and every parity fixture through mermaid 13.0.0 and listing the
+ * codes. On every entry's test input in `validate13.test.ts` (and on repeats,
+ * reversed declarations and multi-statement lines probed alongside), mermaid
+ * puts the warning on the line the rule reports, so no entry needs a second
+ * line to match.
  *
  * @internal
  */
@@ -102,8 +115,13 @@ export const MERMAID_WARNING_OVERLAPS: Readonly<Record<string, RuleId>> = {
   REQUIREMENT_UNKNOWN_NODE: 'requirement-undefined-reference',
   'VENN_DUPLICATE set': 'venn-duplicate-set',
   'VENN_DUPLICATE union': 'venn-duplicate-union',
+  REQUIREMENT_SHARED_NAME: 'requirement-duplicate-name',
+  SANKEY_INVALID_VALUE: 'sankey-non-positive-value',
   VENN_EMPTY: 'venn-no-sets',
+  VENN_INVALID_SIZE: 'venn-non-positive-size',
+  WARDLEY_EVOLVE_PIPELINE_COMPONENT: 'wardley-undefined-component',
   WARDLEY_LINK_DROPPED: 'wardley-undefined-component',
+  WARDLEY_UNKNOWN_TARGET: 'wardley-undefined-component',
 };
 
 /** The rule of mermaid-lint's own that reports what `warning` names, if any. */
@@ -124,10 +142,12 @@ function overlappingRule(
  * Turn the warnings mermaid 13 returned for a block into `mermaid-warnings`
  * findings, as the semantic pass turns a rule's findings into warnings: at the
  * rule's resolved severity, nothing when it is `off`, and none on a line a
- * suppression directive covers. A warning that one of mermaid-lint's own rules
- * already reports is dropped while that rule is on (see
+ * suppression directive covers. A warning is dropped where `reported`, the
+ * block's semantic findings, has one of the rule it maps to on its line (see
  * {@link MERMAID_WARNING_OVERLAPS}).
  *
+ * @param reported - The findings the semantic pass reported for the block,
+ *   suppressed ones already left out.
  * @internal
  */
 export function mermaidWarningFindings(
@@ -135,6 +155,7 @@ export function mermaidWarningFindings(
   body: string,
   rules: ResolvedRules,
   index: SuppressionIndex,
+  reported: readonly SemanticWarning[],
 ): SemanticWarning[] {
   const severity = rules[MERMAID_WARNINGS_RULE];
   if (severity === 'off' || warnings.length === 0) return [];
@@ -142,7 +163,7 @@ export function mermaidWarningFindings(
   const out: SemanticWarning[] = [];
   for (const w of warnings) {
     const own = overlappingRule(w, lines);
-    if (own !== undefined && rules[own] !== 'off') continue;
+    if (reported.some((f) => f.rule === own && f.line === w.line)) continue;
     if (index.isSuppressed(MERMAID_WARNINGS_RULE, w.line)) continue;
     out.push({
       rule: MERMAID_WARNINGS_RULE,
@@ -166,6 +187,10 @@ const isBlankOrComment = (line: string): boolean =>
  * comment line closes the diagram that is the comment (`B -->` followed by
  * `%% done` is reported on the comment). The defect is on the line above it,
  * where the text the parser wanted is missing.
+ *
+ * This assumes any error reported on a trailing `%%` or blank line is an
+ * end-of-text error: on 13.0.0 a malformed trailing directive yields a
+ * warning, not an error, so nothing else lands there.
  */
 function onContentLine(error: ValidationError, text: string): ValidationError {
   if (error.line === undefined) return error;

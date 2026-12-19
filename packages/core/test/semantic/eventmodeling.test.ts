@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseEventModeling } from '../../src/semantic/index.js';
 import { block } from './helpers.js';
-import { only } from './helpers.js';
+import { only, only12 } from './helpers.js';
 
 // A whole `eventmodeling` body, as a block the rules will accept. The header is
 // always body line 1 here, so a frame declared on the Nth source row reports
@@ -22,6 +22,20 @@ describe('eventmodeling-undefined-frame rule', () => {
     // The renderer drops the relation without a diagnostic — the message says
     // so, and a reword that softened this into "may not render" would be wrong.
     expect(findings[0].message).toContain('never renders');
+  });
+
+  it('says mermaid 13 warns, and mermaid 12 drops the relation silently', () => {
+    // mermaid 13.0.0 warns (EVENTMODELING_UNKNOWN_SOURCE, which this rule
+    // stands in for); mermaid 12.4.1 drops the relation with no diagnostic.
+    const b = em('  tf 1 ui Screen', '  tf 2 cmd DoIt ->> 99');
+    const [on13] = only(b, 'eventmodeling-undefined-frame');
+    const [on12] = only12(b, 'eventmodeling-undefined-frame');
+    expect(on13.message).toContain(
+      'mermaid 13 drops the relation and only warns',
+    );
+    expect(on13.message).not.toContain('silently');
+    expect(on12.message).toContain('drops the relation silently');
+    for (const w of [on13, on12]) expect(w.message).toContain('never renders');
   });
 
   it('stays silent when every source is declared', () => {
@@ -106,8 +120,13 @@ describe('eventmodeling-invalid-flow rule', () => {
     expect(findings[0].message).toContain(
       'may only be sourced from cmd/command',
     );
-    // The validator ships but never runs — the message's whole reason to exist.
-    expect(findings[0].message).toContain('never runs it');
+    // mermaid 13 draws the flow and only warns (EVENTMODELING_INVALID_SOURCE,
+    // which this rule stands in for); mermaid 12's validator ships but never
+    // runs, which was the message's whole reason to exist there.
+    expect(findings[0].message).toContain('mermaid 13 draws the flow');
+    expect(only12(b, 'eventmodeling-invalid-flow')[0].message).toContain(
+      'never runs it',
+    );
   });
 
   it('stays silent on a diagram that walks every legal flow', () => {

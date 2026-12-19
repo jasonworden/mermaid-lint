@@ -267,11 +267,21 @@ function runExplain(args: string[]): number {
     );
     return 2;
   }
-  const { defaultSeverity, docsScope, description, examples, docsUrl } =
-    explainRule(ruleArg);
+  const {
+    defaultSeverity,
+    docsScope,
+    description,
+    examples,
+    docsUrl,
+    offByDefaultOn,
+  } = explainRule(ruleArg);
+  const severity =
+    offByDefaultOn === undefined
+      ? defaultSeverity
+      : `${defaultSeverity}; off by default on mermaid ${offByDefaultOn.join(', ')}`;
   const indent = (source: string) => source.replace(/^(?=.)/gm, '    ');
   process.stdout.write(
-    `${chalk.bold(ruleArg)} (${defaultSeverity}, ${docsScope})\n\n${formatRuleDescription(description)}.\n\nIncorrect:\n\n${indent(examples.incorrect)}\n\nCorrect:\n\n${indent(examples.correct)}\n\nConfigure: rules: { "${ruleArg}": "off" | "warn" | "error" }\nDocs: ${docsUrl}\n`,
+    `${chalk.bold(ruleArg)} (${severity}, ${docsScope})\n\n${formatRuleDescription(description)}.\n\nIncorrect:\n\n${indent(examples.incorrect)}\n\nCorrect:\n\n${indent(examples.correct)}\n\nConfigure: rules: { "${ruleArg}": "off" | "warn" | "error" }\nDocs: ${docsUrl}\n`,
   );
   return 0;
 }

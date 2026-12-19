@@ -124,8 +124,9 @@ describe('blockToDiagnostics', () => {
 
   // https://github.com/jasonworden/mermaid-lint/issues/123 — the diagram
   // parses, so before this rule the whole document came back clean. Still true
-  // under mermaid 12 for the Langium grammars, pie among them.
-  it('reports frontmatter-must-be-first as an error diagnostic', async () => {
+  // under mermaid 12 for the Langium grammars, pie among them. On 13, which
+  // draws the diagram, the rule is off by default (tested below).
+  it('reports frontmatter-must-be-first as an error diagnostic on mermaid 12', async () => {
     const text = [
       '# Doc',
       '',
@@ -138,7 +139,7 @@ describe('blockToDiagnostics', () => {
       '  "A" : 40',
       '```',
     ].join('\n');
-    const diags = await lintMarkdown('doc.md', text);
+    const diags = await lintMarkdown12('doc.md', text);
     expect(diags).toHaveLength(1);
     expect(diags[0].ruleId).toBe('frontmatter-must-be-first');
     expect(diags[0].severity).toBe('error');
@@ -172,9 +173,10 @@ describe('blockToDiagnostics', () => {
     );
   });
 
-  // mermaid 13 accepts a comment above the frontmatter, so there the rule's
-  // finding is the only report.
-  it('reports misplaced frontmatter through the rule on mermaid 13', async () => {
+  // mermaid 13 reads frontmatter below a comment and draws the diagram with
+  // its title, so by default there is nothing to report; the diagram's own
+  // rules still run, at file lines.
+  it('reports nothing for misplaced frontmatter on mermaid 13, and checks the diagram below it', async () => {
     const text = [
       '# Doc',
       '',
@@ -187,11 +189,50 @@ describe('blockToDiagnostics', () => {
       '  A --> B',
       '```',
     ].join('\n');
-    const diags = await lintMarkdown('doc.md', text);
-    expect(diags).toHaveLength(1);
-    expect(diags[0].ruleId).toBe('frontmatter-must-be-first');
-    expect(diags[0].severity).toBe('error');
-    expect(diags[0].line).toBe(5);
+    expect(await lintMarkdown('doc.md', text)).toEqual([]);
+
+    const duplicate = text.replace(
+      '  A --> B',
+      '  A[Start] --> B\n  A[Begin] --> C',
+    );
+    const diags = await lintMarkdown('doc.md', duplicate);
+    expect(diags.map((d) => [d.line, d.ruleId])).toEqual([
+      [10, 'duplicate-ids'],
+    ]);
+  });
+
+  // On mermaid 13 the rule is off by default, a portability check a config
+  // turns on; it reports the `---` at its file line, fenced or not.
+  it('reports misplaced frontmatter on mermaid 13 once rules turn the rule on', async () => {
+    const body = ['%% a note', '---', 'title: T', '---', 'pie', '  "A" : 40'];
+    const rules = resolveRules({
+      rules: { 'frontmatter-must-be-first': 'warn' },
+    });
+    const message =
+      'frontmatter is not the first thing in the diagram; mermaid 13 reads it, but mermaid 12 and older do not. Move the `---` block to the top if the diagram must render on an older mermaid.';
+    const fencedText = ['# Doc', '', '```mermaid', ...body, '```'].join('\n');
+    expect(await lintMarkdown('doc.md', fencedText, {}, rules)).toEqual([
+      {
+        line: 5,
+        column: 1,
+        message,
+        ruleId: 'frontmatter-must-be-first',
+        severity: 'warning',
+      },
+    ]);
+    expect(
+      await lintMarkdown('a.mmd', `${body.join('\n')}\n`, {}, rules),
+    ).toEqual([
+      {
+        line: 2,
+        column: 1,
+        message,
+        ruleId: 'frontmatter-must-be-first',
+        severity: 'warning',
+      },
+    ]);
+    // Off by default: the same file with no config is clean.
+    expect(await lintMarkdown('doc.md', fencedText)).toEqual([]);
   });
 
   it('reports nothing when the frontmatter opens the diagram', async () => {
@@ -230,13 +271,13 @@ describe('blockToDiagnostics', () => {
       '',
       ...block,
     ].join('\n');
-    const diags = await lintMarkdown('doc.md', text);
+    const diags = await lintMarkdown12('doc.md', text);
     expect(diags.some((d) => d.ruleId === 'frontmatter-must-be-first')).toBe(
       false,
     );
 
     // Non-vacuous: the same document without the directive still reports.
-    const without = await lintMarkdown('doc.md', block.join('\n'));
+    const without = await lintMarkdown12('doc.md', block.join('\n'));
     expect(without.some((d) => d.ruleId === 'frontmatter-must-be-first')).toBe(
       true,
     );

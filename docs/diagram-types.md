@@ -1,6 +1,6 @@
 # Diagram types
 
-mermaid-lint validates all 32 Mermaid diagram types with mermaid's own
+mermaid-lint validates all 35 Mermaid diagram types with mermaid's own
 `mermaid.parse()`. None of them is passed through unchecked. Some other
 linters (for example [`maid`](https://github.com/egoist/maid)) validate 5
 types and pass everything else, including gantt, erDiagram, journey, mindmap
@@ -45,11 +45,14 @@ diagram type, and each rule's page names the types it checks.
 | [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad-beta` | Experimental, [note](#railroad) |
 | [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin-beta` | Experimental |
 | [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase-beta` | Experimental, [note](#use-case) |
-| ZenUML | `zenuml` | Syntax only, [note](#zenuml) |
+| [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | Syntax only, [note](#zenuml) |
+| [JSON](https://mermaid.js.org/syntax/json.html) | `json` / `json-beta` | Syntax only, [note](#json-and-yaml) |
+| [YAML](https://mermaid.js.org/syntax/json.html) | `yaml` / `yaml-beta` | Syntax only, [note](#json-and-yaml) |
 
 *Experimental* is every `*-beta` keyword. The
 [`no-experimental`](https://mermaidlint.com/rules/no-experimental/) rule warns
-on all of them, without any per-type wiring.
+on all of them, without any per-type wiring. *Syntax only* is a type mermaid
+13 added, which mermaid validates and mermaid-lint has no rules for.
 
 ## Notes
 
@@ -101,7 +104,7 @@ Needs mermaid 12.0 or later.
 ### ZenUML
 
 mermaid 13 bundles ZenUML, so a `zenuml` block gets mermaid's own verdict.
-mermaid-lint has no semantic rules for it, and `fmt` only trims it.
+mermaid-lint has no semantic rules for it, and `fmt` leaves it as written.
 
 mermaid 12 does not bundle it (it needs the separate
 [`@mermaid-js/mermaid-zenuml`](https://www.npmjs.com/package/@mermaid-js/mermaid-zenuml)
@@ -111,11 +114,13 @@ broken one is reported as ``unknown diagram type `zenuml` `` rather than at
 its defect. See
 [#212](https://github.com/jasonworden/mermaid-lint/issues/212).
 
-### Types new in mermaid 13
+### JSON and YAML
 
-mermaid 13 also parses `json` and `yaml` blocks as diagrams. They get
-mermaid's verdict like any other type, but they are not in the table yet:
-mermaid-lint has no name, rules or formatting for them.
+New in mermaid 13, which draws a JSON or YAML document as a tree, and in beta
+there. A block gets mermaid's own verdict; mermaid-lint has no semantic rules
+for either, and `fmt` leaves them as written. `no-experimental` flags the
+`json-beta` and `yaml-beta` spellings. mermaid 12 has neither, and reports
+each as an unknown diagram type.
 
 ## Why mermaid is pinned
 

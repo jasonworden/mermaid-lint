@@ -16,6 +16,8 @@ export {
   ALL_RULE_IDS,
   RULE_DEFAULTS,
   RULE_GROUPS,
+  defaultSeverityOn,
+  effectiveRules,
   explainRule,
   isRuleId,
   isRuleSeverity,
@@ -25,6 +27,7 @@ export {
 export type {
   EmittedSeverity,
   ResolvedRules,
+  MermaidMajor,
   RuleDocsScope,
   RuleExample,
   RuleGroup,

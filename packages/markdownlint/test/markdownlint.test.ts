@@ -79,6 +79,81 @@ describe('@mermaid-lint/markdownlint exports', () => {
   });
 });
 
+describe('@mermaid-lint/markdownlint — mermaid-warnings', () => {
+  // mermaid 13 warns about a `style` naming a node that does not exist, and
+  // no rule of mermaid-lint's own reports it.
+  const UNKNOWN_STYLE =
+    '```mermaid\nflowchart LR\n  A --> B\n  style pay fill:#f00\n```\n';
+  // A pie label used twice: mermaid 13 warns (PIE_DUPLICATE_SLICE), and so
+  // does mermaid-lint's own `pie-duplicate-label`.
+  const DUPLICATE_SLICE =
+    '```mermaid\npie\n  "Dogs" : 40\n  "Cats" : 30\n  "Dogs" : 25\n```\n';
+
+  it('is named mermaid-warnings, an exception to mermaid-<rule-id>', () => {
+    expect(rules['mermaid-warnings'].names).toEqual(['mermaid-warnings']);
+    const names = all.flatMap((r) => r.names);
+    expect(names).toContain('mermaid-warnings');
+    expect(names).not.toContain('mermaid-mermaid-warnings');
+    expect(recommended.flatMap((r) => r.names)).toContain('mermaid-warnings');
+  });
+
+  it('reports a mermaid warning when registered as mermaid-warnings', async () => {
+    const result = await lintWith(UNKNOWN_STYLE, [rules['mermaid-warnings']]);
+    expect(firedNames(result)).toEqual(new Set(['mermaid-warnings']));
+    expect(result['test.md'][0].errorDetail).toContain('STYLE_UNKNOWN_NODE');
+  });
+
+  // KNOWN GAP: the rules share one validation pass with every core rule on,
+  // so core sees `pie-duplicate-label` report the line and leaves mermaid's
+  // PIE_DUPLICATE_SLICE out. With only `mermaid-warnings` registered, nothing
+  // reports the defect, where the CLI (with `pie-duplicate-label` off) would
+  // report it as `mermaid-warnings`. Registering the specific rule shows it.
+  // Documented in the README ("mermaid-warnings and the shared pass").
+  it('reports nothing for a defect a core rule also reports, unless that rule is registered (known gap)', async () => {
+    const warningsOnly = await lintWith(DUPLICATE_SLICE, [
+      rules['mermaid-warnings'],
+    ]);
+    expect(warningsOnly['test.md']).toEqual([]);
+
+    const withRule = await lintWith(DUPLICATE_SLICE, [
+      rules['mermaid-warnings'],
+      rules['pie-duplicate-label'],
+    ]);
+    expect(firedNames(withRule)).toEqual(
+      new Set(['mermaid-pie-duplicate-label']),
+    );
+  });
+});
+
+describe('@mermaid-lint/markdownlint — frontmatter-must-be-first', () => {
+  // A comment above the frontmatter: mermaid 13 (bundled) reads it, so the
+  // portability rule is off by default there, and registering it turns it on.
+  const MISPLACED =
+    '```mermaid\n%% note\n---\ntitle: T\n---\nflowchart LR\n  A --> B\n```\n';
+
+  it('reports on mermaid 13 when registered', async () => {
+    const result = await lintWith(MISPLACED, [
+      rules['frontmatter-must-be-first'],
+    ]);
+    expect(result['test.md']).toHaveLength(1);
+    expect(result['test.md'][0].ruleNames).toContain(
+      'mermaid-frontmatter-must-be-first',
+    );
+    expect(result['test.md'][0].lineNumber).toBe(3);
+  });
+
+  it('reports through the all bundle', async () => {
+    expect(firedNames(await lintWith(MISPLACED, all))).toContain(
+      'mermaid-frontmatter-must-be-first',
+    );
+  });
+
+  it('is not in recommended, matching the CLI default on mermaid 13', async () => {
+    expect(recommended).not.toContain(rules['frontmatter-must-be-first']);
+    expect((await lintWith(MISPLACED, recommended))['test.md']).toHaveLength(0);
+  });
+});
+
 describe('@mermaid-lint/markdownlint — recommended', () => {
   it('passes on a valid mermaid block', async () => {
     expect((await lintWith(VALID, recommended))['test.md']).toHaveLength(0);

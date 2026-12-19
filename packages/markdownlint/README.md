@@ -33,7 +33,10 @@ Use **`markdownlint-cli2 >= 0.17.0`** — earlier versions bundle a `markdownlin
 ## Rules
 
 Each check is its own markdownlint rule, named after the underlying
-[`@mermaid-lint/core`](https://www.npmjs.com/package/@mermaid-lint/core) rule id:
+[`@mermaid-lint/core`](https://www.npmjs.com/package/@mermaid-lint/core) rule id
+as `mermaid-<rule-id>`. One rule is the exception: core's `mermaid-warnings`,
+which already starts with `mermaid-`, keeps its name rather than become
+`mermaid-mermaid-warnings`.
 
 | Rule name | What it flags | In `recommended`? |
 | --- | --- | --- |
@@ -56,11 +59,34 @@ Each check is its own markdownlint rule, named after the underlying
 | `mermaid-quadrant-missing-y-axis` | A quadrantChart has no y-axis label | ✅ |
 | `mermaid-no-orphan-nodes` | A node is declared but never connected | — (`all` only) |
 | `mermaid-prefer-explicit-participants` | Sequence participant used before being declared | — (`all` only) |
+| `mermaid-frontmatter-must-be-first` | Frontmatter below a comment or blank line, which mermaid 12 does not read | — (`all` only; see below) |
+| `mermaid-warnings` | A warning mermaid 13 returns for a diagram it parses (see [below](#mermaid-warnings-and-the-shared-pass)) | ✅ |
 | `mermaid-format` | Diagram `mermaid-lint fmt` would change (report-only; see [below](#reporting-unformatted-diagrams-mermaid-format)) | — (`all` only) |
 
 **Granularity comes from which rules you register**, not from a config map —
 markdownlint has no severity levels, so a rule simply reports (as an error) when
 it's registered and enabled.
+
+`recommended` follows core's defaults on mermaid 13, the version the CLI
+bundles. So it leaves out `mermaid-frontmatter-must-be-first`, a portability
+check that is `off` by default on mermaid 13, which reads frontmatter wherever
+it sits. A project on mermaid 12, or one whose diagrams must still render
+there, registers `mermaid.rules['frontmatter-must-be-first']` itself (or uses
+`all`); registered, it reports on mermaid 13 too.
+
+### `mermaid-warnings` and the shared pass
+
+Every registered rule reads one validation pass per document, run with every
+core rule on, and each rule reports only its own findings. Core leaves a
+mermaid warning out where one of its own rules reports the same defect on the
+same line (a repeated pie label is both mermaid's `PIE_DUPLICATE_SLICE` and
+`pie-duplicate-label`), so the defect is reported once. In that pass the
+specific rule always runs, so the warning is always left out: if you register
+`mermaid-warnings` but not the specific rule, nothing reports that defect.
+The CLI, with the specific rule `off`, would report it as `mermaid-warnings`.
+To see it, register the specific rule (`mermaid-pie-duplicate-label` here, or
+use `all`), or run the CLI. The pairs are `MERMAID_WARNING_OVERLAPS` in
+`packages/core/src/validate13.ts`.
 
 ## Choosing which rules to run
 

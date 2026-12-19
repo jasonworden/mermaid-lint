@@ -49,7 +49,7 @@ The exit code is non-zero on failure, so it drops straight into CI or a pre-comm
 
 mermaid-lint gives you actual Mermaid validation anywhere you write diagrams:
 
-- 💥 Catches Mermaid **syntax errors** across all **32 diagram types**
+- 💥 Catches Mermaid **syntax errors** across all **35 diagram types**
 - 📍 Reports the precise **line and column** of the error
 - 🧠 Adds opt-in **semantic** warnings like duplicate node IDs
 - 🔧 **Auto-fixes** mechanical issues with `--fix`
@@ -296,14 +296,15 @@ Disable everything for a run with `--no-semantic`.
 
 ## Diagram types
 
-mermaid-lint validates all 32 Mermaid diagram types with mermaid's own
+mermaid-lint validates all 35 Mermaid diagram types with mermaid's own
 parser: `flowchart`/`graph`, `sequenceDiagram`, `classDiagram`,
 `stateDiagram-v2`, `erDiagram`, `pie`, `gantt`, `gitGraph`, `journey`,
 `mindmap`, `quadrantChart`, `requirementDiagram`, `C4Context`, `timeline`,
 `kanban`, `eventmodeling`, `agentflow`, and the experimental `*-beta` types
 (`xychart`, `sankey`, `block`, `packet`, `architecture`, `radar`, `treemap`,
 `venn`, `ishikawa`, `wardley`, `treeView`, `swimlane`, `railroad`, `cynefin`,
-`usecase`). ZenUML gets mermaid's verdict but has no rules of its own.
+`usecase`). ZenUML and mermaid 13's new `json` and `yaml` diagrams get
+mermaid's verdict but have no rules of their own.
 
 See [docs/diagram-types.md](docs/diagram-types.md) for the table, notes on
 each type, and why mermaid is pinned exactly.

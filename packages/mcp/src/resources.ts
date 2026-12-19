@@ -29,17 +29,24 @@ function fence(source: string): string {
   return `\`\`\`mermaid\n${source}\n\`\`\``;
 }
 
-function ruleMarkdown({
-  ruleId,
+/**
+ * A rule's default severity, with the majors it is `off` by default on:
+ * `` `error`; `off` by default on mermaid 13 ``.
+ */
+function defaultLabel({
   defaultSeverity,
-  docsScope,
-  description,
-  examples,
-  docsUrl,
+  offByDefaultOn,
 }: RuleExplanation): string {
+  return offByDefaultOn === undefined
+    ? `\`${defaultSeverity}\``
+    : `\`${defaultSeverity}\`; \`off\` by default on mermaid ${offByDefaultOn.join(', ')}`;
+}
+
+function ruleMarkdown(rule: RuleExplanation): string {
+  const { ruleId, docsScope, description, examples, docsUrl } = rule;
   return `# ${ruleId}
 
-- Default severity: \`${defaultSeverity}\`
+- Default severity: ${defaultLabel(rule)}
 - Diagram types: ${docsScope}
 - Docs: ${docsUrl}
 
@@ -86,8 +93,8 @@ export function ruleDocument(ruleId: string): string {
  */
 export function rulesIndexDocument(): string {
   const items = explainRules().rules.map(
-    ({ ruleId, defaultSeverity, docsScope, description }) =>
-      `- [${ruleId}](${ruleUri(ruleId)}) (\`${defaultSeverity}\`; ${docsScope}): ${description}.`,
+    (rule) =>
+      `- [${rule.ruleId}](${ruleUri(rule.ruleId)}) (${defaultLabel(rule)}; ${rule.docsScope}): ${rule.description}.`,
   );
   return `# mermaid-lint rules
 

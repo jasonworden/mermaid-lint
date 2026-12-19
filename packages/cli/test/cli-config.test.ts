@@ -58,6 +58,28 @@ describe('mermaid-lint CLI', () => {
     expect(r.stdout).toContain('prefer-flowchart');
   });
 
+  it('config rules turn frontmatter-must-be-first on for mermaid 13, at its 12 default too', () => {
+    // A comment above the frontmatter: the bundled mermaid 13 reads it, so the
+    // rule is off by default and only config turns it on.
+    const diagram =
+      '```mermaid\n%% note\n---\ntitle: T\n---\nflowchart LR\n  A-->B\n```\n';
+    const off = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(join(off, 'a.md'), diagram);
+    const byDefault = run([join(off, 'a.md')], off);
+    expect(byDefault.status).toBe(0);
+    expect(byDefault.stdout).not.toContain('frontmatter-must-be-first');
+
+    const on = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(
+      join(on, '.mermaidlintrc.json'),
+      JSON.stringify({ rules: { 'frontmatter-must-be-first': 'error' } }),
+    );
+    writeFileSync(join(on, 'a.md'), diagram);
+    const r = run([join(on, 'a.md')], on);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain('a.md:3:1: error: frontmatter-must-be-first:');
+  });
+
   it('exits 2 with a clear message on an invalid rule severity', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
     writeFileSync(

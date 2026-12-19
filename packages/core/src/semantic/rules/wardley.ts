@@ -320,7 +320,7 @@ export function parseWardley(lines: string[]): ParsedWardley {
 export const wardleyUndefinedComponent: Rule = {
   id: 'wardley-undefined-component',
   appliesTo: isWardley,
-  evaluate: ({ lines }) => {
+  evaluate: ({ lines, major }) => {
     const parsed = parseWardley(lines);
     const findings: RuleFinding[] = [];
 
@@ -330,7 +330,7 @@ export const wardleyUndefinedComponent: Rule = {
       if (resolvable.has(ref.name)) continue;
       const dropped = ref.kind === 'evolve target' ? 'evolution arrow' : 'link';
       findings.push({
-        message: `wardley-beta ${ref.kind} \`${ref.name}\` is not a declared component or anchor; Mermaid drops the ${dropped} silently rather than reporting an error.`,
+        message: `wardley-beta ${ref.kind} \`${ref.name}\` is not a declared component or anchor; ${major >= 13 ? `mermaid 13 drops the ${dropped} and only warns about it` : `Mermaid drops the ${dropped} silently rather than reporting an error`}.`,
         line: ref.line,
       });
     }

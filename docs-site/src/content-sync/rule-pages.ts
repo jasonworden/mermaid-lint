@@ -4,10 +4,10 @@ import { join } from 'node:path';
 import {
   ALL_RULE_IDS,
   type Diagnostic,
-  RULE_DEFAULTS,
   RULE_GROUPS,
   type ResolvedRules,
   type RuleId,
+  defaultSeverityOn,
   explainRule,
   lintDocument,
   resolveRules,
@@ -40,16 +40,22 @@ const DRAWS = 'Mermaid parses this without an error. This is what it draws:';
 const EXAMPLE_FILE = 'example.mmd';
 
 /**
- * Every rule off but one, at its default severity (`warn` when that is
- * `off`), so an example's output shows this rule's findings and no others.
- * Core's rule-examples.test.ts runs the examples the same way.
+ * Every rule off but one, at its default severity on mermaid 13, which lints
+ * the examples (`warn` when that is `off`), so an example's output shows this
+ * rule's findings and no others. Configured through `resolveRules`, as a
+ * user's `rules` would turn the rule on. Core's rule-examples.test.ts runs the
+ * examples the same way.
  */
 function onlyRule(ruleId: RuleId): ResolvedRules {
-  const severity = RULE_DEFAULTS[ruleId];
-  return {
-    ...resolveRules({ semantic: false }),
-    [ruleId]: severity === 'off' ? 'warn' : severity,
-  };
+  const severity = defaultSeverityOn(ruleId, 13);
+  return resolveRules({
+    rules: Object.fromEntries(
+      ALL_RULE_IDS.map((id) => [
+        id,
+        id !== ruleId ? 'off' : severity === 'off' ? 'warn' : severity,
+      ]),
+    ),
+  });
 }
 
 /** One finding as `mermaid-lint` prints it, without color. */
@@ -102,34 +108,67 @@ async function example(source: string, rendersAs: string): Promise<string> {
   return `${code}\n\n${rendersAs}\n\n${fence('mermaid', source)}`;
 }
 
+/**
+ * The files that hold a group's rules and their tests. Most groups are a
+ * diagram type's module under `semantic/rules/`; two are not.
+ */
+const GROUP_SOURCES: Readonly<Record<string, { rule: string; tests: string }>> =
+  {
+    suppressions: {
+      rule: 'packages/core/src/suppress.ts',
+      tests: 'packages/core/test/suppress.test.ts',
+    },
+    // `mermaid-warnings` reports what mermaid 13 returns; its logic lives in
+    // the mermaid 13 backend, not in a semantic rule module.
+    mermaid: {
+      rule: 'packages/core/src/validate13.ts',
+      tests: 'packages/core/test/validate13.test.ts',
+    },
+  };
+
 function sourceFiles(groupId: string): { rule: string; tests: string } {
-  return groupId === 'suppressions'
-    ? {
-        rule: 'packages/core/src/suppress.ts',
-        tests: 'packages/core/test/suppress.test.ts',
-      }
-    : {
-        rule: `packages/core/src/semantic/rules/${groupId}.ts`,
-        tests: `packages/core/test/semantic/${groupId}.test.ts`,
-      };
+  return (
+    GROUP_SOURCES[groupId] ?? {
+      rule: `packages/core/src/semantic/rules/${groupId}.ts`,
+      tests: `packages/core/test/semantic/${groupId}.test.ts`,
+    }
+  );
 }
 
 /** The page for one rule, at `rules/<ruleId>`. */
 export async function rulePage(ruleId: RuleId): Promise<GeneratedPage> {
-  const { defaultSeverity, docsScope, description, examples } =
-    explainRule(ruleId);
+  const {
+    defaultSeverity,
+    docsScope,
+    description,
+    examples,
+    majors,
+    offByDefaultOn,
+  } = explainRule(ruleId);
   const group = RULE_GROUPS.find((g) => g.ruleIds.includes(ruleId));
   if (!group) throw new Error(`rule "${ruleId}" is in no group`);
   const output = await exampleOutput(ruleId, examples.incorrect);
-  if (output === '') {
+  // The examples are linted with the bundled mermaid 13, where a rule for
+  // mermaid 12 alone does not run: the page says so and shows what 13 reports.
+  const mermaid12Only = majors !== undefined && !majors.includes(13);
+  if (output === '' && !mermaid12Only) {
     throw new Error(`rule "${ruleId}" does not report its incorrect example`);
   }
   const files = sourceFiles(group.id);
-  const enabled = defaultSeverity === 'off' ? 'warn' : defaultSeverity;
+  // Off by default on the bundled mermaid 13 though not on 12: the page says
+  // both, and how to turn it on.
+  const offOn13 = defaultSeverity !== 'off' && offByDefaultOn?.includes(13);
+  const enabled =
+    defaultSeverityOn(ruleId, 13) === 'off' ? 'warn' : defaultSeverity;
+  const reported = mermaid12Only
+    ? `This rule runs only when \`mermaid-lint\` lints with a project's mermaid 12 (see [mermaid 13](/docs/configuration/mermaid-13/#semantic-rules)). With the bundled mermaid 13, \`mermaid-lint\` reports ${output === '' ? 'nothing: mermaid 13 draws this diagram as written.' : `the syntax error alone:\n\n${fence('text', output)}`}`
+    : `\`mermaid-lint\` reports${defaultSeverity === 'off' || offOn13 ? `, with the rule set to \`${enabled}\`` : ''}:\n\n${fence('text', output)}`;
   const configure =
     defaultSeverity === 'off'
       ? `This rule is off by default. Turn it on in your [config](/docs/configuration/) with \`"warn"\` or \`"error"\`:\n\n${fence('json', `{\n  "rules": {\n    "${ruleId}": "warn"\n  }\n}`)}`
-      : `It is \`${defaultSeverity}\` by default. Change that in your [config](/docs/configuration/) with \`"off"\`, \`"warn"\` or \`"error"\`:\n\n${fence('json', `{\n  "rules": {\n    "${ruleId}": "off"\n  }\n}`)}`;
+      : offOn13
+        ? `This rule is off by default with the bundled mermaid 13, and \`${defaultSeverity}\` by default when \`mermaid-lint\` lints with a project's mermaid 12 (see [mermaid 13](/docs/configuration/mermaid-13/#semantic-rules)). Turn it on in your [config](/docs/configuration/) with \`"warn"\` or \`"error"\`:\n\n${fence('json', `{\n  "rules": {\n    "${ruleId}": "warn"\n  }\n}`)}`
+        : `It is \`${defaultSeverity}\` by default. Change that in your [config](/docs/configuration/) with \`"off"\`, \`"warn"\` or \`"error"\`:\n\n${fence('json', `{\n  "rules": {\n    "${ruleId}": "off"\n  }\n}`)}`;
   const suppress =
     group.id === 'suppressions'
       ? ''
@@ -139,7 +178,7 @@ export async function rulePage(ruleId: RuleId): Promise<GeneratedPage> {
 
 | Default | Applies to | Group |
 |---|---|---|
-| \`${defaultSeverity}\` | ${docsScope} | ${group.title} |
+| ${offOn13 ? `\`off\` (\`${defaultSeverity}\` on mermaid 12)` : `\`${defaultSeverity}\``} | ${docsScope} | ${group.title} |
 
 ${description}.
 
@@ -147,9 +186,7 @@ ${description}.
 
 ${await example(examples.incorrect, DRAWS)}
 
-\`mermaid-lint\` reports${defaultSeverity === 'off' ? `, with the rule set to \`${enabled}\`` : ''}:
-
-${fence('text', output)}
+${reported}
 
 ## Correct
 

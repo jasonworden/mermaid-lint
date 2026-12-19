@@ -13,9 +13,21 @@ export function block(body: string, type = 'flowchart'): Block {
 
 // Focus a single rule's findings — `checkSemantics` runs every rule, so the
 // duplicate-id tests below filter to that rule to stay isolated from, e.g.,
-// `prefer-flowchart` also firing on a `graph` fixture.
-export function only(b: Block, rule: string, rules?: ResolvedRules) {
-  return checkSemantics(b, rules ?? RULE_DEFAULTS).filter(
+// `prefer-flowchart` also firing on a `graph` fixture. `major` is the mermaid
+// that validates the block: 13, bundled, unless a test of a rule that holds on
+// mermaid 12 alone says otherwise.
+export function only(
+  b: Block,
+  rule: string,
+  rules?: ResolvedRules,
+  major = 13,
+) {
+  return checkSemantics(b, rules ?? RULE_DEFAULTS, undefined, major).filter(
     (w) => w.rule === rule,
   );
+}
+
+// The same, on a block a project's mermaid 12 validates.
+export function only12(b: Block, rule: string, rules?: ResolvedRules) {
+  return only(b, rule, rules, 12);
 }

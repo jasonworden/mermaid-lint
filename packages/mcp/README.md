@@ -302,6 +302,8 @@ It returns `{ rules }`, one entry for the rule asked for, or one for every [sema
 - **`description`**: what the rule catches, and why, in one line.
 - **`examples`**: a diagram the rule reports (`incorrect`) and the same diagram fixed (`correct`), each a whole diagram. Present when a `ruleId` was given; the list of every rule leaves it out.
 - **`docsUrl`**: the rule's page on mermaidlint.com, where both examples are rendered.
+- **`majors`**: the mermaid majors the rule runs on, present only for a rule that does not run on every one (`[12]` for the three that mermaid 13 makes moot).
+- **`offByDefaultOn`**: the mermaid majors the rule is `off` by default on, though it runs there when the config turns it on, present only for such a rule (`[13]` for `frontmatter-must-be-first`, which only an older mermaid fails on). `defaultSeverity` is its default on the other majors.
 
 An unknown `ruleId` fails the call with a tool error that lists the valid ids, as the CLI exits 2. `mermaid`, the `ruleId` of a syntax error, is not a rule and fails the same way.
 
@@ -313,8 +315,8 @@ The same rule data as `explain_rule`, as [MCP resources](https://modelcontextpro
 
 | URI | What it holds |
 | --- | --- |
-| `mermaid-lint://rules` | Every rule, in order, with its default severity and diagram types, linking to its own resource. |
-| `mermaid-lint://rules/<ruleId>` | One rule: its default severity, the diagram types it checks, what it catches and why, and an incorrect and a correct example. One is listed for each rule, from the template `mermaid-lint://rules/{ruleId}`, which also completes rule ids. |
+| `mermaid-lint://rules` | Every rule, in order, with its default severity (and any mermaid major it is `off` by default on) and diagram types, linking to its own resource. |
+| `mermaid-lint://rules/<ruleId>` | One rule: its default severity (and any mermaid major it is `off` by default on), the diagram types it checks, what it catches and why, and an incorrect and a correct example. One is listed for each rule, from the template `mermaid-lint://rules/{ruleId}`, which also completes rule ids. |
 
 ````markdown
 # no-self-loop

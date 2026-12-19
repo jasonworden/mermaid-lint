@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   ALL_RULE_IDS,
   RULE_DEFAULTS,
+  type ResolvedRules,
+  defaultSeverityOn,
+  effectiveRules,
   explainRule,
   isRuleId,
   isRuleSeverity,
   resolveRules,
+  severityOn,
 } from '../src/rules.js';
 
 describe('isRuleSeverity', () => {
@@ -136,5 +140,104 @@ describe('resolveRules', () => {
       rules: { 'duplicate-ids': 'error' },
     });
     for (const id of ALL_RULE_IDS) expect(resolved[id]).toBe('off');
+  });
+});
+
+describe('a rule that is off by default on one major', () => {
+  it('is frontmatter-must-be-first alone, off by default on mermaid 13', () => {
+    expect(
+      ALL_RULE_IDS.filter(
+        (id) => defaultSeverityOn(id, 13) !== RULE_DEFAULTS[id],
+      ),
+    ).toEqual(['frontmatter-must-be-first']);
+    expect(defaultSeverityOn('frontmatter-must-be-first', 13)).toBe('off');
+    expect(defaultSeverityOn('frontmatter-must-be-first', 12)).toBe('error');
+    expect(defaultSeverityOn('duplicate-ids', 13)).toBe('error');
+  });
+
+  it('is explained as such', () => {
+    const explained = explainRule('frontmatter-must-be-first');
+    expect(explained).toMatchObject({
+      defaultSeverity: 'error',
+      offByDefaultOn: [13],
+    });
+    expect(explained).not.toHaveProperty('majors');
+    expect(explained.description).toContain('off by default on mermaid 13');
+    // Every other rule leaves the field out.
+    expect(explainRule('duplicate-ids')).not.toHaveProperty('offByDefaultOn');
+  });
+
+  describe('runs when the rules map asks for it, however it was built', () => {
+    const FM = 'frontmatter-must-be-first';
+    const on13 = (rules: ResolvedRules) => severityOn(rules, FM, 13);
+
+    it('stays off on 13 under the defaults', () => {
+      expect(on13(RULE_DEFAULTS)).toBe('off');
+      expect(on13(resolveRules())).toBe('off');
+      expect(on13(resolveRules({ rules: { 'duplicate-ids': 'warn' } }))).toBe(
+        'off',
+      );
+      expect(severityOn(resolveRules(), FM, 12)).toBe('error');
+    });
+
+    it('turns on at any severity through resolveRules, the 12 default included', () => {
+      expect(on13(resolveRules({ rules: { [FM]: 'error' } }))).toBe('error');
+      expect(on13(resolveRules({ rules: { [FM]: 'warn' } }))).toBe('warn');
+      expect(on13(resolveRules({ rules: { [FM]: 'off' } }))).toBe('off');
+    });
+
+    it('reads a hand-built map literally', () => {
+      const allError = Object.fromEntries(
+        ALL_RULE_IDS.map((id) => [id, 'error']),
+      ) as ResolvedRules;
+      expect(on13(allError)).toBe('error');
+      expect(on13({ ...RULE_DEFAULTS, [FM]: 'error' })).toBe('error');
+      expect(on13({ ...RULE_DEFAULTS, [FM]: 'warn' })).toBe('warn');
+      expect(on13({ ...RULE_DEFAULTS, [FM]: 'off' })).toBe('off');
+      // A spread copy loses the record, so it holds the 12 default literally.
+      expect(on13({ ...RULE_DEFAULTS })).toBe('error');
+    });
+
+    it('turns on when a resolved map is changed afterwards', () => {
+      const rules = resolveRules();
+      rules[FM] = 'warn';
+      expect(on13(rules)).toBe('warn');
+    });
+
+    it('keeps the record out of equality and JSON', () => {
+      expect(resolveRules()).toEqual({ ...RULE_DEFAULTS });
+      expect(JSON.stringify(RULE_DEFAULTS)).toBe(
+        JSON.stringify({ ...RULE_DEFAULTS }),
+      );
+    });
+  });
+});
+
+describe('effectiveRules', () => {
+  const FM = 'frontmatter-must-be-first';
+
+  it('tells apart maps whose entries are equal but lint differently', () => {
+    const plain = resolveRules();
+    const named = resolveRules({ rules: { [FM]: 'error' } });
+    // The entries match; only the hidden record of named rules differs.
+    expect(JSON.stringify(named)).toBe(JSON.stringify(plain));
+    expect(JSON.stringify(effectiveRules(named))).not.toBe(
+      JSON.stringify(effectiveRules(plain)),
+    );
+    expect(effectiveRules(plain)[13][FM]).toBe('off');
+    expect(effectiveRules(named)[13][FM]).toBe('error');
+    expect(effectiveRules(plain)[12][FM]).toBe('error');
+  });
+
+  it('gives each major a severity for every rule, as severityOn does', () => {
+    const rules = resolveRules({ rules: { 'duplicate-ids': 'warn' } });
+    const effective = effectiveRules(rules);
+    expect(Object.keys(effective)).toEqual(['12', '13']);
+    for (const major of [12, 13] as const) {
+      expect(Object.keys(effective[major])).toEqual(ALL_RULE_IDS);
+      for (const id of ALL_RULE_IDS) {
+        expect(effective[major][id]).toBe(severityOn(rules, id, major));
+      }
+    }
   });
 });

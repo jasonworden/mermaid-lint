@@ -204,8 +204,9 @@ plugin.
   diagram types the parser accepts the diagram, but it will not render at all,
   so the only layer that can catch it is the semantic one. (mermaid 12 moved
   most types the other way: their parsers now reject it, and the rule steps
-  aside for the syntax error. mermaid 13 accepts a comment above front
-  matter.)
+  aside for the syntax error. mermaid 13 reads front matter below a comment
+  and draws the diagram, so there the rule is `off` by default, a portability
+  check to turn on.)
 - **Async parsing is the architectural pivot.** Whether a linter can host
   `mermaid-lint` comes down to whether its rule model can await the parse — the
   same reason `textlint` works with mermaid 12 and `ESLint` cannot. ESLint

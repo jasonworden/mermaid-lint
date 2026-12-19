@@ -81,6 +81,20 @@ describe('mermaid-lint CLI', () => {
       );
     });
 
+    it('prints the default with the majors a rule is off by default on', () => {
+      const r = run(['explain', 'frontmatter-must-be-first'], '.', {
+        NO_COLOR: '1',
+        FORCE_COLOR: '0',
+      });
+      expect(r.status).toBe(0);
+      expect(r.stdout).toMatch(
+        /^frontmatter-must-be-first \(error; off by default on mermaid 13, all\)\n/,
+      );
+      expect(run(['explain', 'duplicate-ids'], '.').stdout).not.toContain(
+        'off by default',
+      );
+    });
+
     it("prints the rule's examples and its docs page", () => {
       const r = run(['explain', 'pie-duplicate-label'], '.');
       const { examples, docsUrl } = explainRule('pie-duplicate-label');

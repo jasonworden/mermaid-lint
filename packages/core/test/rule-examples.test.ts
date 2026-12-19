@@ -11,29 +11,38 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { type Diagnostic, lintDocument } from '../src/markdown-adapter.js';
 import {
   ALL_RULE_IDS,
-  RULE_DEFAULTS,
   RULE_GROUPS,
   type ResolvedRules,
   type RuleId,
+  defaultSeverityOn,
   explainRule,
   resolveRules,
 } from '../src/rules.js';
 import { SYNTAX_RULE_ID } from '../src/suppress.js';
 import { validateWithMermaidJS } from '../src/validate.js';
-import { validateWithMermaidJS as validateWithMermaid12 } from './helpers/legacy.js';
+import {
+  MERMAID_12,
+  validateWithMermaidJS as validateWithMermaid12,
+} from './helpers/legacy.js';
 
 const rulesDir = resolve(import.meta.dirname, '../src/semantic/rules');
 
 /**
- * Every rule off but one, at its default severity (`warn` when that is `off`):
- * what an example is run under, here and on the docs site's rule pages.
+ * Every rule off but one, at its default severity on mermaid 13, which lints
+ * the examples (`warn` when that is `off`): what an example is run under, here
+ * and on the docs site's rule pages. Configured through `resolveRules`, as a
+ * user's `rules` would turn the rule on.
  */
 function onlyRule(ruleId: RuleId): ResolvedRules {
-  const severity = RULE_DEFAULTS[ruleId];
-  return {
-    ...resolveRules({ semantic: false }),
-    [ruleId]: severity === 'off' ? 'warn' : severity,
-  };
+  const severity = defaultSeverityOn(ruleId, 13);
+  return resolveRules({
+    rules: Object.fromEntries(
+      ALL_RULE_IDS.map((id) => [
+        id,
+        id !== ruleId ? 'off' : severity === 'off' ? 'warn' : severity,
+      ]),
+    ),
+  });
 }
 
 // Examples are linted as a real file: `click-target-not-found` resolves its
@@ -45,27 +54,28 @@ let files = 0;
 async function lint(
   source: string,
   rules?: ResolvedRules,
+  major: 12 | 13 = 13,
 ): Promise<Diagnostic[]> {
   const path = join(dir, `example-${files++}.mmd`);
   writeFileSync(path, `${source}\n`);
   const { blocks, document } = await lintDocument(
     path,
     `${source}\n`,
-    {},
+    major === 12 ? { mermaid: MERMAID_12 } : {},
     rules,
   );
   return [...blocks.flatMap((b) => b.diagnostics), ...document];
 }
 
 /**
- * Rules whose incorrect example mermaid.js itself rejects: the defect the rule
- * names is one mermaid refuses to parse, so there is no accepted diagram that
- * shows it.
+ * Rules whose incorrect example mermaid 13 itself rejects: the defect the rule
+ * names is one mermaid 13 refuses to parse, so there is no diagram it accepts
+ * that shows it.
  *
- * These three were written for mermaid 12, which draws each of them. mermaid
- * 13 reports the defect itself, so on the default pipeline the syntax error
- * and the rule's finding come together. The rules stay for a project that
- * lints with mermaid 12, where the rule is the only report.
+ * These three were written for mermaid 12, which draws each of them. They
+ * run on mermaid 12 only (`majors` in `rules.ts`), so on the default pipeline
+ * the syntax error is the one report, and for a project that lints with
+ * mermaid 12 the rule is.
  */
 const INCORRECT_DOES_NOT_PARSE: readonly RuleId[] = [
   'c4-undefined-relationship-endpoint',
@@ -120,19 +130,36 @@ describe.each(RULE_GROUPS.map((group) => [group.title, group] as const))(
         expect(examples.incorrect).not.toBe(examples.correct);
       });
 
+      const { majors } = explainRule(ruleId);
+      const on13 = majors === undefined || majors.includes(13);
+
       it('incorrect: the rule reports it, and nothing else does', async () => {
         const diagnostics = await lint(examples.incorrect, onlyRule(ruleId));
-        expect(diagnostics.length).toBeGreaterThan(0);
         const rejected = INCORRECT_DOES_NOT_PARSE.includes(ruleId);
-        expect([...new Set(diagnostics.map((d) => d.ruleId))].sort()).toEqual(
-          rejected ? [SYNTAX_RULE_ID, ruleId].sort() : [ruleId],
-        );
+        const ids = [...new Set(diagnostics.map((d) => d.ruleId))];
+        // A rule for mermaid 12 alone has nothing to report on 13: the
+        // diagram is a syntax error there, or 13 draws it correctly.
+        if (on13) expect(ids).toEqual([ruleId]);
+        else expect(ids).toEqual(rejected ? [SYNTAX_RULE_ID] : []);
         const parses = (await validateWithMermaidJS(examples.incorrect)).ok;
         expect(parses).toBe(!rejected);
       });
 
       it('incorrect: mermaid 12 accepts it, so there the rule is the only report', async () => {
         expect((await validateWithMermaid12(examples.incorrect)).ok).toBe(true);
+        if (on13) return;
+        const diagnostics = await lint(
+          examples.incorrect,
+          onlyRule(ruleId),
+          12,
+        );
+        expect([...new Set(diagnostics.map((d) => d.ruleId))]).toEqual([
+          ruleId,
+        ]);
+      });
+
+      it('runs on mermaid 13 unless it is one of the rules 13 made moot', () => {
+        expect(on13).toBe(!INCORRECT_DOES_NOT_PARSE.includes(ruleId));
       });
 
       it('correct: parses and the rule stays quiet', async () => {
