@@ -78,6 +78,7 @@ export type RuleId =
   | 'state-duplicate-transition'
   | 'state-empty-composite'
   | 'state-self-transition'
+  | 'state-truncated-text'
   | 'er-duplicate-attribute'
   | 'er-duplicate-entity'
   | 'er-standalone-entity'
@@ -987,6 +988,12 @@ export const RULE_METADATA = {
     defaultSeverity: 'off',
     description:
       'A state with a transition to itself (`A --> A`). Off by default because self-transitions are valid and common in state machines',
+    docsScope: 'stateDiagram',
+  },
+  'state-truncated-text': {
+    defaultSeverity: 'error',
+    description:
+      'Text mermaid 12 and 13 cut from a state diagram: the first character of `note left of A:text` (no blank after the `:`; `--fix` adds one), or what follows a second `:` in `state "d" as A : x : y`',
     docsScope: 'stateDiagram',
   },
   'er-duplicate-attribute': {

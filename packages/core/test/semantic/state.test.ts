@@ -178,3 +178,55 @@ describe('state-self-transition rule', () => {
     expect(only(b, 'state-self-transition', enabled)).toEqual([]);
   });
 });
+
+describe('state-truncated-text rule', () => {
+  const rule = 'state-truncated-text';
+  const lines = (body: string, type = 'stateDiagram-v2', major = 13) =>
+    only(block(body, type), rule, undefined, major);
+
+  it('reports a note whose first character mermaid drops (error)', () => {
+    const w = lines('stateDiagram-v2\n  A --> B\n  note left of A:hello');
+    expect(w.map((x) => [x.line, x.severity])).toEqual([[3, 'error']]);
+    expect(w[0].message).toContain('reads "ello" instead of "hello"');
+    const one = lines('stateDiagram-v2\n  A --> B\n  note right of A:h');
+    expect(one[0].message).toContain('reads nothing instead of "h"');
+  });
+
+  it('reports text after a second colon in a described alias', () => {
+    const w = lines('stateDiagram-v2\n  state "d" as A : x : y\n  A --> B');
+    expect(w.map((x) => x.line)).toEqual([2]);
+    expect(w[0].message).toContain('draws "x" and drops `: y`');
+  });
+
+  it('leaves the fixed forms and look-alikes alone', () => {
+    for (const body of [
+      'stateDiagram-v2\n  A --> B\n  note left of A: hello',
+      'stateDiagram-v2\n  A --> B\n  note left of A :hello',
+      'stateDiagram-v2\n  A --> B\n  %% note left of A:hello',
+      'stateDiagram-v2\n  A --> B\n  note left of A\n    a:b\n  end note',
+      'stateDiagram-v2\n  state "d" as A : x #58; y\n  A --> B',
+      'stateDiagram-v2\n  state "a:b" as A : x\n  A --> B',
+      'stateDiagram-v2\n  A : x : y\n  A --> B : go : now',
+    ]) {
+      expect(lines(body), body).toEqual([]);
+    }
+  });
+
+  it('reads stateDiagram, CRLF, frontmatter and mermaid 12', () => {
+    expect(
+      lines('stateDiagram\n  A --> B\n  note left of A:hi', 'stateDiagram'),
+    ).toHaveLength(1);
+    expect(
+      lines('stateDiagram-v2\r\n  A --> B\r\n  note left of A:hi\r\n')[0]
+        .message,
+    ).toContain('"i" instead of "hi"');
+    expect(
+      lines(
+        '---\ntitle: note left of A:x\n---\nstateDiagram-v2\n  note left of A:hi',
+      ).map((x) => x.line),
+    ).toEqual([5]);
+    expect(
+      lines('stateDiagram-v2\n  note left of A:hi', undefined, 12),
+    ).toHaveLength(1);
+  });
+});

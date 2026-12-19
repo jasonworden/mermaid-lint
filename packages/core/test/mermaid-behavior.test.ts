@@ -2444,4 +2444,40 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
       ).toBe(false);
     }
   }, 60_000);
+  it('cuts state note and alias text (state-truncated-text)', async () => {
+    // "drops the character right after the `:`" / "ends this state's text at
+    // the second `:`", and the fixed forms draw the whole text.
+    const cases: [string, string, string][] = [
+      ['stateDiagram-v2\n  A --> B\n  note left of A:hello', 'ello', 'hello'],
+      ['stateDiagram-v2\n  A --> B\n  note left of A: hello', 'hello', 'ello'],
+      ['stateDiagram-v2\n  state "d" as A : x : y\n  A --> B', 'x', 'y'],
+      ['stateDiagram-v2\n  state "d" as A : x #58; y\n  A --> B', 'x : y', '%'],
+    ];
+    for (const [body, has, lacks] of cases) {
+      const drawn = await drawn13(body);
+      expect(drawn, body).toContain(has);
+      expect(
+        drawn.some((t) => t === lacks),
+        body,
+      ).toBe(false);
+    }
+    expect(
+      await onBoth(
+        'stateDiagram-v2\n  A --> B\n  note left of A:hello',
+        async (b) =>
+          (
+            await probeDb<{
+              getData(): { nodes: { label?: string; shape?: string }[] };
+            }>(b)
+          )
+            .getData()
+            .nodes.filter((n) => n.shape === 'note')
+            .map((n) => n.label),
+        async (b) =>
+          (await model13<{ notes: { text: string }[] }>(b)).notes.map((n) =>
+            n.text.trim(),
+          ),
+      ),
+    ).toEqual(['ello']);
+  }, 60_000);
 });

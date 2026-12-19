@@ -325,9 +325,11 @@ is never cached.
 
 - Normalize flowchart arrows such as `->` to `-->`.
 - Insert missing sequence-message colons.
+- Put a space after the `:` of a state note mermaid would cut
+  (`note left of A:text`, [`state-truncated-text`](semantic-rules.md)).
 - Close unclosed Markdown code fences when the CLI owns the file rewrite.
 
-Semantic findings are reported but never auto-changed.
+Other semantic findings are reported but never auto-changed.
 
 ### `mermaid-lint fix`
 

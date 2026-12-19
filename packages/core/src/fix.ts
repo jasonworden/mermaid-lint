@@ -8,20 +8,13 @@ import {
 import { locateFrontmatter } from './header.js';
 import { detectDiagramType } from './type-detect.js';
 
-type DiagramType = 'flowchart' | 'graph' | 'sequenceDiagram' | 'other';
-
 /**
- * Narrow a diagram to the three types with mechanical fixes, or `'other'` to
- * decline. Types off {@link detectDiagramType} rather than scanning for the
- * header again — an independent scan here is what made `--fix` skip every
- * frontmatter-prefixed diagram.
+ * The diagram keyword a body opens with, as {@link detectDiagramType} reads
+ * it. Typing off it rather than scanning for the header again is what keeps
+ * `--fix` working on frontmatter-prefixed diagrams.
  */
-function detectBlockType(body: string): DiagramType {
-  const keyword = detectDiagramType(body);
-  if (keyword === 'flowchart') return 'flowchart';
-  if (keyword === 'graph') return 'graph';
-  if (keyword === 'sequenceDiagram') return 'sequenceDiagram';
-  return 'other';
+function detectBlockType(body: string): string {
+  return detectDiagramType(body);
 }
 
 /**
@@ -97,14 +90,42 @@ function fixSequenceColons(body: string): string {
   });
 }
 
-function fixBody(body: string, type: DiagramType): string {
+/**
+ * A note's text run straight on from `note left of A:`. mermaid reads the
+ * character after the `:` as part of the note's header and drops it, so the
+ * note `note left of A:hi` reads "i"; a blank after the `:` keeps it. An id
+ * in quotes is left alone (mermaid 12 rejects it). Captures [1]=everything
+ * through the `:`, [2]=the text, [3]=a CRLF line's `\r`.
+ *
+ * @internal — shared with the `state-truncated-text` rule, so the rule's
+ * report and this fix agree on which lines they mean.
+ */
+export const STATE_NOTE_TIGHT_COLON_RE =
+  /^(\s*note\s+(?:left|right)\s+of\s+[^\s:"]+:)(\S.*?)(\r?)$/;
+
+/** Line fixes for the diagnostics semantic rules raise, by diagram keyword. */
+const RULE_LINE_FIXES: Record<string, ((line: string) => string)[]> = {
+  stateDiagram: [fixStateNoteColon],
+  'stateDiagram-v2': [fixStateNoteColon],
+};
+
+function fixStateNoteColon(line: string): string {
+  return line.replace(STATE_NOTE_TIGHT_COLON_RE, '$1 $2$3');
+}
+
+function fixBody(body: string, type: string): string {
+  let out = body;
   if (type === 'flowchart' || type === 'graph') {
-    return normalizeFlowchartArrows(body);
+    out = normalizeFlowchartArrows(out);
   }
   if (type === 'sequenceDiagram') {
-    return fixSequenceColons(body);
+    out = fixSequenceColons(out);
   }
-  return body;
+  const fixes = Object.hasOwn(RULE_LINE_FIXES, type)
+    ? RULE_LINE_FIXES[type]
+    : [];
+  for (const fix of fixes) out = rewriteDiagramLines(out, fix);
+  return out;
 }
 
 function fixMarkdown(src: string, fences: readonly FenceMarker[]): string {
@@ -183,8 +204,9 @@ function fixMmd(src: string): string {
  * back into the host's autofix machinery.
  *
  * It applies only the body-local rewrites — normalizing flowchart arrows (`->`
- * to `-->`) and inserting missing sequence-message colons — re-running until the
- * output stabilizes (max 10 passes). `%%` comments and a leading YAML
+ * to `-->`), inserting missing sequence-message colons, and the one-token
+ * corrections some semantic rules name (a blank after a state note's `:`) —
+ * re-running until the output stabilizes (max 10 passes). `%%` comments and a leading YAML
  * frontmatter block are left byte-identical. Unlike {@link fixText} it does no
  * fence-level work (closing unclosed fences is a document-structure concern, not
  * a diagram-body one), so it never changes the number of lines: the returned

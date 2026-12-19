@@ -487,6 +487,14 @@ describe('@mermaid-lint/markdownlint — autofix (--fix)', () => {
     );
   });
 
+  it('puts a space after a state note colon', async () => {
+    const input =
+      '```mermaid\nstateDiagram-v2\n  A --> B\n  note left of A:hello\n```\n';
+    expect(await fix(input)).toBe(
+      '```mermaid\nstateDiagram-v2\n  A --> B\n  note left of A: hello\n```\n',
+    );
+  });
+
   it('fixes every bad line in one pass (multiple arrows)', async () => {
     const input = '```mermaid\nflowchart LR\n  A -> B\n  C -> D\n```\n';
     expect(await fix(input)).toBe(

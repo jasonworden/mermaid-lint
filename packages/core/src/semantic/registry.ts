@@ -112,6 +112,7 @@ import {
   stateDuplicateTransition,
   stateEmptyComposite,
   stateSelfTransition,
+  stateTruncatedText,
 } from './rules/state.js';
 import {
   timelineEmptyEvent,
@@ -268,4 +269,5 @@ export const RULES: Rule[] = [
   directionTextDropsLine,
   unclosedAccDescr,
   trailingCommentDrawn,
+  stateTruncatedText,
 ];

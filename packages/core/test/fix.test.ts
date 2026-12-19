@@ -319,3 +319,36 @@ describe('fixText and a mermaid fence inside another fence', () => {
     expect(fixText(input)).toBe(input);
   });
 });
+
+describe('state note colon (via fixBlockBody)', () => {
+  it('puts a space after a state note colon, keeping the line count', () => {
+    const body =
+      'stateDiagram-v2\n  A --> B\n  note left of A:hello\n  note right of B:x';
+    const fixed = fixBlockBody(body);
+    expect(fixed).toBe(
+      'stateDiagram-v2\n  A --> B\n  note left of A: hello\n  note right of B: x',
+    );
+    expect(fixed.split('\n')).toHaveLength(body.split('\n').length);
+    expect(fixBlockBody(fixed)).toBe(fixed);
+  });
+
+  it('keeps CRLF, comments, frontmatter and other types as they are', () => {
+    expect(fixBlockBody('stateDiagram\r\n  note left of A:hi\r\n')).toBe(
+      'stateDiagram\r\n  note left of A: hi\r\n',
+    );
+    for (const body of [
+      'stateDiagram-v2\n  %% note left of A:hi',
+      'stateDiagram-v2\n  state "d" as A : x : y',
+      'flowchart LR\n  note left of A:hi',
+    ]) {
+      expect(fixBlockBody(body)).toBe(body);
+    }
+    expect(
+      fixBlockBody(
+        '---\ntitle: note left of A:x\n---\nstateDiagram-v2\n  note left of A:hi',
+      ),
+    ).toBe(
+      '---\ntitle: note left of A:x\n---\nstateDiagram-v2\n  note left of A: hi',
+    );
+  });
+});

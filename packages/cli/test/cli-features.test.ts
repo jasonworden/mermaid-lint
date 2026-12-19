@@ -40,6 +40,22 @@ describe('mermaid-lint CLI', () => {
       );
     });
 
+    it('fixes a state note mermaid would cut, and lints it clean', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      const file = join(dir, 'test.md');
+      writeFileSync(
+        file,
+        '```mermaid\nstateDiagram-v2\n  A --> B\n  note left of A:hello\n```\n',
+      );
+      expect(run(['--strict', file], dir).status).toBe(1);
+      const r = run(['--fix', file], dir);
+      expect(r.status).toBe(0);
+      expect(readFileSync(file, 'utf8')).toBe(
+        '```mermaid\nstateDiagram-v2\n  A --> B\n  note left of A: hello\n```\n',
+      );
+      expect(run(['--strict', file], dir).status).toBe(0);
+    });
+
     it('exits 0 when file was already valid (nothing to fix)', () => {
       const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
       const file = join(dir, 'test.md');
