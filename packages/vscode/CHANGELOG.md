@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.20.0
+
+- Where mermaid 13 reports a defect on every line one of mermaid-lint's own
+  rules would, mermaid's warning is now the diagnostic you see by default,
+  under its `mermaid/<CODE>` id: `venn-no-sets`, `venn-duplicate-set`,
+  `venn-duplicate-union`, `wardley-undefined-component`,
+  `eventmodeling-undefined-frame`, `requirement-undefined-reference` and
+  `railroad-duplicate-rule` are off by default on mermaid 13. Set one to
+  `"warn"` in the mermaid-lint config's `rules` to have it report again.
+- `venn-non-positive-size` and `sankey-non-positive-value` report a zero
+  alone on mermaid 13; a negative value is mermaid's
+  `mermaid/VENN_INVALID_SIZE` or `mermaid/SANKEY_INVALID_VALUE`.
+
 ## 0.19.0
 
 - Each of mermaid 13's own warnings is now reported once per defect, under
