@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.19.0
+
+- Each mermaid 13 warning now has its own id, `mermaid/<CODE>`
+  (`mermaid/STYLE_UNKNOWN_NODE`), and each occurrence of a defect is its own
+  diagnostic at its own line. Set a severity per code in `rules`, or use
+  `mermaid-warnings` as the switch for all of them.
+- Seven rules are off by default on mermaid 13, because mermaid 13 reports
+  the same defects itself: `venn-no-sets`, `venn-duplicate-set`,
+  `venn-duplicate-union`, `wardley-undefined-component`,
+  `eventmodeling-undefined-frame`, `requirement-undefined-reference` and
+  `railroad-duplicate-rule`. The defects are still reported, under mermaid's
+  code.
+- A warning that points at a second place (where an id was first declared,
+  say) shows it as related information.
+- New setting in the mermaid-lint config, `"render": true`: also render each
+  diagram that parses, which finds defects mermaid only reports when it
+  draws (a gantt task with no start, a `style` property it drops). Off by
+  default.
+- New rules for input mermaid accepts and then draws wrong:
+  `agentflow-node-shares-flow-id`, `yaml-folded-line-break`,
+  `zenuml-redeclared-participant` and `zenuml-participant-in-two-groups`.
+  `timeline-empty-event` now says when a trailing `:` swallows the next line.
+- A diagram's diagnostics are in line order, and an embedded diagram opened
+  after a `;` is checked.
+
 ## 0.18.0
 
 - Diagrams are now validated with mermaid 13, the version the extension
