@@ -3,7 +3,7 @@ import { RULE_DEFAULTS } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
 import { parseWardley } from '../../src/semantic/index.js';
 import { block } from './helpers.js';
-import { only, only12 } from './helpers.js';
+import { only, only12, onlyOn } from './helpers.js';
 
 describe('wardley-undefined-component rule', () => {
   // mermaid 13.0.0 warns about both (WARDLEY_LINK_DROPPED,
@@ -18,7 +18,7 @@ describe('wardley-undefined-component rule', () => {
       ].join('\n'),
       'wardley-beta',
     );
-    const on13 = only(b, 'wardley-undefined-component');
+    const on13 = onlyOn(b, 'wardley-undefined-component');
     const on12 = only12(b, 'wardley-undefined-component');
     expect(on13.map((w) => w.message)).toEqual([
       expect.stringContaining('mermaid 13 drops the link and only warns'),
@@ -43,7 +43,7 @@ describe('wardley-undefined-component rule', () => {
       ].join('\n'),
       'wardley-beta',
     );
-    const warnings = only(b, 'wardley-undefined-component');
+    const warnings = onlyOn(b, 'wardley-undefined-component');
     expect(warnings).toHaveLength(1);
     expect(warnings[0].severity).toBe('warn');
     expect(warnings[0].message).toContain('`Ghost`');
@@ -60,7 +60,7 @@ describe('wardley-undefined-component rule', () => {
       ].join('\n'),
       'wardley-beta',
     );
-    const warnings = only(b, 'wardley-undefined-component');
+    const warnings = onlyOn(b, 'wardley-undefined-component');
     expect(warnings).toHaveLength(1);
     expect(warnings[0].message).toContain('`Ghost`');
     expect(warnings[0].message).toContain('evolve target');
@@ -82,7 +82,7 @@ describe('wardley-undefined-component rule', () => {
       ].join('\n'),
       'wardley-beta',
     );
-    expect(only(b, 'wardley-undefined-component')).toEqual([]);
+    expect(onlyOn(b, 'wardley-undefined-component')).toEqual([]);
   });
 
   // `populateDb` resolves a link with `resolveNodeId` (exact id, then a label
@@ -102,7 +102,7 @@ describe('wardley-undefined-component rule', () => {
       ].join('\n'),
       'wardley-beta',
     );
-    const warnings = only(b, 'wardley-undefined-component');
+    const warnings = onlyOn(b, 'wardley-undefined-component');
     expect(warnings).toHaveLength(1);
     expect(warnings[0].message).toContain('`Electric`');
     expect(warnings[0].message).toContain('evolve target');
@@ -122,7 +122,7 @@ describe('wardley-undefined-component rule', () => {
       ].join('\n'),
       'wardley-beta',
     );
-    expect(only(b, 'wardley-undefined-component')).toEqual([]);
+    expect(onlyOn(b, 'wardley-undefined-component')).toEqual([]);
   });
 
   it('leaves a pipeline parent alone, since mermaid already rejects it', () => {
@@ -136,7 +136,7 @@ describe('wardley-undefined-component rule', () => {
       ].join('\n'),
       'wardley-beta',
     );
-    expect(only(b, 'wardley-undefined-component')).toEqual([]);
+    expect(onlyOn(b, 'wardley-undefined-component')).toEqual([]);
   });
 
   it('does not read an evolution stage row as a link', () => {
@@ -148,7 +148,7 @@ describe('wardley-undefined-component rule', () => {
       ].join('\n'),
       'wardley-beta',
     );
-    expect(only(b, 'wardley-undefined-component')).toEqual([]);
+    expect(onlyOn(b, 'wardley-undefined-component')).toEqual([]);
   });
 
   // Mermaid's `LINK_ARROW`/`ARROW` terminals admit exactly these four spellings.
@@ -164,7 +164,7 @@ describe('wardley-undefined-component rule', () => {
         ].join('\n'),
         'wardley-beta',
       );
-      const warnings = only(b, 'wardley-undefined-component');
+      const warnings = onlyOn(b, 'wardley-undefined-component');
       expect(warnings, arrow).toHaveLength(1);
       // The target resolved to exactly `Ghost` — no arrow debris clinging to it.
       expect(warnings[0].message, arrow).toContain('`Ghost`');
@@ -185,7 +185,7 @@ describe('wardley-undefined-component rule', () => {
       ].join('\n'),
       'wardley-beta',
     );
-    expect(only(b, 'wardley-undefined-component')).toEqual([]);
+    expect(onlyOn(b, 'wardley-undefined-component')).toEqual([]);
   });
 
   it('still resolves the real target when a source port precedes the arrow', () => {
@@ -197,7 +197,7 @@ describe('wardley-undefined-component rule', () => {
       ].join('\n'),
       'wardley-beta',
     );
-    const warnings = only(b, 'wardley-undefined-component');
+    const warnings = onlyOn(b, 'wardley-undefined-component');
     expect(warnings).toHaveLength(1);
     expect(warnings[0].message).toContain('`Ghost`');
     expect(warnings[0].message).not.toContain('-> Ghost');
@@ -216,7 +216,7 @@ describe('wardley-undefined-component rule', () => {
       ].join('\n'),
       'wardley-beta',
     );
-    expect(only(b, 'wardley-undefined-component')).toEqual([]);
+    expect(onlyOn(b, 'wardley-undefined-component')).toEqual([]);
   });
 
   it('still flags an undeclared link target behind a trailing %% comment', () => {
@@ -228,7 +228,7 @@ describe('wardley-undefined-component rule', () => {
       ].join('\n'),
       'wardley-beta',
     );
-    const warnings = only(b, 'wardley-undefined-component');
+    const warnings = onlyOn(b, 'wardley-undefined-component');
     expect(warnings).toHaveLength(1);
     expect(warnings[0].message).toContain('`Ghost`');
     expect(warnings[0].message).not.toContain('%%');
@@ -243,7 +243,7 @@ describe('wardley-undefined-component rule', () => {
       ].join('\n'),
       'wardley-beta',
     );
-    const warnings = only(b, 'wardley-undefined-component');
+    const warnings = onlyOn(b, 'wardley-undefined-component');
     expect(warnings).toHaveLength(1);
     expect(warnings[0].message).toContain('`Ghost`');
     expect(warnings[0].message).toContain('evolve target');
@@ -262,7 +262,7 @@ describe('wardley-undefined-component rule', () => {
       ].join('\n'),
       'wardley-beta',
     );
-    expect(only(b, 'wardley-undefined-component')).toEqual([]);
+    expect(onlyOn(b, 'wardley-undefined-component')).toEqual([]);
   });
 
   it('does not read a `;` inside a quoted name as a link annotation', () => {
@@ -275,7 +275,7 @@ describe('wardley-undefined-component rule', () => {
       ].join('\n'),
       'wardley-beta',
     );
-    expect(only(b, 'wardley-undefined-component')).toEqual([]);
+    expect(onlyOn(b, 'wardley-undefined-component')).toEqual([]);
   });
 
   // `accDescr { ... }`'s brace form is a single lexer token spanning
@@ -291,7 +291,7 @@ describe('wardley-undefined-component rule', () => {
       ].join('\n'),
       'wardley-beta',
     );
-    expect(only(b, 'wardley-undefined-component')).toEqual([]);
+    expect(onlyOn(b, 'wardley-undefined-component')).toEqual([]);
   });
 
   // `ACC_DESCR` separates the keyword from its brace with `\s*`, which spans a
@@ -308,7 +308,7 @@ describe('wardley-undefined-component rule', () => {
       ].join('\n'),
       'wardley-beta',
     );
-    expect(only(b, 'wardley-undefined-component')).toEqual([]);
+    expect(onlyOn(b, 'wardley-undefined-component')).toEqual([]);
   });
 });
 

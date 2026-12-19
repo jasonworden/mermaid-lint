@@ -221,10 +221,21 @@ function positionedWarnings(result: unknown, text: string): Mermaid13Warning[] {
  * does not run on the major, did not report that line, or its finding there
  * was suppressed by a directive (a directive naming the code,
  * `mermaid-warnings`, or `all` still suppresses the occurrence). So a
- * code can be listed though it covers inputs the rule does not flag:
- * `VENN_INVALID_SIZE` also covers a size too large to lay out (155 digits or
- * so), and `SANKEY_INVALID_VALUE` a value that is not a number (`A,B,abc`);
- * no rule reports either, so the warning does.
+ * code can be listed though it covers inputs the rule does not flag: a
+ * wardley link from a component to itself is `WARDLEY_LINK_DROPPED` and no
+ * finding of `wardley-undefined-component`, so the warning reports it.
+ *
+ * A rule whose every finding mermaid 13 reports too is `off` by default on 13
+ * (`offByDefaultOn` in `rules.ts`), so by default the warning is the report.
+ * Its entry stays: a user who turns the rule on gets the rule's finding, and
+ * the warning is still dropped on its line.
+ *
+ * `SANKEY_INVALID_VALUE` and `VENN_INVALID_SIZE` are not listed, though they
+ * name what `sankey-non-positive-value` and `venn-non-positive-size` report on
+ * mermaid 12: on 13 those rules report a zero alone, which mermaid accepts
+ * without a warning, so the two never report the same defect. An entry would
+ * only drop a warning about another statement on the rule's line
+ * (`set A: 0 set B: -1` is two defects on one line).
  *
  * Found by running every rule example's `incorrect` diagram, every rule test's
  * fixtures and every parity fixture through mermaid 13.0.0 and listing the
@@ -247,13 +258,32 @@ export const MERMAID_WARNING_OVERLAPS: Readonly<Record<string, RuleId>> = {
   'VENN_DUPLICATE set': 'venn-duplicate-set',
   'VENN_DUPLICATE union': 'venn-duplicate-union',
   REQUIREMENT_SHARED_NAME: 'requirement-duplicate-name',
-  SANKEY_INVALID_VALUE: 'sankey-non-positive-value',
   VENN_EMPTY: 'venn-no-sets',
-  VENN_INVALID_SIZE: 'venn-non-positive-size',
   WARDLEY_EVOLVE_PIPELINE_COMPONENT: 'wardley-undefined-component',
   WARDLEY_LINK_DROPPED: 'wardley-undefined-component',
   WARDLEY_UNKNOWN_TARGET: 'wardley-undefined-component',
 };
+
+/**
+ * The mermaid 13 warning ids that report what `ruleId` reports, one per code
+ * {@link MERMAID_WARNING_OVERLAPS} maps to the rule, in that table's order;
+ * empty for a rule no code overlaps. A rule that is `off` by default on
+ * mermaid 13 and has one is a rule mermaid 13 reports in its place
+ * (`venn-no-sets` is `mermaid/VENN_EMPTY` there); the integrations whose
+ * shared pass runs every rule leave such a rule at its default, so the
+ * warning is what reports the defect.
+ *
+ * @param ruleId - A semantic rule id.
+ * @public
+ */
+export function overlappingMermaidWarnings(
+  ruleId: RuleId,
+): readonly MermaidWarningId[] {
+  const ids = Object.entries(MERMAID_WARNING_OVERLAPS)
+    .filter(([, rule]) => rule === ruleId)
+    .map(([key]): MermaidWarningId => `mermaid/${key.split(' ')[0]}`);
+  return [...new Set(ids)];
+}
 
 /** The rule of mermaid-lint's own that reports what `warning` names, if any. */
 function overlappingRule(

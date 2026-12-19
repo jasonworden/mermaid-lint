@@ -406,7 +406,13 @@ describe('line citations in messages', () => {
       '  a = "z" ;',
       '```',
     ].join('\n');
-    const diags = await lintMarkdown('grammar.md', text);
+    // Off by default on mermaid 13, which reports the defect itself.
+    const diags = await lintMarkdown(
+      'grammar.md',
+      text,
+      {},
+      resolveRules({ rules: { 'railroad-duplicate-rule': 'warn' } }),
+    );
     const found = diags.filter((d) => d.ruleId === 'railroad-duplicate-rule');
     expect(found).toHaveLength(1);
     // The repeat is on file line 7; the first `a` on file line 5.
@@ -492,7 +498,13 @@ describe('line citations in messages', () => {
       '  set A',
       '```',
     ].join('\n');
-    const diags = await lintMarkdown('sets.md', text);
+    // Off by default on mermaid 13, which reports the defect itself.
+    const diags = await lintMarkdown(
+      'sets.md',
+      text,
+      {},
+      resolveRules({ rules: { 'venn-duplicate-set': 'warn' } }),
+    );
 
     const found = diags.filter((d) => d.ruleId === 'venn-duplicate-set');
     expect(found).toHaveLength(1);
@@ -516,7 +528,13 @@ describe('line citations in messages', () => {
       '  union B, A',
       '```',
     ].join('\n');
-    const diags = await lintMarkdown('sets.md', text);
+    // Off by default on mermaid 13, which reports the defect itself.
+    const diags = await lintMarkdown(
+      'sets.md',
+      text,
+      {},
+      resolveRules({ rules: { 'venn-duplicate-union': 'warn' } }),
+    );
 
     const found = diags.filter((d) => d.ruleId === 'venn-duplicate-union');
     expect(found).toHaveLength(1);

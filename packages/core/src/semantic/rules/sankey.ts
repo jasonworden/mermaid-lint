@@ -6,6 +6,8 @@ interface SankeyLink {
   source: string;
   target: string;
   value: number;
+  /** Whether the value cell is empty or whitespace, which `Number` reads as 0. */
+  blank: boolean;
   line: number;
 }
 
@@ -24,20 +26,32 @@ function parseSankeyLinks(lines: string[]): SankeyLink[] {
 
     const source = parts[0].trim();
     const target = parts[1].trim();
-    const value = Number(parts[2].trim());
+    const cell = parts[2].trim();
+    const value = Number(cell);
     if (source === '' || target === '' || !Number.isFinite(value)) continue;
 
-    links.push({ source, target, value, line: i + 1 });
+    links.push({ source, target, value, blank: cell === '', line: i + 1 });
   }
   return links;
+}
+
+/**
+ * Whether `link`'s value is a defect this rule reports on mermaid `major`.
+ * mermaid 13 warns about a negative value and a blank one itself
+ * (`SANKEY_INVALID_VALUE`) and draws a `0` silently, so there the rule
+ * reports a value `Number` reads as zero alone (`-0`, `0.0`, `0e0`, a quoted
+ * `"0"`, or a decimal too small to hold), each probed on mermaid 13.0.0.
+ */
+function reportedValue(link: SankeyLink, major: number): boolean {
+  return major >= 13 ? link.value === 0 && !link.blank : link.value <= 0;
 }
 
 export const sankeyNonPositiveValue: Rule = {
   id: 'sankey-non-positive-value',
   appliesTo: isSankey,
-  evaluate: ({ lines }) =>
+  evaluate: ({ lines, major }) =>
     parseSankeyLinks(lines)
-      .filter((link) => link.value <= 0)
+      .filter((link) => reportedValue(link, major))
       .map((link) => ({
         message: `sankey link \`${link.source}\` → \`${link.target}\` has a non-positive value (${link.value}); sankey flows should be greater than 0.`,
         line: link.line,
