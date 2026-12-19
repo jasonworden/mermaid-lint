@@ -8,4 +8,14 @@ export const blockExamples = {
     columns 3
     api["API"] db[("Database")] cache["Cache"]`,
   },
+  'block-labelled-edge-start': {
+    incorrect: `block-beta
+  columns 2
+  api["API"] db[("Database")]
+  api <-- "queries" --> db`,
+    correct: `block-beta
+  columns 2
+  api["API"] db[("Database")]
+  api -- "queries" --> db`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;

@@ -48,9 +48,19 @@ npx mermaid-lint fix                    # --fix, then fmt, written in place: the
 `-` reads the document from stdin and reports it as `<stdin>`. It is linted
 as a bare diagram, like a `.mmd` file, when it has no Mermaid fence and its
 first statement (after any frontmatter, `%%` comments and blank lines) is a
-diagram-type keyword such as `flowchart` or `sequenceDiagram`, spelled exactly.
-Anything else is read as Markdown, so piping a document with no diagrams still
-passes. `--fix` follows the same rule and writes the result to stdout.
+diagram-type keyword such as `flowchart` or `sequenceDiagram`, spelled exactly
+(the spellings mermaid 13 takes without `-beta`, such as `sankey` or `packet`,
+count too). Anything else is read as Markdown, so piping a document with no
+diagrams still passes. `--fix` follows the same rule and writes the result to
+stdout.
+
+A keyword that is also an ordinary word (`pie`, `packet`, `venn`) can open
+a sentence or a heading, so for those the rest of the line decides: it must be
+empty, or only what mermaid 13 reads on that header, such as a direction
+(`flowchart LR`), a title (`pie title Pets`), `showData` or an xychart
+orientation. A `%%` comment and anything after a `;` (`graph TD; A-->B`) are
+left out first. Any other text after the keyword, a single word included
+(`packet loss`, `venn diagrams - a primer`), makes the text Markdown.
 
 A misspelled keyword (`flowchar TD`) is therefore read as Markdown and holds no
 diagram; the text output says so with a `note:` line on stderr (not under
@@ -325,9 +335,26 @@ is never cached.
 
 - Normalize flowchart arrows such as `->` to `-->`.
 - Insert missing sequence-message colons.
+- Put a space after the `:` of a state note mermaid would cut
+  (`note left of A:text`, [`state-truncated-text`](semantic-rules.md)).
+- Rewrite a gantt `excludes` word mermaid ignores that can mean one day only
+  (`weekend`, `sat`, `sundays`; [`gantt-ignored-exclude`](semantic-rules.md)).
+- Rewrite the case of a word mermaid reads in one case only (`%%{INIT:`,
+  `xychart Horizontal`, C4 `$BgColor=`, venn `Fill:`;
+  [`keyword-case-ignored`](semantic-rules.md)).
+- Put the `@` into a sequence `link` that has none, or a blank before it,
+  where the address is plain ([`sequence-link-label-cut`](semantic-rules.md)).
+- Put the `#` into a quadrant colour written without one (`color: f00`),
+  which mermaid 12 does not draw ([`quadrant-color-without-hash`](semantic-rules.md)).
+  Like its rule, it runs only for a project on mermaid 12 (`"mermaid": "project"`).
 - Close unclosed Markdown code fences when the CLI owns the file rewrite.
 
-Semantic findings are reported but never auto-changed.
+The arrows, colons and fences are syntax fixes and always apply. The other
+five correct a semantic rule's finding, so each follows that rule: it applies
+only where the rule would report the line, never where the rule is `off` in
+your config (or `--no-semantic` / `semantic: false` turns every rule off), and
+never on a line a suppression directive covers for that rule. Other semantic
+findings are reported but never auto-changed.
 
 ### `mermaid-lint fix`
 

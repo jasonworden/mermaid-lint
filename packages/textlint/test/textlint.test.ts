@@ -191,6 +191,75 @@ describe('@mermaid-lint/textlint — autofix (--fix)', () => {
     );
   });
 
+  const GANTT =
+    '```mermaid\ngantt\n  excludes weekend\n  T : 2024-01-04, 4d\n```\n';
+  const INIT =
+    '```mermaid\n%%{INIT: {"theme": "forest"}}%%\nflowchart LR\n  A --> B\n```\n';
+  const LINK =
+    '```mermaid\nsequenceDiagram\n  participant A\n  link A: Docs https://x.io\n```\n';
+  const NOTE =
+    '```mermaid\nstateDiagram-v2\n  A --> B\n  note left of A:hello\n```\n';
+
+  it('applies a rule-backed fix where the rule reports it (strict for a warning)', async () => {
+    expect(await fix(GANTT, { strict: true })).toBe(
+      GANTT.replace('weekend', 'weekends'),
+    );
+    expect(await fix(INIT, { strict: true })).toBe(
+      INIT.replace('INIT', 'init'),
+    );
+    expect(await fix(LINK, { strict: true })).toBe(
+      LINK.replace('Docs https', 'Docs @ https'),
+    );
+    // An error-severity rule reports, and fixes, without `strict`.
+    expect(await fix(NOTE)).toBe(NOTE.replace('A:hello', 'A: hello'));
+  });
+
+  it('leaves a rule-backed fix alone where the rule does not report', async () => {
+    // A warning without `strict` is not reported, so not fixed either.
+    for (const md of [GANTT, INIT, LINK]) {
+      expect(await fix(md), md).toBe(md);
+      expect((await lint(md)).messages, md).toEqual([]);
+    }
+    // A rule turned off.
+    expect(
+      await fix(INIT, {
+        strict: true,
+        rules: { 'keyword-case-ignored': 'off' },
+      }),
+    ).toBe(INIT);
+    expect(await fix(NOTE, { rules: { 'state-truncated-text': 'off' } })).toBe(
+      NOTE,
+    );
+    // A suppressed line.
+    const suppressed = NOTE.replace(
+      '  note left',
+      '  %% mermaid-lint-disable-next-line state-truncated-text: meant\n  note left',
+    );
+    expect(await fix(suppressed)).toBe(suppressed);
+    expect((await lint(suppressed)).messages).toEqual([]);
+  });
+
+  it('puts the # into a quadrant colour on mermaid 12 only', async () => {
+    const md =
+      '```mermaid\nquadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.3, 0.5] color: f00\n```\n';
+    // mermaid 13 draws the colour: the rule does not run, so no fix.
+    expect(await fix(md, { strict: true })).toBe(md);
+    const dir = await makeMermaidProject({
+      version: '12.9.0',
+      accept: 'quadrantChart',
+    });
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    try {
+      expect(await fix(md, { strict: true, mermaid: 'project' })).toBe(
+        md.replace('f00', '#f00'),
+      );
+      // A warning, reported (and fixed) only with `strict`.
+      expect(await fix(md, { mermaid: 'project' })).toBe(md);
+    } finally {
+      cwd.mockRestore();
+    }
+  });
+
   it('fixes every bad line in one block (multiple arrows)', async () => {
     const md = '```mermaid\nflowchart LR\n  A -> B\n  C -> D\n```\n';
     expect(await fix(md)).toBe(

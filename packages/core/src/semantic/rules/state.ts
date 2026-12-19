@@ -1,4 +1,5 @@
 import type { Block } from '../../extract.js';
+import { STATE_NOTE_TIGHT_COLON_RE } from '../../fix.js';
 import type { Rule, RuleFinding } from '../types.js';
 
 /**
@@ -164,4 +165,50 @@ export const stateSelfTransition: Rule = {
         message: `state \`${t.source}\` has a transition to itself (\`${t.source} --> ${t.source}\`); self-transitions are valid in state machines but are sometimes unintentional.`,
         line: t.line,
       })),
+};
+
+/**
+ * `state "d" as A : x : y`: a described alias with a second `:` in its
+ * description. mermaid's description token stops at the second `:`, so it
+ * draws "x" and drops the rest. Captures [1]=the drawn text, [2]=the rest.
+ */
+const STATE_ALIAS_SECOND_COLON_RE =
+  /^\s*state\s+"[^"]*"\s+as\s+[A-Za-z0-9_]+\s*:([^:]*):([^\r]*)/;
+
+/**
+ * Text that mermaid 12 and 13 cut from a state diagram: the first character
+ * of a note written `note left of A:text`, with no blank after the `:` (the
+ * `--fix` inserts one), and whatever follows a second `:` in a described
+ * alias's text, `state "d" as A : x : y` (no fix: a `:` cannot be kept
+ * there, but `#58;` draws one).
+ */
+export const stateTruncatedText: Rule = {
+  id: 'state-truncated-text',
+  appliesTo: isState,
+  evaluate: ({ lines }) => {
+    const findings: RuleFinding[] = [];
+    for (let i = 0; i < lines.length; i++) {
+      const raw = lines[i];
+      if (raw.trimStart().startsWith('%%')) continue;
+      const note = STATE_NOTE_TIGHT_COLON_RE.exec(raw);
+      if (note !== null) {
+        const text = note[2].trim();
+        const drawn = text.slice(1).trim();
+        findings.push({
+          message: `mermaid drops the character right after the \`:\`, so this note reads ${drawn === '' ? 'nothing' : `"${drawn}"`} instead of "${text}". Put a space after the \`:\`.`,
+          line: i + 1,
+        });
+        continue;
+      }
+      const alias = STATE_ALIAS_SECOND_COLON_RE.exec(raw);
+      if (alias !== null) {
+        const rest = `:${alias[2]}`.trimEnd();
+        findings.push({
+          message: `mermaid ends this state's text at the second \`:\`: it draws "${alias[1].trim()}" and drops \`${rest}\`. Write the colon as \`#58;\` to draw it.`,
+          line: i + 1,
+        });
+      }
+    }
+    return findings;
+  },
 };

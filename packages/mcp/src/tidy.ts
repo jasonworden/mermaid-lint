@@ -4,10 +4,12 @@ import {
   type MermaidLintConfig,
   type MermaidSource,
   fixAndFormat,
+  mermaidMajorOf,
 } from '@mermaid-lint/core';
 import type { FormatSkipped } from './format.js';
 import {
   type ValidateResult,
+  configRules,
   documentPath,
   validateMermaid,
 } from './validate.js';
@@ -102,6 +104,8 @@ export async function tidyMermaid(
     path,
     fences: config.fences,
     indent: input.indent ?? config.fmt?.indent,
+    rules: configRules(config),
+    major: mermaidMajorOf(mermaid),
   });
   return {
     text,

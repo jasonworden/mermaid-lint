@@ -257,7 +257,7 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   // Quick-fix: apply core's fixText to the whole document, with the project
-  // config's `fences`, as `mermaid-lint --fix` does.
+  // config's `fences` and `rules`, as `mermaid-lint --fix` does.
   context.subscriptions.push(
     vscode.languages.registerCodeActionsProvider(
       [
@@ -272,6 +272,9 @@ export function activate(context: vscode.ExtensionContext): void {
           const cfg = await getConfig(doc);
           const fixed = await computeFix(doc.fileName, doc.getText(), {
             fences: cfg.fences,
+            rules: cfg.rules,
+            semantic: cfg.semantic,
+            mermaid: await mermaidFor(doc, cfg),
           });
           if (fixed === null) return [];
           const action = new vscode.CodeAction(

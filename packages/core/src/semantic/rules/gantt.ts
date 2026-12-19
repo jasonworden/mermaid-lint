@@ -1,3 +1,8 @@
+import {
+  GANTT_EXCLUDES_RE,
+  GANTT_EXCLUDE_FIXES,
+  GANTT_EXCLUDE_WORDS,
+} from '../../fix.js';
 import { isGantt } from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
 
@@ -170,6 +175,83 @@ export const ganttEmptySection: Rule = {
       }
     }
     flush();
+    return findings;
+  },
+};
+
+/**
+ * A word in a gantt `excludes` list that mermaid 12 and 13 ignore. They act
+ * on `weekends`, a full day name and a date, in any case, and drop anything
+ * else without a word, so `excludes weekend` or `excludes sat, sun` leaves
+ * the weekend in the schedule. A word holding a digit is taken for a date
+ * and left alone: whether it matches `dateFormat` is not checked here.
+ * `--fix` rewrites the words that can mean one day only
+ * (`GANTT_EXCLUDE_FIXES`).
+ */
+export const ganttIgnoredExclude: Rule = {
+  id: 'gantt-ignored-exclude',
+  appliesTo: isGantt,
+  evaluate: ({ lines, headerLine }) => {
+    const findings: RuleFinding[] = [];
+    // `headerLine` is 1-indexed, so this starts on the line below it.
+    for (let i = headerLine; i < lines.length; i++) {
+      const m = GANTT_EXCLUDES_RE.exec(lines[i]);
+      if (m === null) continue;
+      const ignored = m[2]
+        .split(/[\s,]+/)
+        .filter(
+          (w) =>
+            w !== '' &&
+            !/\d/.test(w) &&
+            !GANTT_EXCLUDE_WORDS.has(w.toLowerCase()),
+        );
+      if (ignored.length === 0) continue;
+      const names = ignored.map((w) => `\`${w}\``).join(', ');
+      const fixes = ignored
+        .filter((w) => GANTT_EXCLUDE_FIXES.has(w.toLowerCase()))
+        .map(
+          (w) => `\`${GANTT_EXCLUDE_FIXES.get(w.toLowerCase())}\` for \`${w}\``,
+        );
+      findings.push({
+        message: `mermaid ignores ${names} in this \`excludes\` list, so the schedule runs through ${ignored.length === 1 ? 'that day' : 'those days'}: it reads only \`weekends\`, a full day name such as \`saturday\`, and dates.${fixes.length > 0 ? ` Write ${fixes.join(', ')}.` : ''}`,
+        line: i + 1,
+      });
+    }
+    return findings;
+  },
+};
+
+/** A gantt `dateFormat` line; captures [1]=the rest of the line. */
+const GANTT_DATE_FORMAT_RE = /^\s*dateFormat[ \t]+([^\r]*)/i;
+
+/**
+ * A second gantt `dateFormat` with another format. mermaid 12 and 13 keep
+ * the last one and read every task's dates with it, the tasks above it too:
+ * after `dateFormat DD-MM-YYYY`, `01-02-2024`, then `dateFormat YYYY-MM-DD`,
+ * the task starts on 2 January rather than 1 February. Neither says a word.
+ */
+export const ganttDateFormatReplaced: Rule = {
+  id: 'gantt-date-format-replaced',
+  appliesTo: isGantt,
+  evaluate: ({ lines, fileLine }) => {
+    const formats: { line: number; format: string }[] = [];
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].trimStart().startsWith('%%')) continue;
+      const m = GANTT_DATE_FORMAT_RE.exec(lines[i]);
+      if (m !== null) formats.push({ line: i + 1, format: m[1].trim() });
+    }
+    const last = formats.at(-1);
+    if (last === undefined) return [];
+    const findings: RuleFinding[] = [];
+    for (let k = 1; k < formats.length; k++) {
+      const { line, format } = formats[k];
+      const prior = formats[k - 1];
+      if (format === prior.format) continue;
+      findings.push({
+        message: `\`dateFormat\` is set again (before: \`${prior.format}\`, line ${fileLine(prior.line)}). mermaid reads every task's dates with the last one, \`${last.format}\`, the tasks above this line too. Keep one \`dateFormat\`.`,
+        line,
+      });
+    }
     return findings;
   },
 };

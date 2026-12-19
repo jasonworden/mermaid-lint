@@ -1,4 +1,5 @@
 import type { Block } from '../../extract.js';
+import { quadrantBareHexColors } from '../../fix.js';
 import type { Rule, RuleFinding } from '../types.js';
 
 /**
@@ -131,4 +132,30 @@ export const quadrantDuplicateQuadrant: Rule = {
       (value, first) =>
         `quadrant-${value} is labeled more than once (first on line ${fileLine(first)}); Mermaid keeps only the last, silently dropping the earlier label.`,
     ),
+};
+
+/**
+ * A point or class colour written as hex digits without `#` (`color: f00`).
+ * mermaid 12 writes it into the SVG as is (`fill="f00"`), which is no colour,
+ * so the point is drawn black and its stroke not at all; mermaid 13 adds the
+ * `#` and draws the colour, so the rule runs on mermaid 12 only. `--fix`
+ * adds the `#`.
+ */
+export const quadrantColorWithoutHash: Rule = {
+  id: 'quadrant-color-without-hash',
+  appliesTo: isQuadrantChart,
+  evaluate: ({ lines, headerLine }) => {
+    const findings: RuleFinding[] = [];
+    for (let i = headerLine; i < lines.length; i++) {
+      const { styles } = quadrantBareHexColors(lines[i]);
+      if (styles.length === 0) continue;
+      const style = styles[0];
+      const [key, hex] = style.split(': ');
+      findings.push({
+        message: `\`${style}\` has no \`#\`: mermaid 12 writes it into the SVG as is, which is not a colour, so the ${key === 'color' ? 'point is drawn black' : 'stroke is not drawn'}. Write \`${key}: #${hex}\`.`,
+        line: i + 1,
+      });
+    }
+    return findings;
+  },
 };

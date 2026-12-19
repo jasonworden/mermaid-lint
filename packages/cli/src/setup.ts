@@ -32,12 +32,58 @@ export interface StdinEntry {
   content: string;
 }
 
+/** A flowchart-style direction on a header line (`flowchart LR`). */
+const DIRECTION_RE = /^(?:LR|RL|TB|TD|BT)$/;
+/** A title, which takes free text after it (`pie title Pets adopted`). */
+const TITLE_RE = /^(?:title|accTitle\s*:)(?=\s|$)/;
+
+/**
+ * What may follow each plain-word keyword on its header line and mean
+ * something to mermaid 13, probed on 13.0.0 against a valid body of each
+ * type. A keyword missing here takes nothing. mermaid 13 parses any text
+ * after `block`, `ishikawa`, `kanban`, `mindmap` and `timeline` and draws
+ * none of it, so for those only the forms other headers give meaning count.
+ */
+const HEADER_REST: Readonly<Record<string, readonly RegExp[]>> = {
+  agentflow: [DIRECTION_RE],
+  architecture: [TITLE_RE],
+  block: [DIRECTION_RE, TITLE_RE],
+  cynefin: [TITLE_RE],
+  eventmodeling: [TITLE_RE],
+  flowchart: [DIRECTION_RE],
+  gantt: [TITLE_RE],
+  graph: [DIRECTION_RE],
+  ishikawa: [DIRECTION_RE, TITLE_RE],
+  journey: [TITLE_RE],
+  kanban: [DIRECTION_RE, TITLE_RE],
+  mindmap: [DIRECTION_RE, TITLE_RE],
+  packet: [TITLE_RE],
+  pie: [TITLE_RE, /^showData(?:\s+title(?:\s|$).*)?$/],
+  radar: [TITLE_RE],
+  railroad: [TITLE_RE],
+  swimlane: [DIRECTION_RE],
+  timeline: [DIRECTION_RE, TITLE_RE],
+  treemap: [TITLE_RE, /^"[^"]*"$/],
+  venn: [TITLE_RE],
+  wardley: [TITLE_RE],
+  xychart: [TITLE_RE, /^(?:horizontal|vertical)$/],
+};
+
 /**
  * Whether stdin holds a bare diagram rather than Markdown: it has no Mermaid
  * fence, and its first statement is a diagram-type keyword (`flowchart`,
- * `sequenceDiagram`, ...). Anything else stays Markdown, so piping a document
- * that has no diagrams still finds none. A misspelled keyword is read as
- * Markdown too; the text-mode run says so when stdin yields no diagram.
+ * `sequenceDiagram`, `sankey`, ...). Anything else stays Markdown, so piping
+ * a document that has no diagrams still finds none. A misspelled keyword is
+ * read as Markdown too; the text-mode run says so when stdin yields no
+ * diagram.
+ *
+ * A keyword that is a plain lowercase word (`pie`, `venn`, `timeline`) can
+ * also open a sentence or a heading (`venn diagrams - a primer`), so for
+ * those the rest of the header line decides: it must be empty, or only what
+ * mermaid 13 reads on that header ({@link HEADER_REST}: a direction, a
+ * title, `showData`, ...). A `%%` comment, and anything after a `;` (`graph
+ * TD; A-->B`), are left out first. Anything else after the keyword makes the
+ * text Markdown, a stray word included (`mindmap ideas`).
  */
 export function isBareDiagram(
   text: string,
@@ -46,7 +92,22 @@ export function isBareDiagram(
   if (extractMermaidBlocks('<stdin>', text, { fences }).length > 0) {
     return false;
   }
-  return isKnownDiagramType(detectDiagramType(text.replace(/\r\n/g, '\n')));
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  const keyword = detectDiagramType(lines.join('\n'));
+  if (!isKnownDiagramType(keyword)) return false;
+  if (!/^[a-z]+$/.test(keyword)) return true;
+  // The header is the first line that opens with the keyword: frontmatter
+  // above it holds `key: value` lines, never the bare word.
+  const header =
+    lines.map((l) => l.trim()).find((l) => l.split(/\s+/)[0] === keyword) ?? '';
+  const rest = header
+    .slice(keyword.length)
+    .replace(/%%.*$/, '')
+    .split(';')[0]
+    .trim();
+  return (
+    rest === '' || (HEADER_REST[keyword] ?? []).some((re) => re.test(rest))
+  );
 }
 
 /**

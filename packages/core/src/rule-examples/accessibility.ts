@@ -21,4 +21,17 @@ export const accessibilityExamples = {
     classDef highlight fill:#ffd54f,color:#1a1a1a
     class pay highlight`,
   },
+  'unclosed-acc-descr': {
+    incorrect: `flowchart LR
+    accDescr {
+      A cart is paid for and then shipped.
+    cart[Cart] --> pay[Payment]
+    pay --> ship[Ship order]`,
+    correct: `flowchart LR
+    accDescr {
+      A cart is paid for and then shipped.
+    }
+    cart[Cart] --> pay[Payment]
+    pay --> ship[Ship order]`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;

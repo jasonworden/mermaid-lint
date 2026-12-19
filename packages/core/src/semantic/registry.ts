@@ -1,10 +1,14 @@
-import { lowContrastStyle, requireAccTitle } from './rules/accessibility.js';
+import {
+  lowContrastStyle,
+  requireAccTitle,
+  unclosedAccDescr,
+} from './rules/accessibility.js';
 import {
   architectureDuplicateEdge,
   architectureNoEdges,
   architectureNoElements,
 } from './rules/architecture.js';
-import { blockNoBlocks } from './rules/block.js';
+import { blockLabelledEdgeStart, blockNoBlocks } from './rules/block.js';
 import {
   c4DuplicateId,
   c4UndefinedElementStyle,
@@ -30,18 +34,26 @@ import {
   noEmptyLabels,
   noOrphanNodes,
   noSelfLoop,
+  nodeInTwoContainers,
 } from './rules/flowchart.js';
 import {
+  ganttDateFormatReplaced,
   ganttDuplicateTaskId,
   ganttEmptySection,
+  ganttIgnoredExclude,
   ganttUndefinedDependency,
 } from './rules/gantt.js';
 import {
   clickTargetNotFound,
+  directionTextDropsLine,
   frontmatterMustBeFirst,
+  keywordCaseIgnored,
   noExperimental,
   preferFlowchart,
   requireDirection,
+  settingReplaced,
+  trailingCommentDrawn,
+  undefinedTarget,
 } from './rules/general.js';
 import {
   gitgraphDuplicateCommitId,
@@ -74,6 +86,7 @@ import {
 import { packetEmptyLabels, packetNoFields } from './rules/packet.js';
 import { pieDuplicateLabel, pieNoData, pieZeroValue } from './rules/pie.js';
 import {
+  quadrantColorWithoutHash,
   quadrantDuplicatePoint,
   quadrantDuplicateQuadrant,
   quadrantMissingXAxis,
@@ -83,6 +96,7 @@ import {
 import {
   radarCurveLengthMismatch,
   radarDuplicateAxis,
+  radarMinAboveMax,
   radarNoCurves,
 } from './rules/radar.js';
 import { railroadDuplicateRule } from './rules/railroad.js';
@@ -100,12 +114,14 @@ import {
   noActivateWithoutDeactivate,
   preferExplicitParticipants,
   sequenceDuplicateParticipant,
+  sequenceLinkLabelCut,
 } from './rules/sequence.js';
 import {
   stateDuplicateState,
   stateDuplicateTransition,
   stateEmptyComposite,
   stateSelfTransition,
+  stateTruncatedText,
 } from './rules/state.js';
 import {
   timelineEmptyEvent,
@@ -259,4 +275,18 @@ export const RULES: Rule[] = [
   agentflowNodeSharesFlowId,
   requireAccTitle,
   lowContrastStyle,
+  directionTextDropsLine,
+  unclosedAccDescr,
+  trailingCommentDrawn,
+  stateTruncatedText,
+  ganttIgnoredExclude,
+  keywordCaseIgnored,
+  sequenceLinkLabelCut,
+  nodeInTwoContainers,
+  undefinedTarget,
+  ganttDateFormatReplaced,
+  settingReplaced,
+  radarMinAboveMax,
+  blockLabelledEdgeStart,
+  quadrantColorWithoutHash,
 ];

@@ -7,6 +7,7 @@ import {
   type MermaidSource,
   mermaidVersion,
 } from './mermaid-source.js';
+import type { MermaidMajor } from './rules.js';
 
 const _require = createRequire(import.meta.url);
 
@@ -97,4 +98,22 @@ export function getEngineVersions(
     _versions.set(key, versions);
   }
   return versions;
+}
+
+/**
+ * The major of the `mermaid` `source` validates with: 12 for a project's
+ * mermaid 12, else 13. For the rule-backed fixes (`fixText`'s `major`), which
+ * follow the rules of the major that lints the diagram. A project source that
+ * does not resolve gives 13: the lint reports that error itself, and a fix
+ * then applies only what mermaid 13's rules report.
+ *
+ * @param source - Which `mermaid`. Defaults to the bundled copy.
+ * @public
+ */
+export function mermaidMajorOf(source: MermaidSource = BUNDLED): MermaidMajor {
+  try {
+    return mermaidVersion(source).startsWith('12.') ? 12 : 13;
+  } catch {
+    return 13;
+  }
 }

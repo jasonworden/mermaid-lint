@@ -149,3 +149,86 @@ describe('experimental diagram-specific rules', () => {
     expect(only(b, 'no-experimental')).toHaveLength(1);
   });
 });
+
+describe('radar-min-above-max rule', () => {
+  const rule = 'radar-min-above-max';
+  const find = (body: string, major = 13) =>
+    only(block(body, 'radar-beta'), rule, undefined, major);
+  const base = 'radar-beta\n  axis a, b, c\n  curve c1{1, 2, 3}';
+
+  it('reports a min above max, at the later of the two lines (warn)', () => {
+    const w = find(`${base}\n  max 1\n  min 5`);
+    expect(w.map((x) => [x.line, x.severity])).toEqual([[5, 'warn']]);
+    expect(w[0].message).toBe(
+      'radar-beta `min 5` is not below `max 1` (line 4), so mermaid draws every value on the rim, so the curves show nothing. Make `min` smaller than `max`.',
+    );
+    expect(find(`${base}\n  min 5\n  max 1`).map((x) => x.line)).toEqual([5]);
+  });
+
+  it('reports a min above every value with no max', () => {
+    expect(find(`${base}\n  min 3.5`)[0].message).toContain(
+      'not below the largest value, 3, which sets',
+    );
+    expect(
+      find('radar-beta\n  axis a, b\n  curve c{a: 1, b: 2}\n  min 4'),
+    ).toHaveLength(1);
+  });
+
+  it('leaves a min equal to max to mermaid 13, and reports it on mermaid 12', () => {
+    expect(find(`${base}\n  max 3\n  min 3`)).toEqual([]);
+    expect(find(`${base}\n  min 3`)).toEqual([]);
+    expect(find(`${base}\n  max 3\n  min 3`, 12)[0].message).toBe(
+      'radar-beta `min 3` is not below `max 3` (line 4), so mermaid 12 draws no curve. Make `min` smaller than `max`.',
+    );
+  });
+
+  it('leaves a min below max, no min, comments and similar lines alone', () => {
+    for (const body of [
+      `${base}\n  max 5\n  min 1`,
+      `${base}\n  max 5`,
+      `${base}\n  min 2`,
+      `${base}\n  %% min 9`,
+      'radar-beta\n  title min 9\n  axis a, b, c\n  curve c1{1, 2, 3}',
+      'radar-beta\n  axis a, b, c\n  min 9',
+    ]) {
+      expect(find(body), body).toEqual([]);
+    }
+  });
+
+  it('reads CRLF, frontmatter and mermaid 12', () => {
+    const body = `${base}\n  max 1\n  min 5`;
+    expect(find(body.replaceAll('\n', '\r\n'))).toHaveLength(1);
+    expect(find(`---\ntitle: x\n---\n${body}`).map((x) => x.line)).toEqual([8]);
+    expect(find(body, 12)).toHaveLength(1);
+  });
+});
+
+describe('radar-duplicate-axis on a keyed curve', () => {
+  const find = (body: string, major = 13) =>
+    only(block(body, 'radar-beta'), 'radar-duplicate-axis', undefined, major);
+
+  it('reports a keyed curve naming one axis twice', () => {
+    const w = find('radar-beta\n  axis a, b\n  curve c{a: 1, a: 2, b: 3}');
+    expect(w.map((x) => x.line)).toEqual([3]);
+    expect(w[0].message).toBe(
+      'radar-beta curve gives axis "a" more than one value; mermaid draws the first and ignores the rest. Keep one.',
+    );
+    expect(
+      find(
+        'radar-beta\r\n  axis a, b\r\n  curve c{ a: 1, b: 2, a: 3 }\r\n',
+        12,
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('leaves each axis once, and a plain curve, alone', () => {
+    for (const body of [
+      'radar-beta\n  axis a, b\n  curve c{a: 1, b: 2}',
+      'radar-beta\n  axis a, b\n  curve c{1, 1}',
+      'radar-beta\n  axis a, b\n  curve c{a: 1, b: 2}\n  curve d{a: 2, b: 1}',
+      'radar-beta\n  axis a, b\n  %% curve c{a: 1, a: 2}',
+    ]) {
+      expect(find(body), body).toEqual([]);
+    }
+  });
+});

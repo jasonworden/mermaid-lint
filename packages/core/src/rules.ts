@@ -47,6 +47,7 @@ export type RuleId =
   | 'radar-no-curves'
   | 'radar-curve-length-mismatch'
   | 'radar-duplicate-axis'
+  | 'radar-min-above-max'
   | 'treemap-zero-value'
   | 'treemap-no-leaves'
   | 'treemap-duplicate-sibling'
@@ -55,6 +56,7 @@ export type RuleId =
   | 'sankey-duplicate-link'
   | 'sankey-self-loop'
   | 'block-no-blocks'
+  | 'block-labelled-edge-start'
   | 'packet-no-fields'
   | 'packet-empty-labels'
   | 'architecture-no-elements'
@@ -66,9 +68,11 @@ export type RuleId =
   | 'no-orphan-nodes'
   | 'no-duplicate-node-declarations'
   | 'agentflow-node-shares-flow-id'
+  | 'node-in-two-containers'
   | 'no-activate-without-deactivate'
   | 'prefer-explicit-participants'
   | 'sequence-duplicate-participant'
+  | 'sequence-link-label-cut'
   | 'class-duplicate-class'
   | 'no-duplicate-methods'
   | 'pie-duplicate-label'
@@ -78,12 +82,15 @@ export type RuleId =
   | 'state-duplicate-transition'
   | 'state-empty-composite'
   | 'state-self-transition'
+  | 'state-truncated-text'
   | 'er-duplicate-attribute'
   | 'er-duplicate-entity'
   | 'er-standalone-entity'
   | 'gantt-duplicate-task-id'
   | 'gantt-undefined-dependency'
   | 'gantt-empty-section'
+  | 'gantt-ignored-exclude'
+  | 'gantt-date-format-replaced'
   | 'requirement-duplicate-name'
   | 'requirement-duplicate-id'
   | 'requirement-undefined-reference'
@@ -105,6 +112,7 @@ export type RuleId =
   | 'quadrant-missing-x-axis'
   | 'quadrant-missing-y-axis'
   | 'quadrant-duplicate-quadrant'
+  | 'quadrant-color-without-hash'
   | 'c4-duplicate-id'
   | 'c4-undefined-relationship-endpoint'
   | 'c4-undefined-element-style'
@@ -137,6 +145,11 @@ export type RuleId =
   | 'suppression-unused'
   | 'suppression-malformed'
   | 'click-target-not-found'
+  | 'direction-text-drops-line'
+  | 'trailing-comment-drawn'
+  | 'keyword-case-ignored'
+  | 'undefined-target'
+  | 'setting-replaced'
   | 'railroad-duplicate-rule'
   | 'zenuml-late-alias'
   | 'zenuml-empty-group'
@@ -146,6 +159,7 @@ export type RuleId =
   | 'embedded-config-ignored'
   | 'require-acc-title'
   | 'low-contrast-style'
+  | 'unclosed-acc-descr'
   | 'mermaid-warnings';
 
 /**
@@ -228,8 +242,13 @@ export type RuleDocsScope =
   | 'eventmodeling'
   | 'flowchart / graph / classDiagram / stateDiagram / erDiagram / requirementDiagram / block-beta / treemap-beta / swimlane-beta / usecase-beta / agentflow'
   | 'flowchart / graph'
+  | 'flowchart / graph / swimlane-beta / agentflow / stateDiagram / classDiagram / erDiagram / block-beta / quadrantChart'
   | 'flowchart / graph / gantt'
   | 'flowchart / graph / swimlane-beta / agentflow'
+  | 'all (`%%{init}%%`) / xychart-beta / C4Context / venn-beta'
+  | 'sequenceDiagram / classDiagram / stateDiagram / mindmap / kanban / journey / timeline / ishikawa-beta / block-beta / gantt / quadrantChart / C4Context / requirementDiagram / zenuml'
+  | 'flowchart / graph / swimlane-beta / agentflow / sequenceDiagram / stateDiagram / requirementDiagram / radar-beta / xychart-beta'
+  | 'flowchart / graph / swimlane-beta / agentflow / classDiagram / stateDiagram / erDiagram'
   | 'gantt'
   | 'gitGraph'
   | 'graph'
@@ -795,7 +814,14 @@ export const RULE_METADATA = {
   },
   'radar-duplicate-axis': {
     defaultSeverity: 'warn',
-    description: 'A `radar-beta` with two axes rendering the same label',
+    description:
+      'A `radar-beta` with two axes rendering the same label, or a keyed curve naming one axis twice (mermaid draws the first value and ignores the rest)',
+    docsScope: 'radar-beta',
+  },
+  'radar-min-above-max': {
+    defaultSeverity: 'warn',
+    description:
+      'A `radar-beta` `min` above `max` (or above the largest value, when `max` is unset): mermaid 12 and 13 draw every value on the rim, so the curves show nothing. On mermaid 12 a `min` equal to `max` too, which draws no curve (13 warns about that itself)',
     docsScope: 'radar-beta',
   },
   'treemap-zero-value': {
@@ -845,6 +871,12 @@ export const RULE_METADATA = {
     defaultSeverity: 'warn',
     description:
       'A `block-beta` diagram with no block declarations; parses but renders empty',
+    docsScope: 'block-beta',
+  },
+  'block-labelled-edge-start': {
+    defaultSeverity: 'warn',
+    description:
+      'A block-diagram edge with a start arrowhead before a quoted label (`A <-- "x" --> B`): mermaid 12 and 13 draw no start arrowhead, so only the end one, or none for an open end (`A <-- "x" --- B`)',
     docsScope: 'block-beta',
   },
   'packet-no-fields': {
@@ -912,6 +944,12 @@ export const RULE_METADATA = {
       "An agentflow node declared with a label or shape under a `flow`'s id; mermaid draws the flow alone, and the node's label and shape nowhere",
     docsScope: 'agentflow',
   },
+  'node-in-two-containers': {
+    defaultSeverity: 'warn',
+    description:
+      'A node written again, alone on its line, in a later subgraph (or agentflow flow) than the one that first lists it; mermaid 12 and 13 keep it in the first, so the later one does not contain it',
+    docsScope: 'flowchart / graph / swimlane-beta / agentflow',
+  },
   'no-activate-without-deactivate': {
     defaultSeverity: 'warn',
     description:
@@ -928,6 +966,12 @@ export const RULE_METADATA = {
     defaultSeverity: 'warn',
     description:
       'The same participant or actor id declared more than once; ordering and labels become ambiguous',
+    docsScope: 'sequenceDiagram',
+  },
+  'sequence-link-label-cut': {
+    defaultSeverity: 'warn',
+    description:
+      'A `link` with no `@` (mermaid 12 and 13 open the whole text and cut the label), no blank before its `@` (the label loses a character) or no label before it. `--fix` adds the `@` or the blank where the address is plain',
     docsScope: 'sequenceDiagram',
   },
   'class-duplicate-class': {
@@ -983,6 +1027,12 @@ export const RULE_METADATA = {
       'A state with a transition to itself (`A --> A`). Off by default because self-transitions are valid and common in state machines',
     docsScope: 'stateDiagram',
   },
+  'state-truncated-text': {
+    defaultSeverity: 'error',
+    description:
+      'Text mermaid 12 and 13 cut from a state diagram: the first character of `note left of A:text` (no blank after the `:`; `--fix` adds one), or what follows a second `:` in `state "d" as A : x : y`',
+    docsScope: 'stateDiagram',
+  },
   'er-duplicate-attribute': {
     defaultSeverity: 'warn',
     description:
@@ -1017,6 +1067,18 @@ export const RULE_METADATA = {
     defaultSeverity: 'warn',
     description:
       'A `section` with no tasks; renders as an empty section header',
+    docsScope: 'gantt',
+  },
+  'gantt-ignored-exclude': {
+    defaultSeverity: 'warn',
+    description:
+      'A word in `excludes` that mermaid 12 and 13 ignore (`weekend`, `sat`, `sundays`, a misspelling): they read only `weekends`, full day names and dates. `--fix` rewrites the words that can mean one day only',
+    docsScope: 'gantt',
+  },
+  'gantt-date-format-replaced': {
+    defaultSeverity: 'warn',
+    description:
+      'A second gantt `dateFormat` with another format: mermaid 12 and 13 read every task with the last one, the tasks above it too (`01-02-2024` written under `DD-MM-YYYY` is drawn as 2 January after a later `dateFormat YYYY-MM-DD`)',
     docsScope: 'gantt',
   },
   'requirement-duplicate-name': {
@@ -1145,6 +1207,13 @@ export const RULE_METADATA = {
     description:
       'The same quadrant region (`quadrant-1`-`quadrant-4`) labeled more than once; Mermaid keeps only the last',
     docsScope: 'quadrantChart',
+  },
+  'quadrant-color-without-hash': {
+    defaultSeverity: 'warn',
+    description:
+      'A quadrant point or class colour written as hex without `#` (`color: f00`); mermaid 12 writes it into the SVG as is, which is no colour, so the point is drawn black. Mermaid 12 only: mermaid 13 adds the `#` itself. `--fix` adds it',
+    docsScope: 'quadrantChart',
+    majors: [12],
   },
   'c4-duplicate-id': {
     defaultSeverity: 'warn',
@@ -1349,6 +1418,39 @@ export const RULE_METADATA = {
       'A `click` statement whose target is a local relative file path that does not exist relative to the containing file',
     docsScope: 'flowchart / graph / gantt',
   },
+  'direction-text-drops-line': {
+    defaultSeverity: 'error',
+    description:
+      'A line with `direction LR` (or TB, BT, RL, TD) in its text: a label, a note or a trailing comment. mermaid 12 and 13 read the whole line as a direction statement, so nothing on it is drawn, and it sets the direction of its subgraph, or of a class, state or ER diagram',
+    docsScope:
+      'flowchart / graph / swimlane-beta / agentflow / classDiagram / stateDiagram / erDiagram',
+  },
+  'trailing-comment-drawn': {
+    defaultSeverity: 'warn',
+    description:
+      'A `%%` comment, after a blank, following a statement whose text runs to the end of the line (a sequence message, a class member, a state label, a mindmap node, a journey or timeline line, ...); mermaid 12 and 13 draw the comment as part of the text, or after a class relation join it to the next line',
+    docsScope:
+      'sequenceDiagram / classDiagram / stateDiagram / mindmap / kanban / journey / timeline / ishikawa-beta / block-beta / gantt / quadrantChart / C4Context / requirementDiagram / zenuml',
+  },
+  'keyword-case-ignored': {
+    defaultSeverity: 'warn',
+    description:
+      'A word mermaid 12 and 13 read in one case only, written in another, which they ignore without a word: `%%{INIT: ...}%%`, `xychart Horizontal`, a C4 `$BgColor=` argument, a venn `style A Fill:` key. `--fix` rewrites the case',
+    docsScope: 'all (`%%{init}%%`) / xychart-beta / C4Context / venn-beta',
+  },
+  'undefined-target': {
+    defaultSeverity: 'warn',
+    description:
+      "A statement that names an id the diagram does not have, where mermaid 13 does not warn: a state note (mermaid creates the state), an agentflow `style` (mermaid creates the node), a flowchart `class` or `click`, a class diagram `cssClass`, `click`, `link`, `callback`, `note for` or `style`, a state or ER `style`/`class`, a block `class` (not a block `style`, which mermaid 13 warns about), a quadrant point's `:::class` with no `classDef`",
+    docsScope:
+      'flowchart / graph / swimlane-beta / agentflow / stateDiagram / classDiagram / erDiagram / block-beta / quadrantChart',
+  },
+  'setting-replaced': {
+    defaultSeverity: 'warn',
+    description:
+      'A statement written again with another value where mermaid 12 and 13 keep only the last one, silently: `accTitle`, `accDescr`, a drawn `title`, a `direction` in one subgraph or flow (or at the top of a class or ER diagram), a block `columns`, an xychart or quadrant `x-axis`/`y-axis`, a gantt `axisFormat`, or a key written twice in an `%%{init: ...}%%` directive',
+    docsScope: 'all',
+  },
   'railroad-duplicate-rule': {
     defaultSeverity: 'warn',
     description:
@@ -1415,6 +1517,13 @@ export const RULE_METADATA = {
       'A `classDef` or `style` setting both `fill` and `color` with a contrast below 4.5:1 (WCAG AA); the label is hard to read',
     docsScope:
       'flowchart / graph / classDiagram / stateDiagram / erDiagram / requirementDiagram / block-beta / treemap-beta / swimlane-beta / usecase-beta / agentflow',
+  },
+  'unclosed-acc-descr': {
+    defaultSeverity: 'error',
+    description:
+      "An `accDescr {` that a later block's `}` closes, or (flowchart, sequence, state, xychart) that is never closed; mermaid 12 and 13 read the lines up to that `}` as description text, or draw nothing after the block. On mermaid 13 an xychart reports the unclosed block itself (`XYCHART_UNCLOSED_DESCRIPTION`), so it is checked there on 12 only",
+    docsScope:
+      'flowchart / graph / swimlane-beta / agentflow / sequenceDiagram / stateDiagram / requirementDiagram / radar-beta / xychart-beta',
   },
   // Raised by `validate13.ts` from what mermaid 13 itself returns, not by a
   // rule under `semantic/rules/`, so it reports nothing on mermaid 12.

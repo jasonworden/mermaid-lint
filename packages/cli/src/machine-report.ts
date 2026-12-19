@@ -28,7 +28,7 @@ import type { StdinEntry } from './setup.js';
  * The major of the mermaid `engine` validates with: 12 for a project's legacy
  * mermaid 12, else 13.
  */
-function mermaidMajor(engine: Engine): MermaidMajor {
+export function mermaidMajor(engine: Engine): MermaidMajor {
   return getEngineVersions(engine.mermaid).mermaid.startsWith('12.') ? 12 : 13;
 }
 

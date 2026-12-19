@@ -1,3 +1,4 @@
+import { ruleDiagramType } from './explain/diagram-types.js';
 import {
   ALL_FENCE_MARKERS,
   type FenceMarker,
@@ -6,22 +7,34 @@ import {
   skipFencedBlock,
 } from './fences.js';
 import { locateFrontmatter } from './header.js';
+import {
+  RULE_DEFAULTS,
+  type ResolvedRules,
+  type RuleId,
+  severityOn,
+} from './rules.js';
+import {
+  EMBED_AFTER_SEMICOLON,
+  EMBED_HOSTS,
+  MAX_EMBED_DEPTH,
+  findEmbeddedDiagrams,
+  foldedIds,
+} from './semantic/embedded.js';
+import {
+  type Directive,
+  type SuppressionIndex,
+  buildSuppressionIndex,
+  parseFileDirectives,
+} from './suppress.js';
 import { detectDiagramType } from './type-detect.js';
 
-type DiagramType = 'flowchart' | 'graph' | 'sequenceDiagram' | 'other';
-
 /**
- * Narrow a diagram to the three types with mechanical fixes, or `'other'` to
- * decline. Types off {@link detectDiagramType} rather than scanning for the
- * header again — an independent scan here is what made `--fix` skip every
- * frontmatter-prefixed diagram.
+ * The diagram keyword a body opens with, as {@link detectDiagramType} reads
+ * it. Typing off it rather than scanning for the header again is what keeps
+ * `--fix` working on frontmatter-prefixed diagrams.
  */
-function detectBlockType(body: string): DiagramType {
-  const keyword = detectDiagramType(body);
-  if (keyword === 'flowchart') return 'flowchart';
-  if (keyword === 'graph') return 'graph';
-  if (keyword === 'sequenceDiagram') return 'sequenceDiagram';
-  return 'other';
+function detectBlockType(body: string): string {
+  return detectDiagramType(body);
 }
 
 /**
@@ -97,17 +110,579 @@ function fixSequenceColons(body: string): string {
   });
 }
 
-function fixBody(body: string, type: DiagramType): string {
-  if (type === 'flowchart' || type === 'graph') {
-    return normalizeFlowchartArrows(body);
-  }
-  if (type === 'sequenceDiagram') {
-    return fixSequenceColons(body);
-  }
-  return body;
+/**
+ * A note's text run straight on from `note left of A:`. mermaid reads the
+ * character after the `:` as part of the note's header and drops it, so the
+ * note `note left of A:hi` reads "i"; a blank after the `:` keeps it. An id
+ * in quotes is left alone (mermaid 12 rejects it), and so is a text with a
+ * `:` of its own (`note right of A:12:30`), which mermaid rejects with or
+ * without the blank, so the syntax error covers it. Captures [1]=everything
+ * through the `:`, [2]=the text, [3]=a CRLF line's `\r`.
+ *
+ * @internal — shared with the `state-truncated-text` rule, so the rule's
+ * report and this fix agree on which lines they mean.
+ */
+export const STATE_NOTE_TIGHT_COLON_RE =
+  /^(\s*note\s+(?:left|right)\s+of\s+[^\s:"]+:)([^\s:][^:]*?)(\r?)$/;
+
+/**
+ * A gantt `excludes` line. mermaid lower-cases its list, splits it on blanks
+ * and commas, and stops at a `%%` comment. Captures [1]=the keyword and its
+ * blanks, [2]=the list, [3]=the rest (a comment, a CRLF line's `\r`).
+ *
+ * @internal — shared with the `gantt-ignored-exclude` rule.
+ */
+export const GANTT_EXCLUDES_RE = /^(\s*excludes[ \t]+)(.*?)((?:%%.*)?\r?)$/i;
+
+const WEEKDAY_NAMES = [
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday',
+];
+
+/** The words of an `excludes` list that mermaid 12 and 13 act on. */
+export const GANTT_EXCLUDE_WORDS: ReadonlySet<string> = new Set([
+  'weekends',
+  ...WEEKDAY_NAMES,
+]);
+
+/**
+ * The words mermaid ignores in an `excludes` list that can mean one thing
+ * only: `weekend`, a day's usual abbreviation, or a day name in the plural.
+ *
+ * @internal — shared with the `gantt-ignored-exclude` rule.
+ */
+export const GANTT_EXCLUDE_FIXES: ReadonlyMap<string, string> = new Map([
+  ['weekend', 'weekends'],
+  ['mon', 'monday'],
+  ['tue', 'tuesday'],
+  ['tues', 'tuesday'],
+  ['wed', 'wednesday'],
+  ['weds', 'wednesday'],
+  ['thu', 'thursday'],
+  ['thur', 'thursday'],
+  ['thurs', 'thursday'],
+  ['fri', 'friday'],
+  ['sat', 'saturday'],
+  ['sun', 'sunday'],
+  ...WEEKDAY_NAMES.map((d): [string, string] => [`${d}s`, d]),
+]);
+
+function fixGanttExcludes(line: string): string {
+  const m = GANTT_EXCLUDES_RE.exec(line);
+  if (m === null) return line;
+  const list = m[2].replace(
+    /[^\s,]+/g,
+    (word) => GANTT_EXCLUDE_FIXES.get(word.toLowerCase()) ?? word,
+  );
+  return `${m[1]}${list}${m[3]}`;
 }
 
-function fixMarkdown(src: string, fences: readonly FenceMarker[]): string {
+/** One word mermaid reads in one case only, written in another. */
+export interface CaseSlip {
+  /** The word as written. */
+  from: string;
+  /** The word as mermaid reads it. */
+  to: string;
+  /** What mermaid does with the line when it misses the word. */
+  effect: string;
+}
+
+const C4_NAMES = new Map(
+  [
+    'label',
+    'descr',
+    'techn',
+    'type',
+    'sprite',
+    'tags',
+    'link',
+    'bgColor',
+    'fontColor',
+    'borderColor',
+    'shadowing',
+    'shape',
+    'legendText',
+    'legendSprite',
+    'textColor',
+    'lineColor',
+    'offsetX',
+    'offsetY',
+    'alias',
+    'parentBoundary',
+    'typeC4Shape',
+    'nodeType',
+    'from',
+    'to',
+    'wrap',
+  ].map((n) => [n.toLowerCase(), n]),
+);
+const VENN_STYLE_KEYS = new Set([
+  'fill',
+  'fill-opacity',
+  'stroke',
+  'stroke-width',
+  'color',
+]);
+const C4_TYPES = new Set([
+  'C4Context',
+  'C4Container',
+  'C4Component',
+  'C4Dynamic',
+  'C4Deployment',
+]);
+const DIRECTIVE_KEY_RE = /^(\s*%%\{\s*)(init|initialize)(?=\s*:)/i;
+const XYCHART_ORIENTATION_RE = /^(\s*xychart(?:-beta)?[ \t]+)(horizontal)\b/i;
+
+/**
+ * Rewrite the parts of a line outside double quotes, where a word mermaid
+ * reads is never part of a label.
+ */
+function outsideQuotes(
+  line: string,
+  rewrite: (part: string) => string,
+): string {
+  return line
+    .split(/("[^"]*")/)
+    .map((part, i) => (i % 2 === 1 ? part : rewrite(part)))
+    .join('');
+}
+
+/**
+ * The words on a line that mermaid 12 and 13 read in one case only and
+ * ignore, without a word, in any other: a `%%{init: ...}%%` directive's key,
+ * xychart's `horizontal`, a C4 `$name=` argument and a venn style key. The
+ * line with each one rewritten is `fixed`.
+ *
+ * @internal — shared with the `keyword-case-ignored` rule, so the rule's
+ * report and `--fix` agree on which words they mean.
+ */
+export function caseSlips(
+  line: string,
+  type: string,
+): { slips: CaseSlip[]; fixed: string } {
+  const slips: CaseSlip[] = [];
+  const take = (from: string, to: string, effect: string): string => {
+    if (from !== to) slips.push({ from, to, effect });
+    return to;
+  };
+  let fixed = line.replace(
+    DIRECTIVE_KEY_RE,
+    (_, lead: string, key: string) =>
+      lead + take(key, key.toLowerCase(), ' and the whole directive with it'),
+  );
+  if (fixed.trimStart().startsWith('%%')) return { slips, fixed };
+  if (type === 'xychart' || type === 'xychart-beta') {
+    fixed = fixed.replace(
+      XYCHART_ORIENTATION_RE,
+      (_, lead: string, word: string) =>
+        lead + take(word, 'horizontal', ', and draws the chart vertical'),
+    );
+  } else if (C4_TYPES.has(type)) {
+    fixed = outsideQuotes(fixed, (part) =>
+      part.replace(
+        /\$([A-Za-z][A-Za-z0-9]*)(?![A-Za-z0-9])(?=\s*=)/g,
+        (whole, name: string) => {
+          const to = C4_NAMES.get(name.toLowerCase());
+          return to === undefined
+            ? whole
+            : `$${take(name, to, `, so it does not set \`${to}\``)}`;
+        },
+      ),
+    );
+  } else if (type === 'venn-beta' && /^\s*style\s/i.test(fixed)) {
+    fixed = outsideQuotes(fixed, (part) =>
+      part.replace(
+        /(?<![\w-])([A-Za-z][\w-]*)(?![\w-])(?=\s*:)/g,
+        (key: string) =>
+          VENN_STYLE_KEYS.has(key.toLowerCase())
+            ? take(key, key.toLowerCase(), ', so it does not draw that style')
+            : key,
+      ),
+    );
+  }
+  return { slips, fixed };
+}
+
+/**
+ * A sequence `link` statement, as mermaid 12's jison lexer and mermaid
+ * 13.0.0's sequence lexer read one: the keyword, in any case, then blanks and
+ * a character outside `[^/\\+()<>:\n,;\s-]` (their lookahead for the menu
+ * keywords). Anything else after `link` makes it an actor's name, so
+ * `link ->> B: text` is a message from a participant named `link`. The first
+ * character of the actor is not a blank, so the blanks after the keyword have
+ * one reading. Captures [1]=everything through the `:` and its blanks,
+ * [2]=the text, [3]=a CRLF line's `\r`.
+ */
+const SEQUENCE_LINK_RE =
+  /^(\s*link[ \t]+[^\s/\\+()<>:,;-][^:\r]*:[ \t]*)([^\r]*)(\r?)$/i;
+
+/** An address mermaid can open: a scheme (`https:`, `mailto:`) or a path. */
+const ADDRESS_RE = /^(?:[a-z][a-z0-9+.-]*:|\/)/i;
+
+/** A `link` whose label mermaid cuts, and the line written as meant. */
+export interface LinkSlip {
+  /**
+   * `no-at`: no `@` at all; `cut`: no blank before the `@`; `no-label`:
+   * nothing before the `@`.
+   */
+  kind: 'no-at' | 'cut' | 'no-label';
+  /** The text after the `:`, trailing blanks off. */
+  text: string;
+  /** The menu label mermaid draws. */
+  drawn: string;
+  /** The label as written, where it can be told from the address. */
+  label?: string;
+  /** The line with the `@` (or its blank) put in, where that is clear. */
+  fixed?: string;
+}
+
+/**
+ * mermaid 12 and 13 split a sequence `link` at its first `@`: the label is
+ * the text up to the character before it, so `Docs@url` draws "Doc", and
+ * with no `@` the label is the text minus its last two characters and the
+ * address the whole text; with the `@` first, the label is the text minus
+ * its last character. A fix is offered only where the address is plain:
+ * the last word, after a blank, or the text after the `@`, starts with a
+ * scheme or a `/`.
+ *
+ * @internal — shared with the `sequence-link-label-cut` rule.
+ */
+export function sequenceLinkSlip(line: string): LinkSlip | null {
+  const m = SEQUENCE_LINK_RE.exec(line);
+  if (m === null) return null;
+  const text = m[2].trimEnd();
+  const tail = m[2].slice(text.length) + m[3];
+  if (text === '') return null;
+  const at = text.indexOf('@');
+  if (at === -1) {
+    const blank = Math.max(text.lastIndexOf(' '), text.lastIndexOf('\t'));
+    const label = blank === -1 ? '' : text.slice(0, blank).trimEnd();
+    const address = blank === -1 ? text : text.slice(blank + 1);
+    const plain = label !== '' && ADDRESS_RE.test(address);
+    return {
+      kind: 'no-at',
+      text,
+      drawn: text.slice(0, -2),
+      ...(plain ? { label, fixed: `${m[1]}${label} @ ${address}${tail}` } : {}),
+    };
+  }
+  // Nothing before the `@`: mermaid cuts the text's last character for the
+  // label (`@ https://x.io` draws "@ https://x.i"). No fix: there is no label
+  // to keep.
+  if (at === 0)
+    return { kind: 'no-label', text, drawn: text.slice(0, -1).trim() };
+  if (/\s/.test(text[at - 1])) return null;
+  const label = text.slice(0, at).trim();
+  const plain = ADDRESS_RE.test(text.slice(at + 1).trimStart());
+  return {
+    kind: 'cut',
+    text,
+    drawn: text.slice(0, at - 1).trim(),
+    label,
+    ...(plain
+      ? { fixed: `${m[1]}${text.slice(0, at)} ${text.slice(at)}${tail}` }
+      : {}),
+  };
+}
+
+function fixSequenceLink(line: string): string {
+  return sequenceLinkSlip(line)?.fixed ?? line;
+}
+
+/** A quadrant `classDef name` head, before its styles. */
+const QUADRANT_CLASSDEF_HEAD_RE = /^\s*classDef[ \t]+[\w-]+[ \t]+/;
+/** A quadrant point, `label: [x, y]`, through its `]`. */
+const QUADRANT_POINT_HEAD_RE = /^[^\r[\]]*:[ \t]*\[[^\]\r]*\]/;
+/** One style, `color: f00`, whose colour is hex digits with no `#`. */
+const QUADRANT_BARE_HEX_RE =
+  /^([ \t]*(color|stroke-color)[ \t]*:[ \t]*)([\dA-Fa-f]{6}|[\dA-Fa-f]{3})([ \t]*\r?)$/;
+
+/**
+ * The styles of a quadrant point or `classDef` line whose colour is hex with
+ * no `#` (`color: f00`), as the style text, and the line with the `#` added.
+ * mermaid 12 writes such a colour into the SVG as is (`fill="f00"`), which
+ * no browser reads as a colour; mermaid 13 adds the `#` itself.
+ *
+ * @internal — shared with the `quadrant-color-without-hash` rule, so the
+ * rule's report and this fix agree on which styles they mean.
+ */
+export function quadrantBareHexColors(line: string): {
+  styles: string[];
+  fixed: string;
+} {
+  const head =
+    QUADRANT_CLASSDEF_HEAD_RE.exec(line) ?? QUADRANT_POINT_HEAD_RE.exec(line);
+  if (head === null || line.trimStart().startsWith('%%')) {
+    return { styles: [], fixed: line };
+  }
+  const styles: string[] = [];
+  const parts = line.slice(head[0].length).split(',');
+  const fixedParts = parts.map((part) => {
+    const m = QUADRANT_BARE_HEX_RE.exec(part);
+    if (m === null) return part;
+    styles.push(`${m[2]}: ${m[3]}`);
+    return `${m[1]}#${m[3]}${m[4]}`;
+  });
+  return { styles, fixed: head[0] + fixedParts.join(',') };
+}
+
+function fixQuadrantColor(line: string): string {
+  return quadrantBareHexColors(line).fixed;
+}
+
+function fixStateNoteColon(line: string): string {
+  return line.replace(STATE_NOTE_TIGHT_COLON_RE, '$1 $2$3');
+}
+
+/**
+ * A correction a semantic rule names. Unlike the syntax fixes above it fixes
+ * a diagram mermaid draws, so it is applied only where its rule would report
+ * the line: the rule is on, at a severity the caller reports, and no
+ * directive suppresses it there.
+ */
+interface RuleFix {
+  rule: RuleId;
+  /** Whether the rule checks a diagram of this type. */
+  appliesTo(type: string): boolean;
+  /** The line with the defect corrected, or the line as it was. */
+  fixLine(line: string, type: string): string;
+  /** Whether it reads `%%` lines too (a `%%{init}%%` directive's key). */
+  readsComments?: boolean;
+}
+
+/**
+ * Each rule-backed fix, with the very recogniser its rule reports with
+ * (`sequenceLinkSlip`, `STATE_NOTE_TIGHT_COLON_RE`, `GANTT_EXCLUDES_RE`,
+ * `quadrantBareHexColors`, `caseSlips`), so a fix never touches a line its rule does not report.
+ */
+const RULE_FIXES: readonly RuleFix[] = [
+  {
+    rule: 'sequence-link-label-cut',
+    appliesTo: (type) => type === 'sequenceDiagram',
+    fixLine: fixSequenceLink,
+  },
+  {
+    rule: 'state-truncated-text',
+    appliesTo: (type) => type === 'stateDiagram' || type === 'stateDiagram-v2',
+    fixLine: fixStateNoteColon,
+  },
+  {
+    rule: 'gantt-ignored-exclude',
+    appliesTo: (type) => type === 'gantt',
+    fixLine: fixGanttExcludes,
+  },
+  {
+    rule: 'quadrant-color-without-hash',
+    appliesTo: (type) => type === 'quadrantChart',
+    fixLine: fixQuadrantColor,
+  },
+  {
+    rule: 'keyword-case-ignored',
+    appliesTo: () => true,
+    fixLine: (line, type) => caseSlips(line, type).fixed,
+    readsComments: true,
+  },
+];
+
+/**
+ * The semantic rules whose findings `--fix` corrects (where the rule would
+ * report them; see {@link BlockFixOptions}).
+ *
+ * @public
+ */
+export const FIXABLE_RULE_IDS: readonly RuleId[] = RULE_FIXES.map(
+  (f) => f.rule,
+);
+
+/**
+ * Options for {@link fixBlockBody}, and the rule-backed part of
+ * {@link FixOptions}: which rules' fixes apply. Leave them out and the fixes
+ * follow the default rule set, with the directives in the body honored.
+ *
+ * @public
+ */
+export interface BlockFixOptions {
+  /**
+   * Resolved per-rule severities, as the linter has them (`resolveRules`).
+   * A rule-backed fix applies only where its rule is not `off` here.
+   * Defaults to the default rule set.
+   */
+  rules?: ResolvedRules;
+  /** The major of the mermaid that validates the diagram. Defaults to 13. */
+  major?: number;
+  /**
+   * Apply a rule-backed fix only for a rule at `error`, for a host that
+   * reports warnings only when asked (remark's and textlint's `strict:
+   * false`). Default false.
+   */
+  errorsOnly?: boolean;
+  /**
+   * The document's file-scope directives (`parseFileDirectives`), which
+   * suppress a rule, and so its fix, as they do its finding.
+   */
+  fileDirectives?: readonly Directive[];
+  /**
+   * Apply the syntax fixes (arrows, missing colons), which need no rule.
+   * Default true; false leaves only the rule-backed fixes, for a host that
+   * attaches each to its own rule's finding.
+   */
+  syntax?: boolean;
+}
+
+/** {@link BlockFixOptions} with every default filled in. */
+interface FixContext {
+  rules: ResolvedRules;
+  major: number;
+  errorsOnly: boolean;
+  fileDirectives: readonly Directive[];
+  syntax: boolean;
+}
+
+function fixContext(opts: BlockFixOptions | undefined): FixContext {
+  return {
+    rules: opts?.rules ?? RULE_DEFAULTS,
+    major: opts?.major ?? 13,
+    errorsOnly: opts?.errorsOnly ?? false,
+    fileDirectives: opts?.fileDirectives ?? [],
+    syntax: opts?.syntax ?? true,
+  };
+}
+
+/** Whether `rule` reports at all for a caller with these options. */
+function ruleReports(ctx: FixContext, rule: RuleId): boolean {
+  const severity = severityOn(ctx.rules, rule, ctx.major);
+  return severity !== 'off' && (!ctx.errorsOnly || severity === 'error');
+}
+
+/** Whether a directive suppresses `rule` on a 1-indexed host body line. */
+type IsSuppressed = (rule: RuleId, line: number) => boolean;
+
+/**
+ * Apply each rule-backed fix whose rule reports, on the lines it would
+ * report: every line but a leading frontmatter block (and `%%` lines, for a
+ * fix that does not read them), where no directive suppresses the rule.
+ * `type` is the type as the rules key on it (`ruleDiagramType`).
+ */
+function applyRuleFixes(
+  lines: readonly string[],
+  type: string,
+  ctx: FixContext,
+  suppressed: IsSuppressed,
+): string[] {
+  const fixes = RULE_FIXES.filter(
+    (f) => f.appliesTo(type) && ruleReports(ctx, f.rule),
+  );
+  if (fixes.length === 0) return [...lines];
+  const frontmatter = locateFrontmatter([...lines]);
+  const bodyStart = frontmatter ? frontmatter.end + 1 : 0;
+  return lines.map((line, i) => {
+    if (i < bodyStart) return line;
+    const comment = line.trimStart().startsWith('%%');
+    let out = line;
+    for (const fix of fixes) {
+      if (comment && !fix.readsComments) continue;
+      const next = fix.fixLine(out, type);
+      if (next !== out && !suppressed(fix.rule, i + 1)) out = next;
+    }
+    return out;
+  });
+}
+
+function fixBody(body: string, type: string, ctx: FixContext): string {
+  const lines = body.split('\n');
+  // Built only when a fix would change a line, over the whole body as the
+  // linter builds it, so a directive inside an embedded diagram counts too.
+  let index: SuppressionIndex | undefined;
+  const suppressed: IsSuppressed = (rule, line) => {
+    index ??= buildSuppressionIndex(lines, ctx.fileDirectives);
+    return index.isSuppressed(rule, line);
+  };
+  return fixLines(lines, type, ctx, 0, suppressed).join('\n');
+}
+
+/**
+ * The fixes for one diagram's lines, of type `type` as written. On mermaid
+ * 13 a flowchart or state diagram may embed whole diagrams (see
+ * `semantic/embedded.ts`), read as the semantic pass reads them: the host's
+ * fixes never touch a block's lines, and each inner diagram gets its own
+ * type's fixes, at the host's lines and indentation. A folded block, or one
+ * nested deeper than mermaid allows, is left as it is, as its rules never
+ * read it.
+ */
+function fixLines(
+  lines: readonly string[],
+  type: string,
+  ctx: FixContext,
+  depth: number,
+  suppressed: IsSuppressed,
+): string[] {
+  // The rules key on one spelling per type (`venn` is `venn-beta`), so the
+  // fixes that share their recognisers do too.
+  const ruleType = ruleDiagramType(type, ctx.major);
+  const embeds =
+    ctx.major >= 13 && EMBED_HOSTS.has(ruleType)
+      ? findEmbeddedDiagrams([...lines], EMBED_AFTER_SEMICOLON.has(ruleType))
+      : [];
+  // The host's own lines, each block's (opener to close) blanked.
+  const own = [...lines];
+  for (const e of embeds) {
+    for (let n = e.opener - 1; n < e.close; n++) own[n] = '';
+  }
+  let body = own.join('\n');
+  if (ctx.syntax && (type === 'flowchart' || type === 'graph')) {
+    body = normalizeFlowchartArrows(body);
+  }
+  if (ctx.syntax && type === 'sequenceDiagram') {
+    body = fixSequenceColons(body);
+  }
+  const fixed = applyRuleFixes(body.split('\n'), ruleType, ctx, suppressed);
+  if (embeds.length === 0) return fixed;
+
+  const out = [...lines];
+  const inBlock = new Set<number>();
+  for (const e of embeds) {
+    for (let n = e.opener - 1; n < e.close; n++) inBlock.add(n);
+  }
+  for (let n = 0; n < out.length; n++) if (!inBlock.has(n)) out[n] = fixed[n];
+  if (depth >= MAX_EMBED_DEPTH) return out;
+
+  // As the host reads its lines: each block replaced by its node.
+  const hostView = [...own];
+  for (const e of embeds) hostView[e.opener - 1] = e.hostLine;
+  const folded = foldedIds(hostView);
+  for (const e of embeds) {
+    if (folded.has(e.nodeId)) continue;
+    const inner = e.body.split('\n');
+    const innerFixed = fixLines(
+      inner,
+      detectBlockType(e.body),
+      ctx,
+      depth + 1,
+      (rule, line) => suppressed(rule, line + e.opener),
+    );
+    innerFixed.forEach((line, k) => {
+      if (line === inner[k]) return;
+      // The inner body is the block's lines with their common indentation
+      // removed: put it back. A changed line was not blank, so it is the
+      // host's line with that indentation cut off.
+      const written = lines[e.opener + k];
+      out[e.opener + k] =
+        written.slice(0, written.length - inner[k].length) + line;
+    });
+  }
+  return out;
+}
+
+function fixMarkdown(
+  src: string,
+  fences: readonly FenceMarker[],
+  ctx: FixContext,
+): string {
   const openRe = makeFenceOpenRe(fences);
   const lines = src.split('\n');
   const result: string[] = [];
@@ -145,7 +720,7 @@ function fixMarkdown(src: string, fences: readonly FenceMarker[]): string {
 
     const body = bodyLines.join('\n');
     const type = detectBlockType(body);
-    const fixedBody = fixBody(body, type);
+    const fixedBody = fixBody(body, type, ctx);
     const fixedLines = fixedBody.split('\n');
 
     if (closed) {
@@ -170,9 +745,9 @@ function fixMarkdown(src: string, fences: readonly FenceMarker[]): string {
   return result.join('\n');
 }
 
-function fixMmd(src: string): string {
+function fixMmd(src: string, ctx: FixContext): string {
   const type = detectBlockType(src);
-  return fixBody(src, type);
+  return fixBody(src, type, ctx);
 }
 
 /**
@@ -182,24 +757,35 @@ function fixMmd(src: string): string {
  * diagram body extracted from their own AST and need to feed a corrected body
  * back into the host's autofix machinery.
  *
- * It applies only the body-local rewrites — normalizing flowchart arrows (`->`
- * to `-->`) and inserting missing sequence-message colons — re-running until the
- * output stabilizes (max 10 passes). `%%` comments and a leading YAML
- * frontmatter block are left byte-identical. Unlike {@link fixText} it does no
- * fence-level work (closing unclosed fences is a document-structure concern, not
- * a diagram-body one), so it never changes the number of lines: the returned
- * body has exactly as many lines as the input, which lets callers map each
- * changed line back to a host edit one-to-one.
+ * It applies only body-local rewrites, re-running until the output
+ * stabilizes (max 10 passes). The syntax fixes — normalizing flowchart arrows
+ * (`->` to `-->`) and inserting missing sequence-message colons — always
+ * apply (unless `opts.syntax` is false). The rule-backed fixes — a blank
+ * after a state note's `:`, a gantt `excludes` word mermaid ignores that can
+ * mean one day only, a word mermaid reads in one case only, a sequence
+ * `link`'s missing `@`, a quadrant colour's missing `#` ({@link
+ * FIXABLE_RULE_IDS}) — apply only where their
+ * rule would report the line: the rule is not `off` in `opts.rules` (the
+ * default rule set when omitted) for `opts.major`, and no directive
+ * suppresses it there. `%%` comments and a leading YAML frontmatter block are
+ * left byte-identical (a `%%{init}%%` directive's key aside). Unlike {@link
+ * fixText} it does no fence-level work (closing unclosed fences is a
+ * document-structure concern, not a diagram-body one), so it never changes
+ * the number of lines: the returned body has exactly as many lines as the
+ * input, which lets callers map each changed line back to a host edit
+ * one-to-one.
  *
  * @param body - Raw diagram source (no surrounding fences).
+ * @param opts - Which rule-backed fixes apply (see {@link BlockFixOptions}).
  * @returns The fixed body, unchanged if nothing matched.
  * @public
  */
-export function fixBlockBody(body: string): string {
+export function fixBlockBody(body: string, opts?: BlockFixOptions): string {
+  const ctx = fixContext(opts);
   const MAX_PASSES = 10;
   let current = body;
   for (let pass = 0; pass < MAX_PASSES; pass++) {
-    const next = fixMmd(current);
+    const next = fixMmd(current, ctx);
     if (next === current) break;
     current = next;
   }
@@ -210,16 +796,20 @@ function applyOnce(
   src: string,
   isMmd: boolean,
   fences: readonly FenceMarker[],
+  ctx: FixContext,
 ): string {
-  return isMmd ? fixMmd(src) : fixMarkdown(src, fences);
+  return isMmd ? fixMmd(src, ctx) : fixMarkdown(src, fences, ctx);
 }
 
 /**
- * Options for {@link fixText}.
+ * Options for {@link fixText}: where the diagrams are, and which rule-backed
+ * fixes apply (see {@link BlockFixOptions}; a Markdown document's file-scope
+ * directives are read from it).
  *
  * @public
  */
-export interface FixOptions {
+export interface FixOptions
+  extends Pick<BlockFixOptions, 'rules' | 'major' | 'errorsOnly'> {
   /** Source path; a `.mmd` extension fixes the whole file as one diagram. */
   path?: string;
   /**
@@ -233,21 +823,31 @@ export interface FixOptions {
  * Auto-fix common Mermaid mistakes in a document, returning the corrected text.
  * Applies safe rewrites inside Mermaid blocks only — normalizing flowchart
  * arrows (`->` to `-->`), inserting missing sequence-message colons, and closing
- * unclosed fences — re-running until the output stabilizes (max 10 passes).
- * `%%` comments and a leading YAML frontmatter block are left byte-identical.
+ * unclosed fences, always; and each rule-backed fix of {@link fixBlockBody}
+ * where its rule would report, per `opts.rules` and the document's
+ * suppression directives — re-running until the output stabilizes (max 10
+ * passes). `%%` comments and a leading YAML frontmatter block are left
+ * byte-identical.
  *
  * @param src - Original document contents.
- * @param opts - Path and fence options (see {@link FixOptions}).
+ * @param opts - Path, fence and rule options (see {@link FixOptions}).
  * @returns The fixed text, unchanged if nothing matched.
  * @public
  */
 export function fixText(src: string, opts?: FixOptions): string {
   const isMmd = opts?.path?.endsWith('.mmd') ?? false;
   const fences = opts?.fences ?? ALL_FENCE_MARKERS;
+  const ctx = fixContext({
+    ...opts,
+    // As `extractMermaidBlocks` reads them: a `.mmd` file has none.
+    fileDirectives: isMmd
+      ? []
+      : parseFileDirectives(src.replace(/\r\n/g, '\n')),
+  });
   const MAX_PASSES = 10;
   let current = src;
   for (let pass = 0; pass < MAX_PASSES; pass++) {
-    const next = applyOnce(current, isMmd, fences);
+    const next = applyOnce(current, isMmd, fences, ctx);
     if (next === current) break;
     current = next;
   }

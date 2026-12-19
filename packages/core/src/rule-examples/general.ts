@@ -53,4 +53,54 @@ pie
     cart[Cart] --> pay[Payment]
     click pay "https://example.com/docs/payments"`,
   },
+  'direction-text-drops-line': {
+    incorrect: `flowchart TB
+    config[Read settings] --> layout["Set direction LR"]
+    layout --> render[Render page]`,
+    correct: `flowchart TB
+    config[Read settings] --> layout["Set direction: LR"]
+    layout --> render[Render page]`,
+  },
+  'keyword-case-ignored': {
+    incorrect: `xychart Horizontal
+    title "Signups"
+    x-axis [Jan, Feb, Mar]
+    y-axis "Signups" 0 --> 200
+    bar [120, 180, 150]`,
+    correct: `xychart horizontal
+    title "Signups"
+    x-axis [Jan, Feb, Mar]
+    y-axis "Signups" 0 --> 200
+    bar [120, 180, 150]`,
+  },
+  'undefined-target': {
+    incorrect: `stateDiagram-v2
+    [*] --> Pending
+    Pending --> Paid
+    note right of paid: settled by the bank`,
+    correct: `stateDiagram-v2
+    [*] --> Pending
+    Pending --> Paid
+    note right of Paid: settled by the bank`,
+  },
+  'setting-replaced': {
+    incorrect: `pie
+    title Orders by region
+    "North" : 42
+    "South" : 31
+    title Orders by channel`,
+    correct: `pie
+    title Orders by region
+    "North" : 42
+    "South" : 31`,
+  },
+  'trailing-comment-drawn': {
+    incorrect: `sequenceDiagram
+    Client->>Shop: placeOrder() %% retried on timeout
+    Shop-->>Client: confirmation`,
+    correct: `sequenceDiagram
+    %% retried on timeout
+    Client->>Shop: placeOrder()
+    Shop-->>Client: confirmation`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;

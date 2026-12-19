@@ -475,3 +475,103 @@ const NAMED_COLORS = new Map<string, number>(
     yellowgreen: 0x9acd32,
   }),
 );
+
+/**
+ * Diagram types in which mermaid draws an `accDescr {` block that runs too
+ * far without a word, probed on mermaid 12.4.1 and 13.0.0 alike. Every one
+ * reads the lines up to a later block's `}` as description text. Where the
+ * block is never closed, the flowchart family, sequence and state diagrams
+ * draw nothing after it (`unclosed: true`), and the description is lost too;
+ * requirement and radar diagrams, like every other type with `accDescr`,
+ * reject it. So does xychart on mermaid 13, as a warning
+ * (`XYCHART_UNCLOSED_DESCRIPTION`), so it is checked on mermaid 12 alone.
+ */
+const ACC_DESCR_TYPES = new Map<string, { unclosed: boolean }>([
+  ...[
+    'flowchart',
+    'flowchart-elk',
+    'graph',
+    'swimlane-beta',
+    'agentflow',
+    'agentflow-beta',
+    'sequenceDiagram',
+    'stateDiagram',
+    'stateDiagram-v2',
+    'xychart',
+    'xychart-beta',
+  ].map((t): [string, { unclosed: boolean }] => [t, { unclosed: true }]),
+  ...['requirementDiagram', 'radar-beta', 'radar'].map(
+    (t): [string, { unclosed: boolean }] => [t, { unclosed: false }],
+  ),
+]);
+
+const ACC_DESCR_BRACE_RE = /^\s*accDescr\s*\{/;
+const ACC_DESCR_ALONE_RE = /^\s*accDescr\s*\r?$/;
+
+/**
+ * An `accDescr {` block that mermaid reads to the end of the diagram, or to
+ * a `}` that closes another block. Its lexer takes everything up to the
+ * first `}` as the description, so a missing `}` takes every later line, and
+ * a block opened inside it (a line ending in `{`: a composite state, a
+ * requirement, flowchart shape data) gives the description its `}`, and the
+ * lines in between with it.
+ */
+export const unclosedAccDescr: Rule = {
+  id: 'unclosed-acc-descr',
+  appliesTo: (block) => ACC_DESCR_TYPES.has(stripHeaderColon(block.type)),
+  evaluate: ({ block, lines, fileLine, major }) => {
+    const type = stripHeaderColon(block.type);
+    if (major >= 13 && type.startsWith('xychart')) return [];
+    const findings: RuleFinding[] = [];
+    for (let i = 0; i < lines.length; i++) {
+      const raw = lines[i];
+      if (raw.trimStart().startsWith('%%')) continue;
+      let open: { line: number; col: number } | null = null;
+      if (ACC_DESCR_BRACE_RE.test(raw)) {
+        open = { line: i, col: raw.indexOf('{') + 1 };
+      } else if (ACC_DESCR_ALONE_RE.test(raw)) {
+        // `accDescr` with its `{` on the next non-blank line.
+        let next = i + 1;
+        while (next < lines.length && lines[next].trim() === '') next++;
+        if (next < lines.length && lines[next].trimStart().startsWith('{')) {
+          open = { line: next, col: lines[next].indexOf('{') + 1 };
+        }
+      }
+      if (open === null) continue;
+
+      // The first `}` after the `{`, and the first line inside that ends in
+      // `{` before it.
+      let close: number | null = null;
+      let inner: number | null = null;
+      for (let n = open.line; n < lines.length; n++) {
+        const text = n === open.line ? lines[n].slice(open.col) : lines[n];
+        const brace = text.indexOf('}');
+        if (brace !== -1) {
+          close = n;
+          // `curve b{1, 2}`: the `}` closes a `{` of its own line.
+          if (n > open.line && text.lastIndexOf('{', brace) !== -1) inner ??= n;
+          break;
+        }
+        if (n > open.line && /\{\s*\r?$/.test(text)) inner ??= n;
+      }
+      if (close === null) {
+        if (ACC_DESCR_TYPES.get(type)?.unclosed) {
+          findings.push({
+            message:
+              'this `accDescr {` is never closed, so mermaid draws nothing after it: every line below is dropped, and the description too. Close the description with `}`.',
+            line: i + 1,
+          });
+        }
+        break;
+      }
+      if (inner !== null) {
+        findings.push({
+          message: `this \`accDescr {\` is closed by the \`}\` on line ${fileLine(close + 1)}, which was meant to close ${inner === close ? 'a `{` on that line' : `the \`{\` on line ${fileLine(inner + 1)}`}: mermaid reads everything up to it as description text and does not draw it. Close the description with \`}\` before line ${fileLine(inner + 1)}.`,
+          line: i + 1,
+        });
+      }
+      i = close;
+    }
+    return findings;
+  },
+};

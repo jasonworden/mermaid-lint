@@ -387,6 +387,29 @@ describe('line citations in messages', () => {
     ).toEqual([[8, '5']]);
   });
 
+  it('cites the file lines unclosed-acc-descr names', async () => {
+    const text = [
+      '# Title',
+      '',
+      '```mermaid',
+      'stateDiagram-v2',
+      '  accDescr { Order flow',
+      '  state X {',
+      '    A --> B',
+      '  }',
+      '```',
+    ].join('\n');
+    const diags = await lintMarkdown('state.md', text);
+    expect(
+      diags
+        .filter((d) => d.ruleId === 'unclosed-acc-descr')
+        .map((d) => [
+          d.line,
+          [...d.message.matchAll(/line (\d+)/g)].map((m) => m[1]),
+        ]),
+    ).toEqual([[5, ['8', '6', '6']]]);
+  });
+
   it('cites the file lines the ZenUML participant rules name', async () => {
     const text = [
       '# Title',
@@ -781,6 +804,19 @@ const CITING_RULES: ReadonlyArray<readonly [string, string]> = [
     'quadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  quadrant-1 X\n  quadrant-1 Y',
   ],
   ['c4-duplicate-id', 'C4Context\n  Person(a, "A")\n  Person(a, "B")'],
+  [
+    'radar-min-above-max',
+    'radar-beta\n  axis a, b, c\n  curve c1{1, 2, 3}\n  max 1\n  min 5',
+  ],
+  ['setting-replaced', 'pie\n  title T1\n  "a" : 1\n  title T2'],
+  [
+    'gantt-date-format-replaced',
+    'gantt\n  dateFormat DD-MM-YYYY\n  A : 01-02-2024, 1d\n  dateFormat YYYY-MM-DD',
+  ],
+  [
+    'node-in-two-containers',
+    'flowchart TD\n  subgraph a\n    A\n  end\n  subgraph b\n    A\n  end',
+  ],
   [
     'ishikawa-duplicate-sibling',
     'ishikawa-beta\n  P\n    M\n      Same\n      Same',

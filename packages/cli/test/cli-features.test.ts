@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { makeMermaidProject } from '../../core/test/helpers/mermaid-project.js';
 import { run, runWithStdin } from './cli-helpers.js';
 
 // The CLI suite is split across cli*.test.ts files by topic so vitest can run
@@ -37,6 +38,132 @@ describe('mermaid-lint CLI', () => {
       expect(r.status).toBe(0);
       expect(readFileSync(file, 'utf8')).toBe(
         '---\ntitle: A -> B\n---\nflowchart LR\n  A --> B\n',
+      );
+    });
+
+    it('fixes a state note mermaid would cut, and lints it clean', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      const file = join(dir, 'test.md');
+      writeFileSync(
+        file,
+        '```mermaid\nstateDiagram-v2\n  A --> B\n  note left of A:hello\n```\n',
+      );
+      expect(run(['--strict', file], dir).status).toBe(1);
+      const r = run(['--fix', file], dir);
+      expect(r.status).toBe(0);
+      expect(readFileSync(file, 'utf8')).toBe(
+        '```mermaid\nstateDiagram-v2\n  A --> B\n  note left of A: hello\n```\n',
+      );
+      expect(run(['--strict', file], dir).status).toBe(0);
+    });
+
+    it('puts the # into a quadrant colour on mermaid 12, and lints it clean', async () => {
+      const dir = await makeMermaidProject({
+        version: '12.9.0',
+        accept: 'quadrantChart',
+      });
+      writeFileSync(
+        join(dir, '.mermaidlintrc.json'),
+        JSON.stringify({ mermaid: 'project' }),
+      );
+      const file = join(dir, 'test.md');
+      const before =
+        '```mermaid\nquadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.3, 0.5] color: f00, stroke-color: 0f0\n```\n';
+      writeFileSync(file, before);
+      const r = run(['--fix', file], dir);
+      expect(r.status).toBe(0);
+      const after = readFileSync(file, 'utf8');
+      expect(after).toBe(
+        '```mermaid\nquadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.3, 0.5] color: #f00, stroke-color: #0f0\n```\n',
+      );
+      expect(after.split('\n')).toHaveLength(before.split('\n').length);
+      expect(run(['--strict', file], dir).status).toBe(0);
+    });
+
+    it('leaves a quadrant colour without # alone on mermaid 13, which draws it', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      const file = join(dir, 'test.md');
+      const before =
+        '```mermaid\nquadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.3, 0.5] color: f00\n```\n';
+      writeFileSync(file, before);
+      expect(run(['--fix', file], dir).status).toBe(0);
+      expect(readFileSync(file, 'utf8')).toBe(before);
+      expect(run(['--strict', file], dir).status).toBe(0);
+    });
+
+    it('fixes a gantt excludes word mermaid ignores, and lints it clean', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      const file = join(dir, 'test.mmd');
+      writeFileSync(
+        file,
+        'gantt\n  dateFormat YYYY-MM-DD\n  excludes weekend\n  section S\n  T : 2024-01-04, 4d\n',
+      );
+      expect(run(['--strict', file], dir).status).toBe(1);
+      expect(run(['--fix', file], dir).status).toBe(0);
+      expect(readFileSync(file, 'utf8')).toBe(
+        'gantt\n  dateFormat YYYY-MM-DD\n  excludes weekends\n  section S\n  T : 2024-01-04, 4d\n',
+      );
+      expect(run(['--strict', file], dir).status).toBe(0);
+    });
+
+    it('fixes the case of a word mermaid ignores, and lints it clean', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      const file = join(dir, 'test.md');
+      writeFileSync(
+        file,
+        '```mermaid\nxychart Horizontal\n  x-axis [a, b]\n  y-axis "n" 0 --> 3\n  bar [1, 2]\n```\n',
+      );
+      expect(run(['--strict', file], dir).status).toBe(1);
+      expect(run(['--fix', file], dir).status).toBe(0);
+      expect(readFileSync(file, 'utf8')).toBe(
+        '```mermaid\nxychart horizontal\n  x-axis [a, b]\n  y-axis "n" 0 --> 3\n  bar [1, 2]\n```\n',
+      );
+      expect(run(['--strict', file], dir).status).toBe(0);
+    });
+
+    it('fixes a sequence link with no @, and lints it clean', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      const file = join(dir, 'test.md');
+      writeFileSync(
+        file,
+        '```mermaid\nsequenceDiagram\n  participant A\n  link A: Docs https://example.com\n  A->>A: x\n```\n',
+      );
+      expect(run(['--strict', file], dir).status).toBe(1);
+      expect(run(['--fix', file], dir).status).toBe(0);
+      expect(readFileSync(file, 'utf8')).toBe(
+        '```mermaid\nsequenceDiagram\n  participant A\n  link A: Docs @ https://example.com\n  A->>A: x\n```\n',
+      );
+      expect(run(['--strict', file], dir).status).toBe(0);
+    });
+
+    it('leaves a rule-backed fix alone where its rule is off or suppressed', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      writeFileSync(
+        join(dir, '.mermaidlintrc.json'),
+        '{"rules":{"keyword-case-ignored":"off"}}\n',
+      );
+      // Laid out as `fix` lays them out, so it changes nothing else.
+      const init =
+        '%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n    A --> B\n';
+      const note =
+        'stateDiagram-v2\n    A --> B\n    %% mermaid-lint-disable-next-line state-truncated-text: meant\n    note left of A:hi\n';
+      writeFileSync(join(dir, 'a.mmd'), init);
+      writeFileSync(join(dir, 'b.mmd'), note);
+      for (const args of [['--fix'], ['fix']]) {
+        const r = run([...args, 'a.mmd', 'b.mmd'], dir);
+        expect(r.status, args.join(' ')).toBe(0);
+        expect(readFileSync(join(dir, 'a.mmd'), 'utf8')).toBe(init);
+        expect(readFileSync(join(dir, 'b.mmd'), 'utf8')).toBe(note);
+      }
+      // Both still lint clean: the directive still suppresses a finding.
+      const r = run(['--strict', 'a.mmd', 'b.mmd'], dir);
+      expect(r.status).toBe(0);
+      expect(r.stdout + r.stderr).not.toContain('suppression-unused');
+      // With the rule on (the default), the same file is fixed.
+      writeFileSync(join(dir, '.mermaidlintrc.json'), '{}\n');
+      expect(run(['fix', 'a.mmd'], dir).status).toBe(0);
+      expect(readFileSync(join(dir, 'a.mmd'), 'utf8')).toBe(
+        init.replace('INIT', 'init'),
       );
     });
 

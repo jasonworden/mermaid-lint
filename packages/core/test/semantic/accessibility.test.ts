@@ -283,3 +283,91 @@ describe('color helpers', () => {
     );
   });
 });
+
+describe('unclosed-acc-descr rule', () => {
+  const rule = 'unclosed-acc-descr';
+  const typed = (body: string) => block(body, body.split(/\s/)[0]);
+  const found = (body: string, major = 13) =>
+    only(typed(body), rule, undefined, major).map((w) => [w.line, w.message]);
+
+  it('reports an accDescr block that is never closed (error)', () => {
+    const w = only(
+      typed('flowchart LR\n  A --> B\n  accDescr { Order flow\n  B --> C'),
+      rule,
+    );
+    expect(w.map((x) => [x.line, x.severity])).toEqual([[3, 'error']]);
+    expect(w[0].message).toContain('never closed');
+    expect(w[0].message).toContain('every line below is dropped');
+  });
+
+  it('reports a requirement or radar description closed by a later block', () => {
+    for (const body of [
+      'radar-beta\n  axis x, y, z\n  accDescr { Scores\n  curve b{3, 2, 1}',
+      'requirementDiagram\n  accDescr { Specs\n  element e {\n  type: x\n  }',
+    ]) {
+      const [[line, message]] = found(body);
+      expect(line, body).toBe(body.startsWith('radar') ? 3 : 2);
+      expect(message, body).toContain('as description text');
+      expect(message, body).toContain(
+        body.startsWith('radar') ? 'a `{` on that line' : 'the `{` on line 3',
+      );
+    }
+    // Never closed: mermaid rejects it in these.
+    expect(
+      found(
+        'radar-beta\n  axis x, y\n  curve a{1, 2}\n  accDescr { x\n  max 10',
+      ),
+    ).toEqual([]);
+  });
+
+  it('reports a description that a later block closes, naming both lines', () => {
+    const [[line, message]] = found(
+      'stateDiagram-v2\n  accDescr { Order flow\n  A --> B\n  state X {\n    C --> D\n  }\n  X --> Y',
+    );
+    expect(line).toBe(2);
+    expect(message).toContain('closed by the `}` on line 6');
+    expect(message).toContain('the `{` on line 4');
+  });
+
+  it('reads the bare `accDescr` with its brace on a later line', () => {
+    expect(
+      found(
+        'sequenceDiagram\n  A->>B: hi\n  accDescr\n  {\n    Order flow\n  B->>C: yo',
+      ).map(([l]) => l),
+    ).toEqual([3]);
+  });
+
+  it('leaves closed blocks, comments and other types alone', () => {
+    for (const body of [
+      'flowchart LR\n  accDescr { Order flow }\n  A --> B',
+      'flowchart LR\n  accDescr {\n    Order flow\n  }\n  A{Pay?} --> B',
+      'stateDiagram-v2\n  accDescr {\n    Order\n  }\n  state X {\n    A\n  }',
+      'flowchart LR\n  %% accDescr { not a block\n  A --> B',
+      'flowchart LR\n  accDescr: Order flow {\n  A --> B',
+      // mermaid rejects an unclosed block in these.
+      'classDiagram\n  A --> B\n  accDescr { Order flow\n  B --> C',
+      'pie\n  "A" : 1\n  accDescr { x\n  "B" : 2',
+    ]) {
+      expect(found(body), body).toEqual([]);
+    }
+  });
+
+  it('checks xychart on mermaid 12 only: mermaid 13 warns itself', () => {
+    const body =
+      'xychart\n  x-axis [a, b]\n  bar [1, 2]\n  accDescr { Sales\n  line [2, 3]';
+    expect(found(body)).toEqual([]);
+    expect(found(body, 12).map(([l]) => l)).toEqual([4]);
+  });
+
+  it('reads CRLF and frontmatter', () => {
+    expect(
+      found('flowchart LR\r\n  accDescr\r\n  {\r\n  A --> B').map(([l]) => l),
+    ).toEqual([2]);
+    expect(
+      only(
+        block('---\ntitle: x\n---\nflowchart LR\n  accDescr { Flow\n  A --> B'),
+        rule,
+      ).map((w) => w.line),
+    ).toEqual([5]);
+  });
+});

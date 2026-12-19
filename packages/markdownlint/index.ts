@@ -1,6 +1,8 @@
 import {
   ALL_RULE_IDS,
+  type BlockFixOptions,
   type Diagnostic,
+  FIXABLE_RULE_IDS,
   type FenceMarker,
   type FormatOptions,
   type MermaidSetting,
@@ -15,6 +17,7 @@ import {
   isFenceMarker,
   isMermaidSetting,
   lintMarkdown,
+  mermaidMajorOf,
   mermaidSource,
   overlappingMermaidWarnings,
   resolveRules,
@@ -224,6 +227,7 @@ function reportMatching(
   ruleId: string,
   lines: readonly string[],
   onError: RuleOnError,
+  fixes?: ReadonlyMap<number, LineFix>,
 ): void {
   for (const d of diagnostics) {
     const code = mermaidCode(d.ruleId);
@@ -232,13 +236,17 @@ function reportMatching(
     if (!owned) continue;
     const errorLine = lines[d.line - 1] ?? '';
     const rangeLength = errorLine.length - d.column + 1;
+    const detail = withRelated(
+      code === undefined ? d.message : `${code}: ${d.message}`,
+      d.related,
+    );
+    // A rule-backed fix rides on the rule's own finding at its line.
+    const fix = fixes?.get(d.line);
     onError({
       lineNumber: d.line,
-      detail: withRelated(
-        code === undefined ? d.message : `${code}: ${d.message}`,
-        d.related,
-      ),
+      detail: fix ? `${detail} — ${fixDetail(fix, 'auto-fixable')}` : detail,
       ...(rangeLength > 0 ? { range: [d.column, rangeLength] } : {}),
+      ...(fix ? { fixInfo: wholeLineFixInfo(errorLine, fix.fixed) } : {}),
     });
   }
 }
@@ -270,16 +278,17 @@ function wholeLineFixInfo(currentLine: string, fixed: string) {
  * on a parse error appends this to the parser's message, and a standalone
  * fixable finding uses it alone.
  */
-function fixDetail(fix: LineFix): string {
-  return `auto-fixable syntax — \`${fix.original.trim()}\` → \`${fix.fixed.trim()}\` (run with --fix)`;
+function fixDetail(fix: LineFix, kind = 'auto-fixable syntax'): string {
+  return `${kind} — \`${fix.original.trim()}\` → \`${fix.fixed.trim()}\` (run with --fix)`;
 }
 
 /**
  * Compute the mechanical, body-local autofixes for every Mermaid block in the
- * document, keyed by absolute document line. Only the syntax check offers fixes
- * — these are the same corrections the CLI's `--fix` applies (normalizing
- * flowchart arrows, inserting missing sequence-message colons), never anything
- * that changes a diagram's meaning.
+ * document, keyed by absolute document line: the same corrections the CLI's
+ * `--fix` applies, never anything that changes a diagram's meaning. `opts`
+ * picks which: the syntax check asks for the syntax fixes alone (normalizing
+ * flowchart arrows, inserting missing sequence-message colons), and a rule
+ * with a fix for that rule's alone, so each fix rides on its own finding.
  *
  * `fixBlockBody` is line-count preserving, so each changed body line maps to
  * exactly one document line; structural fixes (closing an unclosed fence) are
@@ -289,6 +298,7 @@ function computeBlockFixes(
   name: string,
   lines: readonly string[],
   fences: FenceMarker[] | undefined,
+  opts: BlockFixOptions,
 ): Map<number, LineFix> {
   const fixes = new Map<number, LineFix>();
   const blocks = extractMermaidBlocks(
@@ -297,7 +307,10 @@ function computeBlockFixes(
     fences ? { fences } : {},
   );
   for (const block of blocks) {
-    const fixedBody = fixBlockBody(block.body);
+    const fixedBody = fixBlockBody(block.body, {
+      ...opts,
+      fileDirectives: block.fileDirectives,
+    });
     if (fixedBody === block.body) continue;
     const original = block.body.split('\n');
     const fixed = fixedBody.split('\n');
@@ -344,9 +357,37 @@ function makeRule(name: string, ruleId: string, description: string): Rule {
         readMermaid(name, params.config),
         readRender(name, params.config),
       );
-      reportMatching(diagnostics, ruleId, params.lines, onError);
+      const fixes = FIXABLE.has(ruleId)
+        ? computeBlockFixes(params.name, params.lines, fences, {
+            rules: onlyRule(ruleId as RuleId),
+            // The rule runs on the major that validates, and so does its fix.
+            major: mermaidMajorOf(
+              mermaidSource(readMermaid(name, params.config), process.cwd()),
+            ),
+            syntax: false,
+          })
+        : undefined;
+      reportMatching(diagnostics, ruleId, params.lines, onError, fixes);
     },
   };
+}
+
+/** The rules whose findings carry a fix. */
+const FIXABLE: ReadonlySet<string> = new Set(FIXABLE_RULE_IDS);
+
+/** Every rule off: the syntax check offers the syntax fixes alone. */
+const NO_RULES = resolveRules({ semantic: false });
+
+/**
+ * One rule on: its fixes alone, for its own findings. Registering the rule
+ * is what turns it on here, as for its findings; a suppression directive
+ * still holds the fix back where it holds the finding back.
+ */
+function onlyRule(id: RuleId): ResolvedRules {
+  const rules: Record<string, 'error' | 'off'> = {};
+  for (const other of ALL_RULE_IDS)
+    rules[other] = other === id ? 'error' : 'off';
+  return resolveRules({ rules });
 }
 
 /** One-line description per semantic rule, for markdownlint's rule listing. */
@@ -364,6 +405,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'radar-no-curves': 'Mermaid: a radar chart has no curves',
   'radar-curve-length-mismatch':
     'Mermaid: a radar curve has a different value count than the axes',
+  'radar-min-above-max':
+    'Mermaid: radar-beta min is above max, so every value is drawn on the rim',
   'radar-duplicate-axis':
     'Mermaid: a radar chart declares the same axis label twice',
   'treemap-zero-value': 'Mermaid: a treemap leaf has a value of 0',
@@ -377,6 +420,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'sankey-duplicate-link': 'Mermaid: a sankey link is defined more than once',
   'sankey-self-loop': 'Mermaid: a sankey link points to itself',
   'block-no-blocks': 'Mermaid: a block diagram has no block declarations',
+  'block-labelled-edge-start':
+    'Mermaid: a block edge with a start arrowhead before its label draws only the end arrowhead',
   'packet-no-fields': 'Mermaid: a packet diagram has no fields',
   'packet-empty-labels': 'Mermaid: a packet field has an empty label',
   'architecture-no-elements':
@@ -393,12 +438,16 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
     'Mermaid: a node is declared more than once with the same label',
   'agentflow-node-shares-flow-id':
     "Mermaid: an agentflow node shares a flow's id and is not drawn",
+  'node-in-two-containers':
+    'Mermaid: a node listed again in a later subgraph stays in the first one',
   'no-activate-without-deactivate':
     'Mermaid: activation without a matching deactivation',
   'prefer-explicit-participants':
     'Mermaid: participant used before being declared',
   'sequence-duplicate-participant':
     'Mermaid: a sequence participant is declared more than once',
+  'sequence-link-label-cut':
+    'Mermaid: a sequence link has no @, or no blank before it',
   'class-duplicate-class': 'Mermaid: a class is declared more than once',
   'no-duplicate-methods': 'Mermaid: a class declares a duplicate method',
   'pie-duplicate-label': 'Mermaid: a pie slice label is defined more than once',
@@ -409,6 +458,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
     'Mermaid: the same state transition is defined more than once',
   'state-empty-composite': 'Mermaid: a composite state has an empty body',
   'state-self-transition': 'Mermaid: a state has a transition to itself',
+  'state-truncated-text':
+    'Mermaid: mermaid cuts text from a state note or a described state',
   'er-duplicate-attribute':
     'Mermaid: an entity declares a duplicate attribute name',
   'er-duplicate-entity':
@@ -419,6 +470,10 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'gantt-undefined-dependency':
     'Mermaid: a gantt task depends on an undefined task id',
   'gantt-empty-section': 'Mermaid: a gantt section has no tasks',
+  'gantt-date-format-replaced':
+    'Mermaid: a second gantt dateFormat re-reads every task with the new format',
+  'gantt-ignored-exclude':
+    'Mermaid: mermaid ignores a word in a gantt excludes list',
   'requirement-duplicate-name':
     'Mermaid: a requirement or element name is defined more than once',
   'requirement-duplicate-id':
@@ -446,6 +501,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'quadrant-no-points': 'Mermaid: a quadrantChart has no data points',
   'quadrant-missing-x-axis': 'Mermaid: a quadrantChart has no x-axis label',
   'quadrant-missing-y-axis': 'Mermaid: a quadrantChart has no y-axis label',
+  'quadrant-color-without-hash':
+    'Mermaid: a quadrant colour has no #, so mermaid 12 does not draw it',
   'quadrant-duplicate-quadrant':
     'Mermaid: a quadrantChart region is labeled more than once',
   'c4-duplicate-id': 'Mermaid: a C4 element or boundary id is reused',
@@ -500,6 +557,16 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
     'Mermaid: a suppression directive is missing its reason, names no rules, or closes nothing',
   'click-target-not-found':
     'Mermaid: a click target is a local relative path that does not exist',
+  'direction-text-drops-line':
+    'Mermaid: a line with "direction LR" in its text is read as a direction statement and not drawn',
+  'undefined-target':
+    'Mermaid: a note, style, class or click names an id the diagram does not have',
+  'setting-replaced':
+    'Mermaid: a setting is written again and mermaid keeps only the last one',
+  'trailing-comment-drawn':
+    'Mermaid: a trailing %% comment is drawn as part of the statement',
+  'keyword-case-ignored':
+    'Mermaid: mermaid ignores a word it reads in one case only',
   'railroad-duplicate-rule':
     'Mermaid: a railroad grammar rule is defined more than once',
   'zenuml-late-alias':
@@ -516,6 +583,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'require-acc-title': 'Mermaid: a diagram has no accTitle for screen readers',
   'low-contrast-style':
     'Mermaid: a classDef or style sets fill and color with too little contrast',
+  'unclosed-acc-descr':
+    'Mermaid: an accDescr block is never closed, or is closed by a later block',
   'mermaid-warnings': 'Mermaid: mermaid 13 warns about a diagram it parses',
 };
 
@@ -547,7 +616,9 @@ const syntaxRule: Rule = {
       readMermaid('mermaid-syntax', params.config),
       readRender('mermaid-syntax', params.config),
     );
-    const fixes = computeBlockFixes(params.name, params.lines, fences);
+    const fixes = computeBlockFixes(params.name, params.lines, fences, {
+      rules: NO_RULES,
+    });
 
     for (const d of diagnostics) {
       if (d.ruleId !== 'mermaid') continue;

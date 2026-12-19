@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { UNSUFFIXED_DIAGRAMS } from './cli-helpers.js';
 
 const BIN = resolve(import.meta.dirname, '../dist/cli.js');
 
@@ -119,6 +120,39 @@ describe('mermaid-lint fmt', () => {
     const r = run(['-'], dir, 'graph TD\nA-->B\n');
     expect(r.status).toBe(0);
     expect(r.stdout).toBe('graph TD\n    A-->B\n');
+  });
+
+  // The count on stderr is what tells a diagram from Markdown with none:
+  // fmt leaves some types as written, so the output alone cannot.
+  it.each(Object.entries(UNSUFFIXED_DIAGRAMS))(
+    'formats a bare `%s` diagram on stdin, its keyword without -beta',
+    (_keyword, body) => {
+      const r = run(['-'], project({}), body);
+      expect(r.status).toBe(0);
+      expect(r.stderr).toMatch(
+        /^(1 diagram in 1 file — all formatted|formatted 1 of 1 diagram in 1 file)\n$/,
+      );
+      const again = run(['-'], project({}), r.stdout);
+      expect(again.stdout).toBe(r.stdout);
+      expect(again.stderr).toBe('1 diagram in 1 file — all formatted\n');
+    },
+  );
+
+  it('lays out a bare `sankey` diagram as `sankey-beta` is laid out', () => {
+    const body = '\n\nA,B,10   \n\n\n\nB,C,5\n';
+    const plain = run(['-'], project({}), `sankey${body}`);
+    const beta = run(['-'], project({}), `sankey-beta${body}`);
+    expect(plain.status).toBe(0);
+    expect(plain.stderr).toBe(beta.stderr);
+    expect(plain.stdout).toBe(beta.stdout.replace('sankey-beta', 'sankey'));
+  });
+
+  it('leaves Markdown that opens with a keyword in prose as it is', () => {
+    const text = 'packet loss was high   \n\nThe router dropped them.\n';
+    const r = run(['-'], project({}), text);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe(text);
+    expect(r.stderr).toBe('found no Mermaid diagrams in 1 file\n');
   });
 
   it('--check on stdin exits 1 without printing the document', () => {
