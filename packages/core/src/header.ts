@@ -57,6 +57,29 @@ export function locateHeader(lines: string[]): { line: number; text: string } {
 }
 
 /**
+ * The diagram type mermaid 13 reads in a body whose frontmatter only `%%`
+ * comments or blank lines precede (so {@link locateHeader} returns its `---`):
+ * the keyword of the first line below its closing `---`, or `unknown` when
+ * there is none. `undefined` when the body has no such frontmatter. mermaid
+ * 12 reads `---` as the header there, and does not draw the diagram.
+ */
+export function typeBelowMisplacedFrontmatter(
+  lines: string[],
+): string | undefined {
+  const header = locateHeader(lines);
+  if (header.text !== '---') return undefined;
+  const open = header.line - 1;
+  const close = lines.findIndex((l, i) => i > open && l.trim() === '---');
+  if (close === -1) return undefined;
+  for (let i = close + 1; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (trimmed.length === 0 || MERMAID_COMMENT_RE.test(trimmed)) continue;
+    return trimmed.split(/\s+/)[0] ?? 'unknown';
+  }
+  return 'unknown';
+}
+
+/**
  * Why a misplaced frontmatter block is misplaced, and what to do about it.
  *
  * `headerLine` is the 1-indexed line of the `---` that {@link locateHeader}
