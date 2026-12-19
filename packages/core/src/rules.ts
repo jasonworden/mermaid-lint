@@ -88,6 +88,7 @@ export type RuleId =
   | 'gantt-undefined-dependency'
   | 'gantt-empty-section'
   | 'gantt-ignored-exclude'
+  | 'gantt-date-format-replaced'
   | 'requirement-duplicate-name'
   | 'requirement-duplicate-id'
   | 'requirement-undefined-reference'
@@ -1055,6 +1056,12 @@ export const RULE_METADATA = {
     defaultSeverity: 'warn',
     description:
       'A word in `excludes` that mermaid 12 and 13 ignore (`weekend`, `sat`, `sundays`, a misspelling): they read only `weekends`, full day names and dates. `--fix` rewrites the words that can mean one day only',
+    docsScope: 'gantt',
+  },
+  'gantt-date-format-replaced': {
+    defaultSeverity: 'warn',
+    description:
+      'A second gantt `dateFormat` with another format: mermaid 12 and 13 read every task with the last one, the tasks above it too (`01-02-2024` written under `DD-MM-YYYY` is drawn as 2 January after a later `dateFormat YYYY-MM-DD`)',
     docsScope: 'gantt',
   },
   'requirement-duplicate-name': {

@@ -220,3 +220,38 @@ export const ganttIgnoredExclude: Rule = {
     return findings;
   },
 };
+
+/** A gantt `dateFormat` line; captures [1]=the rest of the line. */
+const GANTT_DATE_FORMAT_RE = /^\s*dateFormat[ \t]+([^\r]*)/i;
+
+/**
+ * A second gantt `dateFormat` with another format. mermaid 12 and 13 keep
+ * the last one and read every task's dates with it, the tasks above it too:
+ * after `dateFormat DD-MM-YYYY`, `01-02-2024`, then `dateFormat YYYY-MM-DD`,
+ * the task starts on 2 January rather than 1 February. Neither says a word.
+ */
+export const ganttDateFormatReplaced: Rule = {
+  id: 'gantt-date-format-replaced',
+  appliesTo: isGantt,
+  evaluate: ({ lines, fileLine }) => {
+    const formats: { line: number; format: string }[] = [];
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].trimStart().startsWith('%%')) continue;
+      const m = GANTT_DATE_FORMAT_RE.exec(lines[i]);
+      if (m !== null) formats.push({ line: i + 1, format: m[1].trim() });
+    }
+    const last = formats.at(-1);
+    if (last === undefined) return [];
+    const findings: RuleFinding[] = [];
+    for (let k = 1; k < formats.length; k++) {
+      const { line, format } = formats[k];
+      const prior = formats[k - 1];
+      if (format === prior.format) continue;
+      findings.push({
+        message: `\`dateFormat\` is set again (before: \`${prior.format}\`, line ${fileLine(prior.line)}). mermaid reads every task's dates with the last one, \`${last.format}\`, the tasks above this line too. Keep one \`dateFormat\`.`,
+        line,
+      });
+    }
+    return findings;
+  },
+};

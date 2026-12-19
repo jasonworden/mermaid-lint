@@ -37,6 +37,7 @@ import {
   nodeInTwoContainers,
 } from './rules/flowchart.js';
 import {
+  ganttDateFormatReplaced,
   ganttDuplicateTaskId,
   ganttEmptySection,
   ganttIgnoredExclude,
@@ -280,4 +281,5 @@ export const RULES: Rule[] = [
   sequenceLinkLabelCut,
   nodeInTwoContainers,
   undefinedTarget,
+  ganttDateFormatReplaced,
 ];

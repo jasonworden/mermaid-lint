@@ -2857,4 +2857,52 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
       expect(await parseWarnings13(body), body).toEqual([]);
     }
   }, 60_000);
+
+  it('reads every gantt task with the last dateFormat (gantt-date-format-replaced)', async () => {
+    // "mermaid reads every task's dates with the last one, the tasks above
+    // this line too": `01-02-2024` under DD-MM-YYYY starts on 2 January once
+    // a later line sets YYYY-MM-DD, on both majors, and in any case.
+    const body =
+      'gantt\n  dateFormat DD-MM-YYYY\n  Design : 01-02-2024, 3d\n  dateFormat YYYY-MM-DD\n  Build : 2024-02-05, 5d';
+    const starts12 = (
+      await probeDb<{
+        getTasks(): { task: string; startTime: Date }[];
+      }>(body)
+    )
+      .getTasks()
+      .map((t) => [t.task.trim(), t.startTime.toISOString().slice(0, 10)]);
+    expect(starts12).toEqual([
+      ['Design', '2024-01-02'],
+      ['Build', '2024-02-05'],
+    ]);
+    expect((await model13<{ dateFormat: string }>(body)).dateFormat).toBe(
+      'YYYY-MM-DD',
+    );
+    // 13 draws the chart exactly as if the task were written 2024-01-02.
+    const bars = async (b: string) =>
+      [...(await svg13(b)).matchAll(/<rect[^>]*class="task[^"]*"[^>]*>/g)].map(
+        (r) => [
+          / x="([\d.]+)"/.exec(r[0])?.[1],
+          /width="([\d.]+)"/.exec(r[0])?.[1],
+        ],
+      );
+    expect(await bars(body)).toEqual(
+      await bars(
+        'gantt\n  dateFormat YYYY-MM-DD\n  Design : 2024-01-02, 3d\n  Build : 2024-02-05, 5d',
+      ),
+    );
+    expect(await bars(body)).not.toEqual(
+      await bars(
+        'gantt\n  dateFormat DD-MM-YYYY\n  Design : 01-02-2024, 3d\n  Build : 05-02-2024, 5d',
+      ),
+    );
+    expect(
+      (
+        await model13<{ dateFormat: string }>(
+          'gantt\n  DATEFORMAT DD-MM-YYYY\n  A : 01-02-2024, 3d',
+        )
+      ).dateFormat,
+    ).toBe('DD-MM-YYYY');
+    expect(await parseWarnings13(body)).toEqual([]);
+  }, 60_000);
 });

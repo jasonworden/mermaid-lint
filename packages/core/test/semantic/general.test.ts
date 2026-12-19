@@ -980,6 +980,7 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
     `note left of${blanks}x`,
     `class ${words}${blanks}`,
     `cssClass "${words}`,
+    `dateFormat${blanks}x`,
   ];
   const types = [
     'flowchart LR',
@@ -1013,6 +1014,7 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
         'sequence-link-label-cut',
         'node-in-two-containers',
         'undefined-target',
+        'gantt-date-format-replaced',
       ].includes(id)
         ? 'warn'
         : 'off',
