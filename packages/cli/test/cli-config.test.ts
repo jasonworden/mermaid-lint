@@ -46,8 +46,12 @@ describe('mermaid-lint CLI', () => {
     );
     writeFileSync(join(tmp, name), text);
     const r = run(['doc.md'], tmp);
-    expect(r.status).not.toBe(0);
-    expect(r.stderr).toContain(`${join(tmp, name)}: `);
+    expect(r.status).toBe(2);
+    expect(r.stdout).toBe('');
+    expect(r.stderr.startsWith(`config error: ${join(tmp, name)}: `)).toBe(
+      true,
+    );
+    expect(r.stderr).toMatch(/^[^\n]+\n$/);
   });
 
   it('config rules can disable a rule globally', () => {
