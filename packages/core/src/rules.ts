@@ -1441,7 +1441,7 @@ export const RULE_METADATA = {
   'undefined-target': {
     defaultSeverity: 'warn',
     description:
-      "A statement that names an id the diagram does not have, where mermaid 13 does not warn: a state note (mermaid creates the state), an agentflow `style` (mermaid creates the node), a flowchart `class` or `click`, a class diagram `cssClass`, `click`, `link`, `callback`, `note for` or `style`, a state, ER or block `style`/`class`, a quadrant point's `:::class` with no `classDef`",
+      "A statement that names an id the diagram does not have, where mermaid 13 does not warn: a state note (mermaid creates the state), an agentflow `style` (mermaid creates the node), a flowchart `class` or `click`, a class diagram `cssClass`, `click`, `link`, `callback`, `note for` or `style`, a state or ER `style`/`class`, a block `class` (not a block `style`, which mermaid 13 warns about), a quadrant point's `:::class` with no `classDef`",
     docsScope:
       'flowchart / graph / swimlane-beta / agentflow / stateDiagram / classDiagram / erDiagram / block-beta / quadrantChart',
   },

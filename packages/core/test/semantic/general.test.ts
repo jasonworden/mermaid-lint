@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { extractMermaidBlocks } from '../../src/extract.js';
 import { fixBlockBody } from '../../src/fix.js';
 import { locateHeader } from '../../src/header.js';
-import { RULE_DEFAULTS, resolveRules } from '../../src/rules.js';
+import { RULE_DEFAULTS, RULE_METADATA, resolveRules } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
 import { checkSemantics } from '../../src/semantic/index.js';
 import { block } from './helpers.js';
@@ -1255,6 +1255,15 @@ describe('undefined-target rule', () => {
     ]) {
       expect(find(body), body).toEqual([]);
     }
+  });
+
+  it('describes the forms it checks, and no others', () => {
+    const { description } = RULE_METADATA[rule];
+    // A block `style` is mermaid 13's to warn about (BLOCK_STYLE_UNKNOWN).
+    expect(find('block-beta\n  A B\n  style Typo fill:#f00')).toEqual([]);
+    expect(description).not.toMatch(/block `style`\/`class`/);
+    expect(description).toContain('a block `class`');
+    expect(find('block-beta\n  A B\n  class Typo hot')).toHaveLength(1);
   });
 
   it('reads an id an arrow is written against, with no blanks', () => {
