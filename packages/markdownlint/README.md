@@ -117,6 +117,10 @@ with the code leading the detail:
 docs/flow.md:6 mermaid-warnings ... [STYLE_UNKNOWN_NODE: Style applied to unknown node "pay". ...]
 ```
 
+A warning that points elsewhere too (where a repeated name was first
+declared, say) has each such place written after the detail, as
+`(line N: ...)`, `N` a line of the file.
+
 Turning a single code off is a CLI and core config feature that is not
 available here. A suppression directive naming the code
 (`%% mermaid-lint-disable-next-line mermaid/STYLE_UNKNOWN_NODE: reason`)

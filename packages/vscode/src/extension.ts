@@ -4,6 +4,7 @@ import * as vscode from 'vscode';
 import { loadCore } from './core.js';
 import {
   type MermaidDiagnostic,
+  type MermaidRelated,
   computeMermaidDiagnostics,
   configErrorDiagnostics,
 } from './diagnostics.js';
@@ -27,11 +28,15 @@ function isMermaidFile(doc: vscode.TextDocument): boolean {
   return doc.languageId === 'mermaid' || doc.fileName.endsWith('.mmd');
 }
 
-function toRange(d: MermaidDiagnostic): vscode.Range {
+function toRange(d: MermaidRelated): vscode.Range {
   return new vscode.Range(d.startLine, d.startCol, d.endLine, d.endCol);
 }
 
-function toVscodeDiagnostic(d: MermaidDiagnostic): vscode.Diagnostic {
+/** The diagnostic to show for `d`, its related locations in the same `uri`. */
+function toVscodeDiagnostic(
+  uri: vscode.Uri,
+  d: MermaidDiagnostic,
+): vscode.Diagnostic {
   const diag = new vscode.Diagnostic(
     toRange(d),
     d.message,
@@ -40,6 +45,15 @@ function toVscodeDiagnostic(d: MermaidDiagnostic): vscode.Diagnostic {
       : vscode.DiagnosticSeverity.Warning,
   );
   diag.source = SOURCE;
+  if (d.related !== undefined) {
+    diag.relatedInformation = d.related.map(
+      (r) =>
+        new vscode.DiagnosticRelatedInformation(
+          new vscode.Location(uri, toRange(r)),
+          r.message,
+        ),
+    );
+  }
   return diag;
 }
 
@@ -164,7 +178,10 @@ export function activate(context: vscode.ExtensionContext): void {
         problem,
       );
       if (doc.version !== versionAtStart) return;
-      collection.set(doc.uri, diags.map(toVscodeDiagnostic));
+      collection.set(
+        doc.uri,
+        diags.map((d) => toVscodeDiagnostic(doc.uri, d)),
+      );
       return;
     }
     const diags = await computeMermaidDiagnostics(doc.fileName, doc.getText(), {
@@ -176,7 +193,10 @@ export function activate(context: vscode.ExtensionContext): void {
     });
     // Drop stale results: a newer edit superseded this run.
     if (doc.version !== versionAtStart) return;
-    collection.set(doc.uri, diags.map(toVscodeDiagnostic));
+    collection.set(
+      doc.uri,
+      diags.map((d) => toVscodeDiagnostic(doc.uri, d)),
+    );
   }
 
   function scheduleValidate(doc: vscode.TextDocument): void {

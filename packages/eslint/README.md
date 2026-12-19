@@ -228,9 +228,10 @@ differences from the language mode above. Each is pinned by a test in
   and the language mode report mermaid's error on it.
 - **A line number inside a message is not a document line.** Positions are
   mapped back to the Markdown file, but a message that cites a line in its
-  own text ("... on line 4") counts from the fence's first line, and does not
-  count an `<!-- eslint... -->` comment above it. Read the reported position,
-  not the number in the text. Language mode has no such difference.
+  own text ("... on line 4", or a related location written after it as
+  "(line 2: ...)") counts from the fence's first line, and does not count an
+  `<!-- eslint... -->` comment above it. Read the reported position, not the
+  number in the text. Language mode has no such difference.
 
 ## Known difference from the CLI
 
@@ -276,6 +277,11 @@ defect, with the code leading the message:
 ```text
 3:9  warning  STYLE_UNKNOWN_NODE: Style applied to unknown node "pay". ...  mermaid-lint/mermaid-warnings
 ```
+
+A warning that points elsewhere too (where a repeated name was first
+declared, say) has each such place written after the message, as
+`(line N: ...)`, `N` a line of the file: ESLint shows one message per
+finding, with no related locations.
 
 Turning a single code off is a CLI and core config feature that is not
 available here. A suppression directive naming the code

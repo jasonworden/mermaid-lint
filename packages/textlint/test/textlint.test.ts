@@ -84,6 +84,22 @@ describe('@mermaid-lint/textlint', () => {
     ]);
   });
 
+  it('writes a related location into the message, as (line N: ...)', async () => {
+    const { messages } = await lint(
+      '```mermaid\nvenn-beta\n  set A\n  set B\n  set A\n```\n',
+      {
+        strict: true,
+        rules: { 'no-experimental': 'off', 'require-acc-title': 'off' },
+      },
+    );
+    expect(messages.map((m) => [m.line, m.message])).toEqual([
+      [
+        5,
+        'mermaid/VENN_DUPLICATE: A set or overlap is declared more than once: `set A` repeats an earlier one. Each copy is drawn, and the last size counts; declare each once. (line 3: First declared here: `set A`.)',
+      ],
+    ]);
+  });
+
   it('rules: enables an off-by-default rule', async () => {
     // no-orphan-nodes is `off` by default: C is declared but never connected.
     const md = '```mermaid\nflowchart LR\n  A --> B\n  C[Orphan]\n```\n';

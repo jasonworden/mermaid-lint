@@ -53,6 +53,28 @@ export interface SemanticWarning {
   col?: number;
   /** Resolved severity for this finding (`'warn'` or `'error'`). */
   severity: EmittedSeverity;
+  /**
+   * Other places that explain the finding, such as where a repeated name was
+   * first declared. Only a mermaid warning (`mermaid/<CODE>`) has any; absent
+   * when there are none.
+   */
+  related?: SemanticRelated[];
+}
+
+/**
+ * A place a {@link SemanticWarning} points to besides its own: mermaid 13's
+ * context for a warning (where a repeated name was first declared, the axis
+ * line a short curve is measured against).
+ *
+ * @public
+ */
+export interface SemanticRelated {
+  /** 1-indexed line within the diagram body. */
+  line: number;
+  /** 1-indexed column within the diagram body. */
+  col: number;
+  /** One sentence, on one line. */
+  message: string;
 }
 
 /**

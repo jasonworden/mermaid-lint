@@ -60,6 +60,31 @@ test('mermaid-lint-vscode (real VS Code host)', async (t) => {
     },
   );
 
+  await t.test(
+    'gives a mermaid warning its context as related information',
+    async (t) => {
+      const uri = vscode.Uri.file(
+        path.join(__dirname, '..', 'fixtures', 'related', 'venn.mmd'),
+      );
+      const doc = await vscode.workspace.openTextDocument(uri);
+      await vscode.window.showTextDocument(doc);
+      const diags = await waitForDiagnostics(
+        uri,
+        (d) => d.some((x) => x.message.startsWith('mermaid/VENN_DUPLICATE')),
+        25000,
+      );
+      const dup = diags.find((x) =>
+        x.message.startsWith('mermaid/VENN_DUPLICATE'),
+      );
+      t.eq(dup.range.start.line, 3, 'line (0-indexed body line 4)');
+      const [related] = dup.relatedInformation ?? [];
+      t.ok(related, 'has related information');
+      t.eq(related.location.uri.toString(), uri.toString(), 'same document');
+      t.eq(related.location.range.start.line, 1, 'first declared on line 2');
+      t.eq(related.message, 'First declared here: `set A`.', 'message');
+    },
+  );
+
   await t.test('reports no diagnostics for a valid .md file', async (t) => {
     const uri = vscode.Uri.file(path.join(DEMO_DIR, 'good.md'));
     const doc = await vscode.workspace.openTextDocument(uri);

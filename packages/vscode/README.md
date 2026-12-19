@@ -34,7 +34,9 @@ Standalone `.mmd` file (coverage the markdownlint rule can't provide):
 
 - **Inline diagnostics** on invalid Mermaid in `.md` / `.markdown` fenced blocks
   and in `.mmd` files — hover for the error message.
-- **Problems panel** entries that jump to the offending line.
+- **Problems panel** entries that jump to the offending line. A mermaid 13
+  warning that points elsewhere too (where a repeated name was first
+  declared, say) lists that place as related information, one click away.
 - **Debounced on-type validation** — see errors as you edit, not just on save.
 - **Quick-fix code actions** — apply mermaid-lint's mechanical autocorrections
   (`--fix`) without leaving the editor.

@@ -11,6 +11,21 @@ export interface MermaidDiagnostic {
   endCol: number;
   message: string;
   severity: Severity;
+  /**
+   * Other places in the same document that explain the finding (core's
+   * `Diagnostic.related`), shown as VS Code's related information; absent
+   * when there are none.
+   */
+  related?: MermaidRelated[];
+}
+
+/** A related location; positions 0-indexed, as in {@link MermaidDiagnostic}. */
+export interface MermaidRelated {
+  startLine: number;
+  startCol: number;
+  endLine: number;
+  endCol: number;
+  message: string;
 }
 
 export interface ComputeOptions {
@@ -152,7 +167,20 @@ export async function computeMermaidDiagnostics(
       d.ruleId === SYNTAX_RULE_ID || d.severity === 'error' || strict
         ? 'error'
         : 'warning';
-    return makeDiag(lines, d.line, d.column, withId(d), severity);
+    const diag = makeDiag(lines, d.line, d.column, withId(d), severity);
+    if (d.related !== undefined) {
+      diag.related = d.related.map((r) => {
+        const { startLine, startCol, endLine, endCol } = makeDiag(
+          lines,
+          r.line,
+          r.column,
+          r.message,
+          severity,
+        );
+        return { startLine, startCol, endLine, endCol, message: r.message };
+      });
+    }
+    return diag;
   });
 
   out.sort((a, b) => a.startLine - b.startLine || a.startCol - b.startCol);

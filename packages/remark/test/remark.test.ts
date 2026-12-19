@@ -93,6 +93,22 @@ describe('@mermaid-lint/remark', () => {
     ]);
   });
 
+  it('writes a related location into the message, as (line N: ...)', async () => {
+    const file = await remark()
+      .use(remarkLint)
+      .use(remarkLintMermaid, {
+        strict: true,
+        rules: { 'no-experimental': 'off', 'require-acc-title': 'off' },
+      })
+      .process('```mermaid\nvenn-beta\n  set A\n  set B\n  set A\n```\n');
+    expect(file.messages.map((m) => [m.line, m.reason])).toEqual([
+      [
+        5,
+        'mermaid/VENN_DUPLICATE: A set or overlap is declared more than once: `set A` repeats an earlier one. Each copy is drawn, and the last size counts; declare each once. (line 3: First declared here: `set A`.)',
+      ],
+    ]);
+  });
+
   // venn-no-sets is an error and off on mermaid 13, where mermaid's own
   // finding stands in for it at the same severity, so it shows without strict.
   it('reports an error rule mermaid 13 covers without strict', async () => {

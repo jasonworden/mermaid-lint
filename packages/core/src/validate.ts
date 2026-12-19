@@ -12,7 +12,11 @@ import {
 } from './mermaid-types.js';
 import { parsedLineToBodyLine } from './preprocess.js';
 import { RULE_DEFAULTS, type ResolvedRules } from './rules.js';
-import { type SemanticWarning, checkSemantics } from './semantic/index.js';
+import {
+  type SemanticRelated,
+  type SemanticWarning,
+  checkSemantics,
+} from './semantic/index.js';
 import { type SuppressionIndex, buildSuppressionIndex } from './suppress.js';
 import { detectDiagramType } from './type-detect.js';
 import {
@@ -22,7 +26,7 @@ import {
   validateWithMermaid13Sync,
 } from './validate13.js';
 
-export type { SemanticWarning };
+export type { SemanticRelated, SemanticWarning };
 
 /**
  * A syntax error from diagram validation, with an optional location relative to

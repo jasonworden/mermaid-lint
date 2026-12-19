@@ -110,6 +110,42 @@ describe('computeMermaidDiagnostics — mermaid 13 warnings', () => {
   });
 });
 
+describe('computeMermaidDiagnostics — related locations', () => {
+  it('carries a warning’s related locations, 0-indexed in the document', async () => {
+    // doc: 0 ```mermaid, 1 venn-beta, 2 set A, 3 set B, 4 set A, 5 ```
+    const diags = await computeMermaidDiagnostics(
+      'test.md',
+      '```mermaid\nvenn-beta\n  set A\n  set B\n  set A\n```\n',
+      { rules: { 'no-experimental': 'off', 'require-acc-title': 'off' } },
+    );
+    expect(diags).toEqual([
+      {
+        startLine: 4,
+        startCol: 2,
+        endLine: 4,
+        endCol: 7,
+        message:
+          'mermaid/VENN_DUPLICATE: A set or overlap is declared more than once: `set A` repeats an earlier one. Each copy is drawn, and the last size counts; declare each once.',
+        severity: 'warning',
+        related: [
+          {
+            startLine: 2,
+            startCol: 2,
+            endLine: 2,
+            endCol: 7,
+            message: 'First declared here: `set A`.',
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('leaves the field out of a diagnostic with none', async () => {
+    const [diag] = await computeMermaidDiagnostics('test.mmd', WARN_MMD);
+    expect(diag).not.toHaveProperty('related');
+  });
+});
+
 describe('computeMermaidDiagnostics — .mmd files', () => {
   it('flags an invalid .mmd diagram at the correct line (no off-by-one)', async () => {
     const mmd = 'flowchart LR\n  A -->|broken label B\n';

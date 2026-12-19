@@ -12,6 +12,7 @@ export { ALL_FENCE_MARKERS, isFenceMarker } from './src/fences.js';
 export type { FenceMarker } from './src/fences.js';
 export type {
   ValidationError,
+  SemanticRelated,
   SemanticWarning,
 } from './src/validate.js';
 export {

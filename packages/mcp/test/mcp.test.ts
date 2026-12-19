@@ -605,6 +605,27 @@ describe('MCP server', () => {
     });
   });
 
+  it('returns a warning’s related locations, as the CLI’s JSON does', async () => {
+    const client = await connect();
+    const response = await client.callTool({
+      name: 'validate_mermaid',
+      arguments: {
+        diagram: 'venn-beta\n  set A\n  set B\n  set A\n',
+        path: 'venn.mmd',
+      },
+    });
+    const { warnings } = response.structuredContent as ValidateResult;
+    expect(
+      warnings.find((w) => w.ruleId === 'mermaid/VENN_DUPLICATE'),
+    ).toMatchObject({
+      line: 4,
+      column: 3,
+      related: [
+        { line: 2, column: 3, message: 'First declared here: `set A`.' },
+      ],
+    });
+  });
+
   it('honors strict', async () => {
     const client = await connect();
     const response = await client.callTool({

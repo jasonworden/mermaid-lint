@@ -93,7 +93,9 @@ export function diagnosticsFor(
     ...result.blocks.flatMap((b) => b.diagnostics),
     ...result.document,
   ];
-  // Columns hold: the stripped comments are whole lines.
+  // Columns hold: the stripped comments are whole lines. A related location
+  // is only written into the message, where a line counts from the fence as
+  // mermaid's own "on line N" does, so it is not shifted.
   if (injected.lines > 0) {
     for (const d of diagnostics) d.line += injected.lines;
   }

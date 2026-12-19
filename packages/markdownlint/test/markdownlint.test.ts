@@ -132,6 +132,24 @@ describe('@mermaid-lint/markdownlint — mermaid-warnings', () => {
     ).toEqual([]);
   });
 
+  it('writes each related location into the detail, as (line N: ...)', async () => {
+    const venn =
+      '```mermaid\nvenn-beta\n  set A\n  set B\n  union A,B\n  union A,B\n  set A\n```\n';
+    const result = await lintWith(venn, [rules['mermaid-warnings']]);
+    expect(result['test.md'].map((e) => [e.lineNumber, e.errorDetail])).toEqual(
+      [
+        [
+          6,
+          'VENN_DUPLICATE: A set or overlap is declared more than once: `union A,B` and `set A` repeat earlier ones. Each copy is drawn, and the last size counts; declare each once. (line 5: First declared here: `union A,B`.)',
+        ],
+        [
+          7,
+          'VENN_DUPLICATE: Also repeated: `set A`. (line 3: First declared here: `set A`.)',
+        ],
+      ],
+    );
+  });
+
   // KNOWN GAP: the rules share one validation pass with every core rule on,
   // so core sees `pie-duplicate-label` report the line and leaves mermaid's
   // PIE_DUPLICATE_SLICE out. With only `mermaid-warnings` registered, nothing

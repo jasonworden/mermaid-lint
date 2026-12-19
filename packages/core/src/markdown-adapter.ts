@@ -90,6 +90,48 @@ export interface Diagnostic {
   /** Stable id: `'mermaid'` for syntax errors, else the semantic rule name. */
   ruleId: string;
   severity: Severity;
+  /**
+   * Other places that explain the finding, in document coordinates, such as
+   * where a repeated name was first declared (see `SemanticWarning.related`).
+   * Only a mermaid 13 warning (`mermaid/<CODE>`) has any; absent when there
+   * are none. A note, not a finding: it is never counted.
+   */
+  related?: DiagnosticRelated[];
+}
+
+/**
+ * A place a {@link Diagnostic} points to besides its own.
+ *
+ * @public
+ */
+export interface DiagnosticRelated {
+  /** 1-indexed line in the source document. */
+  line: number;
+  /** 1-indexed column in the source document. */
+  column: number;
+  /** One sentence, on one line. */
+  message: string;
+}
+
+/**
+ * `message` with each related location appended as ` (line N: <message>)`,
+ * for a host that shows one message per finding and no related locations
+ * (ESLint, markdownlint, remark, textlint, the test runners). `N` is the
+ * document line.
+ *
+ * @param message - The finding's message, as the host shows it.
+ * @param related - The finding's {@link Diagnostic.related}.
+ * @public
+ */
+export function withRelated(
+  message: string,
+  related: readonly DiagnosticRelated[] | undefined,
+): string {
+  if (related === undefined) return message;
+  return related.reduce(
+    (text, r) => `${text} (line ${r.line}: ${r.message})`,
+    message,
+  );
 }
 
 /**
@@ -428,6 +470,16 @@ function resultDiagnostics(
       // A semantic rule resolved to `error` is reported as an error diagnostic;
       // `warn` becomes a `warning`.
       severity: w.severity === 'error' ? 'error' : 'warning',
+      // Mapped as the finding's own position is.
+      ...(w.related !== undefined
+        ? {
+            related: w.related.map((r) => ({
+              line: toAbsLine(block, r.line),
+              column: r.col,
+              message: r.message,
+            })),
+          }
+        : {}),
     });
   }
 

@@ -32,6 +32,15 @@ export function printFindings(
   counts: FindingCounts,
   out: NodeJS.WritableStream = process.stdout,
 ): void {
+  // Each related location, one indented line under its finding: a note, so
+  // printed with it and never counted.
+  const printRelated = (d: Diagnostic) => {
+    for (const r of d.related ?? []) {
+      out.write(
+        `    ${chalk.bold(filePath)}:${r.line}:${r.column}: ${chalk.cyan('note:')} ${r.message}\n`,
+      );
+    }
+  };
   // A non-syntax finding: an "error"-severity one fails the run like a parse
   // error; a warning only counts (and prints unless --quiet).
   const reportFinding = (d: Diagnostic) => {
@@ -40,12 +49,14 @@ export function printFindings(
       out.write(
         `${chalk.bold(filePath)}:${d.line}:${d.column}: ${chalk.red('error:')} ${d.ruleId}: ${d.message}\n`,
       );
+      printRelated(d);
     } else {
       counts.warnings++;
       if (showWarnings) {
         out.write(
           `${chalk.bold(filePath)}:${d.line}:${d.column}: ${chalk.yellow('warning:')} ${d.ruleId}: ${d.message}\n`,
         );
+        printRelated(d);
       }
     }
   };
