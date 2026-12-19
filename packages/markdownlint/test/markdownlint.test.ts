@@ -200,6 +200,18 @@ describe('@mermaid-lint/markdownlint — rules mermaid 13 reports itself', () =>
     }
   });
 
+  // The major is read when a rule runs, not at registration, so a rule that
+  // runs on one major only is in recommended either way.
+  it('keeps the rules that run on one major only in recommended', () => {
+    for (const id of [
+      'xychart-no-series',
+      'zenuml-late-alias',
+      'zenuml-empty-group',
+    ] as const) {
+      expect(recommended, id).toContain(rules[id]);
+    }
+  });
+
   it('reports the defect once, as mermaid-warnings, under recommended and under all', async () => {
     for (const bundle of [recommended, all]) {
       const result = await lintWith(REPEATED_SET, bundle);

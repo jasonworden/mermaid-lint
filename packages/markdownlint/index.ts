@@ -686,6 +686,9 @@ export const all: Rule[] = [
 /**
  * Syntax + every core rule whose default severity on mermaid 13 isn't `off`
  * (i.e. core's default-on set, as the CLI lints with its bundled mermaid 13).
+ * Which mermaid validates is read when a rule runs, not when this list is
+ * registered, so the list cannot follow the major: a rule that runs on one
+ * major only (`majors`) is in it and reports nothing on the other.
  * Excludes the higher-false-positive `off`-by-default rules
  * (`no-orphan-nodes`, `prefer-explicit-participants`), the portability check
  * `frontmatter-must-be-first` (`off` by default on mermaid 13; a project on

@@ -78,10 +78,12 @@ reports itself are the other exception: they are `off` by default on 13 and
 still in `recommended`, because on mermaid 12 nothing else reports their
 defects (see [below](#mermaid-warnings-and-the-shared-pass)).
 
-It also leaves out the seven rules mermaid 13 reports in their place
-(`venn-no-sets`, `venn-duplicate-set`, `venn-duplicate-union`, `wardley-undefined-component`, `eventmodeling-undefined-frame`, `requirement-undefined-reference` and `railroad-duplicate-rule`, each `mermaid-` and the id here). Their defects are
-reported by `mermaid-warnings`, as the CLI reports them by default; see
-[below](#mermaid-warnings-and-the-shared-pass).
+Which mermaid validates is known only when a rule runs (its `mermaid`
+setting and the project's installed `mermaid` are read then), not when the
+rules are registered, so `recommended` is one fixed list for both majors.
+Each rule that runs on one major only (the ZenUML rules on 13, three rules
+whose defect mermaid 13 rejects itself on 12) is in it and reports nothing on
+the other major.
 
 ### `mermaid-warnings` and the shared pass
 
