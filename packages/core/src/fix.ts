@@ -299,8 +299,80 @@ function fixCaseSlips(body: string, type: string): string {
     .join('\n');
 }
 
+/**
+ * A sequence `link` line. The first character of the actor is not a blank,
+ * so the blanks after the keyword have one reading. Captures [1]=everything
+ * through the `:` and its blanks, [2]=the text, [3]=a CRLF line's `\r`.
+ */
+const SEQUENCE_LINK_RE = /^(\s*link[ \t]+[^:\s][^:\r]*:[ \t]*)([^\r]*)(\r?)$/i;
+
+/** An address mermaid can open: a scheme (`https:`, `mailto:`) or a path. */
+const ADDRESS_RE = /^(?:[a-z][a-z0-9+.-]*:|\/)/i;
+
+/** A `link` whose label mermaid cuts, and the line written as meant. */
+export interface LinkSlip {
+  /** `no-at`: no `@` at all; `cut`: no blank before the `@`. */
+  kind: 'no-at' | 'cut';
+  /** The text after the `:`, trailing blanks off. */
+  text: string;
+  /** The menu label mermaid draws. */
+  drawn: string;
+  /** The label as written, where it can be told from the address. */
+  label?: string;
+  /** The line with the `@` (or its blank) put in, where that is clear. */
+  fixed?: string;
+}
+
+/**
+ * mermaid 12 and 13 split a sequence `link` at its first `@`: the label is
+ * the text up to the character before it, so `Docs@url` draws "Doc", and
+ * with no `@` the label is the text minus its last two characters and the
+ * address the whole text. A fix is offered only where the address is plain:
+ * the last word, after a blank, or the text after the `@`, starts with a
+ * scheme or a `/`.
+ *
+ * @internal — shared with the `sequence-link-label-cut` rule.
+ */
+export function sequenceLinkSlip(line: string): LinkSlip | null {
+  const m = SEQUENCE_LINK_RE.exec(line);
+  if (m === null) return null;
+  const text = m[2].trimEnd();
+  const tail = m[2].slice(text.length) + m[3];
+  if (text === '') return null;
+  const at = text.indexOf('@');
+  if (at === -1) {
+    const blank = Math.max(text.lastIndexOf(' '), text.lastIndexOf('\t'));
+    const label = blank === -1 ? '' : text.slice(0, blank).trimEnd();
+    const address = blank === -1 ? text : text.slice(blank + 1);
+    const plain = label !== '' && ADDRESS_RE.test(address);
+    return {
+      kind: 'no-at',
+      text,
+      drawn: text.slice(0, -2),
+      ...(plain ? { label, fixed: `${m[1]}${label} @ ${address}${tail}` } : {}),
+    };
+  }
+  if (at === 0 || /\s/.test(text[at - 1])) return null;
+  const label = text.slice(0, at).trim();
+  const plain = ADDRESS_RE.test(text.slice(at + 1).trimStart());
+  return {
+    kind: 'cut',
+    text,
+    drawn: text.slice(0, at - 1).trim(),
+    label,
+    ...(plain
+      ? { fixed: `${m[1]}${text.slice(0, at)} ${text.slice(at)}${tail}` }
+      : {}),
+  };
+}
+
+function fixSequenceLink(line: string): string {
+  return sequenceLinkSlip(line)?.fixed ?? line;
+}
+
 /** Line fixes for the diagnostics semantic rules raise, by diagram keyword. */
 const RULE_LINE_FIXES: Record<string, ((line: string) => string)[]> = {
+  sequenceDiagram: [fixSequenceLink],
   stateDiagram: [fixStateNoteColon],
   'stateDiagram-v2': [fixStateNoteColon],
   gantt: [fixGanttExcludes],
@@ -404,7 +476,7 @@ function fixMmd(src: string): string {
  * to `-->`), inserting missing sequence-message colons, and the one-token
  * corrections some semantic rules name (a blank after a state note's `:`, a
  * gantt `excludes` word mermaid ignores that can mean one day only, a word
- * mermaid reads in one case only) —
+ * mermaid reads in one case only, a sequence `link`'s missing `@`) —
  * re-running until the output stabilizes (max 10 passes). `%%` comments and a leading YAML
  * frontmatter block are left byte-identical. Unlike {@link fixText} it does no
  * fence-level work (closing unclosed fences is a document-structure concern, not

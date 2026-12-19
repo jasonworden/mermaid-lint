@@ -332,6 +332,8 @@ is never cached.
 - Rewrite the case of a word mermaid reads in one case only (`%%{INIT:`,
   `xychart Horizontal`, C4 `$BgColor=`, venn `Fill:`;
   [`keyword-case-ignored`](semantic-rules.md)).
+- Put the `@` into a sequence `link` that has none, or a blank before it,
+  where the address is plain ([`sequence-link-label-cut`](semantic-rules.md)).
 - Close unclosed Markdown code fences when the CLI owns the file rewrite.
 
 Other semantic findings are reported but never auto-changed.

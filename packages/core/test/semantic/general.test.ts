@@ -968,6 +968,9 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
     `accDescr {${blanks}x`,
     `%%{${words}`,
     `xychart ${words}`,
+    `link A: ${words}`,
+    `link${blanks}x`,
+    `link A: ${blanks}x`,
   ];
   const types = [
     'flowchart LR',
@@ -995,6 +998,7 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
         'state-truncated-text',
         'gantt-ignored-exclude',
         'keyword-case-ignored',
+        'sequence-link-label-cut',
       ].includes(id)
         ? 'warn'
         : 'off',

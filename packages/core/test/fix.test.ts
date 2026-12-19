@@ -421,3 +421,37 @@ describe('keyword case (via fixBlockBody)', () => {
     }
   });
 });
+
+describe('sequence link @ (via fixBlockBody)', () => {
+  it('puts in the @, or a blank before it, where the address is plain', () => {
+    const cases: [string, string][] = [
+      [
+        'link A: Docs https://example.com',
+        'link A: Docs @ https://example.com',
+      ],
+      ['link A: Run book /docs/run', 'link A: Run book @ /docs/run'],
+      ['LINK A: Docs@https://example.com', 'LINK A: Docs @https://example.com'],
+    ];
+    for (const [line, expected] of cases) {
+      const body = `sequenceDiagram\n  participant A\n  ${line}`;
+      const fixed = fixBlockBody(body);
+      expect(fixed, line).toBe(
+        `sequenceDiagram\n  participant A\n  ${expected}`,
+      );
+      expect(fixBlockBody(fixed)).toBe(fixed);
+    }
+    for (const line of [
+      'link A: https://example.com',
+      'link A: Docs example.com',
+      'link A: Docs @ https://example.com',
+      '%% link A: Docs https://example.com',
+      'links A: {"Docs": "https://example.com"}',
+    ]) {
+      const body = `sequenceDiagram\n  participant A\n  ${line}`;
+      expect(fixBlockBody(body), line).toBe(body);
+    }
+    expect(
+      fixBlockBody('sequenceDiagram\r\n  link A: Docs https://x.io\r\n'),
+    ).toBe('sequenceDiagram\r\n  link A: Docs @ https://x.io\r\n');
+  });
+});

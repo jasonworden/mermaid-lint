@@ -2568,4 +2568,38 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
       expect(await parseWarnings13(body), body).toEqual([]);
     }
   }, 60_000);
+  it('splits a sequence link at its first @ (sequence-link-label-cut)', async () => {
+    // "mermaid opens the whole text ... from a menu entry ..." and "drops the
+    // character before the `@`", and the fixed forms read as meant.
+    const links = (link: string) =>
+      onBoth(
+        `sequenceDiagram\n  participant A\n  ${link}\n  A->>A: x`,
+        async (b) =>
+          (
+            await probeDb<{
+              getActors(): Map<string, { links: Record<string, string> }>;
+            }>(b)
+          )
+            .getActors()
+            .get('A')?.links,
+        async (b) =>
+          (
+            await model13<{
+              participants: { id: string; links?: Record<string, string> }[];
+            }>(b)
+          ).participants.find((p) => p.id === 'A')?.links,
+      );
+    expect(await links('link A: Docs https://example.com')).toEqual({
+      'Docs https://example.c': 'Docs https://example.com',
+    });
+    expect(await links('link A: Docs@https://example.com')).toEqual({
+      Doc: 'https://example.com',
+    });
+    expect(await links('link A: Docs @ https://example.com')).toEqual({
+      Docs: 'https://example.com',
+    });
+    expect(await links('link A: Docs @https://example.com')).toEqual({
+      Docs: 'https://example.com',
+    });
+  }, 60_000);
 });

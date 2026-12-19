@@ -279,6 +279,7 @@ It applies the same meaning-preserving corrections as the CLI's `--fix`:
   (`excludes weekend` → `excludes weekends`, `sat` → `saturday`)
 - rewrite the case of a word mermaid reads in one case only
   (`%%{INIT:` → `%%{init:`, `xychart Horizontal` → `xychart horizontal`)
+- put the `@` into a sequence `link` (`link A: Docs https://x.io` → `link A: Docs @ https://x.io`)
 
 Only `mermaid-syntax` offers fixes. Other semantic checks (self-loops, duplicate ids, …)
 are reported but never auto-changed, and closing an unclosed fence stays CLI-only
@@ -303,7 +304,7 @@ You must **trust the workspace** — the extension blocks custom-rule JavaScript
 | ` ```mermaid ` blocks in Markdown (`.md`, `.markdown`, …) | ✅ | CLI, CI, and in-editor squiggles |
 | Standalone `.mmd` files | ❌ | markdownlint only processes Markdown; it never invokes the rules on `.mmd`. Use the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=mermaid-lint.mermaid-lint-vscode) for `.mmd` coverage in the editor. |
 | Zero-config editor setup | ❌ | Requires the [VS Code steps above](#vs-code-inline-squiggles-no-separate-extension) (npm install + setting + workspace trust). |
-| Autofix via `markdownlint-cli2 --fix` | ✅ | `mermaid-syntax` corrects mechanical issues (arrows, missing colons, a state note's colon, gantt `excludes` words, keyword case); other semantic rules never autofix. |
+| Autofix via `markdownlint-cli2 --fix` | ✅ | `mermaid-syntax` corrects mechanical issues (arrows, missing colons, a state note's colon, gantt `excludes` words, keyword case, a sequence `link`'s `@`); other semantic rules never autofix. |
 | Unformatted diagrams | ✅ (opt-in) | `mermaid-format` reports each diagram `mermaid-lint fmt` would change. It is in `all`, not `recommended`, and never fixes; see [Reporting unformatted diagrams](#reporting-unformatted-diagrams-mermaid-format). |
 
 Requires `markdownlint >= 0.37.0` for async custom rule support. Validation is delegated to [`@mermaid-lint/core`](https://www.npmjs.com/package/@mermaid-lint/core).

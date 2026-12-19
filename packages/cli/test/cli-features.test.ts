@@ -86,6 +86,21 @@ describe('mermaid-lint CLI', () => {
       expect(run(['--strict', file], dir).status).toBe(0);
     });
 
+    it('fixes a sequence link with no @, and lints it clean', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      const file = join(dir, 'test.md');
+      writeFileSync(
+        file,
+        '```mermaid\nsequenceDiagram\n  participant A\n  link A: Docs https://example.com\n  A->>A: x\n```\n',
+      );
+      expect(run(['--strict', file], dir).status).toBe(1);
+      expect(run(['--fix', file], dir).status).toBe(0);
+      expect(readFileSync(file, 'utf8')).toBe(
+        '```mermaid\nsequenceDiagram\n  participant A\n  link A: Docs @ https://example.com\n  A->>A: x\n```\n',
+      );
+      expect(run(['--strict', file], dir).status).toBe(0);
+    });
+
     it('exits 0 when file was already valid (nothing to fix)', () => {
       const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
       const file = join(dir, 'test.md');

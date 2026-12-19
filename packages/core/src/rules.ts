@@ -69,6 +69,7 @@ export type RuleId =
   | 'no-activate-without-deactivate'
   | 'prefer-explicit-participants'
   | 'sequence-duplicate-participant'
+  | 'sequence-link-label-cut'
   | 'class-duplicate-class'
   | 'no-duplicate-methods'
   | 'pie-duplicate-label'
@@ -938,6 +939,12 @@ export const RULE_METADATA = {
     defaultSeverity: 'warn',
     description:
       'The same participant or actor id declared more than once; ordering and labels become ambiguous',
+    docsScope: 'sequenceDiagram',
+  },
+  'sequence-link-label-cut': {
+    defaultSeverity: 'warn',
+    description:
+      'A `link` with no `@` (mermaid 12 and 13 open the whole text and cut the label) or no blank before its `@` (the label loses a character). `--fix` adds the `@` or the blank where the address is plain',
     docsScope: 'sequenceDiagram',
   },
   'class-duplicate-class': {

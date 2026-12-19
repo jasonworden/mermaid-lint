@@ -108,6 +108,7 @@ import {
   noActivateWithoutDeactivate,
   preferExplicitParticipants,
   sequenceDuplicateParticipant,
+  sequenceLinkLabelCut,
 } from './rules/sequence.js';
 import {
   stateDuplicateState,
@@ -274,4 +275,5 @@ export const RULES: Rule[] = [
   stateTruncatedText,
   ganttIgnoredExclude,
   keywordCaseIgnored,
+  sequenceLinkLabelCut,
 ];

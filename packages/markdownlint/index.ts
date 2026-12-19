@@ -399,6 +399,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
     'Mermaid: participant used before being declared',
   'sequence-duplicate-participant':
     'Mermaid: a sequence participant is declared more than once',
+  'sequence-link-label-cut':
+    'Mermaid: a sequence link has no @, or no blank before it',
   'class-duplicate-class': 'Mermaid: a class is declared more than once',
   'no-duplicate-methods': 'Mermaid: a class declares a duplicate method',
   'pie-duplicate-label': 'Mermaid: a pie slice label is defined more than once',

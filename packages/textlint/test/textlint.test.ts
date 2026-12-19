@@ -207,6 +207,14 @@ describe('@mermaid-lint/textlint — autofix (--fix)', () => {
     );
   });
 
+  it('puts the @ into a sequence link', async () => {
+    const md =
+      '```mermaid\nsequenceDiagram\n  participant A\n  link A: Docs https://x.io\n```\n';
+    expect(await fix(md)).toBe(
+      '```mermaid\nsequenceDiagram\n  participant A\n  link A: Docs @ https://x.io\n```\n',
+    );
+  });
+
   it('puts a space after a state note colon', async () => {
     const md =
       '```mermaid\nstateDiagram-v2\n  A --> B\n  note left of A:hello\n```\n';
