@@ -74,8 +74,8 @@ function readMermaid(
 }
 
 // Shared, memoized validation. markdownlint invokes each registered rule's
-// function independently for a file, but validation (merman WASM + the mermaid.js
-// fallback) is expensive — re-running it per rule would be an N× cliff. markdownlint
+// function independently for a file, but validation (mermaid.js parsing every
+// block) is expensive — re-running it per rule would be an N× cliff. markdownlint
 // passes the SAME `lines` array reference to every rule for a given file, so we
 // key an in-flight-Promise cache on that reference (via WeakMap, so the entry is
 // GC'd with the file) with a small per-`fences`-and-`mermaid` sub-map. Net: one validation —

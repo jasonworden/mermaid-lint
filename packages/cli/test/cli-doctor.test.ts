@@ -363,9 +363,9 @@ describe('mermaid-lint CLI', () => {
         const dir = await project();
         const r = run(['doctor', '--format', 'json', 'a.mmd'], dir);
         expect(JSON.parse(r.stdout).mermaid).toEqual({
-          version: '12.4.1',
+          version: '13.0.0',
           source: 'bundled',
-          tested: '12.4.1',
+          tested: '13.0.0',
         });
       });
 

@@ -21,6 +21,7 @@ import {
   validateBlock,
   validateBlockSync,
 } from './validate.js';
+import { mapMermaid13MessageLines } from './validate13.js';
 
 /**
  * Options for {@link lintDocument} and {@link lintMarkdown}: which fences to
@@ -396,16 +397,24 @@ function resultDiagnostics(
         : mapParserMessageLines(error.raw, (bodyLine) =>
             bodyLineToFileLine(block, bodyLine),
           );
+    // A parser failure with no `raw` is mermaid 13's: its message is mermaid's
+    // own prose, and any other line it cites counts from the body too.
+    const message =
+      raw === undefined && !error.structural
+        ? mapMermaid13MessageLines(error.message, (bodyLine) =>
+            bodyLineToFileLine(block, bodyLine),
+          )
+        : error.message;
     diagnostics.push({
       line: toAbsLine(block, error.line),
       column: error.col ?? 1,
-      // Translated text is ours and citation-free, so it crosses the body→file
-      // hop untouched and is never run through the citation patterns. When the
-      // message *is* mermaid's prose — a module error, passed through byte for
-      // byte — it takes the mapped copy, so the sentence and the position
-      // beside it name the same line.
-      message:
-        raw !== undefined && error.message === error.raw ? raw : error.message,
+      // On the legacy mermaid 12 pipeline, translated text is ours and
+      // citation-free, so it crosses the body→file hop untouched and is never
+      // run through the citation patterns. When the message *is* mermaid's
+      // prose — a module error, passed through byte for byte — it takes the
+      // mapped copy, so the sentence and the position beside it name the same
+      // line.
+      message: raw !== undefined && error.message === error.raw ? raw : message,
       raw,
       // Never mapped. It quotes the author's own line, where a number is text
       // they typed rather than a citation — see `ValidationError.suggestion`.

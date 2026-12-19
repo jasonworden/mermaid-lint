@@ -80,7 +80,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   to the rules index, and the index (`docs/semantic-rules.md`) links to each.
 - **A prerelease page gets a badge, not a title suffix**: a manifest entry's
   `badge` (e.g. `'Beta'`) shows beside its sidebar link (Starlight's
-  `caution` variant). mermaid 13 support and the ESLint plugin have one.
+  `caution` variant). The ESLint plugin has one.
 - **The site has three topics, each with its own sidebar**
   ([starlight-sidebar-topics](https://starlight-sidebar-topics.netlify.app)):
   Docs, Rules and Core API (the `@mermaid-lint/core` reference). `sidebarTopics()` in
@@ -280,8 +280,17 @@ must set both attributes; `test/built-site.test.ts` checks every built link.
   collapsed below 50rem.
 - **Each "i" is a button with a `role="tooltip"`** shown by CSS on hover and
   focus; Escape hides it. Explain a new control the same way.
-- **merman is excluded from Vite's dependency pre-bundling**
-  (`astro.config.ts`): it finds its WASM relative to its own file.
+- **The playground validates and draws with mermaid 13.** Core's browser
+  entry validates with the mermaid 13 it depends on, and the preview imports
+  the same version through the `mermaid-13` alias in `package.json`; keep the
+  two versions equal. The site's own figures are drawn by astro-mermaid-kit
+  with `mermaid` 12, which the kit still requires (and validated with core's
+  mermaid 13, so a figure the two disagree on can stay a code block).
+  `astro.config.ts` keeps `@mermaid-lint/core` external in the prerender
+  build: bundled into a chunk, core would resolve this site's mermaid 12 as
+  its own. No merman WASM is loaded:
+  it belongs to core's legacy mermaid 12 pipeline, which a browser never
+  reaches.
 
 ## Tests and CI
 

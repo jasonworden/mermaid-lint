@@ -20,7 +20,8 @@ before changing the build, the core integration, or the tests.
    - Why: core transitively pulls in **jsdom** (whose synchronous-XHR support
      shells out to a separate `xhr-sync-worker.js` child-process script that
      can't see bundled modules) and **merman** (wasm resolved via
-     `createRequire(import.meta.url)`). Bundling either breaks validation at
+     `createRequire(import.meta.url)`), and core finds its own mermaid the same
+     way, by resolving from its file. Bundling either breaks validation at
      runtime even though the build "succeeds". The bundle must contain only the
      thin extension glue (~8kb); core + jsdom/mermaid/merman load from
      `node_modules` at runtime, exactly as the CLI and unit tests do.

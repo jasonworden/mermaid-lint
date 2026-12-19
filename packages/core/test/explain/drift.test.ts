@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateWithMermaidJS } from '../../src/validate.js';
+import { validateWithMermaidJS } from '../helpers/legacy.js';
 
 /**
  * One body per Tier 1 rule in `EXPLAIN_RULES`, each verified against the

@@ -9,6 +9,9 @@ import {
   lintDocument,
   lintMarkdown,
 } from '../index.js';
+// The legacy mermaid 12 pipeline, for the tests of what only it reports
+// (mermaid 12's own text in `raw`, its end-of-input positions).
+import { lintMarkdown as lintMarkdown12 } from './helpers/legacy.js';
 import { makeMermaidProject } from './helpers/mermaid-project.js';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
@@ -144,7 +147,32 @@ describe('blockToDiagnostics', () => {
   // mermaid 12 parses a body once, so every jison grammar rejects the stray
   // `---` itself. The rule's finding would restate that syntax error at the
   // same position, so only the syntax error is reported — in the rule's words.
-  it('reports misplaced frontmatter once when the parser rejects it too', async () => {
+  it('reports misplaced frontmatter once when mermaid 12 rejects it too', async () => {
+    const text = [
+      '# Doc',
+      '',
+      '```mermaid',
+      '%% a note',
+      '---',
+      'title: T',
+      '---',
+      'flowchart LR',
+      '  A --> B',
+      '```',
+    ].join('\n');
+    const diags = await lintMarkdown12('doc.md', text);
+    expect(diags).toHaveLength(1);
+    expect(diags[0].ruleId).toBe('mermaid');
+    expect(diags[0].severity).toBe('error');
+    expect(diags[0].line).toBe(5);
+    expect(diags[0].message).toBe(
+      'YAML frontmatter must open the diagram, but a `%%` comment precedes it — move the comment below the closing `---`',
+    );
+  });
+
+  // mermaid 13 accepts a comment above the frontmatter, so there the rule's
+  // finding is the only report.
+  it('reports misplaced frontmatter through the rule on mermaid 13', async () => {
     const text = [
       '# Doc',
       '',
@@ -159,12 +187,9 @@ describe('blockToDiagnostics', () => {
     ].join('\n');
     const diags = await lintMarkdown('doc.md', text);
     expect(diags).toHaveLength(1);
-    expect(diags[0].ruleId).toBe('mermaid');
+    expect(diags[0].ruleId).toBe('frontmatter-must-be-first');
     expect(diags[0].severity).toBe('error');
     expect(diags[0].line).toBe(5);
-    expect(diags[0].message).toBe(
-      'YAML frontmatter must open the diagram, but a `%%` comment precedes it — move the comment below the closing `---`',
-    );
   });
 
   it('reports nothing when the frontmatter opens the diagram', async () => {
@@ -628,7 +653,9 @@ describe('line citations shift with the fence offset', () => {
   });
 });
 
-describe('parser prose cites file lines, not body lines', () => {
+describe('parser prose cites file lines, not body lines (mermaid 12)', () => {
+  // mermaid 12 only: mermaid 13 errors carry no `raw`, and the one kind of
+  // citation its messages hold is handled in validate13.ts.
   // Covers the fence offset reaching the parser's own prose, across every
   // message shape mermaid emits. Why the mapping lives on the finished string
   // rather than at an interpolation site: see `mapParserMessageLines`.
@@ -645,7 +672,7 @@ describe('parser prose cites file lines, not body lines', () => {
     path: string,
     text: string,
   ): Promise<Diagnostic> => {
-    const errors = (await lintMarkdown(path, text)).filter(
+    const errors = (await lintMarkdown12(path, text)).filter(
       (d) => d.ruleId === 'mermaid',
     );
     expect(errors).toHaveLength(1);
@@ -1511,24 +1538,48 @@ describe('a .mmd file is parsed as written, final line breaks included', () => {
     expect(errors[0].line).toBe(2);
   });
 
-  // The final line break puts mermaid's end of input on the empty line below
-  // the diagram, which is not a line of the file.
-  it.each([
+  // The final line break puts mermaid 12's end of input on the empty line
+  // below the diagram, which is not a line of the file. mermaid 13 blames the
+  // unclosed opener instead, so the question does not come up there.
+  const END_OF_INPUT = [
     ['LF', 'flowchart TD\nsubgraph x\nA\n'],
     ['CRLF', 'flowchart TD\r\nsubgraph x\r\nA\r\n'],
     ['blank lines at the end', 'flowchart TD\nsubgraph x\nA\n\n\n'],
     ['no final line break', 'flowchart TD\nsubgraph x\nA'],
-  ])('keeps an end-of-input error on the last line (%s)', async (_n, text) => {
-    const errors = await syntaxErrors('a.mmd', text);
-    expect(errors).toHaveLength(1);
-    expect(errors[0].line).toBe(3);
-    expect(errors[0].raw).toContain('Parse error on line 3:');
-    const fenced = await syntaxErrors(
-      'a.md',
-      `\`\`\`mermaid\n${text.trimEnd()}\n\`\`\`\n`,
-    );
-    expect(fenced.map((d) => d.line)).toEqual([4]);
-  });
+  ] as const;
+
+  it.each(END_OF_INPUT)(
+    'keeps an end-of-input error on the last line on mermaid 12 (%s)',
+    async (_n, text) => {
+      const syntaxErrors12 = async (path: string, source: string) =>
+        (await lintMarkdown12(path, source, { semantic: false })).filter(
+          (d) => d.ruleId === SYNTAX_RULE_ID,
+        );
+      const errors = await syntaxErrors12('a.mmd', text);
+      expect(errors).toHaveLength(1);
+      expect(errors[0].line).toBe(3);
+      expect(errors[0].raw).toContain('Parse error on line 3:');
+      const fenced = await syntaxErrors12(
+        'a.md',
+        `\`\`\`mermaid\n${text.trimEnd()}\n\`\`\`\n`,
+      );
+      expect(fenced.map((d) => d.line)).toEqual([4]);
+    },
+  );
+
+  it.each(END_OF_INPUT)(
+    'reports an unclosed block at its opener, in a file and in a fence (%s)',
+    async (_n, text) => {
+      const errors = await syntaxErrors('a.mmd', text);
+      expect(errors).toHaveLength(1);
+      expect(errors[0].line).toBe(2);
+      const fenced = await syntaxErrors(
+        'a.md',
+        `\`\`\`mermaid\n${text.trimEnd()}\n\`\`\`\n`,
+      );
+      expect(fenced.map((d) => d.line)).toEqual([3]);
+    },
+  );
 });
 
 describe('lintMarkdown with a project mermaid', () => {

@@ -75,4 +75,4 @@ Or inline in `package.json`:
 }
 ```
 
-To have the verdict come from the `mermaid` your project installs instead of the bundled copy, see [Matching your mermaid version](mermaid-version.md). That setting also accepts a project's mermaid 13; see [mermaid 13 (beta)](mermaid-13.md).
+To have the verdict come from the `mermaid` your project installs instead of the bundled copy, see [Matching your mermaid version](mermaid-version.md). The bundled copy is mermaid 13; a project on mermaid 12 is linted on the legacy pipeline. See [mermaid 13](mermaid-13.md).

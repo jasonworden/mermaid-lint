@@ -389,8 +389,8 @@ Exit codes:
 async function describeMermaid(
   source: MermaidSource,
 ): Promise<DoctorReport['mermaid']> {
-  const tested = getEngineVersions().mermaid;
   if (source.from === 'bundled') {
+    const tested = getEngineVersions().mermaid;
     return { version: tested, source: 'bundled', tested };
   }
   const loaded = await loadMermaid(source);
@@ -398,7 +398,9 @@ async function describeMermaid(
     version: loaded.version,
     source: 'project',
     from: dirname(loaded.entry),
-    tested,
+    // Per major: a project on mermaid 12 is held to the 12 the legacy
+    // pipeline was tested with, not to the bundled 13.
+    tested: loaded.testedVersion,
   };
 }
 

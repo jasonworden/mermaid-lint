@@ -52,10 +52,10 @@ describe('preloadMermaid13', () => {
     expect((err as Error).message).toContain('12.4.1');
   });
 
-  it('rejects the bundled mermaid', async () => {
-    const err = await preloadMermaid13(BUNDLED).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(MermaidSourceError);
-    expect((err as Error).message).toContain('bundled mermaid is 12');
+  it('preloads the bundled mermaid too', async () => {
+    const bundled = await preloadMermaid13(BUNDLED);
+    expect(bundled.version).toBe('13.0.0');
+    expect(typeof bundled.mermaid.renderSync).toBe('function');
   });
 
   it('rejects a directory with no mermaid, naming it', async () => {
@@ -119,8 +119,8 @@ describe('validateWithMermaid13Sync', () => {
       ok: false,
       error: { line: 2, col: 4 },
     });
-    expect((sync as { error: { message: string } }).error.message).toContain(
-      'here',
+    expect((sync as { error: { message: string } }).error.message).toBe(
+      'Unclosed node label: the `[` has no closing `]`. Add `]` to close it.',
     );
   });
 

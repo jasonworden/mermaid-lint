@@ -3,8 +3,8 @@
 // the Node resolution and loading.
 
 /**
- * Which `mermaid` the parser fallback runs: the copy core bundles, or the one
- * the linted project installs.
+ * Which `mermaid` gives the verdict: the copy core bundles (a mermaid 13), or
+ * the one the linted project installs (13.x, or 12.x on the legacy pipeline).
  *
  * @public
  */
@@ -53,11 +53,33 @@ export interface LoadedMermaid {
   /** The file `mermaid` was imported from. */
   entry: string;
   bundledVersion: string;
-  /** Whether this is the version core was tested against. */
+  /** Whether this is the version core bundles and is tested against. */
   matchesBundled: boolean;
-  /** The major version. 13 is validated by `validate13.ts`. */
+  /**
+   * The release of this major core is tested against: the bundled version for
+   * 13, {@link LEGACY_TESTED_VERSION} for 12.
+   */
+  testedVersion: string;
+  /**
+   * The major version. 13 is validated by `validate13.ts`; 12 by the legacy
+   * pipeline in `validate.ts`.
+   */
   major: number;
+  /**
+   * Whether the merman fast path may answer for this mermaid: only the one
+   * mermaid 12 release merman's verdicts were checked against
+   * ({@link LEGACY_TESTED_VERSION}).
+   */
+  fastPath: boolean;
 }
+
+/**
+ * The mermaid 12 release the legacy pipeline was built and tested against:
+ * the last one core bundled, and the only one the merman fast path runs for.
+ *
+ * @internal
+ */
+export const LEGACY_TESTED_VERSION = '12.4.1';
 
 /**
  * A mermaid 13 with every diagram type and theme preloaded, ready for

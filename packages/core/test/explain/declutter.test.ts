@@ -9,7 +9,7 @@ import {
 import { parseRawError } from '../../src/explain/parse-raw.js';
 import { EXPLAIN_RULES } from '../../src/explain/rules.js';
 import { detectDiagramType } from '../../src/type-detect.js';
-import { validateWithMermaidJS } from '../../src/validate.js';
+import { validateWithMermaidJS } from '../helpers/legacy.js';
 
 const INVALID_DIR = join(
   fileURLToPath(import.meta.url),

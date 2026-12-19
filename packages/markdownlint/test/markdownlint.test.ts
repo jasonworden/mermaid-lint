@@ -342,10 +342,9 @@ describe('@mermaid-lint/markdownlint — autofix (--fix)', () => {
     // One finding, not one for the error and a second for the same fix.
     expect(rest).toEqual([]);
     expect(finding.lineNumber).toBe(3);
-    // The parser's half, in its translated wording — the message no longer
-    // opens with mermaid's `Parse error on line N:`, so match what it says now.
+    // The parser's half, in mermaid 13's own wording.
     expect(finding.errorDetail).toContain(
-      '`->` is not a flowchart arrow — flowchart arrows need two dashes',
+      'links are written like `-->`, `---`, `-.->`, `==>` or `~~~`',
     );
     expect(finding.errorDetail).toContain('`A -> B` → `A --> B`');
     expect(finding.fixInfo).toBeDefined();

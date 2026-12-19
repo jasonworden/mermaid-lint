@@ -27,7 +27,7 @@ npm install @mermaid-lint/core
 | Symbol | Signature | Description |
 | --- | --- | --- |
 | `validateBlock` | `(block, rules?, index?) => Promise<ValidationResult>` | Validate a `Block` end to end: structural checks, semantic warnings (at the given per-rule severities), fast Rust parser with a mermaid.js fallback. `index` is an optional pre-built `SuppressionIndex` (built from `block` when omitted) so callers that already have one (e.g. `blockToDiagnostics`) don't rebuild it. |
-| `validateWithMermaidJS` | `(body) => Promise<{ ok: true } \| { ok: false; error: ValidationError }>` | Validate raw diagram source with the bundled mermaid.js parser (authoritative). |
+| `validateWithMermaidJS` | `(body) => Promise<{ ok: true } \| { ok: false; error: ValidationError }>` | Validate raw diagram source with the bundled mermaid.js parser, mermaid 13 (authoritative). |
 | `ValidationResult` | `type` | `{ ok: true; warnings } \| { ok: false; error; warnings }`. |
 | `ValidationError` | `interface` | `{ message, line?, col? }`. |
 | `checkSemantics` | `(block, rules?, index?) => SemanticWarning[]` | Run the semantic rule set (self-loops, duplicate ids, orphan nodes, sequence/class checks, …) at the given per-rule severities; skips rules resolved to `off`. Same optional pre-built `index` as `validateBlock`. |
@@ -204,8 +204,8 @@ import { lintDocument } from '@mermaid-lint/core/browser';
 const { blocks } = await lintDocument('notes.md', text);
 ```
 
-It needs a bundler, which resolves `mermaid` and merman's WASM as it would for
-any browser dependency. Nothing in it reads a file, so there is no config
+It needs a bundler, which resolves `mermaid` (13, as core depends on it) as it
+would for any browser dependency. Nothing in it reads a file, so there is no config
 loading, file discovery or `"mermaid": "project"`, and
 `click-target-not-found` reports nothing. It never calls
 `mermaid.initialize`: the page keeps its own `securityLevel` and theme.

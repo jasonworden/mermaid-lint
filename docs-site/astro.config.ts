@@ -34,10 +34,15 @@ const faviconPath = '../packages/core/assets/favicon.svg';
 export default defineConfig({
   site,
   vite: {
-    // merman finds its WASM with `new URL(..., import.meta.url)`. Vite's
-    // dependency pre-bundling moves the module and breaks that path in dev,
-    // so the playground's copy is served as it is.
-    optimizeDeps: { exclude: ['@mermanjs/web-analysis'] },
+    // Core finds the mermaid it validates with by resolving `mermaid` from its
+    // own file. Vite would bundle a workspace package into the prerender
+    // chunks, where that resolves this site's mermaid (12, which
+    // astro-mermaid-kit still needs) and not core's (13). Left external, core
+    // loads from packages/core and gives the verdicts the CLI does.
+    environments: {
+      prerender: { resolve: { external: ['@mermaid-lint/core'] } },
+      ssr: { resolve: { external: ['@mermaid-lint/core'] } },
+    },
   },
   markdown: {
     // The remark pipeline rather than Astro's default Sätteri one. The

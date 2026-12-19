@@ -45,7 +45,7 @@ diagram type, and each rule's page names the types it checks.
 | [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad-beta` | Experimental, [note](#railroad) |
 | [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin-beta` | Experimental |
 | [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase-beta` | Experimental, [note](#use-case) |
-| ZenUML | `zenuml` | Not supported, [note](#zenuml) |
+| ZenUML | `zenuml` | Syntax only, [note](#zenuml) |
 
 *Experimental* is every `*-beta` keyword. The
 [`no-experimental`](https://mermaidlint.com/rules/no-experimental/) rule warns
@@ -100,17 +100,27 @@ Needs mermaid 12.0 or later.
 
 ### ZenUML
 
-ZenUML isn't bundled in mermaid 12. It needs the separate
+mermaid 13 bundles ZenUML, so a `zenuml` block gets mermaid's own verdict.
+mermaid-lint has no semantic rules for it, and `fmt` only trims it.
+
+mermaid 12 does not bundle it (it needs the separate
 [`@mermaid-js/mermaid-zenuml`](https://www.npmjs.com/package/@mermaid-js/mermaid-zenuml)
-package, so verdicts are unreliable: a block the Rust fast path accepts passes
-without mermaid.js checking it, and a broken one is reported as
-``unknown diagram type `zenuml` `` rather than at its defect. See
+package), so on the legacy mermaid 12 pipeline verdicts are unreliable: a
+block the Rust fast path accepts passes without mermaid.js checking it, and a
+broken one is reported as ``unknown diagram type `zenuml` `` rather than at
+its defect. See
 [#212](https://github.com/jasonworden/mermaid-lint/issues/212).
+
+### Types new in mermaid 13
+
+mermaid 13 also parses `json` and `yaml` blocks as diagrams. They get
+mermaid's verdict like any other type, but they are not in the table yet:
+mermaid-lint has no name, rules or formatting for them.
 
 ## Why mermaid is pinned
 
 The table is only true of one mermaid release, so `@mermaid-lint/core` pins
-mermaid exactly (12.4.1) rather than accepting a range. The newest rows are the
+mermaid exactly (13.0.0) rather than accepting a range. The newest rows are the
 reason: `usecase-beta` and `agentflow` arrived in mermaid 12, `swimlane-beta`,
 `railroad-beta` and `cynefin-beta` in 11.16, and `venn-beta`, `ishikawa-beta`,
 `wardley-beta`, `treeView-beta` and `eventmodeling` in 11.15. An older mermaid

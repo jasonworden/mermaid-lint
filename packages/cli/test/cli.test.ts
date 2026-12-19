@@ -49,7 +49,7 @@ describe('mermaid-lint CLI', () => {
     expect(r.status).toBe(1);
     const lines = r.stdout.split('\n');
     const msgLine = lines.find((l) => l.includes('parse error:'));
-    expect(msgLine).toContain('sequence message is missing a colon');
+    expect(msgLine).toContain('Expected a message text such as `: Hello`');
     expect(msgLine).toContain('(fixable with --fix)');
     const msgIndex = lines.indexOf(msgLine ?? '');
     expect(lines[msgIndex + 1]).toBe(
@@ -210,7 +210,7 @@ describe('mermaid-lint CLI', () => {
     const r = run(['--format', 'json', join(tmp, 'ok.md')], tmp);
     expect(r.status).toBe(0);
     const json = JSON.parse(r.stdout);
-    expect(json.version).toBe('0.78.1');
+    expect(json.version).toBe('0.79.0');
     expect(json.files).toHaveLength(1);
     expect(json.files[0].diagrams[0].ok).toBe(true);
     expect(json.files[0].diagrams[0].type).toBe('flowchart');
@@ -231,14 +231,14 @@ describe('mermaid-lint CLI', () => {
     expect(json.summary.errors).toBe(1);
     expect(json.files[0].diagrams[0].ok).toBe(false);
     expect(json.files[0].diagrams[0].error.message).toBeTruthy();
-    // No Tier 1 rule claims this failure, so the declutter fallback carries
-    // no suggestion/fixable — confirm they're genuinely absent, not null.
+    // `--fix` has nothing to write for this line, so there is no
+    // suggestion/fixable — confirm they're genuinely absent, not null.
     const error = json.files[0].diagrams[0].error as Record<string, unknown>;
     expect('suggestion' in error).toBe(false);
     expect('fixable' in error).toBe(false);
   });
 
-  it('--format json includes raw, suggestion, and fixable for a fixable parse error', () => {
+  it('--format json includes suggestion and fixable for a fixable parse error', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
     writeFileSync(
       join(tmp, 'bad.md'),
@@ -248,11 +248,13 @@ describe('mermaid-lint CLI', () => {
     expect(r.status).toBe(1);
     const json = JSON.parse(r.stdout);
     const error = json.files[0].diagrams[0].error;
-    expect(error.message).toBe('sequence message is missing a colon');
+    expect(error.message).toMatch(
+      /^Expected a message text such as `: Hello`, got a line break/,
+    );
     expect(error.suggestion).toBe('  Alice->>Bob: hello there');
     expect(error.fixable).toBe(true);
-    expect(typeof error.raw).toBe('string');
-    expect(error.raw.length).toBeGreaterThan(0);
+    // mermaid 13's message is its own text already, so there is no `raw`.
+    expect('raw' in error).toBe(false);
   });
 
   it("--format json spells findings with core's Diagnostic field names", () => {
@@ -442,7 +444,7 @@ describe('mermaid-lint CLI', () => {
     // An error-severity finding fails the run even though the diagram parses.
     expect(r.status).toBe(1);
     const json = JSON.parse(r.stdout);
-    expect(json.version).toBe('0.78.1');
+    expect(json.version).toBe('0.79.0');
     expect(json.files[0].diagrams[0].ok).toBe(true);
     expect(json.files[0].diagrams[0].warnings).toHaveLength(1);
     expect(json.files[0].diagrams[0].warnings[0].ruleId).toBe('duplicate-ids');
