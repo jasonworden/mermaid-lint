@@ -77,7 +77,10 @@ core's formatter, never the lint adapter.
   findings there too (`mermaidWarningFindings`), one per defect, each with
   the id `mermaid/<CODE>` (`isMermaidWarningId` in `rules.ts`), an open set
   that `rules` and directives accept by pattern; `MERMAID_WARNING_OVERLAPS`
-  drops one an own rule already reports on the same line. They belong to the
+  drops one an own rule already reports on the same line. The rest of what a
+  warning lists (where a name was first declared, and so on) goes on its
+  findings as `related` (`assignContext`), body-relative, and
+  `markdown-adapter.ts` maps it with the finding's own position. They belong to the
   rule `mermaid-warnings`, the switch for every code, which has metadata and
   an example pair like any other, but no module under `semantic/rules/`. An
   adapter with a fixed rule list (markdownlint, ESLint) reports every code

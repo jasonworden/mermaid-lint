@@ -85,6 +85,17 @@ see [Changed in 0.62.0](#changed-in-0620).
       severity. `ruleId` is a rule id, or for a warning mermaid 13 returns,
       `mermaid/` and mermaid's code (`mermaid/STYLE_UNKNOWN_NODE`), one
       finding per defect; see [mermaid-13.md](mermaid-13.md#warnings).
+      - **`related`** — present only on a mermaid 13 warning that has
+        context: the other places mermaid lists with it, such as where a
+        repeated name was first declared, each
+        `{ line, column, message }` in the file. A related location is a
+        note, not a finding: `summary` does not count it.
+
+        ```json
+        { "ruleId": "mermaid/VENN_DUPLICATE", "message": "Also repeated: `set A`.", "line": 6, "column": 3, "severity": "warning",
+          "related": [{ "line": 2, "column": 3, "message": "First declared here: `set A`." }] }
+        ```
+
   - **`warnings[]`** — document-level findings no single diagram owns:
     file-scope directive problems and unused file directives. Same item shape
     as `diagrams[].warnings[]`; `line` is the line of the HTML comment. Always
@@ -92,8 +103,9 @@ see [Changed in 0.62.0](#changed-in-0620).
     these as results too, and `--cache` replays them like any other finding.
 - **`summary`** — totals across all files, plus a `types` histogram.
 
-Every `line` in this report — the diagram's, an `error`'s, a warning's, and any
-line number quoted inside a `message` — is a line in the **file**, not an offset
+Every `line` in this report — the diagram's, an `error`'s, a warning's, a
+related location's, and any line number quoted inside a `message` — is a line
+in the **file**, not an offset
 within the diagram body. So they are directly comparable: a warning at `line`
 49 sits 7 lines below a diagram whose fence opens at 42. (Core's `checkSemantics`
 API is the exception: it returns body-relative lines, which the CLI maps before

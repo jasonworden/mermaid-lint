@@ -278,6 +278,11 @@ defect, with the code leading the message:
 3:9  warning  STYLE_UNKNOWN_NODE: Style applied to unknown node "pay". ...  mermaid-lint/mermaid-warnings
 ```
 
+A warning that points elsewhere too (where a repeated name was first
+declared, say) has each such place written after the message, as
+`(line N: ...)`, `N` a line of the file: ESLint shows one message per
+finding, with no related locations.
+
 Turning a single code off is a CLI and core config feature that is not
 available here. A suppression directive naming the code
 (`%% mermaid-lint-disable-next-line mermaid/STYLE_UNKNOWN_NODE: reason`)

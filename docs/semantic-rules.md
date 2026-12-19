@@ -167,7 +167,9 @@ takes a `rules` map, but not for markdownlint and the ESLint plugin, which run
 one shared pass with every rule on: there the warning is always left out, so a
 defect is reported only if its specific rule is registered (markdownlint) or
 on (ESLint). Their rules are a fixed list, so their `mermaid-warnings` rule
-reports every code, the code leading the message. mermaid 12
+reports every code, the code leading the message. The other places mermaid
+lists with a warning, such as where a repeated name was first declared, come
+with the finding as related locations (a `note` line in the text output). mermaid 12
 returns no warnings, so on the legacy pipeline the rule reports nothing. See
 [mermaid 13](mermaid-13.md#warnings) for which warnings are left out.
 

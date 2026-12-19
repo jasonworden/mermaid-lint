@@ -75,12 +75,28 @@ docs/flow.mmd:3:9: warning: mermaid/STYLE_UNKNOWN_NODE: Style applied to unknown
 - **One finding per defect.** mermaid raises most codes once per diagram, at
   the first defect, and lists the others in the warning; mermaid-lint reports
   each at its own line, with its own message. Three bad sankey values are
-  three findings, each naming its value, not one that counts them. Where
-  mermaid also points at where a repeated name was first declared, that is
-  not reported (#439 tracks showing it). mermaid does not say which of the
-  two a listed place is, so this holds for the codes checked so far
-  (eventmodeling, requirement, sankey, venn and wardley); any
-  other code is one finding, where mermaid raised it.
+  three findings, each naming its value, not one that counts them. mermaid
+  does not say whether a listed place is another occurrence, so this holds
+  for the codes checked so far (eventmodeling, requirement, sankey, venn and
+  wardley); any other code is one finding, where mermaid raised it.
+- **Context as related locations.** Every other place mermaid lists with a
+  warning (where a repeated name was first declared, the axis line a short
+  radar curve is measured against) is reported with the finding as a related
+  location: a `note` line under it in the text output, `related` in JSON and
+  the MCP server, `relatedLocations` in SARIF, related information in VS
+  Code, and ` (line N: ...)` after the message in the hosts that show one
+  message per finding. Where a code's occurrences each have a context entry
+  of their own (one first declaration per repeated name), each finding gets
+  its own; otherwise all go with the first finding. A note is not a finding
+  and is never counted.
+
+  ```text
+  docs/venn.mmd:5:3: warning: mermaid/VENN_DUPLICATE: A set or overlap is declared more than once: `union A,B` and `set A` repeat earlier ones. Each copy is drawn, and the last size counts; declare each once.
+      docs/venn.mmd:4:3: note: First declared here: `union A,B`.
+  docs/venn.mmd:6:3: warning: mermaid/VENN_DUPLICATE: Also repeated: `set A`.
+      docs/venn.mmd:2:3: note: First declared here: `set A`.
+  ```
+
 - **One code at a time.** A code's id is a `rules` key like a rule's, and its
   setting wins over `mermaid-warnings` either way: a code set to `"warn"` is
   reported while `mermaid-warnings` is `"off"`, and a code set to `"off"` is
