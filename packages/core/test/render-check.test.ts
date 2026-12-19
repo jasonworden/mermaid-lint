@@ -162,15 +162,15 @@ describe('render check on', () => {
     const gantt =
       'gantt\n  dateFormat YYYY-MM-DD\n  section S\n  A :a1, 2024-01-01, 3d\n  B :b1, after zz, 2d\n  click qq href "https://example.com"\n';
     expect(brief(await lint('g.mmd', gantt, { render: true }))).toEqual([
-      '5:1 gantt-undefined-dependency warning',
       '1:1 mermaid/GANTT_UNKNOWN_TASK warning',
+      '5:1 gantt-undefined-dependency warning',
     ]);
     // The rule reads numbers; a score that is not one is mermaid's alone.
     const journey =
       'journey\n  section S\n    Make tea: 7: Me\n    Sleep: x: Me\n';
     expect(brief(await lint('j.mmd', journey, { render: true }))).toEqual([
-      '3:1 journey-score-out-of-range warning',
       '1:1 mermaid/JOURNEY_SCORE warning',
+      '3:1 journey-score-out-of-range warning',
     ]);
     const covered = 'journey\n  section S\n    Make tea: 7: Me\n';
     expect(brief(await lint('j.mmd', covered, { render: true }))).toEqual([
@@ -257,8 +257,8 @@ describe('render check on', () => {
     const body =
       'flowchart LR\n  X --> a\n  mermaid a {\n    flowchart LR\n      b\n      style zz fill:#f9f\n      style b foo:bar\n  }\n';
     expect(brief(await lint('e.mmd', body, { render: true }))).toEqual([
-      '6:13 mermaid/STYLE_UNKNOWN_NODE warning',
       '1:1 mermaid/STYLE_PROPERTY_DROPPED warning',
+      '6:13 mermaid/STYLE_UNKNOWN_NODE warning',
     ]);
   });
 

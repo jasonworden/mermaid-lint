@@ -706,8 +706,8 @@ describe('a mapped warning on a line its rule does not report', () => {
     // On mermaid 13 sankey-non-positive-value reports a zero alone.
     const body = 'sankey-beta\nA,B,10\nB,C,-5\nC,D,0\n';
     expect((await warningsOf(body)).map((d) => [d.line, d.ruleId])).toEqual([
-      [4, 'sankey-non-positive-value'],
       [3, 'mermaid/SANKEY_INVALID_VALUE'],
+      [4, 'sankey-non-positive-value'],
     ]);
   });
 

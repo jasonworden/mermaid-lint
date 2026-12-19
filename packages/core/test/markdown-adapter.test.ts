@@ -402,8 +402,8 @@ describe('line citations in messages', () => {
         .filter((d) => d.ruleId.startsWith('zenuml-'))
         .map((d) => [d.ruleId, d.line, /line (\d+)/.exec(d.message)?.[1]]),
     ).toEqual([
-      ['zenuml-redeclared-participant', 7, '6'],
       ['zenuml-participant-in-two-groups', 6, '5'],
+      ['zenuml-redeclared-participant', 7, '6'],
     ]);
   });
 

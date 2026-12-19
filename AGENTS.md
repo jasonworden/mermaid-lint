@@ -112,7 +112,9 @@ core's formatter, never the lint adapter.
   parsing.
 - `semantic/` — opt-in semantic warnings. `index.ts` is the entry point
   (`checkSemantics`); `registry.ts` holds the rule list, whose **order is the
-  output order**; `types.ts` and `helpers.ts` are shared internals; and
+  output order among findings at one position** (a block's findings are in
+  line, then column, order: `inLineOrder`); `types.ts` and `helpers.ts` are
+  shared internals; and
   `rules/<diagram>.ts` holds one diagram type's rules and its own helpers —
   nothing under `rules/` imports from a sibling, so a shared helper belongs in
   `helpers.ts`. A new rule goes in its diagram's module and gets appended to

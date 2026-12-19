@@ -166,6 +166,18 @@ describe('embedded diagrams in the semantic pass', () => {
     expect(performance.now() - started).toBeLessThan(500);
   });
 
+  it("puts an inner diagram's findings among the host's, in line order", () => {
+    const body = `${pieInFlowchart}\n  A --> A`;
+    expect(
+      checkSemantics(block(body), rulesWith({ 'no-self-loop': 'warn' })).map(
+        (w) => [w.line, w.rule],
+      ),
+    ).toEqual([
+      [6, 'pie-duplicate-label'],
+      [8, 'no-self-loop'],
+    ]);
+  });
+
   it('skips a folded block, whose inner diagram mermaid never parses', () => {
     for (const fold of [
       '  chart@{ view: collapsed }',

@@ -160,8 +160,28 @@ export function checkSemantics(
   const suppression =
     index ??
     buildSuppressionIndex(block.body.split('\n'), block.fileDirectives);
-  return checkBlock(block, rules, major, 0, (id, line) =>
-    suppression.isSuppressed(id, line),
+  return inLineOrder(
+    checkBlock(block, rules, major, 0, (id, line) =>
+      suppression.isSuppressed(id, line),
+    ),
+  );
+}
+
+/**
+ * A block's findings in line order, then column order (a finding with no
+ * column counts as at the line's start, one with no line as at the block's
+ * opener). Findings at the same position keep the order they came in, which
+ * is the registry's for rule findings (`registry.ts`), so an embedded
+ * diagram's findings sit among the host's at their lines.
+ *
+ * @internal
+ */
+export function inLineOrder<T extends { line?: number; col?: number }>(
+  findings: readonly T[],
+): T[] {
+  // `sort` is stable, so ties keep their order.
+  return [...findings].sort(
+    (a, b) => (a.line ?? 0) - (b.line ?? 0) || (a.col ?? 1) - (b.col ?? 1),
   );
 }
 

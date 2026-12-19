@@ -1608,8 +1608,8 @@
     "body": "wardley-beta\ncomponent P [0.5, 0.5]\npipeline P {\n  component Kid [0.3]\n}\nevolve Kid 0.8\nevolve Ghost 0.8\nevolve Kid 0.9",
     "mermaid": [
       ["WARDLEY_EVOLVE_PIPELINE_COMPONENT", 6],
-      ["WARDLEY_EVOLVE_PIPELINE_COMPONENT", 8],
-      ["WARDLEY_UNKNOWN_TARGET", 7]
+      ["WARDLEY_UNKNOWN_TARGET", 7],
+      ["WARDLEY_EVOLVE_PIPELINE_COMPONENT", 8]
     ],
     "ours": [6, 7, 8]
   },
