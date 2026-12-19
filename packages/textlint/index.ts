@@ -1,9 +1,11 @@
 import {
   type Block,
   type Diagnostic,
+  FIXABLE_RULE_IDS,
   type FormatOptions,
   type MermaidSetting,
   type RulesConfig,
+  SYNTAX_RULE_ID,
   blockToDiagnostics,
   detectDiagramType,
   extractMermaidBlocks,
@@ -106,11 +108,12 @@ function readRender(render: unknown): boolean {
  *
  * The rule is also a textlint **fixer**: `textlint --fix` applies the same
  * mechanical, meaning-preserving corrections as the CLI's `--fix` (normalizing
- * `->` arrows, inserting missing sequence-message colons, a blank after a
- * state note's `:`, a gantt `excludes` word, a keyword's case, a sequence `link`'s `@`) via core's
- * shared `fixBlockBody`. Other semantic findings
- * are never auto-changed, and the opt-in
- * `fmt` report never carries a fix.
+ * `->` arrows, inserting missing sequence-message colons) via core's shared
+ * `fixBlockBody`, and the corrections some semantic rules name (a blank after
+ * a state note's `:`, a gantt `excludes` word, a keyword's case, a sequence
+ * `link`'s `@`) where this rule reports them: the rule on in `rules`, at
+ * `error` unless `strict`, and not suppressed. Other semantic findings are
+ * never auto-changed, and the opt-in `fmt` report never carries a fix.
  */
 const reporter: TextlintRuleReporter<Options> = (context, options = {}) => {
   const { Syntax, RuleError, report, fixer, getSource, locator, getFilePath } =
@@ -206,7 +209,13 @@ const reporter: TextlintRuleReporter<Options> = (context, options = {}) => {
           // being interpreted as a replacement pattern. If the body isn't a
           // literal substring (e.g. an oddly-indented fence), the swap is a no-op
           // and no fix is offered.
-          const fixedBody = fixBlockBody(body);
+          // A rule-backed fix applies only where this rule reports: the rule
+          // on in `rules`, at `error` unless `strict`, and not suppressed.
+          const fixedBody = fixBlockBody(body, {
+            rules: resolved,
+            errorsOnly: !strict,
+            fileDirectives,
+          });
           const newSource =
             fixedBody === body
               ? nodeSource
@@ -230,10 +239,14 @@ const reporter: TextlintRuleReporter<Options> = (context, options = {}) => {
             }
             index += Math.max(d.column - 1, 0);
 
-            // Attach the autofix to the first syntax error (the only severity
-            // that mechanical fixes target); semantic findings carry no fix.
+            // Attach the autofix to the first finding a fix targets: a syntax
+            // error, or a finding of a rule with a fix. Other findings carry
+            // none.
             const attachFix =
-              fixCommand && !fixAttached && d.severity === 'error';
+              fixCommand &&
+              !fixAttached &&
+              (d.ruleId === SYNTAX_RULE_ID ||
+                (FIXABLE_RULE_IDS as readonly string[]).includes(d.ruleId));
             if (attachFix) fixAttached = true;
             report(
               node,

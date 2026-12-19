@@ -18,6 +18,7 @@ import {
   type RuleId,
   defaultSeverityOn,
   mermaidWarningSeverity,
+  resolveRules,
   severityOn,
 } from './rules.js';
 import {
@@ -656,18 +657,25 @@ function onContentLine(error: ValidationError, text: string): ValidationError {
  * mermaid 13's errors say what is wrong but carry no corrected text, so the
  * suggestion comes from the fixer itself: `fixBlockBody` never changes the
  * number of lines, which makes the line it writes for the error's line exactly
- * what `--fix` will put there. An error on a line the fixer leaves alone gets
+ * what `--fix` will put there. Only the syntax fixes count: a rule-backed
+ * fix follows its rule's setting, which this does not know, and is reported
+ * with that rule's finding. An error on a line the fixer leaves alone gets
  * neither field.
  */
 function withFix(error: ValidationError, body: string): ValidationError {
   if (error.line === undefined) return error;
   const written = body.split('\n')[error.line - 1];
-  const fixed = fixBlockBody(body).split('\n')[error.line - 1];
+  const fixed = fixBlockBody(body, { rules: NO_RULES }).split('\n')[
+    error.line - 1
+  ];
   if (written === undefined || fixed === undefined || fixed === written) {
     return error;
   }
   return { ...error, suggestion: fixed, fixable: true };
 }
+
+/** Every rule off: {@link withFix} offers the syntax fixes alone. */
+const NO_RULES = resolveRules({ semantic: false });
 
 /** The id a render check gives mermaid's `render`; nothing reads the SVG. */
 const RENDER_ID = 'mermaid-lint-render-check';

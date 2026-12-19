@@ -8,6 +8,7 @@ import {
 import type { FormatSkipped } from './format.js';
 import {
   type ValidateResult,
+  configRules,
   documentPath,
   validateMermaid,
 } from './validate.js';
@@ -102,6 +103,7 @@ export async function tidyMermaid(
     path,
     fences: config.fences,
     indent: input.indent ?? config.fmt?.indent,
+    rules: configRules(config),
   });
   return {
     text,

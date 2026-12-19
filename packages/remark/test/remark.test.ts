@@ -17,8 +17,11 @@ async function lint(markdown: string): Promise<string[]> {
  * Run the fix transformer and return the serialized document. The fix is only
  * observable on stringify (mirrors `remark --output`), so we round-trip.
  */
-async function fix(markdown: string): Promise<string> {
-  const file = await remark().use(remarkMermaidFix).process(markdown);
+async function fix(
+  markdown: string,
+  options?: Parameters<typeof remarkMermaidFix>[0],
+): Promise<string> {
+  const file = await remark().use(remarkMermaidFix, options).process(markdown);
   return String(file);
 }
 
@@ -240,6 +243,41 @@ describe('@mermaid-lint/remark', () => {
 });
 
 describe('@mermaid-lint/remark — autofix (remarkMermaidFix)', () => {
+  const NOTE =
+    '```mermaid\nstateDiagram-v2\n  A --> B\n  note left of A:hello\n```\n';
+  const INIT =
+    '```mermaid\n%%{INIT: {"theme": "forest"}}%%\nflowchart LR\n  A --> B\n```\n';
+
+  it('applies a rule-backed fix where the lint rule would report it', async () => {
+    // An error-severity rule reports without `strict`; a warning needs it.
+    expect(await fix(NOTE)).toContain('note left of A: hello');
+    expect(await fix(INIT, { strict: true })).toContain('%%{init:');
+  });
+
+  it('leaves a rule-backed fix alone where the lint rule would not report', async () => {
+    expect(await fix(INIT)).toContain('%%{INIT:');
+    expect(
+      await fix(INIT, {
+        strict: true,
+        rules: { 'keyword-case-ignored': 'off' },
+      }),
+    ).toContain('%%{INIT:');
+    expect(
+      await fix(NOTE, { rules: { 'state-truncated-text': 'off' } }),
+    ).toContain('note left of A:hello');
+    const suppressed = NOTE.replace(
+      '  note left',
+      '  %% mermaid-lint-disable-next-line state-truncated-text: meant\n  note left',
+    );
+    expect(await fix(suppressed)).toContain('note left of A:hello');
+    // A file-scope directive holds it back too.
+    expect(
+      await fix(
+        `<!-- mermaid-lint-disable-file state-truncated-text: meant -->\n\n${NOTE}`,
+      ),
+    ).toContain('note left of A:hello');
+  });
+
   it('normalizes -> to --> in a flowchart block', async () => {
     const out = await fix('```mermaid\nflowchart LR\n  A -> B\n```\n');
     expect(out).toContain('A --> B');

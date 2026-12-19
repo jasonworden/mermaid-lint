@@ -1,5 +1,5 @@
 import type { FenceMarker } from './fences.js';
-import { fixText } from './fix.js';
+import { type FixOptions, fixText } from './fix.js';
 import {
   type FormatOptions,
   type FormatReport,
@@ -27,15 +27,25 @@ import { changedRuns, diffLines } from './line-diff.js';
  * skipped block's `line` is a line of `src` too.
  *
  * @param src - Original document contents.
- * @param opts - Path, fence markers and indentation, as for both steps.
+ * @param opts - Path, fence markers and indentation, as for both steps, and
+ *   the resolved rules (and mermaid major) the rule-backed fixes follow.
  * @returns The fixed and formatted text, with the formatter's report.
  * @public
  */
 export function fixAndFormat(
   src: string,
-  opts?: FormatOptions & { path?: string; fences?: readonly FenceMarker[] },
+  opts?: FormatOptions &
+    Pick<FixOptions, 'rules' | 'major'> & {
+      path?: string;
+      fences?: readonly FenceMarker[];
+    },
 ): FormatReport {
-  const fixed = fixText(src, { path: opts?.path, fences: opts?.fences });
+  const fixed = fixText(src, {
+    path: opts?.path,
+    fences: opts?.fences,
+    rules: opts?.rules,
+    major: opts?.major,
+  });
   const report = formatTextWithReport(fixed, opts);
   if (fixed === src) return report;
   return {

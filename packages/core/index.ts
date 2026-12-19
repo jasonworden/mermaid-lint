@@ -102,8 +102,8 @@ export type {
   LoadedConfig,
   MermaidLintConfig,
 } from './src/config.js';
-export { fixBlockBody, fixText } from './src/fix.js';
-export type { FixOptions } from './src/fix.js';
+export { FIXABLE_RULE_IDS, fixBlockBody, fixText } from './src/fix.js';
+export type { BlockFixOptions, FixOptions } from './src/fix.js';
 export { fixAndFormat } from './src/fix-and-format.js';
 export { type LineEdit, diffLines } from './src/line-diff.js';
 export {

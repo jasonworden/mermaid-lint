@@ -1401,6 +1401,20 @@ describe('fixMermaid', () => {
     expect(result.validation.ok).toBe(false);
   });
 
+  it("follows the config's rules for a rule-backed fix, as --fix does", async () => {
+    const diagram =
+      '%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n    A --> B\n';
+    const fixed = diagram.replace('INIT', 'init');
+    expect((await fixMermaid({ diagram })).fixed).toBe(fixed);
+    expect((await tidyMermaid({ diagram })).text).toBe(fixed);
+    const off = { rules: { 'keyword-case-ignored': 'off' as const } };
+    expect((await fixMermaid({ diagram }, off)).changed).toBe(false);
+    expect((await tidyMermaid({ diagram }, off)).changed).toBe(false);
+    expect((await fixMermaid({ diagram }, { semantic: false })).changed).toBe(
+      false,
+    );
+  });
+
   it('fixes no block in a fence the config does not recognize', async () => {
     const result = await fixMermaid(
       { diagram: TILDE },

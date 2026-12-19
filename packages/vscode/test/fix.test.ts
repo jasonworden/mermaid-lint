@@ -41,4 +41,16 @@ describe('computeFix', () => {
       }),
     ).toBe('flowchart LR\n  A --> B\n');
   });
+
+  it("leaves a rule-backed fix alone where the config's rules turn it off", async () => {
+    const md =
+      '```mermaid\n%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n  A --> B\n```\n';
+    expect(await computeFix('a.md', md)).toBe(md.replace('INIT', 'init'));
+    expect(
+      await computeFix('a.md', md, {
+        rules: { 'keyword-case-ignored': 'off' },
+      }),
+    ).toBeNull();
+    expect(await computeFix('a.md', md, { semantic: false })).toBeNull();
+  });
 });

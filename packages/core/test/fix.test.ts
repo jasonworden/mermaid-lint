@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fixBlockBody, fixText } from '../src/fix.js';
+import { FIXABLE_RULE_IDS, fixBlockBody, fixText } from '../src/fix.js';
+import { resolveRules } from '../src/rules.js';
 
 describe('fixText', () => {
   describe('unclosed fence', () => {
@@ -456,5 +457,75 @@ describe('sequence link @ (via fixBlockBody)', () => {
     expect(
       fixBlockBody('sequenceDiagram\r\n  link A: Docs https://x.io\r\n'),
     ).toBe('sequenceDiagram\r\n  link A: Docs @ https://x.io\r\n');
+  });
+});
+
+describe('rule-backed fixes follow their rule', () => {
+  const INIT = '%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n  A -> B';
+  const NOTE = 'stateDiagram-v2\n  A --> B\n  note left of A:hi';
+
+  it('names the rules with a fix', () => {
+    expect([...FIXABLE_RULE_IDS].sort()).toEqual([
+      'gantt-ignored-exclude',
+      'keyword-case-ignored',
+      'sequence-link-label-cut',
+      'state-truncated-text',
+    ]);
+  });
+
+  it('applies them under the default rule set when given no options', () => {
+    expect(fixBlockBody(INIT)).toBe(
+      '%%{init: {"theme":"forest"}}%%\nflowchart LR\n  A --> B',
+    );
+    expect(fixBlockBody(NOTE)).toBe(
+      'stateDiagram-v2\n  A --> B\n  note left of A: hi',
+    );
+  });
+
+  it('leaves them out for a rule that is off, keeping the syntax fixes', () => {
+    const rules = resolveRules({ rules: { 'keyword-case-ignored': 'off' } });
+    expect(fixBlockBody(INIT, { rules })).toBe(
+      '%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n  A --> B',
+    );
+    expect(
+      fixBlockBody(INIT, { rules: resolveRules({ semantic: false }) }),
+    ).toBe('%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n  A --> B');
+    expect(fixText(`\`\`\`mermaid\n${INIT}\n\`\`\`\n`, { rules })).toBe(
+      '```mermaid\n%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n  A --> B\n```\n',
+    );
+    expect(fixText(`${INIT}\n`, { path: 'a.mmd', rules })).toBe(
+      '%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n  A --> B\n',
+    );
+  });
+
+  it('leaves them out on a line a directive suppresses', () => {
+    const nextLine =
+      'stateDiagram-v2\n  A --> B\n  %% mermaid-lint-disable-next-line state-truncated-text: meant\n  note left of A:hi\n  note right of B:yo';
+    expect(fixBlockBody(nextLine)).toBe(nextLine.replace('B:yo', 'B: yo'));
+    const range =
+      'stateDiagram-v2\n  %% mermaid-lint-disable state-truncated-text: meant\n  note left of A:hi\n  %% mermaid-lint-enable state-truncated-text\n  note right of B:yo';
+    expect(fixBlockBody(range)).toBe(range.replace('B:yo', 'B: yo'));
+    // A directive naming another rule holds nothing back.
+    const other =
+      'stateDiagram-v2\n  %% mermaid-lint-disable-next-line state-self-transition: meant\n  note left of A:hi';
+    expect(fixBlockBody(other)).toBe(other.replace('A:hi', 'A: hi'));
+    // A Markdown file-scope directive, read by fixText.
+    const md = `<!-- mermaid-lint-disable-file state-truncated-text: meant -->\n\n\`\`\`mermaid\n${NOTE}\n\`\`\`\n`;
+    expect(fixText(md)).toBe(md);
+  });
+
+  it('applies only error-severity rules with errorsOnly', () => {
+    expect(fixBlockBody(INIT, { errorsOnly: true })).toBe(
+      '%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n  A --> B',
+    );
+    expect(fixBlockBody(NOTE, { errorsOnly: true })).toBe(
+      'stateDiagram-v2\n  A --> B\n  note left of A: hi',
+    );
+  });
+
+  it('applies the rule-backed fixes alone with syntax off', () => {
+    expect(fixBlockBody(INIT, { syntax: false })).toBe(
+      '%%{init: {"theme":"forest"}}%%\nflowchart LR\n  A -> B',
+    );
   });
 });

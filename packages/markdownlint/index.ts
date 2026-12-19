@@ -1,6 +1,8 @@
 import {
   ALL_RULE_IDS,
+  type BlockFixOptions,
   type Diagnostic,
+  FIXABLE_RULE_IDS,
   type FenceMarker,
   type FormatOptions,
   type MermaidSetting,
@@ -224,6 +226,7 @@ function reportMatching(
   ruleId: string,
   lines: readonly string[],
   onError: RuleOnError,
+  fixes?: ReadonlyMap<number, LineFix>,
 ): void {
   for (const d of diagnostics) {
     const code = mermaidCode(d.ruleId);
@@ -232,13 +235,17 @@ function reportMatching(
     if (!owned) continue;
     const errorLine = lines[d.line - 1] ?? '';
     const rangeLength = errorLine.length - d.column + 1;
+    const detail = withRelated(
+      code === undefined ? d.message : `${code}: ${d.message}`,
+      d.related,
+    );
+    // A rule-backed fix rides on the rule's own finding at its line.
+    const fix = fixes?.get(d.line);
     onError({
       lineNumber: d.line,
-      detail: withRelated(
-        code === undefined ? d.message : `${code}: ${d.message}`,
-        d.related,
-      ),
+      detail: fix ? `${detail} — ${fixDetail(fix, 'auto-fixable')}` : detail,
       ...(rangeLength > 0 ? { range: [d.column, rangeLength] } : {}),
+      ...(fix ? { fixInfo: wholeLineFixInfo(errorLine, fix.fixed) } : {}),
     });
   }
 }
@@ -270,16 +277,17 @@ function wholeLineFixInfo(currentLine: string, fixed: string) {
  * on a parse error appends this to the parser's message, and a standalone
  * fixable finding uses it alone.
  */
-function fixDetail(fix: LineFix): string {
-  return `auto-fixable syntax — \`${fix.original.trim()}\` → \`${fix.fixed.trim()}\` (run with --fix)`;
+function fixDetail(fix: LineFix, kind = 'auto-fixable syntax'): string {
+  return `${kind} — \`${fix.original.trim()}\` → \`${fix.fixed.trim()}\` (run with --fix)`;
 }
 
 /**
  * Compute the mechanical, body-local autofixes for every Mermaid block in the
- * document, keyed by absolute document line. Only the syntax check offers fixes
- * — these are the same corrections the CLI's `--fix` applies (normalizing
- * flowchart arrows, inserting missing sequence-message colons), never anything
- * that changes a diagram's meaning.
+ * document, keyed by absolute document line: the same corrections the CLI's
+ * `--fix` applies, never anything that changes a diagram's meaning. `opts`
+ * picks which: the syntax check asks for the syntax fixes alone (normalizing
+ * flowchart arrows, inserting missing sequence-message colons), and a rule
+ * with a fix for that rule's alone, so each fix rides on its own finding.
  *
  * `fixBlockBody` is line-count preserving, so each changed body line maps to
  * exactly one document line; structural fixes (closing an unclosed fence) are
@@ -289,6 +297,7 @@ function computeBlockFixes(
   name: string,
   lines: readonly string[],
   fences: FenceMarker[] | undefined,
+  opts: BlockFixOptions,
 ): Map<number, LineFix> {
   const fixes = new Map<number, LineFix>();
   const blocks = extractMermaidBlocks(
@@ -297,7 +306,10 @@ function computeBlockFixes(
     fences ? { fences } : {},
   );
   for (const block of blocks) {
-    const fixedBody = fixBlockBody(block.body);
+    const fixedBody = fixBlockBody(block.body, {
+      ...opts,
+      fileDirectives: block.fileDirectives,
+    });
     if (fixedBody === block.body) continue;
     const original = block.body.split('\n');
     const fixed = fixedBody.split('\n');
@@ -344,9 +356,33 @@ function makeRule(name: string, ruleId: string, description: string): Rule {
         readMermaid(name, params.config),
         readRender(name, params.config),
       );
-      reportMatching(diagnostics, ruleId, params.lines, onError);
+      const fixes = FIXABLE.has(ruleId)
+        ? computeBlockFixes(params.name, params.lines, fences, {
+            rules: onlyRule(ruleId as RuleId),
+            syntax: false,
+          })
+        : undefined;
+      reportMatching(diagnostics, ruleId, params.lines, onError, fixes);
     },
   };
+}
+
+/** The rules whose findings carry a fix. */
+const FIXABLE: ReadonlySet<string> = new Set(FIXABLE_RULE_IDS);
+
+/** Every rule off: the syntax check offers the syntax fixes alone. */
+const NO_RULES = resolveRules({ semantic: false });
+
+/**
+ * One rule on: its fixes alone, for its own findings. Registering the rule
+ * is what turns it on here, as for its findings; a suppression directive
+ * still holds the fix back where it holds the finding back.
+ */
+function onlyRule(id: RuleId): ResolvedRules {
+  const rules: Record<string, 'error' | 'off'> = {};
+  for (const other of ALL_RULE_IDS)
+    rules[other] = other === id ? 'error' : 'off';
+  return resolveRules({ rules });
 }
 
 /** One-line description per semantic rule, for markdownlint's rule listing. */
@@ -561,7 +597,9 @@ const syntaxRule: Rule = {
       readMermaid('mermaid-syntax', params.config),
       readRender('mermaid-syntax', params.config),
     );
-    const fixes = computeBlockFixes(params.name, params.lines, fences);
+    const fixes = computeBlockFixes(params.name, params.lines, fences, {
+      rules: NO_RULES,
+    });
 
     for (const d of diagnostics) {
       if (d.ruleId !== 'mermaid') continue;

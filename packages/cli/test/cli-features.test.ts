@@ -101,6 +101,37 @@ describe('mermaid-lint CLI', () => {
       expect(run(['--strict', file], dir).status).toBe(0);
     });
 
+    it('leaves a rule-backed fix alone where its rule is off or suppressed', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      writeFileSync(
+        join(dir, '.mermaidlintrc.json'),
+        '{"rules":{"keyword-case-ignored":"off"}}\n',
+      );
+      // Laid out as `fix` lays them out, so it changes nothing else.
+      const init =
+        '%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n    A --> B\n';
+      const note =
+        'stateDiagram-v2\n    %% mermaid-lint-disable-next-line state-truncated-text: meant\n    note left of A:hi\n';
+      writeFileSync(join(dir, 'a.mmd'), init);
+      writeFileSync(join(dir, 'b.mmd'), note);
+      for (const args of [['--fix'], ['fix']]) {
+        const r = run([...args, 'a.mmd', 'b.mmd'], dir);
+        expect(r.status, args.join(' ')).toBe(0);
+        expect(readFileSync(join(dir, 'a.mmd'), 'utf8')).toBe(init);
+        expect(readFileSync(join(dir, 'b.mmd'), 'utf8')).toBe(note);
+      }
+      // Both still lint clean: the directive still suppresses a finding.
+      const r = run(['--strict', 'a.mmd', 'b.mmd'], dir);
+      expect(r.status).toBe(0);
+      expect(r.stdout + r.stderr).not.toContain('suppression-unused');
+      // With the rule on (the default), the same file is fixed.
+      writeFileSync(join(dir, '.mermaidlintrc.json'), '{}\n');
+      expect(run(['fix', 'a.mmd'], dir).status).toBe(0);
+      expect(readFileSync(join(dir, 'a.mmd'), 'utf8')).toBe(
+        init.replace('INIT', 'init'),
+      );
+    });
+
     it('exits 0 when file was already valid (nothing to fix)', () => {
       const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
       const file = join(dir, 'test.md');

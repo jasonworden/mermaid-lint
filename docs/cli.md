@@ -345,7 +345,12 @@ is never cached.
   where the address is plain ([`sequence-link-label-cut`](semantic-rules.md)).
 - Close unclosed Markdown code fences when the CLI owns the file rewrite.
 
-Other semantic findings are reported but never auto-changed.
+The arrows, colons and fences are syntax fixes and always apply. The other
+four correct a semantic rule's finding, so each follows that rule: it applies
+only where the rule would report the line, never where the rule is `off` in
+your config (or `--no-semantic` / `semantic: false` turns every rule off), and
+never on a line a suppression directive covers for that rule. Other semantic
+findings are reported but never auto-changed.
 
 ### `mermaid-lint fix`
 
