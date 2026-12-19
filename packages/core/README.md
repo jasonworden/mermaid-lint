@@ -31,7 +31,7 @@ npm install @mermaid-lint/core
 | `ValidationResult` | `type` | `{ ok: true; warnings } \| { ok: false; error; warnings }`. |
 | `ValidationError` | `interface` | `{ message, line?, col? }`. |
 | `checkSemantics` | `(block, rules?, index?, major?) => SemanticWarning[]` | Run the semantic rule set (self-loops, duplicate ids, orphan nodes, sequence/class checks, …) at the given per-rule severities; skips rules resolved to `off`. Same optional pre-built `index` as `validateBlock`. `major` is the mermaid that validates the block (13 by default): a rule for mermaid 12 alone is skipped on 13. |
-| `SemanticWarning` | `interface` | `{ rule, message, line?, col?, severity }`. `col` is set only on a `mermaid-warnings` finding, whose position mermaid gives. |
+| `SemanticWarning` | `interface` | `{ rule, message, line?, col?, severity }`. `rule` is a rule id, or a mermaid 13 warning code (`mermaid/<CODE>`, see `isMermaidWarningId`) for a finding of `mermaid-warnings`; `col` is set only on such a finding, whose position mermaid gives. |
 
 ### Suppression directives
 

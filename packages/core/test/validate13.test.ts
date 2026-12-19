@@ -310,15 +310,15 @@ describe("mermaid 13's warnings", () => {
     });
   });
 
-  it('reports one as a mermaid-warnings finding with its code', async () => {
+  it('reports one as a finding whose id is mermaid/ and its code', async () => {
     const diagnostics = await lintMarkdown('a.mmd', styleTypo);
     expect(diagnostics).toEqual([
       {
         line: 3,
         column: 9,
         message:
-          'Style applied to unknown node "pay". This may indicate a typo. The node will be created automatically. (STYLE_UNKNOWN_NODE)',
-        ruleId: 'mermaid-warnings',
+          'Style applied to unknown node "pay". This may indicate a typo. The node will be created automatically.',
+        ruleId: 'mermaid/STYLE_UNKNOWN_NODE',
         severity: 'warning',
       },
     ]);
@@ -326,8 +326,10 @@ describe("mermaid 13's warnings", () => {
 
   it('reports nothing on the legacy mermaid 12 pipeline', async () => {
     expect(
-      (await lintMarkdown12('a.mmd', styleTypo)).map((d) => d.ruleId),
-    ).not.toContain('mermaid-warnings');
+      (await lintMarkdown12('a.mmd', styleTypo)).filter((d) =>
+        d.ruleId.startsWith('mermaid/'),
+      ),
+    ).toEqual([]);
   });
 
   // mermaid 13.0.0's `parse` returns no warning of an embedded diagram,
@@ -481,20 +483,45 @@ describe('MERMAID_WARNING_OVERLAPS', () => {
             {},
             withRule(ruleId, severity),
           )
-        ).filter((d) => d.ruleId === 'mermaid-warnings' || d.ruleId === ruleId);
+        ).filter((d) => d.ruleId.startsWith('mermaid/') || d.ruleId === ruleId);
       const on = await lint('warn');
       const off = await lint('off');
-      expect(off.map((d) => d.ruleId)).toEqual(['mermaid-warnings']);
-      expect(off[0].message).toMatch(new RegExp(`\\(${codeOf(key)}\\)$`));
+      expect(off.map((d) => d.ruleId)).toEqual([`mermaid/${codeOf(key)}`]);
       // The rule reports the line mermaid's warning lands on, so the warning
       // is dropped.
       expect(on.map((d) => [d.line, d.ruleId])).toContainEqual([
         off[0].line,
         ruleId,
       ]);
-      expect(on.map((d) => d.ruleId)).not.toContain('mermaid-warnings');
+      expect(on.filter((d) => d.ruleId.startsWith('mermaid/'))).toEqual([]);
     });
   }
+});
+
+describe("a warning's related entries", () => {
+  const mermaidFindings = async (body: string) =>
+    (await lintMarkdown('a.mmd', body))
+      .filter((d) => d.ruleId.startsWith('mermaid/'))
+      .map((d) => [d.line, d.ruleId]);
+
+  it('reports the other occurrences of a code that lists them', async () => {
+    expect(
+      await mermaidFindings('sankey-beta\n\nA,B,abc\nB,C,10\nC,D,xyz\n'),
+    ).toEqual([
+      [3, 'mermaid/SANKEY_INVALID_VALUE'],
+      [5, 'mermaid/SANKEY_INVALID_VALUE'],
+    ]);
+  });
+
+  it('reports a code that is not checked once, though it lists a later place', async () => {
+    // RADAR_EMPTY_RANGE is raised at `max 2` and lists the `min 2` option
+    // after it, which is context and not a second defect.
+    expect(
+      await mermaidFindings(
+        'radar-beta\n  axis A, B, C\n  curve one{1, 2, 3}\n  max 2\n  min 2\n',
+      ),
+    ).toEqual([[4, 'mermaid/RADAR_EMPTY_RANGE']]);
+  });
 });
 
 describe('a mapped warning whose key names a keyword', () => {
@@ -507,7 +534,7 @@ describe('a mapped warning whose key names a keyword', () => {
       ],
     ]) {
       const found = (await lintMarkdown('a.mmd', body)).filter(
-        (d) => d.ruleId === 'mermaid-warnings' || d.ruleId === ruleId,
+        (d) => d.ruleId.startsWith('mermaid/') || d.ruleId === ruleId,
       );
       expect(
         found.map((d) => d.ruleId),
@@ -519,20 +546,18 @@ describe('a mapped warning whose key names a keyword', () => {
 
 describe('a mapped warning on a line its rule does not report', () => {
   const warningsOf = async (body: string, rules = resolveRules()) =>
-    (await lintMarkdown('a.mmd', body, {}, rules)).filter((d) =>
-      [
-        'mermaid-warnings',
-        'sankey-non-positive-value',
-        'venn-non-positive-size',
-      ].includes(d.ruleId),
+    (await lintMarkdown('a.mmd', body, {}, rules)).filter(
+      (d) =>
+        d.ruleId.startsWith('mermaid/') ||
+        ['sankey-non-positive-value', 'venn-non-positive-size'].includes(
+          d.ruleId,
+        ),
     );
 
   it('reports a venn size too large to lay out, which venn-non-positive-size does not flag', async () => {
     const body = `venn-beta\n  set A: ${'9'.repeat(155)}\n  set B\n`;
-    expect(
-      (await warningsOf(body)).map((d) => [d.line, d.ruleId, d.message]),
-    ).toEqual([
-      [2, 'mermaid-warnings', expect.stringMatching(/\(VENN_INVALID_SIZE\)$/)],
+    expect((await warningsOf(body)).map((d) => [d.line, d.ruleId])).toEqual([
+      [2, 'mermaid/VENN_INVALID_SIZE'],
     ]);
   });
 
@@ -550,8 +575,8 @@ describe('a mapped warning on a line its rule does not report', () => {
     ).toEqual([
       [
         3,
-        'mermaid-warnings',
-        expect.stringMatching(/\(SANKEY_INVALID_VALUE\)$/),
+        'mermaid/SANKEY_INVALID_VALUE',
+        'The value "abc" of the link from "B" to "C" is not a number: it counts as 0.',
       ],
     ]);
   });
@@ -560,7 +585,7 @@ describe('a mapped warning on a line its rule does not report', () => {
     const body =
       'sankey-beta\nA,B,10\n%% mermaid-lint-disable-next-line sankey-non-positive-value: a refund\nB,C,-5\n';
     expect((await warningsOf(body)).map((d) => [d.line, d.ruleId])).toEqual([
-      [4, 'mermaid-warnings'],
+      [4, 'mermaid/SANKEY_INVALID_VALUE'],
     ]);
   });
 

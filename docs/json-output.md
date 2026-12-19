@@ -82,7 +82,9 @@ see [Changed in 0.62.0](#changed-in-0620).
       `"warning"`: a rule configured as `"warn"` reports `"warning"` here. (The
       config file's own values, `"off" | "warn" | "error"`, are unchanged.) See
       [semantic-rules.md](semantic-rules.md) for the rule list and how to tune
-      severity.
+      severity. `ruleId` is a rule id, or for a warning mermaid 13 returns,
+      `mermaid/` and mermaid's code (`mermaid/STYLE_UNKNOWN_NODE`), one
+      finding per defect; see [mermaid-13.md](mermaid-13.md#warnings).
   - **`warnings[]`** — document-level findings no single diagram owns:
     file-scope directive problems and unused file directives. Same item shape
     as `diagrams[].warnings[]`; `line` is the line of the HTML comment. Always

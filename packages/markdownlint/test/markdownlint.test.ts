@@ -100,14 +100,41 @@ describe('@mermaid-lint/markdownlint — mermaid-warnings', () => {
   it('reports a mermaid warning when registered as mermaid-warnings', async () => {
     const result = await lintWith(UNKNOWN_STYLE, [rules['mermaid-warnings']]);
     expect(firedNames(result)).toEqual(new Set(['mermaid-warnings']));
-    expect(result['test.md'][0].errorDetail).toContain('STYLE_UNKNOWN_NODE');
+    expect(result['test.md'][0].errorDetail).toBe(
+      'STYLE_UNKNOWN_NODE: Style applied to unknown node "pay". This may indicate a typo. The node will be created automatically.',
+    );
+  });
+
+  // markdownlint's rules are a fixed list: `mermaid-warnings` reports every
+  // mermaid 13 warning code (`mermaid/<CODE>`), the code leading the detail,
+  // and no other rule reports one.
+  it('reports each code as mermaid-warnings, once per occurrence, the code first', async () => {
+    const twoBadValues = '```mermaid\nsankey-beta\n\nA,B,abc\nB,C,xyz\n```\n';
+    const result = await lintWith(twoBadValues, [...all]);
+    const warnings = result['test.md'].filter((e) =>
+      e.ruleNames.includes('mermaid-warnings'),
+    );
+    expect(warnings.map((e) => [e.lineNumber, e.errorDetail])).toEqual([
+      [
+        4,
+        'SANKEY_INVALID_VALUE: The value "abc" of the link from "A" to "B" is not a number: it counts as 0.',
+      ],
+      [
+        5,
+        'SANKEY_INVALID_VALUE: The value "xyz" of the link from "B" to "C" is not a number: it counts as 0.',
+      ],
+    ]);
+    expect(
+      result['test.md'].filter((e) => e.ruleNames.includes('mermaid-syntax')),
+    ).toEqual([]);
   });
 
   // KNOWN GAP: the rules share one validation pass with every core rule on,
   // so core sees `pie-duplicate-label` report the line and leaves mermaid's
   // PIE_DUPLICATE_SLICE out. With only `mermaid-warnings` registered, nothing
   // reports the defect, where the CLI (with `pie-duplicate-label` off) would
-  // report it as `mermaid-warnings`. Registering the specific rule shows it.
+  // report it as `mermaid/PIE_DUPLICATE_SLICE`. Registering the specific rule
+  // shows it.
   // Documented in the README ("mermaid-warnings and the shared pass").
   it('reports nothing for a defect a core rule also reports, unless that rule is registered (known gap)', async () => {
     const warningsOnly = await lintWith(DUPLICATE_SLICE, [

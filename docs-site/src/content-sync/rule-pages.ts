@@ -173,6 +173,19 @@ export async function rulePage(ruleId: RuleId): Promise<GeneratedPage> {
     group.id === 'suppressions'
       ? ''
       : `\n\nTo silence one finding and keep the rule on, put a [suppression directive](/rules/#suppressions) above the line, with a reason:\n\n${fence('text', `%% mermaid-lint-disable-next-line ${ruleId}: <reason>`)}`;
+  // `mermaid-warnings` reports each mermaid code under its own id, which a
+  // config or a directive names to act on that code alone.
+  const code =
+    ruleId === 'mermaid-warnings'
+      ? output.match(/: (mermaid\/[A-Z][A-Z0-9_]*): /)?.[1]
+      : undefined;
+  if (ruleId === 'mermaid-warnings' && code === undefined) {
+    throw new Error('mermaid-warnings reports no mermaid/<CODE> id');
+  }
+  const perCode =
+    code === undefined
+      ? ''
+      : `\n\nEach finding's id is \`mermaid/\` and mermaid's own code (\`${code}\` above), so one code can be set apart from the rest. Its own setting wins over \`mermaid-warnings\` either way: a code set to \`"warn"\` is reported while the rule is \`"off"\`.\n\n${fence('json', `{\n  "rules": {\n    "${code}": "off"\n  }\n}`)}\n\nA directive naming the code silences that code alone, and one naming \`mermaid-warnings\` every code:\n\n${fence('text', `%% mermaid-lint-disable-next-line ${code}: <reason>`)}\n\nmarkdownlint and the ESLint plugin have a fixed list of rules, so there every code is reported by \`mermaid-warnings\`, with the code before its message, and no setting turns one code off; a directive naming the code still does.`;
 
   const body = `[← All rules](/rules/#rule-reference)
 
@@ -194,7 +207,7 @@ ${await example(examples.correct, 'The fixed diagram:')}
 
 ## Configure
 
-${configure}${suppress}
+${configure}${suppress}${perCode}
 
 ## See also
 

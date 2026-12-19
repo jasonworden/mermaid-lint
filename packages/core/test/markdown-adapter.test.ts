@@ -1700,19 +1700,24 @@ describe('lintMarkdown with a project mermaid', () => {
   });
 });
 
-describe("mermaid 13's warnings (mermaid-warnings)", () => {
+describe("mermaid 13's warnings (mermaid/<CODE>)", () => {
   const body =
     'flowchart LR\n  cart[Cart] --> checkout[Checkout]\n  style pay fill:#cfc\n';
   const fenced = (b: string) => `# Title\n\n\`\`\`mermaid\n${b}\`\`\`\n`;
   const warnings = (diags: Diagnostic[]) =>
-    diags.filter((d) => d.ruleId === 'mermaid-warnings');
+    diags.filter((d) => d.ruleId.startsWith('mermaid/'));
 
   it("reports a warning inside a fenced block on the file's line", async () => {
     const [d, ...rest] = warnings(await lintMarkdown('a.md', fenced(body)));
     expect(rest).toEqual([]);
     // The fence opens on line 3; the `style` line is body line 3.
-    expect(d).toMatchObject({ line: 6, column: 9, severity: 'warning' });
-    expect(d.message).toMatch(/ \(STYLE_UNKNOWN_NODE\)$/);
+    expect(d).toMatchObject({
+      line: 6,
+      column: 9,
+      severity: 'warning',
+      ruleId: 'mermaid/STYLE_UNKNOWN_NODE',
+    });
+    expect(d.message).not.toContain('STYLE_UNKNOWN_NODE');
   });
 
   it('is silenced by a suppression directive', async () => {

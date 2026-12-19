@@ -33,6 +33,7 @@ import {
   type FormatResult,
   formatMermaid,
 } from '../src/format.js';
+import { ruleDocument } from '../src/resources.js';
 import { MAX_DIAGRAM_LENGTH, createServer } from '../src/server.js';
 import { type TidyResult, tidyMermaid } from '../src/tidy.js';
 import { type ValidateResult, validateMermaid } from '../src/validate.js';
@@ -711,6 +712,28 @@ describe('explain_rule', () => {
     const [{ text }] = response.content as Array<{ text: string }>;
     expect(text).toContain('unknown rule id "no-such-rule"');
     for (const ruleId of ALL_RULE_IDS) expect(text).toContain(ruleId);
+  });
+
+  it('explains a mermaid warning code by mermaid-warnings, naming the code', async () => {
+    const code = 'mermaid/SANKEY_INVALID_VALUE';
+    const response = await explain({ ruleId: code });
+    expect(response.isError).toBeFalsy();
+    expect(response.structuredContent).toEqual({
+      rules: [
+        {
+          ruleId: 'mermaid-warnings',
+          code,
+          ...explainRule('mermaid-warnings'),
+        },
+      ],
+    });
+    const doc = ruleDocument(code);
+    expect(doc).toMatch(
+      /^# mermaid-warnings\n\n`mermaid\/SANKEY_INVALID_VALUE` is a mermaid 13 warning code/,
+    );
+    expect(() => explainRules('mermaid/lower')).toThrow(
+      /unknown rule id "mermaid\/lower"/,
+    );
   });
 
   it('says the syntax-error ruleId is not a rule', async () => {

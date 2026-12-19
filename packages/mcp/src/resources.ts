@@ -43,9 +43,14 @@ function defaultLabel({
 }
 
 function ruleMarkdown(rule: RuleExplanation): string {
-  const { ruleId, docsScope, description, examples, docsUrl } = rule;
+  const { ruleId, code, docsScope, description, examples, docsUrl } = rule;
+  const about =
+    code === undefined
+      ? ''
+      : `\`${code}\` is a mermaid 13 warning code, one of the codes the rule \`${ruleId}\` reports. A project's config sets its severity under \`rules\` as \`"${code}"\`.\n\n`;
   return `# ${ruleId}
 
+${about}
 - Default severity: ${defaultLabel(rule)}
 - Diagram types: ${docsScope}
 - Docs: ${docsUrl}

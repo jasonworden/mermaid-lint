@@ -173,6 +173,31 @@ describe('mermaid-lint CLI', () => {
       expect(offAgain.stdout).not.toContain('frontmatter-must-be-first');
     });
 
+    it("invalidates the cache when one mermaid warning code's severity changes", () => {
+      const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-cache-'));
+      writeFileSync(
+        join(dir, 'style.mmd'),
+        'flowchart LR\n  accTitle: T\n  A --> B\n  style ghost fill:#cfc\n',
+      );
+      const rc = join(dir, '.mermaidlintrc.json');
+      const lint = () => run(['--cache', 'style.mmd'], dir);
+
+      writeFileSync(rc, JSON.stringify({}));
+      expect(lint().stdout).toContain('warning: mermaid/STYLE_UNKNOWN_NODE');
+      writeFileSync(
+        rc,
+        JSON.stringify({ rules: { 'mermaid/STYLE_UNKNOWN_NODE': 'error' } }),
+      );
+      const error = lint();
+      expect(error.status).toBe(1);
+      expect(error.stdout).toContain('error: mermaid/STYLE_UNKNOWN_NODE');
+      writeFileSync(
+        rc,
+        JSON.stringify({ rules: { 'mermaid/STYLE_UNKNOWN_NODE': 'off' } }),
+      );
+      expect(lint().stdout).not.toContain('STYLE_UNKNOWN_NODE');
+    });
+
     it('invalidates the cache when a result-changing flag changes', () => {
       const dir = cacheProject();
       run(['--cache', ...FILES], dir);

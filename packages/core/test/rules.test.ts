@@ -6,9 +6,12 @@ import {
   defaultSeverityOn,
   effectiveRules,
   explainRule,
+  isMermaidWarningId,
   isRuleId,
   isRuleSeverity,
+  mermaidWarningSeverity,
   resolveRules,
+  ruleDocsUrl,
   severityOn,
 } from '../src/rules.js';
 
@@ -50,6 +53,66 @@ describe('isRuleId', () => {
     if (isRuleId(candidate)) {
       expect(explainRule(candidate).defaultSeverity).toBe('error');
     }
+  });
+});
+
+describe('isMermaidWarningId', () => {
+  it('accepts mermaid/ and any code in capitals, digits and underscores', () => {
+    for (const id of [
+      'mermaid/SANKEY_INVALID_VALUE',
+      'mermaid/A',
+      'mermaid/SOME_CODE_NO_LIST_KNOWS_2',
+    ]) {
+      expect(isMermaidWarningId(id), id).toBe(true);
+    }
+  });
+
+  it('rejects anything else', () => {
+    for (const v of [
+      'mermaid/',
+      'mermaid/foo',
+      'mermaid/_X',
+      'mermaid/1X',
+      'mermaid/X-Y',
+      'mermaid-warnings',
+      'mermaid',
+      'Mermaid/X',
+      0,
+      null,
+    ]) {
+      expect(isMermaidWarningId(v), String(v)).toBe(false);
+    }
+  });
+
+  it('is not a rule id', () => {
+    expect(isRuleId('mermaid/SANKEY_INVALID_VALUE')).toBe(false);
+  });
+});
+
+describe('a mermaid warning code', () => {
+  const id = 'mermaid/SANKEY_INVALID_VALUE';
+
+  it("is documented on mermaid-warnings' page", () => {
+    expect(ruleDocsUrl(id)).toBe(ruleDocsUrl('mermaid-warnings'));
+  });
+
+  it("takes its own severity, else mermaid-warnings'", () => {
+    expect(mermaidWarningSeverity(resolveRules(), id)).toBe('warn');
+    expect(
+      mermaidWarningSeverity(
+        resolveRules({ rules: { 'mermaid-warnings': 'error' } }),
+        id,
+      ),
+    ).toBe('error');
+    expect(
+      mermaidWarningSeverity(
+        resolveRules({ rules: { 'mermaid-warnings': 'off', [id]: 'warn' } }),
+        id,
+      ),
+    ).toBe('warn');
+    expect(
+      mermaidWarningSeverity(resolveRules({ rules: { [id]: 'off' } }), id),
+    ).toBe('off');
   });
 });
 
@@ -227,6 +290,26 @@ describe('effectiveRules', () => {
     expect(effectiveRules(plain)[13][FM]).toBe('off');
     expect(effectiveRules(named)[13][FM]).toBe('error');
     expect(effectiveRules(plain)[12][FM]).toBe('error');
+  });
+
+  it("holds each code's own setting, so changing one changes the result", () => {
+    const id = 'mermaid/STYLE_UNKNOWN_NODE';
+    const off = effectiveRules(resolveRules({ rules: { [id]: 'off' } }));
+    const error = effectiveRules(resolveRules({ rules: { [id]: 'error' } }));
+    expect(off[13][id]).toBe('off');
+    expect(error[13][id]).toBe('error');
+    expect(JSON.stringify(off)).not.toBe(JSON.stringify(error));
+    expect(effectiveRules(resolveRules())[13]).not.toHaveProperty([id]);
+    // Sorted, so two configs naming the same codes agree.
+    const a = resolveRules({
+      rules: { 'mermaid/B': 'off', 'mermaid/A': 'off' },
+    });
+    const b = resolveRules({
+      rules: { 'mermaid/A': 'off', 'mermaid/B': 'off' },
+    });
+    expect(JSON.stringify(effectiveRules(a))).toBe(
+      JSON.stringify(effectiveRules(b)),
+    );
   });
 
   it('gives each major a severity for every rule, as severityOn does', () => {

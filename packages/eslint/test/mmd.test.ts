@@ -168,12 +168,41 @@ describe('the mermaid language on .mmd files', () => {
     ]);
   });
 
+  // ESLint's rules are a fixed list, so every mermaid 13 warning code is
+  // reported by `mermaid-warnings`, the code leading the message; `syntax`
+  // reports none of them.
+  it('reports each mermaid warning code as mermaid-warnings, the code first', async () => {
+    const text = 'sankey-beta\n\nA,B,abc\nB,C,xyz\n';
+    const off = [
+      ...plugin.configs.recommended,
+      { rules: { 'mermaid-lint/no-experimental': 'off' as const } },
+    ];
+    expect(
+      (await lint(text, 'a.mmd', off)).map((m) => [
+        m.ruleId,
+        m.line,
+        m.message,
+      ]),
+    ).toEqual([
+      [
+        'mermaid-lint/mermaid-warnings',
+        3,
+        'SANKEY_INVALID_VALUE: The value "abc" of the link from "A" to "B" is not a number: it counts as 0.',
+      ],
+      [
+        'mermaid-lint/mermaid-warnings',
+        4,
+        'SANKEY_INVALID_VALUE: The value "xyz" of the link from "B" to "C" is not a number: it counts as 0.',
+      ],
+    ]);
+  });
+
   // KNOWN GAP: the plugin runs one pass with every core rule on, so core sees
   // `pie-duplicate-label` report the line and leaves mermaid's
   // PIE_DUPLICATE_SLICE out. With that rule off in ESLint, nothing reports
   // the defect, where core (and so the CLI) with it off reports
-  // `mermaid-warnings`. Documented in the README ("`mermaid-warnings` and the
-  // shared pass").
+  // `mermaid/PIE_DUPLICATE_SLICE`. Documented in the README
+  // ("`mermaid-warnings` and the shared pass").
   it('reports nothing for a defect an own rule also reports, when that rule is off (known gap)', async () => {
     const text = 'pie\n  "x" : 1\n  "x" : 2\n';
     const off = [
@@ -193,7 +222,7 @@ describe('the mermaid language on .mmd files', () => {
       resolveRules({ rules: { 'pie-duplicate-label': 'off' } }),
     );
     expect(cliLike.blocks[0].diagnostics.map((d) => d.ruleId)).toEqual([
-      'mermaid-warnings',
+      'mermaid/PIE_DUPLICATE_SLICE',
     ]);
   });
 

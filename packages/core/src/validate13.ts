@@ -10,7 +10,12 @@
 // `validate.ts` and leaving this file alone.
 import { fixBlockBody } from './fix.js';
 import type { Mermaid13Handle, MermaidLike } from './mermaid-types.js';
-import type { ResolvedRules, RuleId } from './rules.js';
+import {
+  type MermaidWarningId,
+  type ResolvedRules,
+  type RuleId,
+  mermaidWarningSeverity,
+} from './rules.js';
 import { commonIndent, isDroppedComment } from './semantic/embedded.js';
 import type { SemanticWarning } from './semantic/index.js';
 import type { SuppressionIndex } from './suppress.js';
@@ -84,9 +89,74 @@ export function positionAt(
   return { line: lo + 1, col: offset - starts[lo] + 1 };
 }
 
+/** A `related` entry's message as a sentence of its own. */
+function sentence(text: string): string {
+  const t = oneLine(text).trim();
+  const upper = t.charAt(0).toUpperCase() + t.slice(1);
+  return /[.!?]$/.test(upper) ? upper : `${upper}.`;
+}
+
+/** A range's start and end offsets, when it has a usable start. */
+function rangeOf(v: unknown): { start: number; end: unknown } | undefined {
+  if (!isRecord(v) || !isRecord(v.range)) return undefined;
+  const { start, end } = v.range;
+  if (typeof start !== 'number' || !Number.isInteger(start) || start < 0) {
+    return undefined;
+  }
+  return { start, end };
+}
+
 /**
- * The warnings in what `parse` or `renderSync` returned, with their offsets
- * turned into lines and columns of `text`.
+ * The codes whose `related` entries open with the defect's other occurrences
+ * (see {@link positionedWarnings}), each checked on mermaid 13.0.0 by the
+ * cases in `test/fixtures/mermaid-warning-coverage.json`.
+ *
+ * A code is listed only once it is checked, because other codes put context
+ * after the warning, where the order alone would read it as an occurrence:
+ * `RADAR_EMPTY_RANGE` warns at `max 2` and lists the `min 2` option, and
+ * `TREEMAP_TRAILING_BLANK` lists "the row it indents", and
+ * `RADAR_CURVE_SKIPPED` lists the first axis after its skipped curves, which
+ * is later in the text when `axis` follows them. A code that is not
+ * listed loses nothing it had: its warning is reported at its own range.
+ */
+const LISTS_OCCURRENCES: ReadonlySet<string> = new Set([
+  'EVENTMODELING_INVALID_SOURCE',
+  'EVENTMODELING_UNKNOWN_SOURCE',
+  'REQUIREMENT_DUPLICATE',
+  'REQUIREMENT_SHARED_NAME',
+  'REQUIREMENT_UNKNOWN_NODE',
+  'SANKEY_INVALID_VALUE',
+  'VENN_DUPLICATE',
+  'VENN_INVALID_SIZE',
+  'WARDLEY_EVOLVE_PIPELINE_COMPONENT',
+  'WARDLEY_LINK_DROPPED',
+  'WARDLEY_UNKNOWN_TARGET',
+]);
+
+/**
+ * The warnings in what `parse` or `renderSync` returned, one per occurrence
+ * of a defect, with their offsets turned into lines and columns of `text`.
+ *
+ * mermaid raises most codes once per diagram, at the first defect, and lists
+ * the others in the warning's `related` entries: first the occurrences, in
+ * source order, then the context (where each repeated name was first
+ * declared). Each entry is read by where its range starts:
+ *
+ * - at exactly the warning's range: the warning restated, often more
+ *   specifically (sankey's warning is a summary of every bad value, its first
+ *   entry the first value's own), so its message replaces the warning's;
+ * - after the warning, and not before the occurrence listed above it:
+ *   another occurrence, reported at the entry with its message;
+ * - anywhere else, and every entry after it: context. A context entry can
+ *   start after the warning, when it is the first declaration of a later
+ *   occurrence (`set A`, `set B`, `set A`, `set B` warns at line 4, with the
+ *   occurrence at line 5 and context at lines 2 and 3), which is why order
+ *   decides and not the position alone. Context is not reported yet; #439
+ *   tracks showing it ("first on line N", SARIF `relatedLocations`).
+ *
+ * Nothing in an entry says which of the two it is, so later occurrences are
+ * read only for the codes in {@link LISTS_OCCURRENCES}. For any other code
+ * the warning is one finding, at its own range.
  *
  * Only a warning with a `range` is kept. `renderSync` also returns what the
  * renderer warns about (`GANTT_UNKNOWN_TASK`, `STYLE_VALUE_DROPPED`), with no
@@ -99,35 +169,58 @@ function positionedWarnings(result: unknown, text: string): Mermaid13Warning[] {
   const out: Mermaid13Warning[] = [];
   let starts: number[] | undefined;
   for (const w of warnings) {
-    if (!isRecord(w) || !isRecord(w.range)) continue;
-    const { start } = w.range;
-    if (typeof start !== 'number' || !Number.isInteger(start) || start < 0) {
-      continue;
-    }
+    const range = rangeOf(w);
+    if (range === undefined || !isRecord(w)) continue;
     starts ??= lineStarts(text);
-    out.push({
-      code: String(w.code),
-      message: oneLine(String(w.message)),
-      ...positionAt(starts, start),
-    });
+    const code = String(w.code);
+    const related = Array.isArray(w.related) ? w.related : [];
+    let message = oneLine(String(w.message));
+    const later: Mermaid13Warning[] = [];
+    // Where the last occurrence starts; an entry before it opens the context.
+    let last = range.start;
+    let context = false;
+    for (const r of related) {
+      const at = rangeOf(r);
+      if (at === undefined || !isRecord(r) || typeof r.message !== 'string') {
+        continue;
+      }
+      if (at.start === range.start && at.end === range.end) {
+        message = sentence(r.message);
+      } else if (
+        !context &&
+        LISTS_OCCURRENCES.has(code) &&
+        at.start > range.start &&
+        at.start >= last
+      ) {
+        last = at.start;
+        later.push({
+          code,
+          message: sentence(r.message),
+          ...positionAt(starts, at.start),
+        });
+      } else {
+        context = true;
+      }
+    }
+    out.push({ code, message, ...positionAt(starts, range.start) }, ...later);
   }
   return out;
 }
 
-const MERMAID_WARNINGS_RULE = 'mermaid-warnings' satisfies RuleId;
-
 /**
  * Where a warning mermaid 13 returns names a defect one of mermaid-lint's own
  * rules reports. The key is mermaid's code, or the code, a space and the word
- * at the start of the warning's range where one code covers two rules
+ * at the start of the occurrence where one code covers two rules
  * (`VENN_DUPLICATE` starts on a repeated `set` or a repeated `union`
  * statement, the word in lower case); the value is the rule.
  *
- * A mapped warning is dropped when that rule reported a finding on the same
- * body line of the same block, so one defect is reported once. Anywhere else
- * it is reported: the rule is `off`, does not run on the major, did not report
- * that line, or its finding there was suppressed by a directive (a directive
- * naming `mermaid-warnings`, or `all`, still suppresses the warning). So a
+ * Each occurrence of a mapped warning (the warning itself and each later
+ * `related` entry; see `positionedWarnings`) is dropped when that rule
+ * reported a finding on the occurrence's body line of the same block, so one
+ * defect is reported once. Anywhere else it is reported: the rule is `off`,
+ * does not run on the major, did not report that line, or its finding there
+ * was suppressed by a directive (a directive naming the code,
+ * `mermaid-warnings`, or `all` still suppresses the occurrence). So a
  * code can be listed though it covers inputs the rule does not flag:
  * `VENN_INVALID_SIZE` also covers a size too large to lay out (155 digits or
  * so), and `SANKEY_INVALID_VALUE` a value that is not a number (`A,B,abc`);
@@ -179,12 +272,16 @@ function overlappingRule(
 }
 
 /**
- * Turn the warnings mermaid 13 returned for a block into `mermaid-warnings`
- * findings, as the semantic pass turns a rule's findings into warnings: at the
- * rule's resolved severity, nothing when it is `off`, and none on a line a
- * suppression directive covers. A warning is dropped where `reported`, the
- * block's semantic findings, has one of the rule it maps to on its line (see
- * {@link MERMAID_WARNING_OVERLAPS}).
+ * Turn the warnings mermaid 13 returned for a block, one per occurrence (see
+ * {@link positionedWarnings}), into findings with the id `mermaid/<CODE>`, as
+ * the semantic pass turns a rule's findings into warnings: at the code's
+ * severity ({@link mermaidWarningSeverity}: its own `rules` entry, else
+ * `mermaid-warnings`'), nothing when that is `off`, and none on a line a
+ * suppression directive naming the code, `mermaid-warnings` or `all` covers.
+ * An occurrence is dropped where `reported`, the block's semantic findings,
+ * has one of the rule it maps to on its line (see
+ * {@link MERMAID_WARNING_OVERLAPS}), and where a finding of the same id is
+ * already at its line and column.
  *
  * @param reported - The findings the semantic pass reported for the block,
  *   suppressed ones already left out.
@@ -197,18 +294,24 @@ export function mermaidWarningFindings(
   index: SuppressionIndex,
   reported: readonly SemanticWarning[],
 ): SemanticWarning[] {
-  const severity = rules[MERMAID_WARNINGS_RULE];
-  if (severity === 'off' || warnings.length === 0) return [];
+  if (warnings.length === 0) return [];
   const lines = body.split('\n');
   const out: SemanticWarning[] = [];
+  const seen = new Set<string>();
   for (const w of warnings) {
+    const id: MermaidWarningId = `mermaid/${w.code}`;
+    const severity = mermaidWarningSeverity(rules, id);
+    if (severity === 'off') continue;
+    const at = `${id} ${w.line}:${w.col}`;
+    if (seen.has(at)) continue;
     const own = overlappingRule(w, lines);
     if (reported.some((f) => f.rule === own && f.line === w.line)) continue;
-    if (index.isSuppressed(MERMAID_WARNINGS_RULE, w.line)) continue;
+    if (index.isSuppressed(id, w.line)) continue;
+    seen.add(at);
     out.push({
-      rule: MERMAID_WARNINGS_RULE,
+      rule: id,
       severity,
-      message: `${w.message} (${w.code})`,
+      message: w.message,
       line: w.line,
       col: w.col,
     });

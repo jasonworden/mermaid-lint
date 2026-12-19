@@ -2,6 +2,7 @@ import {
   type Diagnostic,
   type Directive,
   SYNTAX_RULE_ID,
+  isMermaidWarningId,
   isRuleId,
 } from '@mermaid-lint/core';
 
@@ -30,8 +31,8 @@ export interface Tally {
   /** Directives other than 'range-end', which closes a range rather than suppressing. */
   suppressions: number;
   /**
-   * Per known rule id: a semantic rule or the syntax rule `mermaid`. `all`
-   * directives and unknown ids (a typo, reported as `suppression-unknown-rule`)
+   * Per known rule id: a semantic rule, a mermaid warning code
+   * (`mermaid/<CODE>`) or the syntax rule `mermaid`. `all` directives and unknown ids (a typo, reported as `suppression-unknown-rule`)
    * are counted only in `suppressions`.
    */
   suppressionsByRule: Record<string, number>;
@@ -81,7 +82,8 @@ export function countDirectives(
     counts.total++;
     if (d.rules === 'all') continue;
     for (const rule of d.rules) {
-      if (isRuleId(rule) || rule === SYNTAX_RULE_ID) bump(counts.byRule, rule);
+      if (isRuleId(rule) || isMermaidWarningId(rule) || rule === SYNTAX_RULE_ID)
+        bump(counts.byRule, rule);
     }
   }
   return counts;

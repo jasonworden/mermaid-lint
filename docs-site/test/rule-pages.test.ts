@@ -65,6 +65,18 @@ describe('rule pages', () => {
     expect(source).toBe('packages/core/src/rule-examples/flowchart.ts');
   });
 
+  it("shows mermaid-warnings' output under the code's own id, and how to set one code", async () => {
+    const { body } = await rulePage('mermaid-warnings');
+    expect(body).toMatch(
+      /```text\nexample\.mmd:\d+:\d+: warning: mermaid\/STYLE_UNKNOWN_NODE: Style applied/,
+    );
+    expect(body).not.toContain('(STYLE_UNKNOWN_NODE)');
+    expect(body).toContain('"mermaid/STYLE_UNKNOWN_NODE": "off"');
+    expect(body).toContain(
+      '%% mermaid-lint-disable-next-line mermaid/STYLE_UNKNOWN_NODE: <reason>',
+    );
+  });
+
   it('prints findings as mermaid-lint does, in position order', async () => {
     const { examples } = explainRule('pie-zero-value');
     const output = await exampleOutput('pie-zero-value', examples.incorrect);
