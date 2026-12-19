@@ -32,12 +32,15 @@ import { validateWithMermaidJS as validateWith12 } from './helpers/legacy.js';
 //   the frontmatter, so these facts stand behind `frontmatter-must-be-first`'s
 //   mermaid 12 message (on 13 it is off by default) and the
 //   `frontmatter-not-first` translation, mermaid 12 only. They call
-//   `validateWith12`; 13's side is in the last `describe`.
+//   `validateWith12`; 13's side is in "mermaid 13 behavior behind the
+//   semantic rules".
 // - Error messages and lines: only mermaid 12's pipeline translates and maps
 //   them. mermaid 13's own are pinned in `validate13.test.ts`.
 //
-// The last `describe`, "mermaid 13 behavior behind the semantic rules", pins
-// what only mermaid 13 does that a rule's message stands on.
+// The `describe` "mermaid 13 behavior behind the semantic rules" pins what
+// only mermaid 13 does that a rule's message stands on, and the last one, "...
+// behind four rule messages, on both majors", what four messages say each
+// major draws.
 
 // Types only mermaid 13 bundles, held on 13 alone.
 const DIAGRAMS_13: Record<string, string> = {
@@ -586,9 +589,9 @@ describe('mermaid behavior contracts', () => {
     // left to act on.
     //
     // mermaid 12 only: mermaid 13 accepts all of these and draws the
-    // frontmatter (pinned in the last `describe`), which is why that
-    // translation is for mermaid 12 alone, and the rule is off by default on
-    // 13.
+    // frontmatter (pinned in "mermaid 13 behavior behind the semantic
+    // rules"), which is why that translation is for mermaid 12 alone, and the
+    // rule is off by default on 13.
     const frontmatter = '---\ntitle: My Diagram\n---\n';
     const ok = async (body: string) => (await validateWith12(body)).ok;
 
@@ -898,8 +901,8 @@ describe('mermaid behavior contracts', () => {
     // asserted here are the duplication it stands on. Distinct ids under one
     // label do not collide, which is why the rule keys on the id, not the
     // label. mermaid 13 folds the two columns into one item instead, which is
-    // what the rule's mermaid 13 message says (pinned further in the last
-    // `describe`).
+    // what the rule's mermaid 13 message says (pinned further in "mermaid 13
+    // behavior behind the semantic rules").
     expect(
       await kanbanNodes('kanban\n  Todo\n    t1[A]\n  Todo\n    t2[B]', [
         'column Todo=Todo',
@@ -2026,5 +2029,119 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
       'flowchart LR\n  A[Host] --> blk\n  mermaid blk {\n    flowchart LR\n      A[Inner] --> B\n  }',
     );
     expect(drawn).toEqual(expect.arrayContaining(['Host', 'Inner', 'B']));
+  }, 30_000);
+});
+
+describe('mermaid behavior behind four rule messages, on both majors', () => {
+  // Each rule's message says what the diagram draws, and on mermaid 13 that
+  // mermaid warns. mermaid 12 does not render under jsdom (no
+  // `CSSStyleSheet`), so its side is the data its renderer draws from, which
+  // the renderer reads as the message says; 13's side is the SVG it draws and
+  // the warning `parse` returns.
+  const count = (svg: string, cls: string) =>
+    svg.split(`class="${cls}"`).length - 1;
+  const codes13 = async (body: string) =>
+    ((await parseWarnings13(body)) as { code: string }[]).map((w) => w.code);
+
+  it('keeps the first value of a repeated pie slice (pie-duplicate-label)', async () => {
+    // "mermaid keeps the first value and ignores this one, so the slice is
+    // drawn once, at the first value."
+    const body = 'pie\n  "x" : 1\n  "x" : 2\n  "y" : 3';
+    const sections = await onBoth(
+      body,
+      async (b) => [
+        ...(
+          await probeDb<{ getSections(): Map<string, number> }>(b)
+        ).getSections(),
+      ],
+      async (b) =>
+        (
+          await model13<{ sections: { label: string; value: number }[] }>(b)
+        ).sections.map((s): [string, number] => [s.label, s.value]),
+    );
+    expect(sections).toEqual([
+      ['x', 1],
+      ['y', 3],
+    ]);
+    expect(count(await svg13(body), 'slice')).toBe(2);
+    expect(await codes13(body)).toEqual(['PIE_DUPLICATE_SLICE']);
+  }, 30_000);
+
+  it('draws no radar-beta curve whose length differs from the axes (radar-curve-length-mismatch)', async () => {
+    // "the curve is not drawn; mermaid 13 only warns about it" / "Mermaid
+    // reports nothing". mermaid 12's renderer skips a curve whose entries do
+    // not number the axes; its db keeps the short curve as written.
+    const body =
+      'radar-beta\n  axis a, b, c\n  curve short{1, 2}\n  curve full{1, 2, 3}';
+    const lengths = await onBoth(
+      body,
+      async (b) =>
+        (await probeDb<{ getCurves(): { entries: number[] }[] }>(b))
+          .getCurves()
+          .map((c) => c.entries.length),
+      async (b) =>
+        (await model13<{ curves: { entries: unknown[] }[] }>(b)).curves.map(
+          (c) => c.entries.length,
+        ),
+    );
+    expect(lengths).toEqual([2, 3]);
+    const svg = await svg13(body);
+    expect(count(svg, 'radarCurve-0')).toBe(0);
+    expect(count(svg, 'radarCurve-1')).toBe(1);
+    expect(await codes13(body)).toEqual(['RADAR_CURVE_SKIPPED']);
+  }, 30_000);
+
+  it('draws no eventmodeling relation from a frame no frame declares (eventmodeling-undefined-frame)', async () => {
+    // "the arrow never renders; mermaid 13 drops the relation and only warns
+    // about it" / "Mermaid drops the relation silently". mermaid 12's
+    // `getState`, which its renderer draws, measures text with `getBBox`,
+    // which jsdom lacks; a stub is enough, since only the count matters.
+    const body =
+      'eventmodeling\n  tf 01 ui Screen\n  tf 02 cmd Do ->> 99\n  tf 03 evt Done ->> 02';
+    expect((await validateWithMermaidJS(body)).ok).toBe(true);
+    const proto = window.SVGElement.prototype as unknown as Record<
+      string,
+      unknown
+    >;
+    const had = 'getBBox' in proto;
+    if (!had) proto.getBBox = () => ({ x: 0, y: 0, width: 8, height: 16 });
+    try {
+      const db = await probeDb<{ getState(): { relations: unknown[] } }>(body);
+      expect(db.getState().relations).toHaveLength(1);
+    } finally {
+      if (!had) Reflect.deleteProperty(proto, 'getBBox');
+    }
+    expect(count(await svg13(body), 'em-relation')).toBe(1);
+    expect(await codes13(body)).toEqual(['EVENTMODELING_UNKNOWN_SOURCE']);
+  }, 30_000);
+
+  it('draws no wardley-beta link or evolve naming an undeclared component (wardley-undefined-component)', async () => {
+    // "mermaid 13 drops the link/evolve and only warns about it" / "Mermaid
+    // drops the ... silently". mermaid 12's db keeps the link, which its
+    // renderer filters for an endpoint with no node, and has no trend for
+    // the evolve.
+    const body =
+      'wardley-beta\n  component A [0.5, 0.5]\n  component B [0.4, 0.6]\n  A -> B\n  A -> Ghost\n  evolve Ghost 0.8\n  evolve B 0.8';
+    const data = await probeDb<{
+      getWardleyData(): {
+        nodes: { id: string }[];
+        links: { source: string; target: string }[];
+        trends: { nodeId: string }[];
+      };
+    }>(body);
+    const w12 = data.getWardleyData();
+    expect(w12.nodes.map((n) => n.id)).toEqual(['A', 'B']);
+    expect(w12.links.map((l) => `${l.source}->${l.target}`)).toEqual([
+      'A->B',
+      'A->Ghost',
+    ]);
+    expect(w12.trends.map((t) => t.nodeId)).toEqual(['B']);
+    const svg = await svg13(body);
+    expect(count(svg, 'wardley-link')).toBe(1);
+    expect(count(svg, 'wardley-trend')).toBe(1);
+    expect(await codes13(body)).toEqual([
+      'WARDLEY_LINK_DROPPED',
+      'WARDLEY_UNKNOWN_TARGET',
+    ]);
   }, 30_000);
 });
