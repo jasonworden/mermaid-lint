@@ -136,7 +136,14 @@ describe.each(RULE_GROUPS.map((group) => [group.title, group] as const))(
       it('incorrect: the rule reports it, and nothing else does', async () => {
         const diagnostics = await lint(examples.incorrect, onlyRule(ruleId));
         const rejected = INCORRECT_DOES_NOT_PARSE.includes(ruleId);
-        const ids = [...new Set(diagnostics.map((d) => d.ruleId))];
+        // A mermaid 13 warning's id (`mermaid/<CODE>`) is mermaid-warnings'.
+        const ids = [
+          ...new Set(
+            diagnostics.map((d) =>
+              d.ruleId.startsWith('mermaid/') ? 'mermaid-warnings' : d.ruleId,
+            ),
+          ),
+        ];
         // A rule for mermaid 12 alone has nothing to report on 13: the
         // diagram is a syntax error there, or 13 draws it correctly.
         if (on13) expect(ids).toEqual([ruleId]);

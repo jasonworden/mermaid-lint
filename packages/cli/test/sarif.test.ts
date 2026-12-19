@@ -127,6 +127,41 @@ describe('--format sarif', () => {
     expect(sarif.runs[0].results).toEqual([]);
   });
 
+  it('lists a rule for each mermaid warning code a result names, documented by mermaid-warnings', () => {
+    const tmp = tmpDir();
+    writeFileSync(
+      join(tmp, 'warn.md'),
+      '```mermaid\nflowchart LR\n  A --> B\n  style ghost fill:#cfc\n  %% mermaid-lint-disable-next-line require-acc-title: a test\n```\n\n```mermaid\npie\n  accTitle: P\n  "a" : 1\n  %% mermaid-lint-disable-next-line pie-duplicate-label: a test\n  "a" : 2\n```\n',
+    );
+    const r = run(['--format', 'sarif', join(tmp, 'warn.md')], tmp);
+    const sarif = expectValidSarif(r.stdout);
+    const { results } = sarif.runs[0];
+    const { rules } = sarif.runs[0].tool.driver;
+    const codes = results
+      .map((res: { ruleId: string }) => res.ruleId)
+      .filter((id: string) => id.startsWith('mermaid/'))
+      .sort();
+    expect(codes).toEqual([
+      'mermaid/PIE_DUPLICATE_SLICE',
+      'mermaid/STYLE_UNKNOWN_NODE',
+    ]);
+    const ids = rules.map((rule: { id: string }) => rule.id);
+    expect(ids).toEqual(['mermaid-syntax', ...ALL_RULE_IDS, ...codes]);
+    for (const res of results) {
+      expect(rules[res.ruleIndex].id).toBe(res.ruleId);
+    }
+    for (const code of codes) {
+      expect(rules[ids.indexOf(code)]).toEqual({
+        id: code,
+        shortDescription: {
+          text: `The mermaid 13 warning ${code.slice('mermaid/'.length)}, reported by the rule mermaid-warnings`,
+        },
+        helpUri: 'https://mermaidlint.com/rules/mermaid-warnings/',
+        defaultConfiguration: { level: 'warning' },
+      });
+    }
+  });
+
   it('maps a syntax error to an error-level mermaid-syntax result at its 1-based position', () => {
     const tmp = tmpDir();
     writeFileSync(join(tmp, 'bad.md'), SYNTAX);

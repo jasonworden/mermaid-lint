@@ -150,7 +150,38 @@ export type RuleId =
  *
  * @public
  */
-export type RulesConfig = Partial<Record<RuleId, RuleSeverity>>;
+export type RulesConfig = Partial<
+  Record<RuleId | MermaidWarningId, RuleSeverity>
+>;
+
+/**
+ * The id of a finding raised from a warning mermaid 13 returns: `mermaid/`
+ * and mermaid's own code, verbatim, e.g. `mermaid/SANKEY_INVALID_VALUE`.
+ *
+ * The codes are mermaid's, and a project's newer mermaid 13 may return one
+ * mermaid-lint has never seen, so no list of them is kept: every one belongs
+ * to the rule `mermaid-warnings`, which documents them and is the switch for
+ * all of them. A `rules` entry or a suppression directive naming one code
+ * acts on that code alone.
+ *
+ * @public
+ */
+export type MermaidWarningId = `mermaid/${string}`;
+
+const MERMAID_WARNING_ID = /^mermaid\/[A-Z][A-Z0-9_]*$/;
+
+/**
+ * Type guard for a {@link MermaidWarningId}: `mermaid/` and a code in capitals,
+ * digits and underscores, starting with a capital. The code itself is not
+ * checked against a list (see {@link MermaidWarningId}).
+ *
+ * @param value - The value to test.
+ * @returns `true` if `value` names one mermaid warning code.
+ * @public
+ */
+export function isMermaidWarningId(value: unknown): value is MermaidWarningId {
+  return typeof value === 'string' && MERMAID_WARNING_ID.test(value);
+}
 
 /**
  * A fully-resolved severity for every rule, as consumed by the semantic engine.
@@ -166,7 +197,13 @@ export type RulesConfig = Partial<Record<RuleId, RuleSeverity>>;
  *
  * @public
  */
-export type ResolvedRules = Record<RuleId, RuleSeverity>;
+export type ResolvedRules = Record<RuleId, RuleSeverity> & {
+  /**
+   * A severity set for one mermaid warning code. A code with none takes
+   * `mermaid-warnings`' severity (see {@link mermaidWarningSeverity}).
+   */
+  [code: MermaidWarningId]: RuleSeverity | undefined;
+};
 
 /**
  * A semantic rule's documentation scope — the diagram type(s) it applies to,
@@ -1331,7 +1368,7 @@ export const RULE_METADATA = {
   'mermaid-warnings': {
     defaultSeverity: 'warn',
     description:
-      "A warning mermaid 13 itself returns for a diagram it parses, such as a `style` naming a node that does not exist, with mermaid's code; dropped where one of mermaid-lint's own rules reports the same defect on the same line",
+      "A warning mermaid 13 itself returns for a diagram it parses, such as a `style` naming a node that does not exist, reported once per defect as `mermaid/` and mermaid's code (`mermaid/STYLE_UNKNOWN_NODE`), which `rules` and directives can also name on its own; dropped where one of mermaid-lint's own rules reports the same defect on the same line",
     docsScope: 'all',
   },
 } satisfies Record<RuleId, RuleMetadata>;
@@ -1425,7 +1462,8 @@ export const RULE_DEFAULTS: ResolvedRules = withConfigured(
  *
  * - `semantic: false` is a hard override that disables every rule (it backs the
  *   `--no-semantic` flag and the `semantic: false` config key).
- * - Otherwise the user's `rules` map is layered over {@link RULE_DEFAULTS}.
+ * - Otherwise the user's `rules` map is layered over {@link RULE_DEFAULTS},
+ *   its `mermaid/<CODE>` entries (one mermaid warning code each) included.
  *
  * @param opts - `rules` (per-rule overrides) and `semantic` (master switch).
  * @returns A {@link ResolvedRules} with a severity for every known rule.
@@ -1466,12 +1504,31 @@ export const RULE_GROUPS: readonly RuleGroup[] = RULE_EXAMPLE_GROUPS.map(
 /**
  * The page that documents a rule, with its examples rendered.
  *
- * @param ruleId - A semantic rule id.
+ * @param ruleId - A semantic rule id, or a mermaid warning id, whose page is
+ *   `mermaid-warnings`'.
  * @returns `https://mermaidlint.com/rules/<ruleId>/`.
  * @public
  */
-export function ruleDocsUrl(ruleId: RuleId): string {
-  return `https://mermaidlint.com/rules/${ruleId}/`;
+export function ruleDocsUrl(ruleId: RuleId | MermaidWarningId): string {
+  const page = ruleId.startsWith('mermaid/') ? 'mermaid-warnings' : ruleId;
+  return `https://mermaidlint.com/rules/${page}/`;
+}
+
+/**
+ * The severity of a finding with the id `id`, one mermaid warning code: the
+ * one `rules` sets for that code, or else `mermaid-warnings`' severity. A
+ * per-code setting wins either way, so a code can be turned on while the
+ * group is `off`, or off while the group is on.
+ *
+ * @param rules - Resolved per-rule severities.
+ * @param id - A mermaid warning id, e.g. `mermaid/SANKEY_INVALID_VALUE`.
+ * @internal
+ */
+export function mermaidWarningSeverity(
+  rules: ResolvedRules,
+  id: MermaidWarningId,
+): RuleSeverity {
+  return rules[id] ?? rules['mermaid-warnings'];
 }
 
 /**
@@ -1589,12 +1646,18 @@ const MERMAID_MAJORS: readonly MermaidMajor[] = [12, 13];
  */
 export function effectiveRules(
   rules: ResolvedRules,
-): Record<MermaidMajor, Record<RuleId, RuleSeverity>> {
-  const result = {} as Record<MermaidMajor, Record<RuleId, RuleSeverity>>;
+): Record<MermaidMajor, Record<RuleId | MermaidWarningId, RuleSeverity>> {
+  const result = {} as Record<
+    MermaidMajor,
+    Record<RuleId | MermaidWarningId, RuleSeverity>
+  >;
+  // The per-code settings, sorted so two maps naming the same codes agree.
+  const codes = Object.keys(rules).filter(isMermaidWarningId).sort();
   for (const major of MERMAID_MAJORS) {
-    const severities = {} as Record<RuleId, RuleSeverity>;
+    const severities = {} as Record<RuleId | MermaidWarningId, RuleSeverity>;
     for (const id of ALL_RULE_IDS)
       severities[id] = severityOn(rules, id, major);
+    for (const id of codes) severities[id] = mermaidWarningSeverity(rules, id);
     result[major] = severities;
   }
   return result;

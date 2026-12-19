@@ -48,6 +48,14 @@ export interface Options {
   mermaid?: MermaidSetting;
 }
 
+/**
+ * The message to show for `d`. A mermaid 13 warning's id (`mermaid/<CODE>`)
+ * leads it: this host shows no rule id, and the id is what a `rules` entry
+ * or a suppression directive names to act on that one code.
+ */
+const withId = (d: { ruleId: string; message: string }): string =>
+  d.ruleId.startsWith('mermaid/') ? `${d.ruleId}: ${d.message}` : d.message;
+
 /** The `fmt` option as formatter options, or `undefined` when it is off. */
 function readFmt(fmt: Options['fmt']): FormatOptions | undefined {
   if (!fmt) return undefined;
@@ -106,7 +114,7 @@ const remarkLintMermaid = lintRule<Root, Options>(
           // Syntax errors always report; semantic warnings only in strict mode.
           if (d.severity === 'error' || strict) {
             file.message(
-              d.message,
+              withId(d),
               { line: d.line, column: d.column },
               'remark-lint:mermaid',
             );

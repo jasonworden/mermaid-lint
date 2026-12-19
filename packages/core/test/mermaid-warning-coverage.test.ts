@@ -1,6 +1,7 @@
 // How each rule in MERMAID_WARNING_OVERLAPS compares with the mermaid 13
 // warnings mapped to it (#439). Every case in the fixture is a diagram mermaid
-// accepts; it records the lines of the mapped warnings mermaid returns with
+// accepts; it records every occurrence of the mapped warnings mermaid-lint
+// reports (`mermaid/<CODE>`, one per defect, the `related` ones included) with
 // every rule of ours off, and the lines the rule reports with
 // `mermaid-warnings` off. The table below is derived from the cases, so a
 // mermaid bump or a rule change that moves a rule from one column to another
@@ -16,7 +17,7 @@ interface Case {
   rule: RuleId;
   name: string;
   body: string;
-  /** The mapped warnings mermaid returns: code and body line. */
+  /** Each occurrence of a mapped warning reported: code and body line. */
   mermaid: [code: string, line: number][];
   /** The body lines the rule reports. */
   ours: number[];
@@ -37,6 +38,7 @@ const only = (keep: (id: RuleId) => boolean) =>
   });
 const ONLY_MERMAID = only((id) => id === 'mermaid-warnings');
 const ONLY_OURS = only((id) => id !== 'mermaid-warnings');
+const ALL_ON = only(() => true);
 
 /** The mermaid codes mapped to `rule`. */
 const codesOf = (rule: RuleId) =>
@@ -56,10 +58,8 @@ async function probe(c: Case): Promise<Pick<Case, 'mermaid' | 'ours'>> {
   ).toEqual([]);
   return {
     mermaid: fromMermaid
-      .map((d): [string, number] => [
-        d.message.match(/\(([A-Z0-9_]+)\)$/)?.[1] ?? '',
-        d.line,
-      ])
+      .filter((d) => d.ruleId.startsWith('mermaid/'))
+      .map((d): [string, number] => [d.ruleId.slice('mermaid/'.length), d.line])
       .filter(([code]) => codes.has(code)),
     ours: fromOurs.filter((d) => d.ruleId === c.rule).map((d) => d.line),
   };
@@ -71,6 +71,7 @@ type Outcome =
   | 'mermaidOnly'
   | 'oursOnly'
   | 'oursOnMoreLines'
+  | 'mermaidOnMoreLines'
   | 'differentLines';
 
 function outcome(c: Pick<Case, 'mermaid' | 'ours'>): Outcome {
@@ -79,9 +80,11 @@ function outcome(c: Pick<Case, 'mermaid' | 'ours'>): Outcome {
   if (mermaid.join() === ours.join()) return 'sameLines';
   if (ours.length === 0) return 'mermaidOnly';
   if (mermaid.length === 0) return 'oursOnly';
-  return mermaid.every((line) => ours.includes(line))
-    ? 'oursOnMoreLines'
-    : 'differentLines';
+  if (mermaid.every((line) => ours.includes(line))) return 'oursOnMoreLines';
+  if (ours.every((line) => mermaid.includes(line))) {
+    return 'mermaidOnMoreLines';
+  }
+  return 'differentLines';
 }
 
 /**
@@ -89,32 +92,40 @@ function outcome(c: Pick<Case, 'mermaid' | 'ours'>): Outcome {
  *
  * - `mermaidOnly`: mermaid warns and the rule is silent.
  * - `oursOnly`: the rule reports and mermaid does not warn.
- * - `oursOnMoreLines`: mermaid raises one warning for several defects (the
- *   others are in its `related` ranges, which are not reported yet) and the
- *   rule reports each on its own line.
- * - `differentLines`: both report, and mermaid's line is not one of the
- *   rule's, so the warning is not dropped and the defect is reported twice.
+ * - `oursOnMoreLines`: both report, and the rule also flags a line mermaid
+ *   accepts (a sankey value of 0, which mermaid draws).
+ * - `mermaidOnMoreLines`: both report, and mermaid also warns about a line
+ *   the rule does not flag: a sankey value that is not a number, a wardley
+ *   link from a component to itself, or a repeated `set` counted under the
+ *   union rule because `VENN_DUPLICATE` maps to both venn rules.
+ * - `differentLines`: both report, each on a line the other does not: two
+ *   defects, each reported once (sankey `0` and `abc` in one diagram).
+ *
+ * Since each occurrence is its own finding, a defect the rule reports is
+ * never reported twice: every line in a `mermaid...` outcome is one the rule
+ * does not report.
  */
 const EXPECTED: Record<string, Partial<Record<Outcome, number>>> = {
-  'eventmodeling-invalid-flow': { oursOnly: 1, oursOnMoreLines: 2 },
-  'eventmodeling-undefined-frame': { mermaidOnly: 3, oursOnMoreLines: 2 },
+  'eventmodeling-invalid-flow': { oursOnly: 1 },
+  'eventmodeling-undefined-frame': { mermaidOnly: 3 },
   'gitgraph-duplicate-commit-id': { mermaidOnly: 1, oursOnly: 1 },
   'pie-duplicate-label': { mermaidOnly: 3, oursOnly: 1 },
-  'radar-curve-length-mismatch': { mermaidOnly: 5, oursOnMoreLines: 2 },
+  'radar-curve-length-mismatch': { mermaidOnly: 5 },
   'railroad-duplicate-rule': { mermaidOnly: 3 },
-  'requirement-duplicate-name': { oursOnly: 1, oursOnMoreLines: 3 },
-  'requirement-undefined-reference': { mermaidOnly: 1, oursOnMoreLines: 2 },
+  'requirement-duplicate-name': { oursOnly: 1 },
+  'requirement-undefined-reference': { mermaidOnly: 1 },
   'sankey-non-positive-value': {
     mermaidOnly: 5,
     oursOnly: 4,
-    oursOnMoreLines: 3,
-    differentLines: 3,
+    oursOnMoreLines: 1,
+    mermaidOnMoreLines: 3,
+    differentLines: 1,
   },
-  'venn-duplicate-set': { oursOnMoreLines: 2 },
-  'venn-duplicate-union': { oursOnMoreLines: 2, differentLines: 1 },
+  'venn-duplicate-set': {},
+  'venn-duplicate-union': { mermaidOnMoreLines: 2 },
   'venn-no-sets': {},
-  'venn-non-positive-size': { mermaidOnly: 2, oursOnly: 6, oursOnMoreLines: 3 },
-  'wardley-undefined-component': { mermaidOnly: 2, oursOnMoreLines: 10 },
+  'venn-non-positive-size': { mermaidOnly: 2, oursOnly: 6 },
+  'wardley-undefined-component': { mermaidOnly: 2, mermaidOnMoreLines: 2 },
 };
 
 describe('mermaid 13 warnings against the rules they overlap', () => {
@@ -135,6 +146,22 @@ describe('mermaid 13 warnings against the rules they overlap', () => {
           expect(await probe(c)).toEqual({ mermaid: c.mermaid, ours: c.ours });
         });
       }
+      it('reports no line twice with both on', async () => {
+        const codes = codesOf(rule);
+        for (const c of cases) {
+          const found = await lintMarkdown('a.mmd', c.body, {}, ALL_ON);
+          const ours = found
+            .filter((d) => d.ruleId === rule)
+            .map((d) => d.line);
+          const twice = found.filter(
+            (d) =>
+              d.ruleId.startsWith('mermaid/') &&
+              codes.has(d.ruleId.slice('mermaid/'.length)) &&
+              ours.includes(d.line),
+          );
+          expect(twice, c.name).toEqual([]);
+        }
+      });
       it('falls where the table says', () => {
         const counts: Partial<Record<Outcome, number>> = {};
         for (const c of cases) {

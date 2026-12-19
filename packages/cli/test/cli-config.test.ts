@@ -93,6 +93,70 @@ describe('mermaid-lint CLI', () => {
     expect(r.stderr).toContain('prefer-flowchart');
   });
 
+  describe('a mermaid warning code in rules', () => {
+    // mermaid 13 warns about the style; no rule of ours reports it.
+    const STYLE =
+      '```mermaid\nflowchart LR\n  accTitle: T\n  A --> B\n  style ghost fill:#cfc\n```\n';
+    const project = (rules: Record<string, string>) => {
+      const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      writeFileSync(
+        join(tmp, '.mermaidlintrc.json'),
+        JSON.stringify({ rules }),
+      );
+      writeFileSync(join(tmp, 'a.md'), STYLE);
+      return tmp;
+    };
+
+    it('reports the code under its own id, with no code after the message', () => {
+      const tmp = project({});
+      const text = run(['a.md'], tmp);
+      expect(text.status).toBe(0);
+      expect(text.stdout).toContain(
+        'a.md:5:9: warning: mermaid/STYLE_UNKNOWN_NODE: Style applied to unknown node "ghost".',
+      );
+      expect(text.stdout).not.toContain('(STYLE_UNKNOWN_NODE)');
+      const json = JSON.parse(run(['--format', 'json', 'a.md'], tmp).stdout);
+      expect(json.files[0].diagrams[0].warnings).toEqual([
+        expect.objectContaining({
+          ruleId: 'mermaid/STYLE_UNKNOWN_NODE',
+          line: 5,
+          column: 9,
+          severity: 'warning',
+        }),
+      ]);
+    });
+
+    it('sets that code apart from mermaid-warnings, either way', () => {
+      const promoted = run(
+        ['a.md'],
+        project({ 'mermaid/STYLE_UNKNOWN_NODE': 'error' }),
+      );
+      expect(promoted.status).toBe(1);
+      expect(promoted.stdout).toContain('error: mermaid/STYLE_UNKNOWN_NODE');
+      const silenced = run(
+        ['a.md'],
+        project({ 'mermaid/STYLE_UNKNOWN_NODE': 'off' }),
+      );
+      expect(silenced.stdout).not.toContain('STYLE_UNKNOWN_NODE');
+      const alone = run(
+        ['a.md'],
+        project({
+          'mermaid-warnings': 'off',
+          'mermaid/STYLE_UNKNOWN_NODE': 'warn',
+        }),
+      );
+      expect(alone.stdout).toContain('warning: mermaid/STYLE_UNKNOWN_NODE');
+    });
+
+    it('exits 2 on a malformed code', () => {
+      const r = run(['a.md'], project({ 'mermaid/style': 'off' }));
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain(
+        'rules has an unknown rule id "mermaid/style"',
+      );
+    });
+  });
+
   it('CLI --no-semantic suppresses warnings so config strict:true does not trigger exit 1', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
     writeFileSync(

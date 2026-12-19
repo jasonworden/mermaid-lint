@@ -134,12 +134,21 @@ interface CliRun {
  * per file so each file's exit status is its own.
  */
 function cliRuns(cwd: string): Map<string, CliRun> {
-  const rule = (id: string) => (SEMANTIC.has(id) ? id : 'syntax');
+  const rule = (id: string) =>
+    SEMANTIC.has(id)
+      ? id
+      : id.startsWith('mermaid/')
+        ? 'mermaid-warnings'
+        : 'syntax';
+  // The plugin's `mermaid-warnings` reports every mermaid code, the code
+  // leading its message.
   const finding = (w: CliFinding): Finding => ({
     line: w.line,
     column: w.column,
     ruleId: rule(w.ruleId),
-    message: w.message,
+    message: w.ruleId.startsWith('mermaid/')
+      ? `${w.ruleId.slice('mermaid/'.length)}: ${w.message}`
+      : w.message,
   });
   const runs = new Map<string, CliRun>();
   for (const name of Object.keys(FILES)) {

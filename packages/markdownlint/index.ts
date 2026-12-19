@@ -118,7 +118,21 @@ function validateDocument(
   return pending;
 }
 
-/** Report every diagnostic tagged with `ruleId` through markdownlint's onError. */
+/**
+ * The part of a mermaid 13 warning's id (`mermaid/<CODE>`) after `mermaid/`,
+ * or `undefined` for any other id.
+ */
+function mermaidCode(ruleId: string): string | undefined {
+  return ruleId.startsWith('mermaid/')
+    ? ruleId.slice('mermaid/'.length)
+    : undefined;
+}
+
+/**
+ * Report every diagnostic tagged with `ruleId` through markdownlint's onError.
+ * The rules are a fixed list, so `mermaid-warnings` reports every mermaid 13
+ * warning code (`mermaid/<CODE>`), with the code leading its detail.
+ */
 function reportMatching(
   diagnostics: Diagnostic[],
   ruleId: string,
@@ -126,12 +140,15 @@ function reportMatching(
   onError: RuleOnError,
 ): void {
   for (const d of diagnostics) {
-    if (d.ruleId !== ruleId) continue;
+    const code = mermaidCode(d.ruleId);
+    const owned =
+      code === undefined ? d.ruleId === ruleId : ruleId === 'mermaid-warnings';
+    if (!owned) continue;
     const errorLine = lines[d.line - 1] ?? '';
     const rangeLength = errorLine.length - d.column + 1;
     onError({
       lineNumber: d.line,
-      detail: d.message,
+      detail: code === undefined ? d.message : `${code}: ${d.message}`,
       ...(rangeLength > 0 ? { range: [d.column, rangeLength] } : {}),
     });
   }
