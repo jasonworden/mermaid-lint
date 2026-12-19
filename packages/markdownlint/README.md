@@ -275,6 +275,8 @@ It applies the same meaning-preserving corrections as the CLI's `--fix`:
 - insert a missing sequence-message colon (`A->>B msg` → `A->>B: msg`)
 - put a space after a state note's `:` (`note left of A:text` → `note left of A: text`),
   which mermaid would otherwise cut
+- rewrite a gantt `excludes` word mermaid ignores that can mean one day only
+  (`excludes weekend` → `excludes weekends`, `sat` → `saturday`)
 
 Only `mermaid-syntax` offers fixes. Other semantic checks (self-loops, duplicate ids, …)
 are reported but never auto-changed, and closing an unclosed fence stays CLI-only
@@ -299,7 +301,7 @@ You must **trust the workspace** — the extension blocks custom-rule JavaScript
 | ` ```mermaid ` blocks in Markdown (`.md`, `.markdown`, …) | ✅ | CLI, CI, and in-editor squiggles |
 | Standalone `.mmd` files | ❌ | markdownlint only processes Markdown; it never invokes the rules on `.mmd`. Use the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=mermaid-lint.mermaid-lint-vscode) for `.mmd` coverage in the editor. |
 | Zero-config editor setup | ❌ | Requires the [VS Code steps above](#vs-code-inline-squiggles-no-separate-extension) (npm install + setting + workspace trust). |
-| Autofix via `markdownlint-cli2 --fix` | ✅ | `mermaid-syntax` corrects mechanical issues (arrows, missing colons, a state note's colon); other semantic rules never autofix. |
+| Autofix via `markdownlint-cli2 --fix` | ✅ | `mermaid-syntax` corrects mechanical issues (arrows, missing colons, a state note's colon, gantt `excludes` words); other semantic rules never autofix. |
 | Unformatted diagrams | ✅ (opt-in) | `mermaid-format` reports each diagram `mermaid-lint fmt` would change. It is in `all`, not `recommended`, and never fixes; see [Reporting unformatted diagrams](#reporting-unformatted-diagrams-mermaid-format). |
 
 Requires `markdownlint >= 0.37.0` for async custom rule support. Validation is delegated to [`@mermaid-lint/core`](https://www.npmjs.com/package/@mermaid-lint/core).

@@ -191,6 +191,14 @@ describe('@mermaid-lint/textlint — autofix (--fix)', () => {
     );
   });
 
+  it('rewrites a gantt excludes word mermaid ignores', async () => {
+    const md =
+      '```mermaid\ngantt\n  excludes weekend\n  T : 2024-01-04, 4d\n```\n';
+    expect(await fix(md)).toBe(
+      '```mermaid\ngantt\n  excludes weekends\n  T : 2024-01-04, 4d\n```\n',
+    );
+  });
+
   it('puts a space after a state note colon', async () => {
     const md =
       '```mermaid\nstateDiagram-v2\n  A --> B\n  note left of A:hello\n```\n';

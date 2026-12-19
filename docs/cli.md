@@ -327,6 +327,8 @@ is never cached.
 - Insert missing sequence-message colons.
 - Put a space after the `:` of a state note mermaid would cut
   (`note left of A:text`, [`state-truncated-text`](semantic-rules.md)).
+- Rewrite a gantt `excludes` word mermaid ignores that can mean one day only
+  (`weekend`, `sat`, `sundays`; [`gantt-ignored-exclude`](semantic-rules.md)).
 - Close unclosed Markdown code fences when the CLI owns the file rewrite.
 
 Other semantic findings are reported but never auto-changed.

@@ -56,6 +56,21 @@ describe('mermaid-lint CLI', () => {
       expect(run(['--strict', file], dir).status).toBe(0);
     });
 
+    it('fixes a gantt excludes word mermaid ignores, and lints it clean', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      const file = join(dir, 'test.mmd');
+      writeFileSync(
+        file,
+        'gantt\n  dateFormat YYYY-MM-DD\n  excludes weekend\n  section S\n  T : 2024-01-04, 4d\n',
+      );
+      expect(run(['--strict', file], dir).status).toBe(1);
+      expect(run(['--fix', file], dir).status).toBe(0);
+      expect(readFileSync(file, 'utf8')).toBe(
+        'gantt\n  dateFormat YYYY-MM-DD\n  excludes weekends\n  section S\n  T : 2024-01-04, 4d\n',
+      );
+      expect(run(['--strict', file], dir).status).toBe(0);
+    });
+
     it('exits 0 when file was already valid (nothing to fix)', () => {
       const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
       const file = join(dir, 'test.md');

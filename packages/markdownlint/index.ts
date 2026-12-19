@@ -421,6 +421,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'gantt-undefined-dependency':
     'Mermaid: a gantt task depends on an undefined task id',
   'gantt-empty-section': 'Mermaid: a gantt section has no tasks',
+  'gantt-ignored-exclude':
+    'Mermaid: mermaid ignores a word in a gantt excludes list',
   'requirement-duplicate-name':
     'Mermaid: a requirement or element name is defined more than once',
   'requirement-duplicate-id':

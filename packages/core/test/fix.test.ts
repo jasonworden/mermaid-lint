@@ -352,3 +352,32 @@ describe('state note colon (via fixBlockBody)', () => {
     );
   });
 });
+
+describe('gantt excludes words (via fixBlockBody)', () => {
+  it('rewrites the words that mean one day only, keeping the rest', () => {
+    const body =
+      'gantt\n  dateFormat YYYY-MM-DD\n  excludes weekend, Sat sundays, satruday, 2024-01-05 %% weekend\n  T : 2024-01-04, 4d';
+    const fixed = fixBlockBody(body);
+    expect(fixed).toBe(
+      'gantt\n  dateFormat YYYY-MM-DD\n  excludes weekends, saturday sunday, satruday, 2024-01-05 %% weekend\n  T : 2024-01-04, 4d',
+    );
+    expect(fixed.split('\n')).toHaveLength(4);
+    expect(fixBlockBody(fixed)).toBe(fixed);
+  });
+
+  it('leaves CRLF, comments, frontmatter and other types alone', () => {
+    expect(fixBlockBody('gantt\r\n  excludes weekend\r\n')).toBe(
+      'gantt\r\n  excludes weekends\r\n',
+    );
+    for (const body of [
+      'gantt\n  %% excludes weekend',
+      'gantt\n  excludes weekends, friday',
+      'flowchart LR\n  excludes weekend',
+    ]) {
+      expect(fixBlockBody(body)).toBe(body);
+    }
+    expect(
+      fixBlockBody('---\ntitle: excludes weekend\n---\ngantt\n  excludes sun'),
+    ).toBe('---\ntitle: excludes weekend\n---\ngantt\n  excludes sunday');
+  });
+});

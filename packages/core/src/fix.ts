@@ -103,10 +103,68 @@ function fixSequenceColons(body: string): string {
 export const STATE_NOTE_TIGHT_COLON_RE =
   /^(\s*note\s+(?:left|right)\s+of\s+[^\s:"]+:)(\S.*?)(\r?)$/;
 
+/**
+ * A gantt `excludes` line. mermaid lower-cases its list, splits it on blanks
+ * and commas, and stops at a `%%` comment. Captures [1]=the keyword and its
+ * blanks, [2]=the list, [3]=the rest (a comment, a CRLF line's `\r`).
+ *
+ * @internal — shared with the `gantt-ignored-exclude` rule.
+ */
+export const GANTT_EXCLUDES_RE = /^(\s*excludes[ \t]+)(.*?)((?:%%.*)?\r?)$/i;
+
+const WEEKDAY_NAMES = [
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday',
+];
+
+/** The words of an `excludes` list that mermaid 12 and 13 act on. */
+export const GANTT_EXCLUDE_WORDS: ReadonlySet<string> = new Set([
+  'weekends',
+  ...WEEKDAY_NAMES,
+]);
+
+/**
+ * The words mermaid ignores in an `excludes` list that can mean one thing
+ * only: `weekend`, a day's usual abbreviation, or a day name in the plural.
+ *
+ * @internal — shared with the `gantt-ignored-exclude` rule.
+ */
+export const GANTT_EXCLUDE_FIXES: ReadonlyMap<string, string> = new Map([
+  ['weekend', 'weekends'],
+  ['mon', 'monday'],
+  ['tue', 'tuesday'],
+  ['tues', 'tuesday'],
+  ['wed', 'wednesday'],
+  ['weds', 'wednesday'],
+  ['thu', 'thursday'],
+  ['thur', 'thursday'],
+  ['thurs', 'thursday'],
+  ['fri', 'friday'],
+  ['sat', 'saturday'],
+  ['sun', 'sunday'],
+  ...WEEKDAY_NAMES.map((d): [string, string] => [`${d}s`, d]),
+]);
+
+function fixGanttExcludes(line: string): string {
+  const m = GANTT_EXCLUDES_RE.exec(line);
+  if (m === null) return line;
+  const list = m[2].replace(
+    /[^\s,]+/g,
+    (word) => GANTT_EXCLUDE_FIXES.get(word.toLowerCase()) ?? word,
+  );
+  return `${m[1]}${list}${m[3]}`;
+}
+
 /** Line fixes for the diagnostics semantic rules raise, by diagram keyword. */
 const RULE_LINE_FIXES: Record<string, ((line: string) => string)[]> = {
   stateDiagram: [fixStateNoteColon],
   'stateDiagram-v2': [fixStateNoteColon],
+  gantt: [fixGanttExcludes],
 };
 
 function fixStateNoteColon(line: string): string {
@@ -205,7 +263,8 @@ function fixMmd(src: string): string {
  *
  * It applies only the body-local rewrites — normalizing flowchart arrows (`->`
  * to `-->`), inserting missing sequence-message colons, and the one-token
- * corrections some semantic rules name (a blank after a state note's `:`) —
+ * corrections some semantic rules name (a blank after a state note's `:`, a
+ * gantt `excludes` word mermaid ignores that can mean one day only) —
  * re-running until the output stabilizes (max 10 passes). `%%` comments and a leading YAML
  * frontmatter block are left byte-identical. Unlike {@link fixText} it does no
  * fence-level work (closing unclosed fences is a document-structure concern, not

@@ -85,6 +85,7 @@ export type RuleId =
   | 'gantt-duplicate-task-id'
   | 'gantt-undefined-dependency'
   | 'gantt-empty-section'
+  | 'gantt-ignored-exclude'
   | 'requirement-duplicate-name'
   | 'requirement-duplicate-id'
   | 'requirement-undefined-reference'
@@ -1030,6 +1031,12 @@ export const RULE_METADATA = {
     defaultSeverity: 'warn',
     description:
       'A `section` with no tasks; renders as an empty section header',
+    docsScope: 'gantt',
+  },
+  'gantt-ignored-exclude': {
+    defaultSeverity: 'warn',
+    description:
+      'A word in `excludes` that mermaid 12 and 13 ignore (`weekend`, `sat`, `sundays`, a misspelling): they read only `weekends`, full day names and dates. `--fix` rewrites the words that can mean one day only',
     docsScope: 'gantt',
   },
   'requirement-duplicate-name': {

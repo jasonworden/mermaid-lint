@@ -38,6 +38,7 @@ import {
 import {
   ganttDuplicateTaskId,
   ganttEmptySection,
+  ganttIgnoredExclude,
   ganttUndefinedDependency,
 } from './rules/gantt.js';
 import {
@@ -270,4 +271,5 @@ export const RULES: Rule[] = [
   unclosedAccDescr,
   trailingCommentDrawn,
   stateTruncatedText,
+  ganttIgnoredExclude,
 ];

@@ -2480,4 +2480,39 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
       ),
     ).toEqual(['ello']);
   }, 60_000);
+  it('ignores gantt excludes words other than weekends, day names and dates (gantt-ignored-exclude)', async () => {
+    // "mermaid ignores `weekend` in this `excludes` list, so the schedule
+    // runs through that day", and the fixed words take effect.
+    const chart = (list: string) =>
+      `gantt\n  dateFormat YYYY-MM-DD\n  excludes ${list}\n  section S\n  R : 2024-01-02, 2024-01-20\n  T : 2024-01-04, 4d`;
+    const width13 = async (list: string) =>
+      [
+        ...(await svg13(chart(list))).matchAll(
+          /<rect[^>]*class="task[^"]*"[^>]*>/g,
+        ),
+      ].map((m) => Number(/width="([^"]*)"/.exec(m[0])?.[1]))[1];
+    const end12 = async (list: string) =>
+      (await probeDb<{ getTasks(): { endTime: Date }[] }>(chart(list)))
+        .getTasks()[1]
+        .endTime.toISOString()
+        .slice(0, 10);
+    for (const ignored of ['2023-01-01', 'weekend', 'sat, sun', 'sundays']) {
+      expect(await end12(ignored), ignored).toBe('2024-01-08');
+    }
+    expect(await end12('weekends')).toBe('2024-01-10');
+    expect(await end12('saturday, sunday')).toBe('2024-01-10');
+    const none = await width13('2023-01-01');
+    for (const ignored of [
+      'weekend',
+      'sat, sun',
+      'sundays',
+      'satruday',
+      'Fri',
+    ]) {
+      expect(await width13(ignored), ignored).toBe(none);
+    }
+    expect(await width13('weekends')).toBeGreaterThan(none);
+    expect(await width13('Saturday SUNDAY')).toBe(await width13('weekends'));
+    expect(await width13('friday')).toBeGreaterThan(none);
+  }, 60_000);
 });
