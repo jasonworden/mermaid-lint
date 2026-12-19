@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ALL_RULE_IDS } from '@mermaid-lint/core';
+import { ALL_RULE_IDS, explainRule } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import { isExternal } from '../src/rehype-external-links';
 import { SIDEBAR_CURRENT_SCRIPT } from '../src/sidebar-current';
@@ -60,9 +60,16 @@ describe('rule pages', () => {
         const file = join(dist, 'rules', ruleId, 'index.html');
         expect(existsSync(file), ruleId).toBe(true);
         const html = readFileSync(file, 'utf8');
-        // The linter's own output for the incorrect example.
+        // The linter's own output for the incorrect example, linted with the
+        // bundled mermaid 13. A rule for mermaid 12 alone does not run there,
+        // so its page says that instead.
         // `includes`, not `toContain`: a failure must not print the page.
-        expect(html.includes(`: ${ruleId}: `), `${ruleId} output`).toBe(true);
+        const { majors } = explainRule(ruleId);
+        const shown =
+          majors === undefined || majors.includes(13)
+            ? `: ${ruleId}: `
+            : 'This rule runs only when';
+        expect(html.includes(shown), `${ruleId} output`).toBe(true);
         expect(
           index.includes(`href="/rules/${ruleId}/"`),
           `${ruleId} index link`,
