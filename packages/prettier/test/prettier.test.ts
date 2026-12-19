@@ -226,6 +226,16 @@ const FIXTURES: Record<string, string> = {
     '```',
     '',
   ].join('\n'),
+  'styles.md': [
+    '```mermaid',
+    'swimlane-beta',
+    'a --> b',
+    'classDef c fill:#f00, ',
+    'stroke:#0f0',
+    'class a c',
+    '```',
+    '',
+  ].join('\n'),
   'formatted.md': [
     '```mermaid',
     'flowchart TD',

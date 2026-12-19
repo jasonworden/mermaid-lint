@@ -237,6 +237,21 @@ const TEXT_FIXTURES: [string, string][] = [
     'xychart blank lines after a context',
     lines('xychart', 'x-axis A; line [1]; line [2]', '', '', 'title Q1'),
   ],
+  // A style list's trailing blank carries it on into the next line.
+  [
+    'swimlane style list over lines',
+    lines(
+      'swimlane-beta',
+      'subgraph S',
+      'a --> b',
+      'end',
+      'style a fill:#f00, ',
+      'stroke:#0f0',
+      'classDef c fill:#00f, ',
+      '  color:#fff',
+      'class b c',
+    ),
+  ],
   // mermaid keeps a linkStyle's trailing spaces in the edge's style.
   [
     'flowchart linkStyle followed by spaces',

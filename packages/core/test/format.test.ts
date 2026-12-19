@@ -93,7 +93,7 @@ describe('formatBlockBody', () => {
   it('only touches whitespace: statement text is never rewritten', () => {
     const input = lines(
       'flowchart LR',
-      '  A["two  spaces"] --> B[ padded ]   ',
+      '  A["two  spaces"] --> B[ padded ]',
       '  B -->| yes | C( round )',
     );
     expect(formatBlockBody(input)).toBe(
@@ -247,13 +247,7 @@ describe('formatBlockBody', () => {
   ])(
     'keeps the trailing whitespace of a subgraph header with %s',
     (_, header) => {
-      const input = lines(
-        'flowchart TD',
-        `  ${header}`,
-        'A  ',
-        'end',
-        'B --> S',
-      );
+      const input = lines('flowchart TD', `  ${header}`, 'A', 'end', 'B --> S');
       expect(formatBlockBody(input)).toBe(
         lines(
           'flowchart TD',
@@ -265,6 +259,47 @@ describe('formatBlockBody', () => {
       );
     },
   );
+
+  // The flowchart lexer reads a style list's whitespace with the line break
+  // in it: `fill:#f00, ` runs on into the next line, where `fill:#f00,` ends
+  // the statement and fails to parse. So every flowchart line keeps its tail.
+  it.each([
+    ['flowchart-elk LR', 'classDef c fill:#f00, ', 'class A c'],
+    ['swimlane-beta', 'classDef c fill:#f00, ', 'class A c'],
+    ['swimlane-beta', 'style A fill:#f00, ', 'A --> B'],
+    ['flowchart LR', 'classDef c fill:#f00, ', 'class A c'],
+    ['graph TD', 'style A fill:#f00,\t', 'A --> B'],
+  ])(
+    'keeps the tail of a %s style list continued on the next line',
+    (header, stmt, last) => {
+      const input = lines(
+        header,
+        '  A',
+        `  ${stmt}`,
+        '  stroke:#0f0',
+        `  ${last}`,
+      );
+      expect(formatBlockBody(input)).toBe(
+        lines(header, '    A', `    ${stmt}`, '    stroke:#0f0', `    ${last}`),
+      );
+    },
+  );
+
+  it.each([
+    'flowchart-elk LR\n  A\n  classDef c fill:#f00, \n  stroke:#0f0\n  class A c',
+    'swimlane-beta\n  a\n  style a fill:#f00, \n  stroke:#0f0',
+    'flowchart LR\n  A --> B\n  classDef c fill:#f00, \n  stroke:#0f0',
+  ])('keeps %j valid', async (input) => {
+    expect((await validateWithMermaidJS(input)).ok).toBe(true);
+    expect((await validateWithMermaidJS(formatBlockBody(input))).ok).toBe(true);
+  });
+
+  it('keeps the tail of every flowchart line', () => {
+    const input = lines('flowchart TD', 'A --> B  ', '  click A cb\t', 'B');
+    expect(formatBlockBody(input)).toBe(
+      lines('flowchart TD', '    A --> B  ', '    click A cb\t', '    B'),
+    );
+  });
 
   it('indents class bodies and namespaces by braces', () => {
     const input = lines(

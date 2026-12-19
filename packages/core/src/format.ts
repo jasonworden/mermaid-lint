@@ -649,13 +649,11 @@ function countQuotes(s: string): number {
  * `securityLevel: 'loose'` a class `style` line carries its trailing spaces
  * into the SVG's style attribute, and an ER `classDef` or `style` line with
  * trailing spaces styles its entities differently from the trimmed line. A C4
- * `title` keeps its trailing spaces in the SVG's text, and a flowchart
- * `linkStyle` keeps them in its edge's style, at any security level.
+ * `title` keeps its trailing spaces in the SVG's text.
  *
  * In some families every line keeps its tail ({@link KEEPS_EVERY_TAIL}).
  */
 function tailRenders(trimmed: string, family: Family): boolean {
-  if (family === 'flowchart') return /^linkStyle\s/.test(trimmed);
   if (family === 'class') return /^style\s/.test(trimmed);
   if (family === 'er') return /^(?:classDef|style)\s/.test(trimmed);
   if (family === 'c4') return /^title\s/.test(trimmed);
@@ -670,10 +668,10 @@ function tailRenders(trimmed: string, family: Family): boolean {
 /**
  * Whether a line is kept exactly as written, indentation and tail included.
  *
- * - A `%%{ … }%%` directive in a family that keeps every tail
- *   ({@link KEEPS_EVERY_TAIL}): mermaid strips it before parsing, and those
- *   lexers read the whitespace it leaves (gantt rejects one that ends the
- *   text with no trailing space; xychart counts the line breaks around it).
+ * - A `%%{ … }%%` directive in a family of {@link READS_DIRECTIVE_BLANKS}:
+ *   mermaid strips it before parsing, and those lexers read the whitespace
+ *   it leaves (gantt rejects one that ends the text with no trailing space;
+ *   xychart counts the line breaks around it).
  * - A flowchart or agentflow `accTitle:` or `accDescr:` line whose text
  *   holds `direction` and a word, which mermaid reads as written only at
  *   the start of a line.
@@ -684,7 +682,9 @@ function tailRenders(trimmed: string, family: Family): boolean {
  *   closer counts only at the start of a line.
  */
 function isVerbatim(trimmed: string, family: Family): boolean {
-  if (trimmed.startsWith('%%{') && KEEPS_EVERY_TAIL.has(family)) return true;
+  if (trimmed.startsWith('%%{') && READS_DIRECTIVE_BLANKS.has(family)) {
+    return true;
+  }
   // A line starting with one `%` is no statement in any type, and gantt
   // reads a directive after an indented one differently.
   if (trimmed.startsWith('%') && !trimmed.startsWith('%%')) return true;
@@ -731,8 +731,32 @@ const trimLineEnd = (s: string) => s.replace(/[ \t]+$/, '');
  * alone is a value. And agentflow keeps a style's trailing spaces wherever it
  * sits (after a `;`, past a directive), reads `flow ` as a flow with no id,
  * and rejects them after `connector`, `global`, `end` and `click`.
+ *
+ * The flowchart lexer (flowchart, graph, flowchart-elk, swimlane) reads a
+ * style list's whitespace with the line break in it, so `classDef c fill:#f00, `
+ * runs on into the next line's `stroke:#0f0` where `fill:#f00,` ends the
+ * statement and fails; it reads a subgraph header's trailing whitespace
+ * (`subgraph S ` gets a generated id instead of S, and `subgraph S [T] ` fails
+ * to parse, #283), keeps a `linkStyle`'s and a `classDef`'s in its style, and
+ * accepts or rejects `click` and `class` statements by it.
  */
 const KEEPS_EVERY_TAIL: ReadonlySet<Family> = new Set<Family>([
+  'flowchart',
+  'gantt',
+  'journey',
+  'timeline',
+  'flat',
+  'xychart',
+  'sankey',
+  'agentflow',
+]);
+
+/**
+ * The families whose lexers read the whitespace a stripped `%%{ … }%%`
+ * directive leaves behind, so a directive line is kept exactly as written
+ * ({@link isVerbatim}).
+ */
+const READS_DIRECTIVE_BLANKS: ReadonlySet<Family> = new Set<Family>([
   'gantt',
   'journey',
   'timeline',
@@ -1018,13 +1042,8 @@ function layoutBody(
 
     region = openRegion(trimmed, family);
     // A line that opens a text region keeps its tail: its trailing whitespace
-    // may be inside the string it opens. So does a flowchart subgraph header,
-    // whose trailing whitespace mermaid reads: `subgraph S ` gets a generated
-    // id instead of S, and `subgraph S [T] ` fails to parse (#283).
-    const keepsTail =
-      region !== null ||
-      (family === 'flowchart' && change.open) ||
-      tailRenders(trimmed, family);
+    // may be inside the string it opens.
+    const keepsTail = region !== null || tailRenders(trimmed, family);
     if (isVerbatim(trimmed, family)) {
       out.push(line);
     } else if (LIGHT_FAMILIES.has(family)) {
