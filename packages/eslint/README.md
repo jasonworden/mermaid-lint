@@ -256,17 +256,15 @@ and
 
 ### `mermaid-warnings` and the shared pass
 
-The plugin lints each file in one pass with every core rule on, and each
-ESLint rule reports only its own findings. Core leaves a mermaid warning out
-where one of its own rules reports the same defect on the same line (a
-repeated pie label is both mermaid's `PIE_DUPLICATE_SLICE` and
-`pie-duplicate-label`), so the defect is reported once. In that pass the
-specific rule always runs, so the warning is always left out: if you turn
-the specific rule `off` in ESLint (`mermaid-lint/pie-duplicate-label` here),
-nothing reports that defect. The CLI, with that rule `off`, would report it
-as `mermaid/<CODE>`. To see it, leave the specific rule on, or run the
-CLI. The pairs are `MERMAID_WARNING_OVERLAPS` in
-`packages/core/src/validate13.ts`.
+The plugin lints each file in one pass, and each ESLint rule reports only
+its own findings. Core leaves a mermaid warning out where one of its own
+rules reports the same defect on the same line (a repeated pie label is both
+mermaid's `PIE_DUPLICATE_SLICE` and `pie-duplicate-label`), so the defect is
+reported once. In that pass such a rule runs only when its ESLint rule is on:
+turn `mermaid-lint/pie-duplicate-label` `off`, and
+`mermaid-lint/mermaid-warnings` reports the defect as `PIE_DUPLICATE_SLICE`,
+as the CLI does with that rule `off`. The pairs are
+`MERMAID_WARNING_OVERLAPS` in `packages/core/src/validate13.ts`.
 
 The seven rules mermaid 13 reports in their place (`venn-no-sets`, `venn-duplicate-set`, `venn-duplicate-union`, `wardley-undefined-component`, `eventmodeling-undefined-frame`, `requirement-undefined-reference` and `railroad-duplicate-rule`)
 are the exception: the shared pass leaves them at core's default, `off` on

@@ -7,6 +7,7 @@ import {
   type ResolvedRules,
   type RuleId,
   bodyLineToFileLine,
+  coversMermaidWarnings,
   defaultSeverityOn,
   extractMermaidBlocks,
   fixBlockBody,
@@ -49,7 +50,8 @@ function mermaid13ReportsIt(id: RuleId): boolean {
 }
 
 /**
- * Turn every core semantic rule to a surfacing severity for the shared pass.
+ * Turn every core semantic rule to a surfacing severity for the shared pass
+ * (its `rules` configuration, adjusted per document by `rulesFor`).
  * Severity is irrelevant downstream — each rule filters by `ruleId` and reports
  * whatever it owns — so registration, not severity, is the real gate. A rule
  * `off` by default on mermaid 13 for being no defect there
@@ -62,14 +64,12 @@ function mermaid13ReportsIt(id: RuleId): boolean {
  * mermaid's warning for it, so `recommended`, which leaves the rule out, would
  * report the defect nowhere.
  */
-const ALL_ON: ResolvedRules = resolveRules({
-  rules: Object.fromEntries(
-    ALL_RULE_IDS.filter((id) => !mermaid13ReportsIt(id)).map((id) => [
-      id,
-      'error',
-    ]),
-  ),
-});
+const ALL_ON: Readonly<Record<string, 'error'>> = Object.fromEntries(
+  ALL_RULE_IDS.filter((id) => !mermaid13ReportsIt(id)).map((id) => [
+    id,
+    'error',
+  ]),
+);
 
 /**
  * Read an optional `fences` array from a rule's markdownlint config, e.g.
@@ -116,6 +116,49 @@ function readRender(ruleName: string, config: unknown): boolean {
   return render === true;
 }
 
+/**
+ * The core rule ids registered and enabled for a document, keyed on its
+ * `lines` array (see below). Each rule adds its id as its function starts.
+ */
+const activeRules = new WeakMap<readonly string[], Set<string>>();
+
+function markActive(lines: readonly string[], ruleId: string): void {
+  let ids = activeRules.get(lines);
+  if (ids === undefined) {
+    ids = new Set();
+    activeRules.set(lines, ids);
+  }
+  ids.add(ruleId);
+}
+
+/**
+ * {@link ALL_ON} for one document: a rule whose finding stands in for a
+ * mermaid warning (`coversMermaidWarnings`) is `off` when it is not
+ * registered and enabled, so core keeps the warning and `mermaid-warnings`
+ * reports it, as the CLI does with that rule `off`. With the rule there, core
+ * leaves the warning out and the rule reports the defect once.
+ */
+function rulesFor(ids: ReadonlySet<string> | undefined): ResolvedRules {
+  // Through `resolveRules`, so a rule left out stays at its default for the
+  // major that parses the block (see `ResolvedRules`).
+  const rules: Record<string, 'error' | 'off'> = { ...ALL_ON };
+  for (const id of ALL_RULE_IDS) {
+    if (coversMermaidWarnings(id) && !mermaid13ReportsIt(id) && !ids?.has(id)) {
+      rules[id] = 'off';
+    }
+  }
+  return resolveRules({ rules });
+}
+
+/**
+ * Resolves after every rule markdownlint is running on the document has
+ * started. markdownlint starts each asynchronous rule in its own microtask,
+ * all queued at once, so they have all run their first, synchronous step
+ * before a macrotask does.
+ */
+const afterEveryRuleStarted = (): Promise<void> =>
+  new Promise((resolve) => setImmediate(resolve));
+
 // Shared, memoized validation. markdownlint invokes each registered rule's
 // function independently for a file, but validation (mermaid.js parsing every
 // block) is expensive — re-running it per rule would be an N× cliff. markdownlint
@@ -123,6 +166,8 @@ function readRender(ruleName: string, config: unknown): boolean {
 // key an in-flight-Promise cache on that reference (via WeakMap, so the entry is
 // GC'd with the file) with a small per-`fences`-`mermaid`-and-`render` sub-map. Net: one validation —
 // and one document join — per file, no matter how many rules are registered.
+// The pass waits until every rule has started, so it knows which are
+// registered (see `rulesFor`).
 const validationCache = new WeakMap<
   readonly string[],
   Map<string, Promise<Diagnostic[]>>
@@ -144,16 +189,15 @@ function validateDocument(
   const key = `${fencesKey}|${mermaid ?? 'bundled'}|${render}`;
   let pending = byFences.get(key);
   if (!pending) {
-    pending = lintMarkdown(
-      name,
-      lines.join('\n'),
-      {
-        ...(fences ? { fences } : {}),
-        // Read at lint time: the project is wherever the linter runs.
-        mermaid: mermaidSource(mermaid, process.cwd()),
-        render,
-      },
-      ALL_ON,
+    // Read at lint time: the project is wherever the linter runs.
+    const source = mermaidSource(mermaid, process.cwd());
+    pending = afterEveryRuleStarted().then(() =>
+      lintMarkdown(
+        name,
+        lines.join('\n'),
+        { ...(fences ? { fences } : {}), mermaid: source, render },
+        rulesFor(activeRules.get(lines)),
+      ),
     );
     byFences.set(key, pending);
   }
@@ -290,6 +334,8 @@ function makeRule(name: string, ruleId: string, description: string): Rule {
       params: RuleParams,
       onError: RuleOnError,
     ): Promise<void> => {
+      // First, before any await: the shared pass reads it.
+      markActive(params.lines, ruleId);
       const fences = readFences(params.config);
       const diagnostics = await validateDocument(
         params.name,

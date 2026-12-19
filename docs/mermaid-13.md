@@ -156,12 +156,13 @@ docs/flow.mmd:3:9: warning: mermaid/STYLE_UNKNOWN_NODE: Style applied to unknown
   `mermaid-warnings` rule reports every code, with the code leading the
   message (`STYLE_UNKNOWN_NODE: Style applied ...`), and a single code cannot
   be turned off there (a directive naming it still works). They also run one
-  shared pass per file with every rule on, and each of their rules reports
-  its own findings. There the rule that overlaps a warning always runs, so
-  the warning is always left out: with that rule not registered
-  (markdownlint) or off (ESLint), nothing reports the defect, where the CLI
-  would report it as `mermaid/<CODE>`. Turn the specific rule on, or use the
-  CLI, to see it. The exception is the rules mermaid 13 reports in their
+  shared pass per file, and each of their rules reports its own findings. A
+  rule that overlaps a warning runs in that pass only when it is registered
+  (markdownlint) or on (ESLint), so with it left out or off the warning is
+  kept and `mermaid-warnings` reports the defect, as the CLI reports it as
+  `mermaid/<CODE>` with that rule `off`. With the rule on, it reports the
+  defect once and the warning is left out. The exception is the rules
+  mermaid 13 reports in their
   place: the shared pass leaves those at their defaults, so on 13
   `mermaid-warnings` reports their defects and the rule itself reports
   nothing, even when registered or turned on.

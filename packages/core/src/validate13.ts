@@ -473,6 +473,24 @@ export function overlappingMermaidWarnings(
   return [...new Set(ids)];
 }
 
+/**
+ * Whether a finding of `ruleId` can stand in for a mermaid 13 warning, so that
+ * core leaves the warning out (see {@link MERMAID_WARNING_OVERLAPS}, and
+ * `RANGELESS_OVERLAPS` for the render check). An integration that runs one
+ * shared pass for several host rules turns such a rule `off` in that pass when
+ * the host has it off, so the warning is reported in its place, as the CLI
+ * reports it with the rule `off`.
+ *
+ * @param ruleId - A semantic rule id.
+ * @public
+ */
+export function coversMermaidWarnings(ruleId: RuleId): boolean {
+  return (
+    Object.values(MERMAID_WARNING_OVERLAPS).includes(ruleId) ||
+    Object.values(RANGELESS_OVERLAPS).includes(ruleId)
+  );
+}
+
 /** The rule of mermaid-lint's own that reports what `warning` names, if any. */
 function overlappingRule(
   warning: Mermaid13Warning,

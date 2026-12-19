@@ -4,6 +4,7 @@ import {
   type FenceMarker,
   type ResolvedRules,
   type RuleId,
+  coversMermaidWarnings,
   defaultSeverityOn,
   lintDocumentSync,
   overlappingMermaidWarnings,
@@ -29,8 +30,9 @@ function mermaid13ReportsIt(id: RuleId): boolean {
 /**
  * Every core rule at a reporting severity for the one shared pass. Each ESLint
  * rule then reports only its own findings, so ESLint's severity, not this
- * one, decides what the user sees. Resolved as configuration, so a rule that
- * is off by default on mermaid 13 for being no defect there
+ * one, decides what the user sees. It is the shared pass's `rules`
+ * configuration, adjusted per file by {@link rulesFor}, so a rule that is off
+ * by default on mermaid 13 for being no defect there
  * (`frontmatter-must-be-first`) runs too.
  *
  * The rules mermaid 13 reports itself stay at their defaults, `off` on 13, so
@@ -39,14 +41,51 @@ function mermaid13ReportsIt(id: RuleId): boolean {
  * mermaid's warning for it, so `configs.recommended`, which turns the rule
  * off, would report the defect nowhere.
  */
-const ALL_ON: ResolvedRules = resolveRules({
-  rules: Object.fromEntries(
-    ALL_RULE_IDS.filter((id) => !mermaid13ReportsIt(id)).map((id) => [
-      id,
-      'error',
-    ]),
-  ),
-});
+const ALL_ON: Readonly<Record<string, 'error'>> = Object.fromEntries(
+  ALL_RULE_IDS.filter((id) => !mermaid13ReportsIt(id)).map((id) => [
+    id,
+    'error',
+  ]),
+);
+
+/**
+ * The core rule ids whose ESLint rule is on for a source code object. ESLint
+ * calls every enabled rule's `create` for a file before any listener runs, so
+ * the set is complete by the time the first rule asks for the pass.
+ */
+const active = new WeakMap<object, Set<string>>();
+
+/**
+ * Record that the ESLint rule for core rule `id` is on for `sourceCode`.
+ * Called from each rule's `create`.
+ */
+export function markActive(sourceCode: object, id: string): void {
+  let ids = active.get(sourceCode);
+  if (ids === undefined) {
+    ids = new Set();
+    active.set(sourceCode, ids);
+  }
+  ids.add(id);
+}
+
+/**
+ * {@link ALL_ON} for one file: a rule whose finding stands in for a mermaid
+ * warning (`coversMermaidWarnings`) is `off` when its ESLint rule is, so core
+ * keeps the warning and `mermaid-lint/mermaid-warnings` reports it, as the CLI
+ * does with that rule `off`. With the rule on, core leaves the warning out and
+ * the rule reports the defect once.
+ */
+function rulesFor(ids: ReadonlySet<string> | undefined): ResolvedRules {
+  // Through `resolveRules`, so a rule left out stays at its default for the
+  // major that parses the block (see `ResolvedRules`).
+  const rules: Record<string, 'error' | 'off'> = { ...ALL_ON };
+  for (const id of ALL_RULE_IDS) {
+    if (coversMermaidWarnings(id) && !mermaid13ReportsIt(id) && !ids?.has(id)) {
+      rules[id] = 'off';
+    }
+  }
+  return resolveRules({ rules });
+}
 
 /**
  * Core's pass per source code object. ESLint gives every rule the same object
@@ -87,7 +126,7 @@ export function diagnosticsFor(
     injected.start === 0 ? text : text.slice(injected.start),
     handle,
     fences ? { fences } : {},
-    ALL_ON,
+    rulesFor(active.get(sourceCode)),
   );
   const diagnostics = [
     ...result.blocks.flatMap((b) => b.diagnostics),

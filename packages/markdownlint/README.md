@@ -85,17 +85,16 @@ reported by `mermaid-warnings`, as the CLI reports them by default; see
 
 ### `mermaid-warnings` and the shared pass
 
-Every registered rule reads one validation pass per document, run with every
-core rule on, and each rule reports only its own findings. Core leaves a
-mermaid warning out where one of its own rules reports the same defect on the
-same line (a repeated pie label is both mermaid's `PIE_DUPLICATE_SLICE` and
-`pie-duplicate-label`), so the defect is reported once. In that pass the
-specific rule always runs, so the warning is always left out: if you register
-`mermaid-warnings` but not the specific rule, nothing reports that defect.
-The CLI, with the specific rule `off`, would report it as `mermaid/<CODE>`.
-To see it, register the specific rule (`mermaid-pie-duplicate-label` here, or
-use `all`), or run the CLI. The pairs are `MERMAID_WARNING_OVERLAPS` in
-`packages/core/src/validate13.ts`.
+Every registered rule reads one validation pass per document, and each rule
+reports only its own findings. Core leaves a mermaid warning out where one of
+its own rules reports the same defect on the same line (a repeated pie label
+is both mermaid's `PIE_DUPLICATE_SLICE` and `pie-duplicate-label`), so the
+defect is reported once. In that pass such a rule runs only when it is
+registered and enabled: register `mermaid-warnings` but not
+`mermaid-pie-duplicate-label`, and `mermaid-warnings` reports the defect as
+`PIE_DUPLICATE_SLICE`, as the CLI does with `pie-duplicate-label` `off`;
+register both, and `mermaid-pie-duplicate-label` reports it. The pairs are
+`MERMAID_WARNING_OVERLAPS` in `packages/core/src/validate13.ts`.
 
 The seven rules mermaid 13 reports in their place are the exception: the
 shared pass leaves them at core's default, `off` on mermaid 13 and on with
