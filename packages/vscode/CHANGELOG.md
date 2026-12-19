@@ -12,6 +12,11 @@
   rejects itself run on mermaid 12 only, and `frontmatter-must-be-first` is
   off by default on mermaid 13, which reads frontmatter wherever it is. Turn
   it on in `rules` if the diagram must also render on an older mermaid.
+- New checks for diagrams mermaid 13 adds: ZenUML gets `zenuml-late-alias`
+  and `zenuml-empty-group`, and a flowchart or state diagram's embedded
+  diagram (`mermaid <id> { ... }`) is checked with its own type's rules at
+  its lines, plus `embedded-config-ignored` for a config setting the embedded
+  diagram drops.
 - A workspace that renders with mermaid 12 can keep linting with it: install
   mermaid 12 in the project and set `"mermaid": "project"` in the mermaid-lint
   config (in a trusted workspace). A mermaid 13 prerelease is refused. The
