@@ -124,8 +124,8 @@ describe('blockToDiagnostics', () => {
 
   // https://github.com/jasonworden/mermaid-lint/issues/123 — the diagram
   // parses, so before this rule the whole document came back clean. Still true
-  // under mermaid 12 for the Langium grammars, pie among them. The rule holds
-  // on mermaid 12 alone: 13 draws the diagram.
+  // under mermaid 12 for the Langium grammars, pie among them. On 13, which
+  // draws the diagram, the rule is off by default (tested below).
   it('reports frontmatter-must-be-first as an error diagnostic on mermaid 12', async () => {
     const text = [
       '# Doc',
@@ -174,8 +174,8 @@ describe('blockToDiagnostics', () => {
   });
 
   // mermaid 13 reads frontmatter below a comment and draws the diagram with
-  // its title, so there is nothing to report; the diagram's own rules still
-  // run, at file lines.
+  // its title, so by default there is nothing to report; the diagram's own
+  // rules still run, at file lines.
   it('reports nothing for misplaced frontmatter on mermaid 13, and checks the diagram below it', async () => {
     const text = [
       '# Doc',
@@ -199,6 +199,40 @@ describe('blockToDiagnostics', () => {
     expect(diags.map((d) => [d.line, d.ruleId])).toEqual([
       [10, 'duplicate-ids'],
     ]);
+  });
+
+  // On mermaid 13 the rule is off by default, a portability check a config
+  // turns on; it reports the `---` at its file line, fenced or not.
+  it('reports misplaced frontmatter on mermaid 13 once rules turn the rule on', async () => {
+    const body = ['%% a note', '---', 'title: T', '---', 'pie', '  "A" : 40'];
+    const rules = resolveRules({
+      rules: { 'frontmatter-must-be-first': 'warn' },
+    });
+    const message =
+      'frontmatter is not the first thing in the diagram; mermaid 13 reads it, but mermaid 12 and older ignore it there, so most diagram types fail to render and the rest are drawn without it. Move the `---` block to the top if the diagram must render on an older mermaid.';
+    const fencedText = ['# Doc', '', '```mermaid', ...body, '```'].join('\n');
+    expect(await lintMarkdown('doc.md', fencedText, {}, rules)).toEqual([
+      {
+        line: 5,
+        column: 1,
+        message,
+        ruleId: 'frontmatter-must-be-first',
+        severity: 'warning',
+      },
+    ]);
+    expect(
+      await lintMarkdown('a.mmd', `${body.join('\n')}\n`, {}, rules),
+    ).toEqual([
+      {
+        line: 2,
+        column: 1,
+        message,
+        ruleId: 'frontmatter-must-be-first',
+        severity: 'warning',
+      },
+    ]);
+    // Off by default: the same file with no config is clean.
+    expect(await lintMarkdown('doc.md', fencedText)).toEqual([]);
   });
 
   it('reports nothing when the frontmatter opens the diagram', async () => {

@@ -53,10 +53,11 @@ npm install @mermaid-lint/core
 | --- | --- | --- |
 | `resolveRules` | `(opts?) => ResolvedRules` | Resolve `{ rules?, semantic? }` into a concrete severity for every rule, layered over `RULE_DEFAULTS` (`semantic: false` disables all). |
 | `RULE_DEFAULTS` | `ResolvedRules` | The default severity for every rule. |
+| `defaultSeverityOn` | `(ruleId: RuleId, major: number) => RuleSeverity` | A rule's default severity when that mermaid major validates: `RULE_DEFAULTS`' value, or `off` for a rule that is off by default on that major (`frontmatter-must-be-first` on 13). |
 | `ALL_RULE_IDS` | `RuleId[]` | Every known rule id. |
 | `isRuleSeverity` | `(value) => value is RuleSeverity` | Type guard for `'off' \| 'warn' \| 'error'`. |
 | `isRuleId` | `(value) => value is RuleId` | Type guard for a known rule id; narrow untrusted input before calling `explainRule`. |
-| `explainRule` | `(ruleId: RuleId) => { defaultSeverity, docsScope, description, examples, docsUrl, majors? }` | Look up a semantic rule's default severity, docs scope, one-line description, example pair and docs page — the data behind `mermaid-lint explain <rule-id>`. `majors` lists the mermaid majors a rule runs on, when not every one. |
+| `explainRule` | `(ruleId: RuleId) => { defaultSeverity, docsScope, description, examples, docsUrl, majors?, offByDefaultOn? }` | Look up a semantic rule's default severity, docs scope, one-line description, example pair and docs page — the data behind `mermaid-lint explain <rule-id>`. `majors` lists the mermaid majors a rule runs on, when not every one; `offByDefaultOn` the majors it is `off` by default on, though it runs there when configured. |
 | `RULE_GROUPS` | `readonly RuleGroup[]` | Every rule, grouped by diagram type as the [rules index](https://mermaidlint.com/rules/) lists them; each rule is in exactly one group. |
 | `ruleDocsUrl` | `(ruleId: RuleId) => string` | The rule's page on mermaidlint.com. |
 | `RuleId` | `type` | Union of rule ids (`'duplicate-ids' \| 'no-self-loop' \| …`). |

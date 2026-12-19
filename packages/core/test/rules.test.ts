@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ALL_RULE_IDS,
   RULE_DEFAULTS,
+  defaultSeverityOn,
   explainRule,
   isRuleId,
   isRuleSeverity,
@@ -136,5 +137,30 @@ describe('resolveRules', () => {
       rules: { 'duplicate-ids': 'error' },
     });
     for (const id of ALL_RULE_IDS) expect(resolved[id]).toBe('off');
+  });
+});
+
+describe('a rule that is off by default on one major', () => {
+  it('is frontmatter-must-be-first alone, off by default on mermaid 13', () => {
+    expect(
+      ALL_RULE_IDS.filter(
+        (id) => defaultSeverityOn(id, 13) !== RULE_DEFAULTS[id],
+      ),
+    ).toEqual(['frontmatter-must-be-first']);
+    expect(defaultSeverityOn('frontmatter-must-be-first', 13)).toBe('off');
+    expect(defaultSeverityOn('frontmatter-must-be-first', 12)).toBe('error');
+    expect(defaultSeverityOn('duplicate-ids', 13)).toBe('error');
+  });
+
+  it('is explained as such', () => {
+    const explained = explainRule('frontmatter-must-be-first');
+    expect(explained).toMatchObject({
+      defaultSeverity: 'error',
+      offByDefaultOn: [13],
+    });
+    expect(explained).not.toHaveProperty('majors');
+    expect(explained.description).toContain('off by default on mermaid 13');
+    // Every other rule leaves the field out.
+    expect(explainRule('duplicate-ids')).not.toHaveProperty('offByDefaultOn');
   });
 });

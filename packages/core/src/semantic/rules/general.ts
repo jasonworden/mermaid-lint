@@ -30,12 +30,33 @@ import type { Rule, RuleFinding } from '../types.js';
  * The escape hatch that actually works is a file-scope
  * `<!-- mermaid-lint-disable-file -->` directive, which lives outside the body.
  *
+ * mermaid 13 reads frontmatter that only comments or blank lines precede, and
+ * draws the diagram with its title and config, so there the rule is a
+ * portability check and off by default (`offByDefaultOn` in `rules.ts`). The
+ * semantic pass has already blanked the block and retyped the diagram below
+ * it on 13, so the rule reads the `---` line from `misplacedFrontmatterLine`
+ * there, and says what goes wrong on an older mermaid instead. An unterminated
+ * block is not blanked, and 13 rejects it itself.
+ *
  * @see https://github.com/jasonworden/mermaid-lint/issues/123
  */
 export const frontmatterMustBeFirst: Rule = {
   id: 'frontmatter-must-be-first',
-  appliesTo: (block) => block.type === '---',
-  evaluate: ({ lines, headerLine }) => {
+  // On mermaid 13 the block has the type below the frontmatter, so the check
+  // is `misplacedFrontmatterLine` in `evaluate`.
+  appliesTo: () => true,
+  evaluate: ({ block, lines, headerLine, major, misplacedFrontmatterLine }) => {
+    if (major >= 13) {
+      if (misplacedFrontmatterLine === undefined) return [];
+      return [
+        {
+          message:
+            'frontmatter is not the first thing in the diagram; mermaid 13 reads it, but mermaid 12 and older ignore it there, so most diagram types fail to render and the rest are drawn without it. Move the `---` block to the top if the diagram must render on an older mermaid.',
+          line: misplacedFrontmatterLine,
+        },
+      ];
+    }
+    if (block.type !== '---') return [];
     // Nothing precedes the `---`: unterminated frontmatter, already a syntax
     // error. Reporting it here would say the same thing twice.
     if (headerLine === 1) return [];

@@ -26,6 +26,13 @@ export interface RuleContext {
    * the two draw the defect differently.
    */
   major: number;
+  /**
+   * On mermaid 13, the body line of the `---` that opens a frontmatter block
+   * only `%%` comments or blank lines precede. mermaid 13 reads such a block,
+   * so `lines` has it blanked and `block` carries the type below it; mermaid
+   * 12 does not, and there this is never set (the block types as `---`).
+   */
+  misplacedFrontmatterLine?: number;
 }
 
 export interface RuleFinding {

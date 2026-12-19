@@ -57,16 +57,9 @@ describe('rule pages', () => {
   });
 
   // The examples are linted with the bundled mermaid 13. A rule for mermaid 12
-  // alone reports nothing there, and the page says what 13 does instead.
+  // alone reports nothing of its own there, and the page says what 13 does
+  // instead.
   it('says when a rule runs on mermaid 12 alone, and what 13 reports', async () => {
-    const drawn = (await rulePage('frontmatter-must-be-first')).body;
-    expect(drawn).toContain(
-      "This rule runs only when `mermaid-lint` lints with a project's mermaid 12",
-    );
-    expect(drawn).toContain(
-      'reports nothing: mermaid 13 draws this diagram as written.',
-    );
-
     const rejected = (await rulePage('sankey-self-loop')).body;
     expect(rejected).toContain('reports the syntax error alone:');
     expect(rejected).toMatch(/```text\nexample\.mmd:\d+:\d+: error: mermaid: /);
@@ -75,6 +68,22 @@ describe('rule pages', () => {
     expect((await rulePage('no-self-loop')).body).not.toContain(
       'runs only when',
     );
+  });
+
+  // frontmatter-must-be-first is off by default on the bundled mermaid 13
+  // alone: the page runs it turned on, and says both defaults.
+  it('says when a rule is off by default on mermaid 13 alone, and runs it turned on', async () => {
+    const { body } = await rulePage('frontmatter-must-be-first');
+    expect(body).toContain('| `off` (`error` on mermaid 12) |');
+    expect(body).toContain('reports, with the rule set to `warn`:');
+    expect(body).toMatch(
+      /example\.mmd:2:1: warning: frontmatter-must-be-first: frontmatter is not the first thing in the diagram; mermaid 13 reads it/,
+    );
+    expect(body).toContain(
+      'This rule is off by default with the bundled mermaid 13, and `error` by default',
+    );
+    expect(body).toContain('"frontmatter-must-be-first": "warn"');
+    expect(body).not.toContain('runs only when');
   });
 
   it('offers no suppression directive for the rules about directives', async () => {

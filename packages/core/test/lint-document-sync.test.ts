@@ -202,7 +202,7 @@ describe('lintDocumentSync', () => {
     }
   });
 
-  // `frontmatter-must-be-first` holds on mermaid 12 alone (13 reads the
+  // `frontmatter-must-be-first` is off by default on mermaid 13 (13 reads the
   // frontmatter and draws the diagram), so on 13 neither path reports it. A
   // stub 13 that rejects the `---` line, as 12 does, holds both paths to the
   // syntax error alone.
@@ -243,7 +243,7 @@ export function createMermaid() {
     const r = await both('doc.md', text, undefined, undefined, via);
     expect(all(r).map((d) => [d.line, d.ruleId])).toEqual([[5, 'mermaid']]);
 
-    // The real mermaid 13 accepts it, and the rule does not run there.
+    // The real mermaid 13 accepts it, and the rule is off by default there.
     const real = await both('doc.md', text);
     expect(all(real)).toEqual([]);
   });

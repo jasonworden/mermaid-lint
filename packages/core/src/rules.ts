@@ -250,6 +250,14 @@ export interface RuleMetadata {
    * it correctly; the description says which.
    */
   majors?: readonly MermaidMajor[];
+  /**
+   * The mermaid majors the rule runs on but is `off` by default on: there it
+   * runs only where the user's `rules` turn it on, and `defaultSeverity` is
+   * its default on the other majors. Set it for a check that is no defect on
+   * that major but is one on another, such as a diagram that only an older
+   * mermaid fails to draw; the description says so.
+   */
+  offByDefaultOn?: readonly MermaidMajor[];
 }
 
 /**
@@ -617,8 +625,11 @@ export type MermaidMajor = 12 | 13;
  *
  * `frontmatter-must-be-first` is `error`, joining `duplicate-ids`,
  * `eventmodeling-undefined-frame`, and `venn-no-sets` as the only
- * non-advisory rules: a diagram whose frontmatter is preceded by anything does
- * not render at all, so there is no judgment call to defer to the user.
+ * non-advisory rules: on mermaid 12 a diagram whose frontmatter is preceded by
+ * anything does not render, so there is no judgment call to defer to the user.
+ * mermaid 13 reads that frontmatter and draws the diagram, so there the rule
+ * is a portability check and `off` by default (`offByDefaultOn`), the one rule
+ * whose default depends on the major.
  *
  * `click-target-not-found` defaults to `off`, joining `no-orphan-nodes`,
  * `prefer-explicit-participants`, `er-standalone-entity`, and
@@ -1225,9 +1236,9 @@ export const RULE_METADATA = {
   'frontmatter-must-be-first': {
     defaultSeverity: 'error',
     description:
-      'A `%%` comment or blank line before the YAML frontmatter; mermaid 12 fails to render the diagram, and not every one of its parsers rejects it. Mermaid 12 only: mermaid 13 reads the frontmatter there and draws the diagram',
+      'A `%%` comment or blank line before the YAML frontmatter; mermaid 12 fails to render the diagram, and not every one of its parsers rejects it. Mermaid 13 reads the frontmatter there and draws the diagram, so the rule is off by default on mermaid 13: turn it on where an older mermaid must render the diagram too',
     docsScope: 'all',
-    majors: [12],
+    offByDefaultOn: [13],
   },
   // Directive-correctness rules. They describe the suppression comments
   // themselves rather than any diagram type.
@@ -1327,6 +1338,27 @@ export function isRuleId(value: unknown): value is RuleId {
 }
 
 /**
+ * Where {@link resolveRules} records the rules the user's `rules` named, so a
+ * rule `off` by default on one major (`offByDefaultOn`) runs there when the
+ * user set it to its default severity on the others.
+ */
+const CONFIGURED = Symbol('configured rules');
+
+/**
+ * Whether the user turned `ruleId` on in `rules`: {@link resolveRules} names
+ * it as configured, or its severity is not the rule's default. A map built by
+ * hand rather than by {@link resolveRules} carries no record, so there only a
+ * severity other than the default counts.
+ */
+function isConfigured(rules: ResolvedRules, ruleId: RuleId): boolean {
+  const named = (rules as { [CONFIGURED]?: readonly string[] })[CONFIGURED];
+  return (
+    named?.includes(ruleId) === true ||
+    rules[ruleId] !== RULE_METADATA[ruleId].defaultSeverity
+  );
+}
+
+/**
  * Resolve user configuration into a concrete severity for every rule.
  *
  * - `semantic: false` is a hard override that disables every rule (it backs the
@@ -1348,7 +1380,13 @@ export function resolveRules(
     for (const id of ALL_RULE_IDS) allOff[id] = 'off';
     return allOff;
   }
-  return { ...RULE_DEFAULTS, ...(opts.rules ?? {}) };
+  const configured = opts.rules ?? {};
+  const resolved: ResolvedRules = { ...RULE_DEFAULTS, ...configured };
+  // Not enumerable, so the map still equals and serializes as the plain one.
+  Object.defineProperty(resolved, CONFIGURED, {
+    value: Object.keys(configured),
+  });
+  return resolved;
 }
 
 /**
@@ -1393,9 +1431,19 @@ export function explainRule(ruleId: RuleId): {
   docsUrl: string;
   /** The mermaid majors the rule runs on; absent when it runs on every one. */
   majors?: readonly MermaidMajor[];
+  /**
+   * The mermaid majors the rule is `off` by default on, though it runs there
+   * when configured; absent when `defaultSeverity` holds on every one.
+   */
+  offByDefaultOn?: readonly MermaidMajor[];
 } {
-  const { defaultSeverity, docsScope, description, majors }: RuleMetadata =
-    RULE_METADATA[ruleId];
+  const {
+    defaultSeverity,
+    docsScope,
+    description,
+    majors,
+    offByDefaultOn,
+  }: RuleMetadata = RULE_METADATA[ruleId];
   return {
     defaultSeverity,
     docsScope,
@@ -1403,18 +1451,61 @@ export function explainRule(ruleId: RuleId): {
     examples: RULE_EXAMPLES[ruleId],
     docsUrl: ruleDocsUrl(ruleId),
     ...(majors === undefined ? {} : { majors }),
+    ...(offByDefaultOn === undefined ? {} : { offByDefaultOn }),
   };
 }
 
 /**
  * Whether a rule runs on a block that mermaid `major` validates. A rule with
  * no `majors` runs on every one.
+ */
+function ruleRunsOn(ruleId: RuleId, major: number): boolean {
+  const { majors }: RuleMetadata = RULE_METADATA[ruleId];
+  return majors === undefined || (majors as readonly number[]).includes(major);
+}
+
+/**
+ * Whether a rule's default is `off` on mermaid `major` (`offByDefaultOn`).
+ */
+function offByDefaultOn(ruleId: RuleId, major: number): boolean {
+  const { offByDefaultOn: off }: RuleMetadata = RULE_METADATA[ruleId];
+  return off !== undefined && (off as readonly number[]).includes(major);
+}
+
+/**
+ * A rule's default severity on a block that mermaid `major` validates: its
+ * `defaultSeverity`, or `off` where its metadata says it is off by default on
+ * that major. {@link RULE_DEFAULTS} holds `defaultSeverity`.
  *
+ * @param ruleId - A semantic rule id.
+ * @param major - The major version of the validating mermaid.
+ * @public
+ */
+export function defaultSeverityOn(ruleId: RuleId, major: number): RuleSeverity {
+  return offByDefaultOn(ruleId, major)
+    ? 'off'
+    : RULE_METADATA[ruleId].defaultSeverity;
+}
+
+/**
+ * The severity a rule runs at on a block that mermaid `major` validates:
+ * `off` where it does not run on that major (`majors`), or where it is off by
+ * default there (`offByDefaultOn`) and `rules` does not turn it on; otherwise
+ * its severity in `rules`.
+ *
+ * @param rules - Resolved per-rule severities.
  * @param ruleId - A semantic rule id.
  * @param major - The major version of the validating mermaid.
  * @internal
  */
-export function ruleRunsOn(ruleId: RuleId, major: number): boolean {
-  const { majors }: RuleMetadata = RULE_METADATA[ruleId];
-  return majors === undefined || (majors as readonly number[]).includes(major);
+export function severityOn(
+  rules: ResolvedRules,
+  ruleId: RuleId,
+  major: number,
+): RuleSeverity {
+  if (!ruleRunsOn(ruleId, major)) return 'off';
+  if (offByDefaultOn(ruleId, major) && !isConfigured(rules, ruleId)) {
+    return 'off';
+  }
+  return rules[ruleId];
 }

@@ -16,14 +16,17 @@ default to `error`, because none leaves a judgment call to the reader:
 `eventmodeling-undefined-frame` (Mermaid drops the arrow, which never renders),
 `venn-no-sets` (no set is drawn: mermaid 12's renderer throws, and mermaid 13
 draws the title alone), and `frontmatter-must-be-first` (mermaid 12 does not
-render the diagram at all).
+render the diagram at all; `off` by default on mermaid 13, below).
 
 The rules were written against mermaid 12 and checked again on mermaid 13,
-which mermaid-lint bundles. Four run only when a project's mermaid 12 lints:
-`frontmatter-must-be-first`, because mermaid 13 draws that diagram, and
+which mermaid-lint bundles. Three run only when a project's mermaid 12 lints:
 `c4-undefined-relationship-endpoint`, `sankey-self-loop` and
-`xychart-no-series`, because mermaid 13 rejects those diagrams itself. A few
-others say something different on each, where the two draw the defect
+`xychart-no-series`, because mermaid 13 rejects those diagrams itself.
+`frontmatter-must-be-first` runs on both but is `off` by default on mermaid
+13, which reads frontmatter below a comment or blank line and draws the
+diagram: turn it on with `"frontmatter-must-be-first": "warn"` (or `"error"`)
+to keep diagrams portable to a renderer that still runs mermaid 12 or older.
+A few others say something different on each, where the two draw the defect
 differently; [mermaid 13](mermaid-13.md#semantic-rules) lists them.
 
 ## Rule Reference
@@ -41,7 +44,7 @@ The groups are `RULE_GROUPS` in `packages/core/src/rules.ts`, and
 
 | Diagram type | Rules |
 |---|---|
-| General | [`prefer-flowchart`](https://mermaidlint.com/rules/prefer-flowchart/), [`require-direction`](https://mermaidlint.com/rules/require-direction/), [`no-experimental`](https://mermaidlint.com/rules/no-experimental/), [`frontmatter-must-be-first`](https://mermaidlint.com/rules/frontmatter-must-be-first/) (`error`), [`click-target-not-found`](https://mermaidlint.com/rules/click-target-not-found/) (`off`) |
+| General | [`prefer-flowchart`](https://mermaidlint.com/rules/prefer-flowchart/), [`require-direction`](https://mermaidlint.com/rules/require-direction/), [`no-experimental`](https://mermaidlint.com/rules/no-experimental/), [`frontmatter-must-be-first`](https://mermaidlint.com/rules/frontmatter-must-be-first/) (`error`; `off` on mermaid 13), [`click-target-not-found`](https://mermaidlint.com/rules/click-target-not-found/) (`off`) |
 | Flowchart | [`duplicate-ids`](https://mermaidlint.com/rules/duplicate-ids/) (`error`), [`no-duplicate-edges`](https://mermaidlint.com/rules/no-duplicate-edges/), [`no-self-loop`](https://mermaidlint.com/rules/no-self-loop/), [`no-empty-labels`](https://mermaidlint.com/rules/no-empty-labels/), [`no-orphan-nodes`](https://mermaidlint.com/rules/no-orphan-nodes/) (`off`), [`no-duplicate-node-declarations`](https://mermaidlint.com/rules/no-duplicate-node-declarations/) |
 | Sequence diagram | [`no-activate-without-deactivate`](https://mermaidlint.com/rules/no-activate-without-deactivate/), [`prefer-explicit-participants`](https://mermaidlint.com/rules/prefer-explicit-participants/) (`off`), [`sequence-duplicate-participant`](https://mermaidlint.com/rules/sequence-duplicate-participant/) |
 | Class diagram | [`class-duplicate-class`](https://mermaidlint.com/rules/class-duplicate-class/), [`no-duplicate-methods`](https://mermaidlint.com/rules/no-duplicate-methods/) |
@@ -174,7 +177,8 @@ diagram.
 **Directives must sit below any YAML frontmatter.** mermaid 12 only
 recognizes frontmatter at the very start of a diagram, so a comment above it
 breaks rendering there (mermaid 13 reads frontmatter below comments and blank
-lines, and draws the diagram):
+lines, and draws the diagram; turn `frontmatter-must-be-first` on to be told
+about one anyway):
 
 ```
 ---

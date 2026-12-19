@@ -127,7 +127,7 @@ differs on 13:
 | `c4-undefined-relationship-endpoint` | Rejected by mermaid itself; the rule runs on 12 only |
 | `sankey-self-loop` | Rejected by mermaid itself; the rule runs on 12 only |
 | `xychart-no-series` | Rejected by mermaid itself; the rule runs on 12 only |
-| `frontmatter-must-be-first` | Not a defect: mermaid reads the frontmatter and draws the diagram; the rule runs on 12 only |
+| `frontmatter-must-be-first` | Not a defect: mermaid reads the frontmatter and draws the diagram; the rule is `off` by default on 13, and when turned on says the diagram breaks on 12 and older |
 | `eventmodeling-invalid-flow` | Also a mermaid warning (`EVENTMODELING_INVALID_SOURCE`); the message says 13 draws the flow |
 | `eventmodeling-undefined-frame` | Also a mermaid warning (`EVENTMODELING_UNKNOWN_SOURCE`) |
 | `gitgraph-duplicate-commit-id` | Also a mermaid warning (`GIT_DUPLICATE_ID`) |
@@ -152,6 +152,10 @@ The other 82 rules report the same on 13 as on 12.
 - **Runs on 12 only.** A rule that 13 makes moot is skipped for a block 13
   validates (`majors` in `packages/core/src/rules.ts`, and in `explain_rule`).
   For the three that 13 rejects, the syntax error is the report.
+- **Off by default on 13.** `frontmatter-must-be-first` names no defect on 13
+  but one on 12 and older, so on 13 it runs only where `rules` turns it on
+  (`offByDefaultOn` in `packages/core/src/rules.ts`, and in `explain_rule`), as
+  a portability check.
 - **A mermaid warning too.** The rule's finding is reported and the warning
   left out, as under [Warnings](#warnings). `SANKEY_INVALID_VALUE` is the one
   left in, because it also covers a value that is not a number, which no rule

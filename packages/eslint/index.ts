@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import type { ConfigObject } from '@eslint/core';
-import { RULE_DEFAULTS, type RuleId } from '@mermaid-lint/core';
+import { type RuleId, defaultSeverityOn } from '@mermaid-lint/core';
 import { mermaidLanguage } from './src/language.js';
 import { rules } from './src/rules.js';
 import { getHandle, preload } from './src/state.js';
@@ -63,9 +63,12 @@ function config(
   ];
 }
 
-/** `syntax` as an error and each core rule at core's default severity. */
+/**
+ * `syntax` as an error and each core rule at core's default severity on
+ * mermaid 13, the only major the plugin runs.
+ */
 plugin.configs.recommended = config('recommended', (id) =>
-  id === 'syntax' ? 'error' : RULE_DEFAULTS[id as RuleId],
+  id === 'syntax' ? 'error' : defaultSeverityOn(id as RuleId, 13),
 );
 /** Every rule as an error, as `strict` turns every check on elsewhere. */
 plugin.configs.all = config('all', () => 'error');

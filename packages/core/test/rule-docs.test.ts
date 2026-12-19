@@ -11,6 +11,7 @@ import {
   RULE_GROUPS,
   RULE_METADATA,
   type RuleId,
+  type RuleMetadata,
   ruleDocsUrl,
 } from '../src/rules.js';
 
@@ -90,12 +91,17 @@ describe('semantic rule documentation coverage', () => {
     rows.forEach((row, index) => {
       const group = RULE_GROUPS[index];
       // Each rule is a code span linking to its own page, followed by its
-      // default severity when that is not `warn`.
+      // default severity when that is not `warn`, and by the majors it is
+      // `off` by default on.
       const expected = group.ruleIds
         .map((ruleId) => {
-          const { defaultSeverity } = RULE_METADATA[ruleId];
-          const mark =
-            defaultSeverity === 'warn' ? '' : ` (\`${defaultSeverity}\`)`;
+          const { defaultSeverity, offByDefaultOn }: RuleMetadata =
+            RULE_METADATA[ruleId];
+          const marks = [
+            ...(defaultSeverity === 'warn' ? [] : [`\`${defaultSeverity}\``]),
+            ...(offByDefaultOn ?? []).map((m) => `\`off\` on mermaid ${m}`),
+          ];
+          const mark = marks.length === 0 ? '' : ` (${marks.join('; ')})`;
           return `[\`${ruleId}\`](${ruleDocsUrl(ruleId)})${mark}`;
         })
         .join(', ');

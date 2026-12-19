@@ -302,7 +302,8 @@ It returns `{ rules }`, one entry for the rule asked for, or one for every [sema
 - **`description`**: what the rule catches, and why, in one line.
 - **`examples`**: a diagram the rule reports (`incorrect`) and the same diagram fixed (`correct`), each a whole diagram. Present when a `ruleId` was given; the list of every rule leaves it out.
 - **`docsUrl`**: the rule's page on mermaidlint.com, where both examples are rendered.
-- **`majors`**: the mermaid majors the rule runs on, present only for a rule that does not run on every one (`[12]` for the four that mermaid 13 makes moot).
+- **`majors`**: the mermaid majors the rule runs on, present only for a rule that does not run on every one (`[12]` for the three that mermaid 13 makes moot).
+- **`offByDefaultOn`**: the mermaid majors the rule is `off` by default on, though it runs there when the config turns it on, present only for such a rule (`[13]` for `frontmatter-must-be-first`, which only an older mermaid fails on). `defaultSeverity` is its default on the other majors.
 
 An unknown `ruleId` fails the call with a tool error that lists the valid ids, as the CLI exits 2. `mermaid`, the `ruleId` of a syntax error, is not a rule and fails the same way.
 

@@ -28,9 +28,10 @@ import { validateWithMermaidJS as validateWith12 } from './helpers/legacy.js';
 //
 // - Content before frontmatter ("rejects content before frontmatter in jison
 //   grammars only", "blames the stray `---`"): mermaid 13 accepts it and draws
-//   the frontmatter, so these facts stand behind `frontmatter-must-be-first`
-//   and the `frontmatter-not-first` translation, both mermaid 12 only. They
-//   call `validateWith12`; 13's side is in the last `describe`.
+//   the frontmatter, so these facts stand behind `frontmatter-must-be-first`'s
+//   mermaid 12 message (on 13 it is off by default) and the
+//   `frontmatter-not-first` translation, mermaid 12 only. They call
+//   `validateWith12`; 13's side is in the last `describe`.
 // - Error messages and lines: only mermaid 12's pipeline translates and maps
 //   them. mermaid 13's own are pinned in `validate13.test.ts`.
 //
@@ -549,8 +550,9 @@ describe('mermaid behavior contracts', () => {
     // left to act on.
     //
     // mermaid 12 only: mermaid 13 accepts all of these and draws the
-    // frontmatter (pinned in the last `describe`), which is why the rule and
-    // that translation are for mermaid 12 alone.
+    // frontmatter (pinned in the last `describe`), which is why that
+    // translation is for mermaid 12 alone, and the rule is off by default on
+    // 13.
     const frontmatter = '---\ntitle: My Diagram\n---\n';
     const ok = async (body: string) => (await validateWith12(body)).ok;
 
@@ -1657,11 +1659,11 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
     }
   }, 30_000);
 
-  it('reads frontmatter below a comment or blank line, which is why frontmatter-must-be-first is for mermaid 12', async () => {
+  it('reads frontmatter below a comment or blank line, which is why frontmatter-must-be-first is off by default on mermaid 13', async () => {
     // mermaid 12 strips frontmatter only at the start of a body (pinned above).
     // mermaid 13 strips it there too, jison and Langium types alike, and
-    // draws the title it sets. If this changes, the rule's `majors` must
-    // take 13 back.
+    // draws the title it sets. If this changes, the rule's `offByDefaultOn`
+    // must drop 13, and its message on 13 is wrong.
     for (const type of [
       'flowchart',
       'sequenceDiagram',

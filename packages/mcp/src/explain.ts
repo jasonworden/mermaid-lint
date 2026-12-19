@@ -36,6 +36,12 @@ export interface RuleExplanation {
    * holds on mermaid 12 alone reports nothing on mermaid 13.
    */
   majors?: readonly MermaidMajor[];
+  /**
+   * The mermaid majors the rule is `off` by default on, though it runs there
+   * when the config turns it on; `defaultSeverity` is its default on the
+   * others.
+   */
+  offByDefaultOn?: readonly MermaidMajor[];
 }
 
 /**

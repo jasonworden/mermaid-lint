@@ -16,6 +16,7 @@ export {
   ALL_RULE_IDS,
   RULE_DEFAULTS,
   RULE_GROUPS,
+  defaultSeverityOn,
   explainRule,
   isRuleId,
   isRuleSeverity,

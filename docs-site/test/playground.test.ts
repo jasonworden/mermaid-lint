@@ -69,7 +69,6 @@ describe('playground examples', () => {
     expect(ids).not.toContain('rule-click-target-not-found');
     // They run on mermaid 12 alone, and the playground runs mermaid 13.
     for (const ruleId of [
-      'frontmatter-must-be-first',
       'c4-undefined-relationship-endpoint',
       'sankey-self-loop',
       'xychart-no-series',
@@ -77,5 +76,12 @@ describe('playground examples', () => {
       expect(ids).not.toContain(`rule-${ruleId}`);
     }
     expect(ids).toContain('rule-no-self-loop');
+    // Off by default on mermaid 13, so its example turns it on.
+    const frontmatter = examples.find(
+      (e) => e.id === 'rule-frontmatter-must-be-first',
+    );
+    expect(JSON.parse(frontmatter?.config ?? '{}')).toEqual({
+      rules: { 'frontmatter-must-be-first': 'warn' },
+    });
   });
 });

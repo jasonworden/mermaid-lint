@@ -11,10 +11,10 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { type Diagnostic, lintDocument } from '../src/markdown-adapter.js';
 import {
   ALL_RULE_IDS,
-  RULE_DEFAULTS,
   RULE_GROUPS,
   type ResolvedRules,
   type RuleId,
+  defaultSeverityOn,
   explainRule,
   resolveRules,
 } from '../src/rules.js';
@@ -28,15 +28,21 @@ import {
 const rulesDir = resolve(import.meta.dirname, '../src/semantic/rules');
 
 /**
- * Every rule off but one, at its default severity (`warn` when that is `off`):
- * what an example is run under, here and on the docs site's rule pages.
+ * Every rule off but one, at its default severity on mermaid 13, which lints
+ * the examples (`warn` when that is `off`): what an example is run under, here
+ * and on the docs site's rule pages. Configured through `resolveRules`, as a
+ * user's `rules` would turn the rule on.
  */
 function onlyRule(ruleId: RuleId): ResolvedRules {
-  const severity = RULE_DEFAULTS[ruleId];
-  return {
-    ...resolveRules({ semantic: false }),
-    [ruleId]: severity === 'off' ? 'warn' : severity,
-  };
+  const severity = defaultSeverityOn(ruleId, 13);
+  return resolveRules({
+    rules: Object.fromEntries(
+      ALL_RULE_IDS.map((id) => [
+        id,
+        id !== ruleId ? 'off' : severity === 'off' ? 'warn' : severity,
+      ]),
+    ),
+  });
 }
 
 // Examples are linted as a real file: `click-target-not-found` resolves its
@@ -153,12 +159,7 @@ describe.each(RULE_GROUPS.map((group) => [group.title, group] as const))(
       });
 
       it('runs on mermaid 13 unless it is one of the rules 13 made moot', () => {
-        expect(on13).toBe(
-          !(
-            INCORRECT_DOES_NOT_PARSE.includes(ruleId) ||
-            ruleId === 'frontmatter-must-be-first'
-          ),
-        );
+        expect(on13).toBe(!INCORRECT_DOES_NOT_PARSE.includes(ruleId));
       });
 
       it('correct: parses and the rule stays quiet', async () => {

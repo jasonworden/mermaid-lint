@@ -5,7 +5,7 @@ import {
   RULE_DEFAULTS,
   type ResolvedRules,
   type RuleId,
-  ruleRunsOn,
+  severityOn,
 } from '../rules.js';
 import { type SuppressionIndex, buildSuppressionIndex } from '../suppress.js';
 import { RULES } from './registry.js';
@@ -76,12 +76,13 @@ function blankFrontmatter(lines: string[]): string[] {
  * `frontmatter-must-be-first` reports it. mermaid 13 reads the frontmatter
  * there too and draws the diagram, so without this every rule for the
  * diagram's own type would skip it. The comments above stay: a suppression
- * directive among them still applies.
+ * directive among them still applies. The `---` line is returned too, for
+ * `frontmatter-must-be-first`, which on 13 is a portability check.
  */
 function blankMisplacedFrontmatter(
   block: Block,
   lines: string[],
-): { block: Block; lines: string[] } {
+): { block: Block; lines: string[]; misplacedFrontmatterLine?: number } {
   const header = locateHeader(lines);
   if (header.text !== '---') return { block, lines };
   const open = header.line - 1;
@@ -89,7 +90,11 @@ function blankMisplacedFrontmatter(
   if (close === -1) return { block, lines };
   const blanked = lines.map((line, i) => (i >= open && i <= close ? '' : line));
   const type = locateHeader(blanked).text.split(/\s+/)[0] || 'unknown';
-  return { block: { ...block, type }, lines: blanked };
+  return {
+    block: { ...block, type },
+    lines: blanked,
+    misplacedFrontmatterLine: header.line,
+  };
 }
 
 /**
@@ -105,7 +110,8 @@ function blankMisplacedFrontmatter(
  *   callers get one built here.
  * @param major - The major version of the mermaid that validates the block
  *   (13, bundled, by default). A rule that holds on one major only is skipped
- *   on the other.
+ *   on the other, and one that is off by default on it runs only where
+ *   `rules` turns it on.
  * @returns Any {@link SemanticWarning}s found (empty when none apply).
  * @public
  */
@@ -118,7 +124,7 @@ export function checkSemantics(
   const rawLines = block.body.split('\n');
   const suppression =
     index ?? buildSuppressionIndex(rawLines, block.fileDirectives);
-  const read =
+  const read: ReturnType<typeof blankMisplacedFrontmatter> =
     major >= 13
       ? blankMisplacedFrontmatter(block, blankFrontmatter(rawLines))
       : { block, lines: blankFrontmatter(rawLines) };
@@ -131,13 +137,17 @@ export function checkSemantics(
     headerText: header.text,
     fileLine: (bodyLine) => bodyLineToFileLine(block, bodyLine),
     major,
+    ...(read.misplacedFrontmatterLine === undefined
+      ? {}
+      : { misplacedFrontmatterLine: read.misplacedFrontmatterLine }),
   };
   const out: SemanticWarning[] = [];
 
   for (const rule of RULES) {
-    const severity = rules[rule.id];
+    // `off` too where the rule does not run on this major, or is off by
+    // default on it and `rules` leaves it at that (see `severityOn`).
+    const severity = severityOn(rules, rule.id, major);
     if (severity === 'off') continue;
-    if (!ruleRunsOn(rule.id, major)) continue;
     if (!rule.appliesTo(read.block)) continue;
     for (const f of rule.evaluate(ctx)) {
       if (suppression.isSuppressed(rule.id, f.line)) continue;

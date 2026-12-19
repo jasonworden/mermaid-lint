@@ -584,6 +584,12 @@ export function createServer(options: ServerOptions = {}): McpServer {
                 .describe(
                   'The mermaid majors the rule runs on. Absent when it runs on every one.',
                 ),
+              offByDefaultOn: z
+                .array(z.number())
+                .optional()
+                .describe(
+                  'The mermaid majors the rule is off by default on, though it runs there when the config turns it on. Absent when defaultSeverity holds on every one.',
+                ),
             }),
           )
           .describe('The rule asked for, or every rule when none was given.'),
