@@ -103,7 +103,10 @@ export async function buildPlaygroundExamples(): Promise<PlaygroundExample[]> {
   for (const group of RULE_GROUPS) {
     for (const ruleId of group.ruleIds) {
       if (NEEDS_FILES.includes(ruleId)) continue;
-      const { examples: pair, defaultSeverity } = explainRule(ruleId);
+      const { examples: pair, defaultSeverity, majors } = explainRule(ruleId);
+      // The playground lints with mermaid 13, where a rule for mermaid 12
+      // alone does not run.
+      if (majors !== undefined && !majors.includes(13)) continue;
       // A rule that is off by default needs turning on to be seen.
       const off = defaultSeverity === 'off';
       examples.push({

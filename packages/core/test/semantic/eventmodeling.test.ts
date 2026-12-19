@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseEventModeling } from '../../src/semantic/index.js';
 import { block } from './helpers.js';
-import { only } from './helpers.js';
+import { only, only12 } from './helpers.js';
 
 // A whole `eventmodeling` body, as a block the rules will accept. The header is
 // always body line 1 here, so a frame declared on the Nth source row reports
@@ -106,8 +106,13 @@ describe('eventmodeling-invalid-flow rule', () => {
     expect(findings[0].message).toContain(
       'may only be sourced from cmd/command',
     );
-    // The validator ships but never runs — the message's whole reason to exist.
-    expect(findings[0].message).toContain('never runs it');
+    // mermaid 13 draws the flow and only warns (EVENTMODELING_INVALID_SOURCE,
+    // which this rule stands in for); mermaid 12's validator ships but never
+    // runs, which was the message's whole reason to exist there.
+    expect(findings[0].message).toContain('mermaid 13 draws the flow');
+    expect(only12(b, 'eventmodeling-invalid-flow')[0].message).toContain(
+      'never runs it',
+    );
   });
 
   it('stays silent on a diagram that walks every legal flow', () => {

@@ -1312,14 +1312,16 @@ export async function validateBlock(
   index?: SuppressionIndex,
   options: ValidateOptions = {},
 ): Promise<ValidationResult> {
-  const prepared = beforeParse(block, rules, index);
-  if (prepared.settled) return prepared.settled;
-  const { warnings, parsed } = prepared;
+  const settled = structuralDefect(block);
+  if (settled) return settled;
 
   // Loaded before anything parses, so an unusable source fails every block,
-  // not only those merman happens to reject.
+  // not only those merman happens to reject. The semantic pass waits for it
+  // too: a rule may hold on one major only.
   const source = options.mermaid ?? BUNDLED;
-  const { fastPath } = await host().loadMermaid(source);
+  const { fastPath, major } = await host().loadMermaid(source);
+  const prepared = beforeParse(block, rules, index, major);
+  const { warnings, parsed } = prepared;
 
   // Legacy mermaid 12 only. merman's acceptances were checked against one 12
   // release, so it answers for that one alone; mermaid 13 and every other 12
@@ -1359,17 +1361,17 @@ export function validateBlockSync(
   index: SuppressionIndex | undefined,
   handle: Mermaid13Handle,
 ): ValidationResult {
-  const prepared = beforeParse(block, rules, index);
-  if (prepared.settled) return prepared.settled;
+  const settled = structuralDefect(block);
+  if (settled) return settled;
+  const prepared = beforeParse(block, rules, index, 13);
   return afterParse(
     prepared,
     validateWithMermaid13Sync(handle, prepared.parsed),
   );
 }
 
-/** A block {@link beforeParse} did not settle, ready for a parser. */
+/** A block with no structural defect, ready for a parser. */
 interface Prepared {
-  settled?: undefined;
   block: Block;
   rules: ResolvedRules;
   /** The suppression index the semantic pass used, for mermaid's warnings. */
@@ -1380,54 +1382,58 @@ interface Prepared {
 }
 
 /**
- * What {@link validateBlock} and {@link validateBlockSync} do before a parser
- * runs: report a structural defect (which settles the block), or else run the
- * semantic pass and return the text a parser is handed.
+ * The verdict on a block with a structural defect (an unclosed or empty
+ * fence), which no parser is asked about, or `undefined` for any other block.
  */
-function beforeParse(
-  block: Block,
-  rules: ResolvedRules,
-  index: SuppressionIndex | undefined,
-): { settled: ValidationResult } | Prepared {
+function structuralDefect(block: Block): ValidationResult | undefined {
   const { body } = block;
 
   if (body === '__UNCLOSED_FENCE__' && block.hiddenFences) {
     const n = block.hiddenFences;
     return {
-      settled: {
-        ok: false,
-        error: {
-          message:
-            n === 1
-              ? 'this code fence is not closed before the `mermaid` fence below it, so that diagram is part of it: it does not render and is not checked'
-              : `this code fence is not closed before the ${n} \`mermaid\` fences below it, so those diagrams are part of it: they do not render and are not checked`,
-          structural: true,
-        },
-        warnings: [],
+      ok: false,
+      error: {
+        message:
+          n === 1
+            ? 'this code fence is not closed before the `mermaid` fence below it, so that diagram is part of it: it does not render and is not checked'
+            : `this code fence is not closed before the ${n} \`mermaid\` fences below it, so those diagrams are part of it: they do not render and are not checked`,
+        structural: true,
       },
+      warnings: [],
     };
   }
   if (body === '__UNCLOSED_FENCE__') {
     return {
-      settled: {
-        ok: false,
-        error: {
-          message: 'unclosed ```mermaid fence (no closing ``` found)',
-          structural: true,
-        },
-        warnings: [],
+      ok: false,
+      error: {
+        message: 'unclosed ```mermaid fence (no closing ``` found)',
+        structural: true,
       },
+      warnings: [],
     };
   }
   if (!body.trim()) {
     return {
-      settled: {
-        ok: false,
-        error: { message: 'empty mermaid block', structural: true },
-        warnings: [],
-      },
+      ok: false,
+      error: { message: 'empty mermaid block', structural: true },
+      warnings: [],
     };
   }
+  return undefined;
+}
+
+/**
+ * What {@link validateBlock} and {@link validateBlockSync} do before a parser
+ * runs on a block with no structural defect: run the semantic pass for the
+ * major of the mermaid that will parse it, and return the text it is handed.
+ */
+function beforeParse(
+  block: Block,
+  rules: ResolvedRules,
+  index: SuppressionIndex | undefined,
+  major: number,
+): Prepared {
+  const { body } = block;
 
   // Built here when the caller passed none, as `checkSemantics` would, so the
   // semantic pass and mermaid's warnings share one.
@@ -1437,7 +1443,7 @@ function beforeParse(
     block,
     rules,
     index: suppression,
-    warnings: checkSemantics(block, rules, suppression),
+    warnings: checkSemantics(block, rules, suppression, major),
     // A `.mmd` file is parsed as written, final line breaks included: to some
     // grammars they are syntax (see `Block.trailingNewlines`). They add lines
     // only below the body, so every line the parsers report still indexes it.

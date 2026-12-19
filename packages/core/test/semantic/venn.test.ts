@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { block } from './helpers.js';
-import { only } from './helpers.js';
+import { only, only12 } from './helpers.js';
 
 function vn(...body: string[]): Block {
   return block(['venn-beta', ...body].join('\n'), 'venn-beta');
@@ -73,7 +73,11 @@ describe('venn-non-positive-size rule', () => {
     expect(findings).toHaveLength(1);
     expect(findings[0].line).toBe(4);
     expect(findings[0].message).toContain('union `A, B`');
-    expect(findings[0].message).toContain('nothing renders');
+    // mermaid 13 lays a size below 0 out as 0; mermaid 12 throws.
+    expect(findings[0].message).toContain('lays this one out as 0');
+    expect(only12(b, 'venn-non-positive-size')[0].message).toContain(
+      'nothing renders',
+    );
   });
 
   it('reads a size past a label, and with no space after the colon', () => {
@@ -154,6 +158,15 @@ describe('venn-no-sets rule', () => {
     // undefined (reading 'set')`, so there is no judgment call to defer.
     expect(findings[0].severity).toBe('error');
     expect(findings[0].line).toBe(1);
+  });
+
+  it('says what each major draws', () => {
+    // mermaid 13 does not throw: it draws the title alone (and warns,
+    // VENN_EMPTY, which this rule stands in for).
+    expect(only(vn(), 'venn-no-sets')[0].message).toContain(
+      'mermaid 13 draws its title alone',
+    );
+    expect(only12(vn(), 'venn-no-sets')[0].message).toContain('Mermaid throws');
   });
 
   it('anchors past frontmatter rather than at body line 1', () => {

@@ -14,8 +14,17 @@ Tune rules through the `rules` config key. Most rules default to `warn`. Four
 default to `error`, because none leaves a judgment call to the reader:
 `duplicate-ids` (Mermaid renders the wrong result),
 `eventmodeling-undefined-frame` (Mermaid drops the arrow, which never renders),
-`venn-no-sets` (Mermaid's renderer throws, so the diagram never appears), and
-`frontmatter-must-be-first` (Mermaid does not render the diagram at all).
+`venn-no-sets` (no set is drawn: mermaid 12's renderer throws, and mermaid 13
+draws the title alone), and `frontmatter-must-be-first` (mermaid 12 does not
+render the diagram at all).
+
+The rules were written against mermaid 12 and checked again on mermaid 13,
+which mermaid-lint bundles. Four run only when a project's mermaid 12 lints:
+`frontmatter-must-be-first`, because mermaid 13 draws that diagram, and
+`c4-undefined-relationship-endpoint`, `sankey-self-loop` and
+`xychart-no-series`, because mermaid 13 rejects those diagrams itself. A few
+others say something different on each, where the two draw the defect
+differently; [mermaid 13](mermaid-13.md#semantic-rules) lists them.
 
 ## Rule Reference
 
@@ -162,9 +171,10 @@ from laying out one diagram, put `%% mermaid-lint-fmt: off` on a line of its
 own anywhere in it. It turns off formatting, not linting, for the whole
 diagram.
 
-**Directives must sit below any YAML frontmatter.** Mermaid only recognizes
-frontmatter at the very start of a diagram, so a comment above it breaks
-rendering:
+**Directives must sit below any YAML frontmatter.** mermaid 12 only
+recognizes frontmatter at the very start of a diagram, so a comment above it
+breaks rendering there (mermaid 13 reads frontmatter below comments and blank
+lines, and draws the diagram):
 
 ```
 ---
@@ -175,8 +185,8 @@ flowchart LR
   A[Start] --> B[End]
 ```
 
-mermaid-lint reports this placement mistake either way, but how depends on the
-diagram type. For most types — flowcharts, sequence, class, state and ER
+On mermaid 12, mermaid-lint reports this placement mistake either way, but how
+depends on the diagram type. For most types — flowcharts, sequence, class, state and ER
 diagrams among them — mermaid's own parser rejects the misplaced block, so it
 is a syntax error. A few types (`pie`, `gitGraph`, `packet-beta`,
 `architecture-beta`, `radar-beta`, `eventmodeling`, `wardley-beta`) still parse

@@ -11,9 +11,23 @@ import { validateWithMermaidJS } from './helpers/legacy.js';
 // Which mermaid: the contracts every run depends on (each documented type
 // parses, an own-line `%%` comment is accepted everywhere, a trailing one is
 // not) are held on both the bundled mermaid 13 and the legacy mermaid 12. The
-// rest pin mermaid 12, the version the semantic rules were written against:
-// `validateWithMermaidJS` here is the legacy helper, and `probeDb` reads
-// mermaid 12's own db. They have not been re-derived on mermaid 13.
+// first `describe`s below pin mermaid 12, the version the semantic rules were
+// written against and still run on: `validateWithMermaidJS` there is the
+// legacy helper, and `probeDb` reads mermaid 12's own db. The last one,
+// "mermaid 13 behavior behind the semantic rules", re-derives on the bundled
+// mermaid 13 each fact a rule's verdict or message stands on, from the model
+// `prepare` returns (13's counterpart of 12's db). Re-running the mermaid 12
+// probes on 13 (December 2026, mermaid 13.0.0), the verdicts held but for the
+// ones that section pins, and every db probe needs 12's API.
+
+// Types only mermaid 13 bundles, held on 13 alone.
+const DIAGRAMS_13: Record<string, string> = {
+  json: 'json\n{"a": [1, 2]}',
+  'json-beta': 'json-beta\n{"a": 1}',
+  yaml: 'yaml\na:\n  - 1',
+  'yaml-beta': 'yaml-beta\na: 1',
+  zenuml: 'zenuml\n  Alice->Bob: Hi',
+};
 
 const DIAGRAMS: Record<string, string> = {
   flowchart: 'flowchart LR\n  A[Start] --> B[End]',
@@ -1418,4 +1432,151 @@ describe('mermaid behavior behind the #216–#219 scanners', () => {
       expect((await validateWithMermaidJS(body)).ok, body).toBe(false);
     }
   });
+});
+
+interface Mermaid13 {
+  prepare(text: string): Promise<{ parse: { model: unknown } }>;
+  renderSync(text: string, options: { id: string }): { svg: string };
+}
+
+let mermaid13: Promise<Mermaid13> | undefined;
+
+/** The bundled mermaid 13, created once. */
+function bundled13(): Promise<Mermaid13> {
+  mermaid13 ??= import('mermaid').then((mod) =>
+    (mod as unknown as { createMermaid(): Mermaid13 }).createMermaid(),
+  );
+  return mermaid13;
+}
+
+/** The model mermaid 13 derives from a body: its counterpart of 12's db. */
+async function model13<T>(body: string): Promise<T> {
+  expect((await validateWithBundled(body)).ok, body).toBe(true);
+  return (await (await bundled13()).prepare(body)).parse.model as T;
+}
+
+/** The SVG mermaid 13 draws for a body. */
+async function svg13(body: string): Promise<string> {
+  const mermaid = await bundled13();
+  await mermaid.prepare(body);
+  return mermaid.renderSync(body, { id: 'probe' }).svg;
+}
+
+describe('mermaid 13 behavior behind the semantic rules', () => {
+  it('parses every type only mermaid 13 bundles', async () => {
+    for (const [type, body] of Object.entries(DIAGRAMS_13)) {
+      expect((await validateWithBundled(body)).ok, type).toBe(true);
+      expect((await validateWithMermaidJS(body)).ok, type).toBe(false);
+    }
+  }, 30_000);
+
+  it('reads frontmatter below a comment or blank line, which is why frontmatter-must-be-first is for mermaid 12', async () => {
+    // mermaid 12 strips frontmatter only at the start of a body (pinned above).
+    // mermaid 13 strips it there too, jison and Langium types alike, and
+    // draws the title it sets. If this changes, the rule's `majors` must
+    // take 13 back.
+    for (const type of [
+      'flowchart',
+      'sequenceDiagram',
+      'classDiagram',
+      'pie',
+    ]) {
+      for (const before of ['%% note\n', '\n']) {
+        const body = `${before}---\ntitle: Probe title\n---\n${DIAGRAMS[type]}`;
+        expect((await validateWithBundled(body)).ok, type).toBe(true);
+        expect(await svg13(body), type).toContain('Probe title');
+      }
+    }
+  }, 30_000);
+
+  it('rejects the three defects mermaid 12 draws and three rules exist for', async () => {
+    // `c4-undefined-relationship-endpoint`, `sankey-self-loop` and
+    // `xychart-no-series` run on mermaid 12 alone for this reason.
+    for (const body of [
+      'C4Context\n  Person(a, "A")\n  Rel(a, ghost, "Uses")',
+      'sankey-beta\nA,A,10',
+      'xychart-beta\n  x-axis [a, b]\n  y-axis "v" 0 --> 10',
+    ]) {
+      expect((await validateWithBundled(body)).ok, body).toBe(false);
+      expect((await validateWithMermaidJS(body)).ok, body).toBe(true);
+    }
+  }, 30_000);
+
+  it('folds kanban columns that share an id into one, under the last label', async () => {
+    // What `kanban-duplicate-column` says on 13, where 12 fans the cards out.
+    const model = await model13<{
+      items: { id: string; label: string; isColumn: boolean }[];
+      columns: { item: number; cards: number[] }[];
+    }>('kanban\n  c[One]\n    a[A]\n  d[Mid]\n    m[M]\n  c[Two]\n    b[B]');
+    expect(
+      model.columns.map((col) => ({
+        label: model.items[col.item].label,
+        cards: col.cards.map((i) => model.items[i].id),
+      })),
+    ).toEqual([
+      { label: 'Two', cards: ['a', 'b'] },
+      { label: 'Mid', cards: ['m'] },
+    ]);
+  }, 30_000);
+
+  it('draws both kanban cards that share an id, under ids it tells apart', async () => {
+    // Why `kanban-duplicate-task-id` claims no duplicate DOM id on 13.
+    const svg = await svg13('kanban\n  todo[To Do]\n    t1[A]\n    t1[B]');
+    expect(svg).toContain('data-id="n:t1"');
+    expect(svg).toContain('data-id="n:t1@2"');
+  }, 30_000);
+
+  it('never deduplicates venn subsets', async () => {
+    const model = await model13<{
+      subsets: { sets: string[]; size: number }[];
+    }>(
+      'venn-beta\n  set A\n  set A\n  set B\n  union A, A\n  union A, B\n  union B, A',
+    );
+    expect(model.subsets.map((s) => s.sets.join(','))).toEqual([
+      'A',
+      'A',
+      'B',
+      'A,A',
+      'A,B',
+      'A,B',
+    ]);
+  }, 30_000);
+
+  it('re-parents rows indented under a valued treemap-beta row', async () => {
+    const model = await model13<{ roots: { name: string }[] }>(
+      'treemap-beta\n"Root": 99\n  "A": 5',
+    );
+    expect(model.roots.map((r) => r.name)).toEqual(['Root', 'A']);
+  }, 30_000);
+
+  it('keeps both treeView-beta siblings that share a label', async () => {
+    const model = await model13<{
+      roots: { name: string; children: { name: string }[] }[];
+    }>('treeView-beta\n  "root"\n    "same"\n    "same"\n');
+    expect(model.roots[0].children.map((c) => c.name)).toEqual([
+      'same',
+      'same',
+    ]);
+  }, 30_000);
+
+  it('rejects a repeated eventmodeling frame id, as mermaid 12 does', async () => {
+    const result = await validateWithBundled(
+      'eventmodeling\n  tf 1 ui Screen\n  tf 1 cmd DoIt',
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.line).toBe(3);
+  }, 30_000);
+
+  it('reads the line after a trailing timeline `:` as one more event', async () => {
+    // What `timeline-empty-event` says on 13: the 2021 period is lost.
+    const model = await model13<{
+      periods: { text: string; events: { text: string }[] }[];
+    }>('timeline\n  2019 : Prototype built :\n  2021 : Public launch');
+    expect(model.periods.map((p) => p.text.trim())).toEqual(['2019']);
+    expect(model.periods[0].events.map((e) => e.text.trim())).toEqual([
+      'Prototype built',
+      '2021',
+      'Public launch',
+    ]);
+  }, 30_000);
 });

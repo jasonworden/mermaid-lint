@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RULE_DEFAULTS } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
 import { block } from './helpers.js';
-import { only } from './helpers.js';
+import { only, only12 } from './helpers.js';
 
 describe('experimental diagram-specific rules', () => {
   it('flags sankey-beta with a non-positive link value', () => {
@@ -20,7 +20,7 @@ describe('experimental diagram-specific rules', () => {
 
   it('flags sankey-beta with a self-loop link', () => {
     const b = block('sankey-beta\n  A,A,1', 'sankey-beta');
-    const warnings = only(b, 'sankey-self-loop');
+    const warnings = only12(b, 'sankey-self-loop');
     expect(warnings).toHaveLength(1);
     expect(warnings[0].severity).toBe('warn');
     expect(warnings[0].message).toContain('self-loop');
@@ -29,7 +29,7 @@ describe('experimental diagram-specific rules', () => {
 
   it('does not flag sankey-beta without self-loops', () => {
     const b = block('sankey-beta\n  A,B,1', 'sankey-beta');
-    expect(only(b, 'sankey-self-loop')).toEqual([]);
+    expect(only12(b, 'sankey-self-loop')).toEqual([]);
   });
 });
 
@@ -41,7 +41,7 @@ describe('sankey-beta rules', () => {
   it('keeps a valid sankey diagram clean', () => {
     const b = sankeyBlock('sankey-beta\n  Source,Target,10\n  Target,Sink,5');
     expect(only(b, 'sankey-duplicate-link')).toEqual([]);
-    expect(only(b, 'sankey-self-loop')).toEqual([]);
+    expect(only12(b, 'sankey-self-loop')).toEqual([]);
   });
 
   it('flags repeated source/target rows after trimming endpoint whitespace', () => {
@@ -69,7 +69,7 @@ describe('sankey-beta rules', () => {
 
   it('flags self-loop rows after trimming endpoint whitespace', () => {
     const b = sankeyBlock('sankey-beta\n  Source , Source,10');
-    const warnings = only(b, 'sankey-self-loop');
+    const warnings = only12(b, 'sankey-self-loop');
     expect(warnings).toHaveLength(1);
     expect(warnings[0].severity).toBe('warn');
     expect(warnings[0].message).toContain('Source');
@@ -88,6 +88,14 @@ describe('sankey-beta rules', () => {
       ...RULE_DEFAULTS,
       'sankey-self-loop': 'off',
     };
-    expect(only(b, 'sankey-self-loop', rules)).toEqual([]);
+    expect(only12(b, 'sankey-self-loop', rules)).toEqual([]);
+  });
+
+  // mermaid 13 rejects this diagram itself ("cannot have circular links"), so the
+  // syntax error is the report there; the rule holds on mermaid 12 alone.
+  it('leaves a self-loop link to mermaid 13', () => {
+    const b = block('sankey-beta\n  A,A,1', 'sankey-beta');
+    expect(only(b, 'sankey-self-loop')).toEqual([]);
+    expect(only12(b, 'sankey-self-loop')).toHaveLength(1);
   });
 });

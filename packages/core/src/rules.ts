@@ -243,7 +243,22 @@ export interface RuleMetadata {
   description: string;
   /** The diagram types the rule checks, as its docs page and `explain` name them. */
   docsScope: RuleDocsScope;
+  /**
+   * The mermaid majors the rule runs on, when not every one: the rule is
+   * skipped for a block another major validates. Set it when the defect is
+   * gone on a major, because that mermaid rejects the diagram itself or draws
+   * it correctly; the description says which.
+   */
+  majors?: readonly MermaidMajor[];
 }
+
+/**
+ * A mermaid major version mermaid-lint validates with: 13, bundled, or 12, a
+ * project's legacy mermaid.
+ *
+ * @public
+ */
+export type MermaidMajor = 12 | 13;
 
 /**
  * Internal metadata for each rule. This is the source of truth for the public
@@ -674,8 +689,9 @@ export const RULE_METADATA = {
   'xychart-no-series': {
     defaultSeverity: 'warn',
     description:
-      'An `xychart-beta` with no `line [...]` or `bar [...]` series; parses but renders empty',
+      'An `xychart-beta` with no `line [...]` or `bar [...]` series; mermaid 12 parses it and renders an empty chart. Mermaid 12 only: mermaid 13 rejects the diagram itself',
     docsScope: 'xychart-beta',
+    majors: [12],
   },
   'xychart-series-length-mismatch': {
     defaultSeverity: 'warn',
@@ -739,8 +755,9 @@ export const RULE_METADATA = {
   'sankey-self-loop': {
     defaultSeverity: 'warn',
     description:
-      'A `sankey-beta` link whose source and target are the same; usually a copy-paste mistake',
+      'A `sankey-beta` link whose source and target are the same; usually a copy-paste mistake. Mermaid 12 only: mermaid 13 rejects the diagram itself',
     docsScope: 'sankey-beta',
+    majors: [12],
   },
   'block-no-blocks': {
     defaultSeverity: 'warn',
@@ -905,7 +922,7 @@ export const RULE_METADATA = {
   'gantt-undefined-dependency': {
     defaultSeverity: 'warn',
     description:
-      'A task whose `after`/`until` references an id no task defines; Mermaid places it at the chart start',
+      'A task whose `after`/`until` references an id no task defines; mermaid 12 places it at the chart start, and mermaid 13 at midnight today',
     docsScope: 'gantt',
   },
   'gantt-empty-section': {
@@ -983,7 +1000,7 @@ export const RULE_METADATA = {
   'timeline-empty-event': {
     defaultSeverity: 'warn',
     description:
-      'A time period with a blank event field; renders an empty event bubble',
+      'A time period with a blank event field; mermaid 12 renders an empty event bubble, and on mermaid 13 a trailing `:` makes the next line one more event of the period',
     docsScope: 'timeline',
   },
   'timeline-no-entries': {
@@ -1048,8 +1065,10 @@ export const RULE_METADATA = {
   },
   'c4-undefined-relationship-endpoint': {
     defaultSeverity: 'warn',
-    description: 'A C4 relationship whose source or target id is not declared',
+    description:
+      'A C4 relationship whose source or target id is not declared. Mermaid 12 only: mermaid 13 rejects the diagram itself',
     docsScope: 'C4Context',
+    majors: [12],
   },
   'c4-undefined-element-style': {
     defaultSeverity: 'warn',
@@ -1102,19 +1121,19 @@ export const RULE_METADATA = {
   'eventmodeling-invalid-flow': {
     defaultSeverity: 'warn',
     description:
-      "An `eventmodeling` frame sourced from a type Mermaid's own validator forbids; the validator ships but never runs, so nothing else reports it",
+      "An `eventmodeling` frame sourced from a type Mermaid's own validator forbids; mermaid 12 ships that validator but never runs it, and mermaid 13 only warns",
     docsScope: 'eventmodeling',
   },
   'kanban-duplicate-column': {
     defaultSeverity: 'warn',
     description:
-      'A `kanban` column whose id is already taken; against another column Mermaid also hands every card under either one to both, so cards render many times over and in the wrong column',
+      'A `kanban` column whose id is already taken; against another column, mermaid 13 folds the two into one and mermaid 12 hands every card under either one to both, so cards render many times over and in the wrong column',
     docsScope: 'kanban',
   },
   'kanban-duplicate-task-id': {
     defaultSeverity: 'warn',
     description:
-      'A `kanban` card whose id is already taken by another card or a column; both render, but the document ends up with two elements carrying one DOM id',
+      'A `kanban` card whose id is already taken by another card or a column; both render, and on mermaid 12 the document ends up with two elements carrying one DOM id',
     docsScope: 'kanban',
   },
   'kanban-empty-column': {
@@ -1138,7 +1157,7 @@ export const RULE_METADATA = {
   'venn-non-positive-size': {
     defaultSeverity: 'warn',
     description:
-      'A `venn-beta` set or union with an explicit size of zero or less; a zero-sized set erases itself and every intersection over it, and a negative one distorts the layout, or throws out of it entirely for a `union`',
+      'A `venn-beta` set or union with an explicit size of zero or less; a zero-sized set erases itself and every intersection over it, and a negative one distorts the layout on mermaid 12 (or throws out of it, for a `union`) and is drawn as zero on mermaid 13',
     docsScope: 'venn-beta',
   },
   'venn-single-set': {
@@ -1156,7 +1175,7 @@ export const RULE_METADATA = {
   'venn-no-sets': {
     defaultSeverity: 'error',
     description:
-      'A `venn-beta` diagram declaring no `set`; unlike the other no-data rules it does not render an empty frame — the renderer throws',
+      "A `venn-beta` diagram declaring no `set`; unlike the other no-data rules it does not render an empty frame: mermaid 12's renderer throws, and mermaid 13 draws the title alone",
     docsScope: 'venn-beta',
   },
   'venn-duplicate-union': {
@@ -1206,8 +1225,9 @@ export const RULE_METADATA = {
   'frontmatter-must-be-first': {
     defaultSeverity: 'error',
     description:
-      'A `%%` comment or blank line before the YAML frontmatter; the diagram fails to render, and not every Mermaid parser rejects it',
+      'A `%%` comment or blank line before the YAML frontmatter; mermaid 12 fails to render the diagram, and not every one of its parsers rejects it. Mermaid 12 only: mermaid 13 reads the frontmatter there and draws the diagram',
     docsScope: 'all',
+    majors: [12],
   },
   // Directive-correctness rules. They describe the suppression comments
   // themselves rather than any diagram type.
@@ -1362,7 +1382,7 @@ export function ruleDocsUrl(ruleId: RuleId): string {
  *
  * @param ruleId - A semantic rule id.
  * @returns The rule's default severity, docs scope, one-line description,
- *   example pair and docs page.
+ *   example pair and docs page, and the mermaid majors it runs on when not every one.
  * @public
  */
 export function explainRule(ruleId: RuleId): {
@@ -1371,13 +1391,30 @@ export function explainRule(ruleId: RuleId): {
   description: string;
   examples: RuleExample;
   docsUrl: string;
+  /** The mermaid majors the rule runs on; absent when it runs on every one. */
+  majors?: readonly MermaidMajor[];
 } {
-  const { defaultSeverity, docsScope, description } = RULE_METADATA[ruleId];
+  const { defaultSeverity, docsScope, description, majors }: RuleMetadata =
+    RULE_METADATA[ruleId];
   return {
     defaultSeverity,
     docsScope,
     description,
     examples: RULE_EXAMPLES[ruleId],
     docsUrl: ruleDocsUrl(ruleId),
+    ...(majors === undefined ? {} : { majors }),
   };
+}
+
+/**
+ * Whether a rule runs on a block that mermaid `major` validates. A rule with
+ * no `majors` runs on every one.
+ *
+ * @param ruleId - A semantic rule id.
+ * @param major - The major version of the validating mermaid.
+ * @internal
+ */
+export function ruleRunsOn(ruleId: RuleId, major: number): boolean {
+  const { majors }: RuleMetadata = RULE_METADATA[ruleId];
+  return majors === undefined || (majors as readonly number[]).includes(major);
 }

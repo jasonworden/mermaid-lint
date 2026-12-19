@@ -30,7 +30,7 @@ npm install @mermaid-lint/core
 | `validateWithMermaidJS` | `(body) => Promise<{ ok: true } \| { ok: false; error: ValidationError }>` | Validate raw diagram source with the bundled mermaid.js parser, mermaid 13 (authoritative). |
 | `ValidationResult` | `type` | `{ ok: true; warnings } \| { ok: false; error; warnings }`. |
 | `ValidationError` | `interface` | `{ message, line?, col? }`. |
-| `checkSemantics` | `(block, rules?, index?) => SemanticWarning[]` | Run the semantic rule set (self-loops, duplicate ids, orphan nodes, sequence/class checks, …) at the given per-rule severities; skips rules resolved to `off`. Same optional pre-built `index` as `validateBlock`. |
+| `checkSemantics` | `(block, rules?, index?, major?) => SemanticWarning[]` | Run the semantic rule set (self-loops, duplicate ids, orphan nodes, sequence/class checks, …) at the given per-rule severities; skips rules resolved to `off`. Same optional pre-built `index` as `validateBlock`. `major` is the mermaid that validates the block (13 by default): a rule for mermaid 12 alone is skipped on 13. |
 | `SemanticWarning` | `interface` | `{ rule, message, line?, severity }`. |
 
 ### Suppression directives
@@ -56,7 +56,7 @@ npm install @mermaid-lint/core
 | `ALL_RULE_IDS` | `RuleId[]` | Every known rule id. |
 | `isRuleSeverity` | `(value) => value is RuleSeverity` | Type guard for `'off' \| 'warn' \| 'error'`. |
 | `isRuleId` | `(value) => value is RuleId` | Type guard for a known rule id; narrow untrusted input before calling `explainRule`. |
-| `explainRule` | `(ruleId: RuleId) => { defaultSeverity, docsScope, description, examples, docsUrl }` | Look up a semantic rule's default severity, docs scope, one-line description, example pair and docs page — the data behind `mermaid-lint explain <rule-id>`. |
+| `explainRule` | `(ruleId: RuleId) => { defaultSeverity, docsScope, description, examples, docsUrl, majors? }` | Look up a semantic rule's default severity, docs scope, one-line description, example pair and docs page — the data behind `mermaid-lint explain <rule-id>`. `majors` lists the mermaid majors a rule runs on, when not every one. |
 | `RULE_GROUPS` | `readonly RuleGroup[]` | Every rule, grouped by diagram type as the [rules index](https://mermaidlint.com/rules/) lists them; each rule is in exactly one group. |
 | `ruleDocsUrl` | `(ruleId: RuleId) => string` | The rule's page on mermaidlint.com. |
 | `RuleId` | `type` | Union of rule ids (`'duplicate-ids' \| 'no-self-loop' \| …`). |

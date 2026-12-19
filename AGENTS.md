@@ -504,12 +504,16 @@ Workflow rules:
   is the same diagram fixed, clean under the default rules (bar
   `no-experimental`). `packages/core/test/rule-examples.test.ts` checks all of
   that for every rule, so an example cannot drift from what the rule does.
-  Three rules flag what mermaid 12 accepted and mermaid 13 now rejects itself
-  (`INCORRECT_DOES_NOT_PARSE` in that test): their `incorrect` gets the syntax
-  error as well as the rule, and the test holds that mermaid 12 still accepts
-  each. The semantic rules and the db probes in `mermaid-behavior.test.ts`
-  were derived against mermaid 12 and have not all been re-derived on 13;
-  probe a rule on 13 before changing it. The
+  A rule that mermaid 13 makes moot runs on mermaid 12 only (`majors` in
+  `rules.ts`; `checkSemantics` skips it for a block 13 validates): three flag
+  what 13 rejects itself (`INCORRECT_DOES_NOT_PARSE` in that test), and
+  `frontmatter-must-be-first` what 13 draws. On 13 their `incorrect` gets the
+  syntax error alone, or nothing, and the test holds that on mermaid 12 the
+  rule is its only report. A rule whose message depends on how the major
+  draws the defect reads `ctx.major`. The rules were checked again on 13.0.0
+  (the table in [docs/mermaid-13.md](docs/mermaid-13.md#semantic-rules)), and
+  `mermaid-behavior.test.ts` pins the 13 facts they stand on in its last
+  `describe`; probe a rule on 13 before changing it. The
   rule's page at mermaidlint.com/rules/`<rule-id>`/ is generated from the
   pair at site build (`docs-site/src/content-sync/rule-pages.ts`), with the
   linter's real output for `incorrect`; there is no Markdown file to edit for

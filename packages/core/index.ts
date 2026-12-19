@@ -25,6 +25,7 @@ export {
 export type {
   EmittedSeverity,
   ResolvedRules,
+  MermaidMajor,
   RuleDocsScope,
   RuleExample,
   RuleGroup,

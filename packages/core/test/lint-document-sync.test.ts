@@ -202,11 +202,11 @@ describe('lintDocumentSync', () => {
     }
   });
 
-  // mermaid 13 accepts a body with something above its frontmatter, so no real
-  // diagram makes it restate `frontmatter-must-be-first` (as mermaid 12 does).
-  // A stub that rejects the `---` line, as 12 does, holds both paths to
-  // dropping the finding.
-  it('drops a semantic finding that restates the syntax error', async () => {
+  // `frontmatter-must-be-first` holds on mermaid 12 alone (13 reads the
+  // frontmatter and draws the diagram), so on 13 neither path reports it. A
+  // stub 13 that rejects the `---` line, as 12 does, holds both paths to the
+  // syntax error alone.
+  it('reports only the syntax error for misplaced frontmatter a mermaid 13 rejects', async () => {
     const stub = await makeStubMermaid13Project(`function check(text) {
   if (text.includes('%% a note'))
     throw Object.assign(new Error('frontmatter must open the diagram'), {
@@ -243,10 +243,8 @@ export function createMermaid() {
     const r = await both('doc.md', text, undefined, undefined, via);
     expect(all(r).map((d) => [d.line, d.ruleId])).toEqual([[5, 'mermaid']]);
 
-    // Non-vacuous: the real mermaid 13 accepts it, so the finding is reported.
+    // The real mermaid 13 accepts it, and the rule does not run there.
     const real = await both('doc.md', text);
-    expect(all(real).map((d) => [d.line, d.ruleId])).toEqual([
-      [5, 'frontmatter-must-be-first'],
-    ]);
+    expect(all(real)).toEqual([]);
   });
 });

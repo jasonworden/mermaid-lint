@@ -116,16 +116,22 @@ function sourceFiles(groupId: string): { rule: string; tests: string } {
 
 /** The page for one rule, at `rules/<ruleId>`. */
 export async function rulePage(ruleId: RuleId): Promise<GeneratedPage> {
-  const { defaultSeverity, docsScope, description, examples } =
+  const { defaultSeverity, docsScope, description, examples, majors } =
     explainRule(ruleId);
   const group = RULE_GROUPS.find((g) => g.ruleIds.includes(ruleId));
   if (!group) throw new Error(`rule "${ruleId}" is in no group`);
   const output = await exampleOutput(ruleId, examples.incorrect);
-  if (output === '') {
+  // The examples are linted with the bundled mermaid 13, where a rule for
+  // mermaid 12 alone does not run: the page says so and shows what 13 reports.
+  const mermaid12Only = majors !== undefined && !majors.includes(13);
+  if (output === '' && !mermaid12Only) {
     throw new Error(`rule "${ruleId}" does not report its incorrect example`);
   }
   const files = sourceFiles(group.id);
   const enabled = defaultSeverity === 'off' ? 'warn' : defaultSeverity;
+  const reported = mermaid12Only
+    ? `This rule runs only when \`mermaid-lint\` lints with a project's mermaid 12 (see [mermaid 13](/docs/configuration/mermaid-13/#semantic-rules)). With the bundled mermaid 13, \`mermaid-lint\` reports ${output === '' ? 'nothing: mermaid 13 draws this diagram as written.' : `the syntax error alone:\n\n${fence('text', output)}`}`
+    : `\`mermaid-lint\` reports${defaultSeverity === 'off' ? `, with the rule set to \`${enabled}\`` : ''}:\n\n${fence('text', output)}`;
   const configure =
     defaultSeverity === 'off'
       ? `This rule is off by default. Turn it on in your [config](/docs/configuration/) with \`"warn"\` or \`"error"\`:\n\n${fence('json', `{\n  "rules": {\n    "${ruleId}": "warn"\n  }\n}`)}`
@@ -147,9 +153,7 @@ ${description}.
 
 ${await example(examples.incorrect, DRAWS)}
 
-\`mermaid-lint\` reports${defaultSeverity === 'off' ? `, with the rule set to \`${enabled}\`` : ''}:
-
-${fence('text', output)}
+${reported}
 
 ## Correct
 

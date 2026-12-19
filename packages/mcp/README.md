@@ -302,6 +302,7 @@ It returns `{ rules }`, one entry for the rule asked for, or one for every [sema
 - **`description`**: what the rule catches, and why, in one line.
 - **`examples`**: a diagram the rule reports (`incorrect`) and the same diagram fixed (`correct`), each a whole diagram. Present when a `ruleId` was given; the list of every rule leaves it out.
 - **`docsUrl`**: the rule's page on mermaidlint.com, where both examples are rendered.
+- **`majors`**: the mermaid majors the rule runs on, present only for a rule that does not run on every one (`[12]` for the four that mermaid 13 makes moot).
 
 An unknown `ruleId` fails the call with a tool error that lists the valid ids, as the CLI exits 2. `mermaid`, the `ruleId` of a syntax error, is not a rule and fails the same way.
 

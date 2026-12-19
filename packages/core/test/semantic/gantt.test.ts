@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { block } from './helpers.js';
-import { only } from './helpers.js';
+import { only, only12 } from './helpers.js';
 
 describe('gantt-duplicate-task-id rule', () => {
   function ganttBlock(body: string): Block {
@@ -63,6 +63,11 @@ describe('gantt-undefined-dependency rule', () => {
     expect(warnings[0].severity).toBe('warn');
     expect(warnings[0].message).toContain('`zzz`');
     expect(warnings[0].line).toBe(4);
+    // Where the task lands differs by major.
+    expect(warnings[0].message).toContain('midnight today');
+    expect(only12(b, 'gantt-undefined-dependency')[0].message).toContain(
+      'at the chart start',
+    );
   });
 
   it('does not flag a forward reference to a later task', () => {

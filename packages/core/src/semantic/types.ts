@@ -18,6 +18,14 @@ export interface RuleContext {
    * body lines, and the adapter maps positions itself.
    */
   fileLine(bodyLine: number): number;
+  /**
+   * The major version of the mermaid that validates the block: 13 for the
+   * bundled one, 12 for a project's legacy mermaid. A rule that holds on one
+   * major only says so in its metadata (`majors` in `rules.ts`) and never
+   * runs on the other; this is for a rule whose *message* differs, because
+   * the two draw the defect differently.
+   */
+  major: number;
 }
 
 export interface RuleFinding {

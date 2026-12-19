@@ -18,8 +18,8 @@ answer is the verdict.
 - The error message is mermaid 13's own. It names the defect and usually how
   to fix it (``Unclosed node label: the `[` has no closing `]`. Add `]` to close it.``).
 
-The semantic rules are mermaid-lint's own and do not use a parser. They run
-on 13 as they did on 12, with the caveats under
+The semantic rules are mermaid-lint's own and do not use a parser. They were
+checked again on 13, and the few that differ are listed under
 [Semantic rules](#semantic-rules). One rule, `mermaid-warnings`, reports what
 mermaid 13 itself warns about; see [Warnings](#warnings).
 
@@ -117,17 +117,53 @@ behind the first rows is in
 
 ### Semantic rules
 
-The rules were written against mermaid 12's behavior, and they have not all
-been checked again on 13. Known so far:
+The rules were written against mermaid 12. Each rule's examples and test
+diagrams were run through mermaid 13.0.0 (its `parse`, and its `prepare` and
+`renderSync` to see what it draws), and these are the rules whose report
+differs on 13:
 
-- Three rules flag input that mermaid 13 now rejects itself:
-  `c4-undefined-relationship-endpoint`, `sankey-self-loop` and
-  `xychart-no-series`. On 13 such a diagram gets the syntax error and, in
-  strict mode, the rule's warning too.
-- A rule that describes how mermaid 12 draws something (a silent merge, a
-  dropped label) may describe 13 less exactly.
-- The diagram types new in mermaid 13 have no rules, and
-  [the diagram types table](diagram-types.md) does not list them yet.
+| Rule | On mermaid 13 |
+| --- | --- |
+| `c4-undefined-relationship-endpoint` | Rejected by mermaid itself; the rule runs on 12 only |
+| `sankey-self-loop` | Rejected by mermaid itself; the rule runs on 12 only |
+| `xychart-no-series` | Rejected by mermaid itself; the rule runs on 12 only |
+| `frontmatter-must-be-first` | Not a defect: mermaid reads the frontmatter and draws the diagram; the rule runs on 12 only |
+| `eventmodeling-invalid-flow` | Also a mermaid warning (`EVENTMODELING_INVALID_SOURCE`); the message says 13 draws the flow |
+| `eventmodeling-undefined-frame` | Also a mermaid warning (`EVENTMODELING_UNKNOWN_SOURCE`) |
+| `gitgraph-duplicate-commit-id` | Also a mermaid warning (`GIT_DUPLICATE_ID`) |
+| `pie-duplicate-label` | Also a mermaid warning (`PIE_DUPLICATE_SLICE`) |
+| `radar-curve-length-mismatch` | Also a mermaid warning (`RADAR_CURVE_SKIPPED`) |
+| `railroad-duplicate-rule` | Also a mermaid warning (`RAILROAD_DUPLICATE_RULE`) |
+| `requirement-duplicate-name` | Also a mermaid warning (`REQUIREMENT_DUPLICATE`, `REQUIREMENT_SHARED_NAME`) |
+| `requirement-undefined-reference` | Also a mermaid warning (`REQUIREMENT_UNKNOWN_NODE`) |
+| `venn-duplicate-set` | Also a mermaid warning (`VENN_DUPLICATE`) |
+| `venn-duplicate-union` | Also a mermaid warning (`VENN_DUPLICATE`) |
+| `venn-no-sets` | Also a mermaid warning (`VENN_EMPTY`); mermaid draws the title alone rather than throwing |
+| `venn-non-positive-size` | Also a mermaid warning for a negative size (`VENN_INVALID_SIZE`); mermaid lays it out as 0 |
+| `wardley-undefined-component` | Also a mermaid warning (`WARDLEY_LINK_DROPPED`, `WARDLEY_UNKNOWN_TARGET`, `WARDLEY_EVOLVE_PIPELINE_COMPONENT`) |
+| `sankey-non-positive-value` | Also a mermaid warning (`SANKEY_INVALID_VALUE`), reported beside the rule's |
+| `gantt-undefined-dependency` | mermaid starts the task at midnight today, not at the chart start |
+| `kanban-duplicate-column` | mermaid folds the columns into one rather than repeating their cards |
+| `kanban-duplicate-task-id` | mermaid gives the two cards different ids in the SVG |
+| `timeline-empty-event` | A trailing `:` makes mermaid read the next line as one more event of the period |
+
+The other 82 rules report the same on 13 as on 12.
+
+- **Runs on 12 only.** A rule that 13 makes moot is skipped for a block 13
+  validates (`majors` in `packages/core/src/rules.ts`, and in `explain_rule`).
+  For the three that 13 rejects, the syntax error is the report.
+- **A mermaid warning too.** The rule's finding is reported and the warning
+  left out, as under [Warnings](#warnings). `SANKEY_INVALID_VALUE` is the one
+  left in, because it also covers a value that is not a number, which no rule
+  reports. A `VENN_INVALID_SIZE` for a size of more than 154 digits is left
+  out with the others while `venn-non-positive-size` is on, though the rule
+  does not report it.
+- **A different message.** Where the two majors draw the defect differently,
+  the rule's message describes the one that validated the block.
+- **Frontmatter below a comment.** On 13 such a diagram is an ordinary one, so
+  its own type's rules check it.
+- The diagram types new in mermaid 13 (`json`, `yaml`, and `zenuml`, which 12
+  does not bundle) have no rules; see [the diagram types table](diagram-types.md).
 
 ## Linting with mermaid 12
 

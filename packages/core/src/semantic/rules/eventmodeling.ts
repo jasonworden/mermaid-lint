@@ -491,7 +491,7 @@ export const eventmodelingUndefinedFrame: Rule = {
 export const eventmodelingInvalidFlow: Rule = {
   id: 'eventmodeling-invalid-flow',
   appliesTo: isEventModeling,
-  evaluate: ({ lines, headerLine }) => {
+  evaluate: ({ lines, headerLine, major }) => {
     const { frames, references } = parseEventModeling(lines, headerLine);
 
     const framesById = new Map<string, EventModelingFrame[]>();
@@ -529,7 +529,7 @@ export const eventmodelingInvalidFlow: Rule = {
         .map((type) => EVENTMODELING_TYPE_LABELS[type])
         .join(' or ');
       findings.push({
-        message: `eventmodeling frame \`${ref.frameId}\` (${target}) is sourced from frame \`${ref.sourceId}\` (${sources}), but ${target} may only be sourced from ${legal}; Mermaid ships a validator that forbids this flow, but never runs it, so nothing reports it.`,
+        message: `eventmodeling frame \`${ref.frameId}\` (${target}) is sourced from frame \`${ref.sourceId}\` (${sources}), but ${target} may only be sourced from ${legal}; ${major >= 13 ? 'mermaid 13 draws the flow and only warns about it' : 'Mermaid ships a validator that forbids this flow, but never runs it, so nothing reports it'}.`,
         line: ref.line,
       });
     }

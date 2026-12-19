@@ -56,6 +56,27 @@ describe('rule pages', () => {
     expect(body).toMatch(/example\.mmd:\d+:\d+: warning: require-acc-title: /);
   });
 
+  // The examples are linted with the bundled mermaid 13. A rule for mermaid 12
+  // alone reports nothing there, and the page says what 13 does instead.
+  it('says when a rule runs on mermaid 12 alone, and what 13 reports', async () => {
+    const drawn = (await rulePage('frontmatter-must-be-first')).body;
+    expect(drawn).toContain(
+      "This rule runs only when `mermaid-lint` lints with a project's mermaid 12",
+    );
+    expect(drawn).toContain(
+      'reports nothing: mermaid 13 draws this diagram as written.',
+    );
+
+    const rejected = (await rulePage('sankey-self-loop')).body;
+    expect(rejected).toContain('reports the syntax error alone:');
+    expect(rejected).toMatch(/```text\nexample\.mmd:\d+:\d+: error: mermaid: /);
+    expect(rejected).not.toContain('warning: sankey-self-loop');
+
+    expect((await rulePage('no-self-loop')).body).not.toContain(
+      'runs only when',
+    );
+  });
+
   it('offers no suppression directive for the rules about directives', async () => {
     expect((await rulePage('suppression-unused')).body).not.toContain(
       'mermaid-lint-disable-next-line suppression-unused',
