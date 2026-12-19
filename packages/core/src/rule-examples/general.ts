@@ -61,6 +61,16 @@ pie
     config[Read settings] --> layout["Set direction: LR"]
     layout --> render[Render page]`,
   },
+  'keyword-case-ignored': {
+    incorrect: `xychart Horizontal
+    title "Signups"
+    x-axis [Jan, Feb, Mar]
+    bar [120, 180, 150]`,
+    correct: `xychart horizontal
+    title "Signups"
+    x-axis [Jan, Feb, Mar]
+    bar [120, 180, 150]`,
+  },
   'trailing-comment-drawn': {
     incorrect: `sequenceDiagram
     Client->>Shop: placeOrder() %% retried on timeout

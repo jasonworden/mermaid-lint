@@ -2515,4 +2515,57 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
     expect(await width13('Saturday SUNDAY')).toBe(await width13('weekends'));
     expect(await width13('friday')).toBeGreaterThan(none);
   }, 60_000);
+  it('reads some words in one case only (keyword-case-ignored)', async () => {
+    // "mermaid reads `horizontal` in this case only: it ignores `Horizontal`,
+    // and draws the chart vertical", and the same for a directive key, a C4
+    // argument and a venn style key. mermaid 13 says nothing about any.
+    const orientation12 = async (body: string) =>
+      (
+        await probeDb<{ getChartConfig(): { chartOrientation: string } }>(body)
+      ).getChartConfig().chartOrientation;
+    const xy = (word: string) =>
+      `xychart-beta ${word}\n  x-axis [a, b]\n  bar [1, 2]`;
+    expect(await orientation12(xy('Horizontal'))).toBe('vertical');
+    expect(await orientation12(xy('horizontal'))).toBe('horizontal');
+    // 13 draws a vertical chart's value axis from the top down.
+    expect((await drawn13(xy('Horizontal'))).slice(2, 4)).toEqual(['2', '1.9']);
+    expect((await drawn13(xy('horizontal'))).slice(2, 4)).toEqual(['1', '1.1']);
+
+    const bg12 = async (body: string) =>
+      (
+        await probeDb<{ getC4ShapeArray(): { bgColor?: string }[] }>(body)
+      ).getC4ShapeArray()[0].bgColor ?? null;
+    const c4 = (name: string) =>
+      `C4Context\n  Person(a, "A", \$${name}="#ff0000")`;
+    expect(await bg12(c4('BgColor'))).toBeNull();
+    expect(await bg12(c4('bgColor'))).toBe('#ff0000');
+    expect(await svg13(c4('BgColor'))).not.toContain('#ff0000');
+    expect(await svg13(c4('bgColor'))).toContain('#ff0000');
+
+    const venn = (key: string) =>
+      `venn-beta\n  set A\n  set B\n  style A ${key}: #ff0000`;
+    expect(withoutStyleElements(await svg13(venn('Fill')))).not.toContain(
+      '#ff0000',
+    );
+    expect(withoutStyleElements(await svg13(venn('fill')))).toContain(
+      '#ff0000',
+    );
+
+    // forest's node fill, drawn only when the directive is read.
+    const forest = (key: string) =>
+      `%%{${key}: {"theme": "forest"}}%%\nflowchart LR\n  A --> B`;
+    for (const key of ['INIT', 'Init', 'INITIALIZE']) {
+      expect(await svg13(forest(key)), key).not.toMatch(/cde498/i);
+    }
+    expect(await svg13(forest('init'))).toMatch(/cde498/i);
+    expect(await svg13(forest('initialize'))).toMatch(/cde498/i);
+    for (const body of [
+      xy('Horizontal'),
+      c4('BgColor'),
+      venn('Fill'),
+      forest('INIT'),
+    ]) {
+      expect(await parseWarnings13(body), body).toEqual([]);
+    }
+  }, 60_000);
 });

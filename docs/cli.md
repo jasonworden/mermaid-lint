@@ -329,6 +329,9 @@ is never cached.
   (`note left of A:text`, [`state-truncated-text`](semantic-rules.md)).
 - Rewrite a gantt `excludes` word mermaid ignores that can mean one day only
   (`weekend`, `sat`, `sundays`; [`gantt-ignored-exclude`](semantic-rules.md)).
+- Rewrite the case of a word mermaid reads in one case only (`%%{INIT:`,
+  `xychart Horizontal`, C4 `$BgColor=`, venn `Fill:`;
+  [`keyword-case-ignored`](semantic-rules.md)).
 - Close unclosed Markdown code fences when the CLI owns the file rewrite.
 
 Other semantic findings are reported but never auto-changed.

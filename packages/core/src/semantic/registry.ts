@@ -45,6 +45,7 @@ import {
   clickTargetNotFound,
   directionTextDropsLine,
   frontmatterMustBeFirst,
+  keywordCaseIgnored,
   noExperimental,
   preferFlowchart,
   requireDirection,
@@ -272,4 +273,5 @@ export const RULES: Rule[] = [
   trailingCommentDrawn,
   stateTruncatedText,
   ganttIgnoredExclude,
+  keywordCaseIgnored,
 ];

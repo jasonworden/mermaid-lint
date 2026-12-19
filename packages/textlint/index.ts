@@ -107,7 +107,8 @@ function readRender(render: unknown): boolean {
  * The rule is also a textlint **fixer**: `textlint --fix` applies the same
  * mechanical, meaning-preserving corrections as the CLI's `--fix` (normalizing
  * `->` arrows, inserting missing sequence-message colons, a blank after a
- * state note's `:`, a gantt `excludes` word) via core's shared `fixBlockBody`. Other semantic findings
+ * state note's `:`, a gantt `excludes` word, a keyword's case) via core's
+ * shared `fixBlockBody`. Other semantic findings
  * are never auto-changed, and the opt-in
  * `fmt` report never carries a fix.
  */

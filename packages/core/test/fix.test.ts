@@ -381,3 +381,43 @@ describe('gantt excludes words (via fixBlockBody)', () => {
     ).toBe('---\ntitle: excludes weekend\n---\ngantt\n  excludes sunday');
   });
 });
+
+describe('keyword case (via fixBlockBody)', () => {
+  it('rewrites the case of words mermaid reads in one case only', () => {
+    const cases: [string, string][] = [
+      [
+        '%%{INIT: {"theme": "forest"}}%%\nflowchart LR\n  A --> B',
+        '%%{init: {"theme": "forest"}}%%\nflowchart LR\n  A --> B',
+      ],
+      [
+        'xychart Horizontal\r\n  bar [1, 2]\r\n',
+        'xychart horizontal\r\n  bar [1, 2]\r\n',
+      ],
+      [
+        'C4Context\n  Person(a, "$BgColor=x", $BgColor="#f00", $Custom="y")',
+        'C4Context\n  Person(a, "$BgColor=x", $bgColor="#f00", $Custom="y")',
+      ],
+      [
+        'venn-beta\n  set A["Fill: x"]\n  style A Fill: #f00, Color: red',
+        'venn-beta\n  set A["Fill: x"]\n  style A fill: #f00, color: red',
+      ],
+      [
+        '---\ntitle: "%%{INIT: x}%%"\n---\n%%{INIT: {}}%%\nflowchart LR\n  A',
+        '---\ntitle: "%%{INIT: x}%%"\n---\n%%{init: {}}%%\nflowchart LR\n  A',
+      ],
+    ];
+    for (const [body, expected] of cases) {
+      const fixed = fixBlockBody(body);
+      expect(fixed, body).toBe(expected);
+      expect(fixed.split('\n')).toHaveLength(body.split('\n').length);
+      expect(fixBlockBody(fixed)).toBe(fixed);
+    }
+    for (const body of [
+      'flowchart LR\n  A\n  style A Fill:#f00',
+      'xychart Vertical\n  bar [1]',
+      '%% %%{INIT: x}%% is a comment\nflowchart LR\n  A',
+    ]) {
+      expect(fixBlockBody(body), body).toBe(body);
+    }
+  });
+});

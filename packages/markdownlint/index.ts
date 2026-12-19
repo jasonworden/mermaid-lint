@@ -508,6 +508,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
     'Mermaid: a line with "direction LR" in its text is read as a direction statement and not drawn',
   'trailing-comment-drawn':
     'Mermaid: a trailing %% comment is drawn as part of the statement',
+  'keyword-case-ignored':
+    'Mermaid: mermaid ignores a word it reads in one case only',
   'railroad-duplicate-rule':
     'Mermaid: a railroad grammar rule is defined more than once',
   'zenuml-late-alias':

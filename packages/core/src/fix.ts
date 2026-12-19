@@ -160,6 +160,143 @@ function fixGanttExcludes(line: string): string {
   return `${m[1]}${list}${m[3]}`;
 }
 
+/** One word mermaid reads in one case only, written in another. */
+export interface CaseSlip {
+  /** The word as written. */
+  from: string;
+  /** The word as mermaid reads it. */
+  to: string;
+  /** What mermaid does with the line when it misses the word. */
+  effect: string;
+}
+
+const C4_NAMES = new Map(
+  [
+    'label',
+    'descr',
+    'techn',
+    'type',
+    'sprite',
+    'tags',
+    'link',
+    'bgColor',
+    'fontColor',
+    'borderColor',
+    'shadowing',
+    'shape',
+    'legendText',
+    'legendSprite',
+    'textColor',
+    'lineColor',
+    'offsetX',
+    'offsetY',
+    'alias',
+    'parentBoundary',
+    'typeC4Shape',
+    'nodeType',
+    'from',
+    'to',
+    'wrap',
+  ].map((n) => [n.toLowerCase(), n]),
+);
+const VENN_STYLE_KEYS = new Set([
+  'fill',
+  'fill-opacity',
+  'stroke',
+  'stroke-width',
+  'color',
+]);
+const C4_TYPES = new Set([
+  'C4Context',
+  'C4Container',
+  'C4Component',
+  'C4Dynamic',
+  'C4Deployment',
+]);
+const DIRECTIVE_KEY_RE = /^(\s*%%\{\s*)(init|initialize)(?=\s*:)/i;
+const XYCHART_ORIENTATION_RE = /^(\s*xychart(?:-beta)?[ \t]+)(horizontal)\b/i;
+
+/**
+ * Rewrite the parts of a line outside double quotes, where a word mermaid
+ * reads is never part of a label.
+ */
+function outsideQuotes(
+  line: string,
+  rewrite: (part: string) => string,
+): string {
+  return line
+    .split(/("[^"]*")/)
+    .map((part, i) => (i % 2 === 1 ? part : rewrite(part)))
+    .join('');
+}
+
+/**
+ * The words on a line that mermaid 12 and 13 read in one case only and
+ * ignore, without a word, in any other: a `%%{init: ...}%%` directive's key,
+ * xychart's `horizontal`, a C4 `$name=` argument and a venn style key. The
+ * line with each one rewritten is `fixed`.
+ *
+ * @internal — shared with the `keyword-case-ignored` rule, so the rule's
+ * report and `--fix` agree on which words they mean.
+ */
+export function caseSlips(
+  line: string,
+  type: string,
+): { slips: CaseSlip[]; fixed: string } {
+  const slips: CaseSlip[] = [];
+  const take = (from: string, to: string, effect: string): string => {
+    if (from !== to) slips.push({ from, to, effect });
+    return to;
+  };
+  let fixed = line.replace(
+    DIRECTIVE_KEY_RE,
+    (_, lead: string, key: string) =>
+      lead + take(key, key.toLowerCase(), ' and the whole directive with it'),
+  );
+  if (fixed.trimStart().startsWith('%%')) return { slips, fixed };
+  if (type === 'xychart' || type === 'xychart-beta') {
+    fixed = fixed.replace(
+      XYCHART_ORIENTATION_RE,
+      (_, lead: string, word: string) =>
+        lead + take(word, 'horizontal', ', and draws the chart vertical'),
+    );
+  } else if (C4_TYPES.has(type)) {
+    fixed = outsideQuotes(fixed, (part) =>
+      part.replace(
+        /\$([A-Za-z][A-Za-z0-9]*)(?=\s*=)/g,
+        (whole, name: string) => {
+          const to = C4_NAMES.get(name.toLowerCase());
+          return to === undefined
+            ? whole
+            : `$${take(name, to, `, so it does not set \`${to}\``)}`;
+        },
+      ),
+    );
+  } else if (type === 'venn-beta' && /^\s*style\s/i.test(fixed)) {
+    fixed = outsideQuotes(fixed, (part) =>
+      part.replace(/([A-Za-z][\w-]*)(?=\s*:)/g, (key: string) =>
+        VENN_STYLE_KEYS.has(key.toLowerCase())
+          ? take(key, key.toLowerCase(), ', so it does not draw that style')
+          : key,
+      ),
+    );
+  }
+  return { slips, fixed };
+}
+
+/**
+ * {@link caseSlips} over a body: every line but a leading frontmatter block,
+ * `%%{...}%%` directives included (which {@link rewriteDiagramLines} skips).
+ */
+function fixCaseSlips(body: string, type: string): string {
+  const lines = body.split('\n');
+  const frontmatter = locateFrontmatter(lines);
+  const bodyStart = frontmatter ? frontmatter.end + 1 : 0;
+  return lines
+    .map((line, i) => (i < bodyStart ? line : caseSlips(line, type).fixed))
+    .join('\n');
+}
+
 /** Line fixes for the diagnostics semantic rules raise, by diagram keyword. */
 const RULE_LINE_FIXES: Record<string, ((line: string) => string)[]> = {
   stateDiagram: [fixStateNoteColon],
@@ -183,7 +320,7 @@ function fixBody(body: string, type: string): string {
     ? RULE_LINE_FIXES[type]
     : [];
   for (const fix of fixes) out = rewriteDiagramLines(out, fix);
-  return out;
+  return fixCaseSlips(out, type);
 }
 
 function fixMarkdown(src: string, fences: readonly FenceMarker[]): string {
@@ -264,7 +401,8 @@ function fixMmd(src: string): string {
  * It applies only the body-local rewrites — normalizing flowchart arrows (`->`
  * to `-->`), inserting missing sequence-message colons, and the one-token
  * corrections some semantic rules name (a blank after a state note's `:`, a
- * gantt `excludes` word mermaid ignores that can mean one day only) —
+ * gantt `excludes` word mermaid ignores that can mean one day only, a word
+ * mermaid reads in one case only) —
  * re-running until the output stabilizes (max 10 passes). `%%` comments and a leading YAML
  * frontmatter block are left byte-identical. Unlike {@link fixText} it does no
  * fence-level work (closing unclosed fences is a document-structure concern, not

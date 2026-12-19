@@ -851,3 +851,95 @@ describe('trailing-comment-drawn rule', () => {
     ).toEqual([2]);
   });
 });
+
+describe('keyword-case-ignored rule', () => {
+  const rule = 'keyword-case-ignored';
+  const find = (body: string, type: string, major = 13) =>
+    only(block(body, type), rule, undefined, major);
+
+  it('reports each word mermaid reads in one case only (warn)', () => {
+    const cases: [string, string, [number, string][]][] = [
+      [
+        '%%{INIT: {"theme": "forest"}}%%\nflowchart LR\n  A --> B',
+        'flowchart',
+        [[1, 'it ignores `INIT` and the whole directive with it']],
+      ],
+      [
+        '%%{ Initialize : {"theme": "forest"}}%%\nsequenceDiagram\n  A->>B: hi',
+        'sequenceDiagram',
+        [[1, 'ignores `Initialize`']],
+      ],
+      [
+        'xychart Horizontal\n  x-axis [a, b]\n  bar [1, 2]',
+        'xychart',
+        [[1, 'it ignores `Horizontal`, and draws the chart vertical']],
+      ],
+      [
+        'xychart-beta HORIZONTAL\n  bar [1, 2]',
+        'xychart-beta',
+        [[1, 'ignores `HORIZONTAL`']],
+      ],
+      [
+        'C4Context\n  Person(a, "A", $BgColor="#f00", $link="x")\n  UpdateElementStyle(a, $FONTCOLOR="red")',
+        'C4Context',
+        [
+          [2, 'it ignores `BgColor`, so it does not set `bgColor`'],
+          [3, 'ignores `FONTCOLOR`'],
+        ],
+      ],
+      [
+        'venn-beta\n  set A\n  style A Fill: #f00, STROKE-WIDTH: 2px, color: red',
+        'venn-beta',
+        [
+          [3, 'it ignores `Fill`, so it does not draw that style'],
+          [3, 'ignores `STROKE-WIDTH`'],
+        ],
+      ],
+    ];
+    for (const [body, type, expected] of cases) {
+      const w = find(body, type);
+      expect(
+        w.map((x) => [x.line, x.severity]),
+        body,
+      ).toEqual(expected.map(([l]) => [l, 'warn']));
+      expected.forEach(([, text], k) => {
+        expect(w[k].message, body).toContain(text);
+      });
+    }
+  });
+
+  it('leaves the right case, quoted text and other types alone', () => {
+    const clean: [string, string][] = [
+      ['%%{init: {"theme": "forest"}}%%\nflowchart LR\n  A --> B', 'flowchart'],
+      ['%%{initialize: {}}%%\nflowchart LR\n  A --> B', 'flowchart'],
+      ['xychart horizontal\n  bar [1, 2]', 'xychart'],
+      ['xychart Vertical\n  bar [1, 2]', 'xychart'],
+      ['C4Context\n  Person(a, "$BgColor=x", $bgColor="#f00")', 'C4Context'],
+      ['C4Context\n  Person(a, "A", $Custom="x")', 'C4Context'],
+      ['venn-beta\n  set A["Fill: x"]\n  style A fill: #f00', 'venn-beta'],
+      ['flowchart LR\n  A\n  style A Fill:#f00', 'flowchart'],
+      ['sequenceDiagram\n  A->>B: xychart Horizontal', 'sequenceDiagram'],
+      ['flowchart LR\n  A["%%{INIT: x}%%"]', 'flowchart'],
+    ];
+    for (const [body, type] of clean) {
+      expect(find(body, type), body).toEqual([]);
+    }
+  });
+
+  it('reads CRLF, frontmatter and mermaid 12', () => {
+    expect(
+      find('xychart Horizontal\r\n  bar [1, 2]\r\n', 'xychart').map(
+        (x) => x.line,
+      ),
+    ).toEqual([1]);
+    expect(
+      find(
+        '---\ntitle: "%%{INIT: x}%%"\n---\n%%{INIT: {}}%%\nflowchart LR\n  A',
+        'flowchart',
+      ).map((x) => x.line),
+    ).toEqual([4]);
+    expect(
+      find('xychart-beta Horizontal\n  bar [1]', 'xychart-beta', 12),
+    ).toHaveLength(1);
+  });
+});

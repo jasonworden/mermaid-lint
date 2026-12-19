@@ -71,6 +71,21 @@ describe('mermaid-lint CLI', () => {
       expect(run(['--strict', file], dir).status).toBe(0);
     });
 
+    it('fixes the case of a word mermaid ignores, and lints it clean', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      const file = join(dir, 'test.md');
+      writeFileSync(
+        file,
+        '```mermaid\nxychart Horizontal\n  x-axis [a, b]\n  bar [1, 2]\n```\n',
+      );
+      expect(run(['--strict', file], dir).status).toBe(1);
+      expect(run(['--fix', file], dir).status).toBe(0);
+      expect(readFileSync(file, 'utf8')).toBe(
+        '```mermaid\nxychart horizontal\n  x-axis [a, b]\n  bar [1, 2]\n```\n',
+      );
+      expect(run(['--strict', file], dir).status).toBe(0);
+    });
+
     it('exits 0 when file was already valid (nothing to fix)', () => {
       const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
       const file = join(dir, 'test.md');

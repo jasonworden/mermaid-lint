@@ -1,3 +1,4 @@
+import { caseSlips } from '../../fix.js';
 import { describeMisplacedFrontmatter } from '../../header.js';
 import { host } from '../../host.js';
 import {
@@ -517,6 +518,30 @@ export const trailingCommentDrawn: Rule = {
       }
       const code = at === -1 ? raw : raw.slice(0, at);
       depth = Math.max(0, depth + braceDelta(code));
+    }
+    return findings;
+  },
+};
+
+/**
+ * A word mermaid 12 and 13 read in one case only, written in another:
+ * `%%{INIT: ...}%%` (the whole directive is ignored), `xychart Horizontal`
+ * (drawn vertical), a C4 `$BgColor=` argument and a venn `style A Fill:`
+ * key (neither sets anything). Neither major says a word about it. `--fix`
+ * rewrites the case (`caseSlips` in `fix.ts`, which this rule shares).
+ */
+export const keywordCaseIgnored: Rule = {
+  id: 'keyword-case-ignored',
+  appliesTo: () => true,
+  evaluate: ({ block, lines }) => {
+    const findings: RuleFinding[] = [];
+    for (let i = 0; i < lines.length; i++) {
+      for (const slip of caseSlips(lines[i], block.type).slips) {
+        findings.push({
+          message: `mermaid reads \`${slip.to}\` in this case only: it ignores \`${slip.from}\`${slip.effect}. Write \`${slip.to}\`.`,
+          line: i + 1,
+        });
+      }
     }
     return findings;
   },

@@ -141,6 +141,7 @@ export type RuleId =
   | 'click-target-not-found'
   | 'direction-text-drops-line'
   | 'trailing-comment-drawn'
+  | 'keyword-case-ignored'
   | 'railroad-duplicate-rule'
   | 'zenuml-late-alias'
   | 'zenuml-empty-group'
@@ -235,6 +236,7 @@ export type RuleDocsScope =
   | 'flowchart / graph'
   | 'flowchart / graph / gantt'
   | 'flowchart / graph / swimlane-beta / agentflow'
+  | 'all (`%%{init}%%`) / xychart-beta / C4Context / venn-beta'
   | 'sequenceDiagram / classDiagram / stateDiagram / mindmap / kanban / journey / timeline / ishikawa-beta / block-beta / gantt / quadrantChart / C4Context / requirementDiagram / zenuml'
   | 'flowchart / graph / swimlane-beta / agentflow / sequenceDiagram / stateDiagram / requirementDiagram / radar-beta / xychart-beta'
   | 'flowchart / graph / swimlane-beta / agentflow / classDiagram / stateDiagram / erDiagram'
@@ -1382,6 +1384,12 @@ export const RULE_METADATA = {
       'A `%%` comment after a statement whose text runs to the end of the line (a sequence message, a class member, a state label, a mindmap node, a journey or timeline line, ...); mermaid 12 and 13 draw the comment as part of the text, or after a class relation join it to the next line',
     docsScope:
       'sequenceDiagram / classDiagram / stateDiagram / mindmap / kanban / journey / timeline / ishikawa-beta / block-beta / gantt / quadrantChart / C4Context / requirementDiagram / zenuml',
+  },
+  'keyword-case-ignored': {
+    defaultSeverity: 'warn',
+    description:
+      'A word mermaid 12 and 13 read in one case only, written in another, which they ignore without a word: `%%{INIT: ...}%%`, `xychart Horizontal`, a C4 `$BgColor=` argument, a venn `style A Fill:` key. `--fix` rewrites the case',
+    docsScope: 'all (`%%{init}%%`) / xychart-beta / C4Context / venn-beta',
   },
   'railroad-duplicate-rule': {
     defaultSeverity: 'warn',

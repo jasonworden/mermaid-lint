@@ -495,6 +495,14 @@ describe('@mermaid-lint/markdownlint — autofix (--fix)', () => {
     );
   });
 
+  it('rewrites the case of a word mermaid ignores', async () => {
+    const input =
+      '```mermaid\n%%{INIT: {"theme": "forest"}}%%\nflowchart LR\n  A --> B\n```\n';
+    expect(await fix(input)).toBe(
+      '```mermaid\n%%{init: {"theme": "forest"}}%%\nflowchart LR\n  A --> B\n```\n',
+    );
+  });
+
   it('puts a space after a state note colon', async () => {
     const input =
       '```mermaid\nstateDiagram-v2\n  A --> B\n  note left of A:hello\n```\n';
