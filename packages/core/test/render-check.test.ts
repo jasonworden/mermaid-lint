@@ -1,6 +1,9 @@
 // The render check (`render: true`): on mermaid 13, a diagram `parse` accepts
 // is drawn too, so what only a render rejects is an error and the warnings a
 // render returns with no range are reported. Off by default.
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   type Diagnostic,
@@ -10,6 +13,7 @@ import {
   lintDocument,
   lintDocumentSync,
   lintMarkdown,
+  lintMermaidFiles,
   preloadMermaid13,
   resolveRules,
   validateConfig,
@@ -349,5 +353,17 @@ describe('validateConfig: render', () => {
     expect(validateConfig({ render: 1 } as never)).toBe(
       'render must be true or false, got: 1',
     );
+  });
+});
+
+describe('lintMermaidFiles: render', () => {
+  it('passes the switch on, for the test-runner adapters', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-render-files-'));
+    const file = join(dir, 'plan.mmd');
+    writeFileSync(file, GANTT_DEFECTS[0][1]);
+    const [off] = await lintMermaidFiles({ paths: [file] });
+    expect(off.diagnostics).toEqual([]);
+    const [on] = await lintMermaidFiles({ paths: [file], render: true });
+    expect(brief(on.diagnostics)).toEqual(['4:12 mermaid error']);
   });
 });

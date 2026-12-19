@@ -312,10 +312,10 @@ const RENDER_FILES: Record<string, string> = {
   ...FILES,
   'gantt-no-start.mmd': GANTT_NO_START,
   'gantt-no-start.md': `# Plan\n\n\`\`\`mermaid\n${GANTT_NO_START}\`\`\`\n`,
-  'gantt-bad-after.mmd':
-    'gantt\n  dateFormat YYYY-MM-DD\n  section A\n    Task A : a1, after zz, 2d\n',
-  'gantt-bad-date.mmd':
-    'gantt\n  dateFormat YYYY-MM-DD\n  section A\n    Task A : a1, 2024-13-45, 2d\n',
+  'gantt-trailing-comma.mmd':
+    'gantt\n  dateFormat YYYY-MM-DD\n  section A\n    Task A : 2024-01-01, 7d,\n',
+  'gantt-too-many-fields.mmd':
+    'gantt\n  dateFormat YYYY-MM-DD\n  section A\n    Task A : a1, 2024-01-01, 7d, extra, more\n',
   'style-dropped.md': [
     '# Style',
     '',
@@ -371,8 +371,13 @@ describe('the plugin and the CLI with the render check agree', () => {
     expect(cli.get('gantt-no-start.md')?.findings).toEqual([
       expect.objectContaining({ line: 7, column: 12, ruleId: 'syntax' }),
     ]);
-    for (const name of ['gantt-bad-after.mmd', 'gantt-bad-date.mmd']) {
-      expect(cli.get(name)?.status, name).toBe(1);
+    for (const name of [
+      'gantt-trailing-comma.mmd',
+      'gantt-too-many-fields.mmd',
+    ]) {
+      expect(cli.get(name)?.findings, name).toEqual([
+        expect.objectContaining({ line: 4, column: 12, ruleId: 'syntax' }),
+      ]);
     }
     expect(cli.get('style-dropped.md')?.findings).toEqual([
       expect.objectContaining({
