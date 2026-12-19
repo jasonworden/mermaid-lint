@@ -113,11 +113,19 @@ function opener(
   const first = openerId(text);
   if (first !== undefined) return { id: first, hostLine: `${indent}${first}` };
   if (!afterSemicolon) return undefined;
+  // Each `;` is tested by index, and the line is sliced only for one that
+  // `mermaid` and a blank follow, so a line of many `;` costs linear time.
   let quoted = false;
   for (let k = 0; k < line.length; k++) {
     if (line[k] === '"') quoted = !quoted;
     if (quoted || line[k] !== ';') continue;
-    const id = openerId(line.slice(k + 1).trim());
+    let p = k + 1;
+    while (p < line.length && (line[p] === ' ' || line[p] === '\t')) p++;
+    const blank = line[p + 7];
+    if (!line.startsWith('mermaid', p) || (blank !== ' ' && blank !== '\t')) {
+      continue;
+    }
+    const id = openerId(line.slice(p).trim());
     if (id !== undefined) {
       return { id, hostLine: `${line.slice(0, k + 1)} ${id}` };
     }

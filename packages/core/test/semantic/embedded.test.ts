@@ -158,6 +158,14 @@ describe('embedded diagrams in the semantic pass', () => {
     ).toMatchObject([{ id: 'd', hostLine: '  A["x; mermaid c {"]; d' }]);
   });
 
+  it('reads a long line of `;` in linear time', () => {
+    const line = `  A${';'.repeat(50_000)} {`;
+    const started = performance.now();
+    expect(findEmbeddedDiagrams([line, '  }'], true)).toEqual([]);
+    only(block(`flowchart LR\n${line}\n  }`), 'pie-duplicate-label');
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
   it('skips a folded block, whose inner diagram mermaid never parses', () => {
     for (const fold of [
       '  chart@{ view: collapsed }',
