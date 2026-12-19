@@ -157,6 +157,8 @@ differs on 13:
 | `kanban-duplicate-column` | mermaid folds the columns into one rather than repeating their cards |
 | `kanban-duplicate-task-id` | mermaid gives the two cards different ids in the SVG |
 | `timeline-empty-event` | A trailing `:` makes mermaid read the next line as one more event of the period |
+| `zenuml-late-alias` | New for 13, which bundles ZenUML; runs on 13 only |
+| `zenuml-empty-group` | New for 13, which bundles ZenUML; runs on 13 only |
 
 The other 82 rules report the same on 13 as on 12.
 
@@ -179,8 +181,11 @@ The other 82 rules report the same on 13 as on 12.
   the rule's message describes the one that validated the block.
 - **Frontmatter below a comment.** On 13 such a diagram is an ordinary one, so
   its own type's rules check it.
-- The diagram types new in mermaid 13 (`json`, `yaml`, and `zenuml`, which 12
-  does not bundle) have no rules; see [the diagram types table](diagram-types.md).
+- **Runs on 13 only.** The ZenUML rules (`zenuml-late-alias`,
+  `zenuml-empty-group`) check a diagram mermaid 12 does not bundle, so they
+  are skipped for a block 12 validates (`majors: [13]`).
+- The other diagram types new in mermaid 13, `json` and `yaml`, have no
+  rules; see [the diagram types table](diagram-types.md).
 
 ## Linting with mermaid 12
 

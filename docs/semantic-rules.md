@@ -27,7 +27,9 @@ which mermaid-lint bundles. Three run only when a project's mermaid 12 lints:
 diagram: turn it on with `"frontmatter-must-be-first": "warn"` (or `"error"`)
 to keep diagrams portable to a renderer that still runs mermaid 12 or older.
 A few others say something different on each, where the two draw the defect
-differently; [mermaid 13](mermaid-13.md#semantic-rules) lists them.
+differently; [mermaid 13](mermaid-13.md#semantic-rules) lists them. The
+ZenUML rules, `zenuml-late-alias` and `zenuml-empty-group`, run on mermaid 13
+alone, since mermaid 12 does not bundle ZenUML.
 
 ## Rule Reference
 
@@ -73,6 +75,7 @@ The groups are `RULE_GROUPS` in `packages/core/src/rules.ts`, and
 | Wardley map | [`wardley-undefined-component`](https://mermaidlint.com/rules/wardley-undefined-component/), [`wardley-orphan-component`](https://mermaidlint.com/rules/wardley-orphan-component/) (`off`), [`wardley-no-components`](https://mermaidlint.com/rules/wardley-no-components/), [`wardley-mixed-coordinate-scale`](https://mermaidlint.com/rules/wardley-mixed-coordinate-scale/), [`wardley-duplicate-component`](https://mermaidlint.com/rules/wardley-duplicate-component/) |
 | Event modeling | [`eventmodeling-undefined-frame`](https://mermaidlint.com/rules/eventmodeling-undefined-frame/) (`error`), [`eventmodeling-invalid-flow`](https://mermaidlint.com/rules/eventmodeling-invalid-flow/) |
 | Railroad diagram | [`railroad-duplicate-rule`](https://mermaidlint.com/rules/railroad-duplicate-rule/) |
+| ZenUML | [`zenuml-late-alias`](https://mermaidlint.com/rules/zenuml-late-alias/), [`zenuml-empty-group`](https://mermaidlint.com/rules/zenuml-empty-group/) |
 | Accessibility | [`require-acc-title`](https://mermaidlint.com/rules/require-acc-title/) (`off`), [`low-contrast-style`](https://mermaidlint.com/rules/low-contrast-style/) |
 | Mermaid's own warnings | [`mermaid-warnings`](https://mermaidlint.com/rules/mermaid-warnings/) |
 | Suppression directives | [`suppression-unknown-rule`](https://mermaidlint.com/rules/suppression-unknown-rule/), [`suppression-unused`](https://mermaidlint.com/rules/suppression-unused/), [`suppression-malformed`](https://mermaidlint.com/rules/suppression-malformed/) |

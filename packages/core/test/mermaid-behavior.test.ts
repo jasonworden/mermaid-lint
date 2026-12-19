@@ -95,6 +95,7 @@ const DIAGRAMS: Record<string, string> = {
 const DIRECTIVE = '%% mermaid-lint-disable-next-line duplicate-ids: probe';
 
 interface Mermaid13 {
+  parse(text: string, options: object): Promise<{ warnings: unknown[] }>;
   prepare(text: string): Promise<{ parse: { model: unknown } }>;
   renderSync(text: string, options: { id: string }): { svg: string };
 }
@@ -120,6 +121,19 @@ async function svg13(body: string): Promise<string> {
   const mermaid = await bundled13();
   await mermaid.prepare(body);
   return mermaid.renderSync(body, { id: 'probe' }).svg;
+}
+
+/** The texts mermaid 13 draws for a body, its stylesheet left out. */
+async function drawn13(body: string): Promise<string[]> {
+  const svg = (await svg13(body)).replace(/<style[\s\S]*?<\/style>/g, '');
+  return [...svg.matchAll(/>([^<>]+)</g)]
+    .map((m) => m[1].trim())
+    .filter((text) => text !== '');
+}
+
+/** The warnings mermaid 13's `parse` returns for a body it accepts. */
+async function parseWarnings13(body: string): Promise<unknown[]> {
+  return (await (await bundled13()).parse(body, {})).warnings;
 }
 
 /**
@@ -1734,5 +1748,35 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
       '2021',
       'Public launch',
     ]);
+  }, 30_000);
+  it('draws a ZenUML alias declared below the first message as two more messages, under the old name', async () => {
+    // What `zenuml-late-alias` says. Declared first, the alias names the
+    // lifeline; declared after a message, it does not, and the name and the
+    // alias are drawn as messages 2 and 3. mermaid warns about neither.
+    const early = 'zenuml\n  B as Bob\n  A->B: hi';
+    const late = 'zenuml\n  A->B: hi\n  B as Bob';
+    expect(await drawn13(early)).not.toContain('B');
+    expect(await drawn13(late)).toEqual(
+      expect.arrayContaining(['B', '2', 'Bob', '3']),
+    );
+    expect(await parseWarnings13(late)).toEqual([]);
+    // A colour or width on the late declaration, or a declaration below a
+    // comment or title, is applied.
+    for (const body of [
+      'zenuml\n  A->B: hi\n  B as Bob #f00',
+      'zenuml\n  title T\n  // c\n  B as Bob\n  A->B: hi',
+    ]) {
+      expect(await drawn13(body), body).not.toContain('B');
+    }
+  }, 30_000);
+
+  it('does not draw a ZenUML group with no participants', async () => {
+    // What `zenuml-empty-group` says; mermaid warns about it neither.
+    const empty = 'zenuml\n  group Backend { }\n  A->B: hi';
+    expect(await drawn13(empty)).not.toContain('Backend');
+    expect(await parseWarnings13(empty)).toEqual([]);
+    expect(
+      await drawn13('zenuml\n  group Backend { A }\n  A->B: hi'),
+    ).toContain('Backend');
   }, 30_000);
 });

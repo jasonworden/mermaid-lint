@@ -145,8 +145,12 @@ describe.each(RULE_GROUPS.map((group) => [group.title, group] as const))(
         expect(parses).toBe(!rejected);
       });
 
-      it('incorrect: mermaid 12 accepts it, so there the rule is the only report', async () => {
-        expect((await validateWithMermaid12(examples.incorrect)).ok).toBe(true);
+      // A rule for mermaid 13 alone checks a diagram only 13 draws (ZenUML,
+      // an embedded diagram), which mermaid 12 rejects.
+      const on12 = majors === undefined || majors.includes(12);
+
+      it('incorrect: mermaid 12 accepts it unless the rule is for 13 alone, and a rule for 12 alone is the only report there', async () => {
+        expect((await validateWithMermaid12(examples.incorrect)).ok).toBe(on12);
         if (on13) return;
         const diagnostics = await lint(
           examples.incorrect,

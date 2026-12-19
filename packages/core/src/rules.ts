@@ -137,6 +137,8 @@ export type RuleId =
   | 'suppression-malformed'
   | 'click-target-not-found'
   | 'railroad-duplicate-rule'
+  | 'zenuml-late-alias'
+  | 'zenuml-empty-group'
   | 'require-acc-title'
   | 'low-contrast-style'
   | 'mermaid-warnings';
@@ -206,7 +208,8 @@ export type RuleDocsScope =
   | 'treeView-beta'
   | 'venn-beta'
   | 'wardley-beta'
-  | 'xychart-beta';
+  | 'xychart-beta'
+  | 'zenuml';
 
 /**
  * A rule's two examples, each a whole diagram as it would stand in a `.mmd`
@@ -1282,6 +1285,21 @@ export const RULE_METADATA = {
     description:
       'A railroad grammar rule defined more than once; each definition renders as its own diagram instead of merging',
     docsScope: 'railroad-*',
+  },
+  // ZenUML is bundled by mermaid 13 only, so both run on 13 alone.
+  'zenuml-late-alias': {
+    defaultSeverity: 'warn',
+    description:
+      'A ZenUML participant given an alias (`B as Bob`) below the first message; mermaid 13 keeps the name on the lifeline and draws the name and the alias as two more messages',
+    docsScope: 'zenuml',
+    majors: [13],
+  },
+  'zenuml-empty-group': {
+    defaultSeverity: 'warn',
+    description:
+      'A ZenUML `group` with no participants; mermaid 13 does not draw it',
+    docsScope: 'zenuml',
+    majors: [13],
   },
   'require-acc-title': {
     defaultSeverity: 'off',

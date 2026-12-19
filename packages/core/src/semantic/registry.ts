@@ -138,6 +138,7 @@ import {
   xychartNoSeries,
   xychartSeriesLengthMismatch,
 } from './rules/xychart.js';
+import { zenumlEmptyGroup, zenumlLateAlias } from './rules/zenuml.js';
 import type { Rule } from './types.js';
 
 export const RULES: Rule[] = [
@@ -241,6 +242,8 @@ export const RULES: Rule[] = [
   ishikawaDuplicateSibling,
   clickTargetNotFound,
   railroadDuplicateRule,
+  zenumlLateAlias,
+  zenumlEmptyGroup,
   requireAccTitle,
   lowContrastStyle,
 ];

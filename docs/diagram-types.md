@@ -45,7 +45,7 @@ diagram type, and each rule's page names the types it checks.
 | [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad-beta` | Experimental, [note](#railroad) |
 | [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin-beta` | Experimental |
 | [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase-beta` | Experimental, [note](#use-case) |
-| [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | Syntax only, [note](#zenuml) |
+| [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | Stable, [note](#zenuml) |
 | [JSON](https://mermaid.js.org/syntax/json.html) | `json` / `json-beta` | Syntax only, [note](#json-and-yaml) |
 | [YAML](https://mermaid.js.org/syntax/json.html) | `yaml` / `yaml-beta` | Syntax only, [note](#json-and-yaml) |
 
@@ -103,8 +103,11 @@ Needs mermaid 12.0 or later.
 
 ### ZenUML
 
-mermaid 13 bundles ZenUML, so a `zenuml` block gets mermaid's own verdict.
-mermaid-lint has no semantic rules for it, and `fmt` leaves it as written.
+mermaid 13 bundles ZenUML, so a `zenuml` block gets mermaid's own verdict,
+and two rules check it on mermaid 13:
+[`zenuml-late-alias`](https://mermaidlint.com/rules/zenuml-late-alias/) and
+[`zenuml-empty-group`](https://mermaidlint.com/rules/zenuml-empty-group/).
+`fmt` leaves it as written.
 
 mermaid 12 does not bundle it (it needs the separate
 [`@mermaid-js/mermaid-zenuml`](https://www.npmjs.com/package/@mermaid-js/mermaid-zenuml)
