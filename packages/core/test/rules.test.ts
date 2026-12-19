@@ -6,11 +6,29 @@ import {
   defaultSeverityOn,
   effectiveRules,
   explainRule,
+  isMermaidWarningId,
   isRuleId,
   isRuleSeverity,
+  mermaidWarningSeverity,
   resolveRules,
+  ruleDocsUrl,
   severityOn,
 } from '../src/rules.js';
+import { overlappingMermaidWarnings } from '../src/validate13.js';
+
+/**
+ * The rules `off` by default on mermaid 13 because mermaid 13 reports every
+ * line each reports itself (`test/mermaid-warning-coverage.test.ts`).
+ */
+const REPORTED_BY_MERMAID_13 = [
+  'venn-no-sets',
+  'venn-duplicate-set',
+  'venn-duplicate-union',
+  'wardley-undefined-component',
+  'eventmodeling-undefined-frame',
+  'requirement-undefined-reference',
+  'railroad-duplicate-rule',
+] as const;
 
 describe('isRuleSeverity', () => {
   it('accepts the three valid severities', () => {
@@ -50,6 +68,66 @@ describe('isRuleId', () => {
     if (isRuleId(candidate)) {
       expect(explainRule(candidate).defaultSeverity).toBe('error');
     }
+  });
+});
+
+describe('isMermaidWarningId', () => {
+  it('accepts mermaid/ and any code in capitals, digits and underscores', () => {
+    for (const id of [
+      'mermaid/SANKEY_INVALID_VALUE',
+      'mermaid/A',
+      'mermaid/SOME_CODE_NO_LIST_KNOWS_2',
+    ]) {
+      expect(isMermaidWarningId(id), id).toBe(true);
+    }
+  });
+
+  it('rejects anything else', () => {
+    for (const v of [
+      'mermaid/',
+      'mermaid/foo',
+      'mermaid/_X',
+      'mermaid/1X',
+      'mermaid/X-Y',
+      'mermaid-warnings',
+      'mermaid',
+      'Mermaid/X',
+      0,
+      null,
+    ]) {
+      expect(isMermaidWarningId(v), String(v)).toBe(false);
+    }
+  });
+
+  it('is not a rule id', () => {
+    expect(isRuleId('mermaid/SANKEY_INVALID_VALUE')).toBe(false);
+  });
+});
+
+describe('a mermaid warning code', () => {
+  const id = 'mermaid/SANKEY_INVALID_VALUE';
+
+  it("is documented on mermaid-warnings' page", () => {
+    expect(ruleDocsUrl(id)).toBe(ruleDocsUrl('mermaid-warnings'));
+  });
+
+  it("takes its own severity, else mermaid-warnings'", () => {
+    expect(mermaidWarningSeverity(resolveRules(), id)).toBe('warn');
+    expect(
+      mermaidWarningSeverity(
+        resolveRules({ rules: { 'mermaid-warnings': 'error' } }),
+        id,
+      ),
+    ).toBe('error');
+    expect(
+      mermaidWarningSeverity(
+        resolveRules({ rules: { 'mermaid-warnings': 'off', [id]: 'warn' } }),
+        id,
+      ),
+    ).toBe('warn');
+    expect(
+      mermaidWarningSeverity(resolveRules({ rules: { [id]: 'off' } }), id),
+    ).toBe('off');
   });
 });
 
@@ -144,15 +222,35 @@ describe('resolveRules', () => {
 });
 
 describe('a rule that is off by default on one major', () => {
-  it('is frontmatter-must-be-first alone, off by default on mermaid 13', () => {
+  it('is frontmatter-must-be-first, and the rules mermaid 13 reports itself, off by default on mermaid 13', () => {
     expect(
       ALL_RULE_IDS.filter(
         (id) => defaultSeverityOn(id, 13) !== RULE_DEFAULTS[id],
-      ),
-    ).toEqual(['frontmatter-must-be-first']);
+      ).sort(),
+    ).toEqual(['frontmatter-must-be-first', ...REPORTED_BY_MERMAID_13].sort());
     expect(defaultSeverityOn('frontmatter-must-be-first', 13)).toBe('off');
     expect(defaultSeverityOn('frontmatter-must-be-first', 12)).toBe('error');
     expect(defaultSeverityOn('duplicate-ids', 13)).toBe('error');
+    for (const id of REPORTED_BY_MERMAID_13) {
+      expect(defaultSeverityOn(id, 13), id).toBe('off');
+      expect(defaultSeverityOn(id, 12), id).toBe(RULE_DEFAULTS[id]);
+    }
+  });
+
+  it('names, for a rule mermaid 13 reports itself, every code that does', () => {
+    // frontmatter-must-be-first is no defect on 13, so no code reports it.
+    expect(overlappingMermaidWarnings('frontmatter-must-be-first')).toEqual([]);
+    for (const id of REPORTED_BY_MERMAID_13) {
+      const codes = overlappingMermaidWarnings(id);
+      expect(codes.length, id).toBeGreaterThan(0);
+      const named = [
+        ...explainRule(id).description.matchAll(/`(mermaid\/[A-Z0-9_]+)`/g),
+      ].map((m) => m[1]);
+      expect([...named].sort(), id).toEqual([...codes].sort());
+      expect(explainRule(id).description, id).toContain(
+        'so the rule is off by default there',
+      );
+    }
   });
 
   it('is explained as such', () => {
@@ -227,6 +325,26 @@ describe('effectiveRules', () => {
     expect(effectiveRules(plain)[13][FM]).toBe('off');
     expect(effectiveRules(named)[13][FM]).toBe('error');
     expect(effectiveRules(plain)[12][FM]).toBe('error');
+  });
+
+  it("holds each code's own setting, so changing one changes the result", () => {
+    const id = 'mermaid/STYLE_UNKNOWN_NODE';
+    const off = effectiveRules(resolveRules({ rules: { [id]: 'off' } }));
+    const error = effectiveRules(resolveRules({ rules: { [id]: 'error' } }));
+    expect(off[13][id]).toBe('off');
+    expect(error[13][id]).toBe('error');
+    expect(JSON.stringify(off)).not.toBe(JSON.stringify(error));
+    expect(effectiveRules(resolveRules())[13]).not.toHaveProperty([id]);
+    // Sorted, so two configs naming the same codes agree.
+    const a = resolveRules({
+      rules: { 'mermaid/B': 'off', 'mermaid/A': 'off' },
+    });
+    const b = resolveRules({
+      rules: { 'mermaid/A': 'off', 'mermaid/B': 'off' },
+    });
+    expect(JSON.stringify(effectiveRules(a))).toBe(
+      JSON.stringify(effectiveRules(b)),
+    );
   });
 
   it('gives each major a severity for every rule, as severityOn does', () => {

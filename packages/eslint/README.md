@@ -118,7 +118,7 @@ rule id:
 | --- | --- |
 | `mermaid-lint/syntax` | mermaid rejects the diagram (it won't render), and every finding no other rule owns, such as an empty or unclosed fence |
 | `mermaid-lint/<rule-id>` | one [semantic rule](https://mermaidlint.com/rules/), such as `mermaid-lint/no-self-loop` |
-| `mermaid-lint/mermaid-warnings` | a warning mermaid 13 returns for a diagram it parses, with mermaid's code (`warn` under `configs.recommended`; see [below](#mermaid-warnings-and-the-shared-pass)) |
+| `mermaid-lint/mermaid-warnings` | each warning mermaid 13 returns for a diagram it parses, whatever its code, the code leading the message (`warn` under `configs.recommended`; see [below](#one-rule-for-every-mermaid-warning-code)) |
 | `mermaid-lint/suppression-malformed`, `mermaid-lint/suppression-unknown-rule`, `mermaid-lint/suppression-unused` | a broken, unknown or unused `mermaid-lint-disable` directive (`warn` under `configs.recommended`) |
 
 Two configs:
@@ -128,7 +128,10 @@ Two configs:
   or `off`). On mermaid 13 that leaves `mermaid-lint/frontmatter-must-be-first`
   `off`, since mermaid 13 draws a diagram whose frontmatter is not first; a
   config that wants the check (for diagrams that must also render on
-  mermaid 12) turns it on itself.
+  mermaid 12) turns it on itself. It also leaves `off` the seven rules
+  mermaid 13 reports in their place (`venn-no-sets`, `venn-duplicate-set`, `venn-duplicate-union`, `wardley-undefined-component`, `eventmodeling-undefined-frame`, `requirement-undefined-reference` and `railroad-duplicate-rule`), whose defects
+  `mermaid-lint/mermaid-warnings` reports (see
+  [below](#mermaid-warnings-and-the-shared-pass)).
 - **`configs.all`**: every rule as `error`, as `strict` does in the CLI. It
   also turns on the three rules that run on mermaid 12 only
   (`c4-undefined-relationship-endpoint`, `sankey-self-loop` and
@@ -250,9 +253,34 @@ repeated pie label is both mermaid's `PIE_DUPLICATE_SLICE` and
 specific rule always runs, so the warning is always left out: if you turn
 the specific rule `off` in ESLint (`mermaid-lint/pie-duplicate-label` here),
 nothing reports that defect. The CLI, with that rule `off`, would report it
-as `mermaid-warnings`. To see it, leave the specific rule on, or run the
+as `mermaid/<CODE>`. To see it, leave the specific rule on, or run the
 CLI. The pairs are `MERMAID_WARNING_OVERLAPS` in
 `packages/core/src/validate13.ts`.
+
+The seven rules mermaid 13 reports in their place (`venn-no-sets`, `venn-duplicate-set`, `venn-duplicate-union`, `wardley-undefined-component`, `eventmodeling-undefined-frame`, `requirement-undefined-reference` and `railroad-duplicate-rule`)
+are the exception: the shared pass leaves them at core's default, `off` on
+mermaid 13, so `mermaid-lint/mermaid-warnings` reports each of their defects
+once under `configs.recommended` and `configs.all` alike. A rule cannot read
+another rule's ESLint severity, so turning one of the seven on reports
+nothing more; keep `mermaid-lint/mermaid-warnings` on to see those defects.
+See [Rules mermaid 13 reports in their place](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#rules-mermaid-13-reports-in-their-place).
+
+### One rule for every mermaid warning code
+
+The CLI and core report each mermaid 13 warning under its own id,
+`mermaid/` and mermaid's code (`mermaid/STYLE_UNKNOWN_NODE`), and their
+`rules` map can set one code apart from the rest. ESLint's rules are a fixed
+list, so here `mermaid-lint/mermaid-warnings` reports every code, once per
+defect, with the code leading the message:
+
+```text
+3:9  warning  STYLE_UNKNOWN_NODE: Style applied to unknown node "pay". ...  mermaid-lint/mermaid-warnings
+```
+
+Turning a single code off is a CLI and core config feature that is not
+available here. A suppression directive naming the code
+(`%% mermaid-lint-disable-next-line mermaid/STYLE_UNKNOWN_NODE: reason`)
+still works, as does one naming `mermaid-warnings`.
 
 ## Not supported
 

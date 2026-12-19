@@ -14,7 +14,10 @@ vi.mock('@mermaid-lint/core', async (importActual) => {
 });
 
 import { lintMarkdown } from '@mermaid-lint/core';
-import { makeMermaidProject } from '../../core/test/helpers/mermaid-project.js';
+import {
+  makeMermaid12Project,
+  makeMermaidProject,
+} from '../../core/test/helpers/mermaid-project.js';
 import mermaidRules, { all, recommended, rules } from '../index.js';
 
 /** Build a markdownlint config that enables exactly the given rules by name. */
@@ -100,14 +103,41 @@ describe('@mermaid-lint/markdownlint — mermaid-warnings', () => {
   it('reports a mermaid warning when registered as mermaid-warnings', async () => {
     const result = await lintWith(UNKNOWN_STYLE, [rules['mermaid-warnings']]);
     expect(firedNames(result)).toEqual(new Set(['mermaid-warnings']));
-    expect(result['test.md'][0].errorDetail).toContain('STYLE_UNKNOWN_NODE');
+    expect(result['test.md'][0].errorDetail).toBe(
+      'STYLE_UNKNOWN_NODE: Style applied to unknown node "pay". This may indicate a typo. The node will be created automatically.',
+    );
+  });
+
+  // markdownlint's rules are a fixed list: `mermaid-warnings` reports every
+  // mermaid 13 warning code (`mermaid/<CODE>`), the code leading the detail,
+  // and no other rule reports one.
+  it('reports each code as mermaid-warnings, once per occurrence, the code first', async () => {
+    const twoBadValues = '```mermaid\nsankey-beta\n\nA,B,abc\nB,C,xyz\n```\n';
+    const result = await lintWith(twoBadValues, [...all]);
+    const warnings = result['test.md'].filter((e) =>
+      e.ruleNames.includes('mermaid-warnings'),
+    );
+    expect(warnings.map((e) => [e.lineNumber, e.errorDetail])).toEqual([
+      [
+        4,
+        'SANKEY_INVALID_VALUE: The value "abc" of the link from "A" to "B" is not a number: it counts as 0.',
+      ],
+      [
+        5,
+        'SANKEY_INVALID_VALUE: The value "xyz" of the link from "B" to "C" is not a number: it counts as 0.',
+      ],
+    ]);
+    expect(
+      result['test.md'].filter((e) => e.ruleNames.includes('mermaid-syntax')),
+    ).toEqual([]);
   });
 
   // KNOWN GAP: the rules share one validation pass with every core rule on,
   // so core sees `pie-duplicate-label` report the line and leaves mermaid's
   // PIE_DUPLICATE_SLICE out. With only `mermaid-warnings` registered, nothing
   // reports the defect, where the CLI (with `pie-duplicate-label` off) would
-  // report it as `mermaid-warnings`. Registering the specific rule shows it.
+  // report it as `mermaid/PIE_DUPLICATE_SLICE`. Registering the specific rule
+  // shows it.
   // Documented in the README ("mermaid-warnings and the shared pass").
   it('reports nothing for a defect a core rule also reports, unless that rule is registered (known gap)', async () => {
     const warningsOnly = await lintWith(DUPLICATE_SLICE, [
@@ -122,6 +152,71 @@ describe('@mermaid-lint/markdownlint — mermaid-warnings', () => {
     expect(firedNames(withRule)).toEqual(
       new Set(['mermaid-pie-duplicate-label']),
     );
+  });
+});
+
+describe('@mermaid-lint/markdownlint — rules mermaid 13 reports itself', () => {
+  // `off` by default on mermaid 13 (core's offByDefaultOn), since mermaid 13
+  // reports every line each reports, as a warning: here `mermaid-warnings`.
+  const GIVE_WAY = [
+    'venn-no-sets',
+    'venn-duplicate-set',
+    'venn-duplicate-union',
+    'wardley-undefined-component',
+    'eventmodeling-undefined-frame',
+    'requirement-undefined-reference',
+    'railroad-duplicate-rule',
+  ] as const;
+  const REPEATED_SET =
+    '```mermaid\nvenn-beta\n  set A\n  set B\n  set A\n```\n';
+
+  // On mermaid 12 nothing else reports these defects, so the rules stay
+  // registered; on 13 they report nothing (see the tests below).
+  it('keeps them in recommended and in all', () => {
+    for (const id of GIVE_WAY) {
+      expect(recommended, id).toContain(rules[id]);
+      expect(all, id).toContain(rules[id]);
+    }
+  });
+
+  it('reports the defect once, as mermaid-warnings, under recommended and under all', async () => {
+    for (const bundle of [recommended, all]) {
+      const result = await lintWith(REPEATED_SET, bundle);
+      const found = result['test.md'].filter(
+        (e) =>
+          e.ruleNames.includes('mermaid-warnings') ||
+          e.ruleNames.includes('mermaid-venn-duplicate-set'),
+      );
+      expect(found.map((e) => [e.lineNumber, e.ruleNames[0]])).toEqual([
+        [5, 'mermaid-warnings'],
+      ]);
+      expect(found[0].errorDetail).toMatch(/^VENN_DUPLICATE: /);
+    }
+  });
+
+  // The shared pass cannot tell which rules are registered, so it leaves
+  // these at core's defaults: on mermaid 13 the rule reports nothing, and
+  // registering it alone shows nothing. Documented in the README.
+  it('reports nothing through the rule alone on mermaid 13', async () => {
+    const result = await lintWith(REPEATED_SET, [rules['venn-duplicate-set']]);
+    expect(result['test.md']).toEqual([]);
+  });
+
+  it('reports through the rule on mermaid 12, where mermaid returns no warnings', async () => {
+    const dir = await makeMermaid12Project();
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    try {
+      const result = await lintWith(
+        REPEATED_SET,
+        [rules['venn-duplicate-set']],
+        { 'mermaid-venn-duplicate-set': { mermaid: 'project' } },
+      );
+      expect(firedNames(result)).toEqual(
+        new Set(['mermaid-venn-duplicate-set']),
+      );
+    } finally {
+      cwd.mockRestore();
+    }
   });
 });
 

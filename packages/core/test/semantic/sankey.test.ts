@@ -5,12 +5,30 @@ import { block } from './helpers.js';
 import { only, only12 } from './helpers.js';
 
 describe('experimental diagram-specific rules', () => {
-  it('flags sankey-beta with a non-positive link value', () => {
-    const b = block('sankey-beta\n  A,B,0\n  B,C,-1', 'sankey-beta');
-    const warnings = only(b, 'sankey-non-positive-value');
-    expect(warnings).toHaveLength(2);
+  it('flags sankey-beta with a non-positive link value on mermaid 12', () => {
+    const b = block('sankey-beta\n  A,B,0\n  B,C,-1\n  C,D,   ', 'sankey-beta');
+    const warnings = only12(b, 'sankey-non-positive-value');
+    expect(warnings.map((w) => w.line)).toEqual([2, 3, 4]);
     expect(warnings[0].severity).toBe('warn');
     expect(warnings[0].message).toContain('non-positive');
+  });
+
+  it('flags only a zero value on mermaid 13, which warns about the rest itself', () => {
+    // mermaid 13 reports a negative or blank value as `SANKEY_INVALID_VALUE`
+    // and draws every spelling of zero here silently (probed on 13.0.0).
+    const zeros = ['0', '-0', '+0', '00', '0.0', '0e0', '.0', '"0"', ' 0 '];
+    const b = block(
+      [
+        'sankey-beta',
+        '  A,B,-1',
+        '  B,C,   ',
+        ...zeros.map((z, i) => `  N${i},M${i},${z}`),
+      ].join('\n'),
+      'sankey-beta',
+    );
+    const warnings = only(b, 'sankey-non-positive-value');
+    expect(warnings.map((w) => w.line)).toEqual(zeros.map((_, i) => i + 4));
+    expect(warnings[0].message).toContain('non-positive value (0)');
   });
 
   it('does not flag sankey-beta with positive link values', () => {

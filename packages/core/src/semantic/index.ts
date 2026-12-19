@@ -2,6 +2,7 @@ import { type Block, bodyLineToFileLine } from '../extract.js';
 import { locateFrontmatter, locateHeader } from '../header.js';
 import {
   type EmittedSeverity,
+  type MermaidWarningId,
   RULE_DEFAULTS,
   type ResolvedRules,
   type RuleId,
@@ -31,8 +32,11 @@ export { parseWardley } from './rules/wardley.js';
  * @public
  */
 export interface SemanticWarning {
-  /** Stable rule id, e.g. `'duplicate-ids'`. */
-  rule: RuleId;
+  /**
+   * Stable rule id, e.g. `'duplicate-ids'`, or for a warning mermaid 13
+   * returned, `mermaid/` and its code (e.g. `'mermaid/STYLE_UNKNOWN_NODE'`).
+   */
+  rule: RuleId | MermaidWarningId;
   /**
    * Human-readable description of the finding. Any line number quoted in here
    * is a **file** line, unlike `line` below — message text is read beside a
@@ -43,8 +47,8 @@ export interface SemanticWarning {
   /** 1-indexed line within the diagram body, when known. */
   line?: number;
   /**
-   * 1-indexed column within the diagram body, when known. Only a
-   * `mermaid-warnings` finding has one: mermaid gives each warning a position.
+   * 1-indexed column within the diagram body, when known. Only a mermaid
+   * warning (`mermaid/<CODE>`) has one: mermaid gives each warning a position.
    */
   col?: number;
   /** Resolved severity for this finding (`'warn'` or `'error'`). */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { block } from './helpers.js';
-import { only, only12 } from './helpers.js';
+import { only, only12, onlyOn } from './helpers.js';
 
 function vn(...body: string[]): Block {
   return block(['venn-beta', ...body].join('\n'), 'venn-beta');
@@ -9,7 +9,7 @@ function vn(...body: string[]): Block {
 describe('venn-duplicate-set rule', () => {
   it('reports every repeat after the first, each naming the first line', () => {
     const b = vn('  set A', '  set B', '  set A', '  set A');
-    const findings = only(b, 'venn-duplicate-set');
+    const findings = onlyOn(b, 'venn-duplicate-set');
     // Reported on the later declaration, naming the first — the convention
     // `kanban-duplicate-column` and `sankey-duplicate-link` set.
     expect(findings.map((f) => f.line)).toEqual([4, 5]);
@@ -24,7 +24,7 @@ describe('venn-duplicate-set rule', () => {
     // `vennDB.normalizeText` strips the quotes before anything is compared, so
     // to mermaid these are one set — as `union A, B` resolving proves.
     const b = vn('  set "A"', '  set A', '  set B');
-    const findings = only(b, 'venn-duplicate-set');
+    const findings = onlyOn(b, 'venn-duplicate-set');
     expect(findings).toHaveLength(1);
     expect(findings[0].line).toBe(3);
     expect(findings[0].message).toContain('`A`');
@@ -34,14 +34,14 @@ describe('venn-duplicate-set rule', () => {
     // Both circles draw the *last* label, so differing labels are not two
     // sets — they are one set whose first label silently never renders.
     const b = vn('  set A["First"]', '  set A["Second"]', '  set B');
-    expect(only(b, 'venn-duplicate-set').map((f) => f.line)).toEqual([3]);
+    expect(onlyOn(b, 'venn-duplicate-set').map((f) => f.line)).toEqual([3]);
   });
 
   it('does not read a union identifier as a set declaration', () => {
     // Repeating the union too: if union identifiers counted as declarations,
     // `A` and `B` would each be reported twice over.
     const b = vn('  set A', '  set B', '  union A, B', '  union A, B');
-    expect(only(b, 'venn-duplicate-set')).toEqual([]);
+    expect(onlyOn(b, 'venn-duplicate-set')).toEqual([]);
   });
 });
 
@@ -56,28 +56,46 @@ describe('venn-non-positive-size rule', () => {
     expect(findings[0].message).toContain('(0)');
   });
 
-  it('flags a negative set size, which the lexer accepts', () => {
+  it('flags a negative set size, which the lexer accepts, on mermaid 12', () => {
     // Unlike treemap, `NUMERIC` carries the sign (`[+-]?…`), so the negative
     // half is reachable here and `venn-non-positive-size` covers what
     // `treemap-zero-value` cannot.
     const b = vn('  set A: -5', '  set B: 10');
-    const findings = only(b, 'venn-non-positive-size');
+    const findings = only12(b, 'venn-non-positive-size');
     expect(findings).toHaveLength(1);
     expect(findings[0].line).toBe(2);
     expect(findings[0].message).toContain('(-5)');
   });
 
+  it('leaves a negative size to mermaid on 13, which warns about it itself', () => {
+    // mermaid 13 reports `VENN_INVALID_SIZE` for a size below 0, and core
+    // reports that as `mermaid/VENN_INVALID_SIZE`; it accepts a 0 silently.
+    const b = vn('  set A: -5', '  set B: 10', '  union A, B: -0.5');
+    expect(only(b, 'venn-non-positive-size')).toEqual([]);
+  });
+
+  it('reports every spelling of zero on mermaid 13', () => {
+    // Each probed on mermaid 13.0.0: none draws a warning.
+    const zeros = ['0', '-0', '+0', '00', '0.0', '-0.0', '.0', '-.0'];
+    const b = vn(...zeros.map((z, i) => `  set S${i}: ${z}`), '  set B: 10');
+    expect(only(b, 'venn-non-positive-size').map((f) => f.line)).toEqual(
+      zeros.map((_, i) => i + 2),
+    );
+  });
+
   it('flags a non-positive union size with the union wording', () => {
-    const b = vn('  set A', '  set B', '  union A, B: -3');
+    const b = vn('  set A', '  set B', '  union A, B: -3', '  union B, A: 0');
     const findings = only(b, 'venn-non-positive-size');
     expect(findings).toHaveLength(1);
-    expect(findings[0].line).toBe(4);
-    expect(findings[0].message).toContain('union `A, B`');
-    // mermaid 13 lays a size below 0 out as 0; mermaid 12 throws.
-    expect(findings[0].message).toContain('lays this one out as 0');
-    expect(only12(b, 'venn-non-positive-size')[0].message).toContain(
-      'nothing renders',
+    expect(findings[0].line).toBe(5);
+    expect(findings[0].message).toContain('union `B, A`');
+    expect(findings[0].message).toContain(
+      'draws the sets without this overlap',
     );
+    // mermaid 12 throws on a negative union size.
+    const on12 = only12(b, 'venn-non-positive-size');
+    expect(on12.map((f) => f.line)).toEqual([4, 5]);
+    expect(on12[0].message).toContain('nothing renders');
   });
 
   it('reads a size past a label, and with no space after the colon', () => {
@@ -150,7 +168,7 @@ describe('venn-self-union rule', () => {
 
 describe('venn-no-sets rule', () => {
   it('flags a body declaring no set, on the header line', () => {
-    const findings = only(vn(), 'venn-no-sets');
+    const findings = onlyOn(vn(), 'venn-no-sets');
     expect(findings).toHaveLength(1);
     // `error`, not `warn`, and the only no-data rule that is. Every other one
     // describes a diagram that renders an empty frame; this one describes a
@@ -163,7 +181,7 @@ describe('venn-no-sets rule', () => {
   it('says what each major draws', () => {
     // mermaid 13 does not throw: it draws the title alone (and warns,
     // VENN_EMPTY, which this rule stands in for).
-    expect(only(vn(), 'venn-no-sets')[0].message).toContain(
+    expect(onlyOn(vn(), 'venn-no-sets')[0].message).toContain(
       'mermaid 13 draws its title alone',
     );
     expect(only12(vn(), 'venn-no-sets')[0].message).toContain('Mermaid throws');
@@ -174,23 +192,23 @@ describe('venn-no-sets rule', () => {
     // down. Every other case here goes through `vn()`, where it is 1 and so
     // indistinguishable from a hardcoded line number.
     const b = block('---\ntitle: Sets\n---\nvenn-beta\n', 'venn-beta');
-    expect(only(b, 'venn-no-sets').map((f) => f.line)).toEqual([4]);
+    expect(onlyOn(b, 'venn-no-sets').map((f) => f.line)).toEqual([4]);
   });
 
   it('flags a body carrying only decoration', () => {
     // Each of these parses clean and each crashes the renderer identically —
     // neither `title` nor `style` nor a comment contributes a subset.
-    expect(only(vn('  title Hello'), 'venn-no-sets')).toHaveLength(1);
+    expect(onlyOn(vn('  title Hello'), 'venn-no-sets')).toHaveLength(1);
     expect(
-      only(vn('  title Hello', '  style A fill:#f00'), 'venn-no-sets'),
+      onlyOn(vn('  title Hello', '  style A fill:#f00'), 'venn-no-sets'),
     ).toHaveLength(1);
-    expect(only(vn('  %% nothing here'), 'venn-no-sets')).toHaveLength(1);
+    expect(onlyOn(vn('  %% nothing here'), 'venn-no-sets')).toHaveLength(1);
   });
 
   it('returns [] as soon as one set is declared', () => {
-    expect(only(vn('  set A'), 'venn-no-sets')).toEqual([]);
+    expect(onlyOn(vn('  set A'), 'venn-no-sets')).toEqual([]);
     // Even a set the other rules object to still counts as data.
-    expect(only(vn('  set A: 0'), 'venn-no-sets')).toEqual([]);
+    expect(onlyOn(vn('  set A: 0'), 'venn-no-sets')).toEqual([]);
   });
 
   it('still fires on a union-only body, which the syntax pass also rejects', () => {
@@ -199,7 +217,7 @@ describe('venn-no-sets rule', () => {
     // same defect. It is kept rather than suppressed because it is the voice
     // that says what to do: a `union` over sets that were never declared is
     // fixed by declaring them.
-    expect(only(vn('  union A, B'), 'venn-no-sets')).toHaveLength(1);
+    expect(onlyOn(vn('  union A, B'), 'venn-no-sets')).toHaveLength(1);
   });
 });
 
@@ -212,7 +230,7 @@ describe('venn-duplicate-union rule', () => {
       '  union A, B',
       '  union A, B',
     );
-    const findings = only(b, 'venn-duplicate-union');
+    const findings = onlyOn(b, 'venn-duplicate-union');
     expect(findings.map((f) => f.line)).toEqual([5, 6]);
     expect(findings[0].severity).toBe('warn');
     // Both cite the *first* sighting, not the previous one — the third union
@@ -226,7 +244,7 @@ describe('venn-duplicate-union rule', () => {
     // and naming that line back would be noise. Same treatment as
     // `radar-duplicate-axis`.
     const b = vn('  set A', '  set B', '  union A, B union A, B');
-    const findings = only(b, 'venn-duplicate-union');
+    const findings = onlyOn(b, 'venn-duplicate-union');
     expect(findings.map((f) => f.line)).toEqual([4]);
     expect(findings[0].message).not.toContain('line 4');
     expect(findings[0].message).toContain('already declared;');
@@ -238,7 +256,7 @@ describe('venn-duplicate-union rule', () => {
     // `getSubsetData()` in mermaid-behavior.test.ts. The message quotes the
     // list as written, not as sorted.
     const b = vn('  set A', '  set B', '  union A, B', '  union B, A');
-    const findings = only(b, 'venn-duplicate-union');
+    const findings = onlyOn(b, 'venn-duplicate-union');
     expect(findings.map((f) => f.line)).toEqual([5]);
     expect(findings[0].message).toContain('`B, A`');
   });
@@ -246,7 +264,7 @@ describe('venn-duplicate-union rule', () => {
   it('normalizes quoted identifiers, and keeps case distinct', () => {
     // `normalizeText` strips a surrounding pair of quotes, so `"A"` is `A`.
     expect(
-      only(
+      onlyOn(
         vn('  set A', '  set B', '  union "A", B', '  union A, B'),
         'venn-duplicate-union',
       ).map((f) => f.line),
@@ -254,7 +272,7 @@ describe('venn-duplicate-union rule', () => {
     // Nothing folds case, so `a` and `A` are two sets and these are two
     // unions — `getSubsetData()` reports `A,B` and `B,a` separately.
     expect(
-      only(
+      onlyOn(
         vn('  set A', '  set a', '  set B', '  union A, B', '  union a, B'),
         'venn-duplicate-union',
       ),
@@ -265,13 +283,13 @@ describe('venn-duplicate-union rule', () => {
     // Neither is part of the subset key mermaid stores under, so both of
     // these are the same region declared twice.
     expect(
-      only(
+      onlyOn(
         vn('  set A', '  set B', '  union A, B: 5', '  union A, B: 9'),
         'venn-duplicate-union',
       ).map((f) => f.line),
     ).toEqual([5]);
     expect(
-      only(
+      onlyOn(
         vn('  set A', '  set B', '  union A, B["One"]', '  union A, B["Two"]'),
         'venn-duplicate-union',
       ).map((f) => f.line),
@@ -287,7 +305,7 @@ describe('venn-duplicate-union rule', () => {
       '  union B, C',
       '  union A, B, C',
     );
-    expect(only(b, 'venn-duplicate-union')).toEqual([]);
+    expect(onlyOn(b, 'venn-duplicate-union')).toEqual([]);
   });
 
   it('keys on a separator no identifier can contain', () => {
@@ -295,7 +313,7 @@ describe('venn-duplicate-union rule', () => {
     // two-element list. Keyed on a comma it would collide with the genuinely
     // different three-element `union A, B, C`.
     expect(
-      only(
+      onlyOn(
         vn(
           '  set "A,B"',
           '  set A',
@@ -311,7 +329,7 @@ describe('venn-duplicate-union rule', () => {
     // `"` — including NUL, the separator the sibling duplicate rules key on.
     // Only `"` itself is safe here.
     expect(
-      only(
+      onlyOn(
         vn(
           `  set "A\u0000B"`,
           '  set A',
@@ -330,23 +348,23 @@ describe('venn statement scanning', () => {
   it('matches keywords case-insensitively, as the mermaid lexer does', () => {
     // Every rule in venn.jison carries the `i` flag, so `SET A` parses.
     const b = vn('  SET A', '  Set A', '  set B', '  UNION A, A');
-    expect(only(b, 'venn-duplicate-set').map((f) => f.line)).toEqual([3]);
+    expect(onlyOn(b, 'venn-duplicate-set').map((f) => f.line)).toEqual([3]);
     expect(only(b, 'venn-self-union').map((f) => f.line)).toEqual([5]);
   });
 
   it('skips comments and blank lines', () => {
     const b = vn('  set A', '', '  %% set A', '  set B');
-    expect(only(b, 'venn-duplicate-set')).toEqual([]);
+    expect(onlyOn(b, 'venn-duplicate-set')).toEqual([]);
   });
 
   it('reads a statement carrying a trailing comment', () => {
     const b = vn('  set A %% first', '  set A %% again', '  set B');
-    expect(only(b, 'venn-duplicate-set').map((f) => f.line)).toEqual([3]);
+    expect(onlyOn(b, 'venn-duplicate-set').map((f) => f.line)).toEqual([3]);
   });
 
   it('accepts identifiers containing dashes and underscores', () => {
     const b = vn('  set a-b', '  set c_d', '  set a-b', '  union a-b, c_d');
-    expect(only(b, 'venn-duplicate-set').map((f) => f.line)).toEqual([4]);
+    expect(onlyOn(b, 'venn-duplicate-set').map((f) => f.line)).toEqual([4]);
   });
 
   it('reads every statement on a line, since newlines do not terminate them', () => {
@@ -357,13 +375,13 @@ describe('venn statement scanning', () => {
     // duplicate (4 regions, labels A, A, B, "").
     expect(only(vn('  set A set B'), 'venn-single-set')).toEqual([]);
     expect(
-      only(vn('  set A set A', '  set B'), 'venn-duplicate-set').map(
+      onlyOn(vn('  set A set A', '  set B'), 'venn-duplicate-set').map(
         (f) => f.line,
       ),
     ).toEqual([2]);
     // Both statements are on one line, so both findings cite that line.
     expect(
-      only(vn('  set A set A set A', '  set B'), 'venn-duplicate-set').map(
+      onlyOn(vn('  set A set A set A', '  set B'), 'venn-duplicate-set').map(
         (f) => f.line,
       ),
     ).toEqual([2, 2]);
@@ -375,7 +393,7 @@ describe('venn statement scanning', () => {
     // would invent a second set and silence `venn-single-set`.
     const b = vn('  set A', '  title Comparing set B against set C');
     expect(only(b, 'venn-single-set')).toHaveLength(1);
-    expect(only(b, 'venn-duplicate-set')).toEqual([]);
+    expect(onlyOn(b, 'venn-duplicate-set')).toEqual([]);
   });
 
   it('ends a quoted label at the closing quote, not the first bracket', () => {
@@ -404,7 +422,7 @@ describe('venn statement scanning', () => {
     // A `%%` between statements opens a comment; a `%%` inside a label was
     // already consumed with it, the way the lexer takes `["50%% off"]` whole.
     expect(
-      only(vn('  set A %% set A', '  set B'), 'venn-duplicate-set'),
+      onlyOn(vn('  set A %% set A', '  set B'), 'venn-duplicate-set'),
     ).toEqual([]);
     expect(only(vn('  set A["50%% off"] set B'), 'venn-single-set')).toEqual(
       [],
@@ -415,7 +433,7 @@ describe('venn statement scanning', () => {
     // `settings` is one `IDENTIFIER` to the lexer, not `set` + `tings`; the
     // `\b` in the keyword pattern is what keeps it out.
     const b = vn('  set A', '  set B', '  text settings');
-    expect(only(b, 'venn-duplicate-set')).toEqual([]);
+    expect(onlyOn(b, 'venn-duplicate-set')).toEqual([]);
   });
 
   it('scans a pathological line in linear time', () => {
@@ -450,7 +468,7 @@ describe('venn statement scanning', () => {
       (_, i) => `  union A${i}, B${i}`,
     );
     const started = performance.now();
-    expect(only(vn(...many), 'venn-duplicate-union')).toEqual([]);
+    expect(onlyOn(vn(...many), 'venn-duplicate-union')).toEqual([]);
     expect(performance.now() - started).toBeLessThan(1_000);
   });
 });

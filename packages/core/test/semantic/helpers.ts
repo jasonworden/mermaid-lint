@@ -1,5 +1,11 @@
 import type { Block } from '../../src/extract.js';
-import { RULE_DEFAULTS, type ResolvedRules } from '../../src/rules.js';
+import {
+  RULE_DEFAULTS,
+  RULE_METADATA,
+  type ResolvedRules,
+  type RuleId,
+  resolveRules,
+} from '../../src/rules.js';
 import { checkSemantics } from '../../src/semantic/index.js';
 
 // A whole-file `.mmd` block, so body lines and file lines coincide: a rule's
@@ -30,4 +36,15 @@ export function only(
 // The same, on a block a project's mermaid 12 validates.
 export function only12(b: Block, rule: string, rules?: ResolvedRules) {
   return only(b, rule, rules, 12);
+}
+
+// The same, with `rule` turned on at its default severity, as a user's `rules`
+// would: for a rule that is `off` by default on mermaid 13 because mermaid 13
+// reports the defect itself (`offByDefaultOn` in rules.ts), which still runs
+// there when configured.
+export function onlyOn(b: Block, rule: RuleId, major = 13) {
+  const rules = resolveRules({
+    rules: { [rule]: RULE_METADATA[rule].defaultSeverity },
+  });
+  return only(b, rule, rules, major);
 }

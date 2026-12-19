@@ -70,6 +70,20 @@ describe('@mermaid-lint/textlint', () => {
     expect(strict.messages.length).toBeGreaterThan(0);
   });
 
+  // textlint shows no rule id, so a mermaid 13 warning's id leads its message.
+  it('leads a mermaid warning with its id, mermaid/<CODE>', async () => {
+    const { messages } = await lint(
+      '```mermaid\nflowchart LR\n  A --> B\n  style ghost fill:#cfc\n```\n',
+      { strict: true },
+    );
+    expect(messages.map((m) => [m.line, m.message])).toEqual([
+      [
+        4,
+        'mermaid/STYLE_UNKNOWN_NODE: Style applied to unknown node "ghost". This may indicate a typo. The node will be created automatically.',
+      ],
+    ]);
+  });
+
   it('rules: enables an off-by-default rule', async () => {
     // no-orphan-nodes is `off` by default: C is declared but never connected.
     const md = '```mermaid\nflowchart LR\n  A --> B\n  C[Orphan]\n```\n';

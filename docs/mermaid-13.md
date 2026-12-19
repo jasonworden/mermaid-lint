@@ -21,7 +21,8 @@ answer is the verdict.
 The semantic rules are mermaid-lint's own and do not use a parser. They were
 checked again on 13, and the few that differ are listed under
 [Semantic rules](#semantic-rules). One rule, `mermaid-warnings`, reports what
-mermaid 13 itself warns about; see [Warnings](#warnings).
+mermaid 13 itself warns about, each code under its own id; see
+[Warnings](#warnings).
 
 To check which version a run used, look at `versions.mermaid` in
 `--format json`, or run `mermaid-lint doctor`.
@@ -39,7 +40,7 @@ If you are upgrading from a mermaid-lint that bundled mermaid 12:
 | Errors reported per diagram | One | One (the first mermaid reports) |
 | Semantic rules, suppression directives | Yes | Yes |
 | `--fix`, `fmt`, the Prettier plugin | Yes | Yes |
-| mermaid's own warnings | None | Reported as `mermaid-warnings` |
+| mermaid's own warnings | None | Reported as `mermaid/<CODE>` |
 
 - **Positions.** The line and column are the ones mermaid 13 reports, which
   are often more exact than mermaid 12's: an unclosed `[` is reported at the
@@ -62,13 +63,41 @@ If you are upgrading from a mermaid-lint that bundled mermaid 12:
 mermaid 13's `parse` returns warnings for a diagram it accepts, each with a
 code and a position (`STYLE_UNKNOWN_NODE` for a `style` naming a node that does
 not exist, `GIT_DUPLICATE_ID` for a commit id used twice). mermaid-lint
-reports them as findings of the rule
-[`mermaid-warnings`](https://mermaidlint.com/rules/mermaid-warnings/), `warn`
-by default:
+reports each as a finding whose id is `mermaid/` and mermaid's code, `warn` by
+default. They all belong to the rule
+[`mermaid-warnings`](https://mermaidlint.com/rules/mermaid-warnings/), which
+documents them and turns them all on or off:
 
 ```text
-docs/flow.mmd:3:9: warning: mermaid-warnings: Style applied to unknown node "pay". This may indicate a typo. The node will be created automatically. (STYLE_UNKNOWN_NODE)
+docs/flow.mmd:3:9: warning: mermaid/STYLE_UNKNOWN_NODE: Style applied to unknown node "pay". This may indicate a typo. The node will be created automatically.
 ```
+
+- **One finding per defect.** mermaid raises most codes once per diagram, at
+  the first defect, and lists the others in the warning; mermaid-lint reports
+  each at its own line, with its own message. Three bad sankey values are
+  three findings, each naming its value, not one that counts them. Where
+  mermaid also points at where a repeated name was first declared, that is
+  not reported (#439 tracks showing it). mermaid does not say which of the
+  two a listed place is, so this holds for the codes checked so far
+  (eventmodeling, requirement, sankey, venn and wardley); any
+  other code is one finding, where mermaid raised it.
+- **One code at a time.** A code's id is a `rules` key like a rule's, and its
+  setting wins over `mermaid-warnings` either way: a code set to `"warn"` is
+  reported while `mermaid-warnings` is `"off"`, and a code set to `"off"` is
+  silent while it is on. A suppression directive naming the code silences
+  that code; one naming `mermaid-warnings`, or `all`, silences every code. The
+  codes are mermaid's, so any `mermaid/` and a code in capitals is accepted,
+  including one a newer mermaid 13 adds; a malformed one (`mermaid/foo`) is a
+  config error.
+
+  ```json
+  {
+    "rules": {
+      "mermaid-warnings": "warn",
+      "mermaid/STYLE_UNKNOWN_NODE": "off"
+    }
+  }
+  ```
 
 - **At mermaid's position**, the start of what it warns about, mapped to a
   line of the file like every other finding.
@@ -91,22 +120,83 @@ docs/flow.mmd:3:9: warning: mermaid-warnings: Style applied to unknown node "pay
   parses its inner diagram (a syntax error there passes), so mermaid-lint
   reports neither warnings nor rule findings for it.
 - **Not twice.** Where one of mermaid-lint's own rules reports the same defect
-  on the same line of the diagram, the warning is left out. Where that rule is
-  `off`, reports nothing on the warning's line (mermaid also warns about a
-  sankey value that is not a number, which no rule flags), or had its finding
-  there suppressed by a directive, the warning is reported; a directive
-  naming `mermaid-warnings`, or `all`, suppresses it as any other. The
-  overlaps found on 13.0.0, by running every rule's example and every parity
-  fixture through mermaid, are `MERMAID_WARNING_OVERLAPS` in
-  `packages/core/src/validate13.ts`.
-- **A rule like the others.** `rules`, `strict`, `--no-semantic` and
-  suppression directives apply to it, in SARIF and in every adapter that
-  takes a `rules` map. markdownlint and the ESLint plugin run one shared pass
-  per file with every rule on, and each of their rules reports its own
-  findings. There the rule that overlaps a warning always runs, so the
-  warning is always left out: with that rule not registered (markdownlint) or
-  off (ESLint), nothing reports the defect, where the CLI would report it as
-  `mermaid-warnings`. Turn the specific rule on, or use the CLI, to see it.
+  on the same line of the diagram, that finding is left out, one defect at a
+  time. Where that rule is `off`, reports nothing on the line (mermaid also
+  warns about a wardley link from a component to itself, which no rule
+  flags), or had its finding there suppressed by a directive, the warning is
+  reported. The overlaps found on 13.0.0, by running every rule's example and
+  every parity fixture through mermaid, are `MERMAID_WARNING_OVERLAPS` in
+  `packages/core/src/validate13.ts`. Where mermaid reports every line a rule
+  reports, the rule is `off` by default on 13, so the warning is the report:
+  see [Rules mermaid 13 reports in their place](#rules-mermaid-13-reports-in-their-place).
+- **In every output and adapter.** `rules`, `strict`, `--no-semantic` and
+  suppression directives apply to the codes. JSON, SARIF and the text output
+  give the `mermaid/<CODE>` id; SARIF lists a rule for each code a result
+  names, linked to `mermaid-warnings`' page; `mermaid-lint explain
+  mermaid/<CODE>` explains `mermaid-warnings`. remark, textlint, the test
+  runners and the VS Code extension show no rule id, so the id leads the
+  message there.
+- **markdownlint and the ESLint plugin** have a fixed list of rules, so their
+  `mermaid-warnings` rule reports every code, with the code leading the
+  message (`STYLE_UNKNOWN_NODE: Style applied ...`), and a single code cannot
+  be turned off there (a directive naming it still works). They also run one
+  shared pass per file with every rule on, and each of their rules reports
+  its own findings. There the rule that overlaps a warning always runs, so
+  the warning is always left out: with that rule not registered
+  (markdownlint) or off (ESLint), nothing reports the defect, where the CLI
+  would report it as `mermaid/<CODE>`. Turn the specific rule on, or use the
+  CLI, to see it. The exception is the rules mermaid 13 reports in their
+  place: the shared pass leaves those at their defaults, so on 13
+  `mermaid-warnings` reports their defects and the rule itself reports
+  nothing, even when registered or turned on.
+
+### Rules mermaid 13 reports in their place
+
+A rule whose every finding mermaid 13 also reports, on the same
+line, is `off` by default on mermaid 13, and mermaid's warning is what you see
+by default. The coverage is checked case by case in
+`packages/core/test/mermaid-warning-coverage.test.ts`. On mermaid 12, which
+returns no warnings, every rule below reports as before.
+
+| Rule | Reported on mermaid 13 as |
+| --- | --- |
+| `venn-no-sets` | `mermaid/VENN_EMPTY` |
+| `venn-duplicate-set` | `mermaid/VENN_DUPLICATE` |
+| `venn-duplicate-union` | `mermaid/VENN_DUPLICATE` |
+| `wardley-undefined-component` | `mermaid/WARDLEY_LINK_DROPPED`, `mermaid/WARDLEY_UNKNOWN_TARGET`, `mermaid/WARDLEY_EVOLVE_PIPELINE_COMPONENT` |
+| `eventmodeling-undefined-frame` | `mermaid/EVENTMODELING_UNKNOWN_SOURCE` |
+| `requirement-undefined-reference` | `mermaid/REQUIREMENT_UNKNOWN_NODE` |
+| `railroad-duplicate-rule` | `mermaid/RAILROAD_DUPLICATE_RULE` |
+| `venn-non-positive-size` (still on) | a size of `0` stays the rule's; a negative size is `mermaid/VENN_INVALID_SIZE` |
+| `sankey-non-positive-value` (still on) | a value of `0` stays the rule's; a negative or blank value is `mermaid/SANKEY_INVALID_VALUE` |
+
+What changes for you on mermaid 13:
+
+- **The finding's id.** These defects are reported as `mermaid/<CODE>`, at
+  `mermaid-warnings`' severity (`warn` by default). The codes that stand in
+  for `venn-no-sets` and `eventmodeling-undefined-frame`, which default to
+  `error`, are reported as errors, so those defects still fail a run without
+  `--strict`; set the code to `warn` to lower one.
+- **Config entries and directives naming the old rule** no longer affect these
+  findings. `"venn-duplicate-set": "off"` does not silence
+  `mermaid/VENN_DUPLICATE`; set `"mermaid/VENN_DUPLICATE": "off"` (or name the
+  code, `mermaid-warnings` or `all` in a directive) instead. A directive
+  that names only the old rule suppresses nothing now, so it is itself
+  reported as `suppression-unused`.
+- **To keep the old behaviour**, set the rule in your config, e.g.
+  `"venn-duplicate-set": "warn"` (or `"error"`). It then runs on 13 as it
+  did, and on any line it reports, mermaid's warning is left out, so the
+  defect is still reported once.
+- **With `mermaid-warnings` off** and the rule left at its default, nothing
+  reports these defects on 13. Turn the rule on to see them.
+- **markdownlint and ESLint.** They report these defects through
+  `mermaid-warnings`, as the CLI does. Their shared pass cannot see which
+  rules you turned on, so on 13 the rule itself reports nothing there, even
+  when registered or turned on; keep `mermaid-warnings` on to see the
+  defects. ESLint's `configs.recommended` leaves the seven rules `off`, and
+  reports `mermaid-warnings` as `warn`, so the two that were errors are
+  warnings there. markdownlint's `recommended` keeps the seven registered,
+  for a project on mermaid 12, where nothing else reports them.
 
 ### Verdicts differ from mermaid 12
 
@@ -151,19 +241,19 @@ differs on 13:
 | `xychart-no-series` | Rejected by mermaid itself; the rule runs on 12 only |
 | `frontmatter-must-be-first` | Not a defect: mermaid reads the frontmatter and draws the diagram; the rule is `off` by default on 13, and when turned on says mermaid 12 and older do not read it |
 | `eventmodeling-invalid-flow` | Also a mermaid warning (`EVENTMODELING_INVALID_SOURCE`); the message says 13 draws the flow |
-| `eventmodeling-undefined-frame` | Also a mermaid warning (`EVENTMODELING_UNKNOWN_SOURCE`); the message says 13 warns, where 12 drops the relation silently |
+| `eventmodeling-undefined-frame` | Reported by mermaid (`mermaid/EVENTMODELING_UNKNOWN_SOURCE`); the rule is `off` by default on 13, and when turned on its message says 13 warns, where 12 drops the relation silently |
 | `gitgraph-duplicate-commit-id` | Also a mermaid warning (`GIT_DUPLICATE_ID`) |
 | `pie-duplicate-label` | Also a mermaid warning (`PIE_DUPLICATE_SLICE`); 12 and 13 alike keep the first value and ignore the repeat, which the message says |
 | `radar-curve-length-mismatch` | Also a mermaid warning (`RADAR_CURVE_SKIPPED`); 12 and 13 alike leave the curve undrawn, and the message says 13 warns, where 12 reports nothing |
-| `railroad-duplicate-rule` | Also a mermaid warning (`RAILROAD_DUPLICATE_RULE`) |
+| `railroad-duplicate-rule` | Reported by mermaid (`mermaid/RAILROAD_DUPLICATE_RULE`); the rule is `off` by default on 13 |
 | `requirement-duplicate-name` | Also a mermaid warning (`REQUIREMENT_DUPLICATE`, `REQUIREMENT_SHARED_NAME`) |
-| `requirement-undefined-reference` | Also a mermaid warning (`REQUIREMENT_UNKNOWN_NODE`) |
-| `venn-duplicate-set` | Also a mermaid warning (`VENN_DUPLICATE`) |
-| `venn-duplicate-union` | Also a mermaid warning (`VENN_DUPLICATE`) |
-| `venn-no-sets` | Also a mermaid warning (`VENN_EMPTY`); mermaid draws the title alone rather than throwing |
-| `venn-non-positive-size` | Also a mermaid warning for a negative size (`VENN_INVALID_SIZE`); mermaid lays it out as 0. A size too large to lay out gets the warning alone |
-| `wardley-undefined-component` | Also a mermaid warning (`WARDLEY_LINK_DROPPED`, `WARDLEY_UNKNOWN_TARGET`, `WARDLEY_EVOLVE_PIPELINE_COMPONENT`); the message says 13 warns, where 12 drops the link or arrow silently |
-| `sankey-non-positive-value` | Also a mermaid warning for a negative value (`SANKEY_INVALID_VALUE`); a value that is not a number gets the warning alone |
+| `requirement-undefined-reference` | Reported by mermaid (`mermaid/REQUIREMENT_UNKNOWN_NODE`); the rule is `off` by default on 13 |
+| `venn-duplicate-set` | Reported by mermaid (`mermaid/VENN_DUPLICATE`); the rule is `off` by default on 13 |
+| `venn-duplicate-union` | Reported by mermaid (`mermaid/VENN_DUPLICATE`); the rule is `off` by default on 13 |
+| `venn-no-sets` | Reported by mermaid (`mermaid/VENN_EMPTY`), which draws the title alone rather than throwing; the rule is `off` by default on 13 |
+| `venn-non-positive-size` | Reports a size of `0` alone: mermaid reports a negative size (`mermaid/VENN_INVALID_SIZE`) and lays it out as 0, and a size too large to lay out |
+| `wardley-undefined-component` | Reported by mermaid (`mermaid/WARDLEY_LINK_DROPPED`, `mermaid/WARDLEY_UNKNOWN_TARGET`, `mermaid/WARDLEY_EVOLVE_PIPELINE_COMPONENT`); the rule is `off` by default on 13, and when turned on its message says 13 warns, where 12 drops the link or arrow silently |
+| `sankey-non-positive-value` | Reports a value of `0` alone: mermaid reports a negative or blank value (`mermaid/SANKEY_INVALID_VALUE`), and one that is not a number |
 | `gantt-undefined-dependency` | mermaid starts the task at midnight today, not at the chart start |
 | `kanban-duplicate-column` | mermaid folds the columns into one rather than repeating their cards |
 | `kanban-duplicate-task-id` | mermaid gives the two cards different ids in the SVG |
@@ -184,11 +274,17 @@ The other 82 rules report the same on 13 as on 12.
   in the config, ESLint's rule setting, or registering
   `mermaid-frontmatter-must-be-first` with markdownlint. Their default sets
   (ESLint's and markdownlint's `recommended`) follow 13 and leave it out.
+  Seven more are off by default on 13 because mermaid reports their defects
+  itself; see [Rules mermaid 13 reports in their place](#rules-mermaid-13-reports-in-their-place).
 - **A mermaid warning too.** Where the rule reports the warning's line, the
   rule's finding is reported and the warning left out, as under
   [Warnings](#warnings). A warning on a line the rule does not report is kept:
-  `SANKEY_INVALID_VALUE` for a value that is not a number, and
-  `VENN_INVALID_SIZE` for a size too large to lay out (155 digits or so).
+  `WARDLEY_LINK_DROPPED` for a link from a component to itself.
+- **Narrowed on 13.** `venn-non-positive-size` and
+  `sankey-non-positive-value` report a zero alone, the one value mermaid
+  accepts without a warning (every spelling: `0`, `-0`, `+0`, `00`, `0.0`;
+  for sankey also `0e0`, a quoted `"0"` and a decimal too small to hold).
+  mermaid reports every other value they reported, under its own id.
 - **A different message.** Where the two majors draw the defect differently,
   the rule's message describes the one that validated the block.
 - **Frontmatter below a comment.** On 13 such a diagram is an ordinary one, so

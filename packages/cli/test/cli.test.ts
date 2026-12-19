@@ -95,6 +95,25 @@ describe('mermaid-lint CLI', () => {
       );
     });
 
+    it('explains a mermaid warning code by mermaid-warnings, naming the code', () => {
+      const r = run(['explain', 'mermaid/SANKEY_INVALID_VALUE'], '.', {
+        NO_COLOR: '1',
+        FORCE_COLOR: '0',
+      });
+      expect(r.status).toBe(0);
+      expect(r.stdout).toMatch(
+        /^mermaid\/SANKEY_INVALID_VALUE is the mermaid 13 warning code SANKEY_INVALID_VALUE, one of the codes the rule mermaid-warnings reports\.\n\nmermaid-warnings \(warn, all\)\n/,
+      );
+      expect(r.stdout).toContain(
+        'Configure: rules: { "mermaid/SANKEY_INVALID_VALUE": "off" | "warn" | "error" } (this code), or { "mermaid-warnings": ... } (every code)\n',
+      );
+      expect(r.stdout).toContain(
+        `Docs: ${explainRule('mermaid-warnings').docsUrl}\n`,
+      );
+      // Not a code: lower case.
+      expect(run(['explain', 'mermaid/sankey'], '.').status).toBe(2);
+    });
+
     it("prints the rule's examples and its docs page", () => {
       const r = run(['explain', 'pie-duplicate-label'], '.');
       const { examples, docsUrl } = explainRule('pie-duplicate-label');

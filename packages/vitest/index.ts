@@ -19,6 +19,14 @@ export interface MermaidTestOptions extends LintFilesOptions {
 }
 
 /**
+ * The message to show for `d`. A mermaid 13 warning's id (`mermaid/<CODE>`)
+ * leads it: this host shows no rule id, and the id is what a `rules` entry
+ * or a suppression directive names to act on that one code.
+ */
+const withId = (d: { ruleId: string; message: string }): string =>
+  d.ruleId.startsWith('mermaid/') ? `${d.ruleId}: ${d.message}` : d.message;
+
+/**
  * Register one Vitest test per Mermaid block found under `opts`, failing any
  * block whose diagnostics include a syntax error or (under `strict`) a semantic
  * warning. Blocks are collected synchronously so tests register during Vitest's
@@ -47,7 +55,7 @@ export function defineMermaidTests(opts: MermaidTestOptions = {}): void {
         mermaid: mermaidSource(mermaid, process.cwd()),
       });
       const failures = selectFailures(diagnostics, strict);
-      const detail = failures.map((d) => d.message).join('; ');
+      const detail = failures.map(withId).join('; ');
       expect(failures, `${block.path}:${block.line}: ${detail}`).toHaveLength(
         0,
       );

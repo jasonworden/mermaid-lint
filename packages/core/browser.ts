@@ -36,6 +36,7 @@ export {
   RULE_GROUPS,
   defaultSeverityOn,
   explainRule,
+  isMermaidWarningId,
   resolveRules,
 } from './src/rules.js';
 export type * from './src/rules.js';

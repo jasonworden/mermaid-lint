@@ -176,15 +176,24 @@ const external = announcement ? /^https?:/.test(announcement.link) : false;
   /* The line is a wave cut out of a pink bar with a mask, so it can be drawn
      in from the left when the page loads; `text-decoration: underline wavy`
      can't be revealed along its length. Shared with astro-mermaid-starter's
-     hero (`.accent` in HomeHero.astro there). */
+     hero (`.accent` in HomeHero.astro there).
+
+     The mask is one image holding one long path, never a repeated tile: a
+     tile's stroke ends in a cap at each edge and tiles land on fractions of
+     a pixel, which shows as a break at every join. `slice` fits the image to
+     the bar's height and crops it on the right, so a wave is 20 of the
+     11.5 units, or 0.4em, at any font size. The wave is 8.5 units tall and
+     the 1.5 units above and below it stay empty: a wave that reaches the
+     mask's edge has its crests cut flat, and the cut-off part shows again as
+     dashes along the opposite edge. */
   h1 :global(.squiggle)::after {
     content: '';
     position: absolute;
-    inset: auto 0 -0.2em;
-    height: 0.17em;
+    inset: auto 0 -0.23em;
+    height: 0.23em;
     background: #e23d78;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 8' preserveAspectRatio='none'%3E%3Cpath d='M0 4Q5 -2.5 10 4T20 4' fill='none' stroke='%23000' stroke-width='2.6'/%3E%3C/svg%3E")
-      left center / 0.4em 100% repeat-x;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 11.5' preserveAspectRatio='xMinYMid slice'%3E%3Cpath d='M-10 5.75q5 5.8 10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0' fill='none' stroke='%23000' stroke-width='2.7'/%3E%3C/svg%3E")
+      left center / 100% 100% no-repeat;
   }
   @keyframes hero-squiggle {
     from {
