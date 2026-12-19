@@ -125,6 +125,16 @@ for either, and `fmt` leaves them as written. `no-experimental` flags the
 `json-beta` and `yaml-beta` spellings. mermaid 12 has neither, and reports
 each as an unknown diagram type.
 
+No rule was added because none was needed. Probing mermaid 13.0.0 found
+nothing it accepts and draws wrong without saying so: a duplicate key, in
+JSON or YAML, nested or escaped, gets a warning with a position
+(`JSON_DUPLICATE_KEY`), which mermaid-lint reports as
+[`mermaid-warnings`](https://mermaidlint.com/rules/mermaid-warnings/), and so
+do a `class`, `style` or fold naming a path that does not exist. Comments,
+trailing commas, tabs used for indentation, tags and a second document are
+syntax errors. YAML anchors and aliases are drawn as references, and a merge
+key (`<<: *base`) as a row of its own, as YAML 1.2 reads them.
+
 ## Why mermaid is pinned
 
 The table is only true of one mermaid release, so `@mermaid-lint/core` pins
