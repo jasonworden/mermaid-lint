@@ -34,6 +34,7 @@ import {
   noEmptyLabels,
   noOrphanNodes,
   noSelfLoop,
+  nodeInTwoContainers,
 } from './rules/flowchart.js';
 import {
   ganttDuplicateTaskId,
@@ -276,4 +277,5 @@ export const RULES: Rule[] = [
   ganttIgnoredExclude,
   keywordCaseIgnored,
   sequenceLinkLabelCut,
+  nodeInTwoContainers,
 ];

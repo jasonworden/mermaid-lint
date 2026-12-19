@@ -66,6 +66,7 @@ export type RuleId =
   | 'no-orphan-nodes'
   | 'no-duplicate-node-declarations'
   | 'agentflow-node-shares-flow-id'
+  | 'node-in-two-containers'
   | 'no-activate-without-deactivate'
   | 'prefer-explicit-participants'
   | 'sequence-duplicate-participant'
@@ -922,6 +923,12 @@ export const RULE_METADATA = {
     description:
       "An agentflow node declared with a label or shape under a `flow`'s id; mermaid draws the flow alone, and the node's label and shape nowhere",
     docsScope: 'agentflow',
+  },
+  'node-in-two-containers': {
+    defaultSeverity: 'warn',
+    description:
+      'A node written again, alone on its line, in a later subgraph (or agentflow flow) than the one that first lists it; mermaid 12 and 13 keep it in the first, so the later one does not contain it',
+    docsScope: 'flowchart / graph / swimlane-beta / agentflow',
   },
   'no-activate-without-deactivate': {
     defaultSeverity: 'warn',

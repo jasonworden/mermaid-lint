@@ -971,6 +971,9 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
     `link A: ${words}`,
     `link${blanks}x`,
     `link A: ${blanks}x`,
+    `subgraph${blanks}x`,
+    `${'a & '.repeat(run / 4)}-`,
+    `${'a:::b'.repeat(run / 5)} x`,
   ];
   const types = [
     'flowchart LR',
@@ -999,6 +1002,7 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
         'gantt-ignored-exclude',
         'keyword-case-ignored',
         'sequence-link-label-cut',
+        'node-in-two-containers',
       ].includes(id)
         ? 'warn'
         : 'off',
@@ -1009,8 +1013,11 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
     for (const header of types) {
       for (const line of lines) {
         const body = `${header}\n  ${line}\n  Cat : +int age`;
+        // The line again in two containers, for the rules that track them.
+        const nested = `${header}\n  subgraph s\n  ${line}\n  end\n  subgraph t\n  ${line}\n  end`;
         const start = performance.now();
         checkSemantics(block(body, header.split(' ')[0]), mine);
+        checkSemantics(block(nested, header.split(' ')[0]), mine);
         fixBlockBody(body);
         const took = performance.now() - start;
         expect(took, `${header}: ${line.slice(0, 30)}`).toBeLessThan(500);

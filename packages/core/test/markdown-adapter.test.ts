@@ -805,6 +805,10 @@ const CITING_RULES: ReadonlyArray<readonly [string, string]> = [
   ],
   ['c4-duplicate-id', 'C4Context\n  Person(a, "A")\n  Person(a, "B")'],
   [
+    'node-in-two-containers',
+    'flowchart TD\n  subgraph a\n    A\n  end\n  subgraph b\n    A\n  end',
+  ],
+  [
     'ishikawa-duplicate-sibling',
     'ishikawa-beta\n  P\n    M\n      Same\n      Same',
   ],

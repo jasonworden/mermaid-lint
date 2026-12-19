@@ -2652,3 +2652,67 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
     });
   }, 60_000);
 });
+
+describe('mermaid behavior behind the rules for statements mermaid reads differently than written', () => {
+  it('keeps a node in the first subgraph or flow that lists it (node-in-two-containers)', async () => {
+    // "mermaid keeps a node in the first subgraph that lists it: subgraph
+    // "b" does not contain it", whether the first lists it bare or in an
+    // edge; a container nested in the first still holds it.
+    type Sub12 = { id: string; nodes: string[] };
+    type Sub13 = { id: string; nodes: string[] };
+    const read12 = async (b: string) =>
+      (await probeDb<{ getSubGraphs(): Sub12[] }>(b))
+        .getSubGraphs()
+        .map((s) => [s.id, s.nodes]);
+    const read13 = async (b: string) =>
+      (await model13<{ subgraphs: Sub13[] }>(b)).subgraphs.map((s) => [
+        s.id,
+        s.nodes,
+      ]);
+    expect(
+      await onBoth(
+        'flowchart TD\n  subgraph a\n    A\n  end\n  subgraph b\n    A\n    B\n  end',
+        read12,
+        read13,
+      ),
+    ).toEqual([
+      ['a', ['A']],
+      ['b', ['B']],
+    ]);
+    expect(
+      await onBoth(
+        'flowchart TD\n  subgraph a\n    A --> C\n  end\n  subgraph b\n    A\n  end',
+        read12,
+        read13,
+      ),
+    ).toEqual([
+      ['a', ['C', 'A']],
+      ['b', []],
+    ]);
+    // Written at the top level first, the node moves into the subgraph.
+    expect(
+      await read13('flowchart TD\n  A\n  subgraph b\n    A\n  end'),
+    ).toEqual([['b', ['A']]]);
+    // agentflow: the later flow is empty on both majors.
+    const flows12 = await probeDb<{
+      subGraphs: { id: string; nodes: string[] }[];
+    }>('agentflow\n  flow f1\n    A --> B\n  end\n  flow f2\n    A\n  end');
+    expect(flows12.subGraphs.map((s) => [s.id, s.nodes])).toEqual([
+      ['f1', ['B', 'A']],
+      ['f2', []],
+    ]);
+    const flows13 = await model13<{ flows: { id: string; nodes: string[] }[] }>(
+      'agentflow\n  flow f1\n    A --> B\n  end\n  flow f2\n    A\n  end',
+    );
+    expect(flows13.flows.map((s) => [s.id, s.nodes])).toEqual([
+      ['f1', ['B', 'A']],
+      ['f2', []],
+    ]);
+    // mermaid itself says nothing.
+    expect(
+      await parseWarnings13(
+        'flowchart TD\n  subgraph a\n    A\n  end\n  subgraph b\n    A\n  end',
+      ),
+    ).toEqual([]);
+  }, 60_000);
+});

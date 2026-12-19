@@ -393,6 +393,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
     'Mermaid: a node is declared more than once with the same label',
   'agentflow-node-shares-flow-id':
     "Mermaid: an agentflow node shares a flow's id and is not drawn",
+  'node-in-two-containers':
+    'Mermaid: a node listed again in a later subgraph stays in the first one',
   'no-activate-without-deactivate':
     'Mermaid: activation without a matching deactivation',
   'prefer-explicit-participants':

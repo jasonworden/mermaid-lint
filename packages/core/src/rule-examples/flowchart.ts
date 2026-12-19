@@ -64,4 +64,24 @@ export const flowchartExamples = {
     approve["Approve"] --> ship["Ship"]
     tests --> approve`,
   },
+  'node-in-two-containers': {
+    incorrect: `flowchart LR
+    subgraph shop[Shop]
+        cart[Cart] --> pay[Payment]
+    end
+    subgraph warehouse[Warehouse]
+        pay
+        pick[Pick] --> ship[Ship order]
+    end
+    pay --> pick`,
+    correct: `flowchart LR
+    subgraph shop[Shop]
+        cart[Cart]
+    end
+    subgraph warehouse[Warehouse]
+        pay[Payment]
+        pick[Pick] --> ship[Ship order]
+    end
+    cart --> pay --> pick`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;
