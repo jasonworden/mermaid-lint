@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -31,6 +32,26 @@ describe('mermaid-lint CLI', () => {
     writeFileSync(join(tmp, 'warn.md'), '```mermaid\ngraph LR\n  A-->B\n```\n');
     const r = run([join(tmp, 'warn.md')], tmp);
     expect(r.status).toBe(1);
+  });
+
+  it.each([
+    ['.mermaidlintrc.json', '{"strict":true,}\n'],
+    ['package.json', '{"private":true,}\n'],
+    ['mermaid-lint.config.js', 'export default { strict: true,\n'],
+  ])('names a malformed %s in the error', (name, text) => {
+    const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'mermaid-lint-')));
+    writeFileSync(
+      join(tmp, 'doc.md'),
+      '```mermaid\nflowchart TD\n  A-->B\n```\n',
+    );
+    writeFileSync(join(tmp, name), text);
+    const r = run(['doc.md'], tmp);
+    expect(r.status).toBe(2);
+    expect(r.stdout).toBe('');
+    expect(r.stderr.startsWith(`config error: ${join(tmp, name)}: `)).toBe(
+      true,
+    );
+    expect(r.stderr).toMatch(/^[^\n]+\n$/);
   });
 
   it('config rules can disable a rule globally', () => {
@@ -819,5 +840,55 @@ describe('mermaid-lint CLI', () => {
       const r = run(['fmt', '--check', 'a.mmd'], dir);
       expect(r.stderr).not.toContain('config error');
     });
+  });
+
+  describe('malformed config files', () => {
+    const VALID_DOC = '# doc\n\n```mermaid\nflowchart TD\n    A --> B\n```\n';
+
+    function malformedFixture(configName: string, content: string): string {
+      const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      writeFileSync(join(tmp, 'doc.md'), VALID_DOC);
+      writeFileSync(join(tmp, configName), content);
+      return tmp;
+    }
+
+    it.each([
+      ['default lint', ['doc.md']],
+      ['--format json', ['--format', 'json', 'doc.md']],
+      ['check', ['check', 'doc.md']],
+      ['fmt', ['fmt', 'doc.md']],
+      ['fix', ['fix', 'doc.md']],
+      ['doctor', ['doctor', 'doc.md']],
+    ] as const)(
+      'exits 2 with a concise config error on malformed .mermaidlintrc.json (%s)',
+      (_label, argv) => {
+        const tmp = malformedFixture(
+          '.mermaidlintrc.json',
+          '{"strict":true,}\n',
+        );
+        const r = run([...argv], tmp);
+        expect(r.status).toBe(2);
+        expect(r.stdout).toBe('');
+        expect(r.stderr).toMatch(/^config error: .+\n$/);
+      },
+    );
+
+    it.each([
+      ['malformed package.json', 'package.json', '{"private":true,}\n'],
+      [
+        'syntax error in mermaid-lint.config.js',
+        'mermaid-lint.config.js',
+        'export default { strict: true,\n',
+      ],
+    ] as const)(
+      'exits 2 with a concise config error on %s',
+      (_label, configName, content) => {
+        const tmp = malformedFixture(configName, content);
+        const r = run(['doc.md'], tmp);
+        expect(r.status).toBe(2);
+        expect(r.stdout).toBe('');
+        expect(r.stderr).toMatch(/^config error: .+\n$/);
+      },
+    );
   });
 });
