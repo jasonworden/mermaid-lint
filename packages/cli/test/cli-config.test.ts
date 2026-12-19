@@ -536,7 +536,7 @@ describe('mermaid-lint CLI', () => {
       const r = run(['a.mmd'], dir);
       expect(r.status).toBe(2);
       expect(r.stderr).toContain(
-        'config error: project mermaid 11.4.0 is not supported; mermaid-lint supports 13.x (tested with 13.0.0) and 12.x (legacy, tested with 12.4.1)',
+        'config error: project mermaid 11.4.0 is not supported; mermaid-lint supports 13.x from 13.0.0 (tested with 13.0.0) and 12.x (legacy, tested with 12.4.1)',
       );
       expect(r.stderr).not.toContain('checked');
     });
@@ -567,6 +567,79 @@ describe('mermaid-lint CLI', () => {
       const r = run(['../a.mmd'], sub);
       expect(r.status).toBe(0);
       expect(r.stderr).toContain('note: using project mermaid 12.9.0');
+    });
+
+    describe('the installed-mermaid hint, with no setting', () => {
+      const hint = (version: string) =>
+        `note: this project installs mermaid ${version}; linting with the bundled 13.0.0. Set "mermaid": "project" to lint with yours, or "bundled" to silence this note`;
+      const unsupported = (version: string) =>
+        `note: this project installs mermaid ${version}, which mermaid-lint cannot lint with; linting with the bundled 13.0.0. Set "mermaid": "bundled" to silence this note`;
+
+      it('names a supported mermaid 12, once', async () => {
+        const dir = await project('12.9.0', null);
+        const r = run(['a.mmd'], dir);
+        expect(r.stderr.split(hint('12.9.0'))).toHaveLength(2);
+      });
+
+      it('names a later mermaid 13', async () => {
+        const dir = await project('13.2.1', null);
+        expect(run(['a.mmd'], dir).stderr).toContain(hint('13.2.1'));
+      });
+
+      it('names a mermaid it cannot lint with', async () => {
+        const dir = await project('11.4.0', null);
+        expect(run(['a.mmd'], dir).stderr).toContain(unsupported('11.4.0'));
+      });
+
+      it('names a mermaid 13 prerelease as one it cannot lint with', async () => {
+        const dir = await project('13.0.0-beta.6', null);
+        expect(run(['a.mmd'], dir).stderr).toContain(
+          unsupported('13.0.0-beta.6'),
+        );
+      });
+
+      it("looks from the config file's directory when there is one", async () => {
+        const root = await project('12.9.0', null);
+        writeFileSync(join(root, '.mermaidlintrc.json'), '{}');
+        const sub = join(root, 'sub');
+        mkdirSync(join(sub, 'node_modules', 'mermaid'), { recursive: true });
+        writeFileSync(
+          join(sub, 'node_modules', 'mermaid', 'package.json'),
+          JSON.stringify({ name: 'mermaid', version: '11.4.0' }),
+        );
+        const r = run(['../a.mmd'], sub);
+        expect(r.stderr).toContain(hint('12.9.0'));
+        expect(r.stderr).not.toContain('11.4.0');
+      });
+
+      it('is silent under "bundled"', async () => {
+        const dir = await project('12.9.0', 'bundled');
+        expect(run(['a.mmd'], dir).stderr).not.toContain('note:');
+      });
+
+      it('is silent when no mermaid is installed', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+        writeFileSync(join(dir, 'a.mmd'), BROKEN);
+        expect(run(['a.mmd'], dir).stderr).not.toContain('note:');
+      });
+
+      it('is silent when the installed version is the bundled one', async () => {
+        const dir = await makeMermaid13Project();
+        writeFileSync(join(dir, 'a.mmd'), BROKEN);
+        expect(run(['a.mmd'], dir).stderr).not.toContain('note:');
+      });
+
+      it('is silent in --format json and sarif', async () => {
+        const dir = await project('12.9.0', null);
+        for (const format of ['json', 'sarif']) {
+          expect(run(['--format', format, 'a.mmd'], dir).stderr).toBe('');
+        }
+      });
+
+      it('is not printed by fmt, which never validates', async () => {
+        const dir = await project('12.9.0', null);
+        expect(run(['fmt', 'a.mmd'], dir).stderr).not.toContain('note:');
+      });
     });
 
     describe('check and fix', () => {

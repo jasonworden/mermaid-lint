@@ -131,7 +131,7 @@ path where mermaid is not ready is an error:
 |---|---|
 | `preload()` never called, `.mmd` file | Fatal parse error on the file |
 | `preload()` never called, Markdown | The run stops with a config error |
-| Project has mermaid 12, or none | `preload()` rejects; ESLint cannot load the config |
+| Project has mermaid 12, a 13 prerelease, or none | `preload()` rejects; ESLint cannot load the config |
 | mermaid reports a type or theme it had not loaded | An error on the diagram that directives cannot suppress |
 
 The Markdown case throws, where a reported message would seem friendlier. A

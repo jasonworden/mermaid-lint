@@ -10,6 +10,8 @@ import {
   discoverFiles,
   extractMermaidBlocks,
   findConfig,
+  getEngineVersions,
+  installedMermaid,
   isKnownDiagramType,
   loadMermaid,
   mermaidSource,
@@ -68,6 +70,25 @@ export function projectMermaidNote(loaded: {
     : `note: using project mermaid ${version} (tested with ${testedVersion})`;
 }
 
+/** A project's `mermaid` that differs from the bundled one (`installedMermaid`). */
+export interface InstalledMermaid {
+  version: string;
+  supported: boolean;
+}
+
+/**
+ * The stderr line for a run with no `mermaid` setting in a project that
+ * installs a `mermaid` other than the bundled `bundledVersion`.
+ */
+export function installedMermaidNote(
+  installed: InstalledMermaid,
+  bundledVersion: string,
+): string {
+  return installed.supported
+    ? `note: this project installs mermaid ${installed.version}; linting with the bundled ${bundledVersion}. Set "mermaid": "project" to lint with yours, or "bundled" to silence this note`
+    : `note: this project installs mermaid ${installed.version}, which mermaid-lint cannot lint with; linting with the bundled ${bundledVersion}. Set "mermaid": "bundled" to silence this note`;
+}
+
 export interface PreparedRun {
   files: string[];
   rules: ResolvedRules;
@@ -78,6 +99,11 @@ export interface PreparedRun {
    * resolved from the config file's directory.
    */
   mermaid: MermaidSource;
+  /**
+   * With no `mermaid` setting, the `mermaid` the project installs, when it is
+   * not the bundled version. Only set for a run that validates.
+   */
+  installedMermaid?: InstalledMermaid;
   /** The config file's `fmt.indent`; only fmt honors it. */
   fmtIndent?: number | 'tab';
   /** The config file's `format`; only the lint run honors it. */
@@ -146,22 +172,34 @@ export async function prepareRun(
 
   // A project's mermaid is looked up from the config file's directory, so a
   // run from a subdirectory finds the same one as a run from the root.
-  const mermaid = mermaidSource(
-    config.mermaid,
-    found ? dirname(found.path) : process.cwd(),
-  );
+  const mermaidBase = found ? dirname(found.path) : process.cwd();
+  const mermaid = mermaidSource(config.mermaid, mermaidBase);
+  // JSON and SARIF keep stderr silent; `versions.mermaid` says it there.
+  const format = args.format ?? (configFormat ? config.format : undefined);
+  const quiet = format === 'json' || format === 'sarif';
   if (validates && mermaid.from === 'project') {
     try {
       const loaded = await loadMermaid(mermaid);
-      // JSON and SARIF keep stderr silent; `versions.mermaid` says it there.
-      const format = args.format ?? (configFormat ? config.format : undefined);
-      const quiet = format === 'json' || format === 'sarif';
       const note = projectMermaidNote(loaded);
       if (note !== undefined && !quiet) process.stderr.write(`${note}\n`);
     } catch (err: unknown) {
       if (!(err instanceof MermaidSourceError)) throw err;
       process.stderr.write(`config error: ${err.message}\n`);
       return 2;
+    }
+  }
+  // Only an absent setting: "bundled" written out is the user's answer.
+  let installed: InstalledMermaid | undefined;
+  if (validates && config.mermaid === undefined) {
+    const bundledVersion = getEngineVersions().mermaid;
+    const project = installedMermaid(mermaidBase);
+    if (project !== undefined && project.version !== bundledVersion) {
+      installed = project;
+      if (!quiet) {
+        process.stderr.write(
+          `${installedMermaidNote(project, bundledVersion)}\n`,
+        );
+      }
     }
   }
 
@@ -239,6 +277,7 @@ export async function prepareRun(
     fences,
     strict,
     mermaid,
+    installedMermaid: installed,
     configFormat: config.format,
     fmtIndent: config.fmt?.indent,
     stdinEntry,

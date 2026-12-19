@@ -174,7 +174,7 @@ CLI flags always override config values. A starter template is provided at [`mer
 }
 ```
 
-mermaid-lint bundles mermaid 13 and validates with it. To get the verdict from the `mermaid` your project installs (another 13.x, or 12.x on the legacy pipeline), set `"mermaid": "project"`; see [Matching your mermaid version](docs/mermaid-version.md) and [mermaid 13](docs/mermaid-13.md).
+mermaid-lint bundles mermaid 13 and validates with it. To get the verdict from the `mermaid` your project installs (13.x from 13.0.0, or 12.x on the legacy pipeline), set `"mermaid": "project"`; see [Matching your mermaid version](docs/mermaid-version.md) and [mermaid 13](docs/mermaid-13.md).
 
 The full reference, including the JavaScript form and the `package.json` form, is in [docs/configuration.md](docs/configuration.md).
 

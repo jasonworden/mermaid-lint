@@ -206,8 +206,8 @@ core's formatter, never the lint adapter.
   diagnostics carrying its own rule id. No validation, extraction or rule
   logic lives in the package: a behavior change goes in core, and 13-only
   logic in `validate13.ts`.
-- **mermaid 13 only, never a silent pass.** `preload()` rejects mermaid 12 or
-  none. Without it, a `.mmd` file and a processor's fence get a fatal parse
+- **mermaid 13 only, never a silent pass.** `preload()` rejects mermaid 12, a
+  13 prerelease, or none. Without it, a `.mmd` file and a processor's fence get a fatal parse
   error and a Markdown file in language mode throws, failing the run. In
   processor mode, `@eslint/markdown` drops any message on the `/* */` lines
   it injects for an `<!-- eslint... -->` comment above a fence, so the plugin
