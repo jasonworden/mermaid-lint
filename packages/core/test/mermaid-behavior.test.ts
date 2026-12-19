@@ -1391,6 +1391,15 @@ describe('mermaid behavior contracts', () => {
       '/ > accDescr',
       '/ > p',
     ]);
+    // `ACC_DESCR` runs to its `}`, so a brace that none closes is no block:
+    // `accDescr {` is a node of that name, and the lines below it are nodes.
+    // Without a `}`, a bare `accDescr` and its `{` are two nodes.
+    expect(
+      await treeViewEdges('treeView-beta\n  accDescr {\n  "root"\n    "c"\n'),
+    ).toEqual(['/ > accDescr {', '/ > root', 'root > c']);
+    expect(
+      await treeViewEdges('treeView-beta\n  accDescr\n  {\n  "root"\n'),
+    ).toEqual(['/ > accDescr', '/ > {', '/ > root']);
     // And the node is a real parent, not one the scan may drop: `x` at a
     // deeper indent nests under it, and the shallower `x` does not.
     expect(

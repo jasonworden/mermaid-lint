@@ -67,6 +67,29 @@ describe('treeview-no-nodes rule', () => {
     ).toEqual([]);
   });
 
+  it('sees nodes under an accDescr brace that nothing closes', () => {
+    // `ACC_DESCR` spans lines up to its `}`; with none, `accDescr {` is a
+    // node of that name and the lines below are nodes, which mermaid draws.
+    expect(
+      only(tv('  accDescr {', '  "root"', '    "child"'), 'treeview-no-nodes'),
+    ).toEqual([]);
+    expect(only(tv('  accDescr {'), 'treeview-no-nodes')).toEqual([]);
+    expect(
+      only(tv('  accDescr', '  {', '  "root"'), 'treeview-no-nodes'),
+    ).toEqual([]);
+    // A `}` anywhere below still closes it, as the terminal would.
+    expect(
+      only(tv('  accDescr {', '  "v1"', '  d }'), 'treeview-no-nodes'),
+    ).toHaveLength(1);
+    // So do duplicates: the unclosed line and its twin are sibling nodes.
+    expect(
+      only(
+        tv('  accDescr {', '  "root"', '  "root"'),
+        'treeview-duplicate-sibling',
+      ).map((f) => f.line),
+    ).toEqual([4]);
+  });
+
   it('sees a node after a `title` with no space after it', () => {
     // `TITLE` ends with an empty alternative, so `title` only swallows its
     // line when a space or tab follows. `title"p"` is an empty title plus a
@@ -303,6 +326,20 @@ describe('treeView label scanning', () => {
       expect(findings).toEqual([]);
       expect(only(b, 'treeview-no-nodes').map((f) => f.line)).toEqual([1]);
       expect(elapsed).toBeLessThan(500);
+    },
+  );
+
+  it(
+    'decides whether an accDescr brace closes in linear time',
+    { timeout: 60_000 },
+    () => {
+      // Each unclosed `accDescr {` asks whether a `}` ever follows it; the
+      // last `}` is found once per body, so that is not a scan per line.
+      const b = tv(...Array.from({ length: 60_000 }, () => '  accDescr {'));
+      const start = performance.now();
+      const findings = only(b, 'treeview-no-nodes');
+      expect(findings).toEqual([]);
+      expect(performance.now() - start).toBeLessThan(500);
     },
   );
 
