@@ -383,8 +383,9 @@ export type MermaidMajor = 12 | 13;
  *
  * The timeline rules are all advisory `warn`: `timeline-empty-section` (a
  * `section` with no time-period entries — renders an empty section header),
- * `timeline-empty-event` (a time period with a blank event field, e.g. a
- * trailing `:` or `: :` — renders an empty event bubble), and
+ * `timeline-empty-event` (a time period with a blank event field: a `:`
+ * that ends its line makes mermaid read the next line as more events of the
+ * period, and any other renders an empty event bubble), and
  * `timeline-no-entries` (a `timeline` with no sections and no time periods —
  * parses but renders an empty diagram).
  *
@@ -1076,7 +1077,7 @@ export const RULE_METADATA = {
   'timeline-empty-event': {
     defaultSeverity: 'warn',
     description:
-      'A time period with a blank event field; mermaid 12 renders an empty event bubble, and on mermaid 13 a trailing `:` makes the next line one more event of the period',
+      'A time period with a blank event field; a `:` that ends the line makes mermaid read the next line as more events of the period, and any other renders an empty event bubble',
     docsScope: 'timeline',
   },
   'timeline-no-entries': {

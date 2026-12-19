@@ -50,22 +50,68 @@ describe('timeline-empty-event rule', () => {
     expect(only(b, 'timeline-empty-event')).toEqual([]);
   });
 
-  // mermaid 13 reads a line ending in `:` as going on: the next line becomes
-  // one more event of this period, and its own period is lost.
-  it('says a trailing colon swallows the next line on mermaid 13', () => {
+  // mermaid 12 and 13 read a line ending in `:` as going on: the next line
+  // becomes more events of this period, and its own period is lost.
+  it('says a trailing colon swallows the next line, on both majors', () => {
     const b = timelineBlock(
       'timeline\n  2019 : Prototype built :\n  2021 : Public launch',
     );
-    const [on13] = only(b, 'timeline-empty-event');
-    expect(on13.line).toBe(2);
-    expect(on13.message).toContain('reads the next line as one more event');
-    const [on12] = only12(b, 'timeline-empty-event');
-    expect(on12.message).toContain('empty event bubble');
-    // Nothing follows on the last line, so there is nothing to swallow.
-    const last = timelineBlock('timeline\n  2019 : Prototype built :');
-    expect(only(last, 'timeline-empty-event')[0].message).toContain(
-      'empty event bubble',
+    for (const [finding] of [
+      only(b, 'timeline-empty-event'),
+      only12(b, 'timeline-empty-event'),
+    ]) {
+      expect(finding.line).toBe(2);
+      expect(finding.message).toContain(
+        'mermaid reads line 3 as more events of this period',
+      );
+    }
+    // CRLF line endings, a section or a title below: the same.
+    for (const body of [
+      'timeline\r\n  2019 : Prototype built :\r\n  2021 : Public launch\r\n',
+      'timeline\n  2019 : Prototype built :\n  section Later\n  2021 : Launch',
+      'timeline\n  2019 : Prototype built :\n  title History',
+    ]) {
+      const found = only(timelineBlock(body), 'timeline-empty-event');
+      expect(
+        found.map((f) => f.line),
+        body,
+      ).toEqual([2]);
+      expect(found[0].message, body).toContain('reads line 3');
+    }
+  });
+
+  it('names the line below a comment, which mermaid skips', () => {
+    const b = timelineBlock(
+      'timeline\n  2019 : Prototype built :\n  %% note\n  2021 : Public launch',
     );
+    const [finding] = only(b, 'timeline-empty-event');
+    expect(finding.message).toContain('reads line 4 as more events');
+  });
+
+  it('says an empty bubble, not a swallowed line, where nothing is read on', () => {
+    for (const body of [
+      // Spaces after the `:` are the event's whitespace and its blank text.
+      'timeline\n  2019 : Prototype built :  \n  2021 : Public launch',
+      // The next line opens with `:`: a blank event, then that line's.
+      'timeline\n  2019 : Prototype built :\n      : More\n  2021 : Launch',
+      // Nothing follows on the last line.
+      'timeline\n  2019 : Prototype built :',
+    ]) {
+      const found = only(timelineBlock(body), 'timeline-empty-event');
+      expect(found, body).toHaveLength(1);
+      expect(found[0].message, body).toContain('empty event bubble');
+    }
+  });
+
+  it('leaves a trailing colon in a comment or the fixed period alone', () => {
+    for (const body of [
+      'timeline\n  %% 2019 : Prototype built :\n  2021 : Public launch',
+      'timeline\n  2019 : Prototype built\n  2021 : Public launch',
+    ]) {
+      expect(only(timelineBlock(body), 'timeline-empty-event'), body).toEqual(
+        [],
+      );
+    }
   });
 
   it('flags an empty event between two colons', () => {

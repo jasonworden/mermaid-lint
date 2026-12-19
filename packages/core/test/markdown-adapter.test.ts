@@ -346,6 +346,24 @@ describe('line citations in messages', () => {
     ]);
   });
 
+  it('cites the file line a trailing timeline `:` runs on into', async () => {
+    const text = [
+      '# Title',
+      '',
+      '```mermaid',
+      'timeline',
+      '  2019 : Prototype built :',
+      '  2021 : Public launch',
+      '```',
+    ].join('\n');
+    const diags = await lintMarkdown('timeline.md', text);
+    expect(
+      diags
+        .filter((d) => d.ruleId === 'timeline-empty-event')
+        .map((d) => [d.line, /line (\d+)/.exec(d.message)?.[1]]),
+    ).toEqual([[5, '6']]);
+  });
+
   it("reports only mermaid's error for a block nested five deep", async () => {
     const depth = (n: number) => {
       const lines = ['flowchart LR'];

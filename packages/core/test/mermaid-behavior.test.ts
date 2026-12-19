@@ -988,6 +988,68 @@ describe('mermaid behavior contracts', () => {
     ]);
   }, 20_000);
 
+  it('reads the line after a trailing timeline `:` as more events', async () => {
+    // What `timeline-empty-event` says, on both majors: an event is `:`, one
+    // whitespace character and text, so a `:` that ends its line takes the
+    // line break, and the next line (below any comment) is event text. A
+    // space after the `:`, or a next line opening with `:`, leaves a blank
+    // event instead, and the line below keeps its own period.
+    type Period = { period: string; events: string[] };
+    const periods = (body: string) =>
+      onBoth(
+        body,
+        async (b) =>
+          (
+            await probeDb<{
+              getTasks(): { task: string; events: string[] }[];
+            }>(b)
+          )
+            .getTasks()
+            .map((t) => ({
+              period: t.task.trim(),
+              events: t.events.map((e) => e.trim()),
+            })),
+        async (b) =>
+          (
+            await model13<{
+              periods: { text: string; events: { text: string }[] }[];
+            }>(b)
+          ).periods.map((p) => ({
+            period: p.text.trim(),
+            events: p.events.map((e) => e.text.trim()),
+          })),
+      );
+    const swallowed: Period[] = [
+      {
+        period: '2019',
+        events: ['Prototype built', '2021', 'Public launch'],
+      },
+    ];
+    for (const body of [
+      'timeline\n  2019 : Prototype built :\n  2021 : Public launch',
+      'timeline\r\n  2019 : Prototype built :\r\n  2021 : Public launch\r\n',
+      'timeline\n  2019 : Prototype built :\n  %% note\n  2021 : Public launch',
+    ]) {
+      expect(await periods(body), body).toEqual(swallowed);
+    }
+    expect(
+      await periods(
+        'timeline\n  2019 : Prototype built :  \n  2021 : Public launch',
+      ),
+    ).toEqual([
+      { period: '2019', events: ['Prototype built', ''] },
+      { period: '2021', events: ['Public launch'] },
+    ]);
+    expect(
+      await periods(
+        'timeline\n  2019 : Prototype built :\n      : More\n  2021 : Launch',
+      ),
+    ).toEqual([
+      { period: '2019', events: ['Prototype built', '', 'More'] },
+      { period: '2021', events: ['Launch'] },
+    ]);
+  }, 20_000);
+
   it('accepts an empty kanban, which is why kanban-no-columns exists', async () => {
     // Issue #149 ruled that rule out on the grounds that an empty kanban is
     // already a parse error. It is not: a bare keyword, a body of blank
@@ -1759,18 +1821,6 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
     if (!result.ok) expect(result.error.line).toBe(3);
   }, 30_000);
 
-  it('reads the line after a trailing timeline `:` as one more event', async () => {
-    // What `timeline-empty-event` says on 13: the 2021 period is lost.
-    const model = await model13<{
-      periods: { text: string; events: { text: string }[] }[];
-    }>('timeline\n  2019 : Prototype built :\n  2021 : Public launch');
-    expect(model.periods.map((p) => p.text.trim())).toEqual(['2019']);
-    expect(model.periods[0].events.map((e) => e.text.trim())).toEqual([
-      'Prototype built',
-      '2021',
-      'Public launch',
-    ]);
-  }, 30_000);
   it('draws a ZenUML alias declared below the first message as two more messages, under the old name', async () => {
     // What `zenuml-late-alias` says. Declared first, the alias names the
     // lifeline; declared after a message, it does not, and the name and the

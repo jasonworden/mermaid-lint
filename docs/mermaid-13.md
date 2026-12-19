@@ -274,12 +274,11 @@ differs on 13:
 | `gantt-undefined-dependency` | mermaid starts the task at midnight today, not at the chart start |
 | `kanban-duplicate-column` | mermaid folds the columns into one rather than repeating their cards |
 | `kanban-duplicate-task-id` | mermaid gives the two cards different ids in the SVG |
-| `timeline-empty-event` | A trailing `:` makes mermaid read the next line as one more event of the period |
 | `zenuml-late-alias` | New for 13, which bundles ZenUML; runs on 13 only |
 | `zenuml-empty-group` | New for 13, which bundles ZenUML; runs on 13 only |
 | `embedded-config-ignored` | New for 13, which embeds diagrams; runs on 13 only |
 
-The other 82 rules report the same on 13 as on 12.
+The other 83 rules report the same on 13 as on 12.
 
 - **Runs on 12 only.** A rule that 13 makes moot is skipped for a block 13
   validates (`majors` in `packages/core/src/rules.ts`, and in `explain_rule`).
