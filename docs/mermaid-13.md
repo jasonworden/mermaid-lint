@@ -230,18 +230,25 @@ syntax docs, plus the corpus `pnpm probe:parity` builds (the fixtures, every
 block in tracked Markdown, and their mutations). Both run on one mermaid 13,
 and a difference in verdict, line, column or message is a disagreement.
 
-Last full run, on `mermaid@13.0.0-beta.6` and the docs at that tag
-(`packages/docs`, commit `732e564`):
+Last full run, on `mermaid@13.0.0` and the docs at that tag
+(`packages/docs`, commit `4a84602`):
 
 | Corpus | Bodies | Accepted | Rejected | Disagreements |
 | --- | --- | --- | --- | --- |
-| mermaid's syntax docs | 692 | 690 | 2 | 0 |
-| Parity corpus | 8,087 | 1,876 | 6,211 | 7 |
+| mermaid's syntax docs | 647 | 647 | 0 | 0 |
+| Parity corpus | 8,161 | 1,916 | 6,245 | 7 |
 
 The docs fence their examples as `mermaid-example`, which the extractor does
 not read, so the probe reads that (and `mermaid-nocode`) as `mermaid`. The
 probe lists the seven below as known and exits 1 only on a new disagreement,
 so this run exits 0 (7 known, 0 new).
+
+The first run on 13.0.0 found three more, all embedded diagrams
+(`mermaid id { ... }` blocks, new in 13.0.0): `renderSync` failed them as
+"not loaded", because mermaid loads the pass embedded diagrams need on the
+first parse of a text with a block, which `preload` never does.
+`preloadMermaid13` now parses one such text after preloading, and
+`validate13-sync.test.ts` holds an embedded diagram to the async path.
 
 All seven are gantt diagrams that `renderSync` rejects and `parse` accepts: a
 task with no start (`Task A : 20`), a trailing comma after a task's last field,
@@ -310,10 +317,10 @@ How to read these:
   or a 13 prerelease (`13.0.0-beta.6`), is a config error. So is a mermaid 13
   build that does not export `createMermaid`; it is
   never a silent fallback.
-- **The ESLint plugin is 13 only, and still a beta.** Its `preload()` loads
-  the project's own mermaid 13 and rejects a project on mermaid 12 or a 13
-  prerelease; ESLint
-  cannot await mermaid 12's `parse`.
+- **The ESLint plugin is 13 only.** Its `preload()` loads the bundled
+  mermaid 13 by default; with `mermaid: "project"` it loads the project's,
+  and rejects a project on mermaid 12 or a 13 prerelease. ESLint cannot await
+  mermaid 12's `parse`.
 - **The browser entry is 13 only.** The
   [playground](https://mermaidlint.com/playground/) and
   `@mermaid-lint/core/browser` validate with the bundled mermaid 13; the legacy

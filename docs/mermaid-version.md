@@ -63,6 +63,7 @@ Where `mermaid` is looked up depends on the surface:
 | --- | --- | --- |
 | CLI, MCP server, VS Code | the config file (`.mermaidlintrc*`, `mermaid-lint.config.*`, `package.json#mermaidLint`) | the config file's directory, walking up through `node_modules` (`NODE_PATH` and global folders are ignored) |
 | markdownlint, remark, textlint, Jest, Vitest | the adapter's own option; `.mermaidlintrc` is not read | `process.cwd()` |
+| ESLint plugin | `preload()`'s option; `.mermaidlintrc` is not read | `preload()`'s `cwd`, or `process.cwd()`; mermaid 13 only |
 
 ```js
 // markdownlint (.markdownlint-cli2.mjs): per-rule config, on every rule
@@ -85,6 +86,9 @@ export default {
 
 // Jest / Vitest
 defineMermaidTests({ mermaid: 'project' });
+
+// ESLint (eslint.config.mjs)
+await mermaidLint.preload({ mermaid: 'project', cwd: import.meta.dirname });
 ```
 
 markdownlint takes the option per rule, which is why the example sets it on

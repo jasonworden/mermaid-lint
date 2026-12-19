@@ -27,17 +27,6 @@ type PackageInfo = {
 
 type MarkdownRow = Record<string, string>;
 
-/**
- * Packages published as an npm prerelease of the lockstep version
- * (`<base>-<tag>.N`) under the dist-tag `<tag>`, never as `latest`. N is 0 on
- * every lockstep bump and may be raised for a fix to the package alone
- * between lockstep releases. The ESLint plugin stays a beta while it needs
- * mermaid 13, itself a beta.
- */
-const PRERELEASE_PACKAGES: Record<string, string> = {
-  '@mermaid-lint/eslint-plugin': 'beta',
-};
-
 function repoPath(path: string): string {
   return resolve(repoRoot, path);
 }
@@ -280,36 +269,23 @@ describe('docs consistency', () => {
         pkg.manifest.name.startsWith('@mermaid-lint/') &&
         pkg.manifest.private !== true,
     );
-    const stable = publicPackages.filter(
-      (pkg) => !(pkg.manifest.name in PRERELEASE_PACKAGES),
-    );
-    const versions = new Set(stable.map((pkg) => pkg.manifest.version));
+    const versions = new Set(publicPackages.map((pkg) => pkg.manifest.version));
 
     expect(
       versions.size,
-      stable
+      publicPackages
         .map((pkg) => `${pkg.manifest.name}@${pkg.manifest.version}`)
         .join(', '),
     ).toBe(1);
-    const [base] = versions;
-    expect(base).toMatch(/^\d+\.\d+\.\d+$/);
-
-    // A prerelease package carries the same base, plus `-<tag>.N`.
-    for (const [name, tag] of Object.entries(PRERELEASE_PACKAGES)) {
-      const pkg = publicPackages.find((p) => p.manifest.name === name);
-      expect(pkg, name).toBeDefined();
-      expect(pkg?.manifest.version, name).toMatch(
-        new RegExp(`^${escapeRegExp(base)}-${tag}\\.\\d+$`),
-      );
-    }
+    const [version] = versions;
+    // No prerelease (`-beta.N`): every package is published under `latest`.
+    expect(version).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  /** One of the two manifest lists release.yml's "Inspect release state" reads. */
-  function releaseList(release: string, list: 'stable' | 'prereleases') {
-    const match = new RegExp(`const ${list} = \\[([\\s\\S]*?)\\]\\.map`).exec(
-      release,
-    );
-    expect(match, list).not.toBeNull();
+  /** The manifest list release.yml's "Inspect release state" reads. */
+  function releaseList(release: string) {
+    const match = /const manifests = \[([\s\S]*?)\]\.map/.exec(release);
+    expect(match).not.toBeNull();
     return match?.[1] ?? '';
   }
 
@@ -319,7 +295,7 @@ describe('docs consistency', () => {
   // either is never released, or is published without being checked.
   it('lists every public @mermaid-lint package in release.yml', () => {
     const release = readRepoFile('.github/workflows/release.yml');
-    const lists = `${releaseList(release, 'stable')}${releaseList(release, 'prereleases')}`;
+    const list = releaseList(release);
     const publicPackages = packages.filter(
       (pkg) =>
         pkg.manifest.name.startsWith('@mermaid-lint/') &&
@@ -328,56 +304,20 @@ describe('docs consistency', () => {
 
     for (const pkg of publicPackages) {
       expect(release, pkg.manifestPath).toContain(`- '${pkg.manifestPath}'`);
-      expect(lists, pkg.manifestPath).toContain(`'${pkg.manifestPath}'`);
+      expect(list, pkg.manifestPath).toContain(`'${pkg.manifestPath}',`);
     }
   });
 
-  // release.yml counts the stable set and the prereleases apart, so a
-  // prerelease that failed to publish never reads as a partial stable
-  // release. Each package must be in its own list, with its own dist-tag.
-  it("puts each package in release.yml's stable or prerelease list", () => {
-    const release = readRepoFile('.github/workflows/release.yml');
-    const stable = releaseList(release, 'stable');
-    const prereleases = releaseList(release, 'prereleases');
-    const publicPackages = packages.filter(
-      (pkg) =>
-        pkg.manifest.name.startsWith('@mermaid-lint/') &&
-        pkg.manifest.private !== true,
-    );
-
-    for (const pkg of publicPackages) {
-      const tag = PRERELEASE_PACKAGES[pkg.manifest.name];
-      if (tag) {
-        expect(prereleases, pkg.manifestPath).toContain(
-          `['${pkg.manifestPath}', '${tag}']`,
-        );
-        expect(stable, pkg.manifestPath).not.toContain(pkg.manifestPath);
-      } else {
-        expect(stable, pkg.manifestPath).toContain(`'${pkg.manifestPath}',`);
-        expect(prereleases, pkg.manifestPath).not.toContain(pkg.manifestPath);
-      }
-    }
-  });
-
-  // npm 11 refuses to publish a prerelease without `--tag`, and a prerelease
-  // must never become `latest`. So the recursive publish leaves each one out,
-  // and a publish of its own, the job's last step, gives it its dist-tag; a
-  // failure there cannot hold back the stable packages, tag or GitHub Release.
-  it('publishes each prerelease package last, under its own dist-tag', () => {
+  // Every package is published by the one recursive publish, under `latest`:
+  // none is filtered out of it or given a dist-tag of its own.
+  it('publishes every package in one recursive publish, under latest', () => {
     const release = readRepoFile('.github/workflows/release.yml');
     const releaseJob = release.slice(0, release.indexOf('\n  mcp-registry:'));
-    for (const [name, tag] of Object.entries(PRERELEASE_PACKAGES)) {
-      expect(release).toContain(`--filter '!${name}'`);
-      const publish = `pnpm --filter ${name} publish --access public --no-git-checks --tag ${tag}`;
-      expect(releaseJob).toContain(publish);
-      expect(releaseJob.indexOf(publish)).toBeGreaterThan(
-        releaseJob.indexOf('gh release create'),
-      );
-      // Nothing runs after it in the job.
-      expect(releaseJob.slice(releaseJob.indexOf(publish))).not.toMatch(
-        /\n\s+- (?:name|uses):/,
-      );
-    }
+    const publishes = releaseJob.match(/^\s+run: pnpm .*\bpublish\b.*$/gm);
+    expect(publishes).toEqual([
+      '        run: pnpm -r publish --access public --no-git-checks',
+    ]);
+    expect(releaseJob).not.toContain('--tag');
   });
 
   // npm trusted publishing checks the published manifest's `repository.url`

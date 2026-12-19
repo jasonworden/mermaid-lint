@@ -80,7 +80,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   to the rules index, and the index (`docs/semantic-rules.md`) links to each.
 - **A prerelease page gets a badge, not a title suffix**: a manifest entry's
   `badge` (e.g. `'Beta'`) shows beside its sidebar link (Starlight's
-  `caution` variant). The ESLint plugin has one.
+  `caution` variant). No page has one now.
 - **The site has three topics, each with its own sidebar**
   ([starlight-sidebar-topics](https://starlight-sidebar-topics.netlify.app)):
   Docs, Rules and Core API (the `@mermaid-lint/core` reference). `sidebarTopics()` in

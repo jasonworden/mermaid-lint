@@ -29,7 +29,7 @@ the two.
 | `@mermaid-lint/markdownlint` | markdownlint async custom rules — one per check (`mermaid-syntax` + `mermaid-<rule-id>`); `recommended`/`all` bundles. `mermaid-syntax` also emits `fixInfo`, so `markdownlint-cli2 --fix` mechanically corrects blocks (arrows, missing colons) via core's `fixBlockBody`. |
 | `@mermaid-lint/remark` | remark-lint plugin (`strict` + per-rule `rules` options). remark has no lint-fixer API, so autofix ships as a **separate transformer** `remarkMermaidFix` (mutates `Code` node values via core's `fixBlockBody`); takes effect on `remark --output`. |
 | `@mermaid-lint/textlint` | textlint rule (`strict` + per-rule `rules` options); also a **fixer** (`{ linter, fixer }`), so `textlint --fix` mechanically corrects blocks via core's `fixBlockBody` (whole-node `replaceText`). |
-| `@mermaid-lint/eslint-plugin` | ESLint plugin (`packages/eslint`), **a beta and mermaid 13 only**: one ESLint rule per check (`mermaid-lint/syntax` + `mermaid-lint/<rule-id>`), `configs.recommended`/`all`, a `mermaid` language for `.mmd`/`.mermaid`, and rules that read `@eslint/markdown`'s language for Markdown. The user's config awaits `preload()`; every rule after it validates synchronously with core's `lintDocumentSync`. Published as `<lockstep version>-beta.N` under the npm dist-tag `beta`. No autofix. |
+| `@mermaid-lint/eslint-plugin` | ESLint plugin (`packages/eslint`), **mermaid 13 only**: one ESLint rule per check (`mermaid-lint/syntax` + `mermaid-lint/<rule-id>`), `configs.recommended`/`all`, a `mermaid` language for `.mmd`/`.mermaid`, and rules that read `@eslint/markdown`'s language for Markdown. The user's config awaits `preload()`, which loads core's bundled mermaid 13 (or the project's, with `mermaid: 'project'`); every rule after it validates synchronously with core's `lintDocumentSync`. No autofix. |
 | `@mermaid-lint/jest` / `@mermaid-lint/vitest` | Test-runner adapters: `defineMermaidTests` (with `strict`/`rules`) + `lintMermaidFiles`. |
 | `@mermaid-lint/prettier-plugin` | Prettier 3 plugin (`packages/prettier`): declares a `mermaid` language (`.mmd`, alias `mermaid`), so Prettier's Markdown printer hands it every `mermaid` fence. A thin transport over core's `formatBlockBody` / `formatText`, like `fmt` and `format_mermaid`; reads the config as the MCP server does (JavaScript configs off unless `mermaidLintAllowJsConfig`). Tests hold it to the built CLI's `fmt`. |
 | `@mermaid-lint/mcp` | MCP server (`mermaid-lint-mcp` bin, stdio) with `validate_mermaid`, `fix_mermaid`, `format_mermaid`, `tidy_mermaid` and `explain_rule` tools, rule-doc resources and a `tidy_diagram` prompt. A thin transport over core; see [MCP server](#mcp-server-packagesmcp) below. |
@@ -210,18 +210,21 @@ core's formatter, never the lint adapter.
 
 - **A transport over core's synchronous path.** ESLint rules cannot await, so
   the user's config awaits `preload()` (core's `preloadMermaid13`, once per
-  process), and each file then gets one `lintDocumentSync` pass, cached per
+  process and source), and each file then gets one `lintDocumentSync` pass, cached per
   source code object, whatever number of rules is on; each rule reports the
   diagnostics carrying its own rule id. No validation, extraction or rule
   logic lives in the package: a behavior change goes in core, and 13-only
   logic in `validate13.ts`.
-- **mermaid 13 only, never a silent pass.** `preload()` rejects mermaid 12, a
-  13 prerelease, or none. Without it, a `.mmd` file and a processor's fence get a fatal parse
+- **mermaid 13 only, never a silent pass.** `preload()` loads core's bundled
+  mermaid 13 by default, so a project needs no `mermaid` (an optional peer
+  dependency). With `mermaid: 'project'` it loads the project's, and rejects
+  mermaid 12, a 13 prerelease, or none; any other `mermaid` value throws, as
+  in the other adapters. Without it, a `.mmd` file and a processor's fence get a fatal parse
   error and a Markdown file in language mode throws, failing the run. In
   processor mode, `@eslint/markdown` drops any message on the `/* */` lines
   it injects for an `<!-- eslint... -->` comment above a fence, so the plugin
   strips those lines and reports below them (`src/injected.ts`). An ESLint
-  run never loads jsdom or merman;
+  run never loads jsdom, merman or mermaid 12;
   `test/performance.test.ts` counts the calls that hold that, and the cost
   per file.
 - **Two entry points.** Its own `mermaid` language for `.mmd`/`.mermaid`
@@ -236,14 +239,9 @@ core's formatter, never the lint adapter.
   "project"` on mermaid 13). The one known verdict difference, gantt task
   defects that `renderSync` rejects and `parse` accepts, is in
   [docs/mermaid-13.md](docs/mermaid-13.md#the-synchronous-path).
-- **A prerelease of the lockstep version.** Its `version` is
-  `<lockstep version>-beta.N`: N is 0 on every lockstep bump, and may be
-  raised for a fix to the plugin alone between lockstep releases (a bump
-  that changes no other package). `release.yml` publishes it with
-  `--tag beta`, apart from the recursive publish and as the release job's
-  last step, so it never becomes `latest` and a failure there cannot hold
-  back the other packages, the tag or the GitHub Release; a rerun publishes
-  just the plugin. It leaves the beta when mermaid 13 is stable.
+- **The lockstep version, published under `latest`.** It versions and
+  publishes with the other `@mermaid-lint/*` packages, in `release.yml`'s one
+  recursive publish.
 
 ## Build, test, lint
 

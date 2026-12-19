@@ -246,16 +246,17 @@ describe('sidebarTopics', () => {
     }
   });
 
-  it('marks the prerelease pages with a Beta badge, not in their titles', () => {
-    for (const slug of ['docs/integrations/eslint']) {
+  it('marks no page as a prerelease', () => {
+    // The ESLint plugin left the beta, and mermaid 13 is the default.
+    for (const slug of [
+      'docs/integrations/eslint',
+      'docs/configuration/mermaid-13',
+    ]) {
       const page = PAGES.find((p) => p.slug === slug);
-      expect(page?.badge, slug).toBe('Beta');
+      expect(page, slug).toBeDefined();
+      expect(page?.badge, slug).toBeUndefined();
       expect(page?.title, slug).not.toMatch(/beta/i);
     }
-    // mermaid 13 is the default, no longer a prerelease feature.
-    expect(
-      PAGES.find((p) => p.slug === 'docs/configuration/mermaid-13')?.badge,
-    ).toBeUndefined();
   });
 
   it('gives Rules the index, then every rule page under its diagram type', () => {

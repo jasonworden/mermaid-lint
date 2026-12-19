@@ -3,16 +3,17 @@
 // its time. Needs `pnpm -r build`: it loads the built plugin and core, and
 // spawns the built CLI and ESLint's own bin.
 //
-// In a temp project whose `node_modules/mermaid` is the mermaid 13 core
-// depends on, it writes a corpus: every valid parity fixture as a `.mmd` file,
+// In a temp project with no mermaid of its own, so the plugin and the CLI
+// both lint with the mermaid 13 core bundles, it writes a corpus: every valid parity fixture as a `.mmd` file,
 // and 200 Markdown files, 20 of them with two mermaid fences and 180 with
 // none. Then it reports, as medians of RUNS:
 //
-// - `preload()`: loading mermaid 13 with every type and theme, once;
+// - `preload()`: loading the bundled mermaid 13 with every type and theme,
+//   once;
 // - `lintFiles` over the corpus, in process after `preload()`, with
 //   `configs.recommended` and with `configs.all`;
-// - the same corpus through ESLint's bin and through the built CLI with
-//   `"mermaid": "project"`, each a fresh process, startup included;
+// - the same corpus through ESLint's bin and through the built CLI, each a
+//   fresh process, startup included;
 // - inside `lintFiles` (`configs.all`): time in mermaid's `renderSync`, in the
 //   rest of core's pass, and in ESLint and the plugin around it;
 // - the semantic pass's share of core's pass (every rule on, then off);
@@ -20,13 +21,11 @@
 import { spawnSync } from 'node:child_process';
 import {
   existsSync,
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   realpathSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -48,10 +47,8 @@ for (const f of [pluginEntry, coreEntry, cliBin]) {
 
 // The plugin's own dependencies, as a project would install them.
 const fromPlugin = createRequire(join(root, 'packages/eslint/package.json'));
-const fromCore = createRequire(join(root, 'packages/core/package.json'));
 const eslintDir = dirname(fromPlugin.resolve('eslint/package.json'));
 const markdownEntry = fromPlugin.resolve('@eslint/markdown');
-const mermaid13Dir = dirname(fromCore.resolve('mermaid/package.json'));
 
 // --- corpus --------------------------------------------------------------
 
@@ -64,15 +61,9 @@ const fixtures = readdirSync(fixtureDir)
   }));
 
 const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'mermaid-eslint-bench-')));
-mkdirSync(join(cwd, 'node_modules'));
-symlinkSync(mermaid13Dir, join(cwd, 'node_modules', 'mermaid'), 'junction');
 writeFileSync(
   join(cwd, 'package.json'),
   JSON.stringify({ name: 'bench', type: 'module' }),
-);
-writeFileSync(
-  join(cwd, '.mermaidlintrc.json'),
-  JSON.stringify({ mermaid: 'project' }),
 );
 
 for (const { name, body } of fixtures) {
@@ -122,9 +113,9 @@ const { default: plugin } = await import(pathToFileURL(pluginEntry));
 const core = await import(pathToFileURL(coreEntry));
 const importMs = performance.now() - importStart;
 
-const preloadMs = await timeAsync(() => plugin.preload({ cwd }));
+const preloadMs = await timeAsync(() => plugin.preload());
 // A handle of the bench's own, for core and mermaid alone.
-const handle = await core.preloadMermaid13(core.mermaidSource('project', cwd));
+const handle = await core.preloadMermaid13(core.mermaidSource('bundled', cwd));
 
 const mdLanguage = {
   files: ['**/*.md'],
@@ -346,7 +337,7 @@ const rows = [
     `${((withPluginMs - noPluginMs) / fenceFree.length).toFixed(3)} ms (${ms(noPluginMs)} -> ${ms(withPluginMs)} for ${fenceFree.length})`,
   ],
   ['`eslint` bin, fresh process, `recommended`', ms(eslintBinMs)],
-  ['`mermaid-lint`, fresh process, `"mermaid": "project"`', ms(cliMs)],
+  ['`mermaid-lint`, fresh process', ms(cliMs)],
 ];
 
 console.log(

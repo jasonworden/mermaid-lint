@@ -3,21 +3,20 @@
 <img src="https://raw.githubusercontent.com/jasonworden/mermaid-lint/main/packages/core/assets/favicon.svg" alt="" width="64" align="right">
 
 An [ESLint](https://eslint.org) plugin that lints [Mermaid](https://mermaid.js.org/)
-diagrams in Markdown and in `.mmd` / `.mermaid` files with your project's own
-mermaid 13: syntax errors, plus mermaid-lint's semantic rules, one ESLint rule
-per check.
+diagrams in Markdown and in `.mmd` / `.mermaid` files with mermaid 13: syntax
+errors, plus mermaid-lint's semantic rules, one ESLint rule per check.
 
 **[Full docs and examples →](https://mermaidlint.com)**
 
-## Beta: mermaid 13 only
+## mermaid 13 only
 
-This plugin is a **beta**, published as an npm prerelease under the `beta`
-dist-tag. It works only with **mermaid 13**:
-
-- It validates with the mermaid installed in your project, never a bundled
-  copy. A project with no mermaid, or with mermaid 12, gets an error from
-  `preload()` and ESLint does not start. So does a mermaid 13 prerelease
-  (`13.0.0-beta.6`, say): it needs 13.0.0 or later.
+- By default it validates with the mermaid 13 that mermaid-lint bundles, as
+  the CLI and the other integrations do, so your project needs no `mermaid`
+  of its own. With `preload({ mermaid: "project" })` it uses the mermaid your
+  project installs instead; that must be 13.0.0 or later, and a project with
+  no mermaid, with mermaid 12, or with a mermaid 13 prerelease
+  (`13.0.0-beta.6`, say) gets an error from `preload()` and ESLint does not
+  start.
 - ESLint rules are synchronous, and loading mermaid is not. mermaid 13 can
   validate synchronously once it is loaded; mermaid 12 cannot. That is why
   your config awaits `preload()` once, and why mermaid 12 is not supported
@@ -25,23 +24,18 @@ dist-tag. It works only with **mermaid 13**:
 - Its verdicts are mermaid 13's, and can differ from mermaid 12's. See
   [mermaid 13](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md).
 
-The CLI and the other integrations lint with mermaid 13 too: the copy
-mermaid-lint bundles, or your project's when you set `"mermaid": "project"`.
-This plugin always uses your project's.
-
 How it is built, and why each choice was made:
 [ESLint plugin design](../../docs/eslint-plugin-design.md).
 
 ## Install
 
 ```bash
-npm install --save-dev eslint @eslint/markdown @mermaid-lint/eslint-plugin@beta mermaid@13
+npm install --save-dev eslint @eslint/markdown @mermaid-lint/eslint-plugin
 ```
 
-Install the plugin with its `@beta` tag: its releases are published only under
-`beta`, and `latest` points at an empty placeholder version that reserved the
-name, so a plain `npm install @mermaid-lint/eslint-plugin` gets that instead.
-`@eslint/markdown` is needed only to lint Markdown.
+`@eslint/markdown` is needed only to lint Markdown. `mermaid` is an optional
+peer dependency: install it (`mermaid@13`) only to lint with your project's
+own copy.
 
 It needs ESLint 10 or newer. The package declares Node.js 22.12 or newer, as
 every `@mermaid-lint/*` package does, but ESLint 10 needs Node.js 20.19+,
@@ -65,17 +59,22 @@ export default [
 Then run `npx eslint .`.
 
 - **`await mermaidLint.preload()` is required**, before the exported array.
-  It loads the project's mermaid 13 once per process, with every diagram type
-  and theme, so each file after that is validated synchronously. Under
-  ESLint's `--concurrency`, each worker thread loads the config, and so
-  mermaid, once. Calling it again is harmless.
-- **It resolves `mermaid` from the current directory** (`process.cwd()`). An
-  editor's ESLint server, or a run from the root of a monorepo, may start
-  somewhere else, so resolve it from the config's own directory:
+  It loads mermaid 13 once per process, with every diagram type and theme,
+  so each file after that is validated synchronously. Under ESLint's
+  `--concurrency`, each worker thread loads the config, and so mermaid,
+  once. Calling it again is harmless.
+- **To lint with your project's own mermaid 13**, the one your site or docs
+  render with, pass `mermaid: "project"`:
 
   ```js
-  await mermaidLint.preload({ cwd: import.meta.dirname });
+  await mermaidLint.preload({ mermaid: "project", cwd: import.meta.dirname });
   ```
+
+  It resolves `mermaid` from `cwd`, which defaults to the current directory
+  (`process.cwd()`). An editor's ESLint server, or a run from the root of a
+  monorepo, may start somewhere else, so pass the config's own directory as
+  above. `mermaid: "bundled"` is the default, written out; any other value
+  throws.
 - **The `@eslint/markdown` line is yours to write.** `configs.recommended`
   turns the rules on for `**/*.md` and `**/*.markdown` but sets no language
   for them, so a project that already configures `@eslint/markdown` keeps its
@@ -91,7 +90,7 @@ parse error that names the fix, and the first Markdown file in language mode
 stops the run with a `mermaid-lint config error` that names it. No file
 passes unchecked.
 
-`preload()` is the plugin's largest single cost, about 220 ms, paid once per
+`preload()` is the plugin's largest single cost, about 210 ms, paid once per
 process, not per file. A Markdown file with no mermaid fence never calls
 mermaid. The measurements are in
 [Performance](https://github.com/jasonworden/mermaid-lint/blob/main/docs/performance.md#eslint-plugin).
@@ -112,7 +111,10 @@ Two configs:
 
 - **`configs.recommended`**: `mermaid-lint/syntax` as `error`, and each
   semantic rule at core's default severity (`warn`, `error`, or `off`).
-- **`configs.all`**: every rule as `error`, as `strict` does in the CLI.
+- **`configs.all`**: every rule as `error`, as `strict` does in the CLI. It
+  also turns on the rules that run on mermaid 12 only, which never report
+  here; the [semantic rules table](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#semantic-rules)
+  in mermaid 13 lists them.
 
 Set any rule's severity in your config the usual way:
 
@@ -219,8 +221,8 @@ not, and the diagram would not render. See
 
 ## Not supported
 
-- **mermaid 12.** `preload()` rejects it. Covering it would take ESLint
-  async rules or a worker thread.
+- **mermaid 12.** `preload({ mermaid: "project" })` rejects it. Covering it
+  would take ESLint async rules or a worker thread.
 - **MDX.**
 - **Autofix.** ESLint's `--fix` changes nothing; use `mermaid-lint --fix`.
 - **Formatting.** Use `mermaid-lint fmt` or

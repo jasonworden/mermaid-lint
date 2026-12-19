@@ -191,7 +191,7 @@ describe('the plugin and the CLI agree', () => {
     for (const [name, text] of Object.entries(FILES)) {
       await writeFile(join(cwd, name), text);
     }
-    await plugin.preload({ cwd });
+    await plugin.preload({ mermaid: 'project', cwd });
     cli = cliRuns(cwd);
     eslint = await eslintFindings(cwd);
   }, 60_000);
