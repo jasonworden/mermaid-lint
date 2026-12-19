@@ -804,6 +804,7 @@ const CITING_RULES: ReadonlyArray<readonly [string, string]> = [
     'quadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  quadrant-1 X\n  quadrant-1 Y',
   ],
   ['c4-duplicate-id', 'C4Context\n  Person(a, "A")\n  Person(a, "B")'],
+  ['setting-replaced', 'pie\n  title T1\n  "a" : 1\n  title T2'],
   [
     'gantt-date-format-replaced',
     'gantt\n  dateFormat DD-MM-YYYY\n  A : 01-02-2024, 1d\n  dateFormat YYYY-MM-DD',

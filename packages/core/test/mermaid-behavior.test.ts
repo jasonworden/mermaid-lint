@@ -2905,4 +2905,67 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
     ).toBe('DD-MM-YYYY');
     expect(await parseWarnings13(body)).toEqual([]);
   }, 60_000);
+
+  it('keeps the last of a repeated setting (setting-replaced)', async () => {
+    // "mermaid keeps only the last one", on both majors, with no warning.
+    const title = 'pie\n  title T1\n  "a" : 1\n  title T2';
+    expect(
+      (await probeDb<{ getDiagramTitle(): string }>(title)).getDiagramTitle(),
+    ).toBe('T2');
+    expect((await model13<{ title: string }>(title)).title).toBe('T2');
+    expect(await parseWarnings13(title)).toEqual([]);
+    const acc = 'flowchart TD\n  accTitle: One\n  A --> B\n  accTitle: Two';
+    expect((await probeDb<{ getAccTitle(): string }>(acc)).getAccTitle()).toBe(
+      'Two',
+    );
+    expect(await svg13(acc)).toContain('>Two<');
+    expect(await svg13(acc)).not.toContain('>One<');
+    const descr =
+      'sequenceDiagram\n  accDescr {\n    one\n  }\n  A->>B: hi\n  accDescr {\n    two\n  }';
+    expect(
+      (
+        await probeDb<{ getAccDescription(): string }>(descr)
+      ).getAccDescription(),
+    ).toBe('two');
+    expect(await svg13(descr)).not.toContain('>one<');
+    const direction =
+      'flowchart TD\n  subgraph S\n    direction LR\n    A --> B\n    direction BT\n  end';
+    expect(
+      (
+        await probeDb<{ getSubGraphs(): { dir?: string }[] }>(direction)
+      ).getSubGraphs()[0].dir,
+    ).toBe('BT');
+    expect(await parseWarnings13(direction)).toEqual([]);
+    const columns = 'block-beta\n  columns 2\n  A B C\n  columns 3';
+    expect(
+      (await probeDb<{ getColumns(id: string): number }>(columns)).getColumns(
+        'root',
+      ),
+    ).toBe(3);
+    const axis =
+      'quadrantChart\n  x-axis Low --> High\n  x-axis Cold --> Hot\n  y-axis Low --> High\n  P: [0.3, 0.5]';
+    const drawn = await drawn13(axis);
+    expect(drawn).toContain('Cold');
+    expect(drawn).not.toContain('Low --> High');
+    expect(
+      (
+        await probeDb<{
+          getQuadrantData(): { axisLabels: { text: string }[] };
+        }>(axis)
+      )
+        .getQuadrantData()
+        .axisLabels.map((a) => a.text)
+        .slice(0, 2),
+    ).toEqual(['Cold', 'Hot']);
+    // JSON keeps the last of a key written twice: the init directive with
+    // "forest" then "dark" draws exactly as "dark" alone.
+    const init = (json: string) =>
+      svg13(`%%{init: ${json}}%%\nflowchart TD\n  A --> B`);
+    expect(await init('{"theme": "forest", "theme": "dark"}')).toBe(
+      await init('{"theme": "dark"}'),
+    );
+    expect(await init('{"theme": "forest", "theme": "dark"}')).not.toBe(
+      await init('{"theme": "forest"}'),
+    );
+  }, 60_000);
 });

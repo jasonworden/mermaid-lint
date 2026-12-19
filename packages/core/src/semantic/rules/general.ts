@@ -779,3 +779,269 @@ function quadrantUndefinedClasses(lines: string[]): RuleFinding[] {
   }
   return findings;
 }
+
+/** Types whose `accTitle` and `accDescr` mermaid reads, last one winning. */
+const ACC_TYPES = new Set([
+  'flowchart',
+  'graph',
+  'swimlane',
+  'agentflow',
+  'stateDiagram',
+  'stateDiagram-v2',
+  'classDiagram',
+  'classDiagram-v2',
+  'erDiagram',
+  'sequenceDiagram',
+  'gantt',
+  'pie',
+  'journey',
+  'timeline',
+  'quadrantChart',
+  'xychart',
+  'gitGraph',
+  'requirementDiagram',
+  'kanban',
+  'packet',
+  'radar',
+  'architecture',
+  'treemap',
+  'wardley',
+]);
+
+/** Types with a `title` statement that mermaid draws, last one winning. */
+const TITLE_TYPES = new Set([
+  'sequenceDiagram',
+  'gantt',
+  'pie',
+  'journey',
+  'timeline',
+  'quadrantChart',
+  'xychart',
+  'gitGraph',
+  'packet',
+  'radar',
+  'treemap',
+  'venn',
+  'wardley',
+]);
+
+const ACC_TITLE_RE = /^\s*accTitle[ \t]*:([^\r]*)/;
+const ACC_DESCR_RE = /^\s*accDescr(?=[ \t]*[:{]|[ \t]*\r?$)([^\r]*)/;
+const TITLE_RE = /^\s*title(?=[ \t]|\r?$)([^\r]*)/;
+const DIRECTION_STATEMENT_RE =
+  /^\s*direction[ \t]+(TB|TD|BT|RL|LR)[ \t]*(?:;[ \t]*)?\r?$/;
+const COLUMNS_RE = /^\s*columns[ \t]+([^\s;]+)/;
+const BLOCK_OPEN_RE = /^\s*block(?::|[ \t]*\r?$)/;
+const AXIS_RE = /^\s*([xy]-axis)(?![\w-])([^\r]*)/;
+const AXIS_FORMAT_RE = /^\s*axisFormat(?![\w-])([^\r]*)/i;
+const INIT_DIRECTIVE_RE = /^\s*%%\{\s*(?:init|initialize)\s*:/;
+const END_RE = /^\s*end[ \t]*(?:;[ \t]*)?\r?$/;
+
+/**
+ * An `accDescr`'s text, to compare two: what follows the keyword, and for a
+ * `{` block every line up to its `}`.
+ */
+function accDescrText(lines: string[], i: number, rest: string): string {
+  let text = rest.trim();
+  const block =
+    text.includes('{') ||
+    (text === '' && (lines[i + 1] ?? '').trim().startsWith('{'));
+  if (!block) return text;
+  for (let n = i + 1; n < lines.length && !text.includes('}'); n++) {
+    text += `\n${lines[n].trim()}`;
+  }
+  return text;
+}
+
+/**
+ * The keys that appear twice in one object of a JSON text, in order, with
+ * where the second one starts. A scan of strings and braces, not a parser:
+ * it stops at the first thing it cannot read.
+ */
+function duplicateJsonKeys(text: string): { key: string; at: number }[] {
+  const out: { key: string; at: number }[] = [];
+  const objects: (Set<string> | null)[] = [];
+  let pending: { key: string; at: number } | null = null;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"') {
+      const start = i;
+      let s = '';
+      for (i++; i < text.length && text[i] !== '"'; i++) {
+        if (text[i] === '\\') i++;
+        s += text[i] ?? '';
+      }
+      pending = { key: s, at: start };
+      continue;
+    }
+    if (c === ':' && pending !== null) {
+      const keys = objects.at(-1);
+      if (keys) {
+        if (keys.has(pending.key)) out.push(pending);
+        keys.add(pending.key);
+      }
+    } else if (c === '{') objects.push(new Set());
+    else if (c === '[') objects.push(null);
+    else if (c === '}' || c === ']') objects.pop();
+    if (!/\s/.test(c)) pending = null;
+  }
+  return out;
+}
+
+/**
+ * A statement written twice where mermaid 12 and 13 keep only the last one,
+ * silently: `accTitle`, `accDescr` and a drawn `title`; a second `direction`
+ * in one subgraph or agentflow flow, or at the top of a class or ER
+ * diagram; a second `columns` in one block; a second xychart or quadrant
+ * `x-axis`/`y-axis`; a second gantt `axisFormat`; and a key written twice in
+ * one object of an `%%{init: ...}%%` directive (JSON keeps the last). The
+ * same text twice loses nothing and is left alone. A gantt `dateFormat` has
+ * a rule of its own, `gantt-date-format-replaced`: it re-reads every task.
+ */
+export const settingReplaced: Rule = {
+  id: 'setting-replaced',
+  appliesTo: () => true,
+  evaluate: ({ block, lines, headerLine, fileLine }) => {
+    const base = stripHeaderColon(block.type).replace(/-beta$/, '');
+    const acc = ACC_TYPES.has(base);
+    const title = TITLE_TYPES.has(base) || base.startsWith('C4');
+    const flow =
+      base === 'flowchart' || base === 'graph' || base === 'swimlane';
+    const agentflow = base === 'agentflow';
+    const topDirection =
+      base === 'classDiagram' ||
+      base === 'classDiagram-v2' ||
+      base === 'erDiagram';
+    const axes = base === 'xychart' || base === 'quadrantChart';
+    const findings: RuleFinding[] = [];
+    // Per scope: the setting's first line and value. Scope 0 is the diagram.
+    const scopes: Map<string, { line: number; value: string }>[] = [new Map()];
+    const accState: AccDescrState = { open: false };
+    let braces = 0;
+    let inString = false;
+
+    const seen = (key: string, value: string, line: number, lost: string) => {
+      const scope = scopes[scopes.length - 1];
+      const before = scope.get(key);
+      scope.set(key, { line, value });
+      if (before === undefined || before.value === value) return;
+      findings.push({
+        message: `\`${key}\` is set again (before on line ${fileLine(before.line)}): mermaid keeps only the last one, so ${lost}. Keep one.`,
+        line,
+      });
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+      const raw = lines[i];
+      const line = i + 1;
+      if (INIT_DIRECTIVE_RE.test(raw)) {
+        const json = raw.slice(raw.indexOf(':') + 1);
+        for (const { key } of duplicateJsonKeys(json)) {
+          findings.push({
+            message: `the key \`${key}\` is written twice in this directive: mermaid keeps only the last one, so the first is ignored. Keep one.`,
+            line,
+          });
+        }
+        continue;
+      }
+      if (line <= headerLine || raw.trimStart().startsWith('%%')) continue;
+      if (acc && !accState.open) {
+        const at = ACC_TITLE_RE.exec(raw);
+        if (at !== null) {
+          seen(
+            'accTitle',
+            at[1].trim(),
+            line,
+            'the earlier one is never read out',
+          );
+          continue;
+        }
+        const ad = ACC_DESCR_RE.exec(raw);
+        if (ad !== null) {
+          seen(
+            'accDescr',
+            accDescrText(lines, i, ad[1]),
+            line,
+            'the earlier one is never read out',
+          );
+        }
+      }
+      if (scanAccDescr(accState, lines, i, false) !== null) continue;
+      if (flow || agentflow) {
+        const quotes = countQuotes(raw);
+        if (inString) {
+          if (quotes % 2 === 1) inString = false;
+          continue;
+        }
+        if (quotes % 2 === 1) inString = true;
+      }
+      if (title) {
+        const t = TITLE_RE.exec(raw);
+        if (t !== null) {
+          seen('title', t[1].trim(), line, 'the earlier title is not drawn');
+          continue;
+        }
+      }
+      if (flow || agentflow) {
+        if (
+          (flow && SUBGRAPH_OPEN_RE.test(raw)) ||
+          (agentflow && FLOW_OPEN_RE.test(raw))
+        ) {
+          scopes.push(new Map());
+        } else if (END_RE.test(raw)) {
+          if (scopes.length > 1) scopes.pop();
+        } else if (scopes.length > 1) {
+          const d = DIRECTION_STATEMENT_RE.exec(raw);
+          const where = flow ? 'subgraph' : 'flow';
+          if (d !== null) {
+            seen(
+              'direction',
+              d[1],
+              line,
+              `the earlier one is ignored for this ${where}`,
+            );
+          }
+        }
+      } else if (topDirection) {
+        const d = braces === 0 ? DIRECTION_STATEMENT_RE.exec(raw) : null;
+        if (d !== null) {
+          seen('direction', d[1], line, 'the earlier one is ignored');
+        }
+        // An ER relationship's cardinality (`||--o{`) is not a block.
+        const relationship = base === 'erDiagram' && /--|\.\./.test(raw);
+        if (!relationship) braces = Math.max(0, braces + braceDelta(raw));
+      } else if (base === 'block') {
+        if (BLOCK_OPEN_RE.test(raw)) scopes.push(new Map());
+        else if (END_RE.test(raw)) {
+          if (scopes.length > 1) scopes.pop();
+        } else {
+          const c = COLUMNS_RE.exec(raw);
+          if (c !== null) {
+            seen(
+              'columns',
+              c[1],
+              line,
+              'the earlier one is ignored for this block',
+            );
+          }
+        }
+      } else if (axes) {
+        const a = AXIS_RE.exec(raw);
+        if (a !== null) {
+          seen(a[1], a[2].trim(), line, 'the earlier axis is not drawn');
+        }
+      } else if (base === 'gantt') {
+        const f = AXIS_FORMAT_RE.exec(raw);
+        if (f !== null) {
+          seen(
+            'axisFormat',
+            f[1].trim(),
+            line,
+            'the earlier format is not used',
+          );
+        }
+      }
+    }
+    return findings;
+  },
+};

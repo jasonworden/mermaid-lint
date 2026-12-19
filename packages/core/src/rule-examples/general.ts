@@ -83,6 +83,17 @@ pie
     Pending --> Paid
     note right of Paid: settled by the bank`,
   },
+  'setting-replaced': {
+    incorrect: `pie
+    title Orders by region
+    "North" : 42
+    "South" : 31
+    title Orders by channel`,
+    correct: `pie
+    title Orders by region
+    "North" : 42
+    "South" : 31`,
+  },
   'trailing-comment-drawn': {
     incorrect: `sequenceDiagram
     Client->>Shop: placeOrder() %% retried on timeout

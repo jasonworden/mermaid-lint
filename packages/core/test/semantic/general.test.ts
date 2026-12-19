@@ -981,6 +981,13 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
     `class ${words}${blanks}`,
     `cssClass "${words}`,
     `dateFormat${blanks}x`,
+    `%%{init: ${'{"a": '.repeat(run / 6)}`,
+    `%%{init: {${'"a": 1, '.repeat(run / 8)}}}%%`,
+    `accDescr${blanks}x`,
+    `title${blanks}x`,
+    `direction LR${blanks}`,
+    `columns${blanks}x`,
+    `x-axis${blanks}x`,
   ];
   const types = [
     'flowchart LR',
@@ -997,6 +1004,7 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
     'quadrantChart',
     'erDiagram',
     'block-beta',
+    'pie',
   ];
 
   // These rules only: some older flowchart rules take about half a second on
@@ -1015,6 +1023,7 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
         'node-in-two-containers',
         'undefined-target',
         'gantt-date-format-replaced',
+        'setting-replaced',
       ].includes(id)
         ? 'warn'
         : 'off',
@@ -1197,5 +1206,148 @@ describe('undefined-target rule', () => {
     expect(
       find('stateDiagram-v2\n  A --> B\n  note left of Bb : t', 12),
     ).toHaveLength(1);
+  });
+});
+
+describe('setting-replaced rule', () => {
+  const rule = 'setting-replaced';
+  const find = (body: string, major = 13) =>
+    only(
+      block(body, locateHeader(body.split('\n')).text.split(/\s+/)[0]),
+      rule,
+      undefined,
+      major,
+    );
+
+  it('reports a second accTitle, accDescr or title (warn)', () => {
+    const w = find('flowchart TD\n  accTitle: One\n  A --> B\n  accTitle: Two');
+    expect(w.map((x) => [x.line, x.severity])).toEqual([[4, 'warn']]);
+    expect(w[0].message).toBe(
+      '`accTitle` is set again (before on line 2): mermaid keeps only the last one, so the earlier one is never read out. Keep one.',
+    );
+    expect(find('pie\n  title T1\n  "a" : 1\n  title T2')[0].message).toBe(
+      '`title` is set again (before on line 2): mermaid keeps only the last one, so the earlier title is not drawn. Keep one.',
+    );
+    expect(
+      find(
+        'stateDiagram-v2\n  accDescr {\n    one\n  }\n  A --> B\n  accDescr: two',
+      ).map((x) => x.line),
+    ).toEqual([6]);
+    expect(
+      find(
+        'sequenceDiagram\n  accDescr {\n    one\n  }\n  A->>B: hi\n  accDescr {\n    two\n  }',
+      ).map((x) => x.line),
+    ).toEqual([6]);
+    expect(find('C4Context\n  title A\n  title B')).toHaveLength(1);
+    expect(
+      find('xychart-beta\n  title "A"\n  title "B"\n  bar [1]'),
+    ).toHaveLength(1);
+  });
+
+  it('reports a second direction, columns, axis and axisFormat', () => {
+    const cases: [string, number, string][] = [
+      [
+        'flowchart TD\n  subgraph S\n    direction LR\n    A --> B\n    direction BT\n  end',
+        5,
+        'the earlier one is ignored for this subgraph',
+      ],
+      [
+        'agentflow\n  flow f1\n    direction LR\n    A --> B\n    direction BT\n  end',
+        5,
+        'ignored for this flow',
+      ],
+      [
+        'classDiagram\n  direction LR\n  class A\n  direction BT',
+        4,
+        '`direction` is set again (before on line 2)',
+      ],
+      [
+        'erDiagram\n  direction LR\n  A ||--o{ B : has\n  direction BT',
+        4,
+        'the earlier one is ignored',
+      ],
+      [
+        'block-beta\n  columns 2\n  A B C\n  columns 3',
+        4,
+        '`columns` is set again',
+      ],
+      [
+        'block-beta\n  block:g\n    columns 2\n    A B C\n    columns 3\n  end',
+        5,
+        'ignored for this block',
+      ],
+      [
+        'xychart\n  x-axis [a, b]\n  x-axis [c, d]\n  y-axis 0 --> 10\n  bar [1, 2]',
+        3,
+        'the earlier axis is not drawn',
+      ],
+      [
+        'quadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  y-axis Cold --> Hot\n  P: [0.3, 0.5]',
+        4,
+        '`y-axis` is set again',
+      ],
+      [
+        'gantt\n  dateFormat YYYY-MM-DD\n  axisFormat %d\n  A : 2024-01-01, 3d\n  AXISFORMAT %m',
+        5,
+        'the earlier format is not used',
+      ],
+    ];
+    for (const [body, line, message] of cases) {
+      const w = find(body);
+      expect(
+        w.map((x) => x.line),
+        body,
+      ).toEqual([line]);
+      expect(w[0].message, body).toContain(message);
+    }
+  });
+
+  it('reports a key written twice in an init directive', () => {
+    const w = find(
+      '%%{init: {"theme": "forest", "themeVariables": {"a": 1, "a": 2}, "theme": "dark"}}%%\nflowchart TD\n  A --> B',
+    );
+    expect(w.map((x) => [x.line, x.message.slice(0, 50)])).toEqual([
+      [1, 'the key `a` is written twice in this directive: me'],
+      [1, 'the key `theme` is written twice in this directive'],
+    ]);
+  });
+
+  it('leaves one of each, the same text twice and look-alikes alone', () => {
+    for (const body of [
+      'flowchart TD\n  accTitle: One\n  A --> B',
+      'flowchart TD\n  accTitle: One\n  A --> B\n  accTitle: One',
+      'pie\n  title T\n  "a" : 1\n  title T',
+      'flowchart TD\n  accTitle: One\n  %% accTitle: Two\n  A --> B',
+      'flowchart TD\n  A["accTitle: Two"] --> B\n  accTitle: One',
+      'flowchart TD\n  accTitle: One\n  A --> B\n  ACCTITLE: Two',
+      'stateDiagram-v2\n  title A\n  title B',
+      'mindmap\n  root\n    accTitle: a\n    accTitle: b',
+      'ishikawa-beta\n  accTitle: a\n  P\n  accTitle: b',
+      'flowchart TD\n  direction LR\n  A --> B\n  direction BT',
+      'flowchart TD\n  subgraph S\n    direction LR\n  end\n  subgraph T\n    direction BT\n  end',
+      'flowchart TD\n  subgraph S\n    direction LR\n    subgraph T\n      direction BT\n    end\n  end',
+      'classDiagram\n  direction LR\n  class A {\n    direction BT\n  }',
+      'block-beta\n  columns 2\n  block:g\n    columns 3\n  end',
+      'xychart\n  x-axis [a, b]\n  y-axis 0 --> 10\n  bar [1, 2]',
+      'flowchart TD\n  accDescr {\n    accTitle: x\n    accTitle: y\n  }\n  A --> B',
+      '%%{init: {"theme": "forest", "themeVariables": {"theme": "x"}}}%%\nflowchart TD\n  A --> B',
+      '%%{init: {"a": ["a", "a"], "b": "a: a"}}%%\nflowchart TD\n  A --> B',
+    ]) {
+      expect(find(body), body).toEqual([]);
+    }
+  });
+
+  it('reads CRLF, frontmatter and mermaid 12', () => {
+    expect(
+      find('pie\r\n  title T1\r\n  "a" : 1\r\n  title T2\r\n').map(
+        (x) => x.line,
+      ),
+    ).toEqual([4]);
+    expect(
+      find('---\ntitle: x\n---\npie\n  title T1\n  "a" : 1\n  title T2').map(
+        (x) => x.line,
+      ),
+    ).toEqual([7]);
+    expect(find('pie\n  title T1\n  "a" : 1\n  title T2', 12)).toHaveLength(1);
   });
 });

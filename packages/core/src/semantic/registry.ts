@@ -51,6 +51,7 @@ import {
   noExperimental,
   preferFlowchart,
   requireDirection,
+  settingReplaced,
   trailingCommentDrawn,
   undefinedTarget,
 } from './rules/general.js';
@@ -282,4 +283,5 @@ export const RULES: Rule[] = [
   nodeInTwoContainers,
   undefinedTarget,
   ganttDateFormatReplaced,
+  settingReplaced,
 ];

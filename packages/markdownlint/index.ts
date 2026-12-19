@@ -514,6 +514,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
     'Mermaid: a line with "direction LR" in its text is read as a direction statement and not drawn',
   'undefined-target':
     'Mermaid: a note, style, class or click names an id the diagram does not have',
+  'setting-replaced':
+    'Mermaid: a setting is written again and mermaid keeps only the last one',
   'trailing-comment-drawn':
     'Mermaid: a trailing %% comment is drawn as part of the statement',
   'keyword-case-ignored':

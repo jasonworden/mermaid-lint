@@ -146,6 +146,7 @@ export type RuleId =
   | 'trailing-comment-drawn'
   | 'keyword-case-ignored'
   | 'undefined-target'
+  | 'setting-replaced'
   | 'railroad-duplicate-rule'
   | 'zenuml-late-alias'
   | 'zenuml-empty-group'
@@ -1420,6 +1421,12 @@ export const RULE_METADATA = {
       "A statement that names an id the diagram does not have, where mermaid 13 does not warn: a state note (mermaid creates the state), an agentflow `style` (mermaid creates the node), a flowchart `class` or `click`, a class diagram `cssClass`, `click`, `link`, `callback`, `note for` or `style`, a state, ER or block `style`/`class`, a quadrant point's `:::class` with no `classDef`",
     docsScope:
       'flowchart / graph / swimlane-beta / agentflow / stateDiagram / classDiagram / erDiagram / block-beta / quadrantChart',
+  },
+  'setting-replaced': {
+    defaultSeverity: 'warn',
+    description:
+      'A statement written again with another value where mermaid 12 and 13 keep only the last one, silently: `accTitle`, `accDescr`, a drawn `title`, a `direction` in one subgraph or flow (or at the top of a class or ER diagram), a block `columns`, an xychart or quadrant `x-axis`/`y-axis`, a gantt `axisFormat`, or a key written twice in an `%%{init: ...}%%` directive',
+    docsScope: 'all',
   },
   'railroad-duplicate-rule': {
     defaultSeverity: 'warn',
