@@ -17,7 +17,10 @@ import {
   onTestFinished,
   vi,
 } from 'vitest';
-import { makeMermaid13Project } from '../../core/test/helpers/mermaid-project.js';
+import {
+  makeMermaid12Project,
+  makeMermaid13Project,
+} from '../../core/test/helpers/mermaid-project.js';
 import plugin from '../index.js';
 import { DiagramSourceCode } from '../src/language.js';
 import { getHandle } from '../src/state.js';
@@ -295,10 +298,12 @@ describe.skipIf(!hasRegisterHooks)('what linting loads', () => {
   /** The real directory of core's dependency `name`. */
   const packageDir = (name: string) =>
     realpathSync(join(root, 'packages/core/node_modules', name));
+  // What only the legacy mermaid 12 pipeline needs. (The project's mermaid 13
+  // in these tests is a link to the copy core bundles, so "the bundled
+  // mermaid" is not a separate thing to forbid.)
   const FORBIDDEN = {
     jsdom: packageDir('jsdom'),
     merman: packageDir('@mermanjs/web-analysis'),
-    'bundled mermaid': packageDir('mermaid'),
   };
 
   /**
@@ -339,7 +344,7 @@ process.stdout.write(JSON.stringify(loaded));
   const inside = (files: string[], dir: string) =>
     files.filter((f) => f.startsWith(`${dir}${sep}`));
 
-  it('loads no jsdom, merman or bundled mermaid after preload()', async () => {
+  it('loads no jsdom or merman after preload()', async () => {
     const files = await loadedBy(`
 await plugin.preload();
 const eslint = new ESLint({
@@ -366,10 +371,23 @@ if (!results.every((r) => r.messages.some((m) => m.ruleId === 'mermaid-lint/synt
     }
   });
 
-  it("sees each of them load on core's async path", async () => {
-    // The control: the same harness does see what the plugin must not load.
+  it("loads neither on core's default async path", async () => {
     const files = await loadedBy(`
 const result = await core.lintDocument('a.mmd', ${JSON.stringify(BROKEN)});
+if (result.blocks[0].diagnostics.length !== 1) throw new Error('not linted');
+`);
+    for (const [name, dir] of Object.entries(FORBIDDEN)) {
+      expect(inside(files, dir), name).toEqual([]);
+    }
+  });
+
+  it('sees each of them load on the legacy mermaid 12 pipeline', async () => {
+    // The control: the same harness does see what the two above must not load.
+    const legacy = await makeMermaid12Project();
+    const files = await loadedBy(`
+const result = await core.lintDocument('a.mmd', ${JSON.stringify(BROKEN)}, {
+  mermaid: { from: 'project', baseDir: ${JSON.stringify(legacy)} },
+});
 if (result.blocks[0].diagnostics.length !== 1) throw new Error('not linted');
 `);
     for (const [name, dir] of Object.entries(FORBIDDEN)) {

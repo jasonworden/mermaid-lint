@@ -3,8 +3,8 @@
 // its time. Needs `pnpm -r build`: it loads the built plugin and core, and
 // spawns the built CLI and ESLint's own bin.
 //
-// In a temp project whose `node_modules/mermaid` is the mermaid 13 core tests
-// against, it writes a corpus: every valid parity fixture as a `.mmd` file,
+// In a temp project whose `node_modules/mermaid` is the mermaid 13 core
+// depends on, it writes a corpus: every valid parity fixture as a `.mmd` file,
 // and 200 Markdown files, 20 of them with two mermaid fences and 180 with
 // none. Then it reports, as medians of RUNS:
 //
@@ -51,7 +51,7 @@ const fromPlugin = createRequire(join(root, 'packages/eslint/package.json'));
 const fromCore = createRequire(join(root, 'packages/core/package.json'));
 const eslintDir = dirname(fromPlugin.resolve('eslint/package.json'));
 const markdownEntry = fromPlugin.resolve('@eslint/markdown');
-const mermaid13Dir = dirname(fromCore.resolve('mermaid-13/package.json'));
+const mermaid13Dir = dirname(fromCore.resolve('mermaid/package.json'));
 
 // --- corpus --------------------------------------------------------------
 

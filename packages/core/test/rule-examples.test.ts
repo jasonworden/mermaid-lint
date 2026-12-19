@@ -18,7 +18,9 @@ import {
   explainRule,
   resolveRules,
 } from '../src/rules.js';
+import { SYNTAX_RULE_ID } from '../src/suppress.js';
 import { validateWithMermaidJS } from '../src/validate.js';
+import { validateWithMermaidJS as validateWithMermaid12 } from './helpers/legacy.js';
 
 const rulesDir = resolve(import.meta.dirname, '../src/semantic/rules');
 
@@ -59,8 +61,17 @@ async function lint(
  * Rules whose incorrect example mermaid.js itself rejects: the defect the rule
  * names is one mermaid refuses to parse, so there is no accepted diagram that
  * shows it.
+ *
+ * These three were written for mermaid 12, which draws each of them. mermaid
+ * 13 reports the defect itself, so on the default pipeline the syntax error
+ * and the rule's finding come together. The rules stay for a project that
+ * lints with mermaid 12, where the rule is the only report.
  */
-const INCORRECT_DOES_NOT_PARSE: readonly RuleId[] = [];
+const INCORRECT_DOES_NOT_PARSE: readonly RuleId[] = [
+  'c4-undefined-relationship-endpoint',
+  'sankey-self-loop',
+  'xychart-no-series',
+];
 
 describe('rule groups', () => {
   it('put every rule in exactly one group', () => {
@@ -110,11 +121,16 @@ describe.each(RULE_GROUPS.map((group) => [group.title, group] as const))(
       it('incorrect: the rule reports it, and nothing else does', async () => {
         const diagnostics = await lint(examples.incorrect, onlyRule(ruleId));
         expect(diagnostics.length).toBeGreaterThan(0);
-        expect([...new Set(diagnostics.map((d) => d.ruleId))]).toEqual([
-          ruleId,
-        ]);
+        const rejected = INCORRECT_DOES_NOT_PARSE.includes(ruleId);
+        expect([...new Set(diagnostics.map((d) => d.ruleId))].sort()).toEqual(
+          rejected ? [SYNTAX_RULE_ID, ruleId].sort() : [ruleId],
+        );
         const parses = (await validateWithMermaidJS(examples.incorrect)).ok;
-        expect(parses).toBe(!INCORRECT_DOES_NOT_PARSE.includes(ruleId));
+        expect(parses).toBe(!rejected);
+      });
+
+      it('incorrect: mermaid 12 accepts it, so there the rule is the only report', async () => {
+        expect((await validateWithMermaid12(examples.incorrect)).ok).toBe(true);
       });
 
       it('correct: parses and the rule stays quiet', async () => {

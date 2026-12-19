@@ -42,27 +42,31 @@ describe('nearestDiagramType', () => {
 });
 
 /**
- * The `docs/syntax/*.md` pages of the mermaid release core pins, read from
- * the mermaid repository at the `mermaid@<version>` tag (each is served at
+ * The `packages/docs/syntax/*.md` pages of the mermaid release core pins, read
+ * from the mermaid repository at the `mermaid@<version>` tag (each is served at
  * https://mermaid.js.org/syntax/<name>.html). Pinned rather than fetched so
  * the test never touches the network: on a mermaid bump, check this list
- * against the new tag's `docs/syntax` directory and update the version.
+ * against the new tag's `packages/docs/syntax` directory and update the version.
  */
 const MERMAID_SYNTAX_PAGES: { version: string; slugs: readonly string[] } = {
-  version: '12.4.1',
+  version: '13.0.0',
   slugs: [
     'agentflow',
+    'all-examples',
     'architecture',
     'block',
     'c4',
     'classDiagram',
     'cynefin',
+    'embedded-diagrams',
     'entityRelationshipDiagram',
     'eventmodeling',
     'flowchart',
     'gantt',
     'gitgraph',
+    'grid-layout',
     'ishikawa',
+    'json',
     'kanban',
     'mindmap',
     'packet',

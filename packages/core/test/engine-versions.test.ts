@@ -35,7 +35,7 @@ describe('getEngineVersions', () => {
     const src = { from: 'project', baseDir } as const;
     expect(getEngineVersions(src).mermaid).toBe('12.9.0');
     expect(getEngineVersions(src)).toBe(getEngineVersions(src));
-    expect(getEngineVersions().mermaid).toBe('12.4.1');
+    expect(getEngineVersions().mermaid).toBe('13.0.0');
     expect(getEngineVersions({ from: 'bundled' })).toBe(getEngineVersions());
   });
 

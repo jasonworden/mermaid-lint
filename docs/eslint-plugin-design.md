@@ -152,7 +152,7 @@ count calls, not by timings that flake:
 - one `preload()` per process, shared by concurrent callers;
 - one mermaid call per diagram, however many rules are on;
 - no mermaid call for a Markdown file with no mermaid fence;
-- no jsdom, merman or mermaid 12 loaded during a run.
+- no jsdom or merman loaded during a run.
 
 Measured numbers are in [Performance](performance.md#eslint-plugin). In short:
 about 220 ms to preload, once, and about 60 ms for a 234-file corpus, most of
@@ -178,8 +178,10 @@ table and the command to rerun it.
 - **ESLint async rules.** If the RFC ships, `preload()` and the mermaid 13
   requirement can go, and the plugin can use the same validator as every
   other adapter. The rules, the config and the two entry points stay.
-- **mermaid 13 going stable.** The plugin is published as a prerelease
-  (`@beta`) while mermaid 13 is in beta.
+- **Leaving the beta.** mermaid 13 is stable and is now the mermaid core
+  bundles. The plugin is still published as a prerelease (`@beta`) and still
+  loads the project's own mermaid 13; using core's bundled copy by default,
+  and a stable release, are the next steps.
 
 ## Not in scope
 

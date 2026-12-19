@@ -439,7 +439,7 @@ describe('mermaid-lint CLI', () => {
   describe('"mermaid": "project"', () => {
     const BROKEN = 'graph TD\n  A-->\n';
     const NOTE =
-      'note: using project mermaid 12.9.0 (tested with 12.4.1); line numbers may be off where mermaid changed its preprocessing';
+      'note: using project mermaid 12.9.0 on the legacy mermaid 12 pipeline (tested with 12.4.1); line numbers may be off where mermaid changed its preprocessing';
 
     /** A stub-mermaid project holding a diagram the bundled parsers reject. */
     async function project(
@@ -477,7 +477,7 @@ describe('mermaid-lint CLI', () => {
     it('reports the bundled version in --format json when unset', async () => {
       const dir = await project('12.9.0', null);
       const r = run(['--format', 'json', 'a.mmd'], dir);
-      expect(JSON.parse(r.stdout).versions.mermaid).toBe('12.4.1');
+      expect(JSON.parse(r.stdout).versions.mermaid).toBe('13.0.0');
     });
 
     it('notes a different version once on stderr', async () => {
@@ -486,9 +486,14 @@ describe('mermaid-lint CLI', () => {
       expect(r.stderr.split(NOTE)).toHaveLength(2);
     });
 
-    it('does not note the tested version', async () => {
+    it('notes the tested mermaid 12 as the legacy pipeline, once', async () => {
       const dir = await project('12.4.1');
-      expect(run(['a.mmd'], dir).stderr).not.toContain('note: using');
+      const r = run(['a.mmd'], dir);
+      expect(
+        r.stderr.split(
+          "note: using project mermaid 12.4.1 on the legacy mermaid 12 pipeline; its verdicts can differ from mermaid 13's, the default",
+        ),
+      ).toHaveLength(2);
     });
 
     it('does not note anything when the setting is unset', async () => {
@@ -504,7 +509,7 @@ describe('mermaid-lint CLI', () => {
       }
     });
 
-    it('validates with a project mermaid 13, and says it is experimental', async () => {
+    it('validates with a project mermaid 13, and notes nothing for the bundled version', async () => {
       const dir = await makeMermaid13Project();
       writeFileSync(
         join(dir, '.mermaidlintrc.json'),
@@ -517,9 +522,8 @@ describe('mermaid-lint CLI', () => {
       );
       const ok = run(['ok.mmd'], dir);
       expect(ok.status).toBe(0);
-      expect(ok.stderr).toMatch(
-        /^note: using project mermaid 13\.\S+; mermaid 13 support is experimental, and its verdicts can differ from mermaid 12's$/m,
-      );
+      // The helper links the mermaid 13 core bundles: same version, no note.
+      expect(ok.stderr).not.toContain('note: using');
       const bad = run(['bad.md', '--format', 'json'], dir);
       expect(bad.status).toBe(1);
       const json = JSON.parse(bad.stdout);
@@ -532,7 +536,7 @@ describe('mermaid-lint CLI', () => {
       const r = run(['a.mmd'], dir);
       expect(r.status).toBe(2);
       expect(r.stderr).toContain(
-        'config error: project mermaid 11.4.0 is not supported; mermaid-lint supports 12.x (tested with 12.4.1) and 13.x (experimental)',
+        'config error: project mermaid 11.4.0 is not supported; mermaid-lint supports 13.x (tested with 13.0.0) and 12.x (legacy, tested with 12.4.1)',
       );
       expect(r.stderr).not.toContain('checked');
     });
@@ -579,7 +583,7 @@ describe('mermaid-lint CLI', () => {
         const dir = await project('12.9.0', null);
         const r = run(['check', '--format', 'json', 'a.mmd'], dir);
         const json = JSON.parse(r.stdout);
-        expect(json.versions.mermaid).toBe('12.4.1');
+        expect(json.versions.mermaid).toBe('13.0.0');
         expect(json.files[0].diagrams[0].ok).toBe(false);
       });
 

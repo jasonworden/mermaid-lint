@@ -397,7 +397,11 @@ async function start(root: HTMLElement) {
       return;
     }
     try {
-      const { default: mermaid } = await import('mermaid');
+      // mermaid 13, the version core validates with (the `mermaid-13` alias
+      // is the same package core depends on), so the preview draws with the
+      // parser that gave the verdict. The site's own figures are drawn by
+      // astro-mermaid-kit, which still needs mermaid 12.
+      const { default: mermaid } = await import('mermaid-13');
       // Set on every render: a share link carries someone else's diagram, so
       // the preview must never render with a looser level, whatever ran
       // before. `securityLevel` is one of mermaid's `secure` keys, which a

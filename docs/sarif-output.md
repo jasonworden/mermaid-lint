@@ -37,12 +37,11 @@ npx mermaid-lint --format sarif --all > mermaid-lint.sarif
       "columnKind": "utf16CodeUnits",
       "results": [
         { "ruleId": "mermaid-syntax", "ruleIndex": 0, "level": "error",
-          "message": { "text": "sequence message is missing a colon" },
+          "message": { "text": "Expected a message text such as `: Hello`, got a line break; write a message as `<from><arrow><to>: <text>`, e.g. `Alice->>Bob: Hello`." },
           "locations": [{ "physicalLocation": {
             "artifactLocation": { "uri": "docs/api.md" },
-            "region": { "startLine": 91, "startColumn": 5 } } }],
-          "properties": { "raw": "Expecting 'TXT', got 'NEWLINE'",
-                          "suggestion": "Alice->>Bob: hello", "fixable": true } }
+            "region": { "startLine": 91, "startColumn": 18 } } }],
+          "properties": { "suggestion": "Alice->>Bob: hello", "fixable": true } }
       ]
     }
   ]
@@ -73,8 +72,9 @@ npx mermaid-lint --format sarif --all > mermaid-lint.sarif
     from the repository root for code scanning to match files. Stdin input
     (`-`) is reported as `stdin`. `region.startLine` / `startColumn` are
     1-based file coordinates, the same numbers as the JSON `line`/`column`.
-  - **`properties`** — `raw`, `suggestion`, and `fixable` for parse failures,
-    with the same meaning as the JSON `error` fields in
+  - **`properties`** — `suggestion` and `fixable` for parse failures (and `raw`
+    on the legacy mermaid 12 pipeline), with the same meaning as the JSON
+    `error` fields in
     [json-output.md](json-output.md#fields).
 - A file that cannot be read appears under `invocations[0].toolExecutionNotifications`,
   with `executionSuccessful: false`, rather than as a result.

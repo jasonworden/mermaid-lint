@@ -46,13 +46,35 @@ export function isBareDiagram(
   return isKnownDiagramType(detectDiagramType(text.replace(/\r\n/g, '\n')));
 }
 
+/**
+ * The stderr line for a project mermaid that is not the one core bundles, or
+ * `undefined` when there is nothing to say. Exactly the facts of
+ * `loadMermaid`: only the slice it reads is taken, so it is easy to test.
+ */
+export function projectMermaidNote(loaded: {
+  version: string;
+  major: number;
+  matchesBundled: boolean;
+  testedVersion: string;
+}): string | undefined {
+  const { version, testedVersion } = loaded;
+  if (loaded.major === 12) {
+    return version === testedVersion
+      ? `note: using project mermaid ${version} on the legacy mermaid 12 pipeline; its verdicts can differ from mermaid 13's, the default`
+      : `note: using project mermaid ${version} on the legacy mermaid 12 pipeline (tested with ${testedVersion}); line numbers may be off where mermaid changed its preprocessing`;
+  }
+  return loaded.matchesBundled
+    ? undefined
+    : `note: using project mermaid ${version} (tested with ${testedVersion})`;
+}
+
 export interface PreparedRun {
   files: string[];
   rules: ResolvedRules;
   fences: readonly FenceMarker[];
   strict: boolean;
   /**
-   * Which `mermaid` the parser fallback runs: the config's `mermaid` setting,
+   * Which `mermaid` gives the verdict: the config's `mermaid` setting,
    * resolved from the config file's directory.
    */
   mermaid: MermaidSource;
@@ -134,13 +156,8 @@ export async function prepareRun(
       // JSON and SARIF keep stderr silent; `versions.mermaid` says it there.
       const format = args.format ?? (configFormat ? config.format : undefined);
       const quiet = format === 'json' || format === 'sarif';
-      if (!loaded.matchesBundled && !quiet) {
-        process.stderr.write(
-          loaded.major === 13
-            ? `note: using project mermaid ${loaded.version}; mermaid 13 support is experimental, and its verdicts can differ from mermaid 12's\n`
-            : `note: using project mermaid ${loaded.version} (tested with ${loaded.bundledVersion}); line numbers may be off where mermaid changed its preprocessing\n`,
-        );
-      }
+      const note = projectMermaidNote(loaded);
+      if (note !== undefined && !quiet) process.stderr.write(`${note}\n`);
     } catch (err: unknown) {
       if (!(err instanceof MermaidSourceError)) throw err;
       process.stderr.write(`config error: ${err.message}\n`);

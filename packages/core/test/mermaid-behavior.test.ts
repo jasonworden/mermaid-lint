@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { detectDiagramType } from '../src/type-detect.js';
-import { validateWithMermaidJS } from '../src/validate.js';
+import { validateWithMermaidJS as validateWithBundled } from '../src/validate.js';
+import { validateWithMermaidJS } from './helpers/legacy.js';
 
 // These assertions pin *Mermaid's* behavior, not ours. If a mermaid bump
 // changes any of them, the suppression design's assumptions have shifted and
 // this file is where that surfaces. See
 // docs/superpowers/specs/2026-07-24-suppression-directives-design.md.
+//
+// Which mermaid: the contracts every run depends on (each documented type
+// parses, an own-line `%%` comment is accepted everywhere, a trailing one is
+// not) are held on both the bundled mermaid 13 and the legacy mermaid 12. The
+// rest pin mermaid 12, the version the semantic rules were written against:
+// `validateWithMermaidJS` here is the legacy helper, and `probeDb` reads
+// mermaid 12's own db. They have not been re-derived on mermaid 13.
 
 const DIAGRAMS: Record<string, string> = {
   flowchart: 'flowchart LR\n  A[Start] --> B[End]',
@@ -69,7 +77,7 @@ interface ProbeNode {
  */
 async function probeDb<T>(body: string): Promise<T> {
   expect((await validateWithMermaidJS(body)).ok).toBe(true);
-  const { default: mermaid } = await import('mermaid');
+  const { default: mermaid } = await import('mermaid-12');
   const diagram = await mermaid.mermaidAPI.getDiagramFromText(body);
   return diagram.db as T;
 }
@@ -163,47 +171,52 @@ async function ishikawaTree(body: string): Promise<string[]> {
 }
 
 describe('mermaid behavior contracts', () => {
-  it('parses every diagram type the README claims support for', async () => {
-    // The README's "32 diagram types" table is only true as long as the
-    // bundled mermaid still recognizes each keyword. Pinned here so a mermaid
-    // bump that drops or renames a type fails CI instead of quietly making the
-    // docs wrong.
-    for (const [type, body] of Object.entries(DIAGRAMS)) {
-      const result = await validateWithMermaidJS(body);
-      expect(result.ok, `${type}: ${JSON.stringify(result)}`).toBe(true);
-      expect(detectDiagramType(body)).toBe(type);
-    }
-  }, 30_000);
+  describe.each([
+    ['mermaid 13 (bundled)', validateWithBundled],
+    ['mermaid 12 (legacy)', validateWithMermaidJS],
+  ] as const)('on %s', (_name, validate) => {
+    it('parses every diagram type the README claims support for', async () => {
+      // The README's "32 diagram types" table is only true as long as the
+      // bundled mermaid still recognizes each keyword. Pinned here so a mermaid
+      // bump that drops or renames a type fails CI instead of quietly making the
+      // docs wrong.
+      for (const [type, body] of Object.entries(DIAGRAMS)) {
+        const result = await validate(body);
+        expect(result.ok, `${type}: ${JSON.stringify(result)}`).toBe(true);
+        expect(detectDiagramType(body)).toBe(type);
+      }
+    }, 30_000);
 
-  it('accepts own-line %% comments in every supported diagram type', async () => {
-    for (const [type, body] of Object.entries(DIAGRAMS)) {
-      const leading = await validateWithMermaidJS(`${DIRECTIVE}\n${body}`);
-      expect(leading.ok, `${type}: directive as leading line`).toBe(true);
+    it('accepts own-line %% comments in every supported diagram type', async () => {
+      for (const [type, body] of Object.entries(DIAGRAMS)) {
+        const leading = await validate(`${DIRECTIVE}\n${body}`);
+        expect(leading.ok, `${type}: directive as leading line`).toBe(true);
 
-      const lines = body.split('\n');
-      const indent = /^\s*/.exec(lines[lines.length - 1])?.[0] ?? '';
-      const mid = [
-        ...lines.slice(0, -1),
-        indent + DIRECTIVE,
-        lines[lines.length - 1],
-      ].join('\n');
-      const midResult = await validateWithMermaidJS(mid);
-      expect(midResult.ok, `${type}: directive mid-diagram`).toBe(true);
-    }
-  }, 30_000);
+        const lines = body.split('\n');
+        const indent = /^\s*/.exec(lines[lines.length - 1])?.[0] ?? '';
+        const mid = [
+          ...lines.slice(0, -1),
+          indent + DIRECTIVE,
+          lines[lines.length - 1],
+        ].join('\n');
+        const midResult = await validate(mid);
+        expect(midResult.ok, `${type}: directive mid-diagram`).toBe(true);
+      }
+    }, 30_000);
 
-  it('rejects trailing %% comments — this is why -disable-line does not exist', async () => {
-    // Mermaid requires comments on their own line. A trailing comment breaks
-    // the diagram it annotates, so a `-disable-line` form is unimplementable.
-    for (const type of ['flowchart', 'graph', 'classDiagram', 'erDiagram']) {
-      const body = DIAGRAMS[type];
-      const trailing = `${body} %% trailing note`;
-      const result = await validateWithMermaidJS(trailing);
-      expect(result.ok, `${type}: trailing comment should NOT parse`).toBe(
-        false,
-      );
-    }
-  }, 30_000);
+    it('rejects trailing %% comments — this is why -disable-line does not exist', async () => {
+      // Mermaid requires comments on their own line. A trailing comment breaks
+      // the diagram it annotates, so a `-disable-line` form is unimplementable.
+      for (const type of ['flowchart', 'graph', 'classDiagram', 'erDiagram']) {
+        const body = DIAGRAMS[type];
+        const trailing = `${body} %% trailing note`;
+        const result = await validate(trailing);
+        expect(result.ok, `${type}: trailing comment should NOT parse`).toBe(
+          false,
+        );
+      }
+    }, 30_000);
+  });
 
   it('accepts positional radar-beta curves whose length does not match the axes', async () => {
     // The premise of `radar-curve-length-mismatch`: Mermaid renders a

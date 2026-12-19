@@ -1,115 +1,118 @@
-# mermaid 13 (beta)
+# mermaid 13
 
-mermaid 13 is a rewrite of mermaid's parsers and is in beta upstream.
-mermaid-lint still bundles mermaid 12, and validates with it by default. If
-your project installs a mermaid 13, you can lint with that instead. This
-support is experimental.
+mermaid 13 is a rewrite of mermaid's parsers. mermaid-lint bundles
+mermaid 13.0.0 and validates with it by default: there is nothing to turn on.
 
-## Turning it on
-
-Install a mermaid 13 in the project you lint, and set `"mermaid": "project"`
-in your mermaid-lint config:
-
-```sh
-npm install --save-dev mermaid@v13-beta
-```
-
-```json
-{ "mermaid": "project" }
-```
-
-Nothing else changes: the same setting picks a 12.x copy if that is what the
-project installs. [Matching your mermaid version](mermaid-version.md) covers
-where `mermaid` is looked up from, the adapter options (markdownlint, remark,
-textlint, Jest, Vitest), and the trust rules of the MCP server and VS Code.
-
-The ESLint plugin, [`@mermaid-lint/eslint-plugin`](../packages/eslint/README.md),
-works only with mermaid 13 and needs no `"mermaid"` setting: it always lints
-with the project's mermaid, which its config loads with
-`await mermaidLint.preload()`. It validates through the synchronous path
-described [below](#the-synchronous-path), so its verdicts can differ from the
-CLI's on some gantt diagrams.
-
-To check which version a run used, look for the note the CLI prints on stderr
-(`note: using project mermaid 13.0.0-beta.6; mermaid 13 support is experimental, and its verdicts can differ from mermaid 12's`),
-`versions.mermaid` in `--format json`, or `mermaid-lint doctor`.
+mermaid 12 is still supported for a project that installs it, as a legacy
+path; see [Linting with mermaid 12](#linting-with-mermaid-12).
 
 ## Which parser decides
 
-**Only mermaid 13.** With a mermaid 13 project:
+**mermaid 13's own.** Every diagram goes to mermaid 13's `parse`, and its
+answer is the verdict.
 
-- The Rust/WASM fast parser (merman) is not run. Its verdicts were checked
-  against mermaid 12 only.
-- The bundled mermaid 12 is not loaded, and neither is jsdom.
-- Every diagram goes to mermaid 13's `parse`, and its answer is the verdict.
+- No DOM is needed, so jsdom is never loaded.
+- The Rust/WASM fast parser (merman) is not run. It was a shortcut around
+  mermaid 12's slow start in Node, and its verdicts were only ever checked
+  against mermaid 12.
+- The error message is mermaid 13's own. It names the defect and usually how
+  to fix it (``Unclosed node label: the `[` has no closing `]`. Add `]` to close it.``).
 
-This is faster than the default pipeline, not slower; see
-[Performance](#performance).
+The semantic rules are mermaid-lint's own and do not use a parser. They run
+on 13 as they did on 12, with the caveats under
+[Semantic rules](#semantic-rules).
 
-The semantic rules are mermaid-lint's own and do not use a parser, so they
-run as they do on 12.
+To check which version a run used, look at `versions.mermaid` in
+`--format json`, or run `mermaid-lint doctor`.
 
-### Why the fast parser is not used
+## What changed from mermaid 12
 
-merman exists because mermaid 12 is slow to start in Node: it needs jsdom, and
-its first use costs about 225 ms. The default pipeline asks merman first and
-loads mermaid 12 only when it has to. With mermaid 13 that reason is gone, and
-keeping merman would make verdicts worse:
+If you are upgrading from a mermaid-lint that bundled mermaid 12:
 
-- **mermaid 13 is as fast as the shortcut.** It needs no DOM, starts in about
-  the time merman does, and parses a diagram faster (see
-  [Performance](#performance)).
-- **merman follows mermaid 12.** Its verdicts were only checked against the
-  bundled 12.4.1. A diagram it accepted on the fast path would get mermaid
-  12's verdict in a run you asked mermaid 13 to judge, and the two disagree on
-  some input (see [below](#verdicts-can-differ-from-mermaid-12)).
-- **merman accepts some input mermaid rejects.** The default pipeline guards
-  against that with a list of known cases, each found by comparing merman
-  with mermaid 12. None of that list has been checked against 13.
-- **It is the rule for 12.x too.** A project copy of any version other than
-  the bundled one already skips the fast path, for the same reason.
-
-The default pipeline is unchanged: without a mermaid 13 project, merman still
-runs first.
-
-## What is different
-
-| | mermaid 12 (default) | mermaid 13 project |
+| | mermaid 12 (legacy) | mermaid 13 (default) |
 | --- | --- | --- |
 | Verdict | merman, then mermaid 12 | mermaid 13 |
 | Error message | mermaid-lint's translation | mermaid 13's own |
-| `raw` text, suggestion, syntax quick-fix | Yes | No |
+| `raw` text (mermaid's original message) | Yes | No: the message is mermaid's |
+| Suggestion and syntax quick-fix | Yes | Yes, where `--fix` would change the line |
 | Errors reported per diagram | One | One (the first mermaid reports) |
 | Semantic rules, suppression directives | Yes | Yes |
 | `--fix`, `fmt`, the Prettier plugin | Yes | Yes |
 | mermaid 13's own warnings | n/a | Not reported |
 
-- **Line numbers in messages.** mermaid 13 writes "at line N" in some
-  messages, counting within the diagram. Where N is the line the error is on,
-  mermaid-lint writes "here" instead, because inside a Markdown fence N is not
-  a line of the file. The diagnostic's own line and column are file positions,
-  as always.
+- **Positions.** The line and column are the ones mermaid 13 reports, which
+  are often more exact than mermaid 12's: an unclosed `[` is reported at the
+  bracket, and an unclosed block at the line that opens it. An error at the end
+  of the text is on the last line of the diagram.
+- **Messages cite no line.** mermaid 13.0.0 keeps line numbers out of its
+  messages. If a later release cites one ("at line N", counted within the
+  diagram), mermaid-lint maps it to a line of the file.
 - **Unknown diagram types.** A block whose type mermaid 13 does not detect is
   reported at the block with mermaid's "No diagram type detected" message.
+- **JSON and SARIF.** `raw` is absent from a syntax error; `suggestion` and
+  `fixable` are present when `--fix` would correct the line.
 
-## Verdicts can differ from mermaid 12
+### Verdicts differ from mermaid 12
 
-A diagram that passes on 13 can fail in a renderer that still runs 12 (GitHub
-and most docs sites, at the time of writing), and the other way round. Lint
-with the version your diagrams are rendered with.
+A diagram that passes on 13 can fail in a renderer that still runs 12, and the
+other way round. If your diagrams are rendered by mermaid 12, lint with it:
+see [Linting with mermaid 12](#linting-with-mermaid-12).
 
-A comparison of `13.0.0-beta.5` with 12.4.1 over about 6,300 diagram bodies
-found the two agree on 99.8% of verdicts. The differences found:
+The two agree on almost all input. The differences found so far:
 
 | Input | mermaid 12 | mermaid 13 |
 | --- | --- | --- |
 | C4 with an unclosed argument list (`Person(a, "b"`) | accepts | rejects |
+| C4 relationship to an element that is not declared | accepts | rejects |
 | xychart with no plot | accepts | rejects |
+| sankey with a link from a node to itself | accepts | rejects |
 | requirementDiagram with trailing whitespace | rejects | accepts |
 | A `%%` comment above front matter | rejects | accepts |
+| Flowchart `subgraph` with no name | rejects | accepts |
+| Flowchart node named `hasOwnProperty` inside a subgraph | rejects | accepts |
+| Flowchart node data block holding `null` (`A@{ null }`) | rejects | accepts |
+| Front matter config of the wrong type (`gantt: 5`) | rejects | accepts |
+| A directive of the wrong type (`%%{init: 5}%%`) | rejects | accepts |
+| gantt `topAxis` | rejects | accepts |
+| Sequence message to `-x` with a space before it (`A ->> -x: done`) | rejects | accepts |
 
-The full findings are in
+The last seven are parity fixtures: `packages/core/test/parity13.test.ts` pins
+them, so a mermaid release that changes one fails the tests. The comparison
+behind the first rows is in
 [#229](https://github.com/jasonworden/mermaid-lint/issues/229).
+
+### Semantic rules
+
+The rules were written against mermaid 12's behavior, and they have not all
+been checked again on 13. Known so far:
+
+- Three rules flag input that mermaid 13 now rejects itself:
+  `c4-undefined-relationship-endpoint`, `sankey-self-loop` and
+  `xychart-no-series`. On 13 such a diagram gets the syntax error and, in
+  strict mode, the rule's warning too.
+- A rule that describes how mermaid 12 draws something (a silent merge, a
+  dropped label) may describe 13 less exactly.
+- The diagram types new in mermaid 13 have no rules, and
+  [the diagram types table](diagram-types.md) does not list them yet.
+
+## Linting with mermaid 12
+
+Install mermaid 12 in the project you lint and set `"mermaid": "project"`:
+
+```json
+{ "mermaid": "project" }
+```
+
+mermaid-lint then runs its legacy pipeline: merman first when the project's
+mermaid is exactly 12.4.1, then mermaid 12 on jsdom, with mermaid-lint's
+translated error messages. The CLI prints a note on stderr
+(`note: using project mermaid 12.4.1 on the legacy mermaid 12 pipeline; its verdicts can differ from mermaid 13's, the default`).
+[Matching your mermaid version](mermaid-version.md) covers where `mermaid` is
+looked up from, the adapter options, and the trust rules of the MCP server and
+VS Code.
+
+The legacy pipeline is kept so a project can move at its own pace. It gets
+fixes, not features, and will be removed in a later release.
 
 ## The synchronous path
 
@@ -120,7 +123,7 @@ syntax docs, plus the corpus `pnpm probe:parity` builds (the fixtures, every
 block in tracked Markdown, and their mutations). Both run on one mermaid 13,
 and a difference in verdict, line, column or message is a disagreement.
 
-Last run, on `mermaid@13.0.0-beta.6` and the docs at that tag
+Last full run, on `mermaid@13.0.0-beta.6` and the docs at that tag
 (`packages/docs`, commit `732e564`):
 
 | Corpus | Bodies | Accepted | Rejected | Disagreements |
@@ -141,7 +144,7 @@ other diagram type. The synchronous path is the stricter one here: it reports
 what a renderer would fail on, which the async path (and so the CLI and the
 other adapters) does not. The ESLint plugin uses `renderSync`; the CLI and the
 other adapters use `parse`; so on these gantt defects ESLint reports an error
-the CLI does not. The difference is pinned in
+the CLI does not. The difference holds on 13.0.0 and is pinned in
 `packages/core/test/validate13-sync.test.ts`, which fails if a mermaid release
 changes either side.
 
@@ -150,17 +153,17 @@ To rerun it, build, clone the docs outside the repo, and pass the directory:
 ```sh
 pnpm -r build
 git clone --depth 1 --filter=blob:none --sparse \
-  --branch mermaid@13.0.0-beta.6 https://github.com/mermaid-js/mermaid <dir>
+  --branch mermaid@13.0.0 https://github.com/mermaid-js/mermaid <dir>
 git -C <dir> sparse-checkout set packages/docs
 pnpm probe:sync13 <dir>/packages/docs
 ```
 
-Use the tag that matches the `mermaid-13` version core installs. The docs are
+Use the tag that matches the `mermaid` version core depends on. The docs are
 data: nothing in the clone is run.
 
 ## Performance
 
-mermaid 13 on its own was faster than the default pipeline (merman, then
+mermaid 13 on its own was faster than the legacy pipeline (merman, then
 mermaid 12) everywhere it was measured.
 
 Warm, semantic rules off on both sides, median of 5 passes:
@@ -175,36 +178,37 @@ Cold start, import plus one flowchart, median of 7 processes:
 
 | | Time |
 | --- | --- |
-| Default pipeline, fast path only (merman) | 35 ms |
-| Default pipeline, first diagram that falls back to mermaid 12 (loads jsdom) | 225 ms |
+| Legacy pipeline, fast path only (merman) | 35 ms |
+| Legacy pipeline, first diagram that falls back to mermaid 12 (loads jsdom) | 225 ms |
 | mermaid 13 | 35 ms |
 
 How to read these:
 
 - **Measured on `mermaid@13.0.0-beta.5`**, against mermaid-lint 0.58.0
   (mermaid 12.4.1, merman 0.12.2), on an Apple M5 Pro with Node 26.5. They
-  have not been re-measured on a later beta or a later mermaid-lint, which
-  sends more diagrams to mermaid 12 than 0.58.0 did.
+  have not been re-measured on 13.0.0.
 - **The corpus overstates the gain for most repos.** It covers every diagram
-  type about evenly, and many types always go to mermaid 12. A repo of valid
-  flowcharts and sequence diagrams mostly takes the fast path, where the
+  type about evenly, and many types always went to mermaid 12. A repo of valid
+  flowcharts and sequence diagrams mostly took the fast path, where the
   difference is about 0.09 ms against 0.03 ms per diagram.
-- **What you would notice** is the 225 ms load of mermaid 12, paid once per
-  process by the first diagram that needs it, and files with many class, block
-  or mindmap diagrams.
+- **What you would have noticed** on mermaid 12 is its 225 ms load, paid once
+  per process by the first diagram that needed it, and files with many class,
+  block or mindmap diagrams.
 - **CLI wall time was not measured.** Process start and file discovery are the
   same for both.
 
 ## Limits
 
-- **Betas can break it.** It is tested against `13.0.0-beta.6`, and upstream
-  says APIs can change between builds. A build that no longer exports
-  `createMermaid` is a config error, not a silent fallback to 12.
-- **12.x and 13.x only.** Any other major is a config error.
-- **The ESLint plugin is 13 only.** Its `preload()` rejects a project on
-  mermaid 12; ESLint cannot await mermaid 12's `parse`.
-- **Not in the browser.** The [playground](https://mermaidlint.com/playground/)
-  and `@mermaid-lint/core/browser` validate with mermaid 12.
-- **Not the default yet.** mermaid-lint will move to 13 once it is the
-  `latest` release and the major renderers have moved; the plan is in
-  [#229](https://github.com/jasonworden/mermaid-lint/issues/229).
+- **13.x and 12.x only.** A project mermaid of any other major is a config
+  error. So is a mermaid 13 build that does not export `createMermaid`; it is
+  never a silent fallback.
+- **The ESLint plugin is 13 only, and still a beta.** Its `preload()` loads
+  the project's own mermaid 13 and rejects a project on mermaid 12; ESLint
+  cannot await mermaid 12's `parse`.
+- **The browser entry is 13 only.** The
+  [playground](https://mermaidlint.com/playground/) and
+  `@mermaid-lint/core/browser` validate with the bundled mermaid 13; the legacy
+  pipeline needs Node.
+- **mermaid's own warnings are not reported.** mermaid 13 returns warnings
+  from `parse` (an unknown node in a `style` line, a duplicate commit id);
+  mermaid-lint does not surface them yet.

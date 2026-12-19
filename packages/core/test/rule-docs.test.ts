@@ -111,7 +111,7 @@ describe('semantic rule documentation coverage', () => {
   it('keeps docs/diagram-types.md listing every diagram type mermaid has', () => {
     const docs = readRepoFile('docs/diagram-types.md');
     const rows = parseFirstTable(docs, 'docs/diagram-types.md');
-    const statuses = ['Stable', 'Experimental', 'Not supported'];
+    const statuses = ['Stable', 'Experimental', 'Syntax only'];
     const documented = new Set<string>();
 
     for (const row of rows) {
@@ -121,8 +121,9 @@ describe('semantic rule documentation coverage', () => {
         statuses.some((status) => row.Status.startsWith(status)),
         `${row.Type} status "${row.Status}"`,
       ).toBe(true);
-      // `zenuml` is the one row mermaid itself does not carry.
-      if (row.Status.startsWith('Not supported')) continue;
+      // `zenuml` is the one row with no DIAGRAM_TYPE_INFO entry: mermaid 13
+      // parses it, and mermaid-lint has no name or rules for it yet.
+      if (row.Status.startsWith('Syntax only')) continue;
       // Experimental exactly when every keyword is a `-beta` one.
       const experimental = keywords.every((k) => k.endsWith('-beta'));
       expect(row.Status, `${row.Type} status`).toMatch(

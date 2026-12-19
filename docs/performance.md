@@ -1,25 +1,88 @@
 # Performance
 
-mermaid-lint uses a two-tier parser:
+mermaid-lint validates every diagram with mermaid.js itself. By default that
+is the bundled mermaid 13, whose parser needs no DOM: there is no jsdom to
+start and no second parser in front of it, and the cost per diagram is about
+the same for every diagram type.
 
-- `@mermanjs/web-analysis` (Rust/WASM) handles the fast path.
-- `mermaid.parse()` loads only when the fast path cannot settle a diagram: it
-  reported an error, or the diagram is of a type whose fast-path verdict is not
-  trusted. mermaid.js remains the authoritative fallback for final verdicts and
-  precise line/column diagnostics.
-
-This avoids paying the mermaid.js + jsdom startup cost for valid diagrams of
-the most used types (flowchart, sequence, state, ER, gantt, pie and a few
-more), written without the constructs the fast path does not trust.
-[By diagram type](#by-diagram-type) lists what still pays it; 15 of the 32
-types always do.
+A project on mermaid 12 (`"mermaid": "project"`) runs the legacy two-tier
+pipeline instead, which is slower for some diagram types; see
+[Legacy pipeline (mermaid 12)](#legacy-pipeline-mermaid-12).
 
 ## Benchmarks
 
-Measured on v0.54.0 (mermaid 12.4.1), Apple M5 Pro (64 GB), Node.js 26. Each figure is the wall
-time of one CLI run over one Markdown file.
+Measured on this version's code (mermaid 13.0.0), Apple M5 Pro (64 GB),
+Node.js 26. Each figure is the wall time of one CLI run over one Markdown
+file.
 
 ### By diagram count
+
+Test input: the given number of flowchart diagrams. About one third contain
+duplicate-ID conflicts, and all are syntactically valid. Values are total
+milliseconds with milliseconds per diagram in parentheses, the median of three
+runs.
+
+| Diagrams | mermaid 13 (default) |
+|---|---|
+| 10 | 101 ms (10.1 ms/d) |
+| 50 | 109 ms (2.2 ms/d) |
+| 200 | 129 ms (0.64 ms/d) |
+| 1000 | 222 ms (0.22 ms/d) |
+| 10000 | 1115 ms (0.11 ms/d) |
+| 100000 | 9814 ms (0.10 ms/d) |
+
+The fixed cost is about 100 ms of process startup and loading mermaid,
+followed by about 0.1 ms per diagram.
+
+### By diagram type
+
+Test input: 10 or 1,000 valid diagrams of one type, or of a mix. Values are the
+median of nine runs.
+
+| Type | 10 diagrams | 1,000 diagrams |
+|---|---|---|
+| `flowchart` | 96 ms | 208 ms |
+| `sequenceDiagram` | 90 ms | 185 ms |
+| `stateDiagram-v2` | 92 ms | 193 ms |
+| `erDiagram` | 98 ms | 189 ms |
+| `gantt` | 91 ms | 185 ms |
+| `pie` | 89 ms | 184 ms |
+| `treeView-beta` | 92 ms | 197 ms |
+| `classDiagram` | 100 ms | 212 ms |
+| `mindmap` | 96 ms | 182 ms |
+| Mixed, no class diagrams | 137 ms | 244 ms |
+| Mixed, one class diagram in ten | 128 ms | 254 ms |
+
+The mix is flowchart, sequence, state, ER, and pie diagrams, plus either gantt
+or class. A mixed file loads more of mermaid's diagram packages, which is the
+extra 40 ms or so in the last two rows.
+
+No type stands apart. On the legacy pipeline class diagrams and mindmaps cost
+20 times more than the rest, because they always went to mermaid 12 (see
+below). A file with parse errors costs about the same as a valid one, since
+the same parser gives both verdicts.
+
+## Legacy pipeline (mermaid 12)
+
+A project that installs mermaid 12 and sets `"mermaid": "project"` is linted
+by the pipeline mermaid-lint used before it bundled mermaid 13:
+
+- `@mermanjs/web-analysis` (Rust/WASM) handles the fast path, when the
+  project's mermaid is exactly 12.4.1.
+- `mermaid.parse()` loads only when the fast path cannot settle a diagram: it
+  reported an error, or the diagram is of a type whose fast-path verdict is not
+  trusted. mermaid 12 remains the authoritative fallback for final verdicts and
+  precise line/column diagnostics.
+
+This avoids paying the mermaid 12 + jsdom startup cost for valid diagrams of
+the most used types (flowchart, sequence, state, ER, gantt, pie and a few
+more), written without the constructs the fast path does not trust. The
+by-type table below lists what still pays it; 15 of the 32 types always do.
+
+Measured on v0.54.0 (mermaid 12.4.1 bundled), same hardware and Node.js as
+above.
+
+### Legacy: by diagram count
 
 Test input: the given number of flowchart diagrams. About one third contain
 duplicate-ID conflicts, and all are syntactically valid. Values are total
@@ -38,7 +101,7 @@ runs.
 The fixed cost is about 100 ms of process startup and WASM initialization,
 followed by about 0.13 ms per diagram on the happy path.
 
-### By diagram type
+### Legacy: by diagram type
 
 Test input: 10 or 1,000 valid diagrams of one type, or of a mix. Values are the
 median of nine runs.
@@ -95,12 +158,12 @@ diagram.
 
 ## ESLint plugin
 
-`@mermaid-lint/eslint-plugin` takes none of the paths above. It lints with the
-project's own mermaid 13, synchronously: `await mermaidLint.preload()` in the
+`@mermaid-lint/eslint-plugin` lints with the project's own mermaid 13,
+synchronously: `await mermaidLint.preload()` in the
 ESLint config loads mermaid once, with every diagram type and theme, and each
 file after that costs one pass of core, however many of the plugin's rules are
 on. A Markdown file with no mermaid fence never calls mermaid, and the run
-never loads jsdom, merman or the bundled mermaid 12. Tests in
+never loads jsdom or merman. Tests in
 `packages/eslint/test/performance.test.ts` count those calls, so a change that
 breaks one of these fails CI.
 
@@ -147,7 +210,7 @@ to report.
 The fast path arrived in v0.5.0. These figures are from that release, on
 different hardware (Apple M4 Max, 64 GB, Node.js 22), so compare the two
 columns with each other and not with the tables above. Same flowchart input as
-[By diagram count](#by-diagram-count).
+[By diagram count](#by-diagram-count). Both columns are the mermaid 12 era.
 
 | Diagrams | mermaid-lint v0.3.0 | mermaid-lint v0.5.0 |
 |---|---|---|
@@ -163,11 +226,16 @@ startup cost was replaced by WASM initialization for valid diagrams.
 
 ## Accuracy Checks
 
-Parser parity is enforced in CI. The test set includes more than 30 valid and
-more than 40 invalid diagrams across major Mermaid diagram types. CI fails if
-the pipeline reports any of the invalid ones as clean, which is what happens
-when merman accepts a diagram that mermaid.js rejects and nothing double-checks
-it.
+On mermaid 13 there is one parser, so there is nothing to hold in parity: its
+verdict is mermaid's. `parity13.test.ts` pins its verdicts on the fixtures
+below, so a mermaid bump that changes one fails CI.
+
+The rest of this section is about the legacy mermaid 12 pipeline, where a fast
+parser answers first. Its parity is enforced in CI. The test set includes more
+than 30 valid and more than 40 invalid diagrams across major Mermaid diagram
+types. CI fails if the pipeline reports any of the invalid ones as clean, which
+is what happens when merman accepts a diagram that mermaid 12 rejects and
+nothing double-checks it.
 
 [Trusting a Fast Parser That Disagrees With the Official One](https://jasonworden.com/blog/trusting-a-fast-parser/)
 walks through how these checks were built and what they found.
@@ -186,7 +254,7 @@ character, a dropped closing bracket, the body cut in half, a repeated header,
 junk lines such as `@@@@` or `-->` inserted at the end and in the middle, a
 space, tab, `;` or `,` appended to a line, a whitespace-only line, styling
 or `click` statements cut short, and a hex color in a styling statement
-rewritten as `rgb(1,2,3)`. mermaid.js decides which bodies are really
+rewritten as `rgb(1,2,3)`. mermaid 12 decides which bodies are really
 broken. The probe reports how many
 broken bodies the full pipeline reports as clean (which must be 0; the script
 exits 1 otherwise), how many valid ones merman needlessly rejects, and which

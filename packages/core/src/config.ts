@@ -41,10 +41,10 @@ export interface MermaidLintConfig {
    */
   fences?: FenceMarker[];
   /**
-   * Which `mermaid` gives the verdict: `"bundled"` (the default), the copy
-   * mermaid-lint ships, or `"project"`, the one the linted project installs.
-   * A project copy must share the bundled major version, or be mermaid 13
-   * (experimental).
+   * Which `mermaid` gives the verdict: `"bundled"` (the default), the
+   * mermaid 13 mermaid-lint ships, or `"project"`, the one the linted project
+   * installs. A project copy must be mermaid 13 or mermaid 12 (12 runs the
+   * legacy pipeline).
    */
   mermaid?: MermaidSetting;
   /**

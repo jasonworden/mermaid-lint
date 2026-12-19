@@ -587,7 +587,7 @@ npx mermaid-lint --cache --cache-location .cache/mermaidlint
 - Each file is keyed on its path, relative to the cache file, and a SHA-256
   hash of its contents.
 - The whole cache is discarded when anything else that decides results
-  changes: the mermaid-lint version, the installed mermaid and merman versions,
+  changes: the mermaid-lint version, the mermaid in use and the installed merman,
   the Node.js version, or the resolved rules and `fences` (from config,
   `--no-semantic`, or `semantic: false`). `--strict`, `--quiet`, and `--format`
   only change how results are shown, so they share one cache.

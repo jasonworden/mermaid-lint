@@ -32,13 +32,13 @@
     "dompurify": "^3.5.0",
     "jsdom": "^26.1.0",
     "lilconfig": "^3.0.0",
-    "mermaid": "12.4.1",
+    "mermaid": "13.0.0",
     "micromatch": "^4.0.0"
   },
   "devDependencies": {
     "@types/jsdom": "^21.0.0",
     "@types/micromatch": "^4.0.0",
     "esbuild": "^0.28.1",
-    "mermaid-13": "npm:mermaid@13.0.0-beta.6"
+    "mermaid-12": "npm:mermaid@12.4.1"
   }
 }

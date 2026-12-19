@@ -71,7 +71,7 @@ const pick = (ms: Linter.LintMessage[]) =>
 const BROKEN = 'flowchart TD\n  A[open --> B\n';
 const VALID = 'flowchart TD\n  A --> B\n';
 const UNCLOSED_LABEL =
-  'Unclosed node label: the `[` here has no closing `]`. Add `]` to close it.';
+  'Unclosed node label: the `[` has no closing `]`. Add `]` to close it.';
 
 /** One `mermaid-lint/syntax` message at `line`, `column`. */
 const syntaxAt = (line: number, column: number, message = UNCLOSED_LABEL) => [

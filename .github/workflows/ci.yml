@@ -118,9 +118,9 @@ jobs:
           node scripts/check-docs-cloudflare-safe.mjs docs-site/dist
           pnpm vitest run docs-site/test/built-site.test.ts
 
-      # The playground in a real browser, against the site built above:
-      # merman's WASM only starts in a browser, so this is the one place that
-      # checks core's browser entry gives the findings its Node entry does.
+      # The playground in a real browser, against the site built above: the
+      # one place that checks core's browser entry, bundled with mermaid 13 by
+      # Vite, gives the findings its Node entry does.
       - name: Playground end-to-end tests (Playwright)
         if: ${{ !cancelled() && steps.docs.outcome == 'success' }}
         run: |

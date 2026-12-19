@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-// Times the CLI per diagram type. The flowchart benchmark in bench-semantic.mjs
-// only exercises the fast path; this one shows which types leave it, because
-// merman's verdict on them is not trusted and mermaid.js is always consulted
-// (see MERMAN_UNTRUSTED_TYPES in packages/core/src/validate.ts).
+// Times the CLI per diagram type, on the default pipeline (the bundled
+// mermaid 13). The benchmark in bench-semantic.mjs covers flowcharts only;
+// this one shows how the cost differs by type.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -22,7 +22,25 @@ describe('docs-site package', () => {
       ...pkg.dependencies,
       ...pkg.devDependencies,
     })) {
-      expect(v).toMatch(/^(\d+\.\d+\.\d+|workspace:\*|catalog:)$/);
+      // An alias (`npm:mermaid@13.0.0`) is pinned when its version is exact.
+      expect(v).toMatch(
+        /^((npm:[\w@/.-]+@)?\d+\.\d+\.\d+|workspace:\*|catalog:)$/,
+      );
     }
+  });
+
+  it("draws the playground preview with core's mermaid", () => {
+    // The playground imports `mermaid-13` to draw; core validates with its
+    // own `mermaid`. A preview from another version could draw what the
+    // verdict beside it rejects.
+    const core = JSON.parse(
+      readFileSync(
+        new URL('../../packages/core/package.json', import.meta.url),
+        'utf8',
+      ),
+    );
+    expect(pkg.dependencies['mermaid-13']).toBe(
+      `npm:mermaid@${core.dependencies.mermaid}`,
+    );
   });
 });

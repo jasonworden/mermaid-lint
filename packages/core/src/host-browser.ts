@@ -1,57 +1,20 @@
 // Registers the browser host. Imported for its side effect by `browser.ts`.
 //
-// Both engines are browser code first, so this is simpler than the Node host:
-// merman's own entry loads its WASM, and mermaid finds a real DOM.
-import { loadMermanWasmModule } from '@mermanjs/web-analysis';
-import { type MermanResult, setHost } from './host.js';
+// mermaid 13 is browser code first and needs nothing from the page, so this
+// is simpler than the Node host. merman is not loaded at all: it is the fast
+// path of the legacy mermaid 12 pipeline, which a browser cannot reach.
+import { setHost } from './host.js';
 import {
   type MermaidLike,
   type MermaidSource,
   MermaidSourceError,
 } from './mermaid-types.js';
 
-type MermanModule = Awaited<ReturnType<typeof loadMermanWasmModule>>;
-
-let _merman: Promise<MermanModule> | undefined;
-
-// The same wasm-bindgen module the Node host loads from disk, reached through
-// the package's public entry, and called the same way (`validate(body)`), so
-// both hosts get the same verdicts.
-function loadMerman(): Promise<MermanModule> {
-  _merman ??= (async () => {
-    const module = await loadMermanWasmModule();
-    await module.default();
-    return module;
-  })().catch((err: unknown) => {
-    _merman = undefined;
-    throw err;
-  });
-  return _merman;
-}
-
-async function validateWithMerman(body: string): Promise<MermanResult> {
-  const merman = await loadMerman();
-  try {
-    const r = merman.validate(body) as unknown as MermanResult;
-    return {
-      valid: r.valid,
-      code_name: r.code_name,
-      error: r.error || undefined,
-    };
-  } catch {
-    return {
-      valid: false,
-      code_name: 'MERMAN_PANIC',
-      error: 'merman panicked',
-    };
-  }
-}
-
 let _mermaid: Promise<MermaidLike> | undefined;
 
-// `mermaid` is never initialized here. The page owns its configuration (theme,
-// `securityLevel`), and this module must not loosen it: it shares the one
-// mermaid instance the page renders with. `parse` needs no `initialize`.
+// An instance of its own, from mermaid 13's `createMermaid()`: the page's
+// default instance and its configuration (theme, `securityLevel`) are never
+// touched, and `parse` needs no `initialize`.
 function loadMermaid(source: MermaidSource) {
   if (source.from !== 'bundled') {
     throw new MermaidSourceError(
@@ -59,17 +22,30 @@ function loadMermaid(source: MermaidSource) {
     );
   }
   _mermaid ??= import('mermaid')
-    .then((mod) => (mod.default ?? mod) as unknown as MermaidLike)
+    .then((mod) => {
+      const create = (mod as { createMermaid?: () => unknown }).createMermaid;
+      const mermaid = typeof create === 'function' ? create() : undefined;
+      if (typeof (mermaid as MermaidLike | undefined)?.parse !== 'function') {
+        throw new MermaidSourceError(
+          'the bundled mermaid does not export createMermaid',
+        );
+      }
+      return mermaid as MermaidLike;
+    })
     .catch((err: unknown) => {
       _mermaid = undefined;
       throw err;
     });
-  // `matchesBundled`: core depends on one exact mermaid version, so the copy a
-  // bundler resolves for this import is the one merman was checked against.
-  return _mermaid.then((mermaid) => ({ mermaid, matchesBundled: true }));
+  // Core depends on one exact mermaid 13, so that is the copy a bundler
+  // resolves for this import. `fastPath: false` keeps merman out of it.
+  return _mermaid.then((mermaid) => ({ mermaid, major: 13, fastPath: false }));
 }
 
 setHost({
-  validateWithMerman,
+  // Never called: `fastPath` is false above. It throws rather than answer, so
+  // a caller that reaches it cannot read a missing parser as a valid diagram.
+  validateWithMerman: async () => {
+    throw new Error('mermaid-lint: merman is not available in the browser');
+  },
   loadMermaid: async (source) => loadMermaid(source),
 });

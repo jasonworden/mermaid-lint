@@ -42,24 +42,33 @@ describe('isMermaidSetting', () => {
 });
 
 describe('loadMermaid', () => {
-  it('loads the bundled mermaid', async () => {
+  it('loads the bundled mermaid, a 13 that needs no DOM', async () => {
     const loaded = await loadMermaid(BUNDLED);
-    expect(loaded.version).toBe('12.4.1');
+    expect(loaded.version).toBe('13.0.0');
+    expect(loaded.major).toBe(13);
     expect(loaded.matchesBundled).toBe(true);
+    expect(loaded.fastPath).toBe(false);
+    await expect(
+      loaded.mermaid.parse('flowchart TD\n  A --> B\n', {}),
+    ).resolves.toMatchObject({ diagramType: 'flowchart-v2' });
   });
 
-  it('loads a project mermaid of the same major', async () => {
+  it('loads a project mermaid 12 on the legacy pipeline', async () => {
     const dir = await makeMermaidProject({ version: '12.9.0', accept: 'OK' });
     const loaded = await loadMermaid(project(dir));
     expect(loaded.version).toBe('12.9.0');
+    expect(loaded.major).toBe(12);
     expect(loaded.matchesBundled).toBe(false);
-    expect(loaded.bundledVersion).toBe('12.4.1');
+    expect(loaded.fastPath).toBe(false);
+    expect(loaded.bundledVersion).toBe('13.0.0');
     await expect(loaded.mermaid.parse('OK', {})).resolves.toBeDefined();
   });
 
-  it('reports matchesBundled for a project on the bundled version', async () => {
+  it('keeps the merman fast path for the tested mermaid 12 only', async () => {
     const dir = await makeMermaidProject({ version: '12.4.1' });
-    expect((await loadMermaid(project(dir))).matchesBundled).toBe(true);
+    const loaded = await loadMermaid(project(dir));
+    expect(loaded.fastPath).toBe(true);
+    expect(loaded.matchesBundled).toBe(false);
   });
 
   it('rejects another major', async () => {
@@ -68,7 +77,7 @@ describe('loadMermaid', () => {
     expect(err).toBeInstanceOf(MermaidSourceError);
     expect(err.name).toBe('MermaidSourceError');
     expect(err.message).toBe(
-      'project mermaid 11.4.0 is not supported; mermaid-lint supports 12.x (tested with 12.4.1) and 13.x (experimental)',
+      'project mermaid 11.4.0 is not supported; mermaid-lint supports 13.x (tested with 13.0.0) and 12.x (legacy, tested with 12.4.1)',
     );
   });
 
@@ -86,7 +95,9 @@ describe('loadMermaid', () => {
     const loaded = await loadMermaid(project(dir));
     expect(loaded.major).toBe(13);
     expect(loaded.version).toMatch(/^13\./);
-    expect(loaded.matchesBundled).toBe(false);
+    // The helper links the copy core bundles, so the versions match.
+    expect(loaded.matchesBundled).toBe(true);
+    expect(loaded.fastPath).toBe(false);
     await expect(
       loaded.mermaid.parse('flowchart TD\n  A --> B\n', {}),
     ).resolves.toMatchObject({ diagramType: 'flowchart-v2' });
@@ -176,7 +187,7 @@ describe('mermaidVersion', () => {
   it('reads the version without loading', async () => {
     const dir = await makeMermaidProject({ version: '12.9.0' });
     expect(mermaidVersion(project(dir))).toBe('12.9.0');
-    expect(mermaidVersion(BUNDLED)).toBe('12.4.1');
+    expect(mermaidVersion(BUNDLED)).toBe('13.0.0');
   });
 
   it('throws on an unsupported major', async () => {

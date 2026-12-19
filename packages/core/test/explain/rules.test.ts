@@ -3,7 +3,7 @@ import { parseRawError } from '../../src/explain/parse-raw.js';
 import { EXPLAIN_RULES } from '../../src/explain/rules.js';
 import { locateHeader } from '../../src/header.js';
 import { detectDiagramType } from '../../src/type-detect.js';
-import { validateWithMermaidJS } from '../../src/validate.js';
+import { validateWithMermaidJS } from '../helpers/legacy.js';
 
 function toInput(raw: string, body: string, line?: number) {
   return {

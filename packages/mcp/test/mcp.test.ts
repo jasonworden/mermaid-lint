@@ -115,12 +115,15 @@ describe('validateMermaid', () => {
     expect(result.errors).toHaveLength(1);
     expect(result.errors[0]).toMatchObject({
       line: 2,
-      column: 4,
+      column: 9,
       ruleId: 'mermaid',
       severity: 'error',
     });
-    expect(result.errors[0].message).toContain('found the end of the diagram');
-    expect(result.errors[0].raw).toContain('Parse error on line 2');
+    // mermaid 13's own message; it has no separate `raw` text.
+    expect(result.errors[0].message).toBe(
+      'Expected a node id, got the end of the text.',
+    );
+    expect(result.errors[0].raw).toBeUndefined();
   });
 
   it('reports an error-severity semantic rule as an error', async () => {
@@ -168,7 +171,9 @@ describe('validateMermaid', () => {
     // Line 10 of the text that was passed in, not line 2 of the second block.
     expect(result.errors[0]).toMatchObject({
       line: 10,
-      message: 'sequence message is missing a colon',
+      message: expect.stringMatching(
+        /^Expected a message text such as `: Hello`/,
+      ),
       suggestion: '  Alice->>Bob: hello',
       fixable: true,
     });

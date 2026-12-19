@@ -4,11 +4,11 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Block } from '../src/extract.js';
 import { MermaidSourceError } from '../src/mermaid-source.js';
 import { detectDiagramType } from '../src/type-detect.js';
-import {
-  mapParserMessageLines,
-  validateBlock,
-  validateWithMermaidJS,
-} from '../src/validate.js';
+import { mapParserMessageLines } from '../src/validate.js';
+// This file pins the legacy mermaid 12 pipeline (merman, jsdom, positions,
+// translated messages): these two default to a project on the real mermaid 12.
+// The default pipeline, mermaid 13, is in validate13.test.ts.
+import { validateBlock, validateWithMermaidJS } from './helpers/legacy.js';
 import { makeMermaidProject } from './helpers/mermaid-project.js';
 
 function makeBlock(body: string): Block {
@@ -1138,7 +1138,7 @@ describe('validateBlock: bodies that always go to mermaid.js', () => {
 });
 
 describe('validateBlock: which bodies take the fast path', () => {
-  // A stub mermaid of the bundled version that rejects everything. The fast
+  // A stub mermaid of the tested mermaid 12 version that rejects everything. The fast
   // path never asks it, so `ok` says which path a body took: true when
   // merman's verdict was trusted, false when mermaid.js was consulted. Every
   // body below is one merman accepts.
@@ -1420,7 +1420,7 @@ describe('mapParserMessageLines', () => {
 describe('caller-supplied mermaid source', () => {
   const project = (baseDir: string) => ({ from: 'project', baseDir }) as const;
 
-  it('project mermaid can accept what bundled rejects', async () => {
+  it('project mermaid can accept what the tested 12 rejects', async () => {
     const src = project(
       await makeMermaidProject({ version: '12.9.0', accept: 'A-->' }),
     );
@@ -1430,7 +1430,7 @@ describe('caller-supplied mermaid source', () => {
     expect((await validateWithMermaidJS('graph TD\n  A-->')).ok).toBe(false);
   });
 
-  it('project mermaid can reject what bundled and merman accept', async () => {
+  it('project mermaid can reject what the tested 12 and merman accept', async () => {
     const src = project(
       await makeMermaidProject({ version: '12.9.0', accept: 'NEVER' }),
     );
@@ -1443,7 +1443,7 @@ describe('caller-supplied mermaid source', () => {
     expect(result.ok).toBe(false);
   });
 
-  it('exact bundled version keeps the fast path', async () => {
+  it('the tested mermaid 12 version keeps the fast path', async () => {
     const src = project(
       await makeMermaidProject({ version: '12.4.1', accept: 'NEVER' }),
     );

@@ -4,7 +4,7 @@
 
 A [textlint](https://textlint.org) rule that validates ` ```mermaid ` blocks as part of a textlint run. Uses the official `mermaid.parse()` API — catches real syntax errors, not just missing diagram-type keywords.
 
-textlint awaits a Promise returned from a rule, so — unlike ESLint, whose rules are synchronous — it runs the **full** async validator (merman + mermaid.js), the same engine the CLI uses. (A project on mermaid 13 can lint from ESLint too, with [`@mermaid-lint/eslint-plugin`](https://www.npmjs.com/package/@mermaid-lint/eslint-plugin): mermaid 13 validates synchronously once it is loaded.)
+textlint awaits a Promise returned from a rule, so — unlike ESLint, whose rules are synchronous — it runs the async validator (mermaid.js itself), the same engine the CLI uses. (A project on mermaid 13 can lint from ESLint too, with [`@mermaid-lint/eslint-plugin`](https://www.npmjs.com/package/@mermaid-lint/eslint-plugin): mermaid 13 validates synchronously once it is loaded.)
 
 **[Full docs and examples →](https://mermaidlint.com)**
 

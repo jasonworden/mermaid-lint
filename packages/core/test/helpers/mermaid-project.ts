@@ -56,11 +56,11 @@ ${parse}};
 }
 
 /**
- * Write a throwaway project whose `node_modules/mermaid` is the real mermaid
- * 13 that core installs for its tests (the `mermaid-13` dev dependency), and
- * return its directory. A junction, so Windows needs no privilege for it.
+ * Write a throwaway project whose `node_modules/mermaid` is a real mermaid
+ * that core installs, and return its directory. A junction, so Windows needs
+ * no privilege for it.
  */
-export async function makeMermaid13Project(): Promise<string> {
+async function linkRealMermaid(pkg: 'mermaid' | 'mermaid-12'): Promise<string> {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'mermaid-lint-')));
   await mkdir(join(dir, 'node_modules'));
   await writeFile(
@@ -68,10 +68,26 @@ export async function makeMermaid13Project(): Promise<string> {
     JSON.stringify({ name: 'fixture', dependencies: { mermaid: '*' } }),
   );
   const real = dirname(
-    createRequire(import.meta.url).resolve('mermaid-13/package.json'),
+    createRequire(import.meta.url).resolve(`${pkg}/package.json`),
   );
   await symlink(real, join(dir, 'node_modules', 'mermaid'), 'junction');
   return dir;
+}
+
+/**
+ * A throwaway project that installs the real mermaid 13: the copy core
+ * bundles, reached as a project's own.
+ */
+export function makeMermaid13Project(): Promise<string> {
+  return linkRealMermaid('mermaid');
+}
+
+/**
+ * A throwaway project that installs the real mermaid 12 the legacy pipeline
+ * is tested against (core's `mermaid-12` dev dependency).
+ */
+export function makeMermaid12Project(): Promise<string> {
+  return linkRealMermaid('mermaid-12');
 }
 
 /**

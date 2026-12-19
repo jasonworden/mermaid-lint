@@ -6,6 +6,7 @@ import { versionAbove } from './engine-versions.js';
 
 import {
   BUNDLED,
+  LEGACY_TESTED_VERSION,
   type LoadedMermaid,
   type Mermaid13Handle,
   type MermaidSetting,
@@ -95,11 +96,16 @@ function resolveEntry(source: MermaidSource): string {
   }
 }
 
+/** The major core bundles and validates with by default (`validate13.ts`). */
+const CURRENT_MAJOR = 13;
+
 /**
- * The other major a project may install: mermaid 13, validated by
- * `validate13.ts`. Experimental while 13 is in beta.
+ * The other major a project may install: mermaid 12, validated by the legacy
+ * pipeline in `validate.ts` (merman, jsdom, `preprocess.ts`, `explain/`).
+ * Kept so a repo whose renderer still runs 12 can lint with it; it goes when
+ * mermaid 12 support does.
  */
-const NEXT_MAJOR = 13;
+const LEGACY_MAJOR = 12;
 
 /** Resolve `source`, read its version, and enforce the supported majors. */
 function resolveSupported(source: MermaidSource): {
@@ -119,11 +125,10 @@ function resolveSupported(source: MermaidSource): {
       `cannot read the version of the project mermaid at ${entry}: ${msg}`,
     );
   }
-  const bundled = bundledVersion();
   const major = Number.parseInt(version, 10);
-  if (major !== Number.parseInt(bundled, 10) && major !== NEXT_MAJOR) {
+  if (major !== CURRENT_MAJOR && major !== LEGACY_MAJOR) {
     throw new MermaidSourceError(
-      `project mermaid ${version} is not supported; mermaid-lint supports ${Number.parseInt(bundled, 10)}.x (tested with ${bundled}) and ${NEXT_MAJOR}.x (experimental)`,
+      `project mermaid ${version} is not supported; mermaid-lint supports ${CURRENT_MAJOR}.x (tested with ${bundledVersion()}) and ${LEGACY_MAJOR}.x (legacy, tested with ${LEGACY_TESTED_VERSION})`,
     );
   }
   return { entry, version, major };
@@ -139,9 +144,10 @@ export function mermaidVersion(source: MermaidSource): string {
   return resolveSupported(source).version;
 }
 
-// mermaid calls DOMPurify.sanitize during parse for some diagram types.
+// mermaid 12 calls DOMPurify.sanitize during parse for some diagram types.
 // DOMPurify requires a DOM window at module-evaluation time, so we bootstrap
-// jsdom lazily before the first mermaid import via a dynamic import chain.
+// jsdom lazily before the first mermaid 12 import via a dynamic import chain.
+// mermaid 13 needs no DOM, so the default pipeline never gets here.
 // Memoised: concurrent first loads (two project copies, say) would otherwise
 // each pass the `window` check before either awaits jsdom, and build two.
 let _dom: Promise<void> | undefined;
@@ -189,8 +195,11 @@ async function load(
     major,
     bundledVersion: bundledVersion(),
     matchesBundled: version === bundledVersion(),
+    testedVersion:
+      major === LEGACY_MAJOR ? LEGACY_TESTED_VERSION : bundledVersion(),
+    fastPath: version === LEGACY_TESTED_VERSION,
   };
-  if (major === NEXT_MAJOR) {
+  if (major === CURRENT_MAJOR) {
     // mermaid 13 needs no DOM. `createMermaid` gives an instance with its own
     // registry, so nothing here touches the project's default instance.
     const mod = await import(pathToFileURL(entry).href);
@@ -198,7 +207,7 @@ async function load(
       typeof mod.createMermaid === 'function' ? mod.createMermaid() : undefined;
     if (typeof mermaid?.parse !== 'function') {
       throw new MermaidSourceError(
-        `project mermaid ${version} at ${entry} does not export createMermaid`,
+        `mermaid ${version} at ${entry} does not export createMermaid`,
       );
     }
     return { mermaid, ...loaded };
@@ -262,24 +271,20 @@ const THEMES = [
 ];
 
 /**
- * Load the project's mermaid 13 with every diagram type and theme preloaded,
- * so {@link validateWithMermaid13Sync} can run with no await. It makes an
- * instance of its own and never loads jsdom, merman or the bundled mermaid 12.
+ * Load a mermaid 13 (the bundled copy, or a project's) with every diagram
+ * type and theme preloaded, so {@link validateWithMermaid13Sync} can run with
+ * no await. It makes an instance of its own and never loads jsdom or merman.
  *
  * @public
- * @throws {MermaidSourceError} unless `source` is a project with mermaid 13.
+ * @throws {MermaidSourceError} if `source` is a project on mermaid 12.
  */
 export async function preloadMermaid13(
   source: MermaidSource,
 ): Promise<Mermaid13Handle> {
   const { entry, version, major } = resolveSupported(source);
-  if (source.from !== 'project' || major !== NEXT_MAJOR) {
-    const found =
-      source.from === 'project'
-        ? `found ${version} at ${entry}`
-        : `the bundled mermaid is ${Number.parseInt(version, 10)}`;
+  if (major !== CURRENT_MAJOR) {
     throw new MermaidSourceError(
-      `the synchronous validator needs mermaid ${NEXT_MAJOR} in the project; ${found}`,
+      `the synchronous validator needs mermaid ${CURRENT_MAJOR}; found ${version} at ${entry}`,
     );
   }
   const mod = await import(pathToFileURL(entry).href);
@@ -291,7 +296,7 @@ export async function preloadMermaid13(
     typeof mermaid.getRegisteredDiagramsMetadata !== 'function'
   ) {
     throw new MermaidSourceError(
-      `project mermaid ${version} at ${entry} does not support synchronous validation`,
+      `mermaid ${version} at ${entry} does not support synchronous validation`,
     );
   }
   const types = (mermaid.getRegisteredDiagramsMetadata() as { id: string }[])
@@ -302,7 +307,7 @@ export async function preloadMermaid13(
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     throw new MermaidSourceError(
-      `project mermaid ${version} at ${entry} failed to preload its diagram types: ${msg}`,
+      `mermaid ${version} at ${entry} failed to preload its diagram types: ${msg}`,
     );
   }
   await Promise.all(

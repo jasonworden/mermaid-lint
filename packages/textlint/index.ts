@@ -73,8 +73,7 @@ function readMermaid(mermaid: unknown): MermaidSetting | undefined {
 /**
  * textlint rule that validates Mermaid code blocks. Unlike ESLint, textlint
  * awaits a Promise returned from a node handler, so the rule can run core's
- * fully async validator (merman + mermaid.js) — see issue #39 for the ESLint
- * limitation. Validation, semantic checks, and line mapping all come from the
+ * async validator (mermaid.js) — see issue #39 for the ESLint limitation. Validation, semantic checks, and line mapping all come from the
  * shared `@mermaid-lint/core` Markdown adapter.
  *
  * The rule is also a textlint **fixer**: `textlint --fix` applies the same

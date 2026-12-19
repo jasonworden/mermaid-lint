@@ -9,11 +9,10 @@ per check.
 
 **[Full docs and examples →](https://mermaidlint.com)**
 
-## Experimental: mermaid 13 only
+## Beta: mermaid 13 only
 
-This plugin is **experimental**, and it is published as an npm prerelease
-under the `beta` dist-tag. It works only with **mermaid 13**, which is itself a
-beta upstream:
+This plugin is a **beta**, published as an npm prerelease under the `beta`
+dist-tag. It works only with **mermaid 13**:
 
 - It validates with the mermaid installed in your project, never a bundled
   copy. A project with no mermaid, or with mermaid 12, gets an error from
@@ -23,10 +22,11 @@ beta upstream:
   your config awaits `preload()` once, and why mermaid 12 is not supported
   (see [Parsing vs. linting](https://github.com/jasonworden/mermaid-lint/blob/main/docs/parsing-vs-linting.md#why-this-distinction-drives-the-integration-design)).
 - Its verdicts are mermaid 13's, and can differ from mermaid 12's. See
-  [mermaid 13 (beta)](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md).
+  [mermaid 13](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md).
 
-The CLI and the other integrations lint with mermaid 12 by default, and with
-mermaid 13 when you set `"mermaid": "project"`.
+The CLI and the other integrations lint with mermaid 13 too: the copy
+mermaid-lint bundles, or your project's when you set `"mermaid": "project"`.
+This plugin always uses your project's.
 
 How it is built, and why each choice was made:
 [ESLint plugin design](../../docs/eslint-plugin-design.md).
@@ -34,7 +34,7 @@ How it is built, and why each choice was made:
 ## Install
 
 ```bash
-npm install --save-dev eslint @eslint/markdown @mermaid-lint/eslint-plugin@beta mermaid@v13-beta
+npm install --save-dev eslint @eslint/markdown @mermaid-lint/eslint-plugin@beta mermaid@13
 ```
 
 Install the plugin with its `@beta` tag: its releases are published only under

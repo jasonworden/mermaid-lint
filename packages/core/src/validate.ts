@@ -114,9 +114,9 @@ export type ValidationResult =
 export interface ValidateOptions {
   /**
    * Which `mermaid` gives the verdict (see `mermaidSource`). Defaults to the
-   * copy core bundles. Anything but the exact bundled version also turns off
-   * the merman fast path, since merman's verdicts were only checked against
-   * that one.
+   * copy core bundles, a mermaid 13. A project on mermaid 12 gets the legacy
+   * pipeline, where merman answers first only for the one 12 release its
+   * verdicts were checked against.
    */
   mermaid?: MermaidSource;
 }
@@ -521,7 +521,8 @@ async function runMermaidValidation(
   // Outside the try: a source that cannot load is the caller's problem to
   // report, not a verdict on this diagram.
   const { mermaid, major } = await host().loadMermaid(source);
-  // mermaid 13 is a different parser with its own error shape (#229).
+  // mermaid 13, the default: a different parser with its own error shape
+  // (#229). Everything below is the legacy mermaid 12 pipeline.
   if (major === 13) return validateWithMermaid13(mermaid, body);
   try {
     await mermaid.parse(body, { suppressErrors: false });
@@ -603,9 +604,10 @@ async function runMermaidValidation(
 }
 
 /**
- * Validate raw diagram source with mermaid.js (the bundled copy unless
+ * Validate raw diagram source with mermaid.js (the bundled mermaid 13 unless
  * `options.mermaid` names another), the authoritative engine for error
- * location and final verdict. Boots a jsdom window lazily on first call.
+ * location and final verdict. A project on mermaid 12 boots a jsdom window
+ * lazily on first call; mermaid 13 needs none.
  * Returns a syntax error without semantic warnings; use {@link validateBlock}
  * for the full pipeline.
  *
@@ -1270,13 +1272,14 @@ function withinBody(body: string, error: ValidationError): ValidationError {
 
 /**
  * Validate an extracted {@link Block} end to end: structural checks (unclosed /
- * empty fence), semantic warnings, then the fast Rust (`merman`) parser with a
- * mermaid.js fallback for anything merman rejects. mermaid.js is treated as
- * authoritative on the final verdict.
+ * empty fence), semantic warnings, then mermaid.js, whose verdict is final.
  *
- * Bodies that fail `mermanVerdictIsTrustworthy` skip the fast path and always
- * consult mermaid.js, because merman claims to accept input it never really
- * parsed.
+ * By default that is the bundled mermaid 13, which parses every block itself.
+ * A project on mermaid 12 gets the legacy pipeline: the fast Rust (`merman`)
+ * parser first, with mermaid.js as the fallback for anything merman rejects.
+ * There, bodies that fail `mermanVerdictIsTrustworthy` skip the fast path and
+ * always consult mermaid.js, because merman claims to accept input it never
+ * really parsed.
  *
  * @param block - The block to validate.
  * @param rules - Resolved per-rule severities for the semantic pass. Defaults
@@ -1284,9 +1287,8 @@ function withinBody(body: string, error: ValidationError): ValidationError {
  * @param index - Suppression index to consult for semantic findings. Forwarded
  *   to {@link checkSemantics}.
  * @param options - Which `mermaid` gives the verdict (see
- *   {@link ValidateOptions}). Any version but the bundled one skips the fast
- *   path, so mermaid.js decides every block. Structural defects are reported
- *   without loading it.
+ *   {@link ValidateOptions}). Structural defects are reported without
+ *   loading it.
  * @returns A {@link ValidationResult} carrying the verdict and any warnings.
  * @throws `MermaidSourceError` if `options.mermaid` cannot be loaded.
  * @public
@@ -1301,18 +1303,16 @@ export async function validateBlock(
   if (prepared.settled) return prepared.settled;
   const { warnings, parsed } = prepared;
 
-  // A project source is loaded before merman runs, so an unusable one fails
-  // every block, not only those merman happens to reject. The bundled copy
-  // stays lazy: a block merman settles never imports it.
+  // Loaded before anything parses, so an unusable source fails every block,
+  // not only those merman happens to reject.
   const source = options.mermaid ?? BUNDLED;
-  const matchesBundled =
-    source.from === 'bundled' ||
-    (await host().loadMermaid(source)).matchesBundled;
+  const { fastPath } = await host().loadMermaid(source);
 
-  // merman's acceptances were only checked against the bundled mermaid, so
-  // any other version decides every block itself, and merman is not run.
+  // Legacy mermaid 12 only. merman's acceptances were checked against one 12
+  // release, so it answers for that one alone; mermaid 13 and every other 12
+  // decide each block themselves, and merman is not run.
   if (
-    matchesBundled &&
+    fastPath &&
     (await host().validateWithMerman(parsed)).valid &&
     mermanVerdictIsTrustworthy(parsed)
   ) {
@@ -1320,9 +1320,9 @@ export async function validateBlock(
     return { ok: true, warnings };
   }
 
-  // Any non-valid result (parse error, unsupported type, panic) —
-  // fall back to mermaid.js which is authoritative for error location and final verdict.
-  // If mermaid.js accepts it, trust mermaid.js (merman may be stricter on edge cases).
+  // mermaid.js is authoritative for error location and the final verdict. On
+  // the legacy pipeline this is also the fallback for anything merman did not
+  // accept (it may be stricter than mermaid on edge cases).
   return afterParse(
     block.body,
     await runMermaidValidation(parsed, source),
@@ -1334,8 +1334,8 @@ export async function validateBlock(
  * The synchronous twin of {@link validateBlock}, for hosts that cannot await
  * (an ESLint rule): the same structural checks, semantic pass and post-parse
  * steps, with a preloaded mermaid 13 as the only parser. It never asks the
- * host to run merman or load a mermaid, so it loads no jsdom, merman or
- * bundled mermaid. (The semantic pass still reads `host().files`, for
+ * host to run merman or load a mermaid, so it loads no jsdom or merman. (The
+ * semantic pass still reads `host().files`, for
  * `click-target-not-found`, as it does on the async path.)
  *
  * @param block - The block to validate.
