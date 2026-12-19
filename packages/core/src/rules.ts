@@ -139,6 +139,7 @@ export type RuleId =
   | 'railroad-duplicate-rule'
   | 'zenuml-late-alias'
   | 'zenuml-empty-group'
+  | 'yaml-folded-line-break'
   | 'embedded-config-ignored'
   | 'require-acc-title'
   | 'low-contrast-style'
@@ -248,6 +249,7 @@ export type RuleDocsScope =
   | 'venn-beta'
   | 'wardley-beta'
   | 'xychart-beta'
+  | 'yaml'
   | 'zenuml';
 
 /**
@@ -1357,6 +1359,14 @@ export const RULE_METADATA = {
     description:
       'A ZenUML `group` with no participants; mermaid 13 does not draw it',
     docsScope: 'zenuml',
+    majors: [13],
+  },
+  // The YAML diagram is bundled by mermaid 13 only.
+  'yaml-folded-line-break': {
+    defaultSeverity: 'warn',
+    description:
+      'A YAML folded block scalar (`>`) whose value keeps a line break, as the default `>` does at its end; mermaid 13 draws the break as a visible `\\n`',
+    docsScope: 'yaml',
     majors: [13],
   },
   // Embedded diagrams (`mermaid <id> { ... }` in a flowchart or state

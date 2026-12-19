@@ -47,7 +47,7 @@ diagram type, and each rule's page names the types it checks.
 | [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase-beta` | Experimental, [note](#use-case) |
 | [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | Stable, [note](#zenuml) |
 | [JSON](https://mermaid.js.org/syntax/json.html) | `json` / `json-beta` | Syntax only, [note](#json-and-yaml) |
-| [YAML](https://mermaid.js.org/syntax/json.html) | `yaml` / `yaml-beta` | Syntax only, [note](#json-and-yaml) |
+| [YAML](https://mermaid.js.org/syntax/json.html) | `yaml` / `yaml-beta` | Stable, [note](#json-and-yaml) |
 
 *Experimental* is every `*-beta` keyword. The
 [`no-experimental`](https://mermaidlint.com/rules/no-experimental/) rule warns
@@ -120,15 +120,22 @@ its defect. See
 ### JSON and YAML
 
 New in mermaid 13, which draws a JSON or YAML document as a tree, and in beta
-there. A block gets mermaid's own verdict; mermaid-lint has no semantic rules
-for either, and `fmt` leaves them as written. `no-experimental` flags the
+there. A block gets mermaid's own verdict, and `fmt` leaves them as written.
+JSON has no semantic rules, and YAML has one. `no-experimental` flags the
 `json-beta` and `yaml-beta` spellings. mermaid 12 has neither, and reports
 each as an unknown diagram type.
 
-No rule was added because none was needed. Probing mermaid 13.0.0 found
-nothing it accepts and draws wrong without saying so: a duplicate key, in
-JSON or YAML, nested or escaped, gets a warning with a position
-(`JSON_DUPLICATE_KEY`), which mermaid-lint reports as
+mermaid 13.0.0 draws a string on one line, with each line break in it shown
+as a visible `\n`, unless the string is a literal block (`|`), whose lines it
+draws one under another. A folded block (`>`) keeps a line break at its end
+unless it strips it (`>-`), and keeps one for a blank line or a line indented
+deeper than the first, so its value is drawn with a stray `\n`:
+[`yaml-folded-line-break`](https://mermaidlint.com/rules/yaml-folded-line-break/)
+reports it.
+
+Probing found nothing else mermaid accepts and draws wrong without saying so:
+a duplicate key, in JSON or YAML, nested or escaped, gets a warning with a
+position (`JSON_DUPLICATE_KEY`), which mermaid-lint reports as
 `mermaid/JSON_DUPLICATE_KEY`, a code of
 [`mermaid-warnings`](https://mermaidlint.com/rules/mermaid-warnings/), and so
 do a `class`, `style` or fold naming a path that does not exist. Comments,

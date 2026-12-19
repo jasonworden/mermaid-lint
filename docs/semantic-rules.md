@@ -97,6 +97,7 @@ The groups are `RULE_GROUPS` in `packages/core/src/rules.ts`, and
 | Event modeling | [`eventmodeling-undefined-frame`](https://mermaidlint.com/rules/eventmodeling-undefined-frame/) (`error`; `off` on mermaid 13), [`eventmodeling-invalid-flow`](https://mermaidlint.com/rules/eventmodeling-invalid-flow/) |
 | Railroad diagram | [`railroad-duplicate-rule`](https://mermaidlint.com/rules/railroad-duplicate-rule/) (`off` on mermaid 13) |
 | ZenUML | [`zenuml-late-alias`](https://mermaidlint.com/rules/zenuml-late-alias/), [`zenuml-empty-group`](https://mermaidlint.com/rules/zenuml-empty-group/) |
+| YAML | [`yaml-folded-line-break`](https://mermaidlint.com/rules/yaml-folded-line-break/) |
 | Embedded diagrams | [`embedded-config-ignored`](https://mermaidlint.com/rules/embedded-config-ignored/) |
 | Accessibility | [`require-acc-title`](https://mermaidlint.com/rules/require-acc-title/) (`off`), [`low-contrast-style`](https://mermaidlint.com/rules/low-contrast-style/) |
 | Mermaid's own warnings | [`mermaid-warnings`](https://mermaidlint.com/rules/mermaid-warnings/) |

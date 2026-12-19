@@ -139,6 +139,7 @@ import {
   xychartNoSeries,
   xychartSeriesLengthMismatch,
 } from './rules/xychart.js';
+import { yamlFoldedLineBreak } from './rules/yaml.js';
 import { zenumlEmptyGroup, zenumlLateAlias } from './rules/zenuml.js';
 import type { Rule } from './types.js';
 
@@ -246,6 +247,7 @@ export const RULES: Rule[] = [
   zenumlLateAlias,
   zenumlEmptyGroup,
   embeddedConfigIgnored,
+  yamlFoldedLineBreak,
   requireAccTitle,
   lowContrastStyle,
 ];

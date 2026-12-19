@@ -32,6 +32,7 @@ import { treeviewExamples } from './treeview.js';
 import { vennExamples } from './venn.js';
 import { wardleyExamples } from './wardley.js';
 import { xychartExamples } from './xychart.js';
+import { yamlExamples } from './yaml.js';
 import { zenumlExamples } from './zenuml.js';
 
 /**
@@ -78,6 +79,7 @@ const GROUPS: readonly [
   ['eventmodeling', 'Event modeling', eventmodelingExamples],
   ['railroad', 'Railroad diagram', railroadExamples],
   ['zenuml', 'ZenUML', zenumlExamples],
+  ['yaml', 'YAML', yamlExamples],
   ['embedded', 'Embedded diagrams', embeddedExamples],
   ['accessibility', 'Accessibility', accessibilityExamples],
   ['mermaid', "Mermaid's own warnings", mermaidExamples],
@@ -120,6 +122,7 @@ export const RULE_EXAMPLES = {
   ...eventmodelingExamples,
   ...railroadExamples,
   ...zenumlExamples,
+  ...yamlExamples,
   ...embeddedExamples,
   ...accessibilityExamples,
   ...mermaidExamples,

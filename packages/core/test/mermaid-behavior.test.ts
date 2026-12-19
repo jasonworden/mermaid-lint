@@ -1872,6 +1872,18 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
       await drawn13('zenuml\n  group Backend { A }\n  A->B: hi'),
     ).toContain('Backend');
   }, 30_000);
+  it('draws a line break in a YAML folded block as a visible `\\n`, and a literal block line by line', async () => {
+    // What `yaml-folded-line-break` says; mermaid warns about it neither.
+    const clip = 'yaml\na: >\n  b\n  c';
+    expect(await drawn13(clip)).toContain('b c\\n');
+    expect(await parseWarnings13(clip)).toEqual([]);
+    expect(await drawn13('yaml\na: >-\n  b\n\n  c')).toContain('b\\nc');
+    expect(await drawn13('yaml\na: >-\n  b\n  c')).toContain('b c');
+    const literal = await drawn13('yaml\na: |\n  b\n  c');
+    expect(literal).toEqual(expect.arrayContaining(['b', 'c']));
+    expect(literal.join(' ')).not.toContain('\\n');
+  }, 30_000);
+
   /** What mermaid 13 draws for a pie embedded in a flowchart. */
   async function renderEmbedded(before: string, rows = '') {
     const mermaid = await bundled13();
