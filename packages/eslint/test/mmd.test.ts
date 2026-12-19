@@ -9,6 +9,7 @@ import {
   lintDocumentSync,
   mermaidSource,
   preloadMermaid13,
+  resolveRules,
 } from '@mermaid-lint/core';
 import { ESLint, type Linter } from 'eslint';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -164,6 +165,35 @@ describe('the mermaid language on .mmd files', () => {
     ).toEqual([
       ['mermaid-lint/pie-duplicate-label', 6, 1],
       ['mermaid-lint/mermaid-warnings', 10, 1],
+    ]);
+  });
+
+  // KNOWN GAP: the plugin runs one pass with every core rule on, so core sees
+  // `pie-duplicate-label` report the line and leaves mermaid's
+  // PIE_DUPLICATE_SLICE out. With that rule off in ESLint, nothing reports
+  // the defect, where core (and so the CLI) with it off reports
+  // `mermaid-warnings`. Documented in the README ("`mermaid-warnings` and the
+  // shared pass").
+  it('reports nothing for a defect an own rule also reports, when that rule is off (known gap)', async () => {
+    const text = 'pie\n  "x" : 1\n  "x" : 2\n';
+    const off = [
+      ...plugin.configs.recommended,
+      { rules: { 'mermaid-lint/pie-duplicate-label': 'off' as const } },
+    ];
+    expect(await lint(text, 'a.mmd', off)).toEqual([]);
+    expect((await lint(text)).map((m) => m.ruleId)).toEqual([
+      'mermaid-lint/pie-duplicate-label',
+    ]);
+    const handle = await preloadMermaid13(mermaidSource('bundled', cwd));
+    const cliLike = lintDocumentSync(
+      'a.mmd',
+      text,
+      handle,
+      {},
+      resolveRules({ rules: { 'pie-duplicate-label': 'off' } }),
+    );
+    expect(cliLike.blocks[0].diagnostics.map((d) => d.ruleId)).toEqual([
+      'mermaid-warnings',
     ]);
   });
 

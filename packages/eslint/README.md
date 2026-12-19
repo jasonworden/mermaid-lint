@@ -118,6 +118,7 @@ rule id:
 | --- | --- |
 | `mermaid-lint/syntax` | mermaid rejects the diagram (it won't render), and every finding no other rule owns, such as an empty or unclosed fence |
 | `mermaid-lint/<rule-id>` | one [semantic rule](https://mermaidlint.com/rules/), such as `mermaid-lint/no-self-loop` |
+| `mermaid-lint/mermaid-warnings` | a warning mermaid 13 returns for a diagram it parses, with mermaid's code (`warn` under `configs.recommended`; see [below](#mermaid-warnings-and-the-shared-pass)) |
 | `mermaid-lint/suppression-malformed`, `mermaid-lint/suppression-unknown-rule`, `mermaid-lint/suppression-unused` | a broken, unknown or unused `mermaid-lint-disable` directive (`warn` under `configs.recommended`) |
 
 Two configs:
@@ -238,6 +239,20 @@ with no start, a trailing comma after a task's last field, too many fields):
 gantt tasks when it renders. On those, ESLint reports an error the CLI does
 not, and the diagram would not render. See
 [The synchronous path](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#the-synchronous-path).
+
+### `mermaid-warnings` and the shared pass
+
+The plugin lints each file in one pass with every core rule on, and each
+ESLint rule reports only its own findings. Core leaves a mermaid warning out
+where one of its own rules reports the same defect on the same line (a
+repeated pie label is both mermaid's `PIE_DUPLICATE_SLICE` and
+`pie-duplicate-label`), so the defect is reported once. In that pass the
+specific rule always runs, so the warning is always left out: if you turn
+the specific rule `off` in ESLint (`mermaid-lint/pie-duplicate-label` here),
+nothing reports that defect. The CLI, with that rule `off`, would report it
+as `mermaid-warnings`. To see it, leave the specific rule on, or run the
+CLI. The pairs are `MERMAID_WARNING_OVERLAPS` in
+`packages/core/src/validate13.ts`.
 
 ## Not supported
 
