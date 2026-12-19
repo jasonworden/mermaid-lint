@@ -185,9 +185,12 @@ function frontmatterConfigKeys(lines: string[]): [string, number][] {
   return out;
 }
 
-/** The object a one-line `%%{init: …}%%` or `%%{initialize: …}%%` sets. */
-function directiveObject(line: string): string | undefined {
-  const text = line.trim();
+/**
+ * The object an `%%{init: …}%%` or `%%{initialize: …}%%` directive sets, from
+ * the directive's text (on one line or several, joined).
+ */
+function directiveObject(directive: string): string | undefined {
+  const text = directive.trim();
   if (!text.startsWith('%%{') || !text.endsWith('}%%')) return undefined;
   const inner = text.slice(3, -3).trim();
   const name = inner.startsWith('initialize')
@@ -202,14 +205,22 @@ function directiveObject(line: string): string | undefined {
   return object.startsWith('{') && object.endsWith('}') ? object : undefined;
 }
 
-/** Each top-level key an `init` directive sets, with its body line. */
+/**
+ * Each top-level key an `init` directive sets, with the body line it opens
+ * on. A directive runs from a line starting `%%{` to the first line ending
+ * `}%%`, which may be a later one: mermaid 13 reads one split over lines.
+ * Each line is read once.
+ */
 function directiveConfigKeys(lines: string[]): [string, number][] {
   const out: [string, number][] = [];
-  lines.forEach((line, i) => {
-    const object = directiveObject(line);
-    if (object === undefined) return;
-    for (const key of topLevelKeys(object)) out.push([key, i + 1]);
-  });
+  for (let i = 0; i < lines.length; i++) {
+    if (!lines[i].trimStart().startsWith('%%{')) continue;
+    const start = i;
+    while (i < lines.length - 1 && !lines[i].trimEnd().endsWith('}%%')) i++;
+    const object = directiveObject(lines.slice(start, i + 1).join('\n'));
+    if (object === undefined) continue;
+    for (const key of topLevelKeys(object)) out.push([key, start + 1]);
+  }
   return out;
 }
 

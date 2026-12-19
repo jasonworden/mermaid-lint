@@ -20,12 +20,14 @@ import {
   severityOn,
 } from './rules.js';
 import {
+  EMBED_AFTER_SEMICOLON,
   commonIndent,
   findEmbeddedDiagrams,
   isDroppedComment,
 } from './semantic/embedded.js';
 import type { SemanticRelated, SemanticWarning } from './semantic/index.js';
 import type { SuppressionIndex } from './suppress.js';
+import { detectDiagramType } from './type-detect.js';
 import type { ValidationError } from './validate.js';
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -911,7 +913,8 @@ function placeInHost(
 ): ValidationError {
   if (error.structural || !mayEmbed(body)) return error;
   const lines = body.split('\n');
-  for (const embed of findEmbeddedDiagrams(lines)) {
+  const afterSemicolon = EMBED_AFTER_SEMICOLON.has(detectDiagramType(body));
+  for (const embed of findEmbeddedDiagrams(lines, afterSemicolon)) {
     let thrown: unknown;
     try {
       renderSync(embed.body);

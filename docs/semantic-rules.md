@@ -49,8 +49,9 @@ host's rules read the block as the node `<id>` it is drawn as. A folded
 block (`<id>@{ view: collapsed }`) is not checked, since mermaid draws it as
 its node alone and never parses it. As in mermaid, `%%` comment lines do not
 count when finding a block's closing `}`, and a block nests at most four
-deep. An opener written after a `;` on a flowchart line is not recognized,
-so its block is read as part of the host.
+deep. An opener written after a `;` on a line is recognized in a flowchart
+(and `graph` and `swimlane-beta`), as mermaid reads it there; a state
+diagram rejects one.
 
 ## Rule Reference
 

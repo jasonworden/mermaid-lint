@@ -11,6 +11,7 @@ import {
 import { type SuppressionIndex, buildSuppressionIndex } from '../suppress.js';
 import { detectDiagramType } from '../type-detect.js';
 import {
+  EMBED_AFTER_SEMICOLON,
   EMBED_HOSTS,
   MAX_EMBED_DEPTH,
   findEmbeddedDiagrams,
@@ -183,14 +184,13 @@ function checkBlock(
   const lines = block.body.split('\n');
   const embeds =
     major >= 13 && EMBED_HOSTS.has(block.type)
-      ? findEmbeddedDiagrams(lines)
+      ? findEmbeddedDiagrams(lines, EMBED_AFTER_SEMICOLON.has(block.type))
       : [];
   if (embeds.length === 0) {
     return runRules(block, rules, major, embedded, isSuppressed);
   }
   for (const e of embeds) {
-    const indent = /^\s*/.exec(lines[e.opener - 1])?.[0] ?? '';
-    lines[e.opener - 1] = `${indent}${e.id}`;
+    lines[e.opener - 1] = e.hostLine;
     for (let n = e.opener; n < e.close; n++) lines[n] = '';
   }
   const out = runRules(

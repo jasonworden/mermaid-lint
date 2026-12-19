@@ -130,6 +130,34 @@ describe('embedded diagrams in the semantic pass', () => {
     expect(only(block(body), 'pie-duplicate-label')).toEqual([]);
   });
 
+  // mermaid 13.0.0 reads a block opened after a `;` in a flowchart (and
+  // graph and swimlane-beta), not in a state diagram, which rejects it.
+  it('reads a block opened after a `;` in a flowchart', () => {
+    const body = [
+      'flowchart LR',
+      '  A --> B; mermaid chart {',
+      '    pie',
+      '      "x" : 1',
+      '      "x" : 2',
+      '  }',
+    ].join('\n');
+    expect(only(block(body), 'pie-duplicate-label').map((w) => w.line)).toEqual(
+      [5],
+    );
+    // The host keeps what precedes the `;`, and reads the block as `chart`.
+    expect(findEmbeddedDiagrams(body.split('\n'), true)).toMatchObject([
+      { id: 'chart', opener: 2, close: 6, hostLine: '  A --> B; chart' },
+    ]);
+    expect(findEmbeddedDiagrams(body.split('\n'))).toEqual([]);
+    // A `;` in a quoted label opens nothing; one after it does.
+    expect(findEmbeddedDiagrams(['  A["x; mermaid c {', '  }'], true)).toEqual(
+      [],
+    );
+    expect(
+      findEmbeddedDiagrams(['  A["x; mermaid c {"]; mermaid d {', '  }'], true),
+    ).toMatchObject([{ id: 'd', hostLine: '  A["x; mermaid c {"]; d' }]);
+  });
+
   it('skips a folded block, whose inner diagram mermaid never parses', () => {
     for (const fold of [
       '  chart@{ view: collapsed }',
@@ -322,6 +350,24 @@ describe('embedded-config-ignored rule', () => {
         warnings.map((w) => w.line),
         directive,
       ).toEqual([4]);
+    }
+  });
+
+  // mermaid 13.0.0 reads a directive split over lines, and warns
+  // EMBED_CONFIG_IGNORED for it as for a one-line directive.
+  it('reads an init directive split over lines, at its first line', () => {
+    for (const directive of [
+      '%%{init: {\n  "theme": "dark"\n}}%%',
+      '%%{\n  init: {"theme": "dark", "pie": {"textPosition": 0.5}}\n}%%',
+    ]) {
+      const warnings = only(
+        host(`${directive}\npie\n  "x" : 1`),
+        'embedded-config-ignored',
+      );
+      expect(
+        warnings.map((w) => [w.line, w.message.includes('"theme"')]),
+        directive,
+      ).toEqual([[4, true]]);
     }
   });
 
