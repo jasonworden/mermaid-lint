@@ -464,6 +464,15 @@ describe('config', () => {
     );
   });
 
+  it("trims a todayMarker's space on a fence's last line, which fmt keeps", async () => {
+    const src = '```mermaid\ngantt\n    todayMarker off \n```\n';
+    const dir = project({ 'a.md': src });
+    expect(fmtRun(dir, ['a.md']).written['a.md']).toBe(src);
+    expect(await format(join(dir, 'a.md'), src)).toBe(
+      '```mermaid\ngantt\n    todayMarker off\n```\n',
+    );
+  });
+
   it('fails the file on an invalid config, as fmt exits 2', async () => {
     const dir = project({}, { fmt: { indent: 9 } } as MermaidLintConfig);
     await expect(

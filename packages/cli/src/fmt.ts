@@ -15,9 +15,12 @@ export function printFmtHelp(
   out.write(`Usage: mermaid-lint fmt [--check] [--diff] [--indent <n|tab>] [--quiet] [--all] [--changed | --since <ref>] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [paths...] [-]
 
 Lay out Mermaid diagrams: indent statements under the header and blocks by
-nesting, trim trailing whitespace where mermaid does not read it, and collapse
-runs of blank lines. Only whitespace changes, so a formatted diagram renders
-as the original did. Indents flowchart, graph, swimlane, sequenceDiagram,
+nesting, trim trailing whitespace in the types whose lexers never read it
+(C4, block-beta, pie, gitGraph, packet, architecture, radar, info, cynefin,
+usecase, wardley and zenuml; every other type keeps it), and collapse runs of
+blank lines (xychart keeps them). Only whitespace changes, so a formatted
+diagram renders as the original did. Indents flowchart, graph, flowchart-elk,
+swimlane, sequenceDiagram,
 stateDiagram, classDiagram, block-beta, erDiagram, C4, requirementDiagram,
 gantt, journey, timeline, pie, gitGraph, quadrantChart, xychart, packet,
 architecture, radar, info, cynefin, wardley, usecase, agentflow and zenuml.
@@ -25,7 +28,9 @@ Only collapses blank lines in sankey. Types whose indentation is structure
 (mindmap, kanban, treeView, ishikawa, treemap, venn), eventmodeling, railroad,
 json and yaml, frontmatter and multi-line text are left as they are. A diagram fmt cannot lay out safely (unbalanced blocks,
 an open string, a block-beta block or end sharing a line, a fenced block
-lacking the fence's indentation or mixing CRLF and LF, an unclosed fence) is
+lacking the fence's indentation or mixing CRLF and LF, a lone CR, U+2028 or
+the like outside a string, a result past mermaid's 50,000-character
+maxTextSize, an unclosed fence) is
 left as it is, with a "note: <file>:<line>: left unformatted: <reason>" on
 stderr. Files are found as mermaid-lint finds them, and the config file's
 "files", "ignore", "extensions" and "fences" apply.

@@ -111,8 +111,10 @@ and `prettier --check` can disagree on a file:
   alone either way; what changes is Prettier's reading of the Markdown, which
   is what it does without this plugin too.
 - **Trailing whitespace on a fence's last line.** `fmt` keeps the tail of
-  every line in some types (gantt, journey, timeline, quadrantChart, xychart,
-  sankey and agentflow), because their parsers read it. Prettier's Markdown
+  every line in most types (all but C4, block-beta, pie, gitGraph, packet,
+  architecture, radar, info, cynefin, usecase, wardley and zenuml), because
+  their parsers can read it: a gantt `todayMarker off ` on the last line loses
+  its space, and with it the marker. Prettier's Markdown
   printer ends the fence's body with a line break of its own, which trims
   the last line, so `prettier --check` asks to drop a tail that `fmt --check`
   keeps. Why not fixed: the trim happens after the plugin returns, in a

@@ -411,14 +411,18 @@ and `fmt` each still work on their own.
     `radar-beta` / `radar` and `info`
 - leaves the indentation of `sankey-beta` / `sankey` as it is: a row's first
   field starts the line
-- trims trailing whitespace, except where mermaid reads it: after a flowchart
-  `subgraph` header (`subgraph S ` gets a generated id rather than `S`), on a
-  flowchart `linkStyle` line, on a `classDiagram` `style` line, on an
-  `erDiagram` `classDef` or `style` line, on a C4 `title` line, on a wardley
-  line with a link label (`A -> B; label`), and on every line of `gantt`,
-  `journey`, `timeline`, `quadrantChart`, `xychart`, `sankey` and
-  `agentflow`, whose parsers read it in too many places to list (a gantt task
-  `A : ` parses only with its trailing space, and `todayMarker off ` draws the
+- trims trailing whitespace only in the types whose lexers skip it and end a
+  statement at the line break: C4 (but not on a `title` line, whose text keeps
+  it), `block-beta`, `pie`, `gitGraph`, `packet`, `architecture`, `radar`,
+  `info`, `cynefin`, `usecase`, `wardley` (but not on a line with a link
+  label, `A -> B; label`) and `zenuml` (but not on a `//` comment), and never
+  on a line holding a `%%` comment or directive. Every other type keeps the
+  tail of every line, because its lexer can read it: a blank before the line
+  break lets a statement run on into the next line (state `A --> `,
+  sequence `A->> `, class or ER `A --> B : `, a flowchart
+  `classDef c fill:#f00, `), and in some it is text (a flowchart
+  `subgraph S ` gets a generated id rather than `S`; a gantt task `A : `
+  parses only with its trailing space, and `todayMarker off ` draws the
   marker)
 - collapses runs of blank lines into one, except in `xychart`, whose parser
   counts them, and drops blank lines at the start and end of a diagram

@@ -96,8 +96,8 @@ discovered file (no `--changed`, `--since`, or `--cache`). See
 Run `npx mermaid-lint fmt` to lay out diagrams: indent each statement under
 its diagram's header and each block by nesting (subgraphs, sequence blocks,
 state composites, class bodies, gantt and journey sections, and the like),
-trim trailing whitespace where mermaid does not read it, and collapse blank
-lines, in every type whose indentation means nothing to mermaid. Types where
+trim trailing whitespace in the types whose parsers never read it, and
+collapse blank lines, in every type whose indentation means nothing to mermaid. Types where
 it does (mindmap, kanban, treeView, ishikawa, treemap, venn) and data types
 are left alone. Only whitespace changes, so diagrams render as before. Use
 `fmt --check` in CI (`fmt --diff` also prints what would change), or
