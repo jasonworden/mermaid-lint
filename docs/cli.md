@@ -30,6 +30,7 @@ npx mermaid-lint --format json          # machine-readable output
 npx mermaid-lint --format sarif         # SARIF 2.1.0 for code scanning
 npx mermaid-lint --strict               # treat semantic warnings as errors
 npx mermaid-lint --no-semantic          # skip semantic checks
+npx mermaid-lint --render               # also render each diagram (mermaid 13): render-only errors and warnings
 npx mermaid-lint --fix                  # autofix mechanical issues
 npx mermaid-lint --fix "docs/**/*.md"   # autofix only matching files
 npx mermaid-lint --cache                # skip files unchanged since the last --cache run
@@ -533,8 +534,8 @@ run. The indentation width comes from `--indent`, then the config file's
 a CI script, so `fmt --check` in CI and every other formatter run in the repo
 (an editor task, the MCP server) agree. Stdin (`-`) is read as in the lint run
 (a bare diagram, or Markdown; see [Stdin](#stdin)), and cannot be combined with
-paths. `--fix`, `--strict`, `--no-semantic`, `--format`, `--cache`, and
-`--cache-location` are lint-run flags and are rejected as usage errors.
+paths. `--fix`, `--strict`, `--no-semantic`, `--render`, `--format`, `--cache`,
+and `--cache-location` are lint-run flags and are rejected as usage errors.
 
 markdownlint, remark, and textlint can report the diagrams `fmt` would change
 as part of their own run, through an opt-in rule: `mermaid-format` in
@@ -588,8 +589,9 @@ npx mermaid-lint --cache --cache-location .cache/mermaidlint
   hash of its contents.
 - The whole cache is discarded when anything else that decides results
   changes: the mermaid-lint version, the mermaid in use and the installed merman,
-  the Node.js version, or the resolved rules and `fences` (from config,
-  `--no-semantic`, or `semantic: false`). `--strict`, `--quiet`, and `--format`
+  the Node.js version, the resolved rules and `fences` (from config,
+  `--no-semantic`, or `semantic: false`), or the render check (`--render` or
+  `render: true`). `--strict`, `--quiet`, and `--format`
   only change how results are shown, so they share one cache.
 - Entries for files not linted in a run are kept; entries for files that no
   longer exist are dropped.

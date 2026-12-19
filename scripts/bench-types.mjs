@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Times the CLI per diagram type, on the default pipeline (the bundled
 // mermaid 13). The benchmark in bench-semantic.mjs covers flowcharts only;
-// this one shows how the cost differs by type.
+// this one shows how the cost differs by type. With `--render`, each cell
+// times the CLI with and without the render check (`--render`).
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,6 +10,9 @@ import { join } from 'node:path';
 
 const SIZES = [10, 1000];
 const RUNS = 9;
+const RENDER = process.argv.includes('--render');
+/** The CLI flags each cell is timed with: one run each, side by side. */
+const VARIANTS = RENDER ? [[], ['--render']] : [[]];
 
 const DIAGRAMS = {
   flowchart: (i) =>
@@ -73,11 +77,13 @@ if (!existsSync(mermaidLintBin)) {
   process.exit(1);
 }
 
-console.log(`\nmermaid-lint per-type benchmark (median of ${RUNS} runs)\n`);
 console.log(
-  `${'Type'.padEnd(18)} ${SIZES.map((s) => `${s} diagrams`.padEnd(16)).join(' ')}`,
+  `\nmermaid-lint per-type benchmark (median of ${RUNS} runs${RENDER ? '; without / with --render' : ''})\n`,
 );
-console.log('-'.repeat(18 + SIZES.length * 17));
+console.log(
+  `${'Type'.padEnd(18)} ${SIZES.map((s) => `${s} diagrams`.padEnd(RENDER ? 20 : 16)).join(' ')}`,
+);
+console.log('-'.repeat(18 + SIZES.length * (RENDER ? 21 : 17)));
 
 const tmp = mkdtempSync(join(tmpdir(), 'mermaid-bench-types-'));
 try {
@@ -85,19 +91,23 @@ try {
     const cells = SIZES.map((size) => {
       const file = join(tmp, 'bench.md');
       writeFileSync(file, makeFile(size, types));
-      const times = [];
-      for (let run = 0; run < RUNS; run++) {
-        const start = performance.now();
-        const r = spawnSync(process.execPath, [mermaidLintBin, file], {
-          cwd: tmp,
-          encoding: 'utf8',
-        });
-        times.push(performance.now() - start);
-        if (r.status !== 0) {
-          throw new Error(`${label}: expected a clean run\n${r.stdout}`);
+      const medians = VARIANTS.map((flags) => {
+        const times = [];
+        for (let run = 0; run < RUNS; run++) {
+          const start = performance.now();
+          const r = spawnSync(
+            process.execPath,
+            [mermaidLintBin, ...flags, file],
+            { cwd: tmp, encoding: 'utf8' },
+          );
+          times.push(performance.now() - start);
+          if (r.status !== 0) {
+            throw new Error(`${label}: expected a clean run\n${r.stdout}`);
+          }
         }
-      }
-      return `${median(times).toFixed(0)} ms`.padEnd(16);
+        return `${median(times).toFixed(0)} ms`;
+      });
+      return medians.join(' / ').padEnd(RENDER ? 20 : 16);
     });
     console.log(`${label.padEnd(18)} ${cells.join(' ')}`);
   }

@@ -685,3 +685,34 @@ describe('@mermaid-lint/markdownlint — mermaid-format (report-only)', () => {
     expect(applyFixes(UNFORMATTED, result['test.md'])).toBe(UNFORMATTED);
   });
 });
+
+describe('@mermaid-lint/markdownlint — render option', () => {
+  const GANTT =
+    '# Plan\n\n```mermaid\ngantt\n  dateFormat YYYY-MM-DD\n  section A\n    Task A : 20\n```\n';
+
+  it('is off by default: a gantt task with no start passes', async () => {
+    const result = await lintWith(GANTT, [rules.syntax]);
+    expect(result['test.md']).toHaveLength(0);
+  });
+
+  it('reports what a render finds when the syntax rule sets it', async () => {
+    const result = await lintWith(GANTT, [rules.syntax], {
+      'mermaid-syntax': { render: true },
+    });
+    expect(result['test.md']).toEqual([
+      expect.objectContaining({
+        lineNumber: 7,
+        ruleNames: ['mermaid-syntax'],
+        errorDetail: expect.stringContaining('has no start'),
+      }),
+    ]);
+  });
+
+  it('rejects a value that is not a boolean', async () => {
+    await expect(
+      lintWith(GANTT, [rules.syntax], { 'mermaid-syntax': { render: 'yes' } }),
+    ).rejects.toThrow(
+      'mermaid-syntax: render must be true or false, got: "yes"',
+    );
+  });
+});

@@ -8,6 +8,7 @@ import {
   mermaidSource,
   resolveRules,
   selectFailures,
+  validateConfig,
   withRelated,
 } from '@mermaid-lint/core';
 
@@ -38,7 +39,7 @@ const withId = (d: Diagnostic): string =>
  * collection phase; validation runs asynchronously inside each test.
  */
 export function defineMermaidTests(opts: MermaidTestOptions = {}): void {
-  const { strict = false, rules, mermaid, ...discoverOpts } = opts;
+  const { strict = false, rules, mermaid, render, ...discoverOpts } = opts;
   // Checked up front: an unknown value would otherwise validate with the
   // bundled copy while the user believes their project's mermaid decided.
   if (mermaid !== undefined && !isMermaidSetting(mermaid)) {
@@ -46,6 +47,8 @@ export function defineMermaidTests(opts: MermaidTestOptions = {}): void {
       `@mermaid-lint/jest: mermaid must be "bundled" or "project", got: ${JSON.stringify(mermaid)}`,
     );
   }
+  const renderProblem = validateConfig({ render });
+  if (renderProblem) throw new Error(`@mermaid-lint/jest: ${renderProblem}`);
   const resolved = resolveRules({ rules });
   const blocks = collectMermaidBlocks(discoverOpts);
 
@@ -58,6 +61,7 @@ export function defineMermaidTests(opts: MermaidTestOptions = {}): void {
       const diagnostics = await blockToDiagnostics(block, resolved, {
         // Read at lint time: the project is wherever the tests run.
         mermaid: mermaidSource(mermaid, process.cwd()),
+        render,
       });
       const failures = selectFailures(diagnostics, strict);
       if (failures.length > 0) {

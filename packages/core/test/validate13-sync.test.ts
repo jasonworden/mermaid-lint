@@ -227,10 +227,10 @@ describe('validateWithMermaid13Sync', () => {
   });
 
   // `renderSync` also returns what the renderer warns about, with no
-  // position (an unknown gantt dependency, a dropped style). The async path
-  // never sees those, so neither path reports a warning with no `range`, and
-  // the CLI and the ESLint plugin agree.
-  it('leaves out a render warning with no position', () => {
+  // position (an unknown gantt dependency, a dropped style). The synchronous
+  // path always renders, so it reports them as the async path's render check
+  // does: at the diagram's first line, column 1.
+  it('reports a render warning with no position at the first line', async () => {
     const body =
       'gantt\n  dateFormat YYYY-MM-DD\n  section A\n    Task A :a1, 2024-01-01, 3d\n    Task B :after zz, 2d\n';
     const rendered = handle.mermaid.renderSync(body) as {
@@ -238,18 +238,31 @@ describe('validateWithMermaid13Sync', () => {
     };
     expect(rendered.warnings).toMatchObject([{ code: 'GANTT_UNKNOWN_TASK' }]);
     expect(rendered.warnings[0].range).toBeUndefined();
-    expect(validateWithMermaid13Sync(handle, body)).toEqual({
+    const verdict = validateWithMermaid13Sync(handle, body);
+    expect(verdict).toEqual({
       ok: true,
-      warnings: [],
+      warnings: [
+        {
+          code: 'GANTT_UNKNOWN_TASK',
+          message:
+            'No task has the id "zz" (named by "after"): the task starts at midnight today.',
+          line: 1,
+          col: 1,
+          rangeless: true,
+        },
+      ],
     });
+    expect(
+      await validateWithMermaid13(asyncInstance, body, { render: true }),
+    ).toEqual(verdict);
   });
 
   // `scripts/sync13-probe.mjs` found these on mermaid's own syntax docs and
   // the parity corpus. mermaid compiles gantt tasks when it renders, not when
-  // it parses, so `renderSync` reports a task defect that `parse` accepts.
-  // They are not parity fixtures: that suite holds the two paths equal. If a
-  // later mermaid compiles at parse time, this fails and the note in
-  // docs/mermaid-13.md goes.
+  // it parses, so `renderSync` reports a task defect that `parse` accepts,
+  // and so does the async path's render check. They are not parity fixtures:
+  // that suite holds the two paths equal. If a later mermaid compiles at
+  // parse time, this fails and the note in docs/mermaid-13.md goes.
   describe('known difference: gantt task defects', () => {
     const cases: [string, string, unknown][] = [
       [
@@ -293,6 +306,9 @@ describe('validateWithMermaid13Sync', () => {
           ok: false,
           error,
         });
+        expect(
+          await validateWithMermaid13(asyncInstance, body, { render: true }),
+        ).toEqual({ ok: false, error });
       });
     }
   });
@@ -337,6 +353,8 @@ describe('validateWithMermaid13Sync', () => {
     }, 60_000);
   });
 
+  // The synchronous path always renders, so it is held to the async path
+  // with the render check on.
   describe('parity with the async path', () => {
     for (const dir of ['valid', 'invalid']) {
       const root = join(import.meta.dirname, 'fixtures', 'parity', dir);
@@ -344,7 +362,7 @@ describe('validateWithMermaid13Sync', () => {
         it(`${dir}/${file}`, async () => {
           const body = readFileSync(join(root, file), 'utf8');
           expect(validateWithMermaid13Sync(handle, body)).toEqual(
-            await validateWithMermaid13(asyncInstance, body),
+            await validateWithMermaid13(asyncInstance, body, { render: true }),
           );
         });
       }

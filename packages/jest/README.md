@@ -51,6 +51,7 @@ defineMermaidTests({ extensions: ['crv'] }); // discover extra extensions
 | `strict` | `boolean` | Also fail on `warning`-severity semantic findings (default: errors only). |
 | `rules` | `object` | Per-rule severity overrides, e.g. `{ 'no-orphan-nodes': 'error' }`. |
 | `mermaid` | `'bundled' \| 'project'` | Which `mermaid` gives the verdict when the fast parser rejects a diagram. `'project'` uses the `mermaid` installed in the current working directory's project, so a diagram is checked against the version your docs are rendered with (default `'bundled'`). Any other value throws when the tests are defined. |
+| `render` | `boolean` | The render check: also render each diagram mermaid 13 parses, so what only a render rejects (a gantt task with no start) fails the test, and mermaid's warnings with no position are reported at the diagram's first line (default `false`; no effect on mermaid 12). Any value but a boolean throws when the tests are defined. See [Render check](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#render-check). |
 
 ## Semantic checks
 

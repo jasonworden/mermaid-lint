@@ -14,7 +14,7 @@ import {
 export function printFixHelp(
   out: NodeJS.WritableStream = process.stdout,
 ): void {
-  out.write(`Usage: mermaid-lint fix [--check] [--diff] [--indent <n|tab>] [--strict] [--quiet] [--no-semantic] [--all] [--changed | --since <ref>] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [paths...] [-]
+  out.write(`Usage: mermaid-lint fix [--check] [--diff] [--indent <n|tab>] [--strict] [--quiet] [--no-semantic] [--render] [--all] [--changed | --since <ref>] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [paths...] [-]
 
 Fix what can be fixed, and write it: first the mechanical fixes --fix makes
 (flowchart "->" arrows, missing sequence colons, unclosed fences), then the
@@ -38,6 +38,8 @@ applies as it does to the lint run and to fmt.
   --quiet            Print only failures and the summary: no warnings (unless
                      --strict), no progress, no left-unformatted notes.
   --no-semantic      Disable all semantic rule checks.
+  --render           Report what is left with the render check, as
+                     mermaid-lint --render does.
   --all, --no-gitignore, --include, --exclude, --ext, --changed, --since
                      Choose files as for a lint run; see mermaid-lint --help.
 
@@ -68,7 +70,8 @@ export async function runFix(argv: string[]): Promise<number> {
 
   const prepared = await prepareRun(args);
   if (typeof prepared === 'number') return prepared;
-  const { files, rules, strict, fences, mermaid, stdinEntry } = prepared;
+  const { files, rules, strict, fences, mermaid, render, stdinEntry } =
+    prepared;
   if (stdinEntry && files.length > 0) {
     // stdout carries one document; fixing paths too would either mix them
     // into it or rewrite files the caller expected left alone.
@@ -138,7 +141,7 @@ export async function runFix(argv: string[]): Promise<number> {
     // What is left, at its lines in the text as written (or as it would be).
     printFindings(
       name,
-      await lintContent(path, report.text, rules, fences, mermaid),
+      await lintContent(path, report.text, rules, fences, { mermaid, render }),
       showWarnings,
       counts,
       findingsOut,

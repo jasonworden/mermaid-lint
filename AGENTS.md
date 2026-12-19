@@ -84,7 +84,10 @@ core's formatter, never the lint adapter.
   rule `mermaid-warnings`, the switch for every code, which has metadata and
   an example pair like any other, but no module under `semantic/rules/`. An
   adapter with a fixed rule list (markdownlint, ESLint) reports every code
-  through that rule. User-facing notes are in
+  through that rule. The opt-in render check (`render: true`, `--render`;
+  always on for the synchronous path) also renders a diagram that parses,
+  turning a render throw into the syntax error and placing warnings with no
+  range at the diagram's first line (`rangelessWarnings`). User-facing notes are in
   [docs/mermaid-13.md](docs/mermaid-13.md).
 - `validate.ts` + `merman.ts` — the entry points every caller uses, and the
   **legacy mermaid 12 pipeline** (WASM → mermaid 12 on jsdom, with
@@ -243,8 +246,10 @@ core's formatter, never the lint adapter.
   [packages/eslint/README.md](packages/eslint/README.md#processor-mode-and-its-limits);
   update that list whenever a test there changes.
 - **Tests hold it to the built CLI** (`test/cli-parity.test.ts`, `"mermaid":
-  "project"` on mermaid 13). The one known verdict difference, gantt task
-  defects that `renderSync` rejects and `parse` accepts, is in
+  "project"` on mermaid 13), once as is and once with the CLI's render
+  check on. Without the check they differ on what only a render finds (gantt
+  task defects that `renderSync` rejects and `parse` accepts, and warnings
+  with no range); with it they agree. See
   [docs/mermaid-13.md](docs/mermaid-13.md#the-synchronous-path).
 - **A prerelease of the lockstep version.** Its `version` is
   `<lockstep version>-beta.N`: N is 0 on every lockstep bump, and may be

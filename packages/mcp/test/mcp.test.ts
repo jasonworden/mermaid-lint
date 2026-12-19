@@ -192,6 +192,17 @@ describe('validateMermaid', () => {
 });
 
 describe('validateMermaid with a project config', () => {
+  it('runs the render check when the config turns it on', async () => {
+    const gantt =
+      'gantt\n  dateFormat YYYY-MM-DD\n  section A\n    Task A : 20\n';
+    expect((await validateMermaid({ diagram: gantt })).ok).toBe(true);
+    const result = await validateMermaid({ diagram: gantt }, { render: true });
+    expect(result.ok).toBe(false);
+    expect(result.errors).toEqual([
+      expect.objectContaining({ ruleId: 'mermaid', line: 4, column: 12 }),
+    ]);
+  });
+
   it('raises a rule the config sets to error', async () => {
     const result = await validateMermaid(
       { diagram: SELF_LOOP },

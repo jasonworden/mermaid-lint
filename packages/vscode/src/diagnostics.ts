@@ -51,6 +51,11 @@ export interface ComputeOptions {
    * silent fallback to the bundled copy.
    */
   mermaid?: MermaidSource;
+  /**
+   * The render check: also render every diagram mermaid 13 parses (the
+   * config's `render`). Off by default; ignored on mermaid 12.
+   */
+  render?: boolean;
 }
 
 /**
@@ -130,7 +135,14 @@ export async function computeMermaidDiagnostics(
   text: string,
   options: ComputeOptions = {},
 ): Promise<MermaidDiagnostic[]> {
-  const { semantic = true, strict = false, fences, rules, mermaid } = options;
+  const {
+    semantic = true,
+    strict = false,
+    fences,
+    rules,
+    mermaid,
+    render,
+  } = options;
   const { lintMarkdown, resolveRules, SYNTAX_RULE_ID, MermaidSourceError } =
     await loadCore();
   const lines = text.replace(/\r\n/g, '\n').split('\n');
@@ -151,7 +163,11 @@ export async function computeMermaidDiagnostics(
     diagnostics = await lintMarkdown(
       path,
       text,
-      { ...(fences && { fences }), ...(mermaid && { mermaid }) },
+      {
+        ...(fences && { fences }),
+        ...(mermaid && { mermaid }),
+        ...(render && { render }),
+      },
       resolved,
     );
   } catch (err: unknown) {

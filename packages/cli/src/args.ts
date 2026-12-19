@@ -44,6 +44,7 @@ const FMT_REJECTS = new Set([
   '--fix',
   '--strict',
   '--no-semantic',
+  '--render',
   '--format',
   '--cache',
   '--cache-location',
@@ -90,6 +91,8 @@ export interface Args {
   format: LintFormat | DoctorFormat | null;
   noSemantic: boolean;
   strict: boolean;
+  /** The render check: also render every diagram mermaid 13 parses. */
+  render: boolean;
   noGitignore: boolean;
   stdin: boolean;
   include: string[];
@@ -126,6 +129,7 @@ const OPTIONS = {
   'no-gitignore': { type: 'boolean' },
   'no-semantic': { type: 'boolean' },
   strict: { type: 'boolean' },
+  render: { type: 'boolean' },
   fix: { type: 'boolean' },
   changed: { type: 'boolean' },
   cache: { type: 'boolean' },
@@ -182,6 +186,7 @@ export function parseArgs(argv: string[], command: Command): Args {
     format: null,
     noSemantic: false,
     strict: false,
+    render: false,
     noGitignore: false,
     stdin: false,
     include: [],
@@ -284,6 +289,7 @@ export function parseArgs(argv: string[], command: Command): Args {
   args.noGitignore = bool('no-gitignore');
   args.noSemantic = bool('no-semantic');
   args.strict = bool('strict');
+  args.render = bool('render');
   args.fix = bool('fix');
   args.changed = bool('changed');
   args.cache = bool('cache');

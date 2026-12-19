@@ -20,6 +20,11 @@ export interface LintFilesOptions extends DiscoverOptions {
    * copy from `process.cwd()`; the default is the copy core bundles.
    */
   mermaid?: MermaidSetting;
+  /**
+   * The render check: also render every diagram mermaid 13 parses (see
+   * `ValidateOptions.render`). Off by default; ignored on mermaid 12.
+   */
+  render?: boolean;
 }
 
 /** A single Mermaid block paired with every diagnostic core produced for it. */
@@ -66,7 +71,7 @@ export function collectMermaidBlocks(opts: DiscoverOptions = {}): Block[] {
 export async function lintMermaidFiles(
   opts: LintFilesOptions = {},
 ): Promise<MermaidBlockResult[]> {
-  const { rules, mermaid, ...discoverOpts } = opts;
+  const { rules, mermaid, render, ...discoverOpts } = opts;
   const resolved = resolveRules({ rules });
   const source = mermaidSource(mermaid, process.cwd());
   const blocks = collectMermaidBlocks(discoverOpts);
@@ -75,6 +80,7 @@ export async function lintMermaidFiles(
       block,
       diagnostics: await blockToDiagnostics(block, resolved, {
         mermaid: source,
+        render,
       }),
     })),
   );
