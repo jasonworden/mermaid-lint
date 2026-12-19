@@ -65,10 +65,12 @@ pie
     incorrect: `xychart Horizontal
     title "Signups"
     x-axis [Jan, Feb, Mar]
+    y-axis "Signups" 0 --> 200
     bar [120, 180, 150]`,
     correct: `xychart horizontal
     title "Signups"
     x-axis [Jan, Feb, Mar]
+    y-axis "Signups" 0 --> 200
     bar [120, 180, 150]`,
   },
   'trailing-comment-drawn': {

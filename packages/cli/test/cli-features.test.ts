@@ -76,12 +76,12 @@ describe('mermaid-lint CLI', () => {
       const file = join(dir, 'test.md');
       writeFileSync(
         file,
-        '```mermaid\nxychart Horizontal\n  x-axis [a, b]\n  bar [1, 2]\n```\n',
+        '```mermaid\nxychart Horizontal\n  x-axis [a, b]\n  y-axis "n" 0 --> 3\n  bar [1, 2]\n```\n',
       );
       expect(run(['--strict', file], dir).status).toBe(1);
       expect(run(['--fix', file], dir).status).toBe(0);
       expect(readFileSync(file, 'utf8')).toBe(
-        '```mermaid\nxychart horizontal\n  x-axis [a, b]\n  bar [1, 2]\n```\n',
+        '```mermaid\nxychart horizontal\n  x-axis [a, b]\n  y-axis "n" 0 --> 3\n  bar [1, 2]\n```\n',
       );
       expect(run(['--strict', file], dir).status).toBe(0);
     });
