@@ -988,6 +988,68 @@ describe('mermaid behavior contracts', () => {
     ]);
   }, 20_000);
 
+  it('reads the line after a trailing timeline `:` as more events', async () => {
+    // What `timeline-empty-event` says, on both majors: an event is `:`, one
+    // whitespace character and text, so a `:` that ends its line takes the
+    // line break, and the next line (below any comment) is event text. A
+    // space after the `:`, or a next line opening with `:`, leaves a blank
+    // event instead, and the line below keeps its own period.
+    type Period = { period: string; events: string[] };
+    const periods = (body: string) =>
+      onBoth(
+        body,
+        async (b) =>
+          (
+            await probeDb<{
+              getTasks(): { task: string; events: string[] }[];
+            }>(b)
+          )
+            .getTasks()
+            .map((t) => ({
+              period: t.task.trim(),
+              events: t.events.map((e) => e.trim()),
+            })),
+        async (b) =>
+          (
+            await model13<{
+              periods: { text: string; events: { text: string }[] }[];
+            }>(b)
+          ).periods.map((p) => ({
+            period: p.text.trim(),
+            events: p.events.map((e) => e.text.trim()),
+          })),
+      );
+    const swallowed: Period[] = [
+      {
+        period: '2019',
+        events: ['Prototype built', '2021', 'Public launch'],
+      },
+    ];
+    for (const body of [
+      'timeline\n  2019 : Prototype built :\n  2021 : Public launch',
+      'timeline\r\n  2019 : Prototype built :\r\n  2021 : Public launch\r\n',
+      'timeline\n  2019 : Prototype built :\n  %% note\n  2021 : Public launch',
+    ]) {
+      expect(await periods(body), body).toEqual(swallowed);
+    }
+    expect(
+      await periods(
+        'timeline\n  2019 : Prototype built :  \n  2021 : Public launch',
+      ),
+    ).toEqual([
+      { period: '2019', events: ['Prototype built', ''] },
+      { period: '2021', events: ['Public launch'] },
+    ]);
+    expect(
+      await periods(
+        'timeline\n  2019 : Prototype built :\n      : More\n  2021 : Launch',
+      ),
+    ).toEqual([
+      { period: '2019', events: ['Prototype built', '', 'More'] },
+      { period: '2021', events: ['Launch'] },
+    ]);
+  }, 20_000);
+
   it('accepts an empty kanban, which is why kanban-no-columns exists', async () => {
     // Issue #149 ruled that rule out on the grounds that an empty kanban is
     // already a parse error. It is not: a bare keyword, a body of blank
@@ -1609,15 +1671,63 @@ describe('mermaid behavior behind the #216–#219 scanners', () => {
     expect(connector.vertices).toEqual(['gh=Other', 'b=B']);
   });
 
-  it('lets an agentflow flow and a node share an id', async () => {
-    // mermaid 12 draws both the flow and a node `x`. mermaid 13 draws no node
-    // `x`: the edge starts at the flow, and the label "Node" is drawn nowhere.
-    // `duplicate-ids` reports the shared id either way.
-    const db = await flowFacts(
-      'agentflow\n  flow x["Team"]\n    a["A"]\n  end\n  x["Node"] --> a',
-      { vertices: ['a=A'], subgraphs: ['x:a'] },
-    );
+  it('draws an agentflow node that shares a flow id as the flow alone', async () => {
+    // What `agentflow-node-shares-flow-id` says. mermaid 12's db keeps a
+    // vertex `x`, but `getData`, which its renderer draws from, folds it into
+    // the flow's group node; mermaid 13's model has no vertex `x`. Either way
+    // the edge starts at the flow and the label "Node" is drawn nowhere.
+    const body =
+      'agentflow\n  flow x["Team"]\n    a["A"]\n  end\n  x["Node"] --> a';
+    const db = await flowFacts(body, { vertices: ['a=A'], subgraphs: ['x:a'] });
     expect(db.vertices).toEqual(['a=A', 'x=Node']);
+    expect(db.subgraphs).toEqual(['x:a']);
+    const data = (
+      await probeDb<{
+        getData(): {
+          nodes: { id: string; label?: string; isGroup?: boolean }[];
+          edges: { start: string; end: string }[];
+        };
+      }>(body)
+    ).getData();
+    expect(data.nodes.map((n) => `${n.id}=${n.label}:${n.isGroup}`)).toEqual([
+      'x=Team:true',
+      'a=A:false',
+    ]);
+    expect(data.edges.map((e) => `${e.start}->${e.end}`)).toEqual(['x->a']);
+    expect(await drawn13(body)).toEqual(['Team', 'A']);
+    expect(await parseWarnings13(body)).toEqual([]);
+    // Declared before the flow, or under an untitled one, the same.
+    for (const other of [
+      'agentflow\n  x["Node"]\n  flow x["Team"]\n    a["A"]\n  end',
+      'agentflow\n  flow x\n    a["A"]\n  end\n  x["Node"]',
+      // In shape syntax, or after another flow header's `;`.
+      'agentflow\n  flow x["Team"]\n  end\n  x@{ shape: rect, label: "Node" } --> a',
+      'agentflow\n  flow x["Team"]\n  end\n  flow y["U"]; x["Node"]\n  end',
+    ]) {
+      expect(await drawn13(other), other).not.toContain('Node');
+    }
+    for (const other of [
+      'agentflow\n  flow x["Team"]\n    a["A"]\n  end\n  x@{ shape: rect, label: "Node" } --> a',
+      'agentflow\n  flow x["Team"]\n    a["A"]\n  end\n  flow y["U"]; x["Node"]\n  end',
+    ]) {
+      const nodes = (
+        await probeDb<{
+          getData(): { nodes: { id: string; label?: string }[] };
+        }>(other)
+      ).getData().nodes;
+      expect(
+        nodes.map((n) => n.label),
+        other,
+      ).not.toContain('Node');
+    }
+  }, 30_000);
+
+  it('reads a node after a flow header and `;` as a node in the flow', async () => {
+    // Not as part of the header: `duplicate-ids` compares it with nodes.
+    const db = await flowFacts(
+      'agentflow\n  flow x["T"]; a["A"]\n  end\n  a["B"] --> b["C"]',
+    );
+    expect(db.vertices).toEqual(['a=B', 'b=C']);
     expect(db.subgraphs).toEqual(['x:a']);
   });
 
@@ -1759,18 +1869,6 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
     if (!result.ok) expect(result.error.line).toBe(3);
   }, 30_000);
 
-  it('reads the line after a trailing timeline `:` as one more event', async () => {
-    // What `timeline-empty-event` says on 13: the 2021 period is lost.
-    const model = await model13<{
-      periods: { text: string; events: { text: string }[] }[];
-    }>('timeline\n  2019 : Prototype built :\n  2021 : Public launch');
-    expect(model.periods.map((p) => p.text.trim())).toEqual(['2019']);
-    expect(model.periods[0].events.map((e) => e.text.trim())).toEqual([
-      'Prototype built',
-      '2021',
-      'Public launch',
-    ]);
-  }, 30_000);
   it('draws a ZenUML alias declared below the first message as two more messages, under the old name', async () => {
     // What `zenuml-late-alias` says. Declared first, the alias names the
     // lifeline; declared after a message, it does not, and the name and the
@@ -1822,6 +1920,87 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
       await drawn13('zenuml\n  group Backend { A }\n  A->B: hi'),
     ).toContain('Backend');
   }, 30_000);
+
+  it('draws a ZenUML participant declared twice with the later of each attribute', async () => {
+    // What `zenuml-redeclared-participant` says; mermaid warns about it neither.
+    const alias = 'zenuml\n  A as Alice\n  A as Alicia\n  A->B: hi';
+    const drawn = await drawn13(alias);
+    expect(drawn).toContain('Alicia');
+    expect(drawn).not.toContain('Alice');
+    expect(await parseWarnings13(alias)).toEqual([]);
+    type Participant = {
+      id: string;
+      label: string;
+      annotator?: string;
+      stereotype?: string;
+      color?: string;
+      width?: number;
+    };
+    const a = async (body: string) =>
+      (await model13<{ participants: Participant[] }>(body)).participants.find(
+        (p) => p.id === 'A',
+      );
+    expect(
+      await a(
+        'zenuml\n  @Actor A as Alice\n  @Database A as Alicia\n  A->B: hi',
+      ),
+    ).toMatchObject({ label: 'Alicia', annotator: 'Database' });
+    expect(
+      await a('zenuml\n  <<db>> A\n  <<svc>> A\n  A->B: hi'),
+    ).toMatchObject({
+      stereotype: 'svc',
+    });
+    expect(await a('zenuml\n  A #f00\n  A #0f0\n  A->B: hi')).toMatchObject({
+      color: '#0f0',
+    });
+    expect(await a('zenuml\n  A 200\n  A 300\n  A->B: hi')).toMatchObject({
+      width: 300,
+    });
+    // A group, or a styled line below the first message, redeclares too; a
+    // bare or partial redeclaration keeps what it does not restate.
+    expect(
+      await a('zenuml\n  group G { A as Alice }\n  A as Alicia\n  A->B: hi'),
+    ).toMatchObject({ label: 'Alicia' });
+    expect(
+      await a('zenuml\n  A as Alice\n  A->B: hi\n  A as Alicia #f00'),
+    ).toMatchObject({ label: 'Alicia' });
+    expect(await a('zenuml\n  A as Alice\n  A #f00\n  A->B: hi')).toMatchObject(
+      { label: 'Alice', color: '#f00' },
+    );
+  }, 30_000);
+
+  it('draws both ZenUML groups around a participant listed in each, overlapping', async () => {
+    // What `zenuml-participant-in-two-groups` says; mermaid warns about it
+    // neither.
+    const body = 'zenuml\n  group G1 { A B }\n  group G2 { B C }\n  A->B: hi';
+    expect(await parseWarnings13(body)).toEqual([]);
+    const model = await model13<{
+      groups: { label?: string; participants: string[] }[];
+    }>(body);
+    expect(model.groups.map((g) => g.participants)).toEqual([
+      ['A', 'B'],
+      ['B', 'C'],
+    ]);
+    const spans = [
+      ...(await svg13(body)).matchAll(
+        /<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)"[^>]*zenuml-group-rect/g,
+      ),
+    ].map((m) => [Number(m[1]), Number(m[1]) + Number(m[2])]);
+    expect(spans).toHaveLength(2);
+    expect(spans[1][0]).toBeLessThan(spans[0][1]);
+  }, 30_000);
+  it('draws a line break in a YAML folded block as a visible `\\n`, and a literal block line by line', async () => {
+    // What `yaml-folded-line-break` says; mermaid warns about it neither.
+    const clip = 'yaml\na: >\n  b\n  c';
+    expect(await drawn13(clip)).toContain('b c\\n');
+    expect(await parseWarnings13(clip)).toEqual([]);
+    expect(await drawn13('yaml\na: >-\n  b\n\n  c')).toContain('b\\nc');
+    expect(await drawn13('yaml\na: >-\n  b\n  c')).toContain('b c');
+    const literal = await drawn13('yaml\na: |\n  b\n  c');
+    expect(literal).toEqual(expect.arrayContaining(['b', 'c']));
+    expect(literal.join(' ')).not.toContain('\\n');
+  }, 30_000);
+
   /** What mermaid 13 draws for a pie embedded in a flowchart. */
   async function renderEmbedded(before: string, rows = '') {
     const mermaid = await bundled13();

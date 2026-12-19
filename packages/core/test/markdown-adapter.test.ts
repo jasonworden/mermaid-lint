@@ -346,6 +346,67 @@ describe('line citations in messages', () => {
     ]);
   });
 
+  it('cites the file line a trailing timeline `:` runs on into', async () => {
+    const text = [
+      '# Title',
+      '',
+      '```mermaid',
+      'timeline',
+      '  2019 : Prototype built :',
+      '  2021 : Public launch',
+      '```',
+    ].join('\n');
+    const diags = await lintMarkdown('timeline.md', text);
+    expect(
+      diags
+        .filter((d) => d.ruleId === 'timeline-empty-event')
+        .map((d) => [d.line, /line (\d+)/.exec(d.message)?.[1]]),
+    ).toEqual([[5, '6']]);
+  });
+
+  it('cites the file line of the flow an agentflow node shares its id with', async () => {
+    const text = [
+      '# Title',
+      '',
+      '```mermaid',
+      'agentflow',
+      '  flow x["Team"]',
+      '    a["A"]',
+      '  end',
+      '  x["Node"] --> a',
+      '```',
+    ].join('\n');
+    const diags = await lintMarkdown('agentflow.md', text);
+    expect(
+      diags
+        .filter((d) => d.ruleId === 'agentflow-node-shares-flow-id')
+        .map((d) => [d.line, /line (\d+)/.exec(d.message)?.[1]]),
+    ).toEqual([[8, '5']]);
+  });
+
+  it('cites the file lines the ZenUML participant rules name', async () => {
+    const text = [
+      '# Title',
+      '',
+      '```mermaid',
+      'zenuml',
+      '  group G1 { A B }',
+      '  group G2 { B as Bob }',
+      '  B as Bert',
+      '  A->B: hi',
+      '```',
+    ].join('\n');
+    const diags = await lintMarkdown('zenuml.md', text);
+    expect(
+      diags
+        .filter((d) => d.ruleId.startsWith('zenuml-'))
+        .map((d) => [d.ruleId, d.line, /line (\d+)/.exec(d.message)?.[1]]),
+    ).toEqual([
+      ['zenuml-redeclared-participant', 7, '6'],
+      ['zenuml-participant-in-two-groups', 6, '5'],
+    ]);
+  });
+
   it("reports only mermaid's error for a block nested five deep", async () => {
     const depth = (n: number) => {
       const lines = ['flowchart LR'];

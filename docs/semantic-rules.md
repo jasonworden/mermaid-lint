@@ -38,9 +38,9 @@ lists the code that replaces each. `venn-non-positive-size` and
 about the rest.
 A few others say something different on each, where the two draw the defect
 differently; [mermaid 13](mermaid-13.md#semantic-rules) lists them. The
-ZenUML rules, `zenuml-late-alias` and `zenuml-empty-group`, run on mermaid 13
-alone, since mermaid 12 does not bundle ZenUML, and so does
-`embedded-config-ignored`, since mermaid 12 has no embedded diagrams.
+ZenUML rules run on mermaid 13 alone, since mermaid 12 does not bundle
+ZenUML, and so does `embedded-config-ignored`, since mermaid 12 has no
+embedded diagrams.
 
 On mermaid 13 a flowchart or state diagram can embed whole diagrams of any
 type (`mermaid <id> { ... }`). Each embedded diagram is checked with its own
@@ -68,7 +68,7 @@ The groups are `RULE_GROUPS` in `packages/core/src/rules.ts`, and
 | Diagram type | Rules |
 |---|---|
 | General | [`prefer-flowchart`](https://mermaidlint.com/rules/prefer-flowchart/), [`require-direction`](https://mermaidlint.com/rules/require-direction/), [`no-experimental`](https://mermaidlint.com/rules/no-experimental/), [`frontmatter-must-be-first`](https://mermaidlint.com/rules/frontmatter-must-be-first/) (`error`; `off` on mermaid 13), [`click-target-not-found`](https://mermaidlint.com/rules/click-target-not-found/) (`off`) |
-| Flowchart | [`duplicate-ids`](https://mermaidlint.com/rules/duplicate-ids/) (`error`), [`no-duplicate-edges`](https://mermaidlint.com/rules/no-duplicate-edges/), [`no-self-loop`](https://mermaidlint.com/rules/no-self-loop/), [`no-empty-labels`](https://mermaidlint.com/rules/no-empty-labels/), [`no-orphan-nodes`](https://mermaidlint.com/rules/no-orphan-nodes/) (`off`), [`no-duplicate-node-declarations`](https://mermaidlint.com/rules/no-duplicate-node-declarations/) |
+| Flowchart | [`duplicate-ids`](https://mermaidlint.com/rules/duplicate-ids/) (`error`), [`no-duplicate-edges`](https://mermaidlint.com/rules/no-duplicate-edges/), [`no-self-loop`](https://mermaidlint.com/rules/no-self-loop/), [`no-empty-labels`](https://mermaidlint.com/rules/no-empty-labels/), [`no-orphan-nodes`](https://mermaidlint.com/rules/no-orphan-nodes/) (`off`), [`no-duplicate-node-declarations`](https://mermaidlint.com/rules/no-duplicate-node-declarations/), [`agentflow-node-shares-flow-id`](https://mermaidlint.com/rules/agentflow-node-shares-flow-id/) (`error`) |
 | Sequence diagram | [`no-activate-without-deactivate`](https://mermaidlint.com/rules/no-activate-without-deactivate/), [`prefer-explicit-participants`](https://mermaidlint.com/rules/prefer-explicit-participants/) (`off`), [`sequence-duplicate-participant`](https://mermaidlint.com/rules/sequence-duplicate-participant/) |
 | Class diagram | [`class-duplicate-class`](https://mermaidlint.com/rules/class-duplicate-class/), [`no-duplicate-methods`](https://mermaidlint.com/rules/no-duplicate-methods/) |
 | State diagram | [`state-duplicate-state`](https://mermaidlint.com/rules/state-duplicate-state/), [`state-duplicate-transition`](https://mermaidlint.com/rules/state-duplicate-transition/), [`state-empty-composite`](https://mermaidlint.com/rules/state-empty-composite/), [`state-self-transition`](https://mermaidlint.com/rules/state-self-transition/) (`off`) |
@@ -96,7 +96,8 @@ The groups are `RULE_GROUPS` in `packages/core/src/rules.ts`, and
 | Wardley map | [`wardley-undefined-component`](https://mermaidlint.com/rules/wardley-undefined-component/) (`off` on mermaid 13), [`wardley-orphan-component`](https://mermaidlint.com/rules/wardley-orphan-component/) (`off`), [`wardley-no-components`](https://mermaidlint.com/rules/wardley-no-components/), [`wardley-mixed-coordinate-scale`](https://mermaidlint.com/rules/wardley-mixed-coordinate-scale/), [`wardley-duplicate-component`](https://mermaidlint.com/rules/wardley-duplicate-component/) |
 | Event modeling | [`eventmodeling-undefined-frame`](https://mermaidlint.com/rules/eventmodeling-undefined-frame/) (`error`; `off` on mermaid 13), [`eventmodeling-invalid-flow`](https://mermaidlint.com/rules/eventmodeling-invalid-flow/) |
 | Railroad diagram | [`railroad-duplicate-rule`](https://mermaidlint.com/rules/railroad-duplicate-rule/) (`off` on mermaid 13) |
-| ZenUML | [`zenuml-late-alias`](https://mermaidlint.com/rules/zenuml-late-alias/), [`zenuml-empty-group`](https://mermaidlint.com/rules/zenuml-empty-group/) |
+| ZenUML | [`zenuml-late-alias`](https://mermaidlint.com/rules/zenuml-late-alias/), [`zenuml-empty-group`](https://mermaidlint.com/rules/zenuml-empty-group/), [`zenuml-redeclared-participant`](https://mermaidlint.com/rules/zenuml-redeclared-participant/), [`zenuml-participant-in-two-groups`](https://mermaidlint.com/rules/zenuml-participant-in-two-groups/) |
+| YAML | [`yaml-folded-line-break`](https://mermaidlint.com/rules/yaml-folded-line-break/) |
 | Embedded diagrams | [`embedded-config-ignored`](https://mermaidlint.com/rules/embedded-config-ignored/) |
 | Accessibility | [`require-acc-title`](https://mermaidlint.com/rules/require-acc-title/) (`off`), [`low-contrast-style`](https://mermaidlint.com/rules/low-contrast-style/) |
 | Mermaid's own warnings | [`mermaid-warnings`](https://mermaidlint.com/rules/mermaid-warnings/) |

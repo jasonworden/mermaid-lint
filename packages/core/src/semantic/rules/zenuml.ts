@@ -1,7 +1,7 @@
 import type { Block } from '../../extract.js';
 import type { Rule, RuleFinding } from '../types.js';
 
-// ZenUML is bundled by mermaid 13 only (`majors: [13]` in `rules.ts`). Both
+// ZenUML is bundled by mermaid 13 only (`majors: [13]` in `rules.ts`). The
 // rules read the source line by line, the way mermaid's ZenUML lexer splits
 // it: `//`, `%%` and `/* */` comments drop out, a `"…"` string ends at its
 // closing quote or the end of its line, and braces outside strings open and
@@ -186,6 +186,14 @@ interface Declaration {
   starter: boolean;
   /** Annotators or stereotypes stand before its name. */
   prefixed: boolean;
+  /** Its last annotator other than `@Starter` (`Actor` for `@Actor`). */
+  annotator?: string;
+  /** Its last stereotype (`db` for `<<db>>`). */
+  stereotype?: string;
+  /** Its last colour (`#f00`). */
+  colour?: string;
+  /** Its last width (`200`). */
+  width?: string;
 }
 
 /**
@@ -203,8 +211,13 @@ function declarations(text: string): Declaration[] | undefined {
   while (i < tokens.length) {
     let starter = false;
     const prefixed = tokens[i]?.kind === 'prefix';
+    let annotator: string | undefined;
+    let stereotype: string | undefined;
     while (tokens[i]?.kind === 'prefix') {
-      if (tokens[i].text.toLowerCase() === '@starter') starter = true;
+      const { text: prefix } = tokens[i];
+      if (prefix.toLowerCase() === '@starter') starter = true;
+      else if (prefix.startsWith('@')) annotator = prefix.slice(1);
+      else stereotype = prefix.slice(2, -2).trim();
       i++;
     }
     if (tokens[i]?.kind !== 'name') return undefined;
@@ -213,6 +226,8 @@ function declarations(text: string): Declaration[] | undefined {
       styled: false,
       starter,
       prefixed,
+      annotator,
+      stereotype,
     };
     i++;
     if (tokens[i]?.kind === 'as') {
@@ -222,6 +237,9 @@ function declarations(text: string): Declaration[] | undefined {
     }
     while (tokens[i]?.kind === 'style') {
       declaration.styled = true;
+      const { text: style } = tokens[i];
+      if (style.startsWith('#')) declaration.colour = style;
+      else declaration.width = style;
       i++;
     }
     out.push(declaration);
@@ -301,7 +319,7 @@ export const zenumlLateAlias: Rule = {
 function groupLine(text: string): { name: string; inside: string } | undefined {
   if (!text.startsWith('group') || /[\w$]/.test(text[5] ?? ''))
     return undefined;
-  const brace = text.indexOf('{');
+  const brace = unquotedIndex(text, '{');
   if (brace === -1) return undefined;
   return { name: text.slice(5, brace).trim(), inside: text.slice(brace + 1) };
 }
@@ -346,6 +364,245 @@ export const zenumlEmptyGroup: Rule = {
             ? 'a group with no name and no participants is not drawn by mermaid 13; add a participant to it or remove it.'
             : `group "${name}" has no participants, so mermaid 13 does not draw it; add a participant to it or remove it.`,
         line: all[i].line,
+      });
+    }
+    return findings;
+  },
+};
+
+/**
+ * The index of the first `ch` in `text` outside a `"…"` string, or -1. A
+ * string ends at its closing quote or the end of the text, as in the lexer.
+ */
+function unquotedIndex(text: string, ch: string): number {
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '"') {
+      i++;
+      while (i < text.length && text[i] !== '"') i += text[i] === '\\' ? 2 : 1;
+    } else if (text[i] === ch) return i;
+  }
+  return -1;
+}
+
+/** A line's statements: its text split at each `;` outside a string. */
+function statements(text: string): string[] {
+  const out: string[] = [];
+  let rest = text;
+  for (let semi = unquotedIndex(rest, ';'); semi !== -1; ) {
+    out.push(rest.slice(0, semi).trim());
+    rest = rest.slice(semi + 1);
+    semi = unquotedIndex(rest, ';');
+  }
+  out.push(rest.trim());
+  return out.filter((statement) => statement !== '');
+}
+
+interface Placed {
+  declaration: Declaration;
+  /** 1-indexed body line. */
+  line: number;
+  /** The group it is declared in: its order among the groups, name and line. */
+  group?: { index: number; name: string; line: number };
+}
+
+/**
+ * Every participant declaration mermaid 13 applies, in source order: those in
+ * the head (above the first message, as `zenumlLateAlias` reads it), those in
+ * a `group { … }` (at any depth), those below the first message with a
+ * colour or width, which mermaid applies too, and those inside a block with
+ * anything but a bare name. A plain declaration below the first message is
+ * a message, and is left out. Statements split at `;`.
+ */
+function placedDeclarations(lines: string[], headerLine: number): Placed[] {
+  const out: Placed[] = [];
+  let first: number | undefined;
+  let starter = false;
+  let groups = 0;
+  let open: Placed['group'];
+  const add = (
+    units: readonly Declaration[] | undefined,
+    line: number,
+    group?: Placed['group'],
+  ) => {
+    for (const declaration of units ?? [])
+      out.push({ declaration, line, group });
+  };
+  for (const zen of zenLines(lines)) {
+    const { line, depth, text: whole } = zen;
+    if (open !== undefined) {
+      const close = unquotedIndex(whole, '}');
+      add(
+        declarations(close === -1 ? whole : whole.slice(0, close)),
+        line,
+        open,
+      );
+      if (close !== -1) open = undefined;
+      continue;
+    }
+    if (whole === '' || line === headerLine) continue;
+    const group = groupLine(whole);
+    if (group !== undefined) {
+      groups++;
+      const at = { index: groups, name: unquote(group.name), line };
+      const close = unquotedIndex(group.inside, '}');
+      if (close === -1) open = at;
+      add(
+        declarations(
+          close === -1 ? group.inside : group.inside.slice(0, close),
+        ),
+        line,
+        at,
+      );
+      continue;
+    }
+    for (let text of statements(whole)) {
+      if (depth > 0) {
+        // Inside a block, a declaration with an annotator, a stereotype,
+        // an alias, a colour or a width applies; a bare name is a message.
+        const units = declarations(text);
+        const lead = units?.[0];
+        if (lead?.prefixed || lead?.alias !== undefined || lead?.styled)
+          add(units, line);
+        continue;
+      }
+      if (STARTER_CALL_RE.test(text)) {
+        starter = true;
+        const close = text.indexOf(')');
+        text = close === -1 ? '' : text.slice(close + 1).trim();
+        if (text === '') continue;
+      }
+      if (first !== undefined) {
+        add(
+          declarations(text)?.filter((d) => d.styled),
+          line,
+        );
+        continue;
+      }
+      if (PREAMBLE_RE.test(text)) continue;
+      const units = declarations(text);
+      if (units === undefined) {
+        first = line;
+        continue;
+      }
+      const [lead] = units;
+      if (
+        lead.prefixed ||
+        lead.alias !== undefined ||
+        lead.styled ||
+        !starter
+      ) {
+        add(units, line);
+        continue;
+      }
+      first = line;
+      add(
+        units.slice(1).filter((d) => d.styled),
+        line,
+      );
+    }
+  }
+  return out;
+}
+
+/** The attributes `zenumlRedeclaredParticipant` compares, and how it names each. */
+const ATTRIBUTES: readonly {
+  key: 'alias' | 'annotator' | 'stereotype' | 'colour' | 'width';
+  label: string;
+  show: (value: string) => string;
+  /** The form two values that draw alike share. */
+  same: (value: string) => string;
+}[] = [
+  { key: 'alias', label: 'alias', show: (v) => `"${v}"`, same: (v) => v },
+  {
+    key: 'annotator',
+    label: 'annotator',
+    show: (v) => `\`@${v}\``,
+    same: (v) => v.toLowerCase(),
+  },
+  {
+    key: 'stereotype',
+    label: 'stereotype',
+    show: (v) => `\`<<${v}>>\``,
+    same: (v) => v,
+  },
+  {
+    key: 'colour',
+    label: 'colour',
+    show: (v) => `\`${v}\``,
+    same: (v) => v.toLowerCase(),
+  },
+  {
+    key: 'width',
+    label: 'width',
+    show: (v) => v,
+    same: (v) => String(Number(v)),
+  },
+];
+
+export const zenumlRedeclaredParticipant: Rule = {
+  id: 'zenuml-redeclared-participant',
+  appliesTo: isZenuml,
+  evaluate: ({ lines, headerLine, fileLine }) => {
+    const findings: RuleFinding[] = [];
+    // Per participant, each attribute's value so far and the line it is on.
+    const seen = new Map<
+      string,
+      Map<string, { value: string; line: number }>
+    >();
+    for (const { declaration, line } of placedDeclarations(lines, headerLine)) {
+      let attributes = seen.get(declaration.name);
+      if (attributes === undefined) {
+        attributes = new Map();
+        seen.set(declaration.name, attributes);
+      }
+      const changes: string[] = [];
+      for (const { key, label, show, same } of ATTRIBUTES) {
+        const value = declaration[key];
+        if (value === undefined) continue;
+        const prior = attributes.get(key);
+        if (prior !== undefined && same(prior.value) !== same(value)) {
+          changes.push(
+            `${label} ${show(value)} here and ${show(prior.value)} on line ${fileLine(prior.line)}`,
+          );
+        }
+        attributes.set(key, { value, line });
+      }
+      if (changes.length === 0) continue;
+      findings.push({
+        message: `participant "${declaration.name}" is declared again with a different ${changes.join(', and ')}; mermaid 13 draws it with the later ${changes.length === 1 ? 'value' : 'values'}, without a warning. Declare the participant once.`,
+        line,
+      });
+    }
+    return findings;
+  },
+};
+
+export const zenumlParticipantInTwoGroups: Rule = {
+  id: 'zenuml-participant-in-two-groups',
+  appliesTo: isZenuml,
+  evaluate: ({ lines, headerLine, fileLine }) => {
+    const findings: RuleFinding[] = [];
+    const firstGroup = new Map<string, NonNullable<Placed['group']>>();
+    for (const { declaration, line, group } of placedDeclarations(
+      lines,
+      headerLine,
+    )) {
+      if (group === undefined) continue;
+      const prior = firstGroup.get(declaration.name);
+      if (prior === undefined) {
+        firstGroup.set(declaration.name, group);
+        continue;
+      }
+      if (prior.index === group.index) continue;
+      const earlier =
+        prior.name === '' ? 'an unnamed group' : `group "${prior.name}"`;
+      const later =
+        group.name === ''
+          ? `${prior.name === '' ? 'another' : 'an'} unnamed group`
+          : `group "${group.name}"`;
+      findings.push({
+        message: `participant "${declaration.name}" is in ${earlier} (line ${fileLine(prior.line)}) and in ${later} too; mermaid 13 draws each group around it, so the two groups overlap. Put the participant in one group.`,
+        line,
       });
     }
     return findings;

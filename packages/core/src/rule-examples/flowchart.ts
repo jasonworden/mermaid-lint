@@ -51,4 +51,17 @@ export const flowchartExamples = {
     cart[Cart] --> pay[Payment]
     pay --> ship[Ship order]`,
   },
+  'agentflow-node-shares-flow-id': {
+    incorrect: `agentflow LR
+    flow review["Review"]
+        lint["Lint"] --> tests["Run tests"]
+    end
+    review["Approve"] --> ship["Ship"]`,
+    correct: `agentflow LR
+    flow review["Review"]
+        lint["Lint"] --> tests["Run tests"]
+    end
+    approve["Approve"] --> ship["Ship"]
+    tests --> approve`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;

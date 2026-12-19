@@ -345,6 +345,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'no-orphan-nodes': 'Mermaid: a node is declared but never connected',
   'no-duplicate-node-declarations':
     'Mermaid: a node is declared more than once with the same label',
+  'agentflow-node-shares-flow-id':
+    "Mermaid: an agentflow node shares a flow's id and is not drawn",
   'no-activate-without-deactivate':
     'Mermaid: activation without a matching deactivation',
   'prefer-explicit-participants':
@@ -457,6 +459,12 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'zenuml-late-alias':
     'Mermaid: a ZenUML alias is declared below the first message',
   'zenuml-empty-group': 'Mermaid: a ZenUML group has no participants',
+  'zenuml-redeclared-participant':
+    'Mermaid: a ZenUML participant is declared again with a different attribute',
+  'zenuml-participant-in-two-groups':
+    'Mermaid: a ZenUML participant is listed in two groups',
+  'yaml-folded-line-break':
+    'Mermaid: a YAML folded block scalar keeps a line break, drawn as a visible \\n',
   'embedded-config-ignored':
     "Mermaid: an embedded diagram's config sets a key mermaid drops",
   'require-acc-title': 'Mermaid: a diagram has no accTitle for screen readers',

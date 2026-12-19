@@ -65,6 +65,7 @@ export type RuleId =
   | 'no-empty-labels'
   | 'no-orphan-nodes'
   | 'no-duplicate-node-declarations'
+  | 'agentflow-node-shares-flow-id'
   | 'no-activate-without-deactivate'
   | 'prefer-explicit-participants'
   | 'sequence-duplicate-participant'
@@ -139,6 +140,9 @@ export type RuleId =
   | 'railroad-duplicate-rule'
   | 'zenuml-late-alias'
   | 'zenuml-empty-group'
+  | 'zenuml-redeclared-participant'
+  | 'zenuml-participant-in-two-groups'
+  | 'yaml-folded-line-break'
   | 'embedded-config-ignored'
   | 'require-acc-title'
   | 'low-contrast-style'
@@ -248,6 +252,8 @@ export type RuleDocsScope =
   | 'venn-beta'
   | 'wardley-beta'
   | 'xychart-beta'
+  | 'agentflow'
+  | 'yaml'
   | 'zenuml';
 
 /**
@@ -383,8 +389,9 @@ export type MermaidMajor = 12 | 13;
  *
  * The timeline rules are all advisory `warn`: `timeline-empty-section` (a
  * `section` with no time-period entries — renders an empty section header),
- * `timeline-empty-event` (a time period with a blank event field, e.g. a
- * trailing `:` or `: :` — renders an empty event bubble), and
+ * `timeline-empty-event` (a time period with a blank event field: a `:`
+ * that ends its line makes mermaid read the next line as more events of the
+ * period, and any other renders an empty event bubble), and
  * `timeline-no-entries` (a `timeline` with no sections and no time periods —
  * parses but renders an empty diagram).
  *
@@ -899,6 +906,12 @@ export const RULE_METADATA = {
       'The same node id declared more than once with the same label; usually copy-paste noise',
     docsScope: 'flowchart / graph / swimlane-beta / agentflow',
   },
+  'agentflow-node-shares-flow-id': {
+    defaultSeverity: 'error',
+    description:
+      "An agentflow node declared with a label or shape under a `flow`'s id; mermaid draws the flow alone, and the node's label and shape nowhere",
+    docsScope: 'agentflow',
+  },
   'no-activate-without-deactivate': {
     defaultSeverity: 'warn',
     description:
@@ -1076,7 +1089,7 @@ export const RULE_METADATA = {
   'timeline-empty-event': {
     defaultSeverity: 'warn',
     description:
-      'A time period with a blank event field; mermaid 12 renders an empty event bubble, and on mermaid 13 a trailing `:` makes the next line one more event of the period',
+      'A time period with a blank event field; a `:` that ends the line makes mermaid read the next line as more events of the period, and any other renders an empty event bubble',
     docsScope: 'timeline',
   },
   'timeline-no-entries': {
@@ -1343,7 +1356,7 @@ export const RULE_METADATA = {
     docsScope: 'railroad-*',
     offByDefaultOn: [13],
   },
-  // ZenUML is bundled by mermaid 13 only, so both run on 13 alone.
+  // ZenUML is bundled by mermaid 13 only, so these run on 13 alone.
   'zenuml-late-alias': {
     defaultSeverity: 'warn',
     description:
@@ -1356,6 +1369,28 @@ export const RULE_METADATA = {
     description:
       'A ZenUML `group` with no participants; mermaid 13 does not draw it',
     docsScope: 'zenuml',
+    majors: [13],
+  },
+  'zenuml-redeclared-participant': {
+    defaultSeverity: 'warn',
+    description:
+      'A ZenUML participant declared again with a different alias, annotator, stereotype, colour or width; mermaid 13 draws only the last, without a warning',
+    docsScope: 'zenuml',
+    majors: [13],
+  },
+  'zenuml-participant-in-two-groups': {
+    defaultSeverity: 'warn',
+    description:
+      'A ZenUML participant listed in two `group`s; mermaid 13 draws both groups around it, so they overlap',
+    docsScope: 'zenuml',
+    majors: [13],
+  },
+  // The YAML diagram is bundled by mermaid 13 only.
+  'yaml-folded-line-break': {
+    defaultSeverity: 'warn',
+    description:
+      'A YAML folded block scalar (`>`) whose value keeps a line break, as the default `>` does at its end; mermaid 13 draws the break as a visible `\\n`',
+    docsScope: 'yaml',
     majors: [13],
   },
   // Embedded diagrams (`mermaid <id> { ... }` in a flowchart or state

@@ -244,3 +244,182 @@ describe('the ZenUML scanners on long adversarial lines', () => {
     expect(time(`zenuml\n  ${':'.repeat(400_000)}`)).toBeLessThan(1500);
   });
 });
+
+// Render probes, mermaid 13.0.0: a participant declared twice keeps one of
+// each attribute, the later; and a participant listed in two groups is drawn
+// inside both group boxes, which overlap. mermaid warns about neither.
+describe('zenuml-redeclared-participant rule', () => {
+  const RULE = 'zenuml-redeclared-participant';
+  const lines = (body: string) => only(zen(body), RULE).map((w) => w.line);
+
+  it('flags each attribute declared again with another value, naming the earlier line', () => {
+    const [finding] = only(
+      zen('zenuml\n  A as Alice\n  A as Alicia\n  A->B: hi'),
+      RULE,
+    );
+    expect(finding.line).toBe(3);
+    expect(finding.severity).toBe('warn');
+    expect(finding.message).toContain(
+      'alias "Alicia" here and "Alice" on line 2',
+    );
+    for (const [first, again] of [
+      ['@Actor A', '@Database A'],
+      ['<<db>> A', '<<svc>> A'],
+      ['A #f00', 'A #0f0'],
+      ['A 200', 'A 300'],
+    ]) {
+      expect(
+        lines(`zenuml\n  ${first}\n  ${again}\n  A->B: hi`),
+        again,
+      ).toEqual([3]);
+    }
+  });
+
+  it('names every attribute that changed in one finding', () => {
+    const [finding] = only(
+      zen('zenuml\n  @Actor A as Alice\n  @Database A as Alicia\n  A->B: hi'),
+      RULE,
+    );
+    expect(finding.message).toContain(
+      'annotator `@Database` here and `@Actor`',
+    );
+    expect(finding.message).toContain('alias "Alicia" here and "Alice"');
+  });
+
+  it('reads a group, one line of several, a late styled line, and CRLF', () => {
+    expect(
+      lines('zenuml\n  group G { A as Alice }\n  A as Alicia\n  A->B: hi'),
+    ).toEqual([3]);
+    expect(
+      lines(
+        'zenuml\n  group G {\n    A as Alice\n  }\n  A as Alicia\n  A->B: hi',
+      ),
+    ).toEqual([5]);
+    expect(lines('zenuml\n  A as Alice A as Alicia\n  A->B: hi')).toEqual([2]);
+    expect(
+      lines('zenuml\n  A as Alice\n  A->B: hi\n  A as Alicia #f00'),
+    ).toEqual([4]);
+    expect(
+      lines('zenuml\r\n  A as Alice\r\n  A as Alicia\r\n  A->B: hi\r\n'),
+    ).toEqual([3]);
+  });
+
+  it('reads a declaration inside a block, and statements split at `;`', () => {
+    // mermaid applies a declaration in a block that has more than a bare
+    // name: it draws "Alicia", and an `@Actor` or `<<svc>>` there too.
+    expect(
+      lines(
+        'zenuml\n  A as Alice\n  B\n  A.m()\n  if(x) {\n    A as Alicia #f00\n  }',
+      ),
+    ).toEqual([6]);
+    expect(
+      lines('zenuml\n  A as Alice\n  A.m() {\n    A as Alicia\n  }'),
+    ).toEqual([4]);
+    expect(
+      lines('zenuml\n  <<db>> A\n  A.m()\n  while(x) {\n    <<svc>> A\n  }'),
+    ).toEqual([5]);
+    expect(lines('zenuml\n  A as Alice; A as Alicia\n  A.m()')).toEqual([2]);
+    expect(lines('zenuml\n  A as Alice\n  B; A as Alicia\n  A.m()')).toEqual([
+      3,
+    ]);
+    // A bare name in a block is a message.
+    expect(
+      lines('zenuml\n  A as Alice\n  A.m()\n  if(x) {\n    A\n  }'),
+    ).toEqual([]);
+  });
+
+  it('stays quiet where mermaid draws one participant as written', () => {
+    for (const body of [
+      // The fixed form, and a bare or partial redeclaration, which merges.
+      'zenuml\n  A as Alicia\n  A->B: hi',
+      'zenuml\n  @Actor A\n  A\n  A->B: hi',
+      'zenuml\n  A as Alice\n  A #f00\n  A->B: hi',
+      'zenuml\n  @Actor A\n  <<svc>> A\n  A->B: hi',
+      // The same value, written another way.
+      'zenuml\n  @Actor A\n  @actor A\n  A->B: hi',
+      'zenuml\n  A #0f0\n  A #0F0\n  A->B: hi',
+      'zenuml\n  A as "Alice"\n  A as Alice\n  A->B: hi',
+      'zenuml\n  @Starter A\n  @Actor A\n  A->B: hi',
+      // A comment, a string, or a plain late line (a message, not a declaration).
+      'zenuml\n  A as Alice\n  // A as Alicia\n  A->B: "A as Alicia"',
+      'zenuml\n  A as Alice\n  A->B: hi\n  A as Alicia',
+    ]) {
+      expect(lines(body), body).toEqual([]);
+    }
+  });
+
+  it('does not run on mermaid 12', () => {
+    expect(only12(zen('zenuml\n  A as Alice\n  A as Alicia'), RULE)).toEqual(
+      [],
+    );
+  });
+});
+
+describe('zenuml-participant-in-two-groups rule', () => {
+  const RULE = 'zenuml-participant-in-two-groups';
+  const lines = (body: string) => only(zen(body), RULE).map((w) => w.line);
+
+  it('flags a participant in a second group, naming the first', () => {
+    const [finding] = only(
+      zen('zenuml\n  group G1 { A B }\n  group G2 { B C }\n  A->B: hi'),
+      RULE,
+    );
+    expect(finding.line).toBe(3);
+    expect(finding.severity).toBe('warn');
+    expect(finding.message).toContain('group "G1" (line 2) and in group "G2"');
+  });
+
+  it('flags multi-line, unnamed and same-named groups, and CRLF', () => {
+    expect(
+      lines(
+        'zenuml\n  group G1 {\n    A\n    B\n  }\n  group G2 {\n    B\n  }\n  A->B: hi',
+      ),
+    ).toEqual([7]);
+    const [unnamed] = only(
+      zen('zenuml\n  group { A B }\n  group { B C }\n  A->B: hi'),
+      RULE,
+    );
+    expect(unnamed.message).toContain(
+      'an unnamed group (line 2) and in another unnamed group',
+    );
+    expect(
+      lines('zenuml\n  group G { A B }\n  group G { B }\n  A->B: hi'),
+    ).toEqual([3]);
+    expect(
+      lines(
+        'zenuml\r\n  group G1 { A B }\r\n  group G2 { B }\r\n  A->B: hi\r\n',
+      ),
+    ).toEqual([3]);
+  });
+
+  it('reads past a `}` in a string, and a group inside a block', () => {
+    expect(
+      lines('zenuml\n  group G1 { "A}" B }\n  group G2 { B }\n  B.m()'),
+    ).toEqual([3]);
+    expect(
+      lines(
+        'zenuml\n  group G1 { A }\n  A.m()\n  if(x) {\n    group G2 { A }\n  }',
+      ),
+    ).toEqual([5]);
+  });
+
+  it('stays quiet for a participant in one group', () => {
+    for (const body of [
+      // The fixed form.
+      'zenuml\n  group G1 { A B }\n  group G2 { C }\n  A->B: hi',
+      // Named twice in one group, or again outside any group.
+      'zenuml\n  group G1 { A B B }\n  A->B: hi',
+      'zenuml\n  group G1 { A B }\n  B\n  A->B: hi',
+      // In a comment.
+      'zenuml\n  group G1 { A B }\n  // group G2 { B }\n  A->B: hi',
+    ]) {
+      expect(lines(body), body).toEqual([]);
+    }
+  });
+
+  it('does not run on mermaid 12', () => {
+    expect(
+      only12(zen('zenuml\n  group G1 { A }\n  group G2 { A }'), RULE),
+    ).toEqual([]);
+  });
+});

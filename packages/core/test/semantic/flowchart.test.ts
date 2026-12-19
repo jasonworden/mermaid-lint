@@ -457,12 +457,37 @@ describe('flowchart node and edge rules on swimlane-beta and agentflow', () => {
     },
   );
 
-  it('flags an agentflow node that reuses a flow container id', () => {
+  it('leaves an agentflow node that reuses a flow id to agentflow-node-shares-flow-id', () => {
     const b = block(
       'agentflow\n  flow x["Team"]\n    a["A"]\n  end\n  x["Node"] --> a',
       'agentflow',
     );
-    expect(only(b, 'duplicate-ids').map((w) => w.line)).toEqual([5]);
+    expect(only(b, 'duplicate-ids')).toEqual([]);
+    expect(only(b, 'agentflow-node-shares-flow-id').map((w) => w.line)).toEqual(
+      [5],
+    );
+    // Two flows, or two nodes, sharing an id are still duplicate ids.
+    const flows = block(
+      'agentflow\n  flow x["One"]\n    a["A"]\n  end\n  flow x["Two"]\n    b["B"]\n  end',
+      'agentflow',
+    );
+    expect(only(flows, 'duplicate-ids').map((w) => w.line)).toEqual([5]);
+    // A node after the header's `;` is a node, not part of the flow's
+    // header: mermaid draws only the later `B`.
+    const semi = block(
+      'agentflow\n  flow x["T"]; a["A"]\n  end\n  a["B"] --> b["C"]',
+      'agentflow',
+    );
+    expect(only(semi, 'duplicate-ids').map((w) => w.line)).toEqual([4]);
+    // A flow's id after another header's `;` is a node with the flow's id.
+    const flowSemi = block(
+      'agentflow\n  flow x["T"]\n  end\n  flow y["U"]; x["N"]\n  end',
+      'agentflow',
+    );
+    expect(only(flowSemi, 'duplicate-ids')).toEqual([]);
+    expect(
+      only(flowSemi, 'agentflow-node-shares-flow-id').map((w) => w.line),
+    ).toEqual([4]);
   });
 
   it('flags an agentflow node declared in two flows', () => {
@@ -506,5 +531,107 @@ describe('flowchart node and edge rules on swimlane-beta and agentflow', () => {
       const b = block(`${type}\n  a --> b`, type);
       expect(only(b, 'require-direction'), type).toEqual([]);
     }
+  });
+});
+
+describe('agentflow-node-shares-flow-id rule', () => {
+  const RULE = 'agentflow-node-shares-flow-id';
+  const lines = (body: string, type = 'agentflow') =>
+    only(block(body, type), RULE).map((w) => w.line);
+
+  it('flags a node declared under a flow id, before or after the flow', () => {
+    const [finding] = only(
+      block(
+        'agentflow\n  flow x["Team"]\n    a["A"]\n  end\n  x["Node"] --> a',
+        'agentflow',
+      ),
+      RULE,
+    );
+    expect(finding.line).toBe(5);
+    expect(finding.severity).toBe('error');
+    expect(finding.message).toContain('the flow on line 2');
+    expect(finding.message).toContain('label "Node"');
+    expect(
+      lines('agentflow\n  x["Node"]\n  flow x["Team"]\n    a["A"]\n  end'),
+    ).toEqual([2]);
+  });
+
+  it('flags one under an untitled flow, inside the flow, or with any shape', () => {
+    expect(
+      lines('agentflow\n  flow x\n    a["A"]\n  end\n  x["Node"]'),
+    ).toEqual([5]);
+    expect(lines('agentflow\n  flow x\n    x["Node"]\n  end')).toEqual([3]);
+    expect(
+      lines('agentflow\n  flow x["Team"]\n    a["A"]\n  end\n  x("Round")'),
+    ).toEqual([5]);
+    expect(
+      lines(
+        'agentflow\n  flow f1["F1"]\n    flow x["Inner"]\n      a["A"]\n    end\n  end\n  x("Round")',
+      ),
+    ).toEqual([7]);
+  });
+
+  it('flags one in shape syntax, and names only what is lost', () => {
+    const [shape] = only(
+      block(
+        'agentflow\n  flow x["Team"]\n  end\n  x@{ shape: rect, label: "Node" } --> a',
+        'agentflow',
+      ),
+      RULE,
+    );
+    expect(shape.line).toBe(4);
+    expect(shape.message).toContain('label "Node" and shape are drawn nowhere');
+    expect(
+      lines('agentflow\n  flow x["Team"]\n  end\n  x@{ shape: rect } --> a'),
+    ).toEqual([4]);
+    // A label the flow's title repeats is drawn, as the title: only the
+    // shape is lost.
+    const [same] = only(
+      block('agentflow\n  flow x["Team"]\n  end\n  x["Team"]', 'agentflow'),
+      RULE,
+    );
+    expect(same.message).toContain("the node's shape is drawn nowhere");
+    expect(same.message).not.toContain('label');
+  });
+
+  it('flags one with CRLF and on agentflow-beta', () => {
+    expect(
+      lines(
+        'agentflow\r\n  flow x["Team"]\r\n    a["A"]\r\n  end\r\n  x["Node"]\r\n',
+      ),
+    ).toEqual([5]);
+    expect(
+      lines(
+        'agentflow-beta\n  flow x["Team"]\n    a["A"]\n  end\n  x["Node"]',
+        'agentflow-beta',
+      ),
+    ).toEqual([5]);
+  });
+
+  it('leaves alone what mermaid draws as written', () => {
+    for (const body of [
+      // The fixed form: the node has an id of its own.
+      'agentflow\n  flow x["Team"]\n    a["A"]\n  end\n  y["Node"] --> a',
+      // A bare reference is an edge to the flow.
+      'agentflow\n  flow x["Team"]\n    a["A"]\n  end\n  b["B"] --> x',
+      // Ids are case-sensitive.
+      'agentflow\n  flow x["Team"]\n    a["A"]\n  end\n  X["Node"] --> a',
+      // A comment, or the id inside a quoted label.
+      'agentflow\n  flow x["Team"]\n    a["A"]\n  end\n  %% x["Node"]',
+      'agentflow\n  flow x["Team"]\n    a["A"]\n  end\n  b["x(Node)"] --> a',
+      // An anonymous flow has no id to share.
+      'agentflow\n  flow\n    a["A"]\n  end\n  flow["Node"]',
+    ]) {
+      expect(lines(body), body).toEqual([]);
+    }
+  });
+
+  it('does not run on a flowchart, where a subgraph id is reported by duplicate-ids', () => {
+    expect(
+      lines(
+        'flowchart TB\n  subgraph x["Team"]\n    a\n  end\n  x["Node"]',
+        'flowchart',
+      ),
+    ).toEqual([]);
   });
 });

@@ -33,4 +33,29 @@ export const zenumlExamples = {
     Client->Shop: placeOrder()
     Shop->Bank: charge()`,
   },
+  'zenuml-redeclared-participant': {
+    incorrect: `zenuml
+    title Checkout
+    @Actor Client
+    Shop as Storefront
+    Shop as WebShop
+    Client->Shop: placeOrder()`,
+    correct: `zenuml
+    title Checkout
+    @Actor Client
+    Shop as WebShop
+    Client->Shop: placeOrder()`,
+  },
+  'zenuml-participant-in-two-groups': {
+    incorrect: `zenuml
+    group Storefront { Client Shop }
+    group Backend { Shop Bank }
+    Client->Shop: placeOrder()
+    Shop->Bank: charge()`,
+    correct: `zenuml
+    group Storefront { Client Shop }
+    group Backend { Bank }
+    Client->Shop: placeOrder()
+    Shop->Bank: charge()`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;

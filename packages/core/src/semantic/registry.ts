@@ -23,6 +23,7 @@ import {
   eventmodelingUndefinedFrame,
 } from './rules/eventmodeling.js';
 import {
+  agentflowNodeSharesFlowId,
   duplicateIds,
   noDuplicateEdges,
   noDuplicateNodeDeclarations,
@@ -139,7 +140,13 @@ import {
   xychartNoSeries,
   xychartSeriesLengthMismatch,
 } from './rules/xychart.js';
-import { zenumlEmptyGroup, zenumlLateAlias } from './rules/zenuml.js';
+import { yamlFoldedLineBreak } from './rules/yaml.js';
+import {
+  zenumlEmptyGroup,
+  zenumlLateAlias,
+  zenumlParticipantInTwoGroups,
+  zenumlRedeclaredParticipant,
+} from './rules/zenuml.js';
 import type { Rule } from './types.js';
 
 export const RULES: Rule[] = [
@@ -245,7 +252,11 @@ export const RULES: Rule[] = [
   railroadDuplicateRule,
   zenumlLateAlias,
   zenumlEmptyGroup,
+  zenumlRedeclaredParticipant,
+  zenumlParticipantInTwoGroups,
   embeddedConfigIgnored,
+  yamlFoldedLineBreak,
+  agentflowNodeSharesFlowId,
   requireAccTitle,
   lowContrastStyle,
 ];

@@ -303,9 +303,8 @@ parser: `flowchart`/`graph`, `sequenceDiagram`, `classDiagram`,
 `kanban`, `eventmodeling`, `agentflow`, and the experimental `*-beta` types
 (`xychart`, `sankey`, `block`, `packet`, `architecture`, `radar`, `treemap`,
 `venn`, `ishikawa`, `wardley`, `treeView`, `swimlane`, `railroad`, `cynefin`,
-`usecase`). ZenUML has rules of its own on mermaid 13; mermaid 13's new
-`json` and `yaml` diagrams get mermaid's verdict but have no rules of their
-own.
+`usecase`). ZenUML and YAML have rules of their own on mermaid 13; mermaid
+13's new `json` diagram gets mermaid's verdict but has no rules of its own.
 
 See [docs/diagram-types.md](docs/diagram-types.md) for the table, notes on
 each type, and why mermaid is pinned exactly.

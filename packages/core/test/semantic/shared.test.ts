@@ -241,7 +241,7 @@ describe('frontmatter is never read as diagram content', () => {
 
   it('still flags the timeline in the issue body once, on its own lines', () => {
     const b = block(
-      '---\nconfig:\n  theme: base\n---\ntimeline\n  title History\n  2002 : LinkedIn\n  2004 :',
+      '---\nconfig:\n  theme: base\n---\ntimeline\n  title History\n  2002 : LinkedIn\n  2004 :\n      : Facebook',
       'timeline',
     );
     expect(only(b, 'timeline-empty-event').map((w) => w.line)).toEqual([8]);

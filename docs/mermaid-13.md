@@ -273,12 +273,14 @@ differs on 13:
 | `gantt-undefined-dependency` | mermaid starts the task at midnight today, not at the chart start |
 | `kanban-duplicate-column` | mermaid folds the columns into one rather than repeating their cards |
 | `kanban-duplicate-task-id` | mermaid gives the two cards different ids in the SVG |
-| `timeline-empty-event` | A trailing `:` makes mermaid read the next line as one more event of the period |
 | `zenuml-late-alias` | New for 13, which bundles ZenUML; runs on 13 only |
 | `zenuml-empty-group` | New for 13, which bundles ZenUML; runs on 13 only |
+| `zenuml-redeclared-participant` | New for 13, which bundles ZenUML; runs on 13 only |
+| `zenuml-participant-in-two-groups` | New for 13, which bundles ZenUML; runs on 13 only |
+| `yaml-folded-line-break` | New for 13, which draws YAML; runs on 13 only |
 | `embedded-config-ignored` | New for 13, which embeds diagrams; runs on 13 only |
 
-The other 82 rules report the same on 13 as on 12.
+The other 84 rules report the same on 13 as on 12.
 
 - **Runs on 12 only.** A rule that 13 makes moot is skipped for a block 13
   validates (`majors` in `packages/core/src/rules.ts`, and in `explain_rule`).
@@ -305,16 +307,16 @@ The other 82 rules report the same on 13 as on 12.
   the rule's message describes the one that validated the block.
 - **Frontmatter below a comment.** On 13 such a diagram is an ordinary one, so
   its own type's rules check it.
-- **Runs on 13 only.** The ZenUML rules (`zenuml-late-alias`,
-  `zenuml-empty-group`) check a diagram mermaid 12 does not bundle, and
-  `embedded-config-ignored` an embedded diagram, which 12 does not have, so
-  they are skipped for a block 12 validates (`majors: [13]`).
+- **Runs on 13 only.** The four ZenUML rules and `yaml-folded-line-break`
+  check a diagram mermaid 12 does not bundle, and `embedded-config-ignored` an embedded diagram, which
+  12 does not have, so they are skipped for a block 12 validates (`majors:
+  [13]`).
 - **Embedded diagrams.** A flowchart or state diagram's `mermaid <id> { ... }`
   block is checked as a diagram of its own type, at its lines in the file,
   and the host's rules read it as the node `<id>`; see
   [Semantic rules](semantic-rules.md).
-- The other diagram types new in mermaid 13, `json` and `yaml`, have no
-  rules; see [the diagram types table](diagram-types.md).
+- The other diagram types new in mermaid 13: `json` has no rules, and `yaml`
+  has one; see [the diagram types table](diagram-types.md).
 
 ## Linting with mermaid 12
 
