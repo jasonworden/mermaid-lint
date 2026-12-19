@@ -1257,6 +1257,50 @@ describe('undefined-target rule', () => {
     }
   });
 
+  it('reads an id an arrow is written against, with no blanks', () => {
+    for (const body of [
+      'flowchart LR\n  A-->B\n  class A foo\n  classDef foo fill:#f00',
+      'flowchart LR\n  A---B\n  A-.->C\n  A==>D\n  class A,B,C,D foo',
+      'flowchart LR\n  A--text-->B\n  click A "https://x.io"',
+      'flowchart LR\n  A--oB\n  A--xC\n  class B,C foo',
+      'flowchart LR\n  my-node-->B\n  click my-node "https://x.io"',
+      'flowchart LR\n  A-->|yes|B\n  A~~~C\n  class B,C foo',
+      'stateDiagram-v2\n  s1-->s2\n  note right of s1 : hi',
+      'stateDiagram-v2\n  state Comp {\n    a-->b\n  }\n  note left of a : x',
+      'block-beta\n  A-->B\n  class A hot\n  classDef hot fill:#f00',
+      'classDiagram\n  Duck--|>Animal\n  note for Duck "quack"',
+      'classDiagram\n  Animal<|--Duck\n  style Animal fill:#f00',
+      'erDiagram\n  CUSTOMER||--o{ORDER : places\n  style CUSTOMER fill:#f00',
+    ]) {
+      expect(find(body), body).toEqual([]);
+    }
+  });
+
+  it('reads no statement in text mermaid reads as text', () => {
+    for (const body of [
+      'classDiagram\n  class Page {\n    link url\n    style String\n    click handler\n  }',
+      'classDiagram\n  namespace N {\n    class Page {\n      callback cb\n    }\n  }',
+      'erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  ORDER {\n    string id PK\n    class section FK\n  }',
+      'stateDiagram-v2\n  A --> B\n  note right of A\n    class Foo is the main entry\n    style choices matter\n  end note',
+      'flowchart LR\n  A["First line\n  click here for docs"] --> B',
+      'flowchart LR\n  A --> B\n  accDescr {\n    class Nope here\n  }',
+      'flowchart LR\n  A --> B\n  class A,B foo\n  class default bar\n  classDef foo fill:#f00',
+    ]) {
+      expect(find(body), body).toEqual([]);
+    }
+    // A statement after the text is read again.
+    expect(
+      find(
+        'stateDiagram-v2\n  A --> B\n  note right of A\n    text\n  end note\n  style Typo fill:#f00',
+      ).map((x) => x.line),
+    ).toEqual([6]);
+    expect(
+      find(
+        'classDiagram\n  class Page {\n    +go()\n  }\n  note for Typo "x"',
+      ).map((x) => x.line),
+    ).toEqual([5]);
+  });
+
   it('reads CRLF, frontmatter and mermaid 12', () => {
     expect(
       find('stateDiagram-v2\r\n  A --> B\r\n  note left of Bb : t\r\n').map(

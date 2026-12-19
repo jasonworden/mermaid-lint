@@ -6,6 +6,8 @@ import {
   DIRECTION_RE,
   isFlowchartOrGraph,
   isGantt,
+  mayDeclareNodes,
+  nodeDeclarations,
   scanAccDescr,
 } from '../helpers.js';
 import { stripHeaderColon } from '../helpers.js';
@@ -745,9 +747,51 @@ function targetFamily(
   return null;
 }
 
-/** A word that could be an id, wherever it stands on a line. */
+/**
+ * A word that could be an id, wherever it stands on a line: the id pattern
+ * the flowchart scanners use (`ID_RE` in `edges.ts`, `nodeDeclarations`).
+ */
 const ID_WORD_RE = /\w[\w-]*/g;
 const PLAIN_ID_RE = /^\w[\w-]*$/;
+
+/**
+ * Every word on `line` that could be an id, read so that a run never hides
+ * one. `\w[\w-]*` takes an arrow written against an id into the run
+ * (`A-->B` gives `A--`, `A--text-->B` gives `A--text--`, `A--oB` gives
+ * `A--oB`), so each run's pieces between dash runs come too, without a
+ * trailing `-` (`A-.->B`'s `A-`), and without the `o` or `x` of an arrow
+ * head (`--o`, `--x`). Only ever more words: a word stands for a declared
+ * id, so an extra one can hide a typo but never invent a report.
+ */
+function* idWords(line: string): Generator<string> {
+  for (const run of line.match(ID_WORD_RE) ?? []) {
+    yield run;
+    if (!run.includes('-')) continue;
+    for (const piece of run.split(/-{2,}/)) {
+      const id = piece.replace(/-+$/, '');
+      if (id === '') continue;
+      yield id;
+      if (/^[ox]\w/.test(id)) yield id.slice(1);
+    }
+  }
+}
+
+/** The lexer family a target family's bodies are read in. */
+function bodyFamily(type: string): 'flow' | 'class' | 'er' | 'state' | null {
+  const base = stripHeaderColon(type).replace(/-beta$/, '');
+  if (
+    base === 'flowchart' ||
+    base === 'graph' ||
+    base === 'swimlane' ||
+    base === 'agentflow'
+  ) {
+    return 'flow';
+  }
+  if (base === 'classDiagram' || base === 'classDiagram-v2') return 'class';
+  if (base === 'erDiagram') return 'er';
+  if (base === 'stateDiagram' || base === 'stateDiagram-v2') return 'state';
+  return null;
+}
 
 /** A quadrant point with a class (`P:::hot: [x, y]`); [1]=the class. */
 const QUADRANT_POINT_CLASS_RE = /^[^:\r]*:::([\w-]+)[ \t]*:/;
@@ -764,8 +808,15 @@ const QUADRANT_CLASSDEF_RE = /^\s*classDef[ \t]+([\w-]+)/i;
  * quadrant point's `:::class` with no `classDef`.
  *
  * An id counts as declared when it is a word anywhere else in the diagram
- * (outside comments and these statements): in a label too, so the rule may
- * miss a typo but never reports a target that exists.
+ * (outside comments and these statements; see {@link idWords}): in a label
+ * too, so the rule may miss a typo but never reports a target that exists.
+ * In a flowchart, the ids the node scanner reads (`nodeDeclarations`) count
+ * too. A line mermaid reads as text, not as a
+ * statement, is only words: a flowchart label's second line, a class or
+ * namespace body, an ER entity's attributes, a state note that runs to `end
+ * note` and an `accDescr { ... }` block, as `direction-text-drops-line`
+ * reads them. `class default ...` names mermaid's reserved class, never a
+ * node.
  */
 export const undefinedTarget: Rule = {
   id: 'undefined-target',
@@ -778,27 +829,56 @@ export const undefinedTarget: Rule = {
     }
     const family = targetFamily(block.type);
     if (family === null) return [];
+    const bodies = bodyFamily(block.type);
     const refs: { line: number; form: TargetForm; ids: string[] }[] = [];
     const words = new Set<string>();
+    const acc: AccDescrState = { open: false };
+    let inString = false;
+    let braceDepth = 0;
+    let inNote = false;
     for (let i = 0; i < lines.length; i++) {
       const raw = lines[i];
       if (raw.trimStart().startsWith('%%')) continue;
+      // Text mermaid reads in another lexer state: words, never a statement.
+      const asText =
+        scanAccDescr(acc, lines, i, false) !== null ||
+        (bodies === 'flow' && inString) ||
+        ((bodies === 'class' || bodies === 'er') && braceDepth > 0) ||
+        (bodies === 'state' && inNote);
       let ref: (typeof refs)[number] | undefined;
-      for (const form of family.forms) {
-        const m = form.re.exec(raw);
-        if (m === null) continue;
-        ref = {
-          line: i + 1,
-          form,
-          ids: m[1].split(',').map((id) => id.trim()),
-        };
-        break;
+      if (!asText) {
+        for (const form of family.forms) {
+          const m = form.re.exec(raw);
+          if (m === null) continue;
+          ref = {
+            line: i + 1,
+            form,
+            ids: m[1].split(',').map((id) => id.trim()),
+          };
+          break;
+        }
       }
-      if (ref !== undefined) {
-        refs.push(ref);
-        continue;
+      if (ref !== undefined) refs.push(ref);
+      else for (const w of idWords(raw)) words.add(w);
+      // Where the next line starts, as `direction-text-drops-line` tracks it.
+      if (bodies === 'flow') {
+        if (countQuotes(raw) % 2 === 1) inString = !inString;
+      } else if (bodies === 'class') {
+        braceDepth = Math.max(0, braceDepth + braceDelta(raw));
+      } else if (bodies === 'er') {
+        braceDepth = Math.max(0, braceDepth + erBraceDelta(raw));
+      } else if (bodies === 'state') {
+        if (inNote) inNote = !STATE_NOTE_END_RE.test(raw);
+        else inNote = STATE_NOTE_OPEN_RE.test(raw);
       }
-      for (const w of raw.match(ID_WORD_RE) ?? []) words.add(w);
+    }
+    if (bodies === 'flow') {
+      // Not `extractEdges`: it is slow on a long line of dashes, and the
+      // test against mermaid's model finds every id in `idWords` already.
+      for (const raw of lines) {
+        if (!mayDeclareNodes(raw)) continue;
+        for (const { id } of nodeDeclarations(raw)) words.add(id);
+      }
     }
     // A target mermaid creates is there for every other statement.
     const withCreated = new Set(words);
@@ -810,6 +890,7 @@ export const undefinedTarget: Rule = {
       const known = form.creates ? words : withCreated;
       for (const id of ids) {
         if (!PLAIN_ID_RE.test(id) || known.has(id)) continue;
+        if (form.keyword === 'class' && id === 'default') continue;
         findings.push({
           message: `\`${form.keyword}\` names no ${family.noun} "${id}"${form.effect(family.noun, id)}. Check the spelling, or declare it.`,
           line,
