@@ -187,6 +187,10 @@ const isBlankOrComment = (line: string): boolean =>
  * comment line closes the diagram that is the comment (`B -->` followed by
  * `%% done` is reported on the comment). The defect is on the line above it,
  * where the text the parser wanted is missing.
+ *
+ * This assumes any error reported on a trailing `%%` or blank line is an
+ * end-of-text error: on 13.0.0 a malformed trailing directive yields a
+ * warning, not an error, so nothing else lands there.
  */
 function onContentLine(error: ValidationError, text: string): ValidationError {
   if (error.line === undefined) return error;
