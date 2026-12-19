@@ -459,14 +459,14 @@ const EVENTMODELING_TYPE_LABELS: Record<EventModelingEntityType, string> = {
 export const eventmodelingUndefinedFrame: Rule = {
   id: 'eventmodeling-undefined-frame',
   appliesTo: isEventModeling,
-  evaluate: ({ lines, headerLine }) => {
+  evaluate: ({ lines, headerLine, major }) => {
     const { frames, references } = parseEventModeling(lines, headerLine);
     const declared = new Set(frames.map((frame) => frame.id));
 
     return references
       .filter((ref) => !declared.has(ref.sourceId))
       .map((ref) => ({
-        message: `eventmodeling frame \`${ref.frameId}\` names \`${ref.sourceId}\` as a source but no frame declares that id; Mermaid drops the relation silently rather than reporting an error, so the arrow never renders.`,
+        message: `eventmodeling frame \`${ref.frameId}\` names \`${ref.sourceId}\` as a source but no frame declares that id, so the arrow never renders; ${major >= 13 ? 'mermaid 13 drops the relation and only warns about it' : 'Mermaid drops the relation silently rather than reporting an error'}.`,
         line: ref.line,
       }));
   },

@@ -3,9 +3,36 @@ import { RULE_DEFAULTS } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
 import { parseWardley } from '../../src/semantic/index.js';
 import { block } from './helpers.js';
-import { only } from './helpers.js';
+import { only, only12 } from './helpers.js';
 
 describe('wardley-undefined-component rule', () => {
+  // mermaid 13.0.0 warns about both (WARDLEY_LINK_DROPPED,
+  // WARDLEY_UNKNOWN_TARGET); mermaid 12.4.1 drops them with no diagnostic.
+  it('says mermaid 13 warns, and mermaid 12 drops it silently', () => {
+    const b = block(
+      [
+        'wardley-beta',
+        '  component User [0.9, 0.5]',
+        '  User -> Ghost',
+        '  evolve Phantom 0.8',
+      ].join('\n'),
+      'wardley-beta',
+    );
+    const on13 = only(b, 'wardley-undefined-component');
+    const on12 = only12(b, 'wardley-undefined-component');
+    expect(on13.map((w) => w.message)).toEqual([
+      expect.stringContaining('mermaid 13 drops the link and only warns'),
+      expect.stringContaining(
+        'mermaid 13 drops the evolution arrow and only warns',
+      ),
+    ]);
+    for (const w of on13) expect(w.message).not.toContain('silently');
+    expect(on12.map((w) => w.message)).toEqual([
+      expect.stringContaining('drops the link silently'),
+      expect.stringContaining('drops the evolution arrow silently'),
+    ]);
+  });
+
   it('flags a link endpoint that was never declared', () => {
     const b = block(
       [

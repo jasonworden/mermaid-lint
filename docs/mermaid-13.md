@@ -134,10 +134,10 @@ differs on 13:
 | `xychart-no-series` | Rejected by mermaid itself; the rule runs on 12 only |
 | `frontmatter-must-be-first` | Not a defect: mermaid reads the frontmatter and draws the diagram; the rule is `off` by default on 13, and when turned on says mermaid 12 and older do not read it |
 | `eventmodeling-invalid-flow` | Also a mermaid warning (`EVENTMODELING_INVALID_SOURCE`); the message says 13 draws the flow |
-| `eventmodeling-undefined-frame` | Also a mermaid warning (`EVENTMODELING_UNKNOWN_SOURCE`) |
+| `eventmodeling-undefined-frame` | Also a mermaid warning (`EVENTMODELING_UNKNOWN_SOURCE`); the message says 13 warns, where 12 drops the relation silently |
 | `gitgraph-duplicate-commit-id` | Also a mermaid warning (`GIT_DUPLICATE_ID`) |
-| `pie-duplicate-label` | Also a mermaid warning (`PIE_DUPLICATE_SLICE`) |
-| `radar-curve-length-mismatch` | Also a mermaid warning (`RADAR_CURVE_SKIPPED`) |
+| `pie-duplicate-label` | Also a mermaid warning (`PIE_DUPLICATE_SLICE`); 12 and 13 alike keep the first value and ignore the repeat, which the message says |
+| `radar-curve-length-mismatch` | Also a mermaid warning (`RADAR_CURVE_SKIPPED`); 12 and 13 alike leave the curve undrawn, and the message says 13 warns, where 12 reports nothing |
 | `railroad-duplicate-rule` | Also a mermaid warning (`RAILROAD_DUPLICATE_RULE`) |
 | `requirement-duplicate-name` | Also a mermaid warning (`REQUIREMENT_DUPLICATE`, `REQUIREMENT_SHARED_NAME`) |
 | `requirement-undefined-reference` | Also a mermaid warning (`REQUIREMENT_UNKNOWN_NODE`) |
@@ -145,7 +145,7 @@ differs on 13:
 | `venn-duplicate-union` | Also a mermaid warning (`VENN_DUPLICATE`) |
 | `venn-no-sets` | Also a mermaid warning (`VENN_EMPTY`); mermaid draws the title alone rather than throwing |
 | `venn-non-positive-size` | Also a mermaid warning for a negative size (`VENN_INVALID_SIZE`); mermaid lays it out as 0. A size too large to lay out gets the warning alone |
-| `wardley-undefined-component` | Also a mermaid warning (`WARDLEY_LINK_DROPPED`, `WARDLEY_UNKNOWN_TARGET`, `WARDLEY_EVOLVE_PIPELINE_COMPONENT`) |
+| `wardley-undefined-component` | Also a mermaid warning (`WARDLEY_LINK_DROPPED`, `WARDLEY_UNKNOWN_TARGET`, `WARDLEY_EVOLVE_PIPELINE_COMPONENT`); the message says 13 warns, where 12 drops the link or arrow silently |
 | `sankey-non-positive-value` | Also a mermaid warning for a negative value (`SANKEY_INVALID_VALUE`); a value that is not a number gets the warning alone |
 | `gantt-undefined-dependency` | mermaid starts the task at midnight today, not at the chart start |
 | `kanban-duplicate-column` | mermaid folds the columns into one rather than repeating their cards |

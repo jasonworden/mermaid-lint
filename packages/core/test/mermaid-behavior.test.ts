@@ -400,8 +400,8 @@ describe('mermaid behavior contracts', () => {
   });
 
   it('accepts positional radar-beta curves whose length does not match the axes', async () => {
-    // The premise of `radar-curve-length-mismatch`: Mermaid renders a
-    // misaligned polygon instead of erroring, in both directions. If a bump
+    // The premise of `radar-curve-length-mismatch`: Mermaid leaves the curve
+    // undrawn instead of erroring, in both directions. If a bump
     // makes either reject, the parser catches it and the rule is redundant.
     const axes = 'radar-beta\n  axis a, b, c\n';
     expect((await validateWithMermaidJS(`${axes}  curve x{1, 2}`)).ok).toBe(

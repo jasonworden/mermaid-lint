@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { block } from './helpers.js';
-import { only } from './helpers.js';
+import { only, only12 } from './helpers.js';
 
 describe('experimental diagram-specific rules', () => {
   it('flags radar-beta with axes but no curves', () => {
@@ -17,6 +17,25 @@ describe('experimental diagram-specific rules', () => {
       'radar-beta',
     );
     expect(only(b, 'radar-no-curves')).toEqual([]);
+  });
+
+  // Render probe, mermaid 12.4.1 and 13.0.0 alike: a positional curve with
+  // too few or too many values is left out of the drawing (no curve path),
+  // not drawn misaligned. mermaid 13 warns (RADAR_CURVE_SKIPPED); 12 says
+  // nothing.
+  it('says a mismatched curve is not drawn, and what each major reports', () => {
+    const b = block(
+      'radar-beta\n  axis a, b, c\n  curve x{1, 2}',
+      'radar-beta',
+    );
+    const [on13] = only(b, 'radar-curve-length-mismatch');
+    const [on12] = only12(b, 'radar-curve-length-mismatch');
+    for (const w of [on13, on12]) {
+      expect(w.message).toContain('the curve is not drawn');
+      expect(w.message).not.toContain('misaligned');
+    }
+    expect(on13.message).toContain('mermaid 13 only warns about it');
+    expect(on12.message).toContain('Mermaid reports nothing');
   });
 
   it('flags a radar-beta curve with too few values', () => {

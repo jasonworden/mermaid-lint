@@ -90,7 +90,7 @@ export const radarNoCurves: Rule = {
 export const radarCurveLengthMismatch: Rule = {
   id: 'radar-curve-length-mismatch',
   appliesTo: isRadar,
-  evaluate: ({ lines }) => {
+  evaluate: ({ lines, major }) => {
     const radar = parseRadar(lines);
     if (radar.axes.length === 0) return [];
 
@@ -98,7 +98,7 @@ export const radarCurveLengthMismatch: Rule = {
     for (const curve of radar.curves) {
       if (curve.keyed || curve.valueCount === radar.axes.length) continue;
       findings.push({
-        message: `radar-beta curve has ${curve.valueCount} values but ${radar.axes.length} axes are declared; Mermaid renders a misaligned polygon rather than reporting an error.`,
+        message: `radar-beta curve has ${curve.valueCount} values but ${radar.axes.length} axes are declared, so the curve is not drawn; ${major >= 13 ? 'mermaid 13 only warns about it' : 'Mermaid reports nothing'}.`,
         line: curve.line,
       });
     }

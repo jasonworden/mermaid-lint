@@ -24,6 +24,20 @@ describe('eventmodeling-undefined-frame rule', () => {
     expect(findings[0].message).toContain('never renders');
   });
 
+  it('says mermaid 13 warns, and mermaid 12 drops the relation silently', () => {
+    // mermaid 13.0.0 warns (EVENTMODELING_UNKNOWN_SOURCE, which this rule
+    // stands in for); mermaid 12.4.1 drops the relation with no diagnostic.
+    const b = em('  tf 1 ui Screen', '  tf 2 cmd DoIt ->> 99');
+    const [on13] = only(b, 'eventmodeling-undefined-frame');
+    const [on12] = only12(b, 'eventmodeling-undefined-frame');
+    expect(on13.message).toContain(
+      'mermaid 13 drops the relation and only warns',
+    );
+    expect(on13.message).not.toContain('silently');
+    expect(on12.message).toContain('drops the relation silently');
+    for (const w of [on13, on12]) expect(w.message).toContain('never renders');
+  });
+
   it('stays silent when every source is declared', () => {
     const b = em('  tf 1 ui Screen', '  tf 2 cmd DoIt ->> 1');
     expect(only(b, 'eventmodeling-undefined-frame')).toEqual([]);

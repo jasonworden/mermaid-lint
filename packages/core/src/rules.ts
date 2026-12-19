@@ -376,7 +376,7 @@ export type MermaidMajor = 12 | 13;
  * The radar-beta rules are all advisory `warn`: `radar-no-curves` (axes but no
  * `curve` rows — renders an empty grid, the analogue of `xychart-no-series`),
  * `radar-curve-length-mismatch` (a positional curve whose value count does not
- * match the declared axis count, which renders a misaligned polygon), and
+ * match the declared axis count, which mermaid 12 and 13 both leave undrawn), and
  * `radar-duplicate-axis` (two spokes rendering the same label). The length rule
  * deliberately skips the keyed `{axis: value}` curve form: Mermaid rejects an
  * incomplete keyed curve as a parse error, so there is nothing left to warn
@@ -414,9 +414,10 @@ export type MermaidMajor = 12 | 13;
  * The wardley-beta rules cover the coordinate space and reference integrity,
  * the two things a Wardley map can get wrong while still parsing.
  * `wardley-undefined-component` (`warn`) catches a link endpoint or `evolve`
- * target naming a component that was never declared — mermaid drops both
- * silently, the renderer filtering links whose endpoints have no position and
- * populateDb skipping an unresolvable `evolve`. It deliberately ignores the
+ * target naming a component that was never declared — mermaid drops both,
+ * the renderer filtering links whose endpoints have no position and
+ * populateDb skipping an unresolvable `evolve` (silently on mermaid 12; mermaid
+ * 13 warns). It deliberately ignores the
  * `pipeline <parent>` reference, which mermaid validates itself.
  *
  * `wardley-orphan-component` (`off`) reports a component no link, `evolve`, or
@@ -455,9 +456,10 @@ export type MermaidMajor = 12 | 13;
  * wardley-beta ones — reference integrity and reachability — plus one more
  * that mermaid ships a validator for but never runs.
  * `eventmodeling-undefined-frame` catches a `->>` naming a frame id that no
- * frame declares; Mermaid drops the relation silently rather than reporting
- * an error (render probe, mermaid 11.15.0: the relation `<path>` count goes
- * from 1 to 0), so the arrow the author wrote never appears. It is `error`
+ * frame declares; Mermaid drops the relation (render probe, mermaid 11.15.0:
+ * the relation `<path>` count goes from 1 to 0; mermaid 12 still drops it
+ * silently, mermaid 13 drops it with a warning), so the arrow the author
+ * wrote never appears. It is `error`
  * rather than `warn` — the one departure from the all-`warn` precedent set by
  * the other diagram-type rules — because an undeclared source meets the bar
  * above: it is unambiguously wrong and renders nothing, the same class of
@@ -728,7 +730,7 @@ export const RULE_METADATA = {
   'radar-curve-length-mismatch': {
     defaultSeverity: 'warn',
     description:
-      'A `radar-beta` positional `curve` whose value count does not match the declared axis count; renders a misaligned polygon',
+      'A `radar-beta` positional `curve` whose value count does not match the declared axis count; the curve is not drawn',
     docsScope: 'radar-beta',
   },
   'radar-duplicate-axis': {
@@ -877,7 +879,7 @@ export const RULE_METADATA = {
   'pie-duplicate-label': {
     defaultSeverity: 'warn',
     description:
-      'The same pie slice label defined more than once; usually a copy-paste mistake',
+      'The same pie slice label defined more than once; mermaid keeps the first value and ignores the rest',
     docsScope: 'pie',
   },
   'pie-zero-value': {
@@ -1105,7 +1107,7 @@ export const RULE_METADATA = {
   'wardley-undefined-component': {
     defaultSeverity: 'warn',
     description:
-      'A `wardley-beta` link endpoint or `evolve` target naming a component that was never declared; Mermaid drops it silently',
+      'A `wardley-beta` link endpoint or `evolve` target naming a component that was never declared; Mermaid drops it (mermaid 12 silently, mermaid 13 with a warning)',
     docsScope: 'wardley-beta',
   },
   'wardley-orphan-component': {
@@ -1135,7 +1137,7 @@ export const RULE_METADATA = {
   'eventmodeling-undefined-frame': {
     defaultSeverity: 'error',
     description:
-      'An `eventmodeling` `->>` naming a frame id that no frame declares; Mermaid drops the relation silently and the arrow never renders',
+      'An `eventmodeling` `->>` naming a frame id that no frame declares; Mermaid drops the relation and the arrow never renders (mermaid 12 silently, mermaid 13 with a warning)',
     docsScope: 'eventmodeling',
   },
   'eventmodeling-invalid-flow': {
