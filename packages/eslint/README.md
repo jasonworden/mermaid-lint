@@ -123,10 +123,17 @@ rule id:
 Two configs:
 
 - **`configs.recommended`**: `mermaid-lint/syntax` as `error`, and each
-  semantic rule at core's default severity (`warn`, `error`, or `off`).
+  semantic rule at core's default severity on mermaid 13 (`warn`, `error`,
+  or `off`). On mermaid 13 that leaves `mermaid-lint/frontmatter-must-be-first`
+  `off`, since mermaid 13 draws a diagram whose frontmatter is not first; a
+  config that wants the check (for diagrams that must also render on
+  mermaid 12) turns it on itself.
 - **`configs.all`**: every rule as `error`, as `strict` does in the CLI. It
-  also turns on the rules that run on mermaid 12 only, which never report
-  here; the [semantic rules table](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#semantic-rules)
+  also turns on the three rules that run on mermaid 12 only
+  (`c4-undefined-relationship-endpoint`, `sankey-self-loop` and
+  `xychart-no-series`), which never report here, since mermaid 13 rejects
+  those diagrams itself; the
+  [semantic rules table](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#semantic-rules)
   in mermaid 13 lists them.
 
 Set any rule's severity in your config the usual way:
