@@ -184,6 +184,8 @@ interface Declaration {
   /** A colour or width follows it. */
   styled: boolean;
   starter: boolean;
+  /** Annotators or stereotypes stand before its name. */
+  prefixed: boolean;
 }
 
 /**
@@ -200,8 +202,9 @@ function declarations(text: string): Declaration[] | undefined {
   let i = 0;
   while (i < tokens.length) {
     let starter = false;
+    const prefixed = tokens[i]?.kind === 'prefix';
     while (tokens[i]?.kind === 'prefix') {
-      if (tokens[i].text === '@Starter') starter = true;
+      if (tokens[i].text.toLowerCase() === '@starter') starter = true;
       i++;
     }
     if (tokens[i]?.kind !== 'name') return undefined;
@@ -209,6 +212,7 @@ function declarations(text: string): Declaration[] | undefined {
       name: unquote(tokens[i].text),
       styled: false,
       starter,
+      prefixed,
     };
     i++;
     if (tokens[i]?.kind === 'as') {
@@ -227,31 +231,64 @@ function declarations(text: string): Declaration[] | undefined {
 
 /** Lines above the first message that are not one: `title`, `accTitle`, … */
 const PREAMBLE_RE =
-  /^(?:title(?:\s(?!\s*[=.(:])|$)|acc(?:Title|Descr)\s*[:{]|@Starter\s*\(|@(?:start|end)(?:zen)?uml\b|group\b)/;
+  /^(?:title(?:\s(?!\s*[=.(:])|$)|acc(?:Title|Descr)\s*[:{]|@(?:start|end)(?:zen)?uml\b|group\b)/;
+
+/** A `@Starter(...)` call (any case) at the start of a trimmed line. */
+const STARTER_CALL_RE = /^@starter\s*\(/i;
 
 export const zenumlLateAlias: Rule = {
   id: 'zenuml-late-alias',
   appliesTo: isZenuml,
   evaluate: ({ lines, headerLine, fileLine }) => {
     const findings: RuleFinding[] = [];
+    // The line of the first top-level message, which ends the head.
     let first: number | undefined;
-    for (const { line, text, depth } of zenLines(lines)) {
-      if (depth > 0 || text === '' || line === headerLine) continue;
-      if (first === undefined) {
-        if (!PREAMBLE_RE.test(text) && declarations(text) === undefined) {
-          first = line;
-        }
-        continue;
-      }
+    // mermaid 13 (`startsParticipantDecl` in `parser/parser.ts`) reads a
+    // line that opens with a bare name (no `as`, colour or width after it)
+    // as a declaration only in the head, and only before a `@Starter(...)`
+    // call; anywhere else that name is a message (a self call). An
+    // annotator, a stereotype, `as`, a colour or a width always declares.
+    let starter = false;
+    const flag = (units: readonly Declaration[], line: number, at: number) => {
       // mermaid applies a late declaration with a colour or width, or one
       // that names the starter; only a plain alias is lost.
-      for (const { name, alias, styled, starter } of declarations(text) ?? []) {
-        if (alias === undefined || styled || starter) continue;
+      for (const { name, alias, styled, starter: named } of units) {
+        if (alias === undefined || styled || named) continue;
         findings.push({
-          message: `participant "${name}" is given the alias "${alias}" below the first message (line ${fileLine(first)}), so mermaid 13 does not apply it: the lifeline keeps the name it had, and "${name}" and "${alias}" are each drawn as one more message. Declare the participant above that message.`,
+          message: `participant "${name}" is given the alias "${alias}" below the first message (line ${fileLine(at)}), so mermaid 13 does not apply it: the lifeline keeps the name it had, and "${name}" and "${alias}" are each drawn as one more message. Declare the participant above that message.`,
           line,
         });
       }
+    };
+    for (const zen of zenLines(lines)) {
+      const { line, depth } = zen;
+      let { text } = zen;
+      if (depth > 0 || text === '' || line === headerLine) continue;
+      if (STARTER_CALL_RE.test(text)) {
+        // The call ends implicit declarations; what follows its `)` on the
+        // line is read as a line of its own.
+        starter = true;
+        const close = text.indexOf(')');
+        text = close === -1 ? '' : text.slice(close + 1).trim();
+        if (text === '') continue;
+      }
+      if (first !== undefined) {
+        flag(declarations(text) ?? [], line, first);
+        continue;
+      }
+      if (PREAMBLE_RE.test(text)) continue;
+      const units = declarations(text);
+      if (units === undefined) {
+        first = line;
+        continue;
+      }
+      const [lead] = units;
+      const explicit = lead.prefixed || lead.alias !== undefined || lead.styled;
+      if (explicit || !starter) continue;
+      // A bare name after `@Starter(...)`: a message, and the rest of the
+      // line is read after it.
+      first = line;
+      flag(units.slice(1), line, first);
     }
     return findings;
   },

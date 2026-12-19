@@ -47,6 +47,44 @@ type Mermaid13Verdict =
   | { ok: false; error: ValidationError };
 
 /**
+ * Where each line of `text` starts (lines end at `\n`).
+ *
+ * @internal
+ */
+export function lineStarts(text: string): number[] {
+  const starts = [0];
+  for (
+    let at = text.indexOf('\n');
+    at !== -1;
+    at = text.indexOf('\n', at + 1)
+  ) {
+    starts.push(at + 1);
+  }
+  return starts;
+}
+
+/**
+ * The 1-indexed line and column of `offset`, given `lineStarts(text)`, by a
+ * binary search, so many lookups in one text cost no rescan. An offset past
+ * the end falls on the last line, as counting the lines before it would.
+ *
+ * @internal
+ */
+export function positionAt(
+  starts: readonly number[],
+  offset: number,
+): { line: number; col: number } {
+  let lo = 0;
+  let hi = starts.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (starts[mid] <= offset) lo = mid;
+    else hi = mid - 1;
+  }
+  return { line: lo + 1, col: offset - starts[lo] + 1 };
+}
+
+/**
  * The warnings in what `parse` or `renderSync` returned, with their offsets
  * turned into lines and columns of `text`.
  *
@@ -59,19 +97,18 @@ function positionedWarnings(result: unknown, text: string): Mermaid13Warning[] {
   const warnings = isRecord(result) ? result.warnings : undefined;
   if (!Array.isArray(warnings)) return [];
   const out: Mermaid13Warning[] = [];
+  let starts: number[] | undefined;
   for (const w of warnings) {
     if (!isRecord(w) || !isRecord(w.range)) continue;
     const { start } = w.range;
     if (typeof start !== 'number' || !Number.isInteger(start) || start < 0) {
       continue;
     }
-    const before = text.slice(0, start);
-    const lineStart = before.lastIndexOf('\n') + 1;
+    starts ??= lineStarts(text);
     out.push({
       code: String(w.code),
       message: oneLine(String(w.message)),
-      line: before.split('\n').length,
-      col: start - lineStart + 1,
+      ...positionAt(starts, start),
     });
   }
   return out;
@@ -309,22 +346,8 @@ async function embeddedWarnings(
   if (!Array.isArray(embeds)) return [];
   const hostLines = text.split('\n');
   // Where each line starts, to turn an embed's offset into its first line.
-  const starts: number[] = [];
-  let at = 0;
-  for (const line of hostLines) {
-    starts.push(at);
-    at += line.length + 1;
-  }
-  const lineOf = (offset: number): number => {
-    let lo = 0;
-    let hi = starts.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >> 1;
-      if (starts[mid] <= offset) lo = mid;
-      else hi = mid - 1;
-    }
-    return lo + 1;
-  };
+  const starts = lineStarts(text);
+  const lineOf = (offset: number): number => positionAt(starts, offset).line;
   const out: Mermaid13Warning[] = [];
   for (const embed of embeds) {
     if (!isRecord(embed) || embed.folded === true) continue;

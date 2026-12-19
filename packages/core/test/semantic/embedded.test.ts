@@ -4,6 +4,22 @@ import { findEmbeddedDiagrams } from '../../src/semantic/embedded.js';
 import { checkSemantics } from '../../src/semantic/index.js';
 import { block, only, only12 } from './helpers.js';
 
+/**
+ * A flowchart with `depth` blocks nested one in another and a pie with a
+ * duplicate slice in the innermost: the duplicate is on line `2 * depth + 3`.
+ */
+function nested(depth: number, indent = '  '): string {
+  const lines = ['flowchart LR'];
+  for (let k = 1; k <= depth; k++) {
+    lines.push(`${indent.repeat(k)}mermaid b${k} {`);
+    if (k < depth) lines.push(`${indent.repeat(k + 1)}flowchart LR`);
+  }
+  const pie = indent.repeat(depth + 1);
+  lines.push(`${pie}pie`, `${pie}  "x" : 1`, `${pie}  "x" : 2`);
+  for (let k = depth; k >= 1; k--) lines.push(`${indent.repeat(k)}}`);
+  return lines.join('\n');
+}
+
 const rulesWith = (on: Record<string, 'warn' | 'error'>): ResolvedRules => ({
   ...RULE_DEFAULTS,
   ...on,
@@ -131,6 +147,74 @@ describe('embedded diagrams in the semantic pass', () => {
         'pie-duplicate-label',
       ),
     ).toHaveLength(1);
+  });
+
+  it('skips a fold whose shape data runs over several lines', () => {
+    const body = `${pieInFlowchart}\n  chart@{\n    shape: rect,\n    view: collapsed\n  }`;
+    expect(only(block(body), 'pie-duplicate-label')).toEqual([]);
+    // A `}` on the closing line ends that data; a fold after it is read too.
+    const two = [
+      pieInFlowchart,
+      '  mermaid other {',
+      '    pie',
+      '      "y" : 1',
+      '      "y" : 2',
+      '  }',
+      '  chart@{',
+      '    view: collapsed',
+      '  } --> other@{ view: collapsed }',
+    ].join('\n');
+    expect(only(block(two), 'pie-duplicate-label')).toEqual([]);
+  });
+
+  it('reads a folded node id as mermaid does: whole, past a link', () => {
+    const blocks = (id: string) =>
+      [
+        'flowchart LR',
+        `  mermaid ${id} {`,
+        '    pie',
+        '      "x" : 1',
+        '      "x" : 2',
+        '  }',
+        '  mermaid chart {',
+        '    pie',
+        '      "y" : 1',
+        '      "y" : 2',
+        '  }',
+      ].join('\n');
+    // `my-chart` is one id: folding it leaves `chart` checked.
+    expect(
+      only(
+        block(`${blocks('my-chart')}\n  my-chart@{ view: collapsed }`),
+        'pie-duplicate-label',
+      ).map((w) => w.line),
+    ).toEqual([10]);
+    // A link before the id is not part of it.
+    for (const edge of [
+      'A---',
+      'A-->',
+      'A-.-',
+      'A-.->',
+      'A===',
+      'A==>',
+      'A --> ',
+    ]) {
+      expect(
+        only(
+          block(`${blocks('x')}\n  ${edge}chart@{ view: collapsed }`),
+          'pie-duplicate-label',
+        ).map((w) => w.line),
+        edge,
+      ).toEqual([5]);
+    }
+  });
+
+  it("checks a block at mermaid's deepest level, 4, and none below it", () => {
+    expect(
+      only(block(nested(4)), 'pie-duplicate-label').map((w) => w.line),
+    ).toEqual([11]);
+    // mermaid rejects a fifth level (`EMBED_DEPTH`), so it gets no finding.
+    expect(checkSemantics(block(nested(5)), RULE_DEFAULTS)).toEqual([]);
   });
 
   it('leaves out `%%` comment lines when finding the close, as mermaid does', () => {
@@ -283,6 +367,12 @@ describe('the embedded scanners on long adversarial lines', () => {
   // In the dimension that was superlinear: many unclosed openers (each
   // scanned to the end: 8,000 took 1.8 s) and a long flow-style config
   // (re-split on every line). Linear, both take milliseconds.
+  // Without the depth cap, each of thousands of levels would rescan the
+  // levels inside it: quadratic.
+  it('reads thousands of nested blocks quickly', () => {
+    fast(() => checkSemantics(block(nested(6000, '')), RULE_DEFAULTS));
+  });
+
   it('reads many unclosed openers in linear time', () => {
     const lines = Array.from({ length: 64_000 }, () => '  mermaid a {');
     fast(() => expect(findEmbeddedDiagrams(lines)).toEqual([]));

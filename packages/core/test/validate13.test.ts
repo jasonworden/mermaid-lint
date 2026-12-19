@@ -16,7 +16,9 @@ import {
 import { validateWithMermaidJS } from '../src/validate.js';
 import {
   MERMAID_WARNING_OVERLAPS,
+  lineStarts,
   mayEmbed,
+  positionAt,
   validateWithMermaid13,
 } from '../src/validate13.js';
 import { lintMarkdown as lintMarkdown12 } from './helpers/legacy.js';
@@ -332,6 +334,37 @@ describe("mermaid 13's warnings", () => {
   // where `renderSync` returns them at their place in the host (pinned in
   // mermaid-behavior.test.ts). So the async path parses each inner diagram
   // itself, and both paths report the same.
+  it('turns an offset into the line and column counting lines before it would', () => {
+    const text = 'a\r\nbc\n\nd';
+    const starts = lineStarts(text);
+    for (let offset = 0; offset <= text.length + 2; offset++) {
+      const before = text.slice(0, offset);
+      expect(positionAt(starts, offset), String(offset)).toEqual({
+        line: before.split('\n').length,
+        col: offset - (before.lastIndexOf('\n') + 1) + 1,
+      });
+    }
+  });
+
+  it('places many warnings in a long text without rescanning it', async () => {
+    // A stub returning 20,000 ranged warnings on a 200,000-line text: once
+    // a slice of the text per warning, linear in both, it is now one pass.
+    const body = `pie\n${'  "x" : 1\n'.repeat(200_000)}`;
+    const warnings = Array.from({ length: 20_000 }, (_, i) => ({
+      code: 'W',
+      message: 'w',
+      range: { start: body.length - 1 - i * 50, end: body.length - i * 50 },
+    }));
+    const stub = { parse: async () => ({ warnings }) };
+    const start = performance.now();
+    const verdict = await validateWithMermaid13(stub, body);
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(verdict.ok && verdict.warnings[0]).toMatchObject({
+      line: 200_001,
+      col: 10,
+    });
+  });
+
   it('keeps a valid diagram valid when collecting embedded warnings fails', async () => {
     const stub = {
       parse: async () => ({ warnings: [] }),

@@ -1774,6 +1774,18 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
     }
     // Several declarations on one line are part of the head, so an alias
     // below them is applied.
+    // A bare name below `@Starter(...)` is a message, so an alias below it
+    // is not applied; a name with `as`, a colour or a prefix still declares.
+    const afterStarter = await drawn13(
+      'zenuml\n  @Starter(A)\n  B\n  C as Carol\n  A->C: hi',
+    );
+    expect(afterStarter).toContain('Carol');
+    expect(afterStarter).toContain('C');
+    for (const body of [
+      'zenuml\n  D\n  @Starter(A)\n  @Actor E\n  F #f00\n  C as Carol\n  A->C: hi',
+    ]) {
+      expect(await drawn13(body), body).not.toContain('C');
+    }
     for (const head of ['A B', '@Actor A @Database B', 'A as X Y']) {
       const drawn = await drawn13(
         `zenuml\n  ${head}\n  C as Carol\n  A->C: hi`,

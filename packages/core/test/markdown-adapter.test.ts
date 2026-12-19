@@ -346,6 +346,28 @@ describe('line citations in messages', () => {
     ]);
   });
 
+  it("reports only mermaid's error for a block nested five deep", async () => {
+    const depth = (n: number) => {
+      const lines = ['flowchart LR'];
+      for (let k = 1; k <= n; k++) {
+        lines.push(`${'  '.repeat(k)}mermaid b${k} {`);
+        if (k < n) lines.push(`${'  '.repeat(k + 1)}flowchart LR`);
+      }
+      const pie = '  '.repeat(n + 1);
+      lines.push(`${pie}pie`, `${pie}  "x" : 1`, `${pie}  "x" : 2`);
+      for (let k = n; k >= 1; k--) lines.push(`${'  '.repeat(k)}}`);
+      return lines.join('\n');
+    };
+    const four = await lintMarkdown('four.mmd', depth(4));
+    expect(four.map((d) => [d.ruleId, d.line])).toEqual([
+      ['pie-duplicate-label', 11],
+    ]);
+    const five = await lintMarkdown('five.mmd', depth(5));
+    expect(five).toHaveLength(1);
+    expect(five[0].severity).toBe('error');
+    expect(five[0].message).toContain('nested more than 4 deep');
+  });
+
   it('cites the file line for an ishikawa duplicate sibling', async () => {
     // The offset table below cannot catch `fileLine` handed the wrong variable
     // — a wrong line still shifts by the offset — so the citing ishikawa rule

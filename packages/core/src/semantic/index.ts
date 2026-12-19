@@ -155,10 +155,8 @@ function checkBlock(
 ): SemanticWarning[] {
   const embedded = depth > 0;
   const lines = block.body.split('\n');
-  // mermaid rejects a block nested deeper than it allows, so no deeper one
-  // is read (which also bounds the recursion).
   const embeds =
-    major >= 13 && depth < MAX_EMBED_DEPTH && EMBED_HOSTS.has(block.type)
+    major >= 13 && EMBED_HOSTS.has(block.type)
       ? findEmbeddedDiagrams(lines)
       : [];
   if (embeds.length === 0) {
@@ -179,6 +177,10 @@ function checkBlock(
   // A folded block (`<id>@{ view: collapsed }`) is drawn as its node alone:
   // mermaid never parses its inner diagram, so neither does this pass.
   const folded = foldedIds(lines);
+  // A block nested deeper than mermaid allows is an error of mermaid's
+  // (`EMBED_DEPTH`); it is still read as its node, but not checked, which
+  // also bounds the recursion.
+  if (depth >= MAX_EMBED_DEPTH) return out;
   for (const e of embeds) {
     if (folded.has(e.nodeId)) continue;
     const at = (line: number | undefined) =>

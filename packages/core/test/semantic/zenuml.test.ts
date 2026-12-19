@@ -64,14 +64,43 @@ describe('zenuml-late-alias rule', () => {
       '  title Checkout',
       '  accTitle: Checkout flow',
       '  // participants',
+      '  D',
       '  @Starter(A)',
       '  group G { C }',
-      '  D',
+      '  @Actor E',
+      '  F #f00',
       '  A as Alice',
       '  B as Bob',
       '  A->B: hi',
     ].join('\n');
     expect(only(zen(body), 'zenuml-late-alias')).toEqual([]);
+  });
+
+  it('reads a bare name below `@Starter(...)` as the first message', () => {
+    // mermaid 13 declares a bare name only before the starter call; after
+    // it, the name is a self call, so the head ends there.
+    for (const [lines, line] of [
+      [['@Starter(A)', 'B', 'C as Carol'], 4],
+      [['@starter(A)', 'A B', 'C as Carol'], 4],
+      [['@Starter(A) B', 'C as Carol'], 3],
+      [['@Starter(A)', '"B"', 'C as Carol'], 4],
+    ] as const) {
+      const warnings = only(
+        zen(`zenuml\n  ${lines.join('\n  ')}\n  A->C: hi`),
+        'zenuml-late-alias',
+      );
+      expect(
+        warnings.map((w) => w.line),
+        lines.join(' / '),
+      ).toEqual([line]);
+    }
+    // The rest of the line holding that message is read after it.
+    expect(
+      only(
+        zen('zenuml\n  @Starter(A)\n  B C as Carol\n  A->C: hi'),
+        'zenuml-late-alias',
+      ).map((w) => w.line),
+    ).toEqual([3]);
   });
 
   it('reads several declarations on one line as the head, as ZenUML does', () => {

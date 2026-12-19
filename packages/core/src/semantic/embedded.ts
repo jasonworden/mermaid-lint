@@ -135,33 +135,72 @@ function nodeIdOf(id: string): string {
   return id.slice(0, end);
 }
 
+// The characters a node id is read from, links' `-`, `=` and `.` included;
+// a link prefix is cut off by `nodeIdBefore`.
 const isIdChar = (ch: string | undefined): boolean =>
-  ch !== undefined && /[\p{L}\p{N}_$.-]/u.test(ch);
+  ch !== undefined && /[\p{L}\p{N}_$.=-]/u.test(ch);
+
+const isLinkChar = (ch: string | undefined): boolean =>
+  ch === '-' || ch === '=' || ch === '.';
+
+/**
+ * The node id ending at `end` in `line`. mermaid 13's flowchart lexer
+ * (`nodeString` in `shared/src/parser/flow-lexer.ts`) keeps a single `-`
+ * in an id (`my-chart`) and ends it at `--`, `-.` or `->`, so a run of two
+ * or more `-`, `=` or `.` before the id is a link (`A---chart`,
+ * `A-.-chart`, `A===chart`) and is cut off with what precedes it.
+ */
+function nodeIdBefore(line: string, end: number): string {
+  let start = end;
+  while (start > 0 && isIdChar(line[start - 1])) start--;
+  for (let k = end - 1; k > start; k--) {
+    if (isLinkChar(line[k]) && isLinkChar(line[k - 1])) {
+      start = k + 1;
+      break;
+    }
+  }
+  return line.slice(start, end);
+}
+
+const FOLDS_RE = /\bview["']?\s*:\s*["']?collapsed\b/;
 
 /**
  * The node ids a host folds with `<id>@{ ... view: collapsed ... }`
- * (quoted or not, on a node line or an edge), read in one pass over the
- * lines. mermaid 13 draws a folded block as its node alone and never parses
- * its inner diagram.
+ * (quoted or not, on a node line or an edge, on one line or several), read
+ * in one pass over the lines. mermaid 13 draws a folded block as its node
+ * alone and never parses its inner diagram.
  */
 export function foldedIds(lines: readonly string[]): Set<string> {
   const out = new Set<string>();
-  for (const line of lines) {
-    let at = line.indexOf('@{');
-    while (at !== -1) {
-      const close = line.indexOf('}', at);
-      const data = line.slice(at + 2, close === -1 ? line.length : close);
-      if (/\bview["']?\s*:\s*["']?collapsed\b/.test(data)) {
-        let start = at;
-        while (start > 0 && isIdChar(line[start - 1])) start--;
-        // An edge's dashes run into the id (`A---b@{`): keep what follows.
-        const token = line.slice(start, at);
-        out.add(token);
-        out.add(token.slice(token.lastIndexOf('-') + 1));
-      }
-      if (close === -1) break;
-      at = line.indexOf('@{', close);
+  let n = 0;
+  let from = 0;
+  while (n < lines.length) {
+    const line = lines[n];
+    const at = line.indexOf('@{', from);
+    if (at === -1) {
+      n++;
+      from = 0;
+      continue;
     }
+    const id = nodeIdBefore(line, at);
+    let close = line.indexOf('}', at);
+    let data: string;
+    if (close !== -1) {
+      data = line.slice(at + 2, close);
+    } else {
+      // Shape data may run over several lines, up to the line with its `}`;
+      // the scan resumes after that `}`, so each line is read once.
+      const parts = [line.slice(at + 2)];
+      while (close === -1 && n + 1 < lines.length) {
+        n++;
+        close = lines[n].indexOf('}');
+        parts.push(close === -1 ? lines[n] : lines[n].slice(0, close));
+      }
+      data = parts.join('\n');
+    }
+    if (FOLDS_RE.test(data)) out.add(id);
+    if (close === -1) break;
+    from = close + 1;
   }
   return out;
 }
