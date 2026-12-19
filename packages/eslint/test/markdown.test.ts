@@ -81,6 +81,31 @@ describe("Markdown through @eslint/markdown's language", () => {
     ]);
   });
 
+  it('reports inside an embedded diagram at its lines in the file', async () => {
+    // The fence opens on line 3; the duplicate slice is on line 9.
+    const text = [
+      '# Doc',
+      '',
+      '```mermaid',
+      'flowchart LR',
+      '  A --> chart',
+      '  mermaid chart {',
+      '    pie',
+      '      "x" : 1',
+      '      "x" : 2',
+      '  }',
+      '```',
+      '',
+    ].join('\n');
+    const messages = await lint(text);
+    expect(messages.map((m) => [m.ruleId, m.line])).toEqual([
+      ['mermaid-lint/pie-duplicate-label', 9],
+    ]);
+    expect(messages[0].message).toBe(
+      core(text).find((d) => d.ruleId === 'pie-duplicate-label')?.message,
+    );
+  });
+
   it('reports a broken fence in a .markdown file', async () => {
     const config: Linter.Config[] = [
       {

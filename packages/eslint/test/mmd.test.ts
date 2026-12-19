@@ -141,6 +141,32 @@ describe('the mermaid language on .mmd files', () => {
     expect(strip(mermaid)).toEqual(strip(await lint(BROKEN, 'a.mmd')));
   });
 
+  // The inner diagram of a `mermaid <id> { ... }` block is checked with its
+  // own type's rules at its lines in the file, and mermaid's warnings from
+  // inside it are reported, as the CLI reports them.
+  it('reports inside an embedded diagram at its lines in the file', async () => {
+    const text = [
+      'flowchart LR',
+      '  A --> chart',
+      '  mermaid chart {',
+      '    pie',
+      '      "x" : 1',
+      '      "x" : 2',
+      '  }',
+      '  mermaid outer {',
+      '    flowchart TB',
+      '      style ghost fill:#cfc',
+      '  }',
+      '',
+    ].join('\n');
+    expect(
+      (await lint(text)).map((m) => [m.ruleId, m.line, m.severity]),
+    ).toEqual([
+      ['mermaid-lint/pie-duplicate-label', 6, 1],
+      ['mermaid-lint/mermaid-warnings', 10, 1],
+    ]);
+  });
+
   it("reports exactly core's diagnostics, each once", async () => {
     // A self-loop core reports, a suppression that suppresses nothing, and a
     // syntax error: findings from three different rules in one file.

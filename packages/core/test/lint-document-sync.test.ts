@@ -229,6 +229,47 @@ describe('lintDocumentSync', () => {
     }
   });
 
+  // `preloadMermaid13` loads mermaid's embedded-diagram pass, so the sync
+  // path checks a `mermaid <id> { ... }` block instead of reporting it "not
+  // checked". The inner diagram gets its own type's rules at the host's lines;
+  // `renderSync` returns the inner diagram's warnings itself (the async path
+  // parses each inner diagram to collect them); a folded block is skipped.
+  it('checks an embedded diagram as lintDocument does, in .mmd and Markdown', async () => {
+    const body = [
+      'flowchart LR',
+      '  A --> chart',
+      '  mermaid chart {',
+      '    pie',
+      '      "x" : 1',
+      '      "x" : 2',
+      '  }',
+      '  mermaid outer {',
+      '    flowchart TB',
+      '      style ghost fill:#cfc',
+      '  }',
+      '  mermaid folded {',
+      '    pie',
+      '      "y" : 1',
+      '      "y" : 2',
+      '  }',
+      '  folded@{ view: collapsed }',
+      '',
+    ].join('\n');
+    const found = (r: DocumentLintResult) =>
+      all(r).map((d) => [d.line, d.ruleId]);
+    expect(found(await both('a.mmd', body))).toEqual([
+      [6, 'pie-duplicate-label'],
+      [10, 'mermaid-warnings'],
+    ]);
+    const md = `# Doc\n\n\`\`\`mermaid\n${body}\`\`\`\n`;
+    const r = await both('doc.md', md);
+    expect(found(r)).toEqual([
+      [9, 'pie-duplicate-label'],
+      [13, 'mermaid-warnings'],
+    ]);
+    expect(all(r).some((d) => d.message.includes('not checked'))).toBe(false);
+  });
+
   // `frontmatter-must-be-first` is off by default on mermaid 13 (13 reads the
   // frontmatter and draws the diagram), so on 13 neither path reports it. A
   // stub 13 that rejects the `---` line, as 12 does, holds both paths to the

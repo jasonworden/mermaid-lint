@@ -84,7 +84,9 @@ docs/flow.mmd:3:9: warning: mermaid-warnings: Style applied to unknown node "pay
 - **An embedded diagram's warnings too.** `parse` returns none for a diagram
   embedded in another, though `renderSync` returns them at their place in the
   host. On the async path mermaid-lint parses each embedded diagram itself, so
-  the CLI reports them where `renderSync` puts them. A folded block
+  the CLI reports them where `renderSync` puts them; the synchronous path (the
+  ESLint plugin) takes them from `renderSync` itself, and the two report the
+  same. A folded block
   (`<id>@{ view: collapsed }`) is drawn as its node alone: mermaid never
   parses its inner diagram (a syntax error there passes), so mermaid-lint
   reports neither warnings nor rule findings for it.
@@ -282,12 +284,15 @@ data: nothing in the clone is run.
   the first asynchronous parse (or `prepare`) of a text that has a block.
   `preload` takes diagram types and themes, and "mermaid blocks" is not a
   type it accepts, so it offers no way to ask for that pass. Once one such
-  text has been parsed, `renderSync` accepts every embedded diagram after it.
+  text has been parsed, `renderSync` accepted every embedded diagram tried
+  after it.
 - **Workaround.** `preloadMermaid13` parses one small embedded diagram after
-  preloading. `validate13-sync.test.ts` holds an embedded diagram on the
-  synchronous path to the async path, and pins the upstream behaviour too: a
-  fresh instance, preloaded without that parse, still rejects one. When that
-  pin fails, a mermaid release loads the pass on `preload`, and the warm-up
+  preloading. `validate13-sync.test.ts` and `lint-document-sync.test.ts`
+  hold an embedded diagram on the synchronous path to the async path (inner
+  rule findings, inner warnings and a folded block, in `.mmd` and Markdown),
+  and `validate13-sync.test.ts` pins the upstream behaviour too: a fresh
+  instance, preloaded without that parse, still rejects one. When that pin
+  fails, a mermaid release loads the pass on `preload`, and the warm-up
   parse can go.
 - **If the warm-up parse fails**, the failure is ignored and `preload` still
   succeeds. A diagram with a block then reports mermaid's "not loaded" error,
