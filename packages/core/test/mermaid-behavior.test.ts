@@ -127,9 +127,27 @@ async function svg13(body: string): Promise<string> {
   return mermaid.renderSync(body, { id: 'probe' }).svg;
 }
 
+/**
+ * An SVG with each `<style>` element cut out, by position: every element is
+ * dropped whole, and an unclosed one takes the rest of the text with it.
+ */
+function withoutStyleElements(svg: string): string {
+  const CLOSE = '</style>';
+  let out = '';
+  let at = 0;
+  for (;;) {
+    const open = svg.indexOf('<style', at);
+    if (open === -1) return out + svg.slice(at);
+    out += svg.slice(at, open);
+    const close = svg.indexOf(CLOSE, open);
+    if (close === -1) return out;
+    at = close + CLOSE.length;
+  }
+}
+
 /** The texts mermaid 13 draws for a body, its stylesheet left out. */
 async function drawn13(body: string): Promise<string[]> {
-  const svg = (await svg13(body)).replace(/<style[\s\S]*?<\/style>/g, '');
+  const svg = withoutStyleElements(await svg13(body));
   return [...svg.matchAll(/>([^<>]+)</g)]
     .map((m) => m[1].trim())
     .filter((text) => text !== '');
