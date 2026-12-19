@@ -107,7 +107,29 @@ const CURRENT_MAJOR = 13;
  */
 const LEGACY_MAJOR = 12;
 
-/** Resolve `source`, read its version, and enforce the supported majors. */
+/**
+ * The first mermaid 13 release a project may install. A 13 prerelease is
+ * refused: `validate13.ts` relies on behavior only 13.0.0 and later have.
+ */
+const CURRENT_FLOOR = '13.0.0';
+
+/**
+ * Why a project mermaid of `version` cannot be used, or `undefined` when it
+ * can: 13.x from {@link CURRENT_FLOOR}, or 12.x on the legacy pipeline.
+ */
+function unsupportedReason(version: string): string | undefined {
+  const major = Number.parseInt(version, 10);
+  const supports = `mermaid-lint supports ${CURRENT_MAJOR}.x from ${CURRENT_FLOOR} (tested with ${bundledVersion()}) and ${LEGACY_MAJOR}.x (legacy, tested with ${LEGACY_TESTED_VERSION})`;
+  if (major === CURRENT_MAJOR && version.includes('-')) {
+    return `project mermaid ${version} is a prerelease and is not supported; ${supports}`;
+  }
+  if (major !== CURRENT_MAJOR && major !== LEGACY_MAJOR) {
+    return `project mermaid ${version} is not supported; ${supports}`;
+  }
+  return undefined;
+}
+
+/** Resolve `source`, read its version, and enforce the supported versions. */
 function resolveSupported(source: MermaidSource): {
   entry: string;
   version: string;
@@ -125,13 +147,9 @@ function resolveSupported(source: MermaidSource): {
       `cannot read the version of the project mermaid at ${entry}: ${msg}`,
     );
   }
-  const major = Number.parseInt(version, 10);
-  if (major !== CURRENT_MAJOR && major !== LEGACY_MAJOR) {
-    throw new MermaidSourceError(
-      `project mermaid ${version} is not supported; mermaid-lint supports ${CURRENT_MAJOR}.x (tested with ${bundledVersion()}) and ${LEGACY_MAJOR}.x (legacy, tested with ${LEGACY_TESTED_VERSION})`,
-    );
-  }
-  return { entry, version, major };
+  const reason = unsupportedReason(version);
+  if (reason !== undefined) throw new MermaidSourceError(reason);
+  return { entry, version, major: Number.parseInt(version, 10) };
 }
 
 /**
@@ -142,6 +160,27 @@ function resolveSupported(source: MermaidSource): {
  */
 export function mermaidVersion(source: MermaidSource): string {
   return resolveSupported(source).version;
+}
+
+/**
+ * The `mermaid` a project installs, as `"mermaid": "project"` would resolve
+ * it from `baseDir`, and whether mermaid-lint can lint with it. Reads only its
+ * `package.json` version and never imports it. `undefined` when none resolves
+ * or its version cannot be read.
+ *
+ * @internal
+ */
+export function installedMermaid(
+  baseDir: string,
+): { version: string; supported: boolean } | undefined {
+  let version: string;
+  try {
+    const entry = resolveEntry({ from: 'project', baseDir: resolve(baseDir) });
+    version = versionAbove(entry, 'mermaid');
+  } catch {
+    return undefined;
+  }
+  return { version, supported: unsupportedReason(version) === undefined };
 }
 
 // mermaid 12 calls DOMPurify.sanitize during parse for some diagram types.

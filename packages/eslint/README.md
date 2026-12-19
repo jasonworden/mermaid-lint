@@ -16,7 +16,8 @@ dist-tag. It works only with **mermaid 13**:
 
 - It validates with the mermaid installed in your project, never a bundled
   copy. A project with no mermaid, or with mermaid 12, gets an error from
-  `preload()` and ESLint does not start.
+  `preload()` and ESLint does not start. So does a mermaid 13 prerelease
+  (`13.0.0-beta.6`, say): it needs 13.0.0 or later.
 - ESLint rules are synchronous, and loading mermaid is not. mermaid 13 can
   validate synchronously once it is loaded; mermaid 12 cannot. That is why
   your config awaits `preload()` once, and why mermaid 12 is not supported

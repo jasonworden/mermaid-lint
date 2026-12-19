@@ -183,6 +183,12 @@ if out['summary']['errors']:
 ```
 
 - **`version`** — the mermaid-lint version that produced the report.
+- **`mermaid`** — the `mermaid` behind the verdicts: `version`, `source`
+  (`bundled` or `project`), `from` (a project copy's directory) and `tested`
+  (the release mermaid-lint was tested with). With no `mermaid` setting in
+  the config, `installed` is `{ version, supported }` for a `mermaid` the
+  project installs that is not the bundled version, and is absent otherwise
+  (see [Matching your mermaid version](mermaid-version.md#the-version-policy)).
 - **`files`** — `scanned`, `withDiagrams`, and `unreadable` file counts.
   `scanned` counts only the files that were read; a file that could not be
   read is in `unreadable` instead. The lint run counts differently: its

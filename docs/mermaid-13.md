@@ -199,11 +199,13 @@ How to read these:
 
 ## Limits
 
-- **13.x and 12.x only.** A project mermaid of any other major is a config
-  error. So is a mermaid 13 build that does not export `createMermaid`; it is
+- **13.x from 13.0.0, and 12.x only.** A project mermaid of any other major,
+  or a 13 prerelease (`13.0.0-beta.6`), is a config error. So is a mermaid 13
+  build that does not export `createMermaid`; it is
   never a silent fallback.
 - **The ESLint plugin is 13 only, and still a beta.** Its `preload()` loads
-  the project's own mermaid 13 and rejects a project on mermaid 12; ESLint
+  the project's own mermaid 13 and rejects a project on mermaid 12 or a 13
+  prerelease; ESLint
   cannot await mermaid 12's `parse`.
 - **The browser entry is 13 only.** The
   [playground](https://mermaidlint.com/playground/) and

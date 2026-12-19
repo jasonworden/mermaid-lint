@@ -9,8 +9,38 @@ project installs:
 { "mermaid": "project" }
 ```
 
-- **13.x, or 12.x on the legacy pipeline.** Any other major is a config error
-  (`project mermaid 11.4.0 is not supported; mermaid-lint supports 13.x (tested with 13.0.0) and 12.x (legacy, tested with 12.4.1)`).
+## The version policy
+
+- **Pinned by default.** mermaid-lint lints with the exact mermaid it ships,
+  13.0.0, and every release is tested against that copy. So a verdict does
+  not change when a project updates its own `mermaid`, and a project with no
+  `mermaid` installed is linted the same way.
+- **A hint when yours differs.** With no `mermaid` setting at all, the CLI
+  reads the version of the `mermaid` your project installs (only its
+  `package.json`; it never loads it), looked up where `"project"` would look.
+  When that version is not the bundled one, it prints one line on stderr,
+  except under `--format json` or `sarif`:
+  - one it can lint with: `note: this project installs mermaid X; linting with the bundled 13.0.0. Set "mermaid": "project" to lint with yours, or "bundled" to silence this note`;
+  - one it cannot: `note: this project installs mermaid X, which mermaid-lint cannot lint with; linting with the bundled 13.0.0. Set "mermaid": "bundled" to silence this note`.
+
+  Writing `"mermaid": "bundled"` silences it. `mermaid-lint doctor` reports
+  the same fact (`mermaid.installed` in `--format json`). Only the CLI says
+  this: the adapters, the MCP server, VS Code and the ESLint plugin do not.
+- **A floor for mermaid 13.** `"project"` takes 13.0.0 or any later 13.x. A
+  13 prerelease is a config error
+  (`project mermaid 13.0.0-beta.6 is a prerelease and is not supported; mermaid-lint supports 13.x from 13.0.0 (tested with 13.0.0) and 12.x (legacy, tested with 12.4.1)`),
+  because mermaid-lint relies on behavior only 13.0.0 and later have.
+- **`"project"` is the opt-in.** Set it when your docs are rendered by a
+  mermaid other than the bundled one and you want that mermaid's verdict.
+- **mermaid 12 is legacy until v1.** A project on 12.x is linted on the legacy
+  pipeline, which gets fixes, not features, and is removed at mermaid-lint v1.
+
+## Using `"project"`
+
+- **13.x from 13.0.0, or 12.x on the legacy pipeline.** Any other major is a
+  config error
+  (`project mermaid 11.4.0 is not supported; mermaid-lint supports 13.x from 13.0.0 (tested with 13.0.0) and 12.x (legacy, tested with 12.4.1)`),
+  and so is a 13 prerelease.
   A project on mermaid 12 is validated the way mermaid-lint worked before it
   moved to 13; see [mermaid 13](mermaid-13.md#linting-with-mermaid-12).
   A project with no resolvable `mermaid` is also a config error (CLI exit 2).

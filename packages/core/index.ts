@@ -64,6 +64,7 @@ export {
 export type { DiagramTypeInfo } from './src/explain/diagram-types.js';
 export {
   MermaidSourceError,
+  installedMermaid,
   isMermaidSetting,
   loadMermaid,
   mermaidSource,
