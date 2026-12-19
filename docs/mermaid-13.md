@@ -495,30 +495,36 @@ Warm, semantic rules off on both sides, median of 5 passes:
 
 | Input | Bodies | merman + mermaid 12 | mermaid 13 | Speed-up |
 | --- | --- | --- | --- | --- |
-| Real valid diagrams | 583 | 460 ms (0.79 ms each) | 20 ms (0.03 ms each) | 23× |
-| All valid, mutated ones included | 2,166 | 3,656 ms (1.69 ms each) | 44 ms (0.02 ms each) | 83× |
-| Broken | 4,086 | 6,332 ms (1.55 ms each) | 77 ms (0.02 ms each) | 82× |
+| Real valid diagrams | 45 | 50 ms (1.10 ms each) | 8 ms (0.18 ms each) | 6× |
+| All valid, mutated ones included | 1,752 | 3,647 ms (2.08 ms each) | 174 ms (0.10 ms each) | 21× |
+| Broken | 6,409 | 10,195 ms (1.59 ms each) | 615 ms (0.10 ms each) | 17× |
 
 Cold start, import plus one flowchart, median of 7 processes:
 
 | | Time |
 | --- | --- |
-| Legacy pipeline, fast path only (merman) | 35 ms |
-| Legacy pipeline, first diagram that falls back to mermaid 12 (loads jsdom) | 225 ms |
-| mermaid 13 | 35 ms |
+| Legacy pipeline, a diagram merman accepts | 248 ms |
+| Legacy pipeline, a diagram that falls back to mermaid 12 | 256 ms |
+| mermaid 13 | 57 ms |
 
 How to read these:
 
-- **Measured on `mermaid@13.0.0-beta.5`**, against mermaid-lint 0.58.0
-  (mermaid 12.4.1, merman 0.12.2), on an Apple M5 Pro with Node 26.5. They
-  have not been re-measured on 13.0.0.
-- **The corpus overstates the gain for most repos.** It covers every diagram
-  type about evenly, and many types always went to mermaid 12. A repo of valid
-  flowcharts and sequence diagrams mostly took the fast path, where the
-  difference is about 0.09 ms against 0.03 ms per diagram.
-- **What you would have noticed** on mermaid 12 is its 225 ms load, paid once
-  per process by the first diagram that needed it, and files with many class,
-  block or mindmap diagrams.
+- **Measured on 2026-12-19, on mermaid 13.0.0**, against mermaid-lint
+  0.79.0's code (mermaid 12.4.1, merman 0.12.4), on an Apple M5 Pro (64 GB)
+  with Node 26.5. Each body went through `validateBlock` with
+  `resolveRules({ semantic: false })`, once to warm up and then five times;
+  the legacy side named a project on mermaid 12 as its `mermaid` source.
+- **The corpus is the one `pnpm probe:parity` builds**
+  (`scripts/lib/parity-corpus.mjs`): the parity fixtures and every diagram in
+  the repo's Markdown, each with mutations that usually break it, split by
+  mermaid 12's verdict. It covers every diagram type about evenly, and many
+  types always went to mermaid 12, so it overstates the gain for a repo of
+  valid flowcharts and sequence diagrams, which mostly took merman's fast
+  path.
+- **The legacy pipeline loads mermaid 12 before it parses anything**, so an
+  unusable mermaid fails every block. So its first diagram pays for loading
+  mermaid 12 and jsdom (about 200 ms) whichever path it takes; mermaid 13
+  needs no DOM.
 - **CLI wall time was not measured.** Process start and file discovery are the
   same for both.
 
