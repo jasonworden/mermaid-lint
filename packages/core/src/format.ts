@@ -367,6 +367,45 @@ function openRegion(trimmed: string, family: Family): Region {
     const edge = edgeLabelRegion(trimmed);
     if (edge) return edge;
   }
+  if (family === 'flowchart') {
+    const code = trimmed.replace(/"[^"]*"/g, '""');
+    // A subgraph title in brackets reads on into the next line as written.
+    if (
+      /\bsubgraph\b/.test(code) &&
+      countChar(code, '[') > countChar(code, ']')
+    ) {
+      let open = countChar(code, '[') - countChar(code, ']');
+      return {
+        until: (t) => {
+          const c = t.replace(/"[^"]*"/g, '""');
+          open += countChar(c, '[') - countChar(c, ']');
+          return open <= 0;
+        },
+        reason: 'unbalanced-blocks',
+      };
+    }
+    // A `call` with no arguments, and a subgraph whose title starts with
+    // `click`, read the next line as the rest of the statement.
+    if (/^click\s.*\bcall\b/.test(code) && !code.includes('(')) {
+      return nextStatementLine();
+    }
+    if (/^subgraph\s+click\b/.test(code)) return nextStatementLine();
+  }
+  if (family === 'class') {
+    // A backtick name and a `~` generic read their text across lines as
+    // written, and a `call` with no arguments looks for them on the next.
+    for (const ch of ['`', '~']) {
+      if (countChar(trimmed, ch) % 2 === 1) {
+        return {
+          until: (t) => countChar(t, ch) % 2 === 1,
+          reason: 'unbalanced-blocks',
+        };
+      }
+    }
+    if (/^click\s.*\bcall\b/.test(trimmed) && !trimmed.includes('(')) {
+      return nextStatementLine();
+    }
+  }
   if (family === 'agentflow') {
     // `flow` or `connector` with no name, a `click` with no quoted URL or
     // `(…)` arguments, and a `click` inside a name read on into the next
@@ -393,7 +432,7 @@ function openRegion(trimmed: string, family: Family): Region {
     }
     // A gantt `click … call f(…)` reads its arguments across lines, and a
     // `call f` with none looks for them on the next line.
-    if (family === 'gantt' && /^click\s.*\bcall\s/.test(trimmed)) {
+    if (family === 'gantt' && /^click\s.*\bcall\b/i.test(trimmed)) {
       let open = 0;
       const count = (t: string) => {
         for (const ch of t) open += ch === '(' ? 1 : ch === ')' ? -1 : 0;
@@ -622,6 +661,11 @@ const isOpen = (s: ScanState) => s.quote !== null || s.comment || s.depth > 0;
 function lexisRegion(trimmed: string, lexis: Lexis): Region {
   if (trimmed.startsWith('%%')) return null;
   if (lexis.text?.test(trimmed)) return null;
+  // An HTML tag left open at the end of the line: mermaid takes the quotes
+  // inside a tag for the tag's, so a string around it runs on as written.
+  if (/<[A-Za-z!/][^>]*$/.test(trimmed)) {
+    return { until: (t) => t.includes('>'), reason: 'unbalanced-blocks' };
+  }
   let state = scanLexis(trimmed, lexis, NEUTRAL);
   if (!isOpen(state)) return null;
   const reason = (): FormatSkipReason =>

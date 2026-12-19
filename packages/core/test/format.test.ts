@@ -328,6 +328,22 @@ describe('formatBlockBody', () => {
     );
   });
 
+  // Text that runs on into the next line is a region: its lines keep their
+  // indentation, which is part of the text mermaid reads.
+  it.each([
+    ['classDiagram\n  class `Animal \n      Class!`\n  A', 2],
+    ['classDiagram\n  class Square~ \n      Shape~\n  A', 2],
+    ['classDiagram\n  class A\n  click A call cb \n      ()', 3],
+    ['flowchart LR\n  A\n  click A call cb \n      ()', 3],
+    ['flowchart LR\n  subgraph S[foo \n      bar]\n  A\n  end', 2],
+    ['flowchart LR\n  subgraph click \n      me\n  A\n  end', 2],
+    ['pie\n  "<b class=" \n      x">A</b>":1', 2],
+  ])('keeps the text of %j that runs on past a line', (input, line) => {
+    expect(formatBlockBody(input).split('\n')[line]).toBe(
+      input.split('\n')[line],
+    );
+  });
+
   it('keeps the trailing whitespace of every class line', () => {
     const input = lines('classDiagram', 'class A  ', '  style A fill:#f00  ');
     expect(formatBlockBody(input)).toBe(
