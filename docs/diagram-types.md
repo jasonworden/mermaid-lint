@@ -168,4 +168,5 @@ have your own project's mermaid judge diagrams instead, see
 The keywords in this table, with a readable name and a mermaid.js.org syntax
 page for each, are exported from `@mermaid-lint/core` as `DIAGRAM_TYPE_INFO`
 and `getDiagramTypeInfo(keyword)`, for sites that caption each diagram by its
-type; see the [core README](../packages/core/README.md#type-detection).
+type. The export also lists, as aliases, the spellings mermaid 13 accepts
+without `-beta` (`sankey`, `packet`, `treeView`, ...); see the [core README](../packages/core/README.md#type-detection).

@@ -37,7 +37,9 @@ function entry(
 
 /**
  * One entry per diagram-type keyword mermaid recognizes at the top of a
- * diagram, aliases included, in keyword order (case-insensitive). Pair it
+ * diagram, aliases included, in keyword order (case-insensitive). That takes
+ * in the spellings mermaid 13 accepts without `-beta` (`sankey`, `packet`,
+ * `treeView`, ...), each an alias of its `-beta` keyword. Pair it
  * with `detectDiagramType` to label a diagram and link to its syntax page:
  * `getDiagramTypeInfo(detectDiagramType(body))`.
  *
@@ -49,6 +51,12 @@ function entry(
 export const DIAGRAM_TYPE_INFO: readonly DiagramTypeInfo[] = Object.freeze([
   entry('agentflow', 'agentflow diagram', 'agentflow'),
   entry('agentflow-beta', 'agentflow diagram', 'agentflow', 'agentflow'),
+  entry(
+    'architecture',
+    'architecture diagram',
+    'architecture',
+    'architecture-beta',
+  ),
   entry('architecture-beta', 'architecture diagram', 'architecture'),
   entry('block', 'block diagram', 'block'),
   entry('block-beta', 'block diagram', 'block', 'block'),
@@ -59,6 +67,7 @@ export const DIAGRAM_TYPE_INFO: readonly DiagramTypeInfo[] = Object.freeze([
   entry('C4Dynamic', 'C4 diagram', 'c4', 'C4Context'),
   entry('classDiagram', 'class diagram', 'classDiagram'),
   entry('classDiagram-v2', 'class diagram', 'classDiagram', 'classDiagram'),
+  entry('cynefin', 'Cynefin diagram', 'cynefin', 'cynefin-beta'),
   entry('cynefin-beta', 'Cynefin diagram', 'cynefin'),
   entry(
     'erDiagram',
@@ -71,32 +80,47 @@ export const DIAGRAM_TYPE_INFO: readonly DiagramTypeInfo[] = Object.freeze([
   entry('gantt', 'Gantt chart', 'gantt'),
   entry('gitGraph', 'Git graph', 'gitgraph'),
   entry('graph', 'flowchart', 'flowchart', 'flowchart'),
+  entry('ishikawa', 'Ishikawa diagram', 'ishikawa', 'ishikawa-beta'),
   entry('ishikawa-beta', 'Ishikawa diagram', 'ishikawa'),
   entry('journey', 'user journey', 'userJourney'),
   entry('json', 'JSON diagram', 'json'),
   entry('json-beta', 'JSON diagram', 'json', 'json'),
   entry('kanban', 'Kanban board', 'kanban'),
   entry('mindmap', 'mindmap', 'mindmap'),
+  entry('packet', 'packet diagram', 'packet', 'packet-beta'),
   entry('packet-beta', 'packet diagram', 'packet'),
   entry('pie', 'pie chart', 'pie'),
   entry('quadrantChart', 'quadrant chart', 'quadrantChart'),
+  entry('radar', 'radar chart', 'radar', 'radar-beta'),
   entry('radar-beta', 'radar chart', 'radar'),
+  entry('railroad', 'railroad diagram', 'railroad', 'railroad-beta'),
+  entry('railroad-abnf', 'railroad diagram', 'railroad', 'railroad-beta'),
   entry('railroad-abnf-beta', 'railroad diagram', 'railroad', 'railroad-beta'),
   entry('railroad-beta', 'railroad diagram', 'railroad'),
+  entry('railroad-ebnf', 'railroad diagram', 'railroad', 'railroad-beta'),
   entry('railroad-ebnf-beta', 'railroad diagram', 'railroad', 'railroad-beta'),
+  entry('railroad-peg', 'railroad diagram', 'railroad', 'railroad-beta'),
   entry('railroad-peg-beta', 'railroad diagram', 'railroad', 'railroad-beta'),
   entry('requirementDiagram', 'requirement diagram', 'requirementDiagram'),
+  entry('sankey', 'Sankey diagram', 'sankey', 'sankey-beta'),
   entry('sankey-beta', 'Sankey diagram', 'sankey'),
   entry('sequenceDiagram', 'sequence diagram', 'sequenceDiagram'),
   entry('stateDiagram', 'state diagram', 'stateDiagram'),
   entry('stateDiagram-v2', 'state diagram', 'stateDiagram', 'stateDiagram'),
+  entry('swimlane', 'swimlane diagram', 'swimlanes', 'swimlane-beta'),
   entry('swimlane-beta', 'swimlane diagram', 'swimlanes'),
   entry('timeline', 'timeline', 'timeline'),
+  entry('treemap', 'treemap', 'treemap', 'treemap-beta'),
   entry('treemap-beta', 'treemap', 'treemap'),
+  entry('treeView', 'tree view', 'treeView', 'treeView-beta'),
   entry('treeView-beta', 'tree view', 'treeView'),
+  entry('usecase', 'use case diagram', 'usecase', 'usecase-beta'),
   entry('usecase-beta', 'use case diagram', 'usecase'),
+  entry('venn', 'Venn diagram', 'venn', 'venn-beta'),
   entry('venn-beta', 'Venn diagram', 'venn'),
+  entry('wardley', 'Wardley map', 'wardley', 'wardley-beta'),
   entry('wardley-beta', 'Wardley map', 'wardley'),
+  entry('xychart', 'XY chart', 'xyChart', 'xychart-beta'),
   entry('xychart-beta', 'XY chart', 'xyChart'),
   entry('yaml', 'YAML diagram', 'json'),
   entry('yaml-beta', 'YAML diagram', 'json', 'yaml'),
@@ -124,12 +148,25 @@ export function getDiagramTypeInfo(
 
 /**
  * Keywords only mermaid 13 recognizes: mermaid 12 bundles neither the JSON
- * and YAML diagrams nor ZenUML, and reports each as "No diagram type
- * detected".
+ * and YAML diagrams nor ZenUML, and of the spellings without `-beta` it takes
+ * only `ishikawa`, `packet`, `sankey`, `treemap` and `xychart`. It rejects
+ * the rest.
  */
 const MERMAID_13_ONLY: ReadonlySet<string> = new Set([
+  'architecture',
+  'cynefin',
   'json',
   'json-beta',
+  'radar',
+  'railroad',
+  'railroad-abnf',
+  'railroad-ebnf',
+  'railroad-peg',
+  'swimlane',
+  'treeView',
+  'usecase',
+  'venn',
+  'wardley',
   'yaml',
   'yaml-beta',
   'zenuml',

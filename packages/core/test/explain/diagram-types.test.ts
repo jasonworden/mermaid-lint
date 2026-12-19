@@ -104,16 +104,46 @@ const MERMAID_SYNTAX_PAGES: { version: string; slugs: readonly string[] } = {
 };
 
 describe('DIAGRAM_TYPE_INFO', () => {
-  it('has exactly one entry per keyword, and mermaid 12 knows all but five', () => {
+  it('has exactly one entry per keyword, and names those mermaid 12 lacks', () => {
     const keywords = DIAGRAM_TYPE_INFO.map((i) => i.keyword);
     expect(new Set(keywords).size).toBe(keywords.length);
     expect(keywords.filter((k) => !KNOWN_DIAGRAM_TYPES.includes(k))).toEqual([
+      'architecture',
+      'cynefin',
       'json',
       'json-beta',
+      'radar',
+      'railroad',
+      'railroad-abnf',
+      'railroad-ebnf',
+      'railroad-peg',
+      'swimlane',
+      'treeView',
+      'usecase',
+      'venn',
+      'wardley',
       'yaml',
       'yaml-beta',
       'zenuml',
     ]);
+  });
+
+  it('lists each keyword mermaid 13 takes without -beta as an alias', () => {
+    for (const k of [
+      'sankey',
+      'packet',
+      'treeView',
+      'xychart',
+      'railroad-peg',
+    ]) {
+      expect(isKnownDiagramType(k), k).toBe(true);
+      expect(getDiagramTypeInfo(k)?.type, k).toMatch(/-beta$/);
+    }
+    // `info` (mermaid's version banner) and `c4-beta` parse on 13 too, but
+    // are not documented types: neither has a syntax page.
+    for (const k of ['info', 'c4-beta', 'requirement']) {
+      expect(isKnownDiagramType(k), k).toBe(false);
+    }
   });
 
   it('is pinned against the syntax pages of the pinned mermaid release', async () => {
@@ -145,11 +175,13 @@ describe('DIAGRAM_TYPE_INFO', () => {
         "C4Dynamic": "c4",
         "agentflow": "agentflow",
         "agentflow-beta": "agentflow",
+        "architecture": "architecture",
         "architecture-beta": "architecture",
         "block": "block",
         "block-beta": "block",
         "classDiagram": "classDiagram",
         "classDiagram-v2": "classDiagram",
+        "cynefin": "cynefin",
         "cynefin-beta": "cynefin",
         "erDiagram": "entityRelationshipDiagram",
         "eventmodeling": "eventmodeling",
@@ -158,32 +190,47 @@ describe('DIAGRAM_TYPE_INFO', () => {
         "gantt": "gantt",
         "gitGraph": "gitgraph",
         "graph": "flowchart",
+        "ishikawa": "ishikawa",
         "ishikawa-beta": "ishikawa",
         "journey": "userJourney",
         "json": "json",
         "json-beta": "json",
         "kanban": "kanban",
         "mindmap": "mindmap",
+        "packet": "packet",
         "packet-beta": "packet",
         "pie": "pie",
         "quadrantChart": "quadrantChart",
+        "radar": "radar",
         "radar-beta": "radar",
+        "railroad": "railroad",
+        "railroad-abnf": "railroad",
         "railroad-abnf-beta": "railroad",
         "railroad-beta": "railroad",
+        "railroad-ebnf": "railroad",
         "railroad-ebnf-beta": "railroad",
+        "railroad-peg": "railroad",
         "railroad-peg-beta": "railroad",
         "requirementDiagram": "requirementDiagram",
+        "sankey": "sankey",
         "sankey-beta": "sankey",
         "sequenceDiagram": "sequenceDiagram",
         "stateDiagram": "stateDiagram",
         "stateDiagram-v2": "stateDiagram",
+        "swimlane": "swimlanes",
         "swimlane-beta": "swimlanes",
         "timeline": "timeline",
+        "treeView": "treeView",
         "treeView-beta": "treeView",
+        "treemap": "treemap",
         "treemap-beta": "treemap",
+        "usecase": "usecase",
         "usecase-beta": "usecase",
+        "venn": "venn",
         "venn-beta": "venn",
+        "wardley": "wardley",
         "wardley-beta": "wardley",
+        "xychart": "xyChart",
         "xychart-beta": "xyChart",
         "yaml": "json",
         "yaml-beta": "json",

@@ -33,11 +33,30 @@ export interface StdinEntry {
 }
 
 /**
+ * Words a header takes before free text: `pie title Pets`, `pie showData
+ * title Pets`. A header line that goes on in prose after one of these is
+ * still a header.
+ */
+const HEADER_LEAD_WORDS: ReadonlySet<string> = new Set(['title', 'showData']);
+
+/** Two or more words of letters, digits and sentence punctuation. */
+const PROSE_RE = /^[\p{L}\p{N}'’,.!?]+(?:[\t ]+[\p{L}\p{N}'’,.!?]+)+$/u;
+
+/**
  * Whether stdin holds a bare diagram rather than Markdown: it has no Mermaid
  * fence, and its first statement is a diagram-type keyword (`flowchart`,
- * `sequenceDiagram`, ...). Anything else stays Markdown, so piping a document
- * that has no diagrams still finds none. A misspelled keyword is read as
- * Markdown too; the text-mode run says so when stdin yields no diagram.
+ * `sequenceDiagram`, `sankey`, ...). Anything else stays Markdown, so piping
+ * a document that has no diagrams still finds none. A misspelled keyword is
+ * read as Markdown too; the text-mode run says so when stdin yields no
+ * diagram.
+ *
+ * A keyword that is a plain lowercase word (`pie`, `packet`, `timeline`) can
+ * also open a sentence, so for those the rest of the line decides: two or
+ * more further words of prose (`packet loss was high`) make it Markdown,
+ * unless the first is one a header takes before free text (`pie title
+ * Pets`). A direction (`flowchart LR`), a single word, or anything with
+ * diagram punctuation in it (`graph TD; A-->B`) leaves it a diagram, so a
+ * broken header is still reported rather than read as no diagram at all.
  */
 export function isBareDiagram(
   text: string,
@@ -46,7 +65,17 @@ export function isBareDiagram(
   if (extractMermaidBlocks('<stdin>', text, { fences }).length > 0) {
     return false;
   }
-  return isKnownDiagramType(detectDiagramType(text.replace(/\r\n/g, '\n')));
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  const keyword = detectDiagramType(lines.join('\n'));
+  if (!isKnownDiagramType(keyword)) return false;
+  if (!/^[a-z]+$/.test(keyword)) return true;
+  // The header is the first line that opens with the keyword: frontmatter
+  // above it holds `key: value` lines, never the bare word.
+  const header =
+    lines.map((l) => l.trim()).find((l) => l.split(/\s+/)[0] === keyword) ?? '';
+  const rest = header.slice(keyword.length).trim();
+  const lead = rest.split(/[\t ]/)[0];
+  return HEADER_LEAD_WORDS.has(lead) || !PROSE_RE.test(rest);
 }
 
 /**
