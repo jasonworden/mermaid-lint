@@ -394,21 +394,34 @@ and `fmt` each still work on their own.
     deployment nodes such as `Deployment_Node(…) { … }`
   - `requirementDiagram`: `requirement x { … }` (and its variants such as
     `functionalRequirement`) and `element y { … }`
-- leaves the indentation of these diagram types, which have no nesting, as it
-  is, and only cleans up trailing whitespace and blank lines: `gantt`,
-  `journey`, `pie`, `gitGraph`, `quadrantChart`, `xychart-beta` / `xychart`,
-  `sankey-beta` / `sankey`, `packet-beta` / `packet`, `architecture-beta` and
-  `radar-beta`
+  - `swimlane-beta` / `swimlane` and `flowchart-elk`: as `flowchart`
+  - `agentflow-beta` / `agentflow`: `flow … end` and `global … end`
+  - `usecase-beta` / `usecase`: `systemBoundary … end`
+  - `wardley-beta` / `wardley`: `pipeline X { … }`
+  - `zenuml`: `{ … }` blocks, with `} else {`, `} catch {` and the like level
+    with their block's opening line
+- indents every statement one level under the header in the types with no
+  blocks, and their sections one level more:
+  - `gantt`, `journey` and `timeline`: the lines after a `section` one level
+    deeper (a timeline event continued on its own line, `: Google`, one more)
+  - `cynefin-beta` / `cynefin`: a domain's items (`"Probe"`) one level under
+    the domain (`complex`); transitions stay at the first level
+  - `pie`, `gitGraph`, `quadrantChart`, `xychart-beta` / `xychart`,
+    `packet-beta` / `packet`, `architecture-beta` / `architecture`,
+    `radar-beta` / `radar` and `info`
+- leaves the indentation of `sankey-beta` / `sankey` as it is: a row's first
+  field starts the line
 - trims trailing whitespace, except where mermaid reads it: after a flowchart
   `subgraph` header (`subgraph S ` gets a generated id rather than `S`), on a
   flowchart `linkStyle` line, on a `classDiagram` `style` line, on an
-  `erDiagram` `classDef` or `style` line, on a C4 `title` line, on a `gantt` or
-  `journey` `title` or `section` line, and on a `gantt` setting that takes the
-  rest of its line (`dateFormat`, `axisFormat`, `tickInterval`, `includes`,
-  `excludes`, `todayMarker`, `accDescription`): `todayMarker off ` draws the
-  marker
-- collapses runs of blank lines into one, and drops blank lines at the start
-  and end of a diagram
+  `erDiagram` `classDef` or `style` line, on a C4 `title` line, on a wardley
+  line with a link label (`A -> B; label`), and on every line of `gantt`,
+  `journey`, `timeline`, `quadrantChart`, `xychart`, `sankey` and
+  `agentflow`, whose parsers read it in too many places to list (a gantt task
+  `A : ` parses only with its trailing space, and `todayMarker off ` draws the
+  marker)
+- collapses runs of blank lines into one, except in `xychart`, whose parser
+  counts them, and drops blank lines at the start and end of a diagram
 
 ```bash
 npx mermaid-lint fmt                    # rewrite the files that need it
@@ -425,17 +438,37 @@ did. `fmt` never rewrites the text of a statement: label spacing, arrows and
 quoting stay as you wrote them (`--fix` handles mechanical syntax fixes).
 It also leaves these byte for byte:
 
-- every diagram type not listed above. Indentation is structure in some types
-  (mindmap, kanban, treeView, timeline, ishikawa), and the rest have not been
-  checked yet.
+- every diagram type not listed above. Indentation is structure in mindmap,
+  kanban, treeView-beta, ishikawa-beta, treemap-beta and venn-beta;
+  eventmodeling closes a data block only at the start of a line; json and
+  yaml are data; and a railroad grammar's continued productions are aligned
+  by hand.
 - frontmatter, and text that spans lines: a quoted label continued on the next
-  line, `accDescr { … }`, a multi-line `%%{ … }%%` directive, and a state
-  `note … end note`
+  line (in `"…"` or, where the type reads them, `'…'`), `accDescr { … }`, a
+  multi-line `%%{ … }%%` directive, a state `note … end note`, a `{ … }`,
+  `[ … ]` or `( … )` run continued on the next line (agentflow and usecase
+  metadata, a radar curve, an xychart array), a zenuml `/* … */` comment, and
+  an edge label continued on the next line (`A -- first` or `A -->|first`)
+- the line after a statement whose argument mermaid reads from the next line:
+  a bare `title`, `section` or gantt setting, a timeline event with no text
+  (`2004 :`), a gantt `click … call f(` whose arguments go on, an agentflow
+  `flow`, `connector` or `click` with no argument, and a line ending in a
+  `%%{ … }%%` directive
+- in pie, gitGraph, packet, architecture, radar, info, cynefin and wardley, a
+  line starting with `---`: their lexer skips a `---` … `---` block anywhere,
+  and counts its closer only at the start of a line
+- a `%%{ … }%%` directive line in the types that keep every tail, a line
+  starting with a single `%`, and a flowchart or agentflow `accTitle:` or
+  `accDescr:` line holding `direction` and a word, which mermaid reads as
+  written only at the start of a line
+- whitespace other than spaces and tabs (a no-break space may be part of a
+  label)
 - a diagram whose blocks do not balance (an `end` or `}` with nothing open, or
   a block never closed): it is left alone rather than half-formatted
 - an unclosed fence, a fenced block whose lines lack the fence's indentation,
-  and a block that mixes CRLF and LF line endings. Otherwise each block keeps
-  its line endings.
+  and a block that mixes CRLF and LF line endings, or holds another character
+  mermaid reads as a line break (a lone CR, U+2028, U+2029, NEL, VT or FF).
+  Otherwise each block keeps its line endings.
 - a diagram with a `%% mermaid-lint-fmt: off` line anywhere in it (see
   [Turning formatting off](#turning-formatting-off-for-one-diagram))
 
@@ -450,7 +483,7 @@ note: docs/a.md:12: left unformatted: its blocks do not balance (an `end` or `}`
 ```
 
 The reasons are unbalanced blocks, an odd number of `"` leaving a string open,
-a line lacking the fence's indentation, mixed CRLF and LF line endings, an
+a line lacking the fence's indentation, mixed line endings, an
 unclosed fence, and a `%% mermaid-lint-fmt: off` line. A note is not a failure: it changes no exit code, with or
 without `--check`. `--quiet` silences the notes. Other diagram types are left
 alone by design and get no note.

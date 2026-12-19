@@ -180,6 +180,52 @@ const FIXTURES: Record<string, string> = {
     '```',
     '',
   ].join('\n'),
+  'newer-types.md': [
+    '```mermaid',
+    'timeline',
+    'title History  ',
+    '2002 : LinkedIn',
+    'section Later',
+    '2004 : Facebook',
+    ': Google',
+    '```',
+    '',
+    '```mermaid',
+    'zenuml',
+    'if(x) {',
+    'A->B: m',
+    '} else {',
+    'B->A: n',
+    '}',
+    '```',
+    '',
+    '- A map:',
+    '',
+    '  ```mermaid',
+    '  wardley-beta',
+    '  pipeline Kettle {',
+    '  component "Electric" [0.62]',
+    '',
+    '',
+    '  }',
+    '  ```',
+    '',
+    '```mermaid',
+    'xychart',
+    'x-axis A; line [1]; line [2]',
+    '',
+    '',
+    'title Q1',
+    '```',
+    '',
+    '```mermaid',
+    'cynefin-beta',
+    'complex',
+    '"Probe"',
+    'clear --> chaotic : "Complacency"',
+    '```',
+    '',
+  ].join('\n'),
   'formatted.md': [
     '```mermaid',
     'flowchart TD',
@@ -194,6 +240,7 @@ const FIXTURES: Record<string, string> = {
   'off.mmd': 'flowchart LR\n%% mermaid-lint-fmt: off\nsubgraph S\nA-->B\nend\n',
   'no-newline.mmd': 'sequenceDiagram\nloop x\nA->>B: hi\nend',
   'flat.mmd': 'sankey-beta\nA,B,10  \n\n\nB,C,5\t\n\n',
+  'agentflow.mmd': 'agentflow-beta LR\nflow f \na --> b  \nend\n',
 };
 const NAMES = Object.keys(FIXTURES).sort();
 
@@ -379,6 +426,16 @@ describe('where Prettier owns the fence', () => {
 });
 
 describe('config', () => {
+  it("trims the tail of a fence's last line, which fmt keeps", async () => {
+    // Prettier's Markdown printer ends the body with a hardline of its own.
+    const src = '```mermaid\ngantt\n    A task :a1, 2024-01-01, 3d  \n```\n';
+    const dir = project({ 'a.md': src });
+    expect(fmtRun(dir, ['a.md']).written['a.md']).toBe(src);
+    expect(await format(join(dir, 'a.md'), src)).toBe(
+      '```mermaid\ngantt\n    A task :a1, 2024-01-01, 3d\n```\n',
+    );
+  });
+
   it('fails the file on an invalid config, as fmt exits 2', async () => {
     const dir = project({}, { fmt: { indent: 9 } } as MermaidLintConfig);
     await expect(

@@ -93,12 +93,13 @@ badge). It exits `0` whenever it produces a report, and always reports on every
 discovered file (no `--changed`, `--since`, or `--cache`). See
 [Doctor](docs/cli.md#doctor).
 
-Run `npx mermaid-lint fmt` to lay out diagrams: indent blocks by nesting in
-flowchart, sequence, state, class, block, ER, C4 and requirement diagrams, and
-trim trailing whitespace and collapse blank lines in those and in the types
-with no nesting (gantt, journey, pie, gitGraph, quadrant, XY, Sankey, packet,
-architecture and radar charts). Only whitespace changes, so diagrams render as
-before. Use
+Run `npx mermaid-lint fmt` to lay out diagrams: indent each statement under
+its diagram's header and each block by nesting (subgraphs, sequence blocks,
+state composites, class bodies, gantt and journey sections, and the like),
+trim trailing whitespace where mermaid does not read it, and collapse blank
+lines, in every type whose indentation means nothing to mermaid. Types where
+it does (mindmap, kanban, treeView, ishikawa, treemap, venn) and data types
+are left alone. Only whitespace changes, so diagrams render as before. Use
 `fmt --check` in CI (`fmt --diff` also prints what would change), or
 `mermaid-lint check`, which runs the lint and `fmt --check` in one pass;
 `mermaid-lint fix` applies `--fix` and then `fmt`, the one fix for both. Like the
