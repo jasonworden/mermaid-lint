@@ -72,10 +72,16 @@ export const blockLabelledEdgeStart: Rule = {
     for (let i = headerLine; i < lines.length; i++) {
       const line = lines[i];
       if (line.trimStart().startsWith('%%')) continue;
+      // Quotes before the match, counted once along the line: a count per
+      // match would be quadratic on a long line of openings.
+      let quotes = 0;
+      let counted = 0;
       for (const m of line.matchAll(LABELLED_START_RE)) {
+        for (; counted < m.index; counted++) {
+          if (line.charCodeAt(counted) === 34) quotes++;
+        }
         // Skip an opening that sits inside an earlier quoted label.
-        const before = line.slice(0, m.index);
-        if ((before.match(/"/g)?.length ?? 0) % 2 === 1) continue;
+        if (quotes % 2 === 1) continue;
         const drawn = m[2]?.endsWith('>')
           ? 'a labelled edge in a block diagram gets only its end arrowhead, so this edge points one way. Drop the `<`, or the label for a two-headed `<-->`.'
           : 'a labelled edge in a block diagram gets no start arrowhead, and this one has no end arrowhead either, so it is drawn with none. Drop the `<`, or end the edge with `-->` for one arrowhead.';
