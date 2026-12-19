@@ -27,6 +27,7 @@
     "probe:sync13": "node scripts/sync13-probe.mjs",
     "test:pm": "node scripts/pm-integration/run.mjs",
     "drift:mermaid": "node scripts/mermaid-drift.mjs",
+    "bump": "node scripts/bump-version.mjs",
     "prepare": "husky || true"
   },
   "devDependencies": {
