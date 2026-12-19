@@ -198,7 +198,7 @@ describe('state-truncated-text rule', () => {
     expect(w[0].message).toContain('draws "x" and drops `: y`');
   });
 
-  it('leaves the fixed forms and look-alikes alone', () => {
+  it('leaves the fixed forms and similar lines alone', () => {
     for (const body of [
       'stateDiagram-v2\n  A --> B\n  note left of A: hello',
       'stateDiagram-v2\n  A --> B\n  note left of A :hello',
