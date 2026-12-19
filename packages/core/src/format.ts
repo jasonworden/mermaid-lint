@@ -145,15 +145,25 @@ export interface FormatOptions {
 }
 
 /**
+ * mermaid's default `maxTextSize`: it refuses to render a diagram longer than
+ * this. Only the page or app that renders a diagram can change it (a diagram's
+ * own config cannot), so `fmt` holds every diagram to the default.
+ */
+const MAX_TEXT_SIZE = 50_000;
+
+/**
  * Why `fmt` left a Mermaid block as it was rather than lay it out:
  *
  * - `unbalanced-blocks`: an `end` or `}` with nothing open, or a block (or a
  *   multi-line construct such as `accDescr {` or a state `note`) never closed
  * - `open-string`: an odd number of `"` leaves a string open to the end
  * - `fence-indent`: a line of a fenced block lacks the fence's indentation
- * - `mixed-line-endings`: the block (or `.mmd` file) mixes CRLF and LF, or
- *   holds another character mermaid reads as a line break (a lone CR,
- *   U+2028, U+2029, NEL, VT or FF)
+ * - `mixed-line-endings`: the block (or `.mmd` file) mixes CRLF and LF
+ * - `other-line-break`: the block holds, outside a quoted string, a lone CR,
+ *   VT, FF, NEL, U+2028 or U+2029, which some mermaid lexers read as a line
+ *   break
+ * - `too-long`: indenting the block would take it past mermaid's default
+ *   `maxTextSize` (50,000 characters), which it is under now
  * - `unclosed-fence`: the block's fence is never closed
  * - `inline-block`: a block-beta `block` or `end` shares a line with other
  *   statements, so the line cannot be placed at one depth
@@ -167,6 +177,8 @@ export type FormatSkipReason =
   | 'open-string'
   | 'fence-indent'
   | 'mixed-line-endings'
+  | 'other-line-break'
+  | 'too-long'
   | 'unclosed-fence'
   | 'inline-block'
   | 'disabled';
@@ -182,8 +194,11 @@ export const FORMAT_SKIP_REASONS: Readonly<Record<FormatSkipReason, string>> = {
     'its blocks do not balance (an `end` or `}` with nothing open, or a block never closed)',
   'open-string': 'an odd number of `"` leaves a string open',
   'fence-indent': "a line lacks the fence's indentation",
-  'mixed-line-endings':
-    'it mixes CRLF and LF line endings, or holds another line break mermaid reads',
+  'mixed-line-endings': 'it mixes CRLF and LF line endings',
+  'other-line-break':
+    'it holds a lone CR, VT, FF, NEL, U+2028 or U+2029 outside a string, which some mermaid lexers read as a line break',
+  'too-long':
+    "indenting it would take it past 50,000 characters, mermaid's default `maxTextSize`, which it is under now",
   'unclosed-fence': 'its fence is never closed',
   'inline-block':
     'a `block` or `end` shares a line with other statements, so it cannot be indented',
@@ -475,10 +490,14 @@ function nextStatementLine(): Region {
  * arrow to close it (`A -- first`). mermaid reads the label on into the next
  * line, leading whitespace included.
  */
+const OPEN_PIPE_LABEL_RE = /(?:--|==|-\.|\.-|~~)[>ox]?\s*\|[^|]*$/;
+
 function edgeLabelRegion(trimmed: string): Region {
   const code = trimmed.replace(/"[^"]*"/g, '""');
   if (code.startsWith('%%')) return null;
-  if (countChar(code, '|') % 2 === 1) {
+  // Only a `|` right after an arrow opens a label: an odd count elsewhere
+  // (`A[a|b]`) is text, and the line ends where it does.
+  if (countChar(code, '|') % 2 === 1 && OPEN_PIPE_LABEL_RE.test(code)) {
     return {
       until: (t) => countChar(t, '|') % 2 === 1,
       reason: 'unbalanced-blocks',
@@ -748,8 +767,11 @@ function withoutDirectives(line: string): string {
 }
 
 /**
- * Characters mermaid reads as a line break that `split('\n')` does not: a
- * body with any of them is declined, as one mixing CRLF and LF is.
+ * Characters that some of mermaid's lexers read as a line break (and every
+ * one as whitespace) and `split('\n')` does not, so a statement after one
+ * would be laid out as part of the line before it. A body with one outside a
+ * quoted string is declined; inside a string it is label text, which the
+ * formatter never touches.
  */
 const OTHER_LINE_BREAK_RE = /[\r\v\f\u0085\u2028\u2029]/;
 
@@ -1030,7 +1052,9 @@ function layoutBody(
   const family = FAMILIES[detectDiagramType(body)];
   if (!family) return { text: body };
   if (formattingDisabled(body)) return { skip: 'disabled' };
-  if (OTHER_LINE_BREAK_RE.test(body)) return { skip: 'mixed-line-endings' };
+  if (OTHER_LINE_BREAK_RE.test(body.replace(/"[^"\n]*"/g, '""'))) {
+    return { skip: 'other-line-break' };
+  }
   const unit = indentUnit(opts);
 
   const lines = body.split('\n');
@@ -1105,7 +1129,11 @@ function layoutBody(
   }
   if (region) return { skip: region.reason };
   if (depth !== 0) return { skip: 'unbalanced-blocks' };
-  return { text: out.join('\n') };
+  const text = out.join('\n');
+  if (text.length > MAX_TEXT_SIZE && body.length <= MAX_TEXT_SIZE) {
+    return { skip: 'too-long' };
+  }
+  return { text };
 }
 
 /**

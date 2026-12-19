@@ -200,6 +200,8 @@ It returns `{ formatted, changed, changes, skipped }` (plus `config` when a proj
 | `open-string` | An odd number of `"` leaves a string open. |
 | `fence-indent` | A line of the fenced block lacks the fence's indentation. |
 | `mixed-line-endings` | The block mixes CRLF and LF line endings. |
+| `other-line-break` | The block holds a lone CR, VT, FF, NEL, U+2028 or U+2029 outside a quoted string, which some mermaid lexers read as a line break. |
+| `too-long` | Indenting the block would take it past 50,000 characters, mermaid's default `maxTextSize`, which it is under now. mermaid only lets the page or app that renders a diagram raise the limit. |
 | `unclosed-fence` | The block's fence is never closed. |
 | `inline-block` | A block-beta `block` or `end` shares a line with other statements, so it cannot be indented. |
 | `disabled` | The diagram has a `%% mermaid-lint-fmt: off` line, so it is left as written on purpose. |

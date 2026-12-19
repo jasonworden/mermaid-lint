@@ -874,9 +874,37 @@ describe('formatBlockBody', () => {
       const input = lines('pie', `"a" : 1${ch}"b" : 2`, '  "c" : 3');
       expect(formatBlockBody(input)).toBe(input);
       expect(formatTextWithReport(input, { path: 'a.mmd' }).skipped).toEqual([
-        { line: 1, reason: 'mixed-line-endings' },
+        { line: 1, reason: 'other-line-break' },
       ]);
     }
+  });
+
+  it('formats a body whose other line breaks are all inside strings', () => {
+    for (const ch of ['\u2028', '\u2029', '\u0085', '\v', '\f', '\r']) {
+      const input = lines('flowchart LR', `A["x${ch}y"] --> B`, 'B --> C');
+      expect(formatBlockBody(input)).toBe(
+        lines('flowchart LR', `    A["x${ch}y"] --> B`, '    B --> C'),
+      );
+    }
+  });
+
+  it('re-indents a flowchart line with an odd number of | outside a label', () => {
+    expect(formatBlockBody(lines('flowchart LR', 'A[a|b] --> B', 'B'))).toBe(
+      lines('flowchart LR', '    A[a|b] --> B', '    B'),
+    );
+  });
+
+  it("declines a body that indenting would push past mermaid's maxTextSize", () => {
+    const slices = Array.from({ length: 4000 }, (_, i) => `"s${i}" : 1`);
+    const input = lines('pie', ...slices);
+    expect(input.length).toBeLessThanOrEqual(50_000);
+    expect(formatBlockBody(input)).toBe(input);
+    expect(formatTextWithReport(input, { path: 'a.mmd' }).skipped).toEqual([
+      { line: 1, reason: 'too-long' },
+    ]);
+    // A body already past the limit is laid out: mermaid rejects it either way.
+    const long = lines('pie', ...slices, ...slices);
+    expect(formatBlockBody(long)).not.toBe(long);
   });
 
   it('keeps frontmatter and honors the off directive in a newly indented type', () => {

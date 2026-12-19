@@ -590,8 +590,8 @@ The formatter is also in the core API as `formatText` and `formatBlockBody`;
 `formatTextWithReport` returns the text, the number of Mermaid blocks found
 (`diagrams`) and changed (`formatted`), and the blocks left unformatted, each
 with its `line` and a `reason` code (`unbalanced-blocks`, `open-string`,
-`fence-indent`, `mixed-line-endings`, `unclosed-fence`, `inline-block`,
-`disabled`), and
+`fence-indent`, `mixed-line-endings`, `other-line-break`, `too-long`,
+`unclosed-fence`, `inline-block`, `disabled`), and
 `FORMAT_SKIP_REASONS` holds the text the CLI prints for each.
 Unlike `fixBlockBody` it can change a diagram's line count, so it is not wired
 into the markdownlint, remark, or textlint fixers.

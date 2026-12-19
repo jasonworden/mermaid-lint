@@ -177,7 +177,12 @@ describe('mermaid-lint fmt notes', () => {
     [
       'mixed line endings',
       '```mermaid\r\ngraph TD\nA-->B\r\n```\n',
-      'a.md:1: left unformatted: it mixes CRLF and LF line endings, or holds another line break mermaid reads',
+      'a.md:1: left unformatted: it mixes CRLF and LF line endings',
+    ],
+    [
+      'another line break',
+      md('graph TD\nA-->B\u2028C\n'),
+      'a.md:3: left unformatted: it holds a lone CR, VT, FF, NEL, U+2028 or U+2029 outside a string, which some mermaid lexers read as a line break',
     ],
     [
       'an unclosed fence',
