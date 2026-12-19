@@ -2338,6 +2338,49 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
     expect(await drawn13('C4Context\n  Person(a, "direction LR")')).toContain(
       'direction LR',
     );
+    // The state and ER lexers are case-insensitive, so any case is read
+    // there; flowchart and class read the rule as written.
+    const relationships = (b: string) =>
+      onBoth(
+        b,
+        async (body) =>
+          (
+            await probeDb<{ getRelationships(): unknown[] }>(body)
+          ).getRelationships().length,
+        async (body) =>
+          (await model13<{ relationships: unknown[] }>(body)).relationships
+            .length,
+      );
+    for (const label of ['Direction LR here', 'direction lr', 'DIRECTION Lr']) {
+      expect(
+        await relationships(`erDiagram\n  C ||--o{ D : "${label}"`),
+        label,
+      ).toBe(0);
+    }
+    for (const line of [
+      'X : going direction lr',
+      'X : going Direction LR text',
+      'Direction LR text',
+    ]) {
+      const body = `stateDiagram-v2\n  ${line}\n  Y : ok`;
+      expect(
+        (await probeDb<{ getDirection(): string }>(body)).getDirection(),
+        line,
+      ).toBe('LR');
+      expect((await model13<{ direction: string }>(body)).direction).toBe('LR');
+      expect(await drawn13(body), line).not.toContain(
+        line.replace(/^X : /, ''),
+      );
+    }
+    expect(
+      await drawn13('classDiagram\n  class A["go Direction LR"]'),
+    ).toContain('go Direction LR');
+    // A crow's foot opens no entity block: a line below it is read the same.
+    expect(
+      await relationships(
+        'erDiagram\n  A ||--o{ B : places\n  C ||--|| D : "see direction LR"',
+      ),
+    ).toBe(1);
   }, 60_000);
   it('reads an accDescr block to the first `}` (unclosed-acc-descr)', async () => {
     // "never closed, so mermaid draws nothing after it: every line below is

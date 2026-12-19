@@ -624,6 +624,45 @@ describe('direction-text-drops-line rule', () => {
     ).toEqual([2, 7]);
   });
 
+  it('reads the state and ER text in any case, as their lexers do', () => {
+    expect(
+      lines(
+        'stateDiagram-v2\n  X : going direction lr\n  Y : going Direction LR text\n  Direction LR text\n  Direction LR\n  Z : dir lr',
+      ),
+    ).toEqual([2, 3, 4]);
+    const [w] = only(
+      typed('stateDiagram-v2\n  X : going Direction lr text'),
+      rule,
+    );
+    expect(w.message).toContain('"Direction lr"');
+    expect(w.message).toContain('lays out the diagram LR');
+    expect(
+      lines('erDiagram\n  C ||--o{ D : "Direction LR here"\n  E ||--|| F : ok'),
+    ).toEqual([2]);
+    expect(
+      lines(
+        'classDiagram\n  class A["go Direction LR"]\n  A --> B : direction lr',
+      ),
+    ).toEqual([]);
+  });
+
+  it("reads an ER line after a crow's foot, which opens no entity block", () => {
+    for (const rel of ['||--o{', '|{..||', '}o--||', '}|--|{']) {
+      expect(
+        lines(
+          `erDiagram\n  A ${rel} B : places\n  C ||--|| D : "see direction LR"`,
+        ),
+        rel,
+      ).toEqual([3]);
+    }
+    // An entity block is still skipped, to its `}`.
+    expect(
+      lines(
+        'erDiagram\n  A ||--o{ B : places\n  B {\n    string name "direction LR"\n  }\n  C ||--|| D : "x direction LR"',
+      ),
+    ).toEqual([6]);
+  });
+
   it('names the direction the lexer tries first when a line holds two', () => {
     const [w] = only(
       typed('classDiagram\n  A --> B : direction LR then direction TB'),
