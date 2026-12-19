@@ -301,9 +301,10 @@ describe('validateWithMermaid13Sync', () => {
   // diagram type does not load the pass embedded diagrams (`mermaid id
   // { ... }` blocks) need, so `renderSync` rejects one as NOT_LOADED until a
   // text with a block has been parsed. `preloadMermaid13` parses one to load
-  // it (the test above). When this starts failing, a mermaid release loads
-  // the pass on `preload`: drop the warm-up parse in `preloadMermaid13` and
-  // the subsection in docs/mermaid-13.md#the-synchronous-path.
+  // it ('validates an embedded diagram as the async path does', under
+  // validateWithMermaid13Sync). When this starts failing, a mermaid release
+  // loads the pass on `preload`: drop the warm-up parse in `preloadMermaid13`
+  // and the subsection in docs/mermaid-13.md#embedded-diagrams-after-preload.
   describe('known upstream behaviour: preload leaves out embedded diagrams', () => {
     it('renderSync rejects an embedded diagram after preload alone', async () => {
       const mod = (await import('mermaid')) as unknown as {

@@ -168,7 +168,7 @@ export function mermaidVersion(source: MermaidSource): string {
  * `package.json` version and never imports it. `undefined` when none resolves
  * or its version cannot be read.
  *
- * @internal
+ * @public
  */
 export function installedMermaid(
   baseDir: string,
