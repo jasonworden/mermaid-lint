@@ -42,7 +42,9 @@ Biome fixes the staged JS, TS and JSON, and this checkout's built CLI runs
    title and fill in the template.
 
 Don't bump package versions unless you're preparing a release: see
-"Versioning" in [AGENTS.md](AGENTS.md#conventions).
+"Versioning" in [AGENTS.md](AGENTS.md#conventions). A release bump is one
+command, `pnpm bump <patch|minor|major|x.y.z>` (`--dry-run` to preview), which
+rewrites every version and pin the tests check.
 
 ## Checks
 
