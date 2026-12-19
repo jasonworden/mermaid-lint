@@ -8,11 +8,14 @@ import { type RuleExplanation, explainRules } from './explain.js';
 export const RULES_INDEX_URI = 'mermaid-lint://rules';
 
 /**
- * URI template of the resource for one rule; `{ruleId}` is a rule id.
+ * URI template of the resource for one rule; `{+ruleId}` is a rule id. The
+ * `+` (RFC 6570 reserved expansion) lets the id hold a `/`, as a mermaid 13
+ * warning code's id does (`mermaid/STYLE_UNKNOWN_NODE`); a plain `{ruleId}`
+ * matches no URI with a `/` in that place.
  *
  * @public
  */
-export const RULE_URI_TEMPLATE = `${RULES_INDEX_URI}/{ruleId}`;
+export const RULE_URI_TEMPLATE = `${RULES_INDEX_URI}/{+ruleId}`;
 
 /**
  * URI of the resource for one rule.
