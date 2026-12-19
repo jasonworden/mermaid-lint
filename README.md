@@ -68,7 +68,7 @@ and [textlint](packages/textlint/README.md) all gain Mermaid validation via a me
 | [`@mermaid-lint/remark`](packages/remark) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/remark.svg)](https://www.npmjs.com/package/@mermaid-lint/remark) | remark-lint plugin |
 | [`@mermaid-lint/markdownlint`](packages/markdownlint) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/markdownlint.svg)](https://www.npmjs.com/package/@mermaid-lint/markdownlint) | markdownlint async custom rule |
 | [`@mermaid-lint/textlint`](packages/textlint) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/textlint.svg)](https://www.npmjs.com/package/@mermaid-lint/textlint) | textlint rule (async) |
-| [`@mermaid-lint/eslint-plugin`](packages/eslint) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/eslint-plugin/beta.svg)](https://www.npmjs.com/package/@mermaid-lint/eslint-plugin) | ESLint plugin (a beta, mermaid 13 only; published under the `beta` dist-tag) |
+| [`@mermaid-lint/eslint-plugin`](packages/eslint) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/eslint-plugin/beta.svg)](https://www.npmjs.com/package/@mermaid-lint/eslint-plugin) | ESLint plugin (a beta, mermaid 13; published under the `beta` dist-tag) |
 | [`@mermaid-lint/vitest`](packages/vitest) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/vitest.svg)](https://www.npmjs.com/package/@mermaid-lint/vitest) | Vitest adapter |
 | [`@mermaid-lint/prettier-plugin`](packages/prettier) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/prettier-plugin.svg)](https://www.npmjs.com/package/@mermaid-lint/prettier-plugin) | Prettier plugin — formats `mermaid` fences and `.mmd` files with `mermaid-lint fmt`'s layout |
 | [`@mermaid-lint/mcp`](packages/mcp) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/mcp.svg)](https://www.npmjs.com/package/@mermaid-lint/mcp) | MCP server — `validate_mermaid`, `fix_mermaid`, `format_mermaid` and `tidy_mermaid` tools for AI coding agents |
@@ -198,11 +198,11 @@ The full reference, including the JavaScript form and the `package.json` form, i
 - `.textlintrc.js`: `module.exports = { plugins: ['@textlint/markdown'], rules: { '@mermaid-lint/textlint': true } };`
 - See [packages/textlint/README.md](packages/textlint/README.md).
 
-### ESLint (beta, mermaid 13)
+### ESLint (beta)
 
-- `npm install --save-dev eslint @eslint/markdown @mermaid-lint/eslint-plugin@beta mermaid@13`
+- `npm install --save-dev eslint @eslint/markdown @mermaid-lint/eslint-plugin@beta`
 - `eslint.config.mjs`: `import markdown from '@eslint/markdown'; import mermaidLint from '@mermaid-lint/eslint-plugin'; await mermaidLint.preload(); export default [{ files: ['**/*.md'], plugins: { markdown }, language: 'markdown/gfm' }, ...mermaidLint.configs.recommended];`
-- Needs mermaid 13 in the project; `preload()` rejects mermaid 12. See [packages/eslint/README.md](packages/eslint/README.md).
+- Lints with the bundled mermaid 13, as the CLI does; `preload({ mermaid: 'project' })` uses the project's mermaid 13 instead and rejects mermaid 12. See [packages/eslint/README.md](packages/eslint/README.md).
 
 ### VS Code extension
 

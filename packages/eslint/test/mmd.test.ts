@@ -9,10 +9,12 @@ import {
   lintDocumentSync,
   mermaidSource,
   preloadMermaid13,
+  resolveRules,
 } from '@mermaid-lint/core';
 import { ESLint, type Linter } from 'eslint';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
+  makeMermaid12Project,
   makeMermaid13Project,
   makeMermaidProject,
   makeStubMermaid13Project,
@@ -27,7 +29,7 @@ let cwd: string;
 // vitest's 10 s default for a hook leaves too little room.
 beforeAll(async () => {
   cwd = await makeMermaid13Project();
-  await plugin.preload({ cwd });
+  await plugin.preload();
 }, 60_000);
 
 async function lint(
@@ -50,7 +52,7 @@ describe('the mermaid language on .mmd files', () => {
   });
 
   it("reports a syntax error with core's message at core's position", async () => {
-    const handle = await preloadMermaid13(mermaidSource('project', cwd));
+    const handle = await preloadMermaid13(mermaidSource('bundled', cwd));
     const [expected] = lintDocumentSync('a.mmd', BROKEN, handle).blocks[0]
       .diagnostics;
     const messages = await lint(BROKEN);
@@ -113,7 +115,7 @@ describe('the mermaid language on .mmd files', () => {
     ['an empty file', ''],
     ['a file of blank lines', '\n\n'],
   ])('reports %s as an empty block at line 1', async (_, text) => {
-    const handle = await preloadMermaid13(mermaidSource('project', cwd));
+    const handle = await preloadMermaid13(mermaidSource('bundled', cwd));
     const [expected] = lintDocumentSync('a.mmd', text, handle).blocks[0]
       .diagnostics;
     expect(expected.message).toContain('empty mermaid block');
@@ -140,12 +142,67 @@ describe('the mermaid language on .mmd files', () => {
     expect(strip(mermaid)).toEqual(strip(await lint(BROKEN, 'a.mmd')));
   });
 
+  // The inner diagram of a `mermaid <id> { ... }` block is checked with its
+  // own type's rules at its lines in the file, and mermaid's warnings from
+  // inside it are reported, as the CLI reports them.
+  it('reports inside an embedded diagram at its lines in the file', async () => {
+    const text = [
+      'flowchart LR',
+      '  A --> chart',
+      '  mermaid chart {',
+      '    pie',
+      '      "x" : 1',
+      '      "x" : 2',
+      '  }',
+      '  mermaid outer {',
+      '    flowchart TB',
+      '      style ghost fill:#cfc',
+      '  }',
+      '',
+    ].join('\n');
+    expect(
+      (await lint(text)).map((m) => [m.ruleId, m.line, m.severity]),
+    ).toEqual([
+      ['mermaid-lint/pie-duplicate-label', 6, 1],
+      ['mermaid-lint/mermaid-warnings', 10, 1],
+    ]);
+  });
+
+  // KNOWN GAP: the plugin runs one pass with every core rule on, so core sees
+  // `pie-duplicate-label` report the line and leaves mermaid's
+  // PIE_DUPLICATE_SLICE out. With that rule off in ESLint, nothing reports
+  // the defect, where core (and so the CLI) with it off reports
+  // `mermaid-warnings`. Documented in the README ("`mermaid-warnings` and the
+  // shared pass").
+  it('reports nothing for a defect an own rule also reports, when that rule is off (known gap)', async () => {
+    const text = 'pie\n  "x" : 1\n  "x" : 2\n';
+    const off = [
+      ...plugin.configs.recommended,
+      { rules: { 'mermaid-lint/pie-duplicate-label': 'off' as const } },
+    ];
+    expect(await lint(text, 'a.mmd', off)).toEqual([]);
+    expect((await lint(text)).map((m) => m.ruleId)).toEqual([
+      'mermaid-lint/pie-duplicate-label',
+    ]);
+    const handle = await preloadMermaid13(mermaidSource('bundled', cwd));
+    const cliLike = lintDocumentSync(
+      'a.mmd',
+      text,
+      handle,
+      {},
+      resolveRules({ rules: { 'pie-duplicate-label': 'off' } }),
+    );
+    expect(cliLike.blocks[0].diagnostics.map((d) => d.ruleId)).toEqual([
+      'mermaid-warnings',
+    ]);
+  });
+
   it("reports exactly core's diagnostics, each once", async () => {
     // A self-loop core reports, a suppression that suppresses nothing, and a
     // syntax error: findings from three different rules in one file.
     const text =
       'flowchart TD\n  A --> A\n  %% mermaid-lint-disable-next-line no-orphan-nodes: test\n  B --> C\n  C[open --> D\n';
-    const handle = await preloadMermaid13(mermaidSource('project', cwd));
+    const handle = await preloadMermaid13(mermaidSource('bundled', cwd));
     const allOn = Object.fromEntries(
       ALL_RULE_IDS.map((id) => [id, 'error']),
     ) as ResolvedRules;
@@ -191,14 +248,14 @@ describe('diagnosticsFor', () => {
 
 describe('the plugin object', () => {
   // ESLint keys its cache on `meta`, so a stale version would keep old
-  // results after an upgrade. The package is a prerelease (`-beta.N`), and
-  // after `preload()` the version carries the project's mermaid as build
+  // results after an upgrade. The package takes the plain lockstep version,
+  // and after `preload()` the version carries the loaded mermaid's as build
   // metadata, so a mermaid upgrade invalidates `eslint --cache` too.
   const pkg = JSON.parse(
     readFileSync(join(import.meta.dirname, '../package.json'), 'utf8'),
   ) as { name: string; version: string };
 
-  it('names the package and its own version, prerelease suffix and all', () => {
+  it('names the package and its own version, with the mermaid it loaded', () => {
     const mermaid = getHandle()?.version;
     expect(mermaid).toMatch(/^13\./);
     expect(plugin.meta).toEqual({
@@ -210,7 +267,7 @@ describe('the plugin object', () => {
     );
   });
 
-  it("puts the project's mermaid in the config ESLint's cache hashes", async () => {
+  it("puts the loaded mermaid in the config ESLint's cache hashes", async () => {
     const eslint = new ESLint({
       cwd,
       overrideConfigFile: true,
@@ -271,45 +328,145 @@ describe('the plugin object', () => {
 
 describe('preload', () => {
   it('can be called twice', async () => {
-    await expect(plugin.preload({ cwd })).resolves.toBeUndefined();
-    await expect(plugin.preload({ cwd })).resolves.toBeUndefined();
+    await expect(plugin.preload()).resolves.toBeUndefined();
+    await expect(plugin.preload()).resolves.toBeUndefined();
   });
 
-  it('resolves mermaid from the working directory by default', async () => {
-    const spy = vi.spyOn(process, 'cwd').mockReturnValue(cwd);
-    try {
-      await expect(plugin.preload()).resolves.toBeUndefined();
-    } finally {
-      spy.mockRestore();
-    }
+  describe('by default', () => {
+    it('loads the mermaid 13 core bundles, in a project with no mermaid', async () => {
+      const dir = await realpath(
+        await mkdtemp(join(tmpdir(), 'mermaid-lint-')),
+      );
+      const spy = vi.spyOn(process, 'cwd').mockReturnValue(dir);
+      try {
+        await expect(plugin.preload()).resolves.toBeUndefined();
+        await expect(plugin.preload({ cwd: dir })).resolves.toBeUndefined();
+      } finally {
+        spy.mockRestore();
+      }
+      const bundled = await preloadMermaid13(mermaidSource('bundled', dir));
+      expect(getHandle()?.version).toBe(bundled.version);
+      // And lints with it there.
+      const eslint = new ESLint({
+        cwd: dir,
+        overrideConfigFile: true,
+        overrideConfig: plugin.configs.recommended,
+      });
+      const [result] = await eslint.lintText(BROKEN, {
+        filePath: join(dir, 'a.mmd'),
+      });
+      expect(result.messages.map((m) => m.ruleId)).toEqual([
+        'mermaid-lint/syntax',
+      ]);
+    });
+
+    it('ignores a mermaid 12 the project installs', async () => {
+      const dir = await makeMermaid12Project();
+      await expect(plugin.preload({ cwd: dir })).resolves.toBeUndefined();
+      expect(getHandle()?.version).toMatch(/^13\./);
+    });
+
+    it('is what mermaid: "bundled" asks for', async () => {
+      const dir = await makeMermaid12Project();
+      await expect(
+        plugin.preload({ mermaid: 'bundled', cwd: dir }),
+      ).resolves.toBeUndefined();
+      expect(getHandle()?.version).toMatch(/^13\./);
+    });
   });
 
-  it('rejects a project on mermaid 12', async () => {
-    const dir = await makeMermaidProject({ version: '12.4.1' });
-    await expect(plugin.preload({ cwd: dir })).rejects.toThrow('mermaid 13');
+  describe('with mermaid: "project"', () => {
+    it("loads the project's mermaid 13", async () => {
+      await expect(
+        plugin.preload({ mermaid: 'project', cwd }),
+      ).resolves.toBeUndefined();
+      expect(getHandle()?.version).toMatch(/^13\./);
+    });
+
+    it('resolves mermaid from the working directory by default', async () => {
+      const spy = vi.spyOn(process, 'cwd').mockReturnValue(cwd);
+      try {
+        await expect(
+          plugin.preload({ mermaid: 'project' }),
+        ).resolves.toBeUndefined();
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('rejects a project on mermaid 12', async () => {
+      const dir = await makeMermaid12Project();
+      await expect(
+        plugin.preload({ mermaid: 'project', cwd: dir }),
+      ).rejects.toThrow('mermaid 13');
+    });
+
+    it('rejects a mermaid 13 prerelease', async () => {
+      const dir = await makeMermaidProject({ version: '13.0.0-beta.6' });
+      await expect(
+        plugin.preload({ mermaid: 'project', cwd: dir }),
+      ).rejects.toThrow('13.0.0-beta.6 is a prerelease and is not supported');
+    });
+
+    it('rejects a directory with no mermaid, naming it', async () => {
+      const dir = await realpath(
+        await mkdtemp(join(tmpdir(), 'mermaid-lint-')),
+      );
+      const err = await plugin
+        .preload({ mermaid: 'project', cwd: dir })
+        .catch((e: Error) => e);
+      expect(err).toBeInstanceOf(Error);
+      expect((err as Error).message).toContain('mermaid 13');
+      expect((err as Error).message).toContain(dir);
+    });
+
+    it('retries a failed load once the project has mermaid 13', async () => {
+      const dir = await makeMermaid13Project();
+      const link = join(dir, 'node_modules', 'mermaid');
+      await rename(link, `${link}-later`);
+      await expect(
+        plugin.preload({ mermaid: 'project', cwd: dir }),
+      ).rejects.toThrow('mermaid 13');
+      await rename(`${link}-later`, link);
+      await expect(
+        plugin.preload({ mermaid: 'project', cwd: dir }),
+      ).resolves.toBeUndefined();
+    });
+
+    it('rejects when loading mermaid throws something other than an Error', async () => {
+      const dir = await makeStubMermaid13Project("throw 'boom';\n");
+      const err = await plugin
+        .preload({ mermaid: 'project', cwd: dir })
+        .catch((e: Error) => e);
+      expect((err as Error).message).toContain('mermaid 13');
+      expect((err as Error).message).toContain(': boom');
+    });
   });
 
-  it('rejects a directory with no mermaid, naming it', async () => {
-    const dir = await realpath(await mkdtemp(join(tmpdir(), 'mermaid-lint-')));
-    const err = await plugin.preload({ cwd: dir }).catch((e: Error) => e);
-    expect(err).toBeInstanceOf(Error);
-    expect((err as Error).message).toContain('mermaid 13');
-    expect((err as Error).message).toContain(dir);
+  it('switches to whichever mermaid the last successful call loaded', async () => {
+    await plugin.preload({ mermaid: 'project', cwd });
+    const project = getHandle();
+    await plugin.preload();
+    const bundled = getHandle();
+    expect(bundled).not.toBe(project);
+    // A failed call leaves the last good one in place.
+    const dir = await makeMermaid12Project();
+    await expect(
+      plugin.preload({ mermaid: 'project', cwd: dir }),
+    ).rejects.toThrow();
+    expect(getHandle()).toBe(bundled);
   });
 
-  it('retries a failed load once the project has mermaid 13', async () => {
-    const dir = await makeMermaid13Project();
-    const link = join(dir, 'node_modules', 'mermaid');
-    await rename(link, `${link}-later`);
-    await expect(plugin.preload({ cwd: dir })).rejects.toThrow('mermaid 13');
-    await rename(`${link}-later`, link);
-    await expect(plugin.preload({ cwd: dir })).resolves.toBeUndefined();
-  });
-
-  it('rejects when loading mermaid throws something other than an Error', async () => {
-    const dir = await makeStubMermaid13Project("throw 'boom';\n");
-    const err = await plugin.preload({ cwd: dir }).catch((e: Error) => e);
-    expect((err as Error).message).toContain('mermaid 13');
-    expect((err as Error).message).toContain(': boom');
-  });
+  it.each([
+    ['a misspelling', 'projct'],
+    ['another type', 13],
+    ['null', null],
+  ])(
+    'rejects %s as the mermaid option, as the other adapters do',
+    async (_, value) => {
+      await expect(plugin.preload({ mermaid: value as never })).rejects.toThrow(
+        `@mermaid-lint/eslint-plugin: mermaid must be "bundled" or "project", got: ${JSON.stringify(value)}`,
+      );
+    },
+  );
 });

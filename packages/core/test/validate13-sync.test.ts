@@ -139,6 +139,22 @@ describe('validateWithMermaid13Sync', () => {
     ).toEqual({ ok: true, warnings: [] });
   });
 
+  // mermaid loads the block pass embedded diagrams need on the first parse
+  // of a text with a block; preloading every diagram type does not load it.
+  it('validates an embedded diagram as the async path does', async () => {
+    const valid =
+      'flowchart LR\n  mermaid auth["Auth"] {\n    sequenceDiagram\n      A->>B: hi\n  }\n  auth --> B\n';
+    expect(validateWithMermaid13Sync(handle, valid)).toEqual({
+      ok: true,
+      warnings: [],
+    });
+    const broken =
+      'flowchart LR\n  mermaid auth["Auth"] {\n    sequenceDiagram\n      A->>: hi\n  }\n';
+    const sync = validateWithMermaid13Sync(handle, broken);
+    expect(sync).toEqual(await validateWithMermaid13(asyncInstance, broken));
+    expect(sync).toMatchObject({ ok: false, error: { line: 4 } });
+  });
+
   it('never passes a diagram that mermaid had not loaded what it needs for', () => {
     const stub = {
       version: '13.0.0',
@@ -279,6 +295,46 @@ describe('validateWithMermaid13Sync', () => {
         });
       });
     }
+  });
+
+  // Pins mermaid's behaviour, not ours: on 13.0.0, `preload` with every
+  // diagram type does not load the pass embedded diagrams (`mermaid id
+  // { ... }` blocks) need, so `renderSync` rejects one as NOT_LOADED until a
+  // text with a block has been parsed. `preloadMermaid13` parses one to load
+  // it ('validates an embedded diagram as the async path does', under
+  // validateWithMermaid13Sync). When this starts failing, a mermaid release
+  // loads the pass on `preload`: drop the warm-up parse in `preloadMermaid13`
+  // and the subsection in docs/mermaid-13.md#embedded-diagrams-after-preload.
+  describe('known upstream behaviour: preload leaves out embedded diagrams', () => {
+    it('renderSync rejects an embedded diagram after preload alone', async () => {
+      const mod = (await import('mermaid')) as unknown as {
+        createMermaid(): {
+          getRegisteredDiagramsMetadata(): { id: string }[];
+          preload(options: { types: string[] }): Promise<void>;
+          renderSync(text: string): unknown;
+        };
+      };
+      const mermaid = mod.createMermaid();
+      const types = mermaid
+        .getRegisteredDiagramsMetadata()
+        .map((d) => d.id)
+        .filter((id) => id !== 'error' && id !== '---');
+      await mermaid.preload({ types });
+      const embedded =
+        'flowchart LR\n  mermaid a {\n    flowchart LR\n      b\n  }\n';
+      let thrown: unknown;
+      try {
+        mermaid.renderSync(embedded);
+      } catch (err) {
+        thrown = err;
+      }
+      expect(thrown).toMatchObject({
+        code: 'NOT_LOADED',
+        message: expect.stringContaining(
+          'Not loaded: diagram "mermaid blocks"',
+        ),
+      });
+    }, 60_000);
   });
 
   describe('parity with the async path', () => {

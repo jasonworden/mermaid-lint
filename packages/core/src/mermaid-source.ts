@@ -168,7 +168,7 @@ export function mermaidVersion(source: MermaidSource): string {
  * `package.json` version and never imports it. `undefined` when none resolves
  * or its version cannot be read.
  *
- * @internal
+ * @public
  */
 export function installedMermaid(
   baseDir: string,
@@ -309,10 +309,14 @@ const THEMES = [
   'neo-dark',
 ];
 
+/** The smallest text with an embedded diagram, to load mermaid's block pass. */
+const EMBEDDED_DIAGRAM =
+  'flowchart LR\n  mermaid a {\n    flowchart LR\n      b\n  }\n';
+
 /**
  * Load a mermaid 13 (the bundled copy, or a project's) with every diagram
- * type and theme preloaded, so {@link validateWithMermaid13Sync} can run with
- * no await. It makes an instance of its own and never loads jsdom or merman.
+ * type and theme preloaded, and the pass embedded diagrams need, so
+ * {@link validateWithMermaid13Sync} can run with no await. It makes an instance of its own and never loads jsdom or merman.
  *
  * @public
  * @throws {MermaidSourceError} if `source` is a project on mermaid 12.
@@ -352,5 +356,13 @@ export async function preloadMermaid13(
   await Promise.all(
     THEMES.map((theme) => mermaid.preload({ themes: [theme] }).catch(() => {})),
   );
+  // Embedded diagrams (`mermaid id { ... }` blocks) need a pass that
+  // `preload` does not load: mermaid fetches it on the first parse of a text
+  // with a block. One such parse loads it for every `renderSync` after.
+  // A rejection is ignored; a diagram with a block then reports mermaid's
+  // NOT_LOADED error rather than passing.
+  await Promise.resolve()
+    .then(() => mermaid.parse(EMBEDDED_DIAGRAM))
+    .catch(() => {});
   return { version, mermaid };
 }

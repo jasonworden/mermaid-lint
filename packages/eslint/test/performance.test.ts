@@ -48,7 +48,7 @@ let loadsAtStart: number;
 // vitest's 10 s default for a hook leaves too little room.
 beforeAll(async () => {
   cwd = await makeMermaid13Project();
-  await plugin.preload({ cwd });
+  await plugin.preload({ mermaid: 'project', cwd });
   loadsAtStart = vi.mocked(preloadMermaid13).mock.calls.length;
 }, 60_000);
 
@@ -263,20 +263,35 @@ describe('preload', () => {
 
   it('reuses the load for every spelling of the same directory', async () => {
     const before = vi.mocked(preloadMermaid13).mock.calls.length;
-    await plugin.preload({ cwd });
-    await plugin.preload({ cwd: `${cwd}/` });
-    await plugin.preload({ cwd: join(cwd, 'sub', '..') });
-    await plugin.preload({ cwd: relative(process.cwd(), cwd) || '.' });
+    await plugin.preload({ mermaid: 'project', cwd });
+    await plugin.preload({ mermaid: 'project', cwd: `${cwd}/` });
+    await plugin.preload({ mermaid: 'project', cwd: join(cwd, 'sub', '..') });
+    await plugin.preload({
+      mermaid: 'project',
+      cwd: relative(process.cwd(), cwd) || '.',
+    });
     expect(preloadMermaid13).toHaveBeenCalledTimes(before);
+  });
+
+  it('loads the bundled copy once, whatever the directory', async () => {
+    const before = vi.mocked(preloadMermaid13).mock.calls.length;
+    await plugin.preload();
+    await plugin.preload({ cwd });
+    await plugin.preload({ mermaid: 'bundled', cwd: join(cwd, 'sub') });
+    expect(preloadMermaid13).toHaveBeenCalledTimes(before + 1);
+    // Still once after a project load in between.
+    await plugin.preload({ mermaid: 'project', cwd });
+    await plugin.preload();
+    expect(preloadMermaid13).toHaveBeenCalledTimes(before + 1);
   });
 
   it('shares one load between concurrent calls', async () => {
     const dir = await makeMermaid13Project();
     const before = vi.mocked(preloadMermaid13).mock.calls.length;
     await Promise.all([
-      plugin.preload({ cwd: dir }),
-      plugin.preload({ cwd: dir }),
-      plugin.preload({ cwd: dir }),
+      plugin.preload({ mermaid: 'project', cwd: dir }),
+      plugin.preload({ mermaid: 'project', cwd: dir }),
+      plugin.preload({ mermaid: 'project', cwd: dir }),
     ]);
     expect(preloadMermaid13).toHaveBeenCalledTimes(before + 1);
   });
@@ -298,12 +313,14 @@ describe.skipIf(!hasRegisterHooks)('what linting loads', () => {
   /** The real directory of core's dependency `name`. */
   const packageDir = (name: string) =>
     realpathSync(join(root, 'packages/core/node_modules', name));
-  // What only the legacy mermaid 12 pipeline needs. (The project's mermaid 13
-  // in these tests is a link to the copy core bundles, so "the bundled
-  // mermaid" is not a separate thing to forbid.)
+  // The legacy mermaid 12 pipeline: mermaid 12 (core's `mermaid-12` dev
+  // dependency) and what only it needs. (The project's mermaid 13 in these
+  // tests is a link to the copy core bundles, so the bundled mermaid 13 and
+  // the project's are one directory.)
   const FORBIDDEN = {
     jsdom: packageDir('jsdom'),
     merman: packageDir('@mermanjs/web-analysis'),
+    'mermaid 12': packageDir('mermaid-12'),
   };
 
   /**
@@ -344,9 +361,12 @@ process.stdout.write(JSON.stringify(loaded));
   const inside = (files: string[], dir: string) =>
     files.filter((f) => f.startsWith(`${dir}${sep}`));
 
-  it('loads no jsdom or merman after preload()', async () => {
+  it.each([
+    ['preload()', '{}'],
+    ['preload({ mermaid: "project" })', "{ mermaid: 'project' }"],
+  ])('loads no jsdom or merman after %s', async (_, options) => {
     const files = await loadedBy(`
-await plugin.preload();
+await plugin.preload(${options});
 const eslint = new ESLint({
   overrideConfigFile: true,
   overrideConfig: [
@@ -371,7 +391,7 @@ if (!results.every((r) => r.messages.some((m) => m.ruleId === 'mermaid-lint/synt
     }
   });
 
-  it("loads neither on core's default async path", async () => {
+  it("loads none of them on core's default async path", async () => {
     const files = await loadedBy(`
 const result = await core.lintDocument('a.mmd', ${JSON.stringify(BROKEN)});
 if (result.blocks[0].diagnostics.length !== 1) throw new Error('not linted');

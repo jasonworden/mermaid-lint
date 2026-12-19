@@ -31,8 +31,10 @@ type MarkdownRow = Record<string, string>;
  * Packages published as an npm prerelease of the lockstep version
  * (`<base>-<tag>.N`) under the dist-tag `<tag>`, never as `latest`. N is 0 on
  * every lockstep bump and may be raised for a fix to the package alone
- * between lockstep releases. The ESLint plugin stays a beta while it needs
- * mermaid 13, itself a beta.
+ * between lockstep releases. The ESLint plugin stays a beta while its
+ * synchronous path (mermaid 13's `renderSync`) is newer than the CLI's: it
+ * still differs from `parse` on some gantt defects, and its embedded-diagram
+ * finding turned up only on mermaid 13.0.0 (see packages/eslint/README.md).
  */
 const PRERELEASE_PACKAGES: Record<string, string> = {
   '@mermaid-lint/eslint-plugin': 'beta',

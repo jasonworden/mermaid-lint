@@ -184,8 +184,8 @@ first". That's not a Mermaid limitation — it's the parsing/linting boundary
 showing up in tooling architecture.
 
 ESLint has one way around it, and only for mermaid 13. An ESLint config file
-can `await`, so `await mermaidLint.preload()` loads the project's mermaid 13
-once, before any rule runs. After that load, mermaid 13's `renderSync`
+can `await`, so `await mermaidLint.preload()` loads mermaid 13 (the copy
+mermaid-lint bundles, or the project's) once, before any rule runs. After that load, mermaid 13's `renderSync`
 validates a diagram synchronously, with no DOM, so the rules never wait.
 mermaid 12 has no such call: it needs jsdom and an async `parse`, so ESLint
 still cannot host it, and won't until ESLint rules can be async. See
