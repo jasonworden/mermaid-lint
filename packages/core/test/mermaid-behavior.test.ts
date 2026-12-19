@@ -2650,5 +2650,28 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
     expect(await links('link A: Docs @https://example.com')).toEqual({
       Docs: 'https://example.com',
     });
+    // "has no label before its `@`, so mermaid draws its menu entry as ...".
+    expect(await links('link A: @ https://example.com')).toEqual({
+      '@ https://example.co': 'https://example.com',
+    });
+  }, 60_000);
+  it('reads `link` before an arrow as a participant (sequence-link-label-cut)', async () => {
+    // The lexer takes `link` for the keyword only before blanks and a
+    // character outside `[^/\\+()<>:\n,;\s-]`, so these lines are messages
+    // from a participant named `link`, their text drawn as written.
+    for (const [arrow, text] of [
+      ['->>', 'see https://x.io'],
+      ['-)', 'Visit@https://x.io'],
+    ]) {
+      const body = `sequenceDiagram\n  participant link\n  link ${arrow} B: ${text}`;
+      expect(await drawn13(body), body).toContain(text);
+      const db = await probeDb<{
+        getMessages(): { from: string; message: string }[];
+      }>(body);
+      expect(
+        db.getMessages().map((m) => [m.from, m.message]),
+        body,
+      ).toContainEqual(['link', text]);
+    }
   }, 60_000);
 });

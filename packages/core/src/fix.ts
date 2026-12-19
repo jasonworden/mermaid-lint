@@ -300,19 +300,28 @@ function fixCaseSlips(body: string, type: string): string {
 }
 
 /**
- * A sequence `link` line. The first character of the actor is not a blank,
- * so the blanks after the keyword have one reading. Captures [1]=everything
- * through the `:` and its blanks, [2]=the text, [3]=a CRLF line's `\r`.
+ * A sequence `link` statement, as mermaid 12's jison lexer and mermaid
+ * 13.0.0's sequence lexer read one: the keyword, in any case, then blanks and
+ * a character outside `[^/\\+()<>:\n,;\s-]` (their lookahead for the menu
+ * keywords). Anything else after `link` makes it an actor's name, so
+ * `link ->> B: text` is a message from a participant named `link`. The first
+ * character of the actor is not a blank, so the blanks after the keyword have
+ * one reading. Captures [1]=everything through the `:` and its blanks,
+ * [2]=the text, [3]=a CRLF line's `\r`.
  */
-const SEQUENCE_LINK_RE = /^(\s*link[ \t]+[^:\s][^:\r]*:[ \t]*)([^\r]*)(\r?)$/i;
+const SEQUENCE_LINK_RE =
+  /^(\s*link[ \t]+[^\s/\\+()<>:,;-][^:\r]*:[ \t]*)([^\r]*)(\r?)$/i;
 
 /** An address mermaid can open: a scheme (`https:`, `mailto:`) or a path. */
 const ADDRESS_RE = /^(?:[a-z][a-z0-9+.-]*:|\/)/i;
 
 /** A `link` whose label mermaid cuts, and the line written as meant. */
 export interface LinkSlip {
-  /** `no-at`: no `@` at all; `cut`: no blank before the `@`. */
-  kind: 'no-at' | 'cut';
+  /**
+   * `no-at`: no `@` at all; `cut`: no blank before the `@`; `no-label`:
+   * nothing before the `@`.
+   */
+  kind: 'no-at' | 'cut' | 'no-label';
   /** The text after the `:`, trailing blanks off. */
   text: string;
   /** The menu label mermaid draws. */
@@ -327,7 +336,8 @@ export interface LinkSlip {
  * mermaid 12 and 13 split a sequence `link` at its first `@`: the label is
  * the text up to the character before it, so `Docs@url` draws "Doc", and
  * with no `@` the label is the text minus its last two characters and the
- * address the whole text. A fix is offered only where the address is plain:
+ * address the whole text; with the `@` first, the label is the text minus
+ * its last character. A fix is offered only where the address is plain:
  * the last word, after a blank, or the text after the `@`, starts with a
  * scheme or a `/`.
  *
@@ -352,7 +362,12 @@ export function sequenceLinkSlip(line: string): LinkSlip | null {
       ...(plain ? { label, fixed: `${m[1]}${label} @ ${address}${tail}` } : {}),
     };
   }
-  if (at === 0 || /\s/.test(text[at - 1])) return null;
+  // Nothing before the `@`: mermaid cuts the text's last character for the
+  // label (`@ https://x.io` draws "@ https://x.i"). No fix: there is no label
+  // to keep.
+  if (at === 0)
+    return { kind: 'no-label', text, drawn: text.slice(0, -1).trim() };
+  if (/\s/.test(text[at - 1])) return null;
   const label = text.slice(0, at).trim();
   const plain = ADDRESS_RE.test(text.slice(at + 1).trimStart());
   return {

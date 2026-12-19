@@ -442,6 +442,9 @@ describe('sequence link @ (via fixBlockBody)', () => {
     }
     for (const line of [
       'link A: https://example.com',
+      'link A: @ https://example.com',
+      'link ->> A: see https://example.com',
+      'link -) A: Visit@https://example.com',
       'link A: Docs example.com',
       'link A: Docs @ https://example.com',
       '%% link A: Docs https://example.com',
