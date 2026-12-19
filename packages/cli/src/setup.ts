@@ -3,6 +3,7 @@ import {
   ALL_FENCE_MARKERS,
   ChangedFilesError,
   type FenceMarker,
+  type LoadedConfig,
   type MermaidSource,
   MermaidSourceError,
   type ResolvedRules,
@@ -166,7 +167,14 @@ export async function prepareRun(
     return 2;
   }
 
-  const found = await findConfig();
+  let found: LoadedConfig | undefined;
+  try {
+    found = await findConfig();
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    process.stderr.write(`config error: ${msg}\n`);
+    return 2;
+  }
   const config = found?.config ?? {};
 
   const configProblem = validateConfig(config);

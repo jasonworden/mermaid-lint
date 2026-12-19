@@ -1,4 +1,4 @@
-import { lilconfig } from 'lilconfig';
+import { type Loader, defaultLoaders, lilconfig } from 'lilconfig';
 import type { FenceMarker } from './fences.js';
 import type { MermaidSetting } from './mermaid-types.js';
 import type { RulesConfig } from './rules.js';
@@ -127,6 +127,10 @@ export class JavaScriptConfigError extends Error {
  * @returns The config and its path, or `undefined` when none is found.
  * @throws {@link JavaScriptConfigError} when `options.javascript` is `false`
  *   and the config the search lands on is a JavaScript file.
+ * @throws An `Error` whose message starts with the file's path when a file
+ *   the search reads cannot be loaded: malformed JSON (a `package.json` on the
+ *   way up included, even one with no `mermaidLint` key) or a JavaScript
+ *   config that fails to import. The loader's own error is its `cause`.
  * @public
  */
 export async function findConfig(
@@ -136,14 +140,31 @@ export async function findConfig(
   const refuse = (path: string): never => {
     throw new JavaScriptConfigError(path);
   };
+  // The loaders' own errors (JSON.parse's, a failed import's) never name the
+  // file, and lilconfig reads every package.json on the way up, so without
+  // the path a broken file can be impossible to find.
+  const named =
+    (load: Loader): Loader =>
+    async (filepath, content) => {
+      try {
+        return await load(filepath, content);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        throw new Error(`${filepath}: ${msg}`, { cause: err });
+      }
+    };
+  const loaders: Record<string, Loader> = Object.fromEntries(
+    Object.entries(defaultLoaders).map(([ext, load]) => [ext, named(load)]),
+  );
   const result = await lilconfig('mermaid-lint', {
     // Refusing in the loader, rather than dropping the JavaScript names from
     // the search, keeps the search itself the same as everyone else's: the
     // file it lands on is the one the CLI would use, so a caller is told
     // about it instead of being handed a config from further up the tree.
-    ...(options.javascript === false && {
-      loaders: { '.js': refuse, '.cjs': refuse, '.mjs': refuse },
-    }),
+    loaders:
+      options.javascript === false
+        ? { ...loaders, '.js': refuse, '.cjs': refuse, '.mjs': refuse }
+        : loaders,
     searchPlaces: [
       'package.json',
       '.mermaidlintrc',
