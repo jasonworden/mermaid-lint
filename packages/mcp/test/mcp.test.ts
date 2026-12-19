@@ -2584,7 +2584,7 @@ describe('MCP server rule resources', () => {
 
     const { resourceTemplates } = await client.listResourceTemplates();
     expect(resourceTemplates.map((t) => t.uriTemplate)).toEqual([
-      'mermaid-lint://rules/{ruleId}',
+      'mermaid-lint://rules/{+ruleId}',
     ]);
   });
 
@@ -2651,6 +2651,36 @@ describe('MCP server rule resources', () => {
     }
   });
 
+  it('reads a mermaid 13 warning code, whose id holds a slash', async () => {
+    const client = await connect();
+    const uri = 'mermaid-lint://rules/mermaid/STYLE_UNKNOWN_NODE';
+    const { contents } = await client.readResource({ uri });
+
+    expect(contents).toHaveLength(1);
+    expect(contents[0]).toMatchObject({ uri, mimeType: 'text/markdown' });
+    const text = String(contents[0].text);
+    expect(text).toMatch(/^# mermaid-warnings\n/);
+    expect(text).toContain(
+      '`mermaid/STYLE_UNKNOWN_NODE` is a mermaid 13 warning code, one of the codes the rule `mermaid-warnings` reports.',
+    );
+    expect(text).toContain(`Docs: ${explainRule('mermaid-warnings').docsUrl}`);
+  });
+
+  it('fails to read a malformed warning code as it does an unknown rule', async () => {
+    const client = await connect();
+    await expect(
+      client.readResource({ uri: 'mermaid-lint://rules/mermaid/foo' }),
+    ).rejects.toThrow(/unknown rule id "mermaid\/foo"/);
+  });
+
+  it('still reads an ordinary rule id through the template', async () => {
+    const client = await connect();
+    const { contents } = await client.readResource({
+      uri: 'mermaid-lint://rules/duplicate-ids',
+    });
+    expect(String(contents[0].text)).toMatch(/^# duplicate-ids\n/);
+  });
+
   it('fails to read an unknown rule, naming the valid ids', async () => {
     const client = await connect();
     await expect(
@@ -2661,7 +2691,7 @@ describe('MCP server rule resources', () => {
   it('completes rule ids in the template', async () => {
     const client = await connect();
     const { completion } = await client.complete({
-      ref: { type: 'ref/resource', uri: 'mermaid-lint://rules/{ruleId}' },
+      ref: { type: 'ref/resource', uri: 'mermaid-lint://rules/{+ruleId}' },
       argument: { name: 'ruleId', value: 'no-self' },
     });
     expect(completion.values).toEqual(

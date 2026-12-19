@@ -316,7 +316,7 @@ The same rule data as `explain_rule`, as [MCP resources](https://modelcontextpro
 | URI | What it holds |
 | --- | --- |
 | `mermaid-lint://rules` | Every rule, in order, with its default severity (and any mermaid major it is `off` by default on) and diagram types, linking to its own resource. |
-| `mermaid-lint://rules/<ruleId>` | One rule: its default severity (and any mermaid major it is `off` by default on), the diagram types it checks, what it catches and why, and an incorrect and a correct example. One is listed for each rule, from the template `mermaid-lint://rules/{ruleId}`, which also completes rule ids. |
+| `mermaid-lint://rules/<ruleId>` | One rule: its default severity (and any mermaid major it is `off` by default on), the diagram types it checks, what it catches and why, and an incorrect and a correct example. One is listed for each rule, from the template `mermaid-lint://rules/{+ruleId}`, which also completes rule ids. The template reads a mermaid 13 warning code too, such as `mermaid-lint://rules/mermaid/STYLE_UNKNOWN_NODE` (the `+` lets the id hold its `/`); codes are not listed, since mermaid adds them. |
 
 ````markdown
 # no-self-loop

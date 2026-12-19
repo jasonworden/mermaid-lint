@@ -164,32 +164,38 @@ export async function runWatch(opts: WatchOptions): Promise<number> {
     }
   }
 
+  let resolveExit: (code: number) => void = () => {};
+  const exited = new Promise<number>((done) => {
+    resolveExit = done;
+  });
+  const stop = () => {
+    for (const watcher of watchers) watcher.close();
+    for (const timer of timers.values()) clearTimeout(timer);
+    process.off('SIGINT', stop);
+    process.off('SIGTERM', stop);
+    resolveExit(0);
+  };
+
   // The watchers are open before the first lint reads anything and before
   // the "watching" line is printed: inotify does not replay events from
   // before a watch exists, so a save made during the first lint, or in
-  // answer to that line, would otherwise go unheard.
+  // answer to that line, would otherwise go unheard. The signal handlers go
+  // in before that line too, for the same reason: it offers Ctrl+C, and a
+  // SIGINT that arrived before they existed would kill the process by the
+  // signal instead of exiting 0.
   queue = queue.then(async () => {
     for (const file of files) states.set(file, await lintFile(file));
+    process.on('SIGINT', stop);
+    process.on('SIGTERM', stop);
     report();
   });
   try {
     await queue;
   } catch (err: unknown) {
     // As before the watchers opened first: a failed first lint ends the run.
-    for (const watcher of watchers) watcher.close();
-    for (const timer of timers.values()) clearTimeout(timer);
+    stop();
     throw err;
   }
 
-  return new Promise((resolveExit) => {
-    const stop = () => {
-      for (const watcher of watchers) watcher.close();
-      for (const timer of timers.values()) clearTimeout(timer);
-      process.off('SIGINT', stop);
-      process.off('SIGTERM', stop);
-      resolveExit(0);
-    };
-    process.on('SIGINT', stop);
-    process.on('SIGTERM', stop);
-  });
+  return exited;
 }
