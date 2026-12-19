@@ -320,18 +320,24 @@ describe("mermaid 13's warnings", () => {
 });
 
 // One test per entry: the warning names a defect one of mermaid-lint's own
-// rules reports, so it is dropped while that rule is on and reported while it
-// is off. An entry's diagram is its rule's example, unless that example draws
-// another of the rule's codes (or none), in which case it is listed here.
+// rules reports, on the same line, so it is dropped where that rule reports
+// the line and reported while the rule is off. An entry's diagram is its
+// rule's example, unless that example draws another of the rule's codes (or
+// none), in which case it is listed here.
 const OVERLAP_DIAGRAMS: Readonly<Record<string, string>> = {
   REQUIREMENT_SHARED_NAME:
     'requirementDiagram\n  requirement checkout {\n    id: 1\n    text: t\n  }\n  element checkout {\n    type: simulation\n  }',
+  // The example's value is 0, which mermaid lays out without a warning.
+  SANKEY_INVALID_VALUE: 'sankey-beta\nSalary,Rent,1200\nSalary,Groceries,-5',
   VENN_INVALID_SIZE: 'venn-beta\n  set A: -5\n  set B',
   WARDLEY_EVOLVE_PIPELINE_COMPONENT:
     'wardley-beta\n  component Kettle [0.5, 0.6]\n  pipeline Kettle {\n    component Electric [0.63]\n  }\n  evolve Electric 0.8',
   WARDLEY_UNKNOWN_TARGET:
     'wardley-beta\n  component User [0.9, 0.5]\n  evolve Ghost 0.8',
 };
+
+const withRule = (ruleId: RuleId, severity: 'off' | 'warn') =>
+  resolveRules({ rules: { [ruleId]: severity } });
 
 describe('MERMAID_WARNING_OVERLAPS', () => {
   const codeOf = (key: string) => key.split(' ')[0];
@@ -344,21 +350,84 @@ describe('MERMAID_WARNING_OVERLAPS', () => {
     it(`${key} → ${ruleId}`, async () => {
       const diagram =
         OVERLAP_DIAGRAMS[key] ?? explainRule(ruleId).examples.incorrect;
-      const lint = async (overrides: Partial<Record<RuleId, 'off'>>) =>
+      const lint = async (severity: 'off' | 'warn') =>
         (
           await lintMarkdown(
             'a.mmd',
             `${diagram}\n`,
             {},
-            { ...RULE_DEFAULTS, [ruleId]: 'warn', ...overrides },
+            withRule(ruleId, severity),
           )
         ).filter((d) => d.ruleId === 'mermaid-warnings' || d.ruleId === ruleId);
-      const on = await lint({});
-      expect(on.map((d) => d.ruleId)).toContain(ruleId);
-      expect(on.map((d) => d.ruleId)).not.toContain('mermaid-warnings');
-      const off = await lint({ [ruleId]: 'off' });
+      const on = await lint('warn');
+      const off = await lint('off');
       expect(off.map((d) => d.ruleId)).toEqual(['mermaid-warnings']);
       expect(off[0].message).toMatch(new RegExp(`\\(${codeOf(key)}\\)$`));
+      // The rule reports the line mermaid's warning lands on, so the warning
+      // is dropped.
+      expect(on.map((d) => [d.line, d.ruleId])).toContainEqual([
+        off[0].line,
+        ruleId,
+      ]);
+      expect(on.map((d) => d.ruleId)).not.toContain('mermaid-warnings');
     });
   }
+});
+
+describe('a mapped warning on a line its rule does not report', () => {
+  const warningsOf = async (body: string, rules = resolveRules()) =>
+    (await lintMarkdown('a.mmd', body, {}, rules)).filter((d) =>
+      [
+        'mermaid-warnings',
+        'sankey-non-positive-value',
+        'venn-non-positive-size',
+      ].includes(d.ruleId),
+    );
+
+  it('reports a venn size too large to lay out, which venn-non-positive-size does not flag', async () => {
+    const body = `venn-beta\n  set A: ${'9'.repeat(155)}\n  set B\n`;
+    expect(
+      (await warningsOf(body)).map((d) => [d.line, d.ruleId, d.message]),
+    ).toEqual([
+      [2, 'mermaid-warnings', expect.stringMatching(/\(VENN_INVALID_SIZE\)$/)],
+    ]);
+  });
+
+  it('reports a negative sankey value once, as the rule', async () => {
+    const body = 'sankey-beta\nA,B,10\nB,C,-5\n';
+    expect((await warningsOf(body)).map((d) => [d.line, d.ruleId])).toEqual([
+      [3, 'sankey-non-positive-value'],
+    ]);
+  });
+
+  it('reports a sankey value that is not a number, which no rule flags', async () => {
+    const body = 'sankey-beta\nA,B,10\nB,C,abc\n';
+    expect(
+      (await warningsOf(body)).map((d) => [d.line, d.ruleId, d.message]),
+    ).toEqual([
+      [
+        3,
+        'mermaid-warnings',
+        expect.stringMatching(/\(SANKEY_INVALID_VALUE\)$/),
+      ],
+    ]);
+  });
+
+  it("reports mermaid's warning where a directive suppresses the rule's finding", async () => {
+    const body =
+      'sankey-beta\nA,B,10\n%% mermaid-lint-disable-next-line sankey-non-positive-value: a refund\nB,C,-5\n';
+    expect((await warningsOf(body)).map((d) => [d.line, d.ruleId])).toEqual([
+      [4, 'mermaid-warnings'],
+    ]);
+  });
+
+  it('suppresses both with a directive naming mermaid-warnings too, or all', async () => {
+    for (const ids of [
+      ' sankey-non-positive-value, mermaid-warnings: a refund',
+      ' all: a refund',
+    ]) {
+      const body = `sankey-beta\nA,B,10\n%% mermaid-lint-disable-next-line${ids}\nB,C,-5\n`;
+      expect(await warningsOf(body), ids).toEqual([]);
+    }
+  });
 });

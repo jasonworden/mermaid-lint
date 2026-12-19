@@ -79,10 +79,15 @@ docs/flow.mmd:3:9: warning: mermaid-warnings: Style applied to unknown node "pay
   dropped style property), with no position; `parse` never sees those. Both
   paths leave them out, so the CLI and the ESLint plugin report the same. So
   is a config warning with no position (`CONFIG_UNKNOWN_KEY`).
-- **Not twice.** Where one of mermaid-lint's own rules reports the same defect,
-  the warning is left out while that rule is not `off`. The overlaps found on
-  13.0.0, by running every rule's example and every parity fixture through
-  mermaid, are `MERMAID_WARNING_OVERLAPS` in `packages/core/src/validate13.ts`.
+- **Not twice.** Where one of mermaid-lint's own rules reports the same defect
+  on the same line of the diagram, the warning is left out. Where that rule is
+  `off`, reports nothing on the warning's line (mermaid also warns about a
+  sankey value that is not a number, which no rule flags), or had its finding
+  there suppressed by a directive, the warning is reported; a directive
+  naming `mermaid-warnings`, or `all`, suppresses it as any other. The
+  overlaps found on 13.0.0, by running every rule's example and every parity
+  fixture through mermaid, are `MERMAID_WARNING_OVERLAPS` in
+  `packages/core/src/validate13.ts`.
 - **A rule like the others.** `rules`, `strict`, `--no-semantic` and
   suppression directives apply to it, in every adapter and in SARIF.
 
@@ -139,9 +144,9 @@ differs on 13:
 | `venn-duplicate-set` | Also a mermaid warning (`VENN_DUPLICATE`) |
 | `venn-duplicate-union` | Also a mermaid warning (`VENN_DUPLICATE`) |
 | `venn-no-sets` | Also a mermaid warning (`VENN_EMPTY`); mermaid draws the title alone rather than throwing |
-| `venn-non-positive-size` | Also a mermaid warning for a negative size (`VENN_INVALID_SIZE`); mermaid lays it out as 0 |
+| `venn-non-positive-size` | Also a mermaid warning for a negative size (`VENN_INVALID_SIZE`); mermaid lays it out as 0. A size too large to lay out gets the warning alone |
 | `wardley-undefined-component` | Also a mermaid warning (`WARDLEY_LINK_DROPPED`, `WARDLEY_UNKNOWN_TARGET`, `WARDLEY_EVOLVE_PIPELINE_COMPONENT`) |
-| `sankey-non-positive-value` | Also a mermaid warning (`SANKEY_INVALID_VALUE`), reported beside the rule's |
+| `sankey-non-positive-value` | Also a mermaid warning for a negative value (`SANKEY_INVALID_VALUE`); a value that is not a number gets the warning alone |
 | `gantt-undefined-dependency` | mermaid starts the task at midnight today, not at the chart start |
 | `kanban-duplicate-column` | mermaid folds the columns into one rather than repeating their cards |
 | `kanban-duplicate-task-id` | mermaid gives the two cards different ids in the SVG |
@@ -156,12 +161,11 @@ The other 82 rules report the same on 13 as on 12.
   but one on 12 and older, so on 13 it runs only where `rules` turns it on
   (`offByDefaultOn` in `packages/core/src/rules.ts`, and in `explain_rule`), as
   a portability check.
-- **A mermaid warning too.** The rule's finding is reported and the warning
-  left out, as under [Warnings](#warnings). `SANKEY_INVALID_VALUE` is the one
-  left in, because it also covers a value that is not a number, which no rule
-  reports. A `VENN_INVALID_SIZE` for a size of more than 154 digits is left
-  out with the others while `venn-non-positive-size` is on, though the rule
-  does not report it.
+- **A mermaid warning too.** Where the rule reports the warning's line, the
+  rule's finding is reported and the warning left out, as under
+  [Warnings](#warnings). A warning on a line the rule does not report is kept:
+  `SANKEY_INVALID_VALUE` for a value that is not a number, and
+  `VENN_INVALID_SIZE` for a size too large to lay out (155 digits or so).
 - **A different message.** Where the two majors draw the defect differently,
   the rule's message describes the one that validated the block.
 - **Frontmatter below a comment.** On 13 such a diagram is an ordinary one, so

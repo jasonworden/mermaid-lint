@@ -1464,7 +1464,13 @@ function afterParse(prepared: Prepared, verdict: Verdict): ValidationResult {
       ok: true,
       warnings: [
         ...warnings,
-        ...mermaidWarningFindings(verdict.warnings ?? [], body, rules, index),
+        ...mermaidWarningFindings(
+          verdict.warnings ?? [],
+          body,
+          rules,
+          index,
+          warnings,
+        ),
       ],
     };
   }

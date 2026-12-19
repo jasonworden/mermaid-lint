@@ -129,9 +129,11 @@ docs/flow.mmd:3:9: warning: mermaid-warnings: Style applied to unknown node "pay
 
 It is a rule like the others: `rules`, `strict` and suppression directives
 apply to it. Where one of mermaid-lint's own rules reports the same defect
-(`GIT_DUPLICATE_ID` and `gitgraph-duplicate-commit-id`, say), the warning is
-left out while that rule is on, so the defect is reported once; the map is
-`MERMAID_WARNING_OVERLAPS` in `packages/core/src/validate13.ts`. mermaid 12
+(`GIT_DUPLICATE_ID` and `gitgraph-duplicate-commit-id`, say) on the same line,
+the warning is left out, so the defect is reported once; the map is
+`MERMAID_WARNING_OVERLAPS` in `packages/core/src/validate13.ts`. Where that
+rule is off, did not report the line, or a directive suppressed its finding
+there, the warning is reported. mermaid 12
 returns no warnings, so on the legacy pipeline the rule reports nothing. See
 [mermaid 13](mermaid-13.md#warnings) for which warnings are left out.
 

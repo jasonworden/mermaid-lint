@@ -1291,7 +1291,7 @@ export const RULE_METADATA = {
   'mermaid-warnings': {
     defaultSeverity: 'warn',
     description:
-      "A warning mermaid 13 itself returns for a diagram it parses, such as a `style` naming a node that does not exist, with mermaid's code; dropped where one of mermaid-lint's own rules reports the same defect",
+      "A warning mermaid 13 itself returns for a diagram it parses, such as a `style` naming a node that does not exist, with mermaid's code; dropped where one of mermaid-lint's own rules reports the same defect on the same line",
     docsScope: 'all',
   },
 } satisfies Record<RuleId, RuleMetadata>;

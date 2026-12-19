@@ -75,9 +75,9 @@ core's formatter, never the lint adapter.
   one line; `suggestion` and `fixable` come from `fixBlockBody` for the
   error's line. The warnings mermaid returns for a diagram that parses become
   findings of the rule `mermaid-warnings` there too (`mermaidWarningFindings`;
-  `MERMAID_WARNING_OVERLAPS` drops one an own rule already reports). That rule
-  has metadata and an example pair like any other, but no module under
-  `semantic/rules/`. User-facing notes are in
+  `MERMAID_WARNING_OVERLAPS` drops one an own rule already reports on the
+  same line). That rule has metadata and an example pair like any other, but
+  no module under `semantic/rules/`. User-facing notes are in
   [docs/mermaid-13.md](docs/mermaid-13.md).
 - `validate.ts` + `merman.ts` — the entry points every caller uses, and the
   **legacy mermaid 12 pipeline** (WASM → mermaid 12 on jsdom, with

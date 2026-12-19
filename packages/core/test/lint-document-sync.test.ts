@@ -123,6 +123,33 @@ describe('lintDocumentSync', () => {
     expect(all(r).map((d) => d.ruleId)).toContain('no-self-loop');
   });
 
+  // A mermaid 13 warning is dropped only where the rule it maps to reports
+  // the same line (MERMAID_WARNING_OVERLAPS); both paths decide it alike.
+  it("reports mermaid's warnings where no rule reports their line", async () => {
+    const venn = `venn-beta\n  set A: ${'9'.repeat(155)}\n  set B\n`;
+    expect(
+      all(await both('a.mmd', venn)).map((d) => [d.line, d.ruleId]),
+    ).toEqual([
+      [1, 'no-experimental'],
+      [2, 'mermaid-warnings'],
+    ]);
+    const negative = 'sankey-beta\nA,B,10\nB,C,-5\n';
+    expect(
+      all(await both('a.mmd', negative)).map((d) => [d.line, d.ruleId]),
+    ).toEqual([
+      [1, 'no-experimental'],
+      [3, 'sankey-non-positive-value'],
+    ]);
+    const suppressed =
+      'sankey-beta\nA,B,10\n%% mermaid-lint-disable-next-line sankey-non-positive-value: a refund\nB,C,-5\n';
+    expect(
+      all(await both('a.mmd', suppressed)).map((d) => [d.line, d.ruleId]),
+    ).toEqual([
+      [1, 'no-experimental'],
+      [4, 'mermaid-warnings'],
+    ]);
+  });
+
   it('honors a diagram directive on a syntax error', async () => {
     const r = await both(
       'a.mmd',
