@@ -324,7 +324,17 @@ export const zenumlLateAlias: Rule = {
 function groupLine(text: string): { name: string; inside: string } | undefined {
   if (!text.startsWith('group') || /[\w$]/.test(text[5] ?? ''))
     return undefined;
-  const brace = text.indexOf('{');
+  // The first `{` outside a `"…"` string: a brace in a quoted name
+  // (`group "a{b" {`) opens nothing, as in the lexer.
+  let brace = -1;
+  for (let i = 5; i < text.length && brace === -1; i++) {
+    if (text[i] === '"') {
+      i++;
+      while (i < text.length && text[i] !== '"') i += text[i] === '\\' ? 2 : 1;
+    } else if (text[i] === '{') {
+      brace = i;
+    }
+  }
   if (brace === -1) return undefined;
   return { name: text.slice(5, brace).trim(), inside: text.slice(brace + 1) };
 }

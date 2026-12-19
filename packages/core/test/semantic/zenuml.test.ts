@@ -176,6 +176,23 @@ describe('zenuml-late-alias rule', () => {
 });
 
 describe('zenuml-empty-group rule', () => {
+  // mermaid 13.0.0 draws `group "a{b" { C }` with its name, and draws nothing
+  // for `group "a{b" { }`: the brace in the quoted name opens no block.
+  it('reads a brace inside a quoted group name as part of the name', () => {
+    const warnings = only(
+      zen('zenuml\n  group "a{b" { }\n  A->B: hi'),
+      'zenuml-empty-group',
+    );
+    expect(warnings.map((w) => w.line)).toEqual([2]);
+    expect(warnings[0].message).toContain('group "a{b"');
+    expect(
+      only(
+        zen('zenuml\n  group "a{b" { C }\n  A->B: hi'),
+        'zenuml-empty-group',
+      ),
+    ).toEqual([]);
+  });
+
   it('flags a group with no participants, named or not', () => {
     for (const [decl, name] of [
       ['group Backend { }', '"Backend"'],
