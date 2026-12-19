@@ -553,6 +553,100 @@ describe("a warning's related entries", () => {
     ]);
   });
 
+  // Each listed code, with two and three defects in more than one order.
+  // These codes overlap no rule of ours, so the coverage fixture, keyed by
+  // rule, has no place for them.
+  it.each([
+    ['block, two spans', 'block\n  a:0\n  b\n  c:0\n', [2, 4]],
+    [
+      'block, columns and spans in nested blocks',
+      'block\n  block:g:0\n    x:0\n    columns 0\n  end\n  c:0\n',
+      [2, 3, 4, 6],
+    ],
+    [
+      'block, a span before a nested columns',
+      'block\n  a:0\n  block:g\n    columns 0\n    x:0\n  end\n  c:0\n',
+      [2, 4, 5, 7],
+    ],
+    [
+      'eventmodeling, a gwt then a note',
+      'eventmodeling\ntf 01 evt A\ngwt 08 given evt A then evt A\nnote 07 {\n  x\n}\n',
+      [3, 4],
+    ],
+    [
+      'eventmodeling, a note, a gwt and a note around a frame',
+      'eventmodeling\nnote 07 {\n  x\n}\ntf 01 evt A\ngwt 09 given evt A then evt A\nnote 01 {\n  ok\n}\nnote 05 {\n  z\n}\n',
+      [2, 6, 10],
+    ],
+    [
+      'treemap, two values',
+      'treemap\n"Root"\n  "a": 1.2.3\n  "b": 2\n  "c": 1_000\n',
+      [3, 5],
+    ],
+    [
+      'treemap, three values across sections',
+      'treemap\n"A"\n  "S1"\n    "x": 1.2.3\n"B"\n  "y": .\n  "S2"\n    "z": 1_0\n',
+      [4, 6, 8],
+    ],
+  ] as const)('reports each occurrence: %s', async (_name, body, lines) => {
+    const findings = await mermaidFindings(body);
+    expect(findings.map(([line]) => line)).toEqual(lines);
+    expect(new Set(findings.map(([, id]) => id)).size).toBe(1);
+  });
+
+  it('reports each clamped ishikawa cause, with the baseline cause as context', async () => {
+    const diagnostics = (
+      await lintMarkdown('a.mmd', 'ishikawa\nE\n    A\n  B\n  C\n   D\n')
+    ).filter((d) => d.ruleId === 'mermaid/ISHIKAWA_INDENT_CLAMPED');
+    expect(
+      diagnostics.map(({ line, message, related }) => ({
+        line,
+        message,
+        related,
+      })),
+    ).toEqual([
+      {
+        line: 4,
+        message:
+          '`B` is indented less than the first cause, so it is a top-level cause.',
+        related: [
+          {
+            line: 3,
+            column: 5,
+            message: 'First cause (`A`) sets the baseline indentation.',
+          },
+        ],
+      },
+      {
+        line: 5,
+        message:
+          '`C` is indented less than the first cause, so it is a top-level cause.',
+        related: undefined,
+      },
+      {
+        line: 6,
+        message:
+          '`D` is indented less than the first cause, so it is a top-level cause.',
+        related: undefined,
+      },
+    ]);
+  });
+
+  it('reads a later place as context for a code left out of the list', async () => {
+    // TREEMAP_TRAILING_BLANK is raised once per blank and lists the row the
+    // blank indents, on the next line: context, not a second defect.
+    const diagnostics = (
+      await lintMarkdown(
+        'a.mmd',
+        'treemap\n"Root"\n"r" \n"s": 1\n"t" \n"u": 2\n',
+      )
+    ).filter((d) => d.ruleId === 'mermaid/TREEMAP_TRAILING_BLANK');
+    expect(diagnostics.map(({ line, related }) => [line, related])).toEqual([
+      [3, [{ line: 4, column: 1, message: 'The row it indents.' }]],
+      [5, [{ line: 6, column: 1, message: 'The row it indents.' }]],
+    ]);
+  });
+
   it('reports a code that is not checked once, though it lists a later place', async () => {
     // RADAR_EMPTY_RANGE is raised at `max 2` and lists the `min 2` option
     // after it, which is context and not a second defect.

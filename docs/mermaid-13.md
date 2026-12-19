@@ -77,8 +77,9 @@ docs/flow.mmd:3:9: warning: mermaid/STYLE_UNKNOWN_NODE: Style applied to unknown
   each at its own line, with its own message. Three bad sankey values are
   three findings, each naming its value, not one that counts them. mermaid
   does not say whether a listed place is another occurrence, so this holds
-  for the codes checked so far (eventmodeling, requirement, sankey, venn and
-  wardley); any other code is one finding, where mermaid raised it.
+  for the codes checked so far (in block, eventmodeling, ishikawa,
+  requirement, sankey, treemap, venn and wardley diagrams); any other code is
+  one finding, where mermaid raised it.
 - **Context as related locations.** Every other place mermaid lists with a
   warning (where a repeated name was first declared, the axis line a short
   radar curve is measured against) is reported with the finding as a related

@@ -116,23 +116,44 @@ function rangeOf(v: unknown): { start: number; end: unknown } | undefined {
 /**
  * The codes whose `related` entries open with the defect's other occurrences
  * (see {@link positionedWarnings}), each checked on mermaid 13.0.0 by the
- * cases in `test/fixtures/mermaid-warning-coverage.json`.
+ * cases in `test/fixtures/mermaid-warning-coverage.json` or, for a code no
+ * rule of ours reports, in `test/validate13.test.ts`.
  *
  * A code is listed only once it is checked, because other codes put context
  * after the warning, where the order alone would read it as an occurrence:
  * `RADAR_EMPTY_RANGE` warns at `max 2` and lists the `min 2` option, and
- * `TREEMAP_TRAILING_BLANK` lists "the row it indents", and
  * `RADAR_CURVE_SKIPPED` lists the first axis after its skipped curves, which
  * is later in the text when `axis` follows them. A code that is not
  * listed loses nothing it had: its warning is reported at its own range.
+ *
+ * Checked, with two and three defects in different orders:
+ *
+ * - `BLOCK_SIZE_INVALID`: every entry is "also here", one per `columns 0`
+ *   or span `:0`, in source order, nested blocks included.
+ * - `EVENTMODELING_UNKNOWN_FRAME`: every entry is another `note` or `gwt` on
+ *   a missing frame, in source order.
+ * - `ISHIKAWA_INDENT_CLAMPED`: the first entry restates the warning, the
+ *   others are the clamped causes in source order, and the last is the first
+ *   cause, which sets the baseline: always before the warning, so context.
+ * - `TREEMAP_INVALID_VALUE`: every entry is another value that is not a
+ *   plain number, in row order. The warning's own message lists them all.
+ *
+ * Checked and left out:
+ *
+ * - `TREEMAP_TRAILING_BLANK`: raised once per blank already; its one entry
+ *   is "the row it indents", context on the next line.
  */
 const LISTS_OCCURRENCES: ReadonlySet<string> = new Set([
+  'BLOCK_SIZE_INVALID',
   'EVENTMODELING_INVALID_SOURCE',
+  'EVENTMODELING_UNKNOWN_FRAME',
   'EVENTMODELING_UNKNOWN_SOURCE',
+  'ISHIKAWA_INDENT_CLAMPED',
   'REQUIREMENT_DUPLICATE',
   'REQUIREMENT_SHARED_NAME',
   'REQUIREMENT_UNKNOWN_NODE',
   'SANKEY_INVALID_VALUE',
+  'TREEMAP_INVALID_VALUE',
   'VENN_DUPLICATE',
   'VENN_INVALID_SIZE',
   'WARDLEY_EVOLVE_PIPELINE_COMPONENT',
@@ -236,8 +257,10 @@ function positionedWarnings(result: unknown, text: string): Mermaid13Warning[] {
  * definition`, checked on 13.0.0 with repeats in either order). When a name
  * repeats twice, mermaid lists its first declaration once and the counts
  * differ, so no pairing is guessed. Of the codes in {@link LISTS_OCCURRENCES},
- * only those two list context on 13.0.0. An entry at the finding's own line
- * and column is left out: it says nothing the finding does not.
+ * only those two and `ISHIKAWA_INDENT_CLAMPED` list context on 13.0.0;
+ * ishikawa's is one entry, the baseline cause, so it goes on the first
+ * finding. An entry at the finding's own line and column is left out: it
+ * says nothing the finding does not.
  */
 function assignContext(
   findings: Mermaid13Warning[],
