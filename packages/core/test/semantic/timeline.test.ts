@@ -94,8 +94,6 @@ describe('timeline-empty-event rule', () => {
       'timeline\n  2019 : Prototype built :  \n  2021 : Public launch',
       // The next line opens with `:`: a blank event, then that line's.
       'timeline\n  2019 : Prototype built :\n      : More\n  2021 : Launch',
-      // Nothing follows on the last line.
-      'timeline\n  2019 : Prototype built :',
     ]) {
       const found = only(timelineBlock(body), 'timeline-empty-event');
       expect(found, body).toHaveLength(1);
@@ -114,17 +112,29 @@ describe('timeline-empty-event rule', () => {
     }
   });
 
-  it('flags an empty event between two colons', () => {
-    const b = timelineBlock('timeline\n  2002 : : Facebook');
-    const warnings = only(b, 'timeline-empty-event');
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0].severity).toBe('warn');
-    expect(warnings[0].line).toBe(2);
+  // An event with no text at all is a syntax error on both majors, which
+  // mermaid reports; the rule describes no drawing for it.
+  it('leaves an event mermaid rejects to its syntax error', () => {
+    for (const body of [
+      'timeline\n  2002 : : Facebook',
+      'timeline\n  2019 : a : : b',
+      // Nothing follows on the last line, or only a blank line.
+      'timeline\n  2004 : Twitter :',
+      'timeline\n  2019 : a :\n\n  2020 : c',
+      'timeline\n  2019 : a :\n  %% note',
+      // A tab is the event's whitespace, and no text follows it.
+      'timeline\n  2019 : a :\t\n  2020 : c',
+    ]) {
+      const b = timelineBlock(body);
+      expect(only(b, 'timeline-empty-event'), body).toEqual([]);
+      expect(only12(b, 'timeline-empty-event'), body).toEqual([]);
+    }
   });
 
-  it('flags a trailing empty event', () => {
-    const b = timelineBlock('timeline\n  2004 : Twitter :');
-    expect(only(b, 'timeline-empty-event')).toHaveLength(1);
+  it('reads a `:` before anything but whitespace as event text', () => {
+    // mermaid draws the event `a ::b`.
+    const b = timelineBlock('timeline\n  2019 : a ::b');
+    expect(only(b, 'timeline-empty-event')).toEqual([]);
   });
 
   it('does not flag a leading-colon continuation event', () => {
