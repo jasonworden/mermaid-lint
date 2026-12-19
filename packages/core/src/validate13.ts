@@ -82,12 +82,18 @@ const MERMAID_WARNINGS_RULE = 'mermaid-warnings' satisfies RuleId;
  * Where a warning mermaid 13 returns names a defect one of mermaid-lint's own
  * rules reports: the warning is dropped while that rule is not `off`, so one
  * defect is reported once. Keyed by mermaid's code, or by the code and the
- * first word of the statement the warning starts on where one code covers two
- * rules (`VENN_DUPLICATE` is a repeated `set` or a repeated `union`).
+ * word at the start of the warning's range where one code covers two rules
+ * (`VENN_DUPLICATE` starts on a repeated `set` or a repeated `union`
+ * statement).
  *
- * Found by running every rule example's `incorrect` diagram and every parity
- * fixture through mermaid 13.0.0 and listing the codes; each entry has a test
- * in `validate13.test.ts`.
+ * Found by running every rule example's `incorrect` diagram, every rule test's
+ * fixtures and every parity fixture through mermaid 13.0.0 and listing the
+ * codes; each entry has a test in `validate13.test.ts`. A code is listed only
+ * where the rule reports every input mermaid warns about: `VENN_INVALID_SIZE`
+ * also covers a size of more than 154 digits, which `venn-non-positive-size`
+ * does not flag, and such a size is left unreported while that rule is on.
+ * `SANKEY_INVALID_VALUE` is not listed, because it also covers a value that is
+ * not a number (`A,B,abc`), which no rule reports.
  *
  * @internal
  */
@@ -102,8 +108,12 @@ export const MERMAID_WARNING_OVERLAPS: Readonly<Record<string, RuleId>> = {
   REQUIREMENT_UNKNOWN_NODE: 'requirement-undefined-reference',
   'VENN_DUPLICATE set': 'venn-duplicate-set',
   'VENN_DUPLICATE union': 'venn-duplicate-union',
+  REQUIREMENT_SHARED_NAME: 'requirement-duplicate-name',
   VENN_EMPTY: 'venn-no-sets',
+  VENN_INVALID_SIZE: 'venn-non-positive-size',
+  WARDLEY_EVOLVE_PIPELINE_COMPONENT: 'wardley-undefined-component',
   WARDLEY_LINK_DROPPED: 'wardley-undefined-component',
+  WARDLEY_UNKNOWN_TARGET: 'wardley-undefined-component',
 };
 
 /** The rule of mermaid-lint's own that reports what `warning` names, if any. */

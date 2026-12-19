@@ -321,17 +321,34 @@ describe("mermaid 13's warnings", () => {
 
 // One test per entry: the warning names a defect one of mermaid-lint's own
 // rules reports, so it is dropped while that rule is on and reported while it
-// is off. Each entry's rule example is a diagram that draws the warning.
+// is off. An entry's diagram is its rule's example, unless that example draws
+// another of the rule's codes (or none), in which case it is listed here.
+const OVERLAP_DIAGRAMS: Readonly<Record<string, string>> = {
+  REQUIREMENT_SHARED_NAME:
+    'requirementDiagram\n  requirement checkout {\n    id: 1\n    text: t\n  }\n  element checkout {\n    type: simulation\n  }',
+  VENN_INVALID_SIZE: 'venn-beta\n  set A: -5\n  set B',
+  WARDLEY_EVOLVE_PIPELINE_COMPONENT:
+    'wardley-beta\n  component Kettle [0.5, 0.6]\n  pipeline Kettle {\n    component Electric [0.63]\n  }\n  evolve Electric 0.8',
+  WARDLEY_UNKNOWN_TARGET:
+    'wardley-beta\n  component User [0.9, 0.5]\n  evolve Ghost 0.8',
+};
+
 describe('MERMAID_WARNING_OVERLAPS', () => {
   const codeOf = (key: string) => key.split(' ')[0];
+  it('lists a diagram only for an entry', () => {
+    for (const key of Object.keys(OVERLAP_DIAGRAMS)) {
+      expect(MERMAID_WARNING_OVERLAPS, key).toHaveProperty([key]);
+    }
+  });
   for (const [key, ruleId] of Object.entries(MERMAID_WARNING_OVERLAPS)) {
     it(`${key} → ${ruleId}`, async () => {
-      const { incorrect } = explainRule(ruleId).examples;
+      const diagram =
+        OVERLAP_DIAGRAMS[key] ?? explainRule(ruleId).examples.incorrect;
       const lint = async (overrides: Partial<Record<RuleId, 'off'>>) =>
         (
           await lintMarkdown(
             'a.mmd',
-            `${incorrect}\n`,
+            `${diagram}\n`,
             {},
             { ...RULE_DEFAULTS, [ruleId]: 'warn', ...overrides },
           )
