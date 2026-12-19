@@ -114,7 +114,17 @@ export const zenumlLateAlias: Rule = {
   },
 };
 
-const GROUP_RE = /^group\b\s*(.*?)\s*\{(.*)$/;
+/**
+ * A trimmed `group [name] {…` line's name and what follows its `{`, parsed by
+ * hand so a long line costs linear time.
+ */
+function groupLine(text: string): { name: string; inside: string } | undefined {
+  if (!text.startsWith('group') || /[\w$]/.test(text[5] ?? ''))
+    return undefined;
+  const brace = text.indexOf('{');
+  if (brace === -1) return undefined;
+  return { name: text.slice(5, brace).trim(), inside: text.slice(brace + 1) };
+}
 
 export const zenumlEmptyGroup: Rule = {
   id: 'zenuml-empty-group',
@@ -123,16 +133,16 @@ export const zenumlEmptyGroup: Rule = {
     const findings: RuleFinding[] = [];
     const all = zenLines(lines);
     for (let i = 0; i < all.length; i++) {
-      const group = GROUP_RE.exec(all[i].text);
-      if (group === null) continue;
-      let inside = group[2];
+      const group = groupLine(all[i].text);
+      if (group === undefined) continue;
+      let { inside } = group;
       // A multi-line group: what stands before the line that closes it.
       for (let j = i + 1; !inside.includes('}') && j < all.length; j++) {
         inside += ` ${all[j].text}`;
       }
       const close = inside.indexOf('}');
       if (close === -1 || inside.slice(0, close).trim() !== '') continue;
-      const name = unquote(group[1]);
+      const name = unquote(group.name);
       findings.push({
         message:
           name === ''

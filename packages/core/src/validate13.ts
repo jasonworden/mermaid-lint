@@ -254,8 +254,28 @@ export async function validateWithMermaid13(
   }
 }
 
-/** A line that may open an embedded diagram (`mermaid <id> {`). */
-const MAY_EMBED_RE = /^[ \t]*(?:.*;[ \t]*)?mermaid[ \t].*\{[ \t]*$/m;
+/**
+ * Whether `text` has a line that may open an embedded diagram: it ends in
+ * `{`, and `mermaid` and a blank start it or follow a `;` in it. Parsed by
+ * hand, in time linear in the text.
+ *
+ * @internal
+ */
+export function mayEmbed(text: string): boolean {
+  for (const line of text.split('\n')) {
+    if (!line.trimEnd().endsWith('{')) continue;
+    for (const part of line.split(';')) {
+      const start = part.trimStart();
+      if (
+        start.startsWith('mermaid') &&
+        (start[7] === ' ' || start[7] === '\t')
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 
 /**
  * The warnings of the diagrams `text` embeds, nested ones included, at their
@@ -275,7 +295,7 @@ async function embeddedWarnings(
   const { prepare } = mermaid as {
     prepare?: (text: string) => Promise<unknown>;
   };
-  if (prepare === undefined || !MAY_EMBED_RE.test(text)) return [];
+  if (prepare === undefined || !mayEmbed(text)) return [];
   const prepared = await prepare.call(mermaid, text);
   const parsed = isRecord(prepared) ? prepared.parse : undefined;
   const embeds = isRecord(parsed) ? parsed.embeds : undefined;

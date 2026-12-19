@@ -48,8 +48,15 @@ export const EMBED_CONFIG_SECTIONS: ReadonlySet<string> = new Set([
   'zenuml',
 ]);
 
-const unquote = (key: string): string =>
-  key.trim().replace(/^(["'])(.*)\1$/, '$2');
+const unquote = (key: string): string => {
+  const text = key.trim();
+  const quote = text[0];
+  return text.length >= 2 &&
+    (quote === '"' || quote === "'") &&
+    text.endsWith(quote)
+    ? text.slice(1, -1)
+    : text;
+};
 
 /** The keys at the top level of a `{…}` object written in JSON or YAML flow style. */
 function topLevelKeys(text: string): string[] {
@@ -90,10 +97,41 @@ function topLevelKeys(text: string): string[] {
 const indentOf = (line: string): number =>
   line.length - line.trimStart().length;
 
-/** `[1]` what follows `config:` on its line, a YAML comment left out. */
-const CONFIG_RE = /^config\s*:\s*(.*?)\s*(?:#.*)?$/;
-/** `[1]` a YAML block mapping key. */
-const YAML_KEY_RE = /^((?:"[^"]*"|'[^']*'|[^\s"'#:][^:#]*?))\s*:(?:\s|$)/;
+// The scanners below parse by hand rather than with regexes whose adjacent
+// quantifiers overlap, so a long line costs linear time.
+
+/** What follows `config:` on a trimmed line, a YAML comment left out. */
+function configValue(text: string): string | undefined {
+  if (!text.startsWith('config')) return undefined;
+  const rest = text.slice(6).trimStart();
+  if (!rest.startsWith(':')) return undefined;
+  const value = rest.slice(1);
+  const comment = value.indexOf('#');
+  return (comment === -1 ? value : value.slice(0, comment)).trim();
+}
+
+const isSpace = (ch: string | undefined): boolean =>
+  ch === undefined || ch.trim() === '';
+
+/** The key of a trimmed YAML block mapping line (`key: value`), unquoted. */
+function yamlKey(text: string): string | undefined {
+  let key: string;
+  let rest: string;
+  const quote = text[0];
+  if (quote === '"' || quote === "'") {
+    const close = text.indexOf(quote, 1);
+    if (close === -1) return undefined;
+    key = text.slice(1, close);
+    rest = text.slice(close + 1).trimStart();
+  } else {
+    if (isSpace(quote) || quote === '#' || quote === ':') return undefined;
+    let end = 0;
+    while (end < text.length && text[end] !== ':' && text[end] !== '#') end++;
+    key = text.slice(0, end).trimEnd();
+    rest = text.slice(end);
+  }
+  return rest.startsWith(':') && isSpace(rest[1]) ? key : undefined;
+}
 
 /** Each top-level key of the frontmatter's `config`, with its body line. */
 function frontmatterConfigKeys(lines: string[]): [string, number][] {
@@ -113,11 +151,11 @@ function frontmatterConfigKeys(lines: string[]): [string, number][] {
   const out: [string, number][] = [];
   for (let i = 0; i < yaml.length; i++) {
     if (indentOf(yaml[i]) !== top) continue;
-    const config = CONFIG_RE.exec(yaml[i].trim());
-    if (config === null) continue;
-    if (config[1].startsWith('{')) {
+    const config = configValue(yaml[i].trim());
+    if (config === undefined) continue;
+    if (config.startsWith('{')) {
       // Flow style, which may run over several lines.
-      let flow = config[1];
+      let flow = config;
       for (
         let j = i + 1;
         j < yaml.length && flow.split('{').length > flow.split('}').length;
@@ -135,23 +173,37 @@ function frontmatterConfigKeys(lines: string[]): [string, number][] {
       if (indentOf(line) <= top) break;
       child ??= indentOf(line);
       if (indentOf(line) !== child) continue;
-      const key = YAML_KEY_RE.exec(line.trim());
-      if (key !== null) out.push([unquote(key[1]), open + j + 2]);
+      const key = yamlKey(line.trim());
+      if (key !== undefined) out.push([key, open + j + 2]);
     }
   }
   return out;
 }
 
-/** `[1]` the object a `%%{init: …}%%` or `%%{initialize: …}%%` directive sets. */
-const DIRECTIVE_RE = /^\s*%%\{\s*(?:init|initialize)\s*:\s*(\{.*\})\s*\}%%\s*$/;
+/** The object a one-line `%%{init: …}%%` or `%%{initialize: …}%%` sets. */
+function directiveObject(line: string): string | undefined {
+  const text = line.trim();
+  if (!text.startsWith('%%{') || !text.endsWith('}%%')) return undefined;
+  const inner = text.slice(3, -3).trim();
+  const name = inner.startsWith('initialize')
+    ? 'initialize'
+    : inner.startsWith('init')
+      ? 'init'
+      : undefined;
+  if (name === undefined) return undefined;
+  const rest = inner.slice(name.length).trimStart();
+  if (!rest.startsWith(':')) return undefined;
+  const object = rest.slice(1).trim();
+  return object.startsWith('{') && object.endsWith('}') ? object : undefined;
+}
 
 /** Each top-level key an `init` directive sets, with its body line. */
 function directiveConfigKeys(lines: string[]): [string, number][] {
   const out: [string, number][] = [];
   lines.forEach((line, i) => {
-    const directive = DIRECTIVE_RE.exec(line);
-    if (directive === null) return;
-    for (const key of topLevelKeys(directive[1])) out.push([key, i + 1]);
+    const object = directiveObject(line);
+    if (object === undefined) return;
+    for (const key of topLevelKeys(object)) out.push([key, i + 1]);
   });
   return out;
 }

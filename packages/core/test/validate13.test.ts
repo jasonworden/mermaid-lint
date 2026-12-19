@@ -16,6 +16,7 @@ import {
 import { validateWithMermaidJS } from '../src/validate.js';
 import {
   MERMAID_WARNING_OVERLAPS,
+  mayEmbed,
   validateWithMermaid13,
 } from '../src/validate13.js';
 import { lintMarkdown as lintMarkdown12 } from './helpers/legacy.js';
@@ -331,6 +332,19 @@ describe("mermaid 13's warnings", () => {
   // where `renderSync` returns them at their place in the host (pinned in
   // mermaid-behavior.test.ts). So the async path parses each inner diagram
   // itself, and both paths report the same.
+  it('looks for an embedded opener in linear time', () => {
+    // Parsed by hand: a regex with overlapping quantifiers would take
+    // seconds on these lines.
+    const spaces = ' '.repeat(50_000);
+    const start = performance.now();
+    expect(mayEmbed(`mermaid ${spaces}`)).toBe(false);
+    expect(mayEmbed(`${'a;'.repeat(25_000)}mermaid${spaces}x`)).toBe(false);
+    expect(mayEmbed(`x; ${spaces}mermaid a {`)).toBe(true);
+    expect(mayEmbed('  mermaid a {')).toBe(true);
+    expect(mayEmbed('  mermaid --> b')).toBe(false);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   it("returns an embedded diagram's warnings at their place in the host, nested ones too", async () => {
     const { mermaid } = await host().loadMermaid(BUNDLED);
     const body = [

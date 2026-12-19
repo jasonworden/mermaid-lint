@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { RULE_DEFAULTS } from '../../src/rules.js';
+import { checkSemantics } from '../../src/semantic/index.js';
 import { block, only, only12 } from './helpers.js';
 
 const zen = (body: string) => block(body, 'zenuml');
@@ -150,5 +152,22 @@ describe('zenuml-empty-group rule', () => {
     expect(
       only12(zen('zenuml\n  group G { }\n  A->B: hi'), 'zenuml-empty-group'),
     ).toEqual([]);
+  });
+});
+
+describe('the ZenUML scanners on long adversarial lines', () => {
+  it('reads a long group, declaration and message line quickly', () => {
+    const spaces = ' '.repeat(50_000);
+    const body = [
+      'zenuml',
+      `  group${spaces}x`,
+      `  A${spaces}as${spaces}`,
+      '  A->B: hi',
+      `  B${spaces}as${spaces}x${spaces}#`,
+      `  group ${spaces}{${spaces}`,
+    ].join('\n');
+    const start = performance.now();
+    checkSemantics(zen(body), RULE_DEFAULTS);
+    expect(performance.now() - start).toBeLessThan(500);
   });
 });

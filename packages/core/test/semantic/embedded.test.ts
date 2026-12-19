@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RULE_DEFAULTS, type ResolvedRules } from '../../src/rules.js';
+import { findEmbeddedDiagrams } from '../../src/semantic/embedded.js';
 import { checkSemantics } from '../../src/semantic/index.js';
 import { block, only, only12 } from './helpers.js';
 
@@ -200,5 +201,43 @@ describe('embedded-config-ignored rule', () => {
         'embedded-config-ignored',
       ),
     ).toEqual([]);
+  });
+});
+
+// Each scanner parses a line by hand, in linear time: a regex with
+// overlapping quantifiers would take seconds on these lines (CodeQL's
+// polynomial-backtracking check flags that shape).
+describe('the embedded scanners on long adversarial lines', () => {
+  const spaces = ' '.repeat(50_000);
+  const fast = (run: () => unknown) => {
+    const start = performance.now();
+    run();
+    expect(performance.now() - start).toBeLessThan(500);
+  };
+
+  it('finds no opener in a long line that is not one, quickly', () => {
+    for (const line of [
+      `mermaid ${spaces}`,
+      `mermaid ${spaces}x`,
+      `${spaces}{`,
+    ]) {
+      fast(() => expect(findEmbeddedDiagrams([line, '}'])).toEqual([]));
+    }
+  });
+
+  it('reads a long config, key and directive line quickly', () => {
+    for (const inner of [
+      `---\nconfig${spaces}x\n---\npie\n  "x" : 1`,
+      `---\nconfig:\n  a${spaces}b\n  "a${spaces}\n---\npie\n  "x" : 1`,
+      `%%{init${spaces}x}%%\n%%{init: {${spaces}x}%%\npie\n  "x" : 1`,
+    ]) {
+      const b = block(
+        `flowchart LR\n  mermaid blk {\n${inner
+          .split('\n')
+          .map((l) => `    ${l}`)
+          .join('\n')}\n  }`,
+      );
+      fast(() => expect(only(b, 'embedded-config-ignored')).toEqual([]));
+    }
   });
 });

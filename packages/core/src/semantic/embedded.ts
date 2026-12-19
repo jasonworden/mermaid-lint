@@ -43,8 +43,17 @@ function endsInBrace(line: string): boolean {
   return last === '{' && !lastQuoted;
 }
 
-/** `[1]` the id of a block opener: `mermaid`, a blank, then an id before a `{`. */
-const OPENER_RE = /^\s*mermaid\s+(\S.*?)\s*\{\s*$/;
+/**
+ * The id of a block opener (`mermaid`, a blank, then an id before the line's
+ * last `{`), or `undefined` for any other line. Parsed by hand, in linear time.
+ */
+function openerId(line: string): string | undefined {
+  const text = line.trim();
+  if (!text.startsWith('mermaid') || !text.endsWith('{')) return undefined;
+  if (text[7] !== ' ' && text[7] !== '\t') return undefined;
+  const id = text.slice(7, -1).trim();
+  return id === '' ? undefined : id;
+}
 
 /**
  * The embedded blocks of a host body, outermost only: a block inside one is
@@ -55,8 +64,8 @@ const OPENER_RE = /^\s*mermaid\s+(\S.*?)\s*\{\s*$/;
 export function findEmbeddedDiagrams(lines: string[]): EmbeddedDiagram[] {
   const out: EmbeddedDiagram[] = [];
   for (let i = 0; i < lines.length; i++) {
-    const opener = OPENER_RE.exec(lines[i]);
-    if (opener === null) continue;
+    const id = openerId(lines[i]);
+    if (id === undefined) continue;
     let depth = 1;
     let close = -1;
     for (let j = i + 1; j < lines.length; j++) {
@@ -74,7 +83,7 @@ export function findEmbeddedDiagrams(lines: string[]): EmbeddedDiagram[] {
         .map((line) => line.length - line.trimStart().length),
     );
     out.push({
-      id: opener[1],
+      id,
       opener: i + 1,
       close: close + 1,
       body: inner
