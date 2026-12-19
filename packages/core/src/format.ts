@@ -348,11 +348,29 @@ type Region = {
   chain?: boolean;
   /** Left open at the end, why the body is declined. */
   reason: FormatSkipReason;
+  /**
+   * Whether the region runs to the end of the body, every line kept as
+   * written, which is no reason to decline it ({@link restOfBody}).
+   */
+  rest?: boolean;
 } | null;
 
 function openRegion(trimmed: string, family: Family): Region {
-  if (trimmed.startsWith('%%{') && !trimmed.includes('}%%')) {
+  if (clickReadsOn(trimmed, family)) return restOfBody();
+  // A `%%{` directive left open, at the start of the line or after text
+  // (`--%%{`), runs on to its `}%%` as written.
+  if (/%%\{(?![\s\S]*\}%%)/.test(trimmed.replace(/%%\{[\s\S]*?\}%%/g, ''))) {
     return { until: (t) => t.includes('}%%'), reason: 'unbalanced-blocks' };
+  }
+  // A Markdown string ("` … `") runs to its closing backtick and quote, so
+  // a quote inside it does not end it: left open, it reads on as written.
+  if (trimmed.split('"`').length > trimmed.split('`"').length) {
+    return { until: (t) => t.includes('`"'), reason: 'open-string' };
+  }
+  // An HTML tag left open, even in a comment: mermaid takes the text up to
+  // its `>`, quotes and line breaks included, for the tag.
+  if (/<[A-Za-z!/][^>]*$/.test(trimmed)) {
+    return { until: (t) => t.includes('>'), reason: 'unbalanced-blocks' };
   }
   // A directive that ends a statement's line takes the line break with it,
   // so mermaid reads the next line as the rest of that statement.
@@ -363,8 +381,25 @@ function openRegion(trimmed: string, family: Family): Region {
     /^accDescr\s*\{/.test(trimmed) &&
     !withoutDirectives(trimmed).includes('}')
   ) {
+    // A directive inside it may span lines; its braces are not the block's.
+    let inDirective = false;
     return {
-      until: (t) => withoutDirectives(t).includes('}'),
+      until: (t) => {
+        let rest = t;
+        if (inDirective) {
+          const end = rest.indexOf('}%%');
+          if (end < 0) return false;
+          inDirective = false;
+          rest = rest.slice(end + 3);
+        }
+        rest = withoutDirectives(rest);
+        const open = rest.indexOf('%%{');
+        if (open >= 0) {
+          inDirective = true;
+          return rest.slice(0, open).includes('}');
+        }
+        return rest.includes('}');
+      },
       reason: 'unbalanced-blocks',
     };
   }
@@ -399,19 +434,10 @@ function openRegion(trimmed: string, family: Family): Region {
         reason: 'unbalanced-blocks',
       };
     }
-    // The lexer reads `click` and `end` as keywords wherever they stand, so
-    // these read the next line as the rest of the statement: a `click` with
-    // no callback, or a `call` with no arguments; a `click` after the start
-    // of a line (`style A fill:red click ""`, `A:click ""`); and a subgraph
-    // title holding the word `click` or `end`.
-    if (
-      /^click\s+\S+$/.test(code) ||
-      (/^click\s.*\bcall\b/.test(code) && !code.includes('(')) ||
-      /.\bclick\b/.test(code) ||
-      /^subgraph\s[^;]*(?:click|\bend)\b/.test(code)
-    ) {
-      return nextStatementLine();
-    }
+    // The lexer reads `end` as a keyword wherever it stands, so a subgraph
+    // title holding it reads the next line as the rest of the statement (a
+    // `click` is handled by clickReadsOn).
+    if (/^subgraph\s[^;]*\bend\b/.test(code)) return nextStatementLine();
     // A node's shape (`A[`, `A(`, `A{`, `A@{`) left open reads its text, or
     // its YAML, on into the next lines as written.
     const shape = lexisRegion(trimmed, FLOWCHART_SHAPES);
@@ -435,29 +461,21 @@ function openRegion(trimmed: string, family: Family): Region {
         };
       }
     }
-    if (/^click\s.*\bcall\b/.test(trimmed) && !trimmed.includes('(')) {
-      return nextStatementLine();
-    }
   }
   if (family === 'agentflow') {
-    // `flow` or `connector` with no name, a `click` with no quoted URL or
-    // `(…)` arguments, and a `click` inside a name read on into the next
-    // line.
+    // `flow` or `connector` with no name reads on into the next line.
     if (/^(?:flow|connector)$/.test(trimmed)) return nextStatementLine();
-    if (
-      /^click\s/.test(trimmed)
-        ? !/["(]/.test(trimmed)
-        : /\bclick\b/.test(trimmed)
-    ) {
-      return nextStatementLine();
-    }
   }
   const lexis = LEXIS[family];
   if (lexis) return lexisRegion(trimmed, lexis);
   if (family === 'gantt' || family === 'journey' || family === 'timeline') {
     // jison's `\s` takes a line break, so a keyword whose argument runs to
     // the end of the line, written with none, reads the next line as it.
-    if (BARE_KEYWORD_RE[family].test(trimmed)) return nextStatementLine();
+    if (BARE_KEYWORD_RE[family].test(withoutDirectives(trimmed))) {
+      return nextStatementLine();
+    }
+    // Text after a one-line `accDescr { … }` reads on into the next line.
+    if (/^accDescr\s*\{[^}]*\}\s*\S/.test(trimmed)) return nextStatementLine();
     // The same goes for a timeline event with no text (`2004 :`): it reads
     // the next line's leading whitespace as its text.
     if (family === 'timeline' && trimmed.endsWith(':')) {
@@ -480,13 +498,23 @@ function openRegion(trimmed: string, family: Family): Region {
           reason: 'unbalanced-blocks',
         };
       }
-      if (!trimmed.includes('(')) return nextStatementLine();
     }
   }
   if (!trimmed.startsWith('%%') && countQuotes(trimmed) % 2 === 1) {
     return { until: (t) => countQuotes(t) % 2 === 1, reason: 'open-string' };
   }
   return null;
+}
+
+/**
+ * A region of every line left in the body, kept as written. It follows a
+ * `click` in a form whose reading mermaid's lexer carries on across line
+ * breaks in ways too varied to follow (a `click` inside a title, one with no
+ * callback, a `call` with no arguments): the lines after it keep their
+ * indentation, and the lines before it are laid out as usual.
+ */
+function restOfBody(): Region {
+  return { until: () => false, reason: 'unbalanced-blocks', rest: true };
 }
 
 /**
@@ -553,13 +581,15 @@ function countChar(s: string, c: string): number {
 
 /**
  * The keywords of gantt, journey and timeline whose argument jison reads with
- * `\s[^\n]+` (or the like), alone on their line.
+ * `\s[^\n]+` (or the like), ending their line with no argument: alone, after
+ * another statement (`accDescr { … } title`, `weekday monday title`), on the
+ * header line (`gantt title`), or split by a directive (`ti%%{…}%%tle`).
  */
 const BARE_KEYWORD_RE: Record<'gantt' | 'journey' | 'timeline', RegExp> = {
   gantt:
-    /^(?:title|section|dateFormat|axisFormat|tickInterval|includes|excludes|todayMarker|weekday|weekend|accDescription|accTitle|accDescr)$/i,
-  journey: /^(?:title|section|accTitle|accDescr)$/i,
-  timeline: /^(?:title|section|accTitle|accDescr)$/i,
+    /(?:^|[^\w-])(?:title|section|dateFormat|axisFormat|tickInterval|includes|excludes|todayMarker|weekday|weekend|accDescription|accTitle|accDescr);?$/i,
+  journey: /(?:^|[^\w-])(?:title|section|accTitle|accDescr);?$/i,
+  timeline: /(?:^|[^\w-])(?:title|section|accTitle|accDescr);?$/i,
 };
 
 /**
@@ -596,6 +626,43 @@ interface Lexis {
 }
 
 const RULE_TEXT_RE = /^(?:title(?:\s|$)|accTitle\s*:|accDescr\s*:)/;
+
+/**
+ * The families whose lexers read a `click` across line breaks: a region
+ * whose last line holds one keeps the rest of the body as written.
+ */
+const CLICK_FAMILIES: ReadonlySet<Family> = new Set<Family>([
+  'flowchart',
+  'agentflow',
+  'class',
+  'gantt',
+]);
+
+/**
+ * Whether a line holds a `click` in a form whose reading the lexer carries on
+ * across line breaks ({@link restOfBody}): in a flowchart, any `click` but a
+ * whole statement (`click A cb`, `click A call f(x)`), including one inside a
+ * title or after another statement, and the same in a class diagram or
+ * gantt; in agentflow, one inside a name or with no quoted URL or arguments.
+ */
+function clickReadsOn(trimmed: string, family: Family): boolean {
+  if (!CLICK_FAMILIES.has(family) || !/click\b/i.test(trimmed)) return false;
+  if (family === 'agentflow') {
+    return /^click\s/.test(trimmed)
+      ? !/["(]/.test(trimmed)
+      : /\bclick\b/.test(trimmed);
+  }
+  const code = trimmed.replace(/"[^"]*"/g, '""');
+  return (
+    !WHOLE_CLICK_RE.test(code) || countChar(code, '(') > countChar(code, ')')
+  );
+}
+
+/**
+ * A flowchart `click` statement whole on its line: an id and a callback or
+ * URL, and a `call` with its arguments.
+ */
+const WHOLE_CLICK_RE = /^click\s+\S+\s+(?!call\b)\S|^click\s+\S+\s+call\b.*\(/i;
 
 /** The flowchart lexer's strings and shapes, for {@link lexisRegion}. */
 const FLOWCHART_SHAPES: Lexis = {
@@ -707,11 +774,6 @@ const isOpen = (s: ScanState) => s.quote !== null || s.comment || s.depth > 0;
 function lexisRegion(trimmed: string, lexis: Lexis): Region {
   if (trimmed.startsWith('%%')) return null;
   if (lexis.text?.test(trimmed)) return null;
-  // An HTML tag left open at the end of the line: mermaid takes the quotes
-  // inside a tag for the tag's, so a string around it runs on as written.
-  if (/<[A-Za-z!/][^>]*$/.test(trimmed)) {
-    return { until: (t) => t.includes('>'), reason: 'unbalanced-blocks' };
-  }
   let state = scanLexis(trimmed, lexis, NEUTRAL);
   if (!isOpen(state)) return null;
   const reason = (): FormatSkipReason =>
@@ -788,6 +850,9 @@ function isVerbatim(trimmed: string, family: Family): boolean {
     return true;
   }
   if (!LEXIS[family]?.yaml) return false;
+  // A directive that starts a `---` with its dashes split around it may
+  // close a YAML block, which counts only at the start of a line.
+  if (trimmed.startsWith('-') && trimmed.includes('%%{')) return true;
   return withoutDirectives(trimmed).startsWith('---');
 }
 
@@ -1094,6 +1159,8 @@ function layoutBody(
   const unit = indentUnit(opts);
 
   const lines = body.split('\n');
+  const keepsBlankRuns =
+    READS_DIRECTIVE_BLANKS.has(family) && body.includes('%%{');
   const frontmatter = locateFrontmatter(lines);
   const out: string[] = frontmatter ? lines.slice(0, frontmatter.end + 1) : [];
   const fmLength = out.length;
@@ -1111,17 +1178,29 @@ function layoutBody(
     if (region) {
       out.push(line);
       const t = trimLine(line);
-      if (region.until(t)) region = region.chain ? openRegion(t, family) : null;
+      if (region.until(t)) {
+        region = region.chain
+          ? openRegion(t, family)
+          : CLICK_FAMILIES.has(family) && /click\b/.test(t)
+            ? restOfBody()
+            : family in BARE_KEYWORD_RE &&
+                BARE_KEYWORD_RE[family as keyof typeof BARE_KEYWORD_RE].test(
+                  withoutDirectives(t),
+                )
+              ? nextStatementLine()
+              : null;
+      }
       continue;
     }
     const trimmed = trimLine(line);
     // A line of blanks is a syntax error in sankey and xychart, where an
-    // empty line is not: it stays as written.
+    // empty line is not, and a family that reads the blanks a directive
+    // leaves reads one before it: it stays as written.
     if (
       trimmed.length === 0 &&
       line.length > 0 &&
       seenHeader &&
-      READS_BLANK_LINES.has(family)
+      (READS_BLANK_LINES.has(family) || keepsBlankRuns)
     ) {
       for (let b = 0; b < pendingBlanks; b++) out.push('');
       pendingBlanks = 0;
@@ -1176,8 +1255,8 @@ function layoutBody(
     if (isHeader) seenHeader = true;
     if (change.open) depth++;
   }
-  if (region) return { skip: region.reason };
-  if (depth !== 0) return { skip: 'unbalanced-blocks' };
+  if (region && !region.rest) return { skip: region.reason };
+  if (depth !== 0 && !region?.rest) return { skip: 'unbalanced-blocks' };
   const text = out.join('\n');
   if (text.length > MAX_TEXT_SIZE && body.length <= MAX_TEXT_SIZE) {
     return { skip: 'too-long' };

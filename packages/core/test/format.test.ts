@@ -345,6 +345,34 @@ describe('formatBlockBody', () => {
     ['flowchart LR\n  subgraph 1click me\n      A\n  end', 2],
     ['flowchart LR\n  subgraph Front end\n      A\n  end', 2],
     ['usecase-beta\n  A <<\n      Human>>', 2],
+    // A `click` the lexer reads on past its line keeps the rest as written.
+    ['flowchart LR\n  A\n  click\n    A call c\n%% c\nb()', 5],
+    ['flowchart LR\n  A\n  click A call f(a\n    b)\n C', 4],
+    ['flowchart TD\n  subgraph click\n    me\n \nend', 3],
+    ['flowchart LR\n  subgraph Handle click\n    events\n    A\n  end', 3],
+    ['agentflow-beta TB\n  flow "First" click\n    A\n  B\n  end', 3],
+    ['agentflow-beta TB\n  flow "\n    First" click A\n  B\n  end', 3],
+    ['gantt\n  a : a1, 2014-01-01, 3d\n  click\n    a1 call cb(\n  "x")', 4],
+    // A directive left open after text, inside a YAML block.
+    ['pie\n"A":---\nx: y\n-%%{init:\n  {}}%%--\n1', 3],
+    ['radar-beta\n---\nx\n--%%{\n  init:{}}%%-\naxis A', 3],
+    // A directive spanning lines inside an accDescr block.
+    [
+      'swimlane-beta\nsubgraph S\n  accDescr {\n  a\n  %%{init:\n    {}}%%\n  b\n  }\nend',
+      6,
+    ],
+    // An HTML tag left open, even in a comment.
+    ['gitGraph\n  %% <b\n  commit msg:"class="\n    x">M</b>"', 3],
+    ['quadrantChart\n  title <a\n  "b="\n    c">d": [0.1, 0.2]', 3],
+    // A keyword with no argument ending a line after other text.
+    ['gantt title\n      T', 1],
+    ['gantt\n  ti%%{init: {}}%%tle\n      T', 2],
+    ['gantt\n  weekday monday title\n      T', 2],
+    ['gantt\n  accDescr { style:#x } ti;tle\n      T', 2],
+    ['journey\n  accDescr {\n    a\n  }title\n      T', 4],
+    ['timeline TD title\n      T', 1],
+    // A Markdown string runs to its closing backtick and quote.
+    ['usecase\n  actor R("`*R*` \n  ")\nL("x")\n  R --> L', 3],
   ])('keeps the text of %j that runs on past a line', (input, line) => {
     expect(formatBlockBody(input).split('\n')[line]).toBe(
       input.split('\n')[line],
@@ -380,6 +408,7 @@ describe('formatBlockBody', () => {
     ['flowchart LR\nA\n  style A direction TB', 2],
     ['agentflow-beta TB\n  connector C["direction LR"]', 1],
     ['sankey\n   \na,b,1', 1],
+    ['gantt\ntitle T\n \n\t%%{ }%%', 2],
     ['xychart\nx-axis A; line [1]\n %%\ntitle Q1', 2],
   ])('keeps that line of %j as written', (input, line) => {
     expect(formatBlockBody(input).split('\n')[line]).toBe(
