@@ -14,6 +14,21 @@ import {
   ruleDocsUrl,
   severityOn,
 } from '../src/rules.js';
+import { overlappingMermaidWarnings } from '../src/validate13.js';
+
+/**
+ * The rules `off` by default on mermaid 13 because mermaid 13 reports every
+ * line each reports itself (`test/mermaid-warning-coverage.test.ts`).
+ */
+const REPORTED_BY_MERMAID_13 = [
+  'venn-no-sets',
+  'venn-duplicate-set',
+  'venn-duplicate-union',
+  'wardley-undefined-component',
+  'eventmodeling-undefined-frame',
+  'requirement-undefined-reference',
+  'railroad-duplicate-rule',
+] as const;
 
 describe('isRuleSeverity', () => {
   it('accepts the three valid severities', () => {
@@ -207,15 +222,35 @@ describe('resolveRules', () => {
 });
 
 describe('a rule that is off by default on one major', () => {
-  it('is frontmatter-must-be-first alone, off by default on mermaid 13', () => {
+  it('is frontmatter-must-be-first, and the rules mermaid 13 reports itself, off by default on mermaid 13', () => {
     expect(
       ALL_RULE_IDS.filter(
         (id) => defaultSeverityOn(id, 13) !== RULE_DEFAULTS[id],
-      ),
-    ).toEqual(['frontmatter-must-be-first']);
+      ).sort(),
+    ).toEqual(['frontmatter-must-be-first', ...REPORTED_BY_MERMAID_13].sort());
     expect(defaultSeverityOn('frontmatter-must-be-first', 13)).toBe('off');
     expect(defaultSeverityOn('frontmatter-must-be-first', 12)).toBe('error');
     expect(defaultSeverityOn('duplicate-ids', 13)).toBe('error');
+    for (const id of REPORTED_BY_MERMAID_13) {
+      expect(defaultSeverityOn(id, 13), id).toBe('off');
+      expect(defaultSeverityOn(id, 12), id).toBe(RULE_DEFAULTS[id]);
+    }
+  });
+
+  it('names, for a rule mermaid 13 reports itself, every code that does', () => {
+    // frontmatter-must-be-first is no defect on 13, so no code reports it.
+    expect(overlappingMermaidWarnings('frontmatter-must-be-first')).toEqual([]);
+    for (const id of REPORTED_BY_MERMAID_13) {
+      const codes = overlappingMermaidWarnings(id);
+      expect(codes.length, id).toBeGreaterThan(0);
+      const named = [
+        ...explainRule(id).description.matchAll(/`(mermaid\/[A-Z0-9_]+)`/g),
+      ].map((m) => m[1]);
+      expect([...named].sort(), id).toEqual([...codes].sort());
+      expect(explainRule(id).description, id).toContain(
+        'so the rule is off by default there',
+      );
+    }
   });
 
   it('is explained as such', () => {

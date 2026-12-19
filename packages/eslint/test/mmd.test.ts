@@ -197,6 +197,43 @@ describe('the mermaid language on .mmd files', () => {
     ]);
   });
 
+  // The rules mermaid 13 reports itself (core's offByDefaultOn, e.g.
+  // venn-duplicate-set and VENN_DUPLICATE) are off under recommended, and the
+  // shared pass leaves them at core's defaults, so mermaid-warnings reports
+  // the defect once under either config, and the rule never does.
+  it('reports a defect mermaid 13 covers once, as mermaid-warnings, under recommended and all', async () => {
+    const text = 'venn-beta\n  set A\n  set B\n  set A\n';
+    const noExperimental = {
+      rules: { 'mermaid-lint/no-experimental': 'off' as const },
+    };
+    for (const config of [plugin.configs.recommended, plugin.configs.all]) {
+      const found = (await lint(text, 'a.mmd', [...config, noExperimental]))
+        .filter((m) =>
+          [
+            'mermaid-lint/mermaid-warnings',
+            'mermaid-lint/venn-duplicate-set',
+          ].includes(m.ruleId ?? ''),
+        )
+        .map((m) => [m.ruleId, m.line, m.message.split(':')[0]]);
+      expect(found).toEqual([
+        ['mermaid-lint/mermaid-warnings', 4, 'VENN_DUPLICATE'],
+      ]);
+    }
+    // Turned on alone, the rule reports nothing: a rule cannot read another
+    // rule's ESLint severity. Documented in the README.
+    const ruleOnly = [
+      ...plugin.configs.recommended,
+      noExperimental,
+      {
+        rules: {
+          'mermaid-lint/mermaid-warnings': 'off' as const,
+          'mermaid-lint/venn-duplicate-set': 'warn' as const,
+        },
+      },
+    ];
+    expect(await lint(text, 'a.mmd', ruleOnly)).toEqual([]);
+  });
+
   // KNOWN GAP: the plugin runs one pass with every core rule on, so core sees
   // `pie-duplicate-label` report the line and leaves mermaid's
   // PIE_DUPLICATE_SLICE out. With that rule off in ESLint, nothing reports
@@ -339,11 +376,20 @@ describe('the plugin object', () => {
         ]),
       ),
     });
-    expect(
-      rules(plugin.configs.recommended)[
-        'mermaid-lint/frontmatter-must-be-first'
-      ],
-    ).toBe('off');
+    for (const id of [
+      'frontmatter-must-be-first',
+      'venn-no-sets',
+      'venn-duplicate-set',
+      'venn-duplicate-union',
+      'wardley-undefined-component',
+      'eventmodeling-undefined-frame',
+      'requirement-undefined-reference',
+      'railroad-duplicate-rule',
+    ]) {
+      expect(rules(plugin.configs.recommended)[`mermaid-lint/${id}`], id).toBe(
+        'off',
+      );
+    }
     expect(rules(plugin.configs.all)).toEqual(
       Object.fromEntries(
         ['syntax', ...ALL_RULE_IDS].map((id) => [

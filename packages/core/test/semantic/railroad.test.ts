@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { RULE_DEFAULTS, type ResolvedRules } from '../../src/rules.js';
-import { block, only } from './helpers.js';
+import { block, only, onlyOn } from './helpers.js';
 
 const dupes = (body: string, type: string) =>
-  only(block(body, type), 'railroad-duplicate-rule');
+  onlyOn(block(body, type), 'railroad-duplicate-rule');
 
 describe('railroad-duplicate-rule', () => {
   it.each([

@@ -121,6 +121,27 @@ describe('rule pages', () => {
     expect(body).not.toContain('runs only when');
   });
 
+  // venn-no-sets is off by default on mermaid 13, which reports a venn with
+  // no set itself (VENN_EMPTY): the page shows mermaid's finding first, then
+  // the rule's, and names the code.
+  it('shows what mermaid 13 reports for a rule it reports in its place', async () => {
+    const { body } = await rulePage('venn-no-sets');
+    expect(body).toContain('| `off` (`error` on mermaid 12) |');
+    expect(body).toMatch(
+      /this rule is off by default: mermaid reports the defect itself[\s\S]*```text\nexample\.mmd:\d+:\d+: error: mermaid\/VENN_EMPTY: /,
+    );
+    expect(body).toContain('reports, with the rule set to `warn`:');
+    expect(body).toMatch(/warning: venn-no-sets: /);
+    expect(body).toContain(
+      'where mermaid reports the defect itself as `mermaid/VENN_EMPTY`',
+    );
+    expect(body).toContain('"venn-no-sets": "warn"');
+    // frontmatter-must-be-first is no defect on 13, so no code is named.
+    expect((await rulePage('frontmatter-must-be-first')).body).not.toContain(
+      'mermaid reports the defect itself',
+    );
+  });
+
   it('offers no suppression directive for the rules about directives', async () => {
     expect((await rulePage('suppression-unused')).body).not.toContain(
       'mermaid-lint-disable-next-line suppression-unused',

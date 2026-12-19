@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseEventModeling } from '../../src/semantic/index.js';
 import { block } from './helpers.js';
-import { only, only12 } from './helpers.js';
+import { only, only12, onlyOn } from './helpers.js';
 
 // A whole `eventmodeling` body, as a block the rules will accept. The header is
 // always body line 1 here, so a frame declared on the Nth source row reports
@@ -13,7 +13,7 @@ function em(...body: string[]): Block {
 describe('eventmodeling-undefined-frame rule', () => {
   it('flags a `->>` naming an id no frame declares', () => {
     const b = em('  tf 1 ui Screen', '  tf 2 cmd DoIt ->> 99');
-    const findings = only(b, 'eventmodeling-undefined-frame');
+    const findings = onlyOn(b, 'eventmodeling-undefined-frame');
     expect(findings).toHaveLength(1);
     expect(findings[0].severity).toBe('error');
     expect(findings[0].line).toBe(3);
@@ -28,7 +28,7 @@ describe('eventmodeling-undefined-frame rule', () => {
     // mermaid 13.0.0 warns (EVENTMODELING_UNKNOWN_SOURCE, which this rule
     // stands in for); mermaid 12.4.1 drops the relation with no diagnostic.
     const b = em('  tf 1 ui Screen', '  tf 2 cmd DoIt ->> 99');
-    const [on13] = only(b, 'eventmodeling-undefined-frame');
+    const [on13] = onlyOn(b, 'eventmodeling-undefined-frame');
     const [on12] = only12(b, 'eventmodeling-undefined-frame');
     expect(on13.message).toContain(
       'mermaid 13 drops the relation and only warns',
@@ -40,14 +40,14 @@ describe('eventmodeling-undefined-frame rule', () => {
 
   it('stays silent when every source is declared', () => {
     const b = em('  tf 1 ui Screen', '  tf 2 cmd DoIt ->> 1');
-    expect(only(b, 'eventmodeling-undefined-frame')).toEqual([]);
+    expect(onlyOn(b, 'eventmodeling-undefined-frame')).toEqual([]);
   });
 
   it('resolves a source declared by an `rf` frame', () => {
     // `tf` and `rf` declare into one id namespace, so an `rf` frame is a
     // perfectly good `->>` target.
     const b = em('  rf 1 ui Screen', '  tf 2 cmd DoIt ->> 1');
-    expect(only(b, 'eventmodeling-undefined-frame')).toEqual([]);
+    expect(onlyOn(b, 'eventmodeling-undefined-frame')).toEqual([]);
   });
 
   // Ids are matched as text, not as numbers: a render probe against mermaid
@@ -57,14 +57,14 @@ describe('eventmodeling-undefined-frame rule', () => {
   // finding below would vanish.
   it('treats `00` as a different id from `0`', () => {
     const b = em('  tf 0 ui Screen', '  tf 1 cmd DoIt ->> 00');
-    const findings = only(b, 'eventmodeling-undefined-frame');
+    const findings = onlyOn(b, 'eventmodeling-undefined-frame');
     expect(findings).toHaveLength(1);
     expect(findings[0].message).toContain('`00`');
   });
 
   it('resolves frame id `0` when it is spelled the same way', () => {
     const b = em('  tf 0 ui Screen', '  tf 1 cmd DoIt ->> 0');
-    expect(only(b, 'eventmodeling-undefined-frame')).toEqual([]);
+    expect(onlyOn(b, 'eventmodeling-undefined-frame')).toEqual([]);
   });
 
   // Mermaid 11.15.0 accepts this body and draws the arrow. Before the comment
@@ -73,7 +73,7 @@ describe('eventmodeling-undefined-frame rule', () => {
   // frame 2 and made this rule fire at severity `error` on a valid diagram.
   it('stays silent when payloads spell out block-comment delimiters', () => {
     const b = em('  tf 1 ui A "/*"', '  tf 2 evt B "*/"', '  tf 3 cmd C ->> 2');
-    expect(only(b, 'eventmodeling-undefined-frame')).toEqual([]);
+    expect(onlyOn(b, 'eventmodeling-undefined-frame')).toEqual([]);
   });
 
   // Mermaid 11.15.0 accepts this body and draws one frame, not two: the `tf 2`
@@ -82,7 +82,7 @@ describe('eventmodeling-undefined-frame rule', () => {
   // would satisfy the reference and silence an `error`-severity finding.
   it('flags a source that only a data payload appears to declare', () => {
     const b = em('  tf 1 ui A "tf 2 cmd B"', '  tf 3 cmd C ->> 2');
-    const findings = only(b, 'eventmodeling-undefined-frame');
+    const findings = onlyOn(b, 'eventmodeling-undefined-frame');
     expect(findings).toHaveLength(1);
     expect(findings[0].line).toBe(3);
     expect(findings[0].message).toContain('`2`');
@@ -90,7 +90,7 @@ describe('eventmodeling-undefined-frame rule', () => {
 
   it('does not flag a self-reference, which declares its own source', () => {
     const b = em('  tf 1 ui Screen ->> 1');
-    expect(only(b, 'eventmodeling-undefined-frame')).toEqual([]);
+    expect(onlyOn(b, 'eventmodeling-undefined-frame')).toEqual([]);
   });
 
   // Deliberate, not a defect: a frame head that does not fully parse (`uii` is
@@ -102,7 +102,7 @@ describe('eventmodeling-undefined-frame rule', () => {
   // syntax error, and this finding disappears with it.
   it('also fires when a frame head failed to parse, which is deliberate', () => {
     const b = em('  tf 1 uii Screen', '  tf 2 cmd DoIt ->> 1');
-    const findings = only(b, 'eventmodeling-undefined-frame');
+    const findings = onlyOn(b, 'eventmodeling-undefined-frame');
     expect(findings).toHaveLength(1);
     expect(findings[0].message).toContain('`1`');
   });
@@ -155,7 +155,7 @@ describe('eventmodeling-invalid-flow rule', () => {
 
   it('flags a self-reference, which is defined but never a legal source', () => {
     const b = em('  tf 1 ui Screen ->> 1');
-    expect(only(b, 'eventmodeling-undefined-frame')).toEqual([]);
+    expect(onlyOn(b, 'eventmodeling-undefined-frame')).toEqual([]);
     const findings = only(b, 'eventmodeling-invalid-flow');
     expect(findings).toHaveLength(1);
     expect(findings[0].message).toContain(
@@ -167,7 +167,7 @@ describe('eventmodeling-invalid-flow rule', () => {
     // Nothing declares `99`, so there is no source type to judge — saying
     // "a ui may not be sourced from …" would be inventing one.
     const b = em('  tf 1 evt ItHappened', '  tf 2 ui Screen ->> 99');
-    expect(only(b, 'eventmodeling-undefined-frame')).toHaveLength(1);
+    expect(onlyOn(b, 'eventmodeling-undefined-frame')).toHaveLength(1);
     expect(only(b, 'eventmodeling-invalid-flow')).toEqual([]);
   });
 

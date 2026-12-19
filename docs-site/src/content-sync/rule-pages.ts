@@ -10,6 +10,7 @@ import {
   defaultSeverityOn,
   explainRule,
   lintDocument,
+  overlappingMermaidWarnings,
   resolveRules,
   validateWithMermaidJS,
 } from '@mermaid-lint/core';
@@ -64,13 +65,30 @@ function reportLine(d: Diagnostic): string {
 }
 
 /**
- * What `mermaid-lint` prints for `source` with only `ruleId` on. The source is
- * linted as a real file, because `click-target-not-found` resolves its targets
- * beside the linted file and stays quiet when that file is not on disk.
+ * Every rule off but `mermaid-warnings`, at its default: what the bundled
+ * mermaid 13 reports of its own for an example, by default.
+ */
+function onlyMermaidWarnings(): ResolvedRules {
+  return resolveRules({
+    rules: Object.fromEntries(
+      ALL_RULE_IDS.filter((id) => id !== 'mermaid-warnings').map((id) => [
+        id,
+        'off',
+      ]),
+    ),
+  });
+}
+
+/**
+ * What `mermaid-lint` prints for `source` with only `ruleId` on, or under
+ * `rules`. The source is linted as a real file, because
+ * `click-target-not-found` resolves its targets beside the linted file and
+ * stays quiet when that file is not on disk.
  */
 export async function exampleOutput(
   ruleId: RuleId,
   source: string,
+  rules: ResolvedRules = onlyRule(ruleId),
 ): Promise<string> {
   const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-rule-page-'));
   try {
@@ -80,7 +98,7 @@ export async function exampleOutput(
       path,
       `${source}\n`,
       {},
-      onlyRule(ruleId),
+      rules,
     );
     return [...blocks.flatMap((b) => b.diagnostics), ...document]
       .sort((a, b) => a.line - b.line || a.column - b.column)
@@ -160,15 +178,41 @@ export async function rulePage(ruleId: RuleId): Promise<GeneratedPage> {
   const offOn13 = defaultSeverity !== 'off' && offByDefaultOn?.includes(13);
   const enabled =
     defaultSeverityOn(ruleId, 13) === 'off' ? 'warn' : defaultSeverity;
+  // Off by default on 13 because mermaid 13 reports the defect itself: the
+  // page shows what the bundled mermaid reports by default, and names the
+  // codes that report it.
+  const codes = offOn13 ? overlappingMermaidWarnings(ruleId) : [];
+  const codeList = codes.map((c) => `\`${c}\``).join(', ');
+  let byMermaid = '';
+  if (codes.length > 0) {
+    const fromMermaid = await exampleOutput(
+      ruleId,
+      examples.incorrect,
+      onlyMermaidWarnings(),
+    );
+    const shown = [...fromMermaid.matchAll(/: (mermaid\/[A-Z][A-Z0-9_]*): /g)];
+    if (
+      shown.length === 0 ||
+      shown.some(([, id]) => !(codes as readonly string[]).includes(id))
+    ) {
+      throw new Error(
+        `rule "${ruleId}" is off on mermaid 13, but mermaid's ${codeList} do not report its incorrect example`,
+      );
+    }
+    byMermaid = `With the bundled mermaid 13 this rule is off by default: mermaid reports the defect itself, and \`mermaid-lint\` reports it under mermaid's code (see [\`mermaid-warnings\`](/rules/mermaid-warnings/)):\n\n${fence('text', fromMermaid)}\n\n`;
+  }
   const reported = mermaid12Only
     ? `This rule runs only when \`mermaid-lint\` lints with a project's mermaid 12 (see [mermaid 13](/docs/configuration/mermaid-13/#semantic-rules)). With the bundled mermaid 13, \`mermaid-lint\` reports ${output === '' ? 'nothing: mermaid 13 draws this diagram as written.' : `the syntax error alone:\n\n${fence('text', output)}`}`
-    : `\`mermaid-lint\` reports${defaultSeverity === 'off' || offOn13 ? `, with the rule set to \`${enabled}\`` : ''}:\n\n${fence('text', output)}`;
+    : `${byMermaid}\`mermaid-lint\` reports${defaultSeverity === 'off' || offOn13 ? `, with the rule set to \`${enabled}\`` : ''}:\n\n${fence('text', output)}`;
+  const turnOn = `Turn it on in your [config](/docs/configuration/) with \`"warn"\` or \`"error"\`:\n\n${fence('json', `{\n  "rules": {\n    "${ruleId}": "warn"\n  }\n}`)}`;
   const configure =
     defaultSeverity === 'off'
-      ? `This rule is off by default. Turn it on in your [config](/docs/configuration/) with \`"warn"\` or \`"error"\`:\n\n${fence('json', `{\n  "rules": {\n    "${ruleId}": "warn"\n  }\n}`)}`
-      : offOn13
-        ? `This rule is off by default with the bundled mermaid 13, and \`${defaultSeverity}\` by default when \`mermaid-lint\` lints with a project's mermaid 12 (see [mermaid 13](/docs/configuration/mermaid-13/#semantic-rules)). Turn it on in your [config](/docs/configuration/) with \`"warn"\` or \`"error"\`:\n\n${fence('json', `{\n  "rules": {\n    "${ruleId}": "warn"\n  }\n}`)}`
-        : `It is \`${defaultSeverity}\` by default. Change that in your [config](/docs/configuration/) with \`"off"\`, \`"warn"\` or \`"error"\`:\n\n${fence('json', `{\n  "rules": {\n    "${ruleId}": "off"\n  }\n}`)}`;
+      ? `This rule is off by default. ${turnOn}`
+      : codes.length > 0
+        ? `This rule is off by default with the bundled mermaid 13, where mermaid reports the defect itself as ${codeList}, and \`${defaultSeverity}\` by default when \`mermaid-lint\` lints with a project's mermaid 12 (see [mermaid 13](/docs/configuration/mermaid-13/#rules-mermaid-13-reports-in-their-place)). A config entry or suppression directive naming this rule does not affect mermaid's findings; name the code instead. ${turnOn}\n\nTurned on, it reports in place of mermaid's warning on each line it reports, so the defect is still reported once.`
+        : offOn13
+          ? `This rule is off by default with the bundled mermaid 13, and \`${defaultSeverity}\` by default when \`mermaid-lint\` lints with a project's mermaid 12 (see [mermaid 13](/docs/configuration/mermaid-13/#semantic-rules)). ${turnOn}`
+          : `It is \`${defaultSeverity}\` by default. Change that in your [config](/docs/configuration/) with \`"off"\`, \`"warn"\` or \`"error"\`:\n\n${fence('json', `{\n  "rules": {\n    "${ruleId}": "off"\n  }\n}`)}`;
   const suppress =
     group.id === 'suppressions'
       ? ''

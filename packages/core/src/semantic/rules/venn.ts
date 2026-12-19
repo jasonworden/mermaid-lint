@@ -165,18 +165,25 @@ export const vennNonPositiveSize: Rule = {
   appliesTo: isVenn,
   evaluate: ({ lines, headerLine, major }) =>
     parseVennStatements(lines, headerLine)
-      .filter((statement) => statement.size !== null && statement.size <= 0)
+      // mermaid 13 warns about a negative size itself (`VENN_INVALID_SIZE`)
+      // and draws a 0 silently, so there a size of exactly 0 (`-0`, `+0` and
+      // `0.0` included, each probed on mermaid 13.0.0) is the one reported.
+      .filter(
+        (statement) =>
+          statement.size !== null &&
+          (major >= 13 ? statement.size === 0 : statement.size <= 0),
+      )
       .map((statement) => {
         // Only the consequence differs between the two kinds; the subject
         // reads the same, since a `set` always carries exactly one identifier.
-        // mermaid 13 lays a size below 0 out as 0; mermaid 12 uses it as is.
+        // On mermaid 13 the size is 0; mermaid 12 uses a negative one as is.
         const consequence =
           statement.kind === 'set'
             ? major >= 13
-              ? 'a size of 0 removes the set and every intersection over it from the diagram, and mermaid 13 lays a negative one out as 0.'
+              ? 'a size of 0 removes the set and every intersection over it from the diagram.'
               : 'a size of 0 removes the set and every intersection over it from the diagram, and a negative one distorts the layout.'
             : major >= 13
-              ? 'venn areas should be greater than 0, and mermaid 13 lays this one out as 0, so the sets are drawn without this overlap.'
+              ? 'venn areas should be greater than 0, and mermaid 13 draws the sets without this overlap.'
               : 'venn areas should be greater than 0, and a negative one throws out of the layout so nothing renders.';
         return {
           message: `venn ${statement.kind} \`${statement.identifiers.join(', ')}\` has a non-positive size (${statement.size}); ${consequence}`,

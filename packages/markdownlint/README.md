@@ -60,6 +60,7 @@ which already starts with `mermaid-`, keeps its name rather than become
 | `mermaid-no-orphan-nodes` | A node is declared but never connected | — (`all` only) |
 | `mermaid-prefer-explicit-participants` | Sequence participant used before being declared | — (`all` only) |
 | `mermaid-frontmatter-must-be-first` | Frontmatter below a comment or blank line, which mermaid 12 does not read | — (`all` only; see below) |
+| `mermaid-venn-no-sets` and the six others mermaid 13 reports itself | A defect mermaid 13 reports itself: the rule reports on mermaid 12, `mermaid-warnings` on 13 (see below) | ✅ |
 | `mermaid-warnings` | A warning mermaid 13 returns for a diagram it parses (see [below](#mermaid-warnings-and-the-shared-pass)) | ✅ |
 | `mermaid-format` | Diagram `mermaid-lint fmt` would change (report-only; see [below](#reporting-unformatted-diagrams-mermaid-format)) | — (`all` only) |
 
@@ -72,7 +73,15 @@ bundles. So it leaves out `mermaid-frontmatter-must-be-first`, a portability
 check that is `off` by default on mermaid 13, which reads frontmatter wherever
 it sits. A project on mermaid 12, or one whose diagrams must still render
 there, registers `mermaid.rules['frontmatter-must-be-first']` itself (or uses
-`all`); registered, it reports on mermaid 13 too.
+`all`); registered, it reports on mermaid 13 too. The seven rules mermaid 13
+reports itself are the other exception: they are `off` by default on 13 and
+still in `recommended`, because on mermaid 12 nothing else reports their
+defects (see [below](#mermaid-warnings-and-the-shared-pass)).
+
+It also leaves out the seven rules mermaid 13 reports in their place
+(`venn-no-sets`, `venn-duplicate-set`, `venn-duplicate-union`, `wardley-undefined-component`, `eventmodeling-undefined-frame`, `requirement-undefined-reference` and `railroad-duplicate-rule`, each `mermaid-` and the id here). Their defects are
+reported by `mermaid-warnings`, as the CLI reports them by default; see
+[below](#mermaid-warnings-and-the-shared-pass).
 
 ### `mermaid-warnings` and the shared pass
 
@@ -87,6 +96,14 @@ The CLI, with the specific rule `off`, would report it as `mermaid/<CODE>`.
 To see it, register the specific rule (`mermaid-pie-duplicate-label` here, or
 use `all`), or run the CLI. The pairs are `MERMAID_WARNING_OVERLAPS` in
 `packages/core/src/validate13.ts`.
+
+The seven rules mermaid 13 reports in their place are the exception: the
+shared pass leaves them at core's default, `off` on mermaid 13 and on with
+mermaid 12, so on mermaid 13 `mermaid-warnings` reports each of their defects
+once, under `recommended` and `all` alike, and the rule itself reports
+nothing, even when registered. markdownlint does not tell a rule which others
+are registered. Keep `mermaid-warnings` registered to see those defects. See
+[Rules mermaid 13 reports in their place](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#rules-mermaid-13-reports-in-their-place).
 
 ### One rule for every mermaid warning code
 

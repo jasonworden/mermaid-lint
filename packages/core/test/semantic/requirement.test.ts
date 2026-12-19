@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RULE_DEFAULTS } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
 import { block } from './helpers.js';
-import { only } from './helpers.js';
+import { only, onlyOn } from './helpers.js';
 
 describe('requirement diagram rules', () => {
   function requirementBlock(body: string): Block {
@@ -16,7 +16,7 @@ describe('requirement diagram rules', () => {
 
     expect(only(b, 'requirement-duplicate-name')).toEqual([]);
     expect(only(b, 'requirement-duplicate-id')).toEqual([]);
-    expect(only(b, 'requirement-undefined-reference')).toEqual([]);
+    expect(onlyOn(b, 'requirement-undefined-reference')).toEqual([]);
   });
 
   it('flags duplicate requirement and element names, including cross-kind duplicates', () => {
@@ -56,7 +56,7 @@ describe('requirement diagram rules', () => {
       'requirementDiagram\n  known_element - traces -> missing_requirement\n  missing_source <- satisfies - known_requirement\n  requirement known_requirement {\n    id: REQ-1\n    text: first\n    risk: medium\n    verifymethod: test\n  }\n  element known_element {\n    type: system\n  }',
     );
 
-    const warnings = only(b, 'requirement-undefined-reference');
+    const warnings = onlyOn(b, 'requirement-undefined-reference');
     expect(warnings).toHaveLength(2);
     expect(warnings[0].severity).toBe('warn');
     expect(warnings[0].message).toContain('missing_requirement');
@@ -99,7 +99,7 @@ describe('requirement diagram rules', () => {
       const b = requirementBlock(
         `requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: high\n    verifymethod: test\n  }\n  ${keyword} b {\n    id: 2\n    text: t\n    risk: high\n    verifymethod: test\n  }\n  a - contains -> b`,
       );
-      expect(only(b, 'requirement-undefined-reference')).toEqual([]);
+      expect(onlyOn(b, 'requirement-undefined-reference')).toEqual([]);
     },
   );
 
@@ -123,6 +123,6 @@ describe('requirement diagram rules', () => {
       'requirementDiagram\n  Element e1 {\n    type: system\n  }\n  element e2 {\n    type: system\n  }\n  e1 - traces -> e2',
     );
     expect(only(b, 'requirement-duplicate-id')).toEqual([]);
-    expect(only(b, 'requirement-undefined-reference')).toEqual([]);
+    expect(onlyOn(b, 'requirement-undefined-reference')).toEqual([]);
   });
 });

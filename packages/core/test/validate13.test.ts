@@ -452,9 +452,6 @@ describe("mermaid 13's warnings", () => {
 const OVERLAP_DIAGRAMS: Readonly<Record<string, string>> = {
   REQUIREMENT_SHARED_NAME:
     'requirementDiagram\n  requirement checkout {\n    id: 1\n    text: t\n  }\n  element checkout {\n    type: simulation\n  }',
-  // The example's value is 0, which mermaid lays out without a warning.
-  SANKEY_INVALID_VALUE: 'sankey-beta\nSalary,Rent,1200\nSalary,Groceries,-5',
-  VENN_INVALID_SIZE: 'venn-beta\n  set A: -5\n  set B',
   WARDLEY_EVOLVE_PIPELINE_COMPONENT:
     'wardley-beta\n  component Kettle [0.5, 0.6]\n  pipeline Kettle {\n    component Electric [0.63]\n  }\n  evolve Electric 0.8',
   WARDLEY_UNKNOWN_TARGET:
@@ -498,6 +495,49 @@ describe('MERMAID_WARNING_OVERLAPS', () => {
   }
 });
 
+describe('a code that stands in for a rule whose default is error', () => {
+  const EMPTY_VENN = 'venn-beta\n  title T\n';
+  const found = async (rules?: Record<string, string>) =>
+    (
+      await lintMarkdown(
+        'a.mmd',
+        EMPTY_VENN,
+        {},
+        resolveRules({ rules: { 'no-experimental': 'off', ...rules } }),
+      )
+    )
+      .filter((d) => d.ruleId !== 'require-acc-title')
+      .map((d) => [d.ruleId, d.severity]);
+
+  it('is an error by default, as the rule was', async () => {
+    expect(await found()).toEqual([['mermaid/VENN_EMPTY', 'error']]);
+  });
+
+  it('takes the severity set for the code', async () => {
+    expect(await found({ 'mermaid/VENN_EMPTY': 'warn' })).toEqual([
+      ['mermaid/VENN_EMPTY', 'warning'],
+    ]);
+  });
+
+  it('is silent with mermaid-warnings off', async () => {
+    expect(await found({ 'mermaid-warnings': 'off' })).toEqual([]);
+  });
+
+  it('leaves a code for a warn rule a warning', async () => {
+    const d = await lintMarkdown(
+      'a.mmd',
+      'venn-beta\n  set A\n  set B\n  set A\n',
+      {},
+      resolveRules({ rules: { 'no-experimental': 'off' } }),
+    );
+    expect(
+      d
+        .filter((x) => x.ruleId.startsWith('mermaid/'))
+        .map((x) => [x.ruleId, x.severity]),
+    ).toEqual([['mermaid/VENN_DUPLICATE', 'warning']]);
+  });
+});
+
 describe("a warning's related entries", () => {
   const mermaidFindings = async (body: string) =>
     (await lintMarkdown('a.mmd', body))
@@ -533,9 +573,16 @@ describe('a mapped warning whose key names a keyword', () => {
         'venn-duplicate-union',
       ],
     ]) {
-      const found = (await lintMarkdown('a.mmd', body)).filter(
-        (d) => d.ruleId.startsWith('mermaid/') || d.ruleId === ruleId,
-      );
+      // Both rules are off by default on mermaid 13, which reports the
+      // repeat itself; turned on, each wins its line.
+      const found = (
+        await lintMarkdown(
+          'a.mmd',
+          body,
+          {},
+          resolveRules({ rules: { [ruleId]: 'warn' } }),
+        )
+      ).filter((d) => d.ruleId.startsWith('mermaid/') || d.ruleId === ruleId);
       expect(
         found.map((d) => d.ruleId),
         body,
@@ -561,10 +608,22 @@ describe('a mapped warning on a line its rule does not report', () => {
     ]);
   });
 
-  it('reports a negative sankey value once, as the rule', async () => {
-    const body = 'sankey-beta\nA,B,10\nB,C,-5\n';
+  it('reports a negative sankey value once, as mermaid/SANKEY_INVALID_VALUE', async () => {
+    // On mermaid 13 sankey-non-positive-value reports a zero alone.
+    const body = 'sankey-beta\nA,B,10\nB,C,-5\nC,D,0\n';
     expect((await warningsOf(body)).map((d) => [d.line, d.ruleId])).toEqual([
-      [3, 'sankey-non-positive-value'],
+      [4, 'sankey-non-positive-value'],
+      [3, 'mermaid/SANKEY_INVALID_VALUE'],
+    ]);
+  });
+
+  it('reports a zero and a negative venn size on one line, each once', async () => {
+    // No entry maps VENN_INVALID_SIZE to venn-non-positive-size, so the
+    // rule's finding for the zero does not drop mermaid's for the negative.
+    const body = 'venn-beta\n  set A: 0 set B: -1\n  set C: 5\n';
+    expect((await warningsOf(body)).map((d) => [d.line, d.message])).toEqual([
+      [2, expect.stringContaining('venn set `A` has a non-positive size (0)')],
+      [2, expect.stringContaining('-1')],
     ]);
   });
 
@@ -581,7 +640,7 @@ describe('a mapped warning on a line its rule does not report', () => {
     ]);
   });
 
-  it("reports mermaid's warning where a directive suppresses the rule's finding", async () => {
+  it("reports mermaid's warning under a directive naming the rule alone", async () => {
     const body =
       'sankey-beta\nA,B,10\n%% mermaid-lint-disable-next-line sankey-non-positive-value: a refund\nB,C,-5\n';
     expect((await warningsOf(body)).map((d) => [d.line, d.ruleId])).toEqual([

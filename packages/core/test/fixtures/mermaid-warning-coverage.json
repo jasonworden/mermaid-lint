@@ -899,7 +899,7 @@
     "name": "value -1",
     "body": "sankey-beta\n\nA,B,-1\nB,C,5\n",
     "mermaid": [["SANKEY_INVALID_VALUE", 3]],
-    "ours": [3]
+    "ours": []
   },
   {
     "rule": "sankey-non-positive-value",
@@ -910,14 +910,14 @@
   },
   {
     "rule": "sankey-non-positive-value",
-    "name": "abc, -2, xyz (mermaid counts 3, ours flags only -2)",
+    "name": "abc, -2, xyz (mermaid counts 3)",
     "body": "sankey-beta\n\nA,B,abc\nB,C,-2\nC,D,xyz\nD,E,3\n",
     "mermaid": [
       ["SANKEY_INVALID_VALUE", 3],
       ["SANKEY_INVALID_VALUE", 4],
       ["SANKEY_INVALID_VALUE", 5]
     ],
-    "ours": [4]
+    "ours": []
   },
   {
     "rule": "sankey-non-positive-value",
@@ -928,7 +928,7 @@
       ["SANKEY_INVALID_VALUE", 4],
       ["SANKEY_INVALID_VALUE", 5]
     ],
-    "ours": [3, 4, 5]
+    "ours": []
   },
   {
     "rule": "sankey-non-positive-value",
@@ -942,7 +942,7 @@
     "name": "-1 then 0 then 5",
     "body": "sankey-beta\n\nA,B,-1\nB,C,0\nC,D,5\n",
     "mermaid": [["SANKEY_INVALID_VALUE", 3]],
-    "ours": [3, 4]
+    "ours": [4]
   },
   {
     "rule": "sankey-non-positive-value",
@@ -991,42 +991,42 @@
     "name": "comments before the defect",
     "body": "sankey-beta\n%% c\n\nA,B,5\n%% c\nB,C,-1\n",
     "mermaid": [["SANKEY_INVALID_VALUE", 6]],
-    "ours": [6]
+    "ours": []
   },
   {
     "rule": "sankey-non-positive-value",
     "name": "front matter before the defect",
     "body": "---\ntitle: T\n---\nsankey-beta\n\nA,B,5\nB,C,-1\n",
     "mermaid": [["SANKEY_INVALID_VALUE", 7]],
-    "ours": [7]
+    "ours": []
   },
   {
     "rule": "sankey-non-positive-value",
     "name": "quoted value \" -1\"",
     "body": "sankey-beta\n\nA,B,\" -1\"\nB,C,5\n",
     "mermaid": [["SANKEY_INVALID_VALUE", 3]],
-    "ours": [3]
+    "ours": []
   },
   {
     "rule": "sankey-non-positive-value",
     "name": "-1 then abc (mermaid counts 2, lands on first)",
     "body": "sankey-beta\n\nA,B,-1\nB,C,abc\n",
     "mermaid": [["SANKEY_INVALID_VALUE", 3], ["SANKEY_INVALID_VALUE", 4]],
-    "ours": [3]
+    "ours": []
   },
   {
     "rule": "sankey-non-positive-value",
-    "name": "abc then -1 (mermaid lands on abc line, ours on -1 line)",
+    "name": "abc then -1 (mermaid reports each line)",
     "body": "sankey-beta\n\nA,B,abc\nB,C,-1\n",
     "mermaid": [["SANKEY_INVALID_VALUE", 3], ["SANKEY_INVALID_VALUE", 4]],
-    "ours": [4]
+    "ours": []
   },
   {
     "rule": "sankey-non-positive-value",
     "name": "valid, -1, -2",
     "body": "sankey-beta\n\nA,B,5\nB,C,-1\nC,D,-2\n",
     "mermaid": [["SANKEY_INVALID_VALUE", 4], ["SANKEY_INVALID_VALUE", 5]],
-    "ours": [4, 5]
+    "ours": []
   },
   {
     "rule": "sankey-non-positive-value",
@@ -1279,7 +1279,7 @@
     "name": "set size -1",
     "body": "venn-beta\n  set A:-1\n  set B:5\n",
     "mermaid": [["VENN_INVALID_SIZE", 2]],
-    "ours": [2]
+    "ours": []
   },
   {
     "rule": "venn-non-positive-size",
@@ -1300,7 +1300,7 @@
     "name": "union size -2",
     "body": "venn-beta\n  set A:5\n  set B:5\n  union A,B:-2\n",
     "mermaid": [["VENN_INVALID_SIZE", 4]],
-    "ours": [4]
+    "ours": []
   },
   {
     "rule": "venn-non-positive-size",
@@ -1311,21 +1311,21 @@
       ["VENN_INVALID_SIZE", 3],
       ["VENN_INVALID_SIZE", 4]
     ],
-    "ours": [2, 3, 4]
+    "ours": []
   },
   {
     "rule": "venn-non-positive-size",
     "name": "negative, positive, negative",
     "body": "venn-beta\n  set A:-1\n  set B:5\n  set C:-3\n",
     "mermaid": [["VENN_INVALID_SIZE", 2], ["VENN_INVALID_SIZE", 4]],
-    "ours": [2, 4]
+    "ours": []
   },
   {
     "rule": "venn-non-positive-size",
     "name": "space after colon",
     "body": "venn-beta\n  set A: -1\n  set B:5\n",
     "mermaid": [["VENN_INVALID_SIZE", 2]],
-    "ours": [2]
+    "ours": []
   },
   {
     "rule": "venn-non-positive-size",
@@ -1346,7 +1346,7 @@
     "name": "size -0.5",
     "body": "venn-beta\n  set A:-0.5\n  set B:5\n",
     "mermaid": [["VENN_INVALID_SIZE", 2]],
-    "ours": [2]
+    "ours": []
   },
   {
     "rule": "venn-non-positive-size",
@@ -1374,7 +1374,7 @@
     "name": "negative set and negative union",
     "body": "venn-beta\n  set A:5\n  set B:-1\n  union A,B:-1\n",
     "mermaid": [["VENN_INVALID_SIZE", 3], ["VENN_INVALID_SIZE", 4]],
-    "ours": [3, 4]
+    "ours": []
   },
   {
     "rule": "venn-non-positive-size",

@@ -133,20 +133,34 @@ describe('lintDocumentSync', () => {
       [1, 'no-experimental'],
       [2, 'mermaid/VENN_INVALID_SIZE'],
     ]);
-    const negative = 'sankey-beta\nA,B,10\nB,C,-5\n';
+    // Off by default on mermaid 13, which reports the repeat itself.
+    const repeated = 'venn-beta\n  set A\n  set B\n  set A\n';
     expect(
-      all(await both('a.mmd', negative)).map((d) => [d.line, d.ruleId]),
+      all(await both('a.mmd', repeated)).map((d) => [d.line, d.ruleId]),
     ).toEqual([
       [1, 'no-experimental'],
-      [3, 'sankey-non-positive-value'],
+      [4, 'mermaid/VENN_DUPLICATE'],
+    ]);
+    const turnedOn = resolveRules({ rules: { 'venn-duplicate-set': 'warn' } });
+    expect(
+      all(await both('a.mmd', repeated, undefined, turnedOn)).map((d) => [
+        d.line,
+        d.ruleId,
+      ]),
+    ).toEqual([
+      [1, 'no-experimental'],
+      [4, 'venn-duplicate-set'],
     ]);
     const suppressed =
-      'sankey-beta\nA,B,10\n%% mermaid-lint-disable-next-line sankey-non-positive-value: a refund\nB,C,-5\n';
+      'venn-beta\n  set A\n  set B\n  %% mermaid-lint-disable-next-line venn-duplicate-set: on purpose\n  set A\n';
     expect(
-      all(await both('a.mmd', suppressed)).map((d) => [d.line, d.ruleId]),
+      all(await both('a.mmd', suppressed, undefined, turnedOn)).map((d) => [
+        d.line,
+        d.ruleId,
+      ]),
     ).toEqual([
       [1, 'no-experimental'],
-      [4, 'mermaid/SANKEY_INVALID_VALUE'],
+      [5, 'mermaid/VENN_DUPLICATE'],
     ]);
   });
 
@@ -350,29 +364,49 @@ describe('mermaid 13 warnings, one finding per occurrence', () => {
     return mmd;
   }
 
-  it('reports a sankey value that is not a number once, under its own message, and a negative one as the rule', async () => {
-    expect(await inBoth('sankey-beta\n\nA,B,abc\nB,C,-2\n', ours())).toEqual([
-      [4, 1, 'sankey-non-positive-value', expect.stringContaining('(-2)')],
+  it('reports a sankey value that is not a number and a negative one as mermaid, each under its own message, and a zero as the rule', async () => {
+    expect(
+      await inBoth('sankey-beta\n\nA,B,abc\nB,C,-2\nC,D,0\n', ours()),
+    ).toEqual([
+      [5, 1, 'sankey-non-positive-value', expect.stringContaining('(0)')],
       [
         3,
         5,
         'mermaid/SANKEY_INVALID_VALUE',
         'The value "abc" of the link from "A" to "B" is not a number: it counts as 0.',
       ],
+      [4, 5, 'mermaid/SANKEY_INVALID_VALUE', expect.stringContaining('-2')],
     ]);
   });
 
   it('drops both venn repeats where the venn rules report them, and reports the set repeat with its rule off', async () => {
     const body =
       'venn-beta\n  set A\n  set B\n  union A,B\n  union A,B\n  set A\n';
+    // Both rules are off by default on mermaid 13: mermaid reports each.
     expect(
       (await inBoth(body, ours())).map(([line, , id]) => [line, id]),
+    ).toEqual([
+      [5, 'mermaid/VENN_DUPLICATE'],
+      [6, 'mermaid/VENN_DUPLICATE'],
+    ]);
+    const on = (...ids: string[]) =>
+      resolveRules({
+        rules: {
+          'require-acc-title': 'off',
+          'no-experimental': 'off',
+          ...Object.fromEntries(ids.map((id) => [id, 'warn'])),
+        },
+      });
+    expect(
+      (
+        await inBoth(body, on('venn-duplicate-set', 'venn-duplicate-union'))
+      ).map(([line, , id]) => [line, id]),
     ).toEqual([
       [6, 'venn-duplicate-set'],
       [5, 'venn-duplicate-union'],
     ]);
     expect(
-      (await inBoth(body, ours('venn-duplicate-set'))).map(
+      (await inBoth(body, on('venn-duplicate-union'))).map(
         ([line, col, id, message]) => [line, col, id, message],
       ),
     ).toEqual([

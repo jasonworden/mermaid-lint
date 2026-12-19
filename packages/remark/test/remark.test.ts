@@ -93,6 +93,14 @@ describe('@mermaid-lint/remark', () => {
     ]);
   });
 
+  // venn-no-sets is an error and off on mermaid 13, where mermaid's own
+  // finding stands in for it at the same severity, so it shows without strict.
+  it('reports an error rule mermaid 13 covers without strict', async () => {
+    const reasons = await lint('```mermaid\nvenn-beta\n  title T\n```\n');
+    expect(reasons).toHaveLength(1);
+    expect(reasons[0]).toMatch(/^mermaid\/VENN_EMPTY: /);
+  });
+
   it('rules: enables an off-by-default rule', async () => {
     // no-orphan-nodes is `off` by default: C is declared but never connected.
     const md = '```mermaid\nflowchart LR\n  A --> B\n  C[Orphan]\n```\n';
