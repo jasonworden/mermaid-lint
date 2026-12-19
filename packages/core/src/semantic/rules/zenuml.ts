@@ -324,17 +324,7 @@ export const zenumlLateAlias: Rule = {
 function groupLine(text: string): { name: string; inside: string } | undefined {
   if (!text.startsWith('group') || /[\w$]/.test(text[5] ?? ''))
     return undefined;
-  // The first `{` outside a `"…"` string: a brace in a quoted name
-  // (`group "a{b" {`) opens nothing, as in the lexer.
-  let brace = -1;
-  for (let i = 5; i < text.length && brace === -1; i++) {
-    if (text[i] === '"') {
-      i++;
-      while (i < text.length && text[i] !== '"') i += text[i] === '\\' ? 2 : 1;
-    } else if (text[i] === '{') {
-      brace = i;
-    }
-  }
+  const brace = unquotedIndex(text, '{');
   if (brace === -1) return undefined;
   return { name: text.slice(5, brace).trim(), inside: text.slice(brace + 1) };
 }
@@ -385,6 +375,33 @@ export const zenumlEmptyGroup: Rule = {
   },
 };
 
+/**
+ * The index of the first `ch` in `text` outside a `"…"` string, or -1. A
+ * string ends at its closing quote or the end of the text, as in the lexer.
+ */
+function unquotedIndex(text: string, ch: string): number {
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '"') {
+      i++;
+      while (i < text.length && text[i] !== '"') i += text[i] === '\\' ? 2 : 1;
+    } else if (text[i] === ch) return i;
+  }
+  return -1;
+}
+
+/** A line's statements: its text split at each `;` outside a string. */
+function statements(text: string): string[] {
+  const out: string[] = [];
+  let rest = text;
+  for (let semi = unquotedIndex(rest, ';'); semi !== -1; ) {
+    out.push(rest.slice(0, semi).trim());
+    rest = rest.slice(semi + 1);
+    semi = unquotedIndex(rest, ';');
+  }
+  out.push(rest.trim());
+  return out.filter((statement) => statement !== '');
+}
+
 interface Placed {
   declaration: Declaration;
   /** 1-indexed body line. */
@@ -396,9 +413,10 @@ interface Placed {
 /**
  * Every participant declaration mermaid 13 applies, in source order: those in
  * the head (above the first message, as `zenumlLateAlias` reads it), those in
- * a `group { … }`, and those below the first message with a colour or width,
- * which mermaid applies too. A plain declaration below the first message is
- * a message, and is left out.
+ * a `group { … }` (at any depth), those below the first message with a
+ * colour or width, which mermaid applies too, and those inside a block with
+ * anything but a bare name. A plain declaration below the first message is
+ * a message, and is left out. Statements split at `;`.
  */
 function placedDeclarations(lines: string[], headerLine: number): Placed[] {
   const out: Placed[] = [];
@@ -415,20 +433,23 @@ function placedDeclarations(lines: string[], headerLine: number): Placed[] {
       out.push({ declaration, line, group });
   };
   for (const zen of zenLines(lines)) {
-    const { line, depth } = zen;
-    let { text } = zen;
+    const { line, depth, text: whole } = zen;
     if (open !== undefined) {
-      const close = text.indexOf('}');
-      add(declarations(close === -1 ? text : text.slice(0, close)), line, open);
+      const close = unquotedIndex(whole, '}');
+      add(
+        declarations(close === -1 ? whole : whole.slice(0, close)),
+        line,
+        open,
+      );
       if (close !== -1) open = undefined;
       continue;
     }
-    if (depth > 0 || text === '' || line === headerLine) continue;
-    const group = groupLine(text);
+    if (whole === '' || line === headerLine) continue;
+    const group = groupLine(whole);
     if (group !== undefined) {
       groups++;
       const at = { index: groups, name: unquote(group.name), line };
-      const close = group.inside.indexOf('}');
+      const close = unquotedIndex(group.inside, '}');
       if (close === -1) open = at;
       add(
         declarations(
@@ -439,35 +460,51 @@ function placedDeclarations(lines: string[], headerLine: number): Placed[] {
       );
       continue;
     }
-    if (STARTER_CALL_RE.test(text)) {
-      starter = true;
-      const close = text.indexOf(')');
-      text = close === -1 ? '' : text.slice(close + 1).trim();
-      if (text === '') continue;
-    }
-    if (first !== undefined) {
+    for (let text of statements(whole)) {
+      if (depth > 0) {
+        // Inside a block, a declaration with an annotator, a stereotype,
+        // an alias, a colour or a width applies; a bare name is a message.
+        const units = declarations(text);
+        const lead = units?.[0];
+        if (lead?.prefixed || lead?.alias !== undefined || lead?.styled)
+          add(units, line);
+        continue;
+      }
+      if (STARTER_CALL_RE.test(text)) {
+        starter = true;
+        const close = text.indexOf(')');
+        text = close === -1 ? '' : text.slice(close + 1).trim();
+        if (text === '') continue;
+      }
+      if (first !== undefined) {
+        add(
+          declarations(text)?.filter((d) => d.styled),
+          line,
+        );
+        continue;
+      }
+      if (PREAMBLE_RE.test(text)) continue;
+      const units = declarations(text);
+      if (units === undefined) {
+        first = line;
+        continue;
+      }
+      const [lead] = units;
+      if (
+        lead.prefixed ||
+        lead.alias !== undefined ||
+        lead.styled ||
+        !starter
+      ) {
+        add(units, line);
+        continue;
+      }
+      first = line;
       add(
-        declarations(text)?.filter((d) => d.styled),
+        units.slice(1).filter((d) => d.styled),
         line,
       );
-      continue;
     }
-    if (PREAMBLE_RE.test(text)) continue;
-    const units = declarations(text);
-    if (units === undefined) {
-      first = line;
-      continue;
-    }
-    const [lead] = units;
-    if (lead.prefixed || lead.alias !== undefined || lead.styled || !starter) {
-      add(units, line);
-      continue;
-    }
-    first = line;
-    add(
-      units.slice(1).filter((d) => d.styled),
-      line,
-    );
   }
   return out;
 }

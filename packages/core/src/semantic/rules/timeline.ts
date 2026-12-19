@@ -73,39 +73,70 @@ function continuationLine(lines: string[], from: number): number | undefined {
   return undefined;
 }
 
-// A period line is `period : event : event…`; the colon-separated fields after
-// the first are events. The period slot (field 0) is ignored — a leading-colon
-// continuation line has an empty field 0 by design, not an empty event.
+/**
+ * The separators of a timeline line: each `:` that a space, a tab or the end
+ * of the line follows. A `:` before any other character is event text
+ * (`a ::b` is drawn as written).
+ */
+function separators(raw: string): number[] {
+  const out: number[] = [];
+  for (let p = raw.indexOf(':'); p !== -1; p = raw.indexOf(':', p + 1)) {
+    const after = raw[p + 1];
+    if (after === undefined || after === ' ' || after === '\t') out.push(p);
+  }
+  return out;
+}
+
+// A period line is `period : event : event…`; the fields after the first
+// separator are events. The period slot (field 0) is ignored — a
+// leading-colon continuation line has an empty field 0 by design, not an
+// empty event.
 //
-// mermaid 12 and 13 read an event as `:`, one whitespace character, then the
-// text up to the next `:` or line break. So a line that ends in `:` with
-// nothing after it takes the line break for that whitespace and reads the
+// mermaid 12 and 13 read an event as a separator, one whitespace character,
+// then the text up to the next separator or line break, and reject an event
+// with no text at all (`: : b`, a `:` and a tab at the end of a line). A line
+// that ends in `:` takes the line break for that whitespace and reads the
 // next line as event text: what that line declares (a period, a section) is
-// drawn as an event of this period instead. A blank event any other way
-// (`:` and only spaces after it, or a next line that opens with `:`) is
-// drawn as an empty event bubble.
+// drawn as an event of this period instead, and a blank line or none is a
+// syntax error. An event whose text is only whitespace (`:` and two spaces,
+// or a next line that opens with an indented `:`) is drawn as an empty event
+// bubble. Where mermaid rejects the line, its syntax error is the finding.
 export const timelineEmptyEvent: Rule = {
   id: 'timeline-empty-event',
   appliesTo: isTimeline,
   evaluate: ({ lines, fileLine }) => {
     const findings: RuleFinding[] = [];
     for (let i = 0; i < lines.length; i++) {
-      const trimmed = lines[i].trim();
-      if (!isTimelineEntry(trimmed)) continue;
-      const fields = trimmed.split(':');
-      if (fields.length < 2) continue; // a bare period with no events
-      const hasEmptyEvent = fields
-        .slice(1)
-        .some((event) => event.trim().length === 0);
-      if (!hasEmptyEvent) continue;
-      const raw = lines[i].endsWith('\r') ? lines[i].slice(0, -1) : lines[i];
-      const next = raw.endsWith(':') ? continuationLine(lines, i) : undefined;
-      const nextText = next === undefined ? '' : lines[next].trim();
-      const swallows = nextText !== '' && !nextText.startsWith(':');
+      if (!isTimelineEntry(lines[i].trim())) continue;
+      const raw = lines[i].replace(/\r$/, '');
+      const seps = separators(raw);
+      let blank = false;
+      let rejected = false;
+      let swallowed: number | undefined;
+      seps.forEach((p, k) => {
+        if (p + 1 === raw.length) {
+          // The line break is the whitespace; the next line is the text.
+          const next = continuationLine(lines, i);
+          if (next === undefined) {
+            rejected = true;
+            return;
+          }
+          const line = lines[next].replace(/\r$/, '');
+          const text = line.slice(0, separators(line)[0] ?? line.length);
+          if (text === '') rejected = true;
+          else if (text.trim() === '') blank = true;
+          else swallowed = next;
+          return;
+        }
+        const text = raw.slice(p + 2, seps[k + 1] ?? raw.length);
+        if (text === '') rejected = true;
+        else if (text.trim() === '') blank = true;
+      });
+      if (rejected || (swallowed === undefined && !blank)) continue;
       findings.push({
         message:
-          swallows && next !== undefined
-            ? `time period ends in \`:\` with nothing after it, so mermaid reads line ${fileLine(next + 1)} as more events of this period: what that line declares is drawn as event text. Remove the trailing \`:\`.`
+          swallowed !== undefined
+            ? `time period ends in \`:\` with nothing after it, so mermaid reads line ${fileLine(swallowed + 1)} as more events of this period: what that line declares is drawn as event text. Remove the trailing \`:\`.`
             : 'time period has an empty event (a blank `:` field); it renders as an empty event bubble.',
         line: i + 1,
       });
