@@ -112,6 +112,7 @@ export type RuleId =
   | 'quadrant-missing-x-axis'
   | 'quadrant-missing-y-axis'
   | 'quadrant-duplicate-quadrant'
+  | 'quadrant-color-without-hash'
   | 'c4-duplicate-id'
   | 'c4-undefined-relationship-endpoint'
   | 'c4-undefined-element-style'
@@ -1206,6 +1207,13 @@ export const RULE_METADATA = {
     description:
       'The same quadrant region (`quadrant-1`-`quadrant-4`) labeled more than once; Mermaid keeps only the last',
     docsScope: 'quadrantChart',
+  },
+  'quadrant-color-without-hash': {
+    defaultSeverity: 'warn',
+    description:
+      'A quadrant point or class colour written as hex without `#` (`color: f00`); mermaid 12 writes it into the SVG as is, which is no colour, so the point is drawn black. Mermaid 12 only: mermaid 13 adds the `#` itself. `--fix` adds it',
+    docsScope: 'quadrantChart',
+    majors: [12],
   },
   'c4-duplicate-id': {
     defaultSeverity: 'warn',

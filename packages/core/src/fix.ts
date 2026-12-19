@@ -370,8 +370,50 @@ function fixSequenceLink(line: string): string {
   return sequenceLinkSlip(line)?.fixed ?? line;
 }
 
+/** A quadrant `classDef name` head, before its styles. */
+const QUADRANT_CLASSDEF_HEAD_RE = /^\s*classDef[ \t]+[\w-]+[ \t]+/;
+/** A quadrant point, `label: [x, y]`, through its `]`. */
+const QUADRANT_POINT_HEAD_RE = /^[^\r[\]]*:[ \t]*\[[^\]\r]*\]/;
+/** One style, `color: f00`, whose colour is hex digits with no `#`. */
+const QUADRANT_BARE_HEX_RE =
+  /^([ \t]*(color|stroke-color)[ \t]*:[ \t]*)([\dA-Fa-f]{6}|[\dA-Fa-f]{3})([ \t]*\r?)$/;
+
+/**
+ * The styles of a quadrant point or `classDef` line whose colour is hex with
+ * no `#` (`color: f00`), as the style text, and the line with the `#` added.
+ * mermaid 12 writes such a colour into the SVG as is (`fill="f00"`), which
+ * no browser reads as a colour; mermaid 13 adds the `#` itself.
+ *
+ * @internal — shared with the `quadrant-color-without-hash` rule, so the
+ * rule's report and this fix agree on which styles they mean.
+ */
+export function quadrantBareHexColors(line: string): {
+  styles: string[];
+  fixed: string;
+} {
+  const head =
+    QUADRANT_CLASSDEF_HEAD_RE.exec(line) ?? QUADRANT_POINT_HEAD_RE.exec(line);
+  if (head === null || line.trimStart().startsWith('%%')) {
+    return { styles: [], fixed: line };
+  }
+  const styles: string[] = [];
+  const parts = line.slice(head[0].length).split(',');
+  const fixedParts = parts.map((part) => {
+    const m = QUADRANT_BARE_HEX_RE.exec(part);
+    if (m === null) return part;
+    styles.push(`${m[2]}: ${m[3]}`);
+    return `${m[1]}#${m[3]}${m[4]}`;
+  });
+  return { styles, fixed: head[0] + fixedParts.join(',') };
+}
+
+function fixQuadrantColor(line: string): string {
+  return quadrantBareHexColors(line).fixed;
+}
+
 /** Line fixes for the diagnostics semantic rules raise, by diagram keyword. */
 const RULE_LINE_FIXES: Record<string, ((line: string) => string)[]> = {
+  quadrantChart: [fixQuadrantColor],
   sequenceDiagram: [fixSequenceLink],
   stateDiagram: [fixStateNoteColon],
   'stateDiagram-v2': [fixStateNoteColon],

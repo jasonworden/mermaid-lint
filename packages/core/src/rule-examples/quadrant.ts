@@ -72,4 +72,16 @@ export const quadrantExamples = {
     quadrant-3 Delegate
     Dark mode: [0.2, 0.7]`,
   },
+  'quadrant-color-without-hash': {
+    incorrect: `quadrantChart
+  title Effort vs impact
+  x-axis Low effort --> High effort
+  y-axis Low impact --> High impact
+  Search: [0.3, 0.8] color: f00`,
+    correct: `quadrantChart
+  title Effort vs impact
+  x-axis Low effort --> High effort
+  y-axis Low impact --> High impact
+  Search: [0.3, 0.8] color: #f00`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;

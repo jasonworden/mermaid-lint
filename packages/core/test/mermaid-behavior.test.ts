@@ -3035,4 +3035,24 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
       ).getEdges()[0].arrowTypeStart,
     ).toBe('arrow_point');
   }, 60_000);
+
+  it('draws a quadrant colour without # on mermaid 13 only (quadrant-color-without-hash)', async () => {
+    const body =
+      'quadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.3, 0.5] color: f00, stroke-color: 0f0';
+    // mermaid 12 hands the value to the SVG as written: fill="f00".
+    const point12 = (
+      await probeDb<{
+        getQuadrantData(): { points: { fill: string; strokeColor: string }[] };
+      }>(body)
+    ).getQuadrantData().points[0];
+    expect([point12.fill, point12.strokeColor]).toEqual(['f00', '0f0']);
+    // mermaid 13 adds the #, and draws the point as `color: #f00` does.
+    const circle = async (b: string) =>
+      /<circle[^>]*fill="[^"]*"[^>]*>/.exec(await svg13(b))?.[0];
+    expect(await circle(body)).toContain('fill="#f00" stroke="#0f0"');
+    expect(await circle(body)).toBe(
+      await circle(body.replace('f00', '#f00').replace('0f0', '#0f0')),
+    );
+    expect(await parseWarnings13(body)).toEqual([]);
+  }, 60_000);
 });

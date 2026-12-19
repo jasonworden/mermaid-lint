@@ -86,6 +86,7 @@ import {
 import { packetEmptyLabels, packetNoFields } from './rules/packet.js';
 import { pieDuplicateLabel, pieNoData, pieZeroValue } from './rules/pie.js';
 import {
+  quadrantColorWithoutHash,
   quadrantDuplicatePoint,
   quadrantDuplicateQuadrant,
   quadrantMissingXAxis,
@@ -287,4 +288,5 @@ export const RULES: Rule[] = [
   settingReplaced,
   radarMinAboveMax,
   blockLabelledEdgeStart,
+  quadrantColorWithoutHash,
 ];

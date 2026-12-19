@@ -460,6 +460,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'quadrant-no-points': 'Mermaid: a quadrantChart has no data points',
   'quadrant-missing-x-axis': 'Mermaid: a quadrantChart has no x-axis label',
   'quadrant-missing-y-axis': 'Mermaid: a quadrantChart has no y-axis label',
+  'quadrant-color-without-hash':
+    'Mermaid: a quadrant colour has no #, so mermaid 12 does not draw it',
   'quadrant-duplicate-quadrant':
     'Mermaid: a quadrantChart region is labeled more than once',
   'c4-duplicate-id': 'Mermaid: a C4 element or boundary id is reused',

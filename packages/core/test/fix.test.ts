@@ -455,3 +455,40 @@ describe('sequence link @ (via fixBlockBody)', () => {
     ).toBe('sequenceDiagram\r\n  link A: Docs @ https://x.io\r\n');
   });
 });
+
+describe('quadrant colour without # (via fixBlockBody)', () => {
+  it('puts the # into a point or class colour, keeping the line count', () => {
+    const body =
+      'quadrantChart\n  x-axis Low --> High\n  classDef hot color: ff0000, stroke-color: 0f0, stroke-width: 2px\n  A: [0.3, 0.5] radius: 10, color: f00\n  B:::hot: [0.6, 0.2]';
+    const fixed = fixBlockBody(body);
+    expect(fixed).toBe(
+      'quadrantChart\n  x-axis Low --> High\n  classDef hot color: #ff0000, stroke-color: #0f0, stroke-width: 2px\n  A: [0.3, 0.5] radius: 10, color: #f00\n  B:::hot: [0.6, 0.2]',
+    );
+    expect(fixed.split('\n')).toHaveLength(body.split('\n').length);
+    expect(fixBlockBody(fixed)).toBe(fixed);
+  });
+
+  it('keeps CRLF, comments, labels, frontmatter and other types as they are', () => {
+    expect(
+      fixBlockBody('quadrantChart\r\n  A: [0.3, 0.5] color: f00\r\n'),
+    ).toBe('quadrantChart\r\n  A: [0.3, 0.5] color: #f00\r\n');
+    for (const body of [
+      'quadrantChart\n  %% A: [0.3, 0.5] color: f00',
+      'quadrantChart\n  A: [0.3, 0.5] color: #f00',
+      'quadrantChart\n  A: [0.3, 0.5] color: red',
+      'quadrantChart\n  A: [0.3, 0.5] color: f00f',
+      'quadrantChart\n  title color: f00',
+      'quadrantChart\n  x-axis color: abc --> High',
+      'flowchart LR\n  A: [0.3, 0.5] color: f00',
+    ]) {
+      expect(fixBlockBody(body)).toBe(body);
+    }
+    expect(
+      fixBlockBody(
+        '---\ntitle: "A: [0.3, 0.5] color: f00"\n---\nquadrantChart\n  A: [0.3, 0.5] color: f00',
+      ),
+    ).toBe(
+      '---\ntitle: "A: [0.3, 0.5] color: f00"\n---\nquadrantChart\n  A: [0.3, 0.5] color: #f00',
+    );
+  });
+});

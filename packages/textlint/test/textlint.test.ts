@@ -223,6 +223,14 @@ describe('@mermaid-lint/textlint — autofix (--fix)', () => {
     );
   });
 
+  it('puts the # into a quadrant colour', async () => {
+    const md =
+      '```mermaid\nquadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.3, 0.5] color: f00\n```\n';
+    expect(await fix(md)).toBe(
+      '```mermaid\nquadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.3, 0.5] color: #f00\n```\n',
+    );
+  });
+
   it('fixes every bad line in one block (multiple arrows)', async () => {
     const md = '```mermaid\nflowchart LR\n  A -> B\n  C -> D\n```\n';
     expect(await fix(md)).toBe(

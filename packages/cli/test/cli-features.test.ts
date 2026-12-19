@@ -56,6 +56,22 @@ describe('mermaid-lint CLI', () => {
       expect(run(['--strict', file], dir).status).toBe(0);
     });
 
+    it('puts the # into a quadrant colour, and lints it clean', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      const file = join(dir, 'test.md');
+      const before =
+        '```mermaid\nquadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.3, 0.5] color: f00, stroke-color: 0f0\n```\n';
+      writeFileSync(file, before);
+      const r = run(['--fix', file], dir);
+      expect(r.status).toBe(0);
+      const after = readFileSync(file, 'utf8');
+      expect(after).toBe(
+        '```mermaid\nquadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.3, 0.5] color: #f00, stroke-color: #0f0\n```\n',
+      );
+      expect(after.split('\n')).toHaveLength(before.split('\n').length);
+      expect(run(['--strict', file], dir).status).toBe(0);
+    });
+
     it('fixes a gantt excludes word mermaid ignores, and lints it clean', () => {
       const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
       const file = join(dir, 'test.mmd');

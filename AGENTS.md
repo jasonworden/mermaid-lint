@@ -531,7 +531,8 @@ Workflow rules:
   that for every rule, so an example cannot drift from what the rule does.
   A rule that mermaid 13 makes moot runs on mermaid 12 only (`majors` in
   `rules.ts`; `checkSemantics` skips it for a block 13 validates): three flag
-  what 13 rejects itself (`INCORRECT_DOES_NOT_PARSE` in that test). On 13
+  what 13 rejects itself (`INCORRECT_DOES_NOT_PARSE` in that test), and
+  one what 13 draws right (`DRAWN_RIGHT_BY_13`). On 13
   their `incorrect` gets the syntax error alone, and the test holds that on
   mermaid 12 the rule is its only report. `frontmatter-must-be-first` flags
   what 13 draws and 12 does not, so it runs on both and is `off` by default

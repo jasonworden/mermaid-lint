@@ -256,6 +256,7 @@ differs on 13:
 | `c4-undefined-relationship-endpoint` | Rejected by mermaid itself; the rule runs on 12 only |
 | `sankey-self-loop` | Rejected by mermaid itself; the rule runs on 12 only |
 | `xychart-no-series` | Rejected by mermaid itself; the rule runs on 12 only |
+| `quadrant-color-without-hash` | mermaid 13 adds the `#` and draws the colour; the rule runs on 12 only (its `--fix` still adds the `#`, which 13 draws the same) |
 | `frontmatter-must-be-first` | Not a defect: mermaid reads the frontmatter and draws the diagram; the rule is `off` by default on 13, and when turned on says mermaid 12 and older do not read it |
 | `eventmodeling-invalid-flow` | Also a mermaid warning (`EVENTMODELING_INVALID_SOURCE`); the message says 13 draws the flow |
 | `eventmodeling-undefined-frame` | Reported by mermaid (`mermaid/EVENTMODELING_UNKNOWN_SOURCE`); the rule is `off` by default on 13, and when turned on its message says 13 warns, where 12 drops the relation silently |
@@ -271,6 +272,7 @@ differs on 13:
 | `venn-non-positive-size` | Reports a size of `0` alone: mermaid reports a negative size (`mermaid/VENN_INVALID_SIZE`) and lays it out as 0, and a size too large to lay out |
 | `wardley-undefined-component` | Reported by mermaid (`mermaid/WARDLEY_LINK_DROPPED`, `mermaid/WARDLEY_UNKNOWN_TARGET`, `mermaid/WARDLEY_EVOLVE_PIPELINE_COMPONENT`); the rule is `off` by default on 13, and when turned on its message says 13 warns, where 12 drops the link or arrow silently |
 | `sankey-non-positive-value` | Reports a value of `0` alone: mermaid reports a negative or blank value (`mermaid/SANKEY_INVALID_VALUE`), and one that is not a number |
+| `radar-min-above-max` | Reports a `min` equal to `max` on 12 alone: 13 warns about it itself (`mermaid/RADAR_EMPTY_RANGE`) |
 | `gantt-undefined-dependency` | mermaid starts the task at midnight today, not at the chart start |
 | `kanban-duplicate-column` | mermaid folds the columns into one rather than repeating their cards |
 | `kanban-duplicate-task-id` | mermaid gives the two cards different ids in the SVG |
@@ -282,11 +284,12 @@ differs on 13:
 | `embedded-config-ignored` | New for 13, which embeds diagrams; runs on 13 only |
 | `unclosed-acc-descr` | Leaves an xychart's unclosed `accDescr {` to mermaid, which reports it (`mermaid/XYCHART_UNCLOSED_DESCRIPTION`); 12 drops the rest of the chart silently |
 
-The other 96 rules report the same on 13 as on 12.
+The other 95 rules report the same on 13 as on 12.
 
 - **Runs on 12 only.** A rule that 13 makes moot is skipped for a block 13
   validates (`majors` in `packages/core/src/rules.ts`, and in `explain_rule`).
-  For the three that 13 rejects, the syntax error is the report.
+  For the three that 13 rejects, the syntax error is the report;
+  `quadrant-color-without-hash` names what 13 draws correctly.
 - **Off by default on 13.** `frontmatter-must-be-first` names no defect on 13
   but one on 12 and older, so on 13 it runs only where `rules` turns it on
   (`offByDefaultOn` in `packages/core/src/rules.ts`, and in `explain_rule`), as

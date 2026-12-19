@@ -343,6 +343,8 @@ is never cached.
   [`keyword-case-ignored`](semantic-rules.md)).
 - Put the `@` into a sequence `link` that has none, or a blank before it,
   where the address is plain ([`sequence-link-label-cut`](semantic-rules.md)).
+- Put the `#` into a quadrant colour written without one (`color: f00`),
+  which mermaid 12 does not draw ([`quadrant-color-without-hash`](semantic-rules.md)).
 - Close unclosed Markdown code fences when the CLI owns the file rewrite.
 
 Other semantic findings are reported but never auto-changed.
