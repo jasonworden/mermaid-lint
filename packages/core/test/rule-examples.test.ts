@@ -172,21 +172,22 @@ describe.each(RULE_GROUPS.map((group) => [group.title, group] as const))(
         });
       }
 
-      // A rule for mermaid 13 alone checks a diagram only 13 draws (ZenUML,
-      // an embedded diagram), which mermaid 12 rejects.
       const on12 = majors === undefined || majors.includes(12);
 
-      it('incorrect: mermaid 12 accepts it unless the rule is for 13 alone, and a rule for 12 alone is the only report there', async () => {
-        expect((await validateWithMermaid12(examples.incorrect)).ok).toBe(on12);
-        if (on13) return;
-        const diagnostics = await lint(
-          examples.incorrect,
-          onlyRule(ruleId),
-          12,
+      it('incorrect: mermaid 12 accepts it unless the rule is for 13 alone, and there it reports only a rule that runs on 12', async () => {
+        const accepted = (await validateWithMermaid12(examples.incorrect)).ok;
+        // A rule for mermaid 13 alone need only be reported on 13 (above):
+        // its example may use what only 13 draws (ZenUML, an embedded
+        // diagram), which mermaid 12 rejects, or what 12 draws another way.
+        if (on12) expect(accepted).toBe(true);
+        if (!accepted) return;
+        const ids = new Set(
+          (await lint(examples.incorrect, onlyRule(ruleId), 12)).map(
+            (d) => d.ruleId,
+          ),
         );
-        expect([...new Set(diagnostics.map((d) => d.ruleId))]).toEqual([
-          ruleId,
-        ]);
+        if (!on13) expect([...ids]).toEqual([ruleId]);
+        if (!on12) expect(ids.has(ruleId)).toBe(false);
       });
 
       it('runs on mermaid 13 unless it is one of the rules 13 made moot', () => {
