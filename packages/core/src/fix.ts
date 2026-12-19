@@ -263,7 +263,7 @@ export function caseSlips(
   } else if (C4_TYPES.has(type)) {
     fixed = outsideQuotes(fixed, (part) =>
       part.replace(
-        /\$([A-Za-z][A-Za-z0-9]*)(?=\s*=)/g,
+        /\$([A-Za-z][A-Za-z0-9]*)(?![A-Za-z0-9])(?=\s*=)/g,
         (whole, name: string) => {
           const to = C4_NAMES.get(name.toLowerCase());
           return to === undefined
@@ -274,10 +274,12 @@ export function caseSlips(
     );
   } else if (type === 'venn-beta' && /^\s*style\s/i.test(fixed)) {
     fixed = outsideQuotes(fixed, (part) =>
-      part.replace(/([A-Za-z][\w-]*)(?=\s*:)/g, (key: string) =>
-        VENN_STYLE_KEYS.has(key.toLowerCase())
-          ? take(key, key.toLowerCase(), ', so it does not draw that style')
-          : key,
+      part.replace(
+        /(?<![\w-])([A-Za-z][\w-]*)(?![\w-])(?=\s*:)/g,
+        (key: string) =>
+          VENN_STYLE_KEYS.has(key.toLowerCase())
+            ? take(key, key.toLowerCase(), ', so it does not draw that style')
+            : key,
       ),
     );
   }

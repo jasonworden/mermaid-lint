@@ -253,12 +253,12 @@ function lexedDirection(
 
 /** A line that is a direction statement and nothing else. */
 const BARE_DIRECTION_RE =
-  /^\s*direction[ \t]+(?:TB|BT|RL|LR|TD)[ \t]*;?[ \t]*(?:%%.*)?\r?$/;
+  /^\s*direction[ \t]+(?:TB|BT|RL|LR|TD)[ \t]*(?:;[ \t]*)?(?:%%.*)?\r?$/;
 
 /** What opens and closes a container that a stray direction lays out. */
 const SUBGRAPH_OPEN_RE = /^\s*subgraph\b/;
 const FLOW_OPEN_RE = /^\s*flow\b/;
-const FLOW_END_RE = /^\s*end\s*;?\s*(?:%%.*)?\r?$/;
+const FLOW_END_RE = /^\s*end[ \t]*(?:;[ \t]*)?(?:%%.*)?\r?$/;
 const STATE_OPEN_RE = /^\s*state\s+.*\{\s*(?:%%.*)?\r?$/;
 const BLOCK_CLOSE_RE = /^\s*\}/;
 /** A state note whose text runs on to `end note`. */
@@ -507,7 +507,7 @@ export const trailingCommentDrawn: Rule = {
             while (next < lines.length && lines[next].trim() === '') next++;
             const member = CLASS_MEMBER_LINE_RE.exec(lines[next] ?? '');
             if (member !== null && next === i + 1) {
-              const target = /(\S+)\s*$/.exec(pre)?.[1] ?? '';
+              const target = pre.trimEnd().split(/\s+/).pop() ?? '';
               findings.push({
                 message: `mermaid reads \`${comment}\` and the next line into this relation, and draws a class "${target}${member[1]}" in place of ${target}: a \`%%\` comment is only a comment on a line of its own. Move it to the line above.`,
                 line: i + 1,

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { extractMermaidBlocks } from '../../src/extract.js';
+import { fixBlockBody } from '../../src/fix.js';
 import { RULE_DEFAULTS, resolveRules } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
 import { checkSemantics } from '../../src/semantic/index.js';
@@ -941,5 +942,75 @@ describe('keyword-case-ignored rule', () => {
     expect(
       find('xychart-beta Horizontal\n  bar [1]', 'xychart-beta', 12),
     ).toHaveLength(1);
+  });
+});
+
+describe('the rules and fixes for dropped or misread text on long lines', () => {
+  // Each regex these rules and `fixBlockBody` run is linear: a 50,000
+  // character line of word characters, blanks or separators, with no match
+  // at the end, takes well under a second.
+  const run = 50_000;
+  const words = 'a'.repeat(run);
+  const blanks = ' '.repeat(run);
+  const lines = [
+    words,
+    `${words} x`,
+    `style A ${words}`,
+    `style A ${'a-'.repeat(run / 2)} x`,
+    `Person(a, "A", \$${words} x)`,
+    `excludes ${words} %%`,
+    `direction LR${blanks}x`,
+    `end${blanks}x`,
+    `note left of A:${words}`,
+    `state "d" as A : ${words}`,
+    `A <|-- ${words} %% c`,
+    `${'-- '.repeat(run / 3)}%% c`,
+    `accDescr {${blanks}x`,
+    `%%{${words}`,
+    `xychart ${words}`,
+  ];
+  const types = [
+    'flowchart LR',
+    'agentflow',
+    'classDiagram',
+    'stateDiagram-v2',
+    'sequenceDiagram',
+    'gantt',
+    'venn-beta',
+    'C4Context',
+    'xychart',
+    'requirementDiagram',
+    'mindmap',
+  ];
+
+  // These rules only: some older flowchart rules take about half a second on
+  // the `-- -- ...` line by themselves.
+  const mine = Object.fromEntries(
+    Object.keys(RULE_DEFAULTS).map((id) => [
+      id,
+      [
+        'direction-text-drops-line',
+        'unclosed-acc-descr',
+        'trailing-comment-drawn',
+        'state-truncated-text',
+        'gantt-ignored-exclude',
+        'keyword-case-ignored',
+      ].includes(id)
+        ? 'warn'
+        : 'off',
+    ]),
+  ) as ResolvedRules;
+
+  it('checks and fixes each in well under a second', () => {
+    for (const header of types) {
+      for (const line of lines) {
+        const body = `${header}\n  ${line}\n  Cat : +int age`;
+        const start = performance.now();
+        checkSemantics(block(body, header.split(' ')[0]), mine);
+        fixBlockBody(body);
+        const took = performance.now() - start;
+        expect(took, `${header}: ${line.slice(0, 30)}`).toBeLessThan(500);
+      }
+    }
   });
 });
