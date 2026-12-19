@@ -110,7 +110,7 @@ const EXPECTED: Record<string, Partial<Record<Outcome, number>>> = {
   'eventmodeling-undefined-frame': { mermaidOnly: 3 },
   'gitgraph-duplicate-commit-id': { mermaidOnly: 1, oursOnly: 1 },
   'pie-duplicate-label': { mermaidOnly: 3, oursOnly: 1 },
-  'radar-curve-length-mismatch': { mermaidOnly: 5 },
+  'radar-curve-length-mismatch': { mermaidOnly: 5, oursOnMoreLines: 2 },
   'railroad-duplicate-rule': { mermaidOnly: 3 },
   'requirement-duplicate-name': { oursOnly: 1 },
   'requirement-undefined-reference': { mermaidOnly: 1 },

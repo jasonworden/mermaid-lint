@@ -420,11 +420,7 @@
     "rule": "radar-curve-length-mismatch",
     "name": "three bad curves",
     "body": "radar-beta\n  axis A, B, C\n  curve x{1, 2}\n  curve y{1}\n  curve z{1, 2, 3, 4}\n",
-    "mermaid": [
-      ["RADAR_CURVE_SKIPPED", 3],
-      ["RADAR_CURVE_SKIPPED", 4],
-      ["RADAR_CURVE_SKIPPED", 5]
-    ],
+    "mermaid": [["RADAR_CURVE_SKIPPED", 3]],
     "ours": [3, 4, 5]
   },
   {
@@ -480,8 +476,15 @@
     "rule": "radar-curve-length-mismatch",
     "name": "good curve then two bad ones",
     "body": "radar-beta\n  axis A, B, C\n  curve x{1, 2, 3}\n  curve y{1, 2}\n  curve z{4}\n",
-    "mermaid": [["RADAR_CURVE_SKIPPED", 4], ["RADAR_CURVE_SKIPPED", 5]],
+    "mermaid": [["RADAR_CURVE_SKIPPED", 4]],
     "ours": [4, 5]
+  },
+  {
+    "rule": "radar-curve-length-mismatch",
+    "name": "axis declared after the short curve",
+    "body": "radar-beta\n  curve x{1, 2}\n  axis A, B, C\n",
+    "mermaid": [["RADAR_CURVE_SKIPPED", 2]],
+    "ours": [2]
   },
   {
     "rule": "railroad-duplicate-rule",

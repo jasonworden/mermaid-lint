@@ -114,13 +114,14 @@ function rangeOf(v: unknown): { start: number; end: unknown } | undefined {
  * A code is listed only once it is checked, because other codes put context
  * after the warning, where the order alone would read it as an occurrence:
  * `RADAR_EMPTY_RANGE` warns at `max 2` and lists the `min 2` option, and
- * `TREEMAP_TRAILING_BLANK` lists "the row it indents". A code that is not
+ * `TREEMAP_TRAILING_BLANK` lists "the row it indents", and
+ * `RADAR_CURVE_SKIPPED` lists the first axis after its skipped curves, which
+ * is later in the text when `axis` follows them. A code that is not
  * listed loses nothing it had: its warning is reported at its own range.
  */
 const LISTS_OCCURRENCES: ReadonlySet<string> = new Set([
   'EVENTMODELING_INVALID_SOURCE',
   'EVENTMODELING_UNKNOWN_SOURCE',
-  'RADAR_CURVE_SKIPPED',
   'REQUIREMENT_DUPLICATE',
   'REQUIREMENT_SHARED_NAME',
   'REQUIREMENT_UNKNOWN_NODE',
