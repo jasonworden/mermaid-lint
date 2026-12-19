@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.19.0
+
+- Each of mermaid 13's own warnings is now reported once per defect, under
+  the id `mermaid/` and mermaid's code, which leads the message
+  (`mermaid/STYLE_UNKNOWN_NODE: Style applied to unknown node "pay". ...`).
+  Three bad values in one sankey diagram are three diagnostics, each at its
+  own line.
+- The mermaid-lint config's `rules` can set one code on its own
+  (`"mermaid/STYLE_UNKNOWN_NODE": "off"`), and a suppression directive can
+  name it; `mermaid-warnings` still switches every code.
+
 ## 0.18.0
 
 - Diagrams are now validated with mermaid 13, the version the extension
