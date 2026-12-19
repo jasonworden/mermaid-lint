@@ -498,6 +498,32 @@ describe('MERMAID_WARNING_OVERLAPS', () => {
   }
 });
 
+describe("a warning's related entries", () => {
+  const mermaidFindings = async (body: string) =>
+    (await lintMarkdown('a.mmd', body))
+      .filter((d) => d.ruleId.startsWith('mermaid/'))
+      .map((d) => [d.line, d.ruleId]);
+
+  it('reports the other occurrences of a code that lists them', async () => {
+    expect(
+      await mermaidFindings('sankey-beta\n\nA,B,abc\nB,C,10\nC,D,xyz\n'),
+    ).toEqual([
+      [3, 'mermaid/SANKEY_INVALID_VALUE'],
+      [5, 'mermaid/SANKEY_INVALID_VALUE'],
+    ]);
+  });
+
+  it('reports a code that is not checked once, though it lists a later place', async () => {
+    // RADAR_EMPTY_RANGE is raised at `max 2` and lists the `min 2` option
+    // after it, which is context and not a second defect.
+    expect(
+      await mermaidFindings(
+        'radar-beta\n  axis A, B, C\n  curve one{1, 2, 3}\n  max 2\n  min 2\n',
+      ),
+    ).toEqual([[4, 'mermaid/RADAR_EMPTY_RANGE']]);
+  });
+});
+
 describe('a mapped warning whose key names a keyword', () => {
   it('matches the keyword in any case, so a repeat is reported once', async () => {
     for (const [body, ruleId] of [

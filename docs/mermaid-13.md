@@ -77,7 +77,10 @@ docs/flow.mmd:3:9: warning: mermaid/STYLE_UNKNOWN_NODE: Style applied to unknown
   each at its own line, with its own message. Three bad sankey values are
   three findings, each naming its value, not one that counts them. Where
   mermaid also points at where a repeated name was first declared, that is
-  not reported (#439 tracks showing it).
+  not reported (#439 tracks showing it). mermaid does not say which of the
+  two a listed place is, so this holds for the codes checked so far
+  (eventmodeling, radar curves, requirement, sankey, venn and wardley); any
+  other code is one finding, where mermaid raised it.
 - **One code at a time.** A code's id is a `rules` key like a rule's, and its
   setting wins over `mermaid-warnings` either way: a code set to `"warn"` is
   reported while `mermaid-warnings` is `"off"`, and a code set to `"off"` is

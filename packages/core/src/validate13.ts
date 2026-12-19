@@ -107,6 +107,32 @@ function rangeOf(v: unknown): { start: number; end: unknown } | undefined {
 }
 
 /**
+ * The codes whose `related` entries open with the defect's other occurrences
+ * (see {@link positionedWarnings}), each checked on mermaid 13.0.0 by the
+ * cases in `test/fixtures/mermaid-warning-coverage.json`.
+ *
+ * A code is listed only once it is checked, because other codes put context
+ * after the warning, where the order alone would read it as an occurrence:
+ * `RADAR_EMPTY_RANGE` warns at `max 2` and lists the `min 2` option, and
+ * `TREEMAP_TRAILING_BLANK` lists "the row it indents". A code that is not
+ * listed loses nothing it had: its warning is reported at its own range.
+ */
+const LISTS_OCCURRENCES: ReadonlySet<string> = new Set([
+  'EVENTMODELING_INVALID_SOURCE',
+  'EVENTMODELING_UNKNOWN_SOURCE',
+  'RADAR_CURVE_SKIPPED',
+  'REQUIREMENT_DUPLICATE',
+  'REQUIREMENT_SHARED_NAME',
+  'REQUIREMENT_UNKNOWN_NODE',
+  'SANKEY_INVALID_VALUE',
+  'VENN_DUPLICATE',
+  'VENN_INVALID_SIZE',
+  'WARDLEY_EVOLVE_PIPELINE_COMPONENT',
+  'WARDLEY_LINK_DROPPED',
+  'WARDLEY_UNKNOWN_TARGET',
+]);
+
+/**
  * The warnings in what `parse` or `renderSync` returned, one per occurrence
  * of a defect, with their offsets turned into lines and columns of `text`.
  *
@@ -126,6 +152,10 @@ function rangeOf(v: unknown): { start: number; end: unknown } | undefined {
  *   occurrence at line 5 and context at lines 2 and 3), which is why order
  *   decides and not the position alone. Context is not reported yet; #439
  *   tracks showing it ("first on line N", SARIF `relatedLocations`).
+ *
+ * Nothing in an entry says which of the two it is, so later occurrences are
+ * read only for the codes in {@link LISTS_OCCURRENCES}. For any other code
+ * the warning is one finding, at its own range.
  *
  * Only a warning with a `range` is kept. `renderSync` also returns what the
  * renderer warns about (`GANTT_UNKNOWN_TASK`, `STYLE_VALUE_DROPPED`), with no
@@ -155,7 +185,12 @@ function positionedWarnings(result: unknown, text: string): Mermaid13Warning[] {
       }
       if (at.start === range.start && at.end === range.end) {
         message = sentence(r.message);
-      } else if (!context && at.start > range.start && at.start >= last) {
+      } else if (
+        !context &&
+        LISTS_OCCURRENCES.has(code) &&
+        at.start > range.start &&
+        at.start >= last
+      ) {
         last = at.start;
         later.push({
           code,
