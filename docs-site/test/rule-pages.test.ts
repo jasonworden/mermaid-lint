@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { ALL_RULE_IDS, explainRule } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import {
@@ -15,6 +17,27 @@ describe('rule pages', () => {
     for (const page of pages) {
       expect(page.title).toBe(page.slug.slice('rules/'.length));
       expect(page.description).not.toContain('`');
+    }
+  });
+
+  it("links every page's source and tests to files that exist", async () => {
+    const root = fileURLToPath(new URL('../../', import.meta.url));
+    const blob = 'https://github.com/jasonworden/mermaid-lint/blob/main/';
+    for (const page of await rulePages()) {
+      const links = [
+        ...page.body.matchAll(/\[(source|tests)\]\(([^)]+)\)/g),
+      ].map(([, label, url]) => ({ label, url }));
+      expect(
+        links.map((l) => l.label),
+        page.slug,
+      ).toEqual(['source', 'tests']);
+      for (const { url } of links) {
+        expect(url.startsWith(blob), url).toBe(true);
+        const file = url.slice(blob.length);
+        expect(existsSync(`${root}${file}`), `${page.slug}: ${file}`).toBe(
+          true,
+        );
+      }
     }
   });
 

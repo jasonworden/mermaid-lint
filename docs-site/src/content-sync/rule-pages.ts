@@ -108,16 +108,31 @@ async function example(source: string, rendersAs: string): Promise<string> {
   return `${code}\n\n${rendersAs}\n\n${fence('mermaid', source)}`;
 }
 
+/**
+ * The files that hold a group's rules and their tests. Most groups are a
+ * diagram type's module under `semantic/rules/`; two are not.
+ */
+const GROUP_SOURCES: Readonly<Record<string, { rule: string; tests: string }>> =
+  {
+    suppressions: {
+      rule: 'packages/core/src/suppress.ts',
+      tests: 'packages/core/test/suppress.test.ts',
+    },
+    // `mermaid-warnings` reports what mermaid 13 returns; its logic lives in
+    // the mermaid 13 backend, not in a semantic rule module.
+    mermaid: {
+      rule: 'packages/core/src/validate13.ts',
+      tests: 'packages/core/test/validate13.test.ts',
+    },
+  };
+
 function sourceFiles(groupId: string): { rule: string; tests: string } {
-  return groupId === 'suppressions'
-    ? {
-        rule: 'packages/core/src/suppress.ts',
-        tests: 'packages/core/test/suppress.test.ts',
-      }
-    : {
-        rule: `packages/core/src/semantic/rules/${groupId}.ts`,
-        tests: `packages/core/test/semantic/${groupId}.test.ts`,
-      };
+  return (
+    GROUP_SOURCES[groupId] ?? {
+      rule: `packages/core/src/semantic/rules/${groupId}.ts`,
+      tests: `packages/core/test/semantic/${groupId}.test.ts`,
+    }
+  );
 }
 
 /** The page for one rule, at `rules/<ruleId>`. */
