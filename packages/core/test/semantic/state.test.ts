@@ -207,6 +207,8 @@ describe('state-truncated-text rule', () => {
       'stateDiagram-v2\n  state "d" as A : x #58; y\n  A --> B',
       'stateDiagram-v2\n  state "a:b" as A : x\n  A --> B',
       'stateDiagram-v2\n  A : x : y\n  A --> B : go : now',
+      // A second `:` is a syntax error, spaced or not: that covers it.
+      'stateDiagram-v2\n  A --> B\n  note right of A:12:30',
     ]) {
       expect(lines(body), body).toEqual([]);
     }

@@ -1,3 +1,4 @@
+import { ruleDiagramType } from './explain/diagram-types.js';
 import {
   ALL_FENCE_MARKERS,
   type FenceMarker,
@@ -12,6 +13,13 @@ import {
   type RuleId,
   severityOn,
 } from './rules.js';
+import {
+  EMBED_AFTER_SEMICOLON,
+  EMBED_HOSTS,
+  MAX_EMBED_DEPTH,
+  findEmbeddedDiagrams,
+  foldedIds,
+} from './semantic/embedded.js';
 import {
   type Directive,
   type SuppressionIndex,
@@ -106,14 +114,16 @@ function fixSequenceColons(body: string): string {
  * A note's text run straight on from `note left of A:`. mermaid reads the
  * character after the `:` as part of the note's header and drops it, so the
  * note `note left of A:hi` reads "i"; a blank after the `:` keeps it. An id
- * in quotes is left alone (mermaid 12 rejects it). Captures [1]=everything
+ * in quotes is left alone (mermaid 12 rejects it), and so is a text with a
+ * `:` of its own (`note right of A:12:30`), which mermaid rejects with or
+ * without the blank, so the syntax error covers it. Captures [1]=everything
  * through the `:`, [2]=the text, [3]=a CRLF line's `\r`.
  *
  * @internal — shared with the `state-truncated-text` rule, so the rule's
  * report and this fix agree on which lines they mean.
  */
 export const STATE_NOTE_TIGHT_COLON_RE =
-  /^(\s*note\s+(?:left|right)\s+of\s+[^\s:"]+:)(\S.*?)(\r?)$/;
+  /^(\s*note\s+(?:left|right)\s+of\s+[^\s:"]+:)([^\s:][^:]*?)(\r?)$/;
 
 /**
  * A gantt `excludes` line. mermaid lower-cases its list, splits it on blanks
@@ -503,50 +513,123 @@ function ruleReports(ctx: FixContext, rule: RuleId): boolean {
   return severity !== 'off' && (!ctx.errorsOnly || severity === 'error');
 }
 
+/** Whether a directive suppresses `rule` on a 1-indexed host body line. */
+type IsSuppressed = (rule: RuleId, line: number) => boolean;
+
 /**
  * Apply each rule-backed fix whose rule reports, on the lines it would
  * report: every line but a leading frontmatter block (and `%%` lines, for a
  * fix that does not read them), where no directive suppresses the rule.
+ * `type` is the type as the rules key on it (`ruleDiagramType`).
  */
-function applyRuleFixes(body: string, type: string, ctx: FixContext): string {
+function applyRuleFixes(
+  lines: readonly string[],
+  type: string,
+  ctx: FixContext,
+  suppressed: IsSuppressed,
+): string[] {
   const fixes = RULE_FIXES.filter(
     (f) => f.appliesTo(type) && ruleReports(ctx, f.rule),
   );
-  if (fixes.length === 0) return body;
-  const lines = body.split('\n');
-  const frontmatter = locateFrontmatter(lines);
+  if (fixes.length === 0) return [...lines];
+  const frontmatter = locateFrontmatter([...lines]);
   const bodyStart = frontmatter ? frontmatter.end + 1 : 0;
-  // Built only when a fix would change a line; directives are `%%` lines,
-  // which no fix changes but a directive's key.
-  let index: SuppressionIndex | undefined;
-  const suppressed = (rule: RuleId, line: number): boolean => {
-    index ??= buildSuppressionIndex(lines, ctx.fileDirectives);
-    return index.isSuppressed(rule, line);
-  };
-  return lines
-    .map((line, i) => {
-      if (i < bodyStart) return line;
-      const comment = line.trimStart().startsWith('%%');
-      let out = line;
-      for (const fix of fixes) {
-        if (comment && !fix.readsComments) continue;
-        const next = fix.fixLine(out, type);
-        if (next !== out && !suppressed(fix.rule, i + 1)) out = next;
-      }
-      return out;
-    })
-    .join('\n');
+  return lines.map((line, i) => {
+    if (i < bodyStart) return line;
+    const comment = line.trimStart().startsWith('%%');
+    let out = line;
+    for (const fix of fixes) {
+      if (comment && !fix.readsComments) continue;
+      const next = fix.fixLine(out, type);
+      if (next !== out && !suppressed(fix.rule, i + 1)) out = next;
+    }
+    return out;
+  });
 }
 
 function fixBody(body: string, type: string, ctx: FixContext): string {
-  let out = body;
+  const lines = body.split('\n');
+  // Built only when a fix would change a line, over the whole body as the
+  // linter builds it, so a directive inside an embedded diagram counts too.
+  let index: SuppressionIndex | undefined;
+  const suppressed: IsSuppressed = (rule, line) => {
+    index ??= buildSuppressionIndex(lines, ctx.fileDirectives);
+    return index.isSuppressed(rule, line);
+  };
+  return fixLines(lines, type, ctx, 0, suppressed).join('\n');
+}
+
+/**
+ * The fixes for one diagram's lines, of type `type` as written. On mermaid
+ * 13 a flowchart or state diagram may embed whole diagrams (see
+ * `semantic/embedded.ts`), read as the semantic pass reads them: the host's
+ * fixes never touch a block's lines, and each inner diagram gets its own
+ * type's fixes, at the host's lines and indentation. A folded block, or one
+ * nested deeper than mermaid allows, is left as it is, as its rules never
+ * read it.
+ */
+function fixLines(
+  lines: readonly string[],
+  type: string,
+  ctx: FixContext,
+  depth: number,
+  suppressed: IsSuppressed,
+): string[] {
+  // The rules key on one spelling per type (`venn` is `venn-beta`), so the
+  // fixes that share their recognisers do too.
+  const ruleType = ruleDiagramType(type, ctx.major);
+  const embeds =
+    ctx.major >= 13 && EMBED_HOSTS.has(ruleType)
+      ? findEmbeddedDiagrams([...lines], EMBED_AFTER_SEMICOLON.has(ruleType))
+      : [];
+  // The host's own lines, each block's (opener to close) blanked.
+  const own = [...lines];
+  for (const e of embeds) {
+    for (let n = e.opener - 1; n < e.close; n++) own[n] = '';
+  }
+  let body = own.join('\n');
   if (ctx.syntax && (type === 'flowchart' || type === 'graph')) {
-    out = normalizeFlowchartArrows(out);
+    body = normalizeFlowchartArrows(body);
   }
   if (ctx.syntax && type === 'sequenceDiagram') {
-    out = fixSequenceColons(out);
+    body = fixSequenceColons(body);
   }
-  return applyRuleFixes(out, type, ctx);
+  const fixed = applyRuleFixes(body.split('\n'), ruleType, ctx, suppressed);
+  if (embeds.length === 0) return fixed;
+
+  const out = [...lines];
+  const inBlock = new Set<number>();
+  for (const e of embeds) {
+    for (let n = e.opener - 1; n < e.close; n++) inBlock.add(n);
+  }
+  for (let n = 0; n < out.length; n++) if (!inBlock.has(n)) out[n] = fixed[n];
+  if (depth >= MAX_EMBED_DEPTH) return out;
+
+  // As the host reads its lines: each block replaced by its node.
+  const hostView = [...own];
+  for (const e of embeds) hostView[e.opener - 1] = e.hostLine;
+  const folded = foldedIds(hostView);
+  for (const e of embeds) {
+    if (folded.has(e.nodeId)) continue;
+    const inner = e.body.split('\n');
+    const innerFixed = fixLines(
+      inner,
+      detectBlockType(e.body),
+      ctx,
+      depth + 1,
+      (rule, line) => suppressed(rule, line + e.opener),
+    );
+    innerFixed.forEach((line, k) => {
+      if (line === inner[k]) return;
+      // The inner body is the block's lines with their common indentation
+      // removed: put it back. A changed line was not blank, so it is the
+      // host's line with that indentation cut off.
+      const written = lines[e.opener + k];
+      out[e.opener + k] =
+        written.slice(0, written.length - inner[k].length) + line;
+    });
+  }
+  return out;
 }
 
 function fixMarkdown(

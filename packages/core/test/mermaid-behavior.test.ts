@@ -2590,6 +2590,14 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
           ),
       ),
     ).toEqual(['ello']);
+    // A second `:` in a note's text is an error on both majors, spaced or
+    // not, so the rule leaves that line to the syntax error.
+    for (const body of [
+      'stateDiagram-v2\n  A --> B\n  note right of A:12:30',
+      'stateDiagram-v2\n  A --> B\n  note right of A: 12:30',
+    ]) {
+      expect((await validateWithMermaidJS(body)).ok, body).toBe(false);
+    }
   }, 60_000);
   it('ignores gantt excludes words other than weekends, day names and dates (gantt-ignored-exclude)', async () => {
     // "mermaid ignores `weekend` in this `excludes` list, so the schedule

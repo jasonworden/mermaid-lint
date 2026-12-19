@@ -54,12 +54,13 @@ count too). Anything else is read as Markdown, so piping a document with no
 diagrams still passes. `--fix` follows the same rule and writes the result to
 stdout.
 
-A keyword that is also an ordinary word (`pie`, `packet`, `timeline`) can open
-a sentence, so for those the rest of the line decides: two or more words
-of prose after it (`packet loss was high`) make the text Markdown, unless the
-first is `title` or `showData`, which a header takes before free text
-(`pie title Pets`). A direction (`flowchart LR`), a single word, or anything
-with diagram punctuation (`graph TD; A-->B`) leaves it a diagram.
+A keyword that is also an ordinary word (`pie`, `packet`, `venn`) can open
+a sentence or a heading, so for those the rest of the line decides: it must be
+empty, or only what mermaid 13 reads on that header, such as a direction
+(`flowchart LR`), a title (`pie title Pets`), `showData` or an xychart
+orientation. A `%%` comment and anything after a `;` (`graph TD; A-->B`) are
+left out first. Any other text after the keyword, a single word included
+(`packet loss`, `venn diagrams - a primer`), makes the text Markdown.
 
 A misspelled keyword (`flowchar TD`) is therefore read as Markdown and holds no
 diagram; the text output says so with a `note:` line on stderr (not under

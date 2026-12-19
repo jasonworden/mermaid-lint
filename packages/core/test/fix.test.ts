@@ -529,3 +529,62 @@ describe('rule-backed fixes follow their rule', () => {
     );
   });
 });
+
+describe('rule-backed fixes read the type and the lines their rule reads', () => {
+  it('reads a keyword without its -beta as the rules do', () => {
+    // `venn` is `venn-beta` to the rules, and to their fixes.
+    expect(fixBlockBody('venn\n  set A\n  style A Fill:red\n')).toBe(
+      'venn\n  set A\n  style A fill:red\n',
+    );
+  });
+
+  it('leaves a state note with a second colon to the syntax error', () => {
+    const body = 'stateDiagram-v2\n  A --> B\n  note right of A:12:30';
+    expect(fixBlockBody(body)).toBe(body);
+  });
+
+  const host = (inner: string) =>
+    `flowchart LR\n  A --> chart\n  mermaid chart {\n${inner}\n  }\n  B -> C\n`;
+
+  it("fixes an embedded diagram with its own type's fixes, at the host's lines", () => {
+    expect(
+      fixBlockBody(
+        host('    stateDiagram-v2\n      X --> Y\n      note left of X:hi'),
+      ),
+    ).toBe(
+      host(
+        '    stateDiagram-v2\n      X --> Y\n      note left of X: hi',
+      ).replace('B -> C', 'B --> C'),
+    );
+    // A flowchart inside a state diagram gets the arrow fix.
+    expect(
+      fixBlockBody(
+        'stateDiagram-v2\n  A --> chart\n  mermaid chart {\n    flowchart LR\n      M -> N\n  }\n',
+      ),
+    ).toBe(
+      'stateDiagram-v2\n  A --> chart\n  mermaid chart {\n    flowchart LR\n      M --> N\n  }\n',
+    );
+  });
+
+  it("never gives an embedded diagram its host's fixes", () => {
+    // `P->Q` is a sequence arrow, not a flowchart one.
+    const body = host('    sequenceDiagram\n      P->Q: hi');
+    expect(fixBlockBody(body)).toBe(body.replace('B -> C', 'B --> C'));
+  });
+
+  it('honors a directive inside an embedded diagram, and leaves a folded one alone', () => {
+    const suppressed = host(
+      '    stateDiagram-v2\n      %% mermaid-lint-disable-next-line state-truncated-text: meant\n      note left of X:hi',
+    );
+    expect(fixBlockBody(suppressed)).toBe(
+      suppressed.replace('B -> C', 'B --> C'),
+    );
+    const folded = `${host('    stateDiagram-v2\n      note left of X:hi')}  chart@{ view: collapsed }\n`;
+    expect(fixBlockBody(folded)).toBe(folded.replace('B -> C', 'B --> C'));
+  });
+
+  it('reads no embedded diagram on mermaid 12', () => {
+    const body = host('    sequenceDiagram\n      P->Q: hi');
+    expect(fixBlockBody(body, { major: 12 })).toContain('P-->Q');
+  });
+});
