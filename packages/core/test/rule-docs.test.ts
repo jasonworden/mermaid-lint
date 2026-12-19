@@ -121,14 +121,16 @@ describe('semantic rule documentation coverage', () => {
         statuses.some((status) => row.Status.startsWith(status)),
         `${row.Type} status "${row.Status}"`,
       ).toBe(true);
-      // `zenuml` is the one row with no DIAGRAM_TYPE_INFO entry: mermaid 13
-      // parses it, and mermaid-lint has no name or rules for it yet.
-      if (row.Status.startsWith('Syntax only')) continue;
-      // Experimental exactly when every keyword is a `-beta` one.
-      const experimental = keywords.every((k) => k.endsWith('-beta'));
-      expect(row.Status, `${row.Type} status`).toMatch(
-        experimental ? /^Experimental/ : /^Stable/,
-      );
+      // A *Syntax only* row (the types mermaid 13 added, which mermaid-lint
+      // has no rules for) is neither: `json` and `yaml` also have a `-beta`
+      // spelling. Every other row is Experimental exactly when every keyword
+      // is a `-beta` one.
+      if (!row.Status.startsWith('Syntax only')) {
+        const experimental = keywords.every((k) => k.endsWith('-beta'));
+        expect(row.Status, `${row.Type} status`).toMatch(
+          experimental ? /^Experimental/ : /^Stable/,
+        );
+      }
       for (const keyword of keywords) {
         const info = getDiagramTypeInfo(keyword);
         expect(info, `${keyword} has a DIAGRAM_TYPE_INFO entry`).toBeDefined();

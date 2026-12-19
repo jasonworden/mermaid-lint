@@ -17,6 +17,11 @@ describe('isKnownDiagramType', () => {
       expect(isKnownDiagramType(k)).toBe(true);
     }
   });
+  it('accepts the keywords only mermaid 13 recognizes', () => {
+    for (const k of ['json', 'json-beta', 'yaml', 'yaml-beta', 'zenuml']) {
+      expect(isKnownDiagramType(k)).toBe(true);
+    }
+  });
   it('is case-sensitive and has no typo tolerance', () => {
     for (const k of ['Flowchart', 'flowchar', 'The', '#', 'unknown', '']) {
       expect(isKnownDiagramType(k)).toBe(false);
@@ -33,6 +38,13 @@ describe('nearestDiagramType', () => {
   });
   it('declines when nothing is close', () => {
     expect(nearestDiagramType('xyzchart_nonexistent')).toBeUndefined();
+  });
+  // It serves mermaid 12's "No diagram type detected", and 12 has none of
+  // the types 13 added, so it never suggests one.
+  it('never suggests a keyword only mermaid 13 recognizes', () => {
+    expect(nearestDiagramType('jsn')).toBeUndefined();
+    expect(nearestDiagramType('yml')).toBeUndefined();
+    expect(nearestDiagramType('ZenUML')).toBeUndefined();
   });
   it('breaks a real tie deterministically', () => {
     // 'ganh' is distance 2 from both 'gantt' and 'graph'; same length, so
@@ -92,11 +104,16 @@ const MERMAID_SYNTAX_PAGES: { version: string; slugs: readonly string[] } = {
 };
 
 describe('DIAGRAM_TYPE_INFO', () => {
-  it('has exactly one entry per known keyword', () => {
-    expect(DIAGRAM_TYPE_INFO.map((i) => i.keyword)).toEqual(
-      KNOWN_DIAGRAM_TYPES,
-    );
-    expect(new Set(KNOWN_DIAGRAM_TYPES).size).toBe(KNOWN_DIAGRAM_TYPES.length);
+  it('has exactly one entry per keyword, and mermaid 12 knows all but five', () => {
+    const keywords = DIAGRAM_TYPE_INFO.map((i) => i.keyword);
+    expect(new Set(keywords).size).toBe(keywords.length);
+    expect(keywords.filter((k) => !KNOWN_DIAGRAM_TYPES.includes(k))).toEqual([
+      'json',
+      'json-beta',
+      'yaml',
+      'yaml-beta',
+      'zenuml',
+    ]);
   });
 
   it('is pinned against the syntax pages of the pinned mermaid release', async () => {
@@ -143,6 +160,8 @@ describe('DIAGRAM_TYPE_INFO', () => {
         "graph": "flowchart",
         "ishikawa-beta": "ishikawa",
         "journey": "userJourney",
+        "json": "json",
+        "json-beta": "json",
         "kanban": "kanban",
         "mindmap": "mindmap",
         "packet-beta": "packet",
@@ -166,6 +185,9 @@ describe('DIAGRAM_TYPE_INFO', () => {
         "venn-beta": "venn",
         "wardley-beta": "wardley",
         "xychart-beta": "xyChart",
+        "yaml": "json",
+        "yaml-beta": "json",
+        "zenuml": "zenuml",
       }
     `);
   });
@@ -223,8 +245,21 @@ describe('getDiagramTypeInfo', () => {
     expect(info?.docsSlug).toBe('sequenceDiagram');
   });
   it('returns undefined for anything but an exact keyword', () => {
-    for (const k of ['unknown', '---', 'Flowchart', 'zenuml', '']) {
+    for (const k of ['unknown', '---', 'Flowchart', 'ZenUML', 'JSON', '']) {
       expect(getDiagramTypeInfo(k)).toBeUndefined();
     }
+  });
+
+  // The types mermaid 13 added: each keyword is the one mermaid 13's own
+  // `parse` reports as the diagram type, with the `-beta` spelling an alias.
+  it.each([
+    ['json', 'json'],
+    ['json-beta', 'json'],
+    ['yaml', 'yaml'],
+    ['yaml-beta', 'yaml'],
+    ['zenuml', 'zenuml'],
+  ])('resolves the %s header to type %s', (header, type) => {
+    const info = getDiagramTypeInfo(detectDiagramType(`${header}\n`));
+    expect(info?.type).toBe(type);
   });
 });
