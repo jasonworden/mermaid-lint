@@ -25,6 +25,28 @@ function isAgentflow(block: Block): boolean {
  */
 const AGENTFLOW_FLOW_ID_RE = /^\s*flow[ \t]+([^\s"[@;]+)(?=$|[\s[@;])/;
 
+/**
+ * An agentflow line split at the end of its `flow` header: the header (`''`
+ * when the line opens with none), and the statements after the header's
+ * `;`, which declare ordinary nodes (`flow x["T"]; a["A"]` puts the node
+ * `a` in the flow).
+ */
+function splitFlowHeader(line: string): { header: string; rest: string } {
+  if (!AGENTFLOW_CONTAINER_RE.test(line)) return { header: '', rest: line };
+  const semi = line
+    .replace(/"[^"]*"/g, (s) => `"${' '.repeat(s.length - 2)}"`)
+    .indexOf(';');
+  return semi < 0
+    ? { header: line, rest: '' }
+    : { header: line.slice(0, semi), rest: line.slice(semi + 1) };
+}
+
+/**
+ * A node declared with mermaid's shape syntax, `id@{ … }`, in a line with
+ * its quoted strings blanked. Captures [1]=the id, [2]=the braces' body.
+ */
+const SHAPE_DECL_RE = /(?<![\w-])(\w[\w-]*)@\{([^}]*)\}/g;
+
 export const duplicateIds: Rule = {
   id: 'duplicate-ids',
   appliesTo: usesFlowchartSyntax,
@@ -39,20 +61,27 @@ export const duplicateIds: Rule = {
     for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
       const line = lines[lineIdx];
       if (!mayDeclareNodes(line)) continue;
-      const space =
-        flowsApart && AGENTFLOW_CONTAINER_RE.test(line) ? 'flow ' : '';
+      const { header, rest } = flowsApart
+        ? splitFlowHeader(line)
+        : { header: '', rest: line };
+      const segments: [string, string][] = [
+        [header, 'flow '],
+        [rest, ''],
+      ];
 
-      for (const { id, label } of nodeDeclarations(line)) {
-        const bodyLine = lineIdx + 1;
+      for (const [text, space] of segments) {
+        for (const { id, label } of nodeDeclarations(text)) {
+          const bodyLine = lineIdx + 1;
 
-        const prior = seen.get(space + id);
-        if (prior === undefined) {
-          seen.set(space + id, { label, line: bodyLine });
-        } else if (prior.label !== label) {
-          findings.push({
-            message: `node "${id}" declared with label "${prior.label}" (line ${fileLine(prior.line)}) and "${label}" (line ${fileLine(bodyLine)})`,
-            line: bodyLine,
-          });
+          const prior = seen.get(space + id);
+          if (prior === undefined) {
+            seen.set(space + id, { label, line: bodyLine });
+          } else if (prior.label !== label) {
+            findings.push({
+              message: `node "${id}" declared with label "${prior.label}" (line ${fileLine(prior.line)}) and "${label}" (line ${fileLine(bodyLine)})`,
+              line: bodyLine,
+            });
+          }
         }
       }
     }
@@ -181,9 +210,9 @@ export const noOrphanNodes: Rule = {
     for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
       const line = lines[lineIdx];
       if (!mayDeclareNodes(line)) continue;
-      if (agentflow && AGENTFLOW_CONTAINER_RE.test(line)) continue;
+      const text = agentflow ? splitFlowHeader(line).rest : line;
 
-      for (const { id } of nodeDeclarations(line)) {
+      for (const { id } of nodeDeclarations(text)) {
         if (!declared.has(id)) {
           declared.set(id, lineIdx + 1);
         }
@@ -203,6 +232,11 @@ export const noOrphanNodes: Rule = {
   },
 };
 
+/** A label without the quotes around it, as mermaid draws it. */
+function unquote(label: string): string {
+  return label.replace(/^"(.*)"$/, '$1');
+}
+
 export const agentflowNodeSharesFlowId: Rule = {
   id: 'agentflow-node-shares-flow-id',
   appliesTo: isAgentflow,
@@ -212,22 +246,47 @@ export const agentflowNodeSharesFlowId: Rule = {
     // nowhere (12's `getData`, which its renderer draws from, and
     // `AgentflowBuilder.model` in 13.0.0's `diagram-agentflow`). A bare
     // reference (`x --> a`) is an edge to the flow, and is left alone.
-    const flows = new Map<string, number>();
+    const flows = new Map<string, { line: number; title?: string }>();
     lines.forEach((line, i) => {
       const id = AGENTFLOW_FLOW_ID_RE.exec(line)?.[1];
-      if (id !== undefined && !flows.has(id)) flows.set(id, i + 1);
+      if (id === undefined || flows.has(id)) return;
+      const title = [...nodeDeclarations(splitFlowHeader(line).header)].find(
+        (d) => d.id === id,
+      )?.label;
+      flows.set(id, { line: i + 1, title: title && unquote(title) });
     });
     if (flows.size === 0) return [];
     const findings: RuleFinding[] = [];
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      if (!mayDeclareNodes(line) || AGENTFLOW_CONTAINER_RE.test(line)) continue;
-      for (const { id, label } of nodeDeclarations(line)) {
-        const flowLine = flows.get(id);
-        if (flowLine === undefined) continue;
-        const text = label.replace(/^"(.*)"$/, '$1');
+      if (!mayDeclareNodes(line)) continue;
+      const { rest } = splitFlowHeader(line);
+      const declared = [...nodeDeclarations(rest)].map(({ id, label }) => ({
+        id,
+        label: unquote(label) as string | undefined,
+      }));
+      // `id@{ shape: …, label: "…" }`: its label, or none (the id is drawn).
+      const masked = rest.replace(
+        /"[^"]*"/g,
+        (s) => `"${' '.repeat(s.length - 2)}"`,
+      );
+      for (const m of masked.matchAll(SHAPE_DECL_RE)) {
+        const at = (m.index ?? 0) + m[0].length - m[2].length - 1;
+        const body = rest.slice(at, at + m[2].length);
+        declared.push({
+          id: m[1],
+          label: /\blabel\s*:\s*"([^"]*)"/.exec(body)?.[1],
+        });
+      }
+      for (const { id, label } of declared) {
+        const flow = flows.get(id);
+        if (flow === undefined) continue;
+        const lost =
+          label === undefined || label === flow.title
+            ? "the node's shape is drawn nowhere"
+            : `the node's label "${label}" and shape are drawn nowhere`;
         findings.push({
-          message: `node "${id}" has the id of the flow on line ${fileLine(flowLine)}, so mermaid draws the flow alone: the node's label "${text}" and shape are drawn nowhere, and an edge to "${id}" ends at the flow. Give the node an id of its own.`,
+          message: `node "${id}" has the id of the flow on line ${fileLine(flow.line)}, so mermaid draws the flow alone: ${lost}, and an edge to "${id}" ends at the flow. Give the node an id of its own.`,
           line: i + 1,
         });
       }

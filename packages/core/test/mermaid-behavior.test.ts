@@ -1700,10 +1700,36 @@ describe('mermaid behavior behind the #216–#219 scanners', () => {
     for (const other of [
       'agentflow\n  x["Node"]\n  flow x["Team"]\n    a["A"]\n  end',
       'agentflow\n  flow x\n    a["A"]\n  end\n  x["Node"]',
+      // In shape syntax, or after another flow header's `;`.
+      'agentflow\n  flow x["Team"]\n  end\n  x@{ shape: rect, label: "Node" } --> a',
+      'agentflow\n  flow x["Team"]\n  end\n  flow y["U"]; x["Node"]\n  end',
     ]) {
       expect(await drawn13(other), other).not.toContain('Node');
     }
+    for (const other of [
+      'agentflow\n  flow x["Team"]\n    a["A"]\n  end\n  x@{ shape: rect, label: "Node" } --> a',
+      'agentflow\n  flow x["Team"]\n    a["A"]\n  end\n  flow y["U"]; x["Node"]\n  end',
+    ]) {
+      const nodes = (
+        await probeDb<{
+          getData(): { nodes: { id: string; label?: string }[] };
+        }>(other)
+      ).getData().nodes;
+      expect(
+        nodes.map((n) => n.label),
+        other,
+      ).not.toContain('Node');
+    }
   }, 30_000);
+
+  it('reads a node after a flow header and `;` as a node in the flow', async () => {
+    // Not as part of the header: `duplicate-ids` compares it with nodes.
+    const db = await flowFacts(
+      'agentflow\n  flow x["T"]; a["A"]\n  end\n  a["B"] --> b["C"]',
+    );
+    expect(db.vertices).toEqual(['a=B', 'b=C']);
+    expect(db.subgraphs).toEqual(['x:a']);
+  });
 
   it('places an agentflow node declared in two flows in the first only', async () => {
     const db = await flowFacts(

@@ -472,6 +472,22 @@ describe('flowchart node and edge rules on swimlane-beta and agentflow', () => {
       'agentflow',
     );
     expect(only(flows, 'duplicate-ids').map((w) => w.line)).toEqual([5]);
+    // A node after the header's `;` is a node, not part of the flow's
+    // header: mermaid draws only the later `B`.
+    const semi = block(
+      'agentflow\n  flow x["T"]; a["A"]\n  end\n  a["B"] --> b["C"]',
+      'agentflow',
+    );
+    expect(only(semi, 'duplicate-ids').map((w) => w.line)).toEqual([4]);
+    // A flow's id after another header's `;` is a node with the flow's id.
+    const flowSemi = block(
+      'agentflow\n  flow x["T"]\n  end\n  flow y["U"]; x["N"]\n  end',
+      'agentflow',
+    );
+    expect(only(flowSemi, 'duplicate-ids')).toEqual([]);
+    expect(
+      only(flowSemi, 'agentflow-node-shares-flow-id').map((w) => w.line),
+    ).toEqual([4]);
   });
 
   it('flags an agentflow node declared in two flows', () => {
@@ -553,6 +569,29 @@ describe('agentflow-node-shares-flow-id rule', () => {
         'agentflow\n  flow f1["F1"]\n    flow x["Inner"]\n      a["A"]\n    end\n  end\n  x("Round")',
       ),
     ).toEqual([7]);
+  });
+
+  it('flags one in shape syntax, and names only what is lost', () => {
+    const [shape] = only(
+      block(
+        'agentflow\n  flow x["Team"]\n  end\n  x@{ shape: rect, label: "Node" } --> a',
+        'agentflow',
+      ),
+      RULE,
+    );
+    expect(shape.line).toBe(4);
+    expect(shape.message).toContain('label "Node" and shape are drawn nowhere');
+    expect(
+      lines('agentflow\n  flow x["Team"]\n  end\n  x@{ shape: rect } --> a'),
+    ).toEqual([4]);
+    // A label the flow's title repeats is drawn, as the title: only the
+    // shape is lost.
+    const [same] = only(
+      block('agentflow\n  flow x["Team"]\n  end\n  x["Team"]', 'agentflow'),
+      RULE,
+    );
+    expect(same.message).toContain("the node's shape is drawn nowhere");
+    expect(same.message).not.toContain('label');
   });
 
   it('flags one with CRLF and on agentflow-beta', () => {
