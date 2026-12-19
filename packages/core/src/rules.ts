@@ -1538,3 +1538,33 @@ export function severityOn(
   }
   return rules[ruleId];
 }
+
+/** Every mermaid major a rule's severity can depend on. */
+const MERMAID_MAJORS: readonly MermaidMajor[] = [12, 13];
+
+/**
+ * What a resolved rules map decides, as plain data: for each mermaid major,
+ * the severity every rule runs at there ({@link severityOn}). Two maps that
+ * lint alike give equal results, and two that lint differently do not, which
+ * the map itself cannot promise once serialized: which rules the user's
+ * `rules` named is recorded off the map's enumerable entries, and it decides
+ * whether a rule `off` by default on one major runs there. Use this, never
+ * the map, wherever a rules map is hashed, compared or stored (the CLI's
+ * `--cache` key does).
+ *
+ * @param rules - Resolved per-rule severities.
+ * @returns For each supported major, a severity per rule id.
+ * @public
+ */
+export function effectiveRules(
+  rules: ResolvedRules,
+): Record<MermaidMajor, Record<RuleId, RuleSeverity>> {
+  const result = {} as Record<MermaidMajor, Record<RuleId, RuleSeverity>>;
+  for (const major of MERMAID_MAJORS) {
+    const severities = {} as Record<RuleId, RuleSeverity>;
+    for (const id of ALL_RULE_IDS)
+      severities[id] = severityOn(rules, id, major);
+    result[major] = severities;
+  }
+  return result;
+}

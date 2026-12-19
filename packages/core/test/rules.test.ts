@@ -4,6 +4,7 @@ import {
   RULE_DEFAULTS,
   type ResolvedRules,
   defaultSeverityOn,
+  effectiveRules,
   explainRule,
   isRuleId,
   isRuleSeverity,
@@ -209,5 +210,34 @@ describe('a rule that is off by default on one major', () => {
         JSON.stringify({ ...RULE_DEFAULTS }),
       );
     });
+  });
+});
+
+describe('effectiveRules', () => {
+  const FM = 'frontmatter-must-be-first';
+
+  it('tells apart maps whose entries are equal but lint differently', () => {
+    const plain = resolveRules();
+    const named = resolveRules({ rules: { [FM]: 'error' } });
+    // The entries match; only the hidden record of named rules differs.
+    expect(JSON.stringify(named)).toBe(JSON.stringify(plain));
+    expect(JSON.stringify(effectiveRules(named))).not.toBe(
+      JSON.stringify(effectiveRules(plain)),
+    );
+    expect(effectiveRules(plain)[13][FM]).toBe('off');
+    expect(effectiveRules(named)[13][FM]).toBe('error');
+    expect(effectiveRules(plain)[12][FM]).toBe('error');
+  });
+
+  it('gives each major a severity for every rule, as severityOn does', () => {
+    const rules = resolveRules({ rules: { 'duplicate-ids': 'warn' } });
+    const effective = effectiveRules(rules);
+    expect(Object.keys(effective)).toEqual(['12', '13']);
+    for (const major of [12, 13] as const) {
+      expect(Object.keys(effective[major])).toEqual(ALL_RULE_IDS);
+      for (const id of ALL_RULE_IDS) {
+        expect(effective[major][id]).toBe(severityOn(rules, id, major));
+      }
+    }
   });
 });

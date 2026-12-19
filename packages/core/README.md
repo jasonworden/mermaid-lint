@@ -31,7 +31,7 @@ npm install @mermaid-lint/core
 | `ValidationResult` | `type` | `{ ok: true; warnings } \| { ok: false; error; warnings }`. |
 | `ValidationError` | `interface` | `{ message, line?, col? }`. |
 | `checkSemantics` | `(block, rules?, index?, major?) => SemanticWarning[]` | Run the semantic rule set (self-loops, duplicate ids, orphan nodes, sequence/class checks, …) at the given per-rule severities; skips rules resolved to `off`. Same optional pre-built `index` as `validateBlock`. `major` is the mermaid that validates the block (13 by default): a rule for mermaid 12 alone is skipped on 13. |
-| `SemanticWarning` | `interface` | `{ rule, message, line?, severity }`. |
+| `SemanticWarning` | `interface` | `{ rule, message, line?, col?, severity }`. `col` is set only on a `mermaid-warnings` finding, whose position mermaid gives. |
 
 ### Suppression directives
 
@@ -54,6 +54,7 @@ npm install @mermaid-lint/core
 | `resolveRules` | `(opts?) => ResolvedRules` | Resolve `{ rules?, semantic? }` into a concrete severity for every rule, layered over `RULE_DEFAULTS` (`semantic: false` disables all). Build every map you pass to core with it: see `ResolvedRules` for how a hand-built one is read. |
 | `RULE_DEFAULTS` | `ResolvedRules` | The default severity for every rule. Passed as is, it keeps `frontmatter-must-be-first` off on mermaid 13; a spread copy is a hand-built map (see `ResolvedRules`). |
 | `defaultSeverityOn` | `(ruleId: RuleId, major: number) => RuleSeverity` | A rule's default severity when that mermaid major validates: `RULE_DEFAULTS`' value, or `off` for a rule that is off by default on that major (`frontmatter-must-be-first` on 13). |
+| `effectiveRules` | `(rules: ResolvedRules) => Record<MermaidMajor, Record<RuleId, RuleSeverity>>` | What a resolved map decides, as plain data: the severity every rule runs at on each mermaid major. Hash, compare or store this, never the map: which rules the user named is recorded off the map's entries (see `ResolvedRules`), and the CLI's `--cache` key uses it. |
 | `ALL_RULE_IDS` | `RuleId[]` | Every known rule id. |
 | `isRuleSeverity` | `(value) => value is RuleSeverity` | Type guard for `'off' \| 'warn' \| 'error'`. |
 | `isRuleId` | `(value) => value is RuleId` | Type guard for a known rule id; narrow untrusted input before calling `explainRule`. |
