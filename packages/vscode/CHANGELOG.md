@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.18.0
+
+- Diagrams are now validated with mermaid 13, the version the extension
+  bundles. Error messages are mermaid 13's own, positions are the ones it
+  reports, and a few diagrams get a different verdict than on mermaid 12.
+- mermaid 13's own warnings (a `style` naming a node that does not exist, a
+  duplicate commit id) show as the new `mermaid-warnings` rule, unless one of
+  the existing rules already reports the same line.
+- Rules follow the mermaid that validates: three rules whose defect mermaid 13
+  rejects itself run on mermaid 12 only, and `frontmatter-must-be-first` is
+  off by default on mermaid 13, which reads frontmatter wherever it is. Turn
+  it on in `rules` if the diagram must also render on an older mermaid.
+- A workspace that renders with mermaid 12 can keep linting with it: install
+  mermaid 12 in the project and set `"mermaid": "project"` in the mermaid-lint
+  config (in a trusted workspace). A mermaid 13 prerelease is refused. The
+  quick-fix for mechanical syntax errors works on both.
+
 ## 0.17.0
 
 - A `mermaid` fence quoted inside another fence (a four-backtick block showing
