@@ -276,6 +276,7 @@ differs on 13:
 | `kanban-duplicate-task-id` | mermaid gives the two cards different ids in the SVG |
 | `zenuml-late-alias` | New for 13, which bundles ZenUML; runs on 13 only |
 | `zenuml-empty-group` | New for 13, which bundles ZenUML; runs on 13 only |
+| `zenuml-redeclared-participant` | New for 13, which bundles ZenUML; runs on 13 only |
 | `yaml-folded-line-break` | New for 13, which draws YAML; runs on 13 only |
 | `embedded-config-ignored` | New for 13, which embeds diagrams; runs on 13 only |
 
@@ -306,9 +307,8 @@ The other 84 rules report the same on 13 as on 12.
   the rule's message describes the one that validated the block.
 - **Frontmatter below a comment.** On 13 such a diagram is an ordinary one, so
   its own type's rules check it.
-- **Runs on 13 only.** The ZenUML rules (`zenuml-late-alias`,
-  `zenuml-empty-group`) and `yaml-folded-line-break` check a diagram mermaid
-  12 does not bundle, and `embedded-config-ignored` an embedded diagram, which
+- **Runs on 13 only.** The three ZenUML rules and `yaml-folded-line-break`
+  check a diagram mermaid 12 does not bundle, and `embedded-config-ignored` an embedded diagram, which
   12 does not have, so they are skipped for a block 12 validates (`majors:
   [13]`).
 - **Embedded diagrams.** A flowchart or state diagram's `mermaid <id> { ... }`

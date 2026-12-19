@@ -141,7 +141,11 @@ import {
   xychartSeriesLengthMismatch,
 } from './rules/xychart.js';
 import { yamlFoldedLineBreak } from './rules/yaml.js';
-import { zenumlEmptyGroup, zenumlLateAlias } from './rules/zenuml.js';
+import {
+  zenumlEmptyGroup,
+  zenumlLateAlias,
+  zenumlRedeclaredParticipant,
+} from './rules/zenuml.js';
 import type { Rule } from './types.js';
 
 export const RULES: Rule[] = [
@@ -247,6 +251,7 @@ export const RULES: Rule[] = [
   railroadDuplicateRule,
   zenumlLateAlias,
   zenumlEmptyGroup,
+  zenumlRedeclaredParticipant,
   embeddedConfigIgnored,
   yamlFoldedLineBreak,
   agentflowNodeSharesFlowId,

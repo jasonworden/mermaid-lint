@@ -140,6 +140,7 @@ export type RuleId =
   | 'railroad-duplicate-rule'
   | 'zenuml-late-alias'
   | 'zenuml-empty-group'
+  | 'zenuml-redeclared-participant'
   | 'yaml-folded-line-break'
   | 'embedded-config-ignored'
   | 'require-acc-title'
@@ -1354,7 +1355,7 @@ export const RULE_METADATA = {
     docsScope: 'railroad-*',
     offByDefaultOn: [13],
   },
-  // ZenUML is bundled by mermaid 13 only, so both run on 13 alone.
+  // ZenUML is bundled by mermaid 13 only, so these run on 13 alone.
   'zenuml-late-alias': {
     defaultSeverity: 'warn',
     description:
@@ -1366,6 +1367,13 @@ export const RULE_METADATA = {
     defaultSeverity: 'warn',
     description:
       'A ZenUML `group` with no participants; mermaid 13 does not draw it',
+    docsScope: 'zenuml',
+    majors: [13],
+  },
+  'zenuml-redeclared-participant': {
+    defaultSeverity: 'warn',
+    description:
+      'A ZenUML participant declared again with a different alias, annotator, stereotype, colour or width; mermaid 13 draws only the last, without a warning',
     docsScope: 'zenuml',
     majors: [13],
   },

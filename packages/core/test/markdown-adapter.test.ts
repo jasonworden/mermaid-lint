@@ -384,6 +384,26 @@ describe('line citations in messages', () => {
     ).toEqual([[8, '5']]);
   });
 
+  it('cites the file line zenuml-redeclared-participant names', async () => {
+    const text = [
+      '# Title',
+      '',
+      '```mermaid',
+      'zenuml',
+      '  group G1 { A B }',
+      '  group G2 { B as Bob }',
+      '  B as Bert',
+      '  A->B: hi',
+      '```',
+    ].join('\n');
+    const diags = await lintMarkdown('zenuml.md', text);
+    expect(
+      diags
+        .filter((d) => d.ruleId.startsWith('zenuml-'))
+        .map((d) => [d.ruleId, d.line, /line (\d+)/.exec(d.message)?.[1]]),
+    ).toEqual([['zenuml-redeclared-participant', 7, '6']]);
+  });
+
   it("reports only mermaid's error for a block nested five deep", async () => {
     const depth = (n: number) => {
       const lines = ['flowchart LR'];

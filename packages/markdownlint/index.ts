@@ -443,6 +443,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'zenuml-late-alias':
     'Mermaid: a ZenUML alias is declared below the first message',
   'zenuml-empty-group': 'Mermaid: a ZenUML group has no participants',
+  'zenuml-redeclared-participant':
+    'Mermaid: a ZenUML participant is declared again with a different attribute',
   'yaml-folded-line-break':
     'Mermaid: a YAML folded block scalar keeps a line break, drawn as a visible \\n',
   'embedded-config-ignored':

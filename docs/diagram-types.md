@@ -108,9 +108,10 @@ Needs mermaid 12.0 or later.
 ### ZenUML
 
 mermaid 13 bundles ZenUML, so a `zenuml` block gets mermaid's own verdict,
-and two rules check it on mermaid 13:
-[`zenuml-late-alias`](https://mermaidlint.com/rules/zenuml-late-alias/) and
-[`zenuml-empty-group`](https://mermaidlint.com/rules/zenuml-empty-group/).
+and three rules check it on mermaid 13:
+[`zenuml-late-alias`](https://mermaidlint.com/rules/zenuml-late-alias/),
+[`zenuml-empty-group`](https://mermaidlint.com/rules/zenuml-empty-group/) and
+[`zenuml-redeclared-participant`](https://mermaidlint.com/rules/zenuml-redeclared-participant/).
 `fmt` leaves it as written.
 
 mermaid 12 does not bundle it (it needs the separate

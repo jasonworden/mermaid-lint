@@ -38,9 +38,9 @@ lists the code that replaces each. `venn-non-positive-size` and
 about the rest.
 A few others say something different on each, where the two draw the defect
 differently; [mermaid 13](mermaid-13.md#semantic-rules) lists them. The
-ZenUML rules, `zenuml-late-alias` and `zenuml-empty-group`, run on mermaid 13
-alone, since mermaid 12 does not bundle ZenUML, and so does
-`embedded-config-ignored`, since mermaid 12 has no embedded diagrams.
+ZenUML rules run on mermaid 13 alone, since mermaid 12 does not bundle
+ZenUML, and so does `embedded-config-ignored`, since mermaid 12 has no
+embedded diagrams.
 
 On mermaid 13 a flowchart or state diagram can embed whole diagrams of any
 type (`mermaid <id> { ... }`). Each embedded diagram is checked with its own
@@ -96,7 +96,7 @@ The groups are `RULE_GROUPS` in `packages/core/src/rules.ts`, and
 | Wardley map | [`wardley-undefined-component`](https://mermaidlint.com/rules/wardley-undefined-component/) (`off` on mermaid 13), [`wardley-orphan-component`](https://mermaidlint.com/rules/wardley-orphan-component/) (`off`), [`wardley-no-components`](https://mermaidlint.com/rules/wardley-no-components/), [`wardley-mixed-coordinate-scale`](https://mermaidlint.com/rules/wardley-mixed-coordinate-scale/), [`wardley-duplicate-component`](https://mermaidlint.com/rules/wardley-duplicate-component/) |
 | Event modeling | [`eventmodeling-undefined-frame`](https://mermaidlint.com/rules/eventmodeling-undefined-frame/) (`error`; `off` on mermaid 13), [`eventmodeling-invalid-flow`](https://mermaidlint.com/rules/eventmodeling-invalid-flow/) |
 | Railroad diagram | [`railroad-duplicate-rule`](https://mermaidlint.com/rules/railroad-duplicate-rule/) (`off` on mermaid 13) |
-| ZenUML | [`zenuml-late-alias`](https://mermaidlint.com/rules/zenuml-late-alias/), [`zenuml-empty-group`](https://mermaidlint.com/rules/zenuml-empty-group/) |
+| ZenUML | [`zenuml-late-alias`](https://mermaidlint.com/rules/zenuml-late-alias/), [`zenuml-empty-group`](https://mermaidlint.com/rules/zenuml-empty-group/), [`zenuml-redeclared-participant`](https://mermaidlint.com/rules/zenuml-redeclared-participant/) |
 | YAML | [`yaml-folded-line-break`](https://mermaidlint.com/rules/yaml-folded-line-break/) |
 | Embedded diagrams | [`embedded-config-ignored`](https://mermaidlint.com/rules/embedded-config-ignored/) |
 | Accessibility | [`require-acc-title`](https://mermaidlint.com/rules/require-acc-title/) (`off`), [`low-contrast-style`](https://mermaidlint.com/rules/low-contrast-style/) |

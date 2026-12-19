@@ -1894,6 +1894,54 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
       await drawn13('zenuml\n  group Backend { A }\n  A->B: hi'),
     ).toContain('Backend');
   }, 30_000);
+
+  it('draws a ZenUML participant declared twice with the later of each attribute', async () => {
+    // What `zenuml-redeclared-participant` says; mermaid warns about it neither.
+    const alias = 'zenuml\n  A as Alice\n  A as Alicia\n  A->B: hi';
+    const drawn = await drawn13(alias);
+    expect(drawn).toContain('Alicia');
+    expect(drawn).not.toContain('Alice');
+    expect(await parseWarnings13(alias)).toEqual([]);
+    type Participant = {
+      id: string;
+      label: string;
+      annotator?: string;
+      stereotype?: string;
+      color?: string;
+      width?: number;
+    };
+    const a = async (body: string) =>
+      (await model13<{ participants: Participant[] }>(body)).participants.find(
+        (p) => p.id === 'A',
+      );
+    expect(
+      await a(
+        'zenuml\n  @Actor A as Alice\n  @Database A as Alicia\n  A->B: hi',
+      ),
+    ).toMatchObject({ label: 'Alicia', annotator: 'Database' });
+    expect(
+      await a('zenuml\n  <<db>> A\n  <<svc>> A\n  A->B: hi'),
+    ).toMatchObject({
+      stereotype: 'svc',
+    });
+    expect(await a('zenuml\n  A #f00\n  A #0f0\n  A->B: hi')).toMatchObject({
+      color: '#0f0',
+    });
+    expect(await a('zenuml\n  A 200\n  A 300\n  A->B: hi')).toMatchObject({
+      width: 300,
+    });
+    // A group, or a styled line below the first message, redeclares too; a
+    // bare or partial redeclaration keeps what it does not restate.
+    expect(
+      await a('zenuml\n  group G { A as Alice }\n  A as Alicia\n  A->B: hi'),
+    ).toMatchObject({ label: 'Alicia' });
+    expect(
+      await a('zenuml\n  A as Alice\n  A->B: hi\n  A as Alicia #f00'),
+    ).toMatchObject({ label: 'Alicia' });
+    expect(await a('zenuml\n  A as Alice\n  A #f00\n  A->B: hi')).toMatchObject(
+      { label: 'Alice', color: '#f00' },
+    );
+  }, 30_000);
   it('draws a line break in a YAML folded block as a visible `\\n`, and a literal block line by line', async () => {
     // What `yaml-folded-line-break` says; mermaid warns about it neither.
     const clip = 'yaml\na: >\n  b\n  c';
