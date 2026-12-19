@@ -12,8 +12,8 @@ npx mermaid-lint --format json --all
 
 ```json
 {
-  "version": "0.80.0",
-  "versions": { "core": "0.80.0", "mermaid": "13.0.0", "merman": "0.12.4" },
+  "version": "0.79.0",
+  "versions": { "core": "0.79.0", "mermaid": "13.0.0", "merman": "0.12.4" },
   "files": [
     {
       "path": "docs/api.md",
@@ -169,7 +169,7 @@ if out['summary']['errors']:
 
 ```json
 {
-  "version": "0.80.0",
+  "version": "0.79.0",
   "files": { "scanned": 18, "withDiagrams": 4, "unreadable": 0 },
   "diagrams": 5,
   "types": { "flowchart": 3, "graph": 1, "timeline": 1 },

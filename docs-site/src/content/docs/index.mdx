@@ -30,7 +30,7 @@ hero:
         rel: noopener
 ---
 
-import { Card, CardGrid } from '@astrojs/starlight/components';
+import { Card, CardGrid, TabItem, Tabs } from '@astrojs/starlight/components';
 import LintDemo from '../../components/LintDemo.astro';
 
 ## Break one, then fix it
@@ -43,10 +43,32 @@ site's build.
 
 ## Install
 
-```sh
-npm install -D @mermaid-lint/cli
-npx mermaid-lint
-```
+<Tabs syncKey="pkg">
+  <TabItem label="npm" icon="npm">
+    ```sh
+    npm install -D @mermaid-lint/cli
+    npx mermaid-lint
+    ```
+  </TabItem>
+  <TabItem label="pnpm" icon="pnpm">
+    ```sh
+    pnpm add -D @mermaid-lint/cli
+    pnpm exec mermaid-lint
+    ```
+  </TabItem>
+  <TabItem label="Yarn" icon="seti:yarn">
+    ```sh
+    yarn add -D @mermaid-lint/cli
+    yarn mermaid-lint
+    ```
+  </TabItem>
+  <TabItem label="Bun" icon="bun">
+    ```sh
+    bun add -d @mermaid-lint/cli
+    bunx mermaid-lint
+    ```
+  </TabItem>
+</Tabs>
 
 ## Where it runs
 
