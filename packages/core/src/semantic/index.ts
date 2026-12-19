@@ -9,7 +9,12 @@ import {
 } from '../rules.js';
 import { type SuppressionIndex, buildSuppressionIndex } from '../suppress.js';
 import { detectDiagramType } from '../type-detect.js';
-import { EMBED_HOSTS, findEmbeddedDiagrams } from './embedded.js';
+import {
+  EMBED_HOSTS,
+  MAX_EMBED_DEPTH,
+  findEmbeddedDiagrams,
+  foldedIds,
+} from './embedded.js';
 import { RULES } from './registry.js';
 import type { RuleContext } from './types.js';
 
@@ -128,7 +133,7 @@ export function checkSemantics(
   const suppression =
     index ??
     buildSuppressionIndex(block.body.split('\n'), block.fileDirectives);
-  return checkBlock(block, rules, major, false, (id, line) =>
+  return checkBlock(block, rules, major, 0, (id, line) =>
     suppression.isSuppressed(id, line),
   );
 }
@@ -145,12 +150,15 @@ function checkBlock(
   block: Block,
   rules: ResolvedRules,
   major: number,
-  embedded: boolean,
+  depth: number,
   isSuppressed: IsSuppressed,
 ): SemanticWarning[] {
+  const embedded = depth > 0;
   const lines = block.body.split('\n');
+  // mermaid rejects a block nested deeper than it allows, so no deeper one
+  // is read (which also bounds the recursion).
   const embeds =
-    major >= 13 && EMBED_HOSTS.has(block.type)
+    major >= 13 && depth < MAX_EMBED_DEPTH && EMBED_HOSTS.has(block.type)
       ? findEmbeddedDiagrams(lines)
       : [];
   if (embeds.length === 0) {
@@ -168,7 +176,11 @@ function checkBlock(
     embedded,
     isSuppressed,
   );
+  // A folded block (`<id>@{ view: collapsed }`) is drawn as its node alone:
+  // mermaid never parses its inner diagram, so neither does this pass.
+  const folded = foldedIds(lines);
   for (const e of embeds) {
+    if (folded.has(e.nodeId)) continue;
     const at = (line: number | undefined) =>
       line === undefined ? e.opener : line + e.opener;
     const inner: Block = {
@@ -179,7 +191,7 @@ function checkBlock(
       type: detectDiagramType(e.body),
       ...(block.fileDirectives ? { fileDirectives: block.fileDirectives } : {}),
     };
-    for (const w of checkBlock(inner, rules, major, true, (id, line) =>
+    for (const w of checkBlock(inner, rules, major, depth + 1, (id, line) =>
       isSuppressed(id, at(line)),
     )) {
       out.push({ ...w, line: at(w.line) });

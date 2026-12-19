@@ -74,6 +74,35 @@ describe('zenuml-late-alias rule', () => {
     expect(only(zen(body), 'zenuml-late-alias')).toEqual([]);
   });
 
+  it('reads several declarations on one line as the head, as ZenUML does', () => {
+    // upstream's `participant-line.spec.ts`: the head is a list of
+    // declarations, and a line break between two is optional.
+    for (const head of [
+      'A B',
+      '@Actor A @Database B',
+      'A as X Y',
+      '@Actor A <<svc>> B #fff C 120 D',
+    ]) {
+      expect(
+        only(
+          zen(`zenuml\n  ${head}\n  C as Carol\n  A->C: hi`),
+          'zenuml-late-alias',
+        ),
+        head,
+      ).toEqual([]);
+    }
+  });
+
+  it('flags each plain alias on a late line of several declarations', () => {
+    const warnings = only(
+      zen('zenuml\n  A->B: hi\n  B as Bob C D as Dan #f00 E as Eve'),
+      'zenuml-late-alias',
+    );
+    expect(
+      warnings.map((w) => w.message.match(/"(\w+)" is given/)?.[1]),
+    ).toEqual(['B', 'E']);
+  });
+
   it('stays quiet where mermaid applies the late declaration', () => {
     for (const decl of [
       'B as Bob #f00',
@@ -156,6 +185,12 @@ describe('zenuml-empty-group rule', () => {
 });
 
 describe('the ZenUML scanners on long adversarial lines', () => {
+  const time = (body: string) => {
+    const start = performance.now();
+    checkSemantics(zen(body), RULE_DEFAULTS);
+    return performance.now() - start;
+  };
+
   it('reads a long group, declaration and message line quickly', () => {
     const spaces = ' '.repeat(50_000);
     const body = [
@@ -166,8 +201,17 @@ describe('the ZenUML scanners on long adversarial lines', () => {
       `  B${spaces}as${spaces}x${spaces}#`,
       `  group ${spaces}{${spaces}`,
     ].join('\n');
-    const start = performance.now();
-    checkSemantics(zen(body), RULE_DEFAULTS);
-    expect(performance.now() - start).toBeLessThan(500);
+    expect(time(body)).toBeLessThan(500);
+  });
+
+  // Each in the dimension that was superlinear: many unclosed groups (each
+  // rescanned the rest: 7,000 took 14 s), and one line of colons (each
+  // rescanned the line: 100,000 took 2.4 s). Linear, both take milliseconds.
+  it('reads many unclosed groups in linear time', () => {
+    expect(time(`zenuml\n${'  group{\n'.repeat(28_000)}`)).toBeLessThan(1500);
+  });
+
+  it('reads a line of many colons in linear time', () => {
+    expect(time(`zenuml\n  ${':'.repeat(400_000)}`)).toBeLessThan(1500);
   });
 });

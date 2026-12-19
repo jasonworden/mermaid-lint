@@ -1772,6 +1772,15 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
     ]) {
       expect(await drawn13(body), body).not.toContain('B');
     }
+    // Several declarations on one line are part of the head, so an alias
+    // below them is applied.
+    for (const head of ['A B', '@Actor A @Database B', 'A as X Y']) {
+      const drawn = await drawn13(
+        `zenuml\n  ${head}\n  C as Carol\n  A->C: hi`,
+      );
+      expect(drawn, head).toContain('Carol');
+      expect(drawn, head).not.toContain('C');
+    }
   }, 30_000);
 
   it('does not draw a ZenUML group with no participants', async () => {

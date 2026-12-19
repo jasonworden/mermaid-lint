@@ -332,6 +332,31 @@ describe("mermaid 13's warnings", () => {
   // where `renderSync` returns them at their place in the host (pinned in
   // mermaid-behavior.test.ts). So the async path parses each inner diagram
   // itself, and both paths report the same.
+  it('keeps a valid diagram valid when collecting embedded warnings fails', async () => {
+    const stub = {
+      parse: async () => ({ warnings: [] }),
+      prepare: async () => {
+        throw new Error('prepare failed');
+      },
+    };
+    expect(
+      await validateWithMermaid13(
+        stub,
+        'flowchart LR\n  mermaid a {\n    pie\n  }\n',
+      ),
+    ).toEqual({ ok: true, warnings: [] });
+  });
+
+  it('maps an embedded warning past a `%%` comment line mermaid drops', async () => {
+    const { mermaid } = await host().loadMermaid(BUNDLED);
+    const body =
+      'flowchart LR\n  mermaid chart {\n    pie\n      %% a note\n      "x" : 1\n      "x" : 2\n  }\n';
+    const verdict = await validateWithMermaid13(mermaid, body);
+    expect(verdict.ok && verdict.warnings).toMatchObject([
+      { code: 'PIE_DUPLICATE_SLICE', line: 6 },
+    ]);
+  });
+
   it('looks for an embedded opener in linear time', () => {
     // Parsed by hand: a regex with overlapping quantifiers would take
     // seconds on these lines.

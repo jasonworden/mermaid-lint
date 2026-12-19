@@ -29,6 +29,11 @@ function zenLines(lines: string[]): ZenLine[] {
     const raw = lines[n];
     let text = '';
     let counting = true;
+    // An async message's text and a title run to the end of the line, so a
+    // brace after their `:` is text, not a block. Decided as the line is
+    // read, never by rescanning it.
+    const title = /^\s*title\b/.test(raw);
+    let arrow = false;
     const start = depth;
     for (let i = 0; i < raw.length; i++) {
       if (inComment) {
@@ -53,9 +58,8 @@ function zenLines(lines: string[]): ZenLine[] {
         i = j;
         continue;
       }
-      // An async message's text and a title run to the end of the line, so
-      // a brace in them is text, not a block.
-      if (ch === ':' && /->|^\s*title\b/.test(text)) counting = false;
+      if (ch === '>' && text.endsWith('-')) arrow = true;
+      if (ch === ':' && (arrow || title)) counting = false;
       if (counting && ch === '{') depth++;
       if (counting && ch === '}') depth = Math.max(0, depth - 1);
       text += ch;
@@ -65,27 +69,165 @@ function zenLines(lines: string[]): ZenLine[] {
   return out;
 }
 
-const NAME = String.raw`(?:"(?:[^"\\]|\\.)*"|[\p{L}_$][\p{L}\d_$-]*)`;
-const PREFIXES = String.raw`(?:(?:@[\w-]+|<<[^>]*>>)\s*)*`;
+const unquote = (name: string): string =>
+  name.startsWith('"') && name.endsWith('"') && name.length >= 2
+    ? name.slice(1, -1)
+    : name;
 
-/** A participant declaration, as it may stand above the first message. */
-const DECLARATION_RE = new RegExp(
-  String.raw`^${PREFIXES}${NAME}(?:\s+as\s+${NAME})?(?:\s+(?:#\w+|\d+(?:\.\d+)?))*$`,
-  'u',
-);
+/** The keywords of mermaid 13.0.0's ZenUML lexer, which are never a name. */
+const KEYWORDS: ReadonlySet<string> = new Set([
+  'zenuml',
+  'group',
+  'new',
+  'return',
+  'if',
+  'else',
+  'while',
+  'for',
+  'forEach',
+  'foreach',
+  'loop',
+  'opt',
+  'par',
+  'try',
+  'catch',
+  'finally',
+  'critical',
+  'section',
+  'frame',
+  'ref',
+  'const',
+  'readonly',
+  'static',
+  'await',
+  'true',
+  'false',
+  'null',
+  'nil',
+]);
 
-/** A declaration giving an alias, with no colour or width: [1] name, [2] alias. */
-const ALIAS_RE = new RegExp(
-  String.raw`^${PREFIXES}(${NAME})\s+as\s+(${NAME})$`,
-  'u',
-);
+type Token = { kind: 'prefix' | 'name' | 'as' | 'style'; text: string };
+
+const isIdentStart = (ch: string | undefined): boolean =>
+  ch !== undefined && /[\p{L}_$]/u.test(ch);
+const isIdentPart = (ch: string | undefined): boolean =>
+  ch !== undefined && /[\p{L}\d_$]/u.test(ch);
+const isDigit = (ch: string | undefined): boolean =>
+  ch !== undefined && ch >= '0' && ch <= '9';
+
+/**
+ * The tokens of a line that may declare participants, as mermaid's ZenUML
+ * lexer reads them (`parser/lexer.ts`): annotators (`@Actor`), stereotypes
+ * (`<<svc>>`), names (identifiers, `"strings"`), `as`, colours (`#fff`,
+ * `#red`) and numbers (a width). `undefined` for a line holding anything
+ * else, such as a message. One pass over the line.
+ */
+function declarationTokens(text: string): Token[] | undefined {
+  const tokens: Token[] = [];
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === ' ' || ch === '\t') {
+      i++;
+      continue;
+    }
+    let j = i + 1;
+    if (ch === '@') {
+      while (j < text.length && /[\w-]/.test(text[j])) j++;
+      if (j === i + 1) return undefined;
+      tokens.push({ kind: 'prefix', text: text.slice(i, j) });
+    } else if (ch === '<' && text[i + 1] === '<') {
+      const close = text.indexOf('>>', i + 2);
+      if (close === -1) return undefined;
+      j = close + 2;
+      tokens.push({ kind: 'prefix', text: text.slice(i, j) });
+    } else if (ch === '"') {
+      while (j < text.length && text[j] !== '"') j += text[j] === '\\' ? 2 : 1;
+      j = Math.min(j + 1, text.length);
+      tokens.push({ kind: 'name', text: text.slice(i, j) });
+    } else if (ch === '#') {
+      while (j < text.length && isIdentPart(text[j])) j++;
+      if (j === i + 1) return undefined;
+      tokens.push({ kind: 'style', text: text.slice(i, j) });
+    } else if (isDigit(ch) || isIdentStart(ch)) {
+      while (j < text.length && isDigit(text[j])) j++;
+      if (isDigit(ch) && !isIdentStart(text[j])) {
+        // A number (a width), with an optional fraction.
+        if (text[j] === '.' && isDigit(text[j + 1])) {
+          j++;
+          while (j < text.length && isDigit(text[j])) j++;
+        }
+        tokens.push({ kind: 'style', text: text.slice(i, j) });
+      } else {
+        while (
+          j < text.length &&
+          (isIdentPart(text[j]) ||
+            (text[j] === '-' && isIdentPart(text[j + 1])))
+        ) {
+          j++;
+        }
+        const word = text.slice(i, j);
+        if (KEYWORDS.has(word)) return undefined;
+        tokens.push({ kind: word === 'as' ? 'as' : 'name', text: word });
+      }
+    } else {
+      return undefined;
+    }
+    i = j;
+  }
+  return tokens;
+}
+
+interface Declaration {
+  name: string;
+  alias?: string;
+  /** A colour or width follows it. */
+  styled: boolean;
+  starter: boolean;
+}
+
+/**
+ * The participant declarations a line holds, or `undefined` when it is not a
+ * line of declarations. ZenUML takes several on one line (`A B C`, `@Actor A
+ * @Database B`, `A as X Y`): each is any annotators and stereotypes, a name,
+ * an optional `as` and a one-word alias, then any colours and widths
+ * (`parseParticipantDecl` in mermaid 13.0.0's `parser/parser-base.ts`).
+ */
+function declarations(text: string): Declaration[] | undefined {
+  const tokens = declarationTokens(text);
+  if (tokens === undefined || tokens.length === 0) return undefined;
+  const out: Declaration[] = [];
+  let i = 0;
+  while (i < tokens.length) {
+    let starter = false;
+    while (tokens[i]?.kind === 'prefix') {
+      if (tokens[i].text === '@Starter') starter = true;
+      i++;
+    }
+    if (tokens[i]?.kind !== 'name') return undefined;
+    const declaration: Declaration = {
+      name: unquote(tokens[i].text),
+      styled: false,
+      starter,
+    };
+    i++;
+    if (tokens[i]?.kind === 'as') {
+      if (tokens[i + 1]?.kind !== 'name') return undefined;
+      declaration.alias = unquote(tokens[i + 1].text);
+      i += 2;
+    }
+    while (tokens[i]?.kind === 'style') {
+      declaration.styled = true;
+      i++;
+    }
+    out.push(declaration);
+  }
+  return out;
+}
 
 /** Lines above the first message that are not one: `title`, `accTitle`, … */
 const PREAMBLE_RE =
   /^(?:title(?:\s(?!\s*[=.(:])|$)|acc(?:Title|Descr)\s*[:{]|@Starter\s*\(|@(?:start|end)(?:zen)?uml\b|group\b)/;
-
-const unquote = (name: string): string =>
-  name.startsWith('"') ? name.slice(1, -1) : name;
 
 export const zenumlLateAlias: Rule = {
   id: 'zenuml-late-alias',
@@ -96,19 +238,20 @@ export const zenumlLateAlias: Rule = {
     for (const { line, text, depth } of zenLines(lines)) {
       if (depth > 0 || text === '' || line === headerLine) continue;
       if (first === undefined) {
-        if (!PREAMBLE_RE.test(text) && !DECLARATION_RE.test(text)) {
+        if (!PREAMBLE_RE.test(text) && declarations(text) === undefined) {
           first = line;
         }
         continue;
       }
-      const alias = ALIAS_RE.exec(text);
-      if (alias === null || /^@Starter\b/.test(text)) continue;
-      const name = unquote(alias[1]);
-      const label = unquote(alias[2]);
-      findings.push({
-        message: `participant "${name}" is given the alias "${label}" below the first message (line ${fileLine(first)}), so mermaid 13 does not apply it: the lifeline keeps the name "${name}", and "${name}" and "${label}" are each drawn as one more message. Declare the participant above that message.`,
-        line,
-      });
+      // mermaid applies a late declaration with a colour or width, or one
+      // that names the starter; only a plain alias is lost.
+      for (const { name, alias, styled, starter } of declarations(text) ?? []) {
+        if (alias === undefined || styled || starter) continue;
+        findings.push({
+          message: `participant "${name}" is given the alias "${alias}" below the first message (line ${fileLine(first)}), so mermaid 13 does not apply it: the lifeline keeps the name it had, and "${name}" and "${alias}" are each drawn as one more message. Declare the participant above that message.`,
+          line,
+        });
+      }
     }
     return findings;
   },
@@ -132,16 +275,33 @@ export const zenumlEmptyGroup: Rule = {
   evaluate: ({ lines }) => {
     const findings: RuleFinding[] = [];
     const all = zenLines(lines);
+    // For each line, the next line at or below it holding a `}`, and how
+    // many lines with any text stand above it: a multi-line group's close
+    // and emptiness in constant time, so the pass stays linear.
+    const nextClose: number[] = new Array(all.length + 1).fill(-1);
+    for (let i = all.length - 1; i >= 0; i--) {
+      nextClose[i] = all[i].text.includes('}') ? i : nextClose[i + 1];
+    }
+    const filled: number[] = [0];
+    for (const { text } of all)
+      filled.push(filled[filled.length - 1] + (text === '' ? 0 : 1));
     for (let i = 0; i < all.length; i++) {
       const group = groupLine(all[i].text);
       if (group === undefined) continue;
-      let { inside } = group;
-      // A multi-line group: what stands before the line that closes it.
-      for (let j = i + 1; !inside.includes('}') && j < all.length; j++) {
-        inside += ` ${all[j].text}`;
+      const { inside } = group;
+      let empty: boolean;
+      if (inside.includes('}')) {
+        empty = inside.slice(0, inside.indexOf('}')).trim() === '';
+      } else {
+        const close = nextClose[i + 1];
+        if (close === -1) continue;
+        const text = all[close].text;
+        empty =
+          inside.trim() === '' &&
+          filled[close] - filled[i + 1] === 0 &&
+          text.slice(0, text.indexOf('}')).trim() === '';
       }
-      const close = inside.indexOf('}');
-      if (close === -1 || inside.slice(0, close).trim() !== '') continue;
+      if (!empty) continue;
       const name = unquote(group.name);
       findings.push({
         message:

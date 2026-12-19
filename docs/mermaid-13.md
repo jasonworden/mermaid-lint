@@ -85,7 +85,9 @@ docs/flow.mmd:3:9: warning: mermaid-warnings: Style applied to unknown node "pay
   embedded in another, though `renderSync` returns them at their place in the
   host. On the async path mermaid-lint parses each embedded diagram itself, so
   the CLI reports them where `renderSync` puts them. A folded block
-  (`view: collapsed`) draws, and warns about, nothing.
+  (`<id>@{ view: collapsed }`) is drawn as its node alone: mermaid never
+  parses its inner diagram (a syntax error there passes), so mermaid-lint
+  reports neither warnings nor rule findings for it.
 - **Not twice.** Where one of mermaid-lint's own rules reports the same defect
   on the same line of the diagram, the warning is left out. Where that rule is
   `off`, reports nothing on the warning's line (mermaid also warns about a

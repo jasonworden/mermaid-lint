@@ -35,9 +35,12 @@ alone, since mermaid 12 does not bundle ZenUML, and so does
 On mermaid 13 a flowchart or state diagram can embed whole diagrams of any
 type (`mermaid <id> { ... }`). Each embedded diagram is checked with its own
 type's rules, and its findings are reported at their lines in the file; the
-host's rules read the block as the node `<id>` it is drawn as. An opener
-written after a `;` on a flowchart line is not recognized, so its block is
-read as part of the host.
+host's rules read the block as the node `<id>` it is drawn as. A folded
+block (`<id>@{ view: collapsed }`) is not checked, since mermaid draws it as
+its node alone and never parses it. As in mermaid, `%%` comment lines do not
+count when finding a block's closing `}`, and a block nests at most four
+deep. An opener written after a `;` on a flowchart line is not recognized,
+so its block is read as part of the host.
 
 ## Rule Reference
 

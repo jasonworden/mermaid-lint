@@ -147,7 +147,8 @@ function frontmatterConfigKeys(lines: string[]): [string, number][] {
     (l) => l.trim() !== '' && !l.trim().startsWith('#'),
   );
   if (content.length === 0) return [];
-  const top = Math.min(...content.map(indentOf));
+  let top = Number.POSITIVE_INFINITY;
+  for (const l of content) top = Math.min(top, indentOf(l));
   const out: [string, number][] = [];
   for (let i = 0; i < yaml.length; i++) {
     if (indentOf(yaml[i]) !== top) continue;
@@ -155,14 +156,18 @@ function frontmatterConfigKeys(lines: string[]): [string, number][] {
     if (config === undefined) continue;
     if (config.startsWith('{')) {
       // Flow style, which may run over several lines.
-      let flow = config;
-      for (
-        let j = i + 1;
-        j < yaml.length && flow.split('{').length > flow.split('}').length;
-        j++
-      ) {
-        flow += ` ${yaml[j].trim()}`;
+      // Braces are counted as each line is added, never by rescanning.
+      const parts = [config];
+      let depth = 0;
+      const count = (text: string) => {
+        for (const ch of text) depth += ch === '{' ? 1 : ch === '}' ? -1 : 0;
+      };
+      count(config);
+      for (let j = i + 1; j < yaml.length && depth > 0; j++) {
+        parts.push(yaml[j].trim());
+        count(yaml[j].trim());
       }
+      const flow = parts.join(' ');
       for (const key of topLevelKeys(flow)) out.push([key, open + i + 2]);
       continue;
     }

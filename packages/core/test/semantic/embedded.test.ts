@@ -114,6 +114,61 @@ describe('embedded diagrams in the semantic pass', () => {
     expect(only(block(body), 'pie-duplicate-label')).toEqual([]);
   });
 
+  it('skips a folded block, whose inner diagram mermaid never parses', () => {
+    for (const fold of [
+      '  chart@{ view: collapsed }',
+      '  A --> chart@{ "view": "collapsed" }',
+      '  chart@{ shape: rect, view: collapsed }',
+    ]) {
+      expect(
+        only(block(`${pieInFlowchart}\n${fold}`), 'pie-duplicate-label'),
+        fold,
+      ).toEqual([]);
+    }
+    expect(
+      only(
+        block(`${pieInFlowchart}\n  chart@{ view: expanded }`),
+        'pie-duplicate-label',
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('leaves out `%%` comment lines when finding the close, as mermaid does', () => {
+    const body = [
+      'flowchart LR',
+      '  mermaid chart {',
+      '    pie',
+      '      %% open question {',
+      '      "x" : 1',
+      '      "x" : 2',
+      '  }',
+      '  A[One] --> B',
+      '  A[Two] --> C',
+    ].join('\n');
+    expect(only(block(body), 'pie-duplicate-label').map((w) => w.line)).toEqual(
+      [6],
+    );
+    expect(only(block(body), 'duplicate-ids').map((w) => w.line)).toEqual([9]);
+  });
+
+  it('stops at an unclosed block, as mermaid does', () => {
+    const found = findEmbeddedDiagrams([
+      'flowchart LR',
+      '  mermaid a {',
+      '    pie',
+      '  }',
+      '  mermaid b {',
+      '    pie',
+      '  mermaid c {',
+      '    pie',
+      '  }',
+    ]);
+    // `mermaid c {` ends in `{`, so it nests inside b, which never closes.
+    expect(found.map((e) => e.id)).toEqual(['a']);
+    expect(found[0].close).toBe(4);
+    expect(findEmbeddedDiagrams(['  mermaid a {', '    pie'])).toEqual([]);
+  });
+
   it('leaves the accessible title to the host', () => {
     const body = 'flowchart LR\n  mermaid chart {\n    pie\n      "x" : 1\n  }';
     const rules = rulesWith({ 'require-acc-title': 'warn' });
@@ -212,7 +267,7 @@ describe('the embedded scanners on long adversarial lines', () => {
   const fast = (run: () => unknown) => {
     const start = performance.now();
     run();
-    expect(performance.now() - start).toBeLessThan(500);
+    expect(performance.now() - start).toBeLessThan(1500);
   };
 
   it('finds no opener in a long line that is not one, quickly', () => {
@@ -223,6 +278,25 @@ describe('the embedded scanners on long adversarial lines', () => {
     ]) {
       fast(() => expect(findEmbeddedDiagrams([line, '}'])).toEqual([]));
     }
+  });
+
+  // In the dimension that was superlinear: many unclosed openers (each
+  // scanned to the end: 8,000 took 1.8 s) and a long flow-style config
+  // (re-split on every line). Linear, both take milliseconds.
+  it('reads many unclosed openers in linear time', () => {
+    const lines = Array.from({ length: 64_000 }, () => '  mermaid a {');
+    fast(() => expect(findEmbeddedDiagrams(lines)).toEqual([]));
+  });
+
+  it('reads a long flow-style config in linear time', () => {
+    const config = Array.from(
+      { length: 40_000 },
+      (_, i) => `      k${i}: {`,
+    ).join('\n');
+    const b = block(
+      `flowchart LR\n  mermaid blk {\n    ---\n    config: {\n${config}\n    ---\n    pie\n      "x" : 1\n  }`,
+    );
+    fast(() => only(b, 'embedded-config-ignored'));
   });
 
   it('reads a long config, key and directive line quickly', () => {

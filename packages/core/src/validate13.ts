@@ -11,6 +11,7 @@
 import { fixBlockBody } from './fix.js';
 import type { Mermaid13Handle, MermaidLike } from './mermaid-types.js';
 import type { ResolvedRules, RuleId } from './rules.js';
+import { commonIndent, isDroppedComment } from './semantic/embedded.js';
 import type { SemanticWarning } from './semantic/index.js';
 import type { SuppressionIndex } from './suppress.js';
 import type { ValidationError } from './validate.js';
@@ -240,18 +241,24 @@ export async function validateWithMermaid13(
   mermaid: MermaidLike,
   body: string,
 ): Promise<Mermaid13Verdict> {
+  let result: unknown;
   try {
-    const result = await mermaid.parse(body, {});
-    return {
-      ok: true,
-      warnings: [
-        ...positionedWarnings(result, body),
-        ...(await embeddedWarnings(mermaid, body)),
-      ],
-    };
+    result = await mermaid.parse(body, {});
   } catch (err: unknown) {
     return { ok: false, error: located(err, body) };
   }
+  // Collecting the embedded diagrams' warnings is extra: a failure there
+  // leaves a valid diagram valid, with mermaid's own warnings.
+  let embedded: Mermaid13Warning[] = [];
+  try {
+    embedded = await embeddedWarnings(mermaid, body);
+  } catch {
+    embedded = [];
+  }
+  return {
+    ok: true,
+    warnings: [...positionedWarnings(result, body), ...embedded],
+  };
 }
 
 /**
@@ -300,23 +307,49 @@ async function embeddedWarnings(
   const parsed = isRecord(prepared) ? prepared.parse : undefined;
   const embeds = isRecord(parsed) ? parsed.embeds : undefined;
   if (!Array.isArray(embeds)) return [];
+  const hostLines = text.split('\n');
+  // Where each line starts, to turn an embed's offset into its first line.
+  const starts: number[] = [];
+  let at = 0;
+  for (const line of hostLines) {
+    starts.push(at);
+    at += line.length + 1;
+  }
+  const lineOf = (offset: number): number => {
+    let lo = 0;
+    let hi = starts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (starts[mid] <= offset) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo + 1;
+  };
   const out: Mermaid13Warning[] = [];
   for (const embed of embeds) {
     if (!isRecord(embed) || embed.folded === true) continue;
     const { text: raw, offset } = embed;
     if (typeof raw !== 'string' || typeof offset !== 'number') continue;
     const lines = raw.split('\n');
-    const indent = Math.min(
-      ...lines
-        .filter((l) => l.trim() !== '')
-        .map((l) => l.length - l.trimStart().length),
-    );
+    const indent = commonIndent(lines);
     const inner = lines.map((l) => l.slice(indent)).join('\n');
-    const first = text.slice(0, offset).split('\n').length;
+    // The embed's text is usually the host's from `offset` on, its `%%`
+    // comment lines included; where it is not, it is that text with the
+    // comment lines mermaid drops left out, so those are skipped.
+    const verbatim = text.startsWith(raw, offset);
+    const hostLine: number[] = [];
+    for (
+      let k = lineOf(offset) - 1;
+      k < hostLines.length && hostLine.length < lines.length;
+      k++
+    ) {
+      if (verbatim || !isDroppedComment(hostLines[k])) hostLine.push(k + 1);
+    }
     const verdict = await validateWithMermaid13(mermaid, inner);
     if (!verdict.ok) continue;
     for (const w of verdict.warnings) {
-      out.push({ ...w, line: first + w.line - 1, col: w.col + indent });
+      const line = hostLine[w.line - 1];
+      if (line !== undefined) out.push({ ...w, line, col: w.col + indent });
     }
   }
   return out;
