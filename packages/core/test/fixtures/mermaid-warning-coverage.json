@@ -1,0 +1,1552 @@
+[
+  {
+    "rule": "eventmodeling-invalid-flow",
+    "name": "cmd sourced from evt (illegal)",
+    "body": "eventmodeling\ntf 01 evt Ev\ntf 02 cmd Cm ->> 01\n",
+    "mermaid": [["EVENTMODELING_INVALID_SOURCE", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "eventmodeling-invalid-flow",
+    "name": "evt sourced from rmo (illegal)",
+    "body": "eventmodeling\ntf 01 rmo R\ntf 02 evt Ev ->> 01\n",
+    "mermaid": [["EVENTMODELING_INVALID_SOURCE", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "eventmodeling-invalid-flow",
+    "name": "two illegal flows",
+    "body": "eventmodeling\ntf 01 evt A\ntf 02 evt B ->> 01\ntf 03 cmd C ->> 01\n",
+    "mermaid": [["EVENTMODELING_INVALID_SOURCE", 3]],
+    "ours": [3, 4]
+  },
+  {
+    "rule": "eventmodeling-invalid-flow",
+    "name": "one frame with two sources one legal one illegal",
+    "body": "eventmodeling\ntf 01 ui U\ntf 02 evt E\ntf 03 cmd C ->> 01 ->> 02\n",
+    "mermaid": [["EVENTMODELING_INVALID_SOURCE", 4]],
+    "ours": [4]
+  },
+  {
+    "rule": "eventmodeling-invalid-flow",
+    "name": "legal flow ui->cmd (no finding)",
+    "body": "eventmodeling\ntf 01 ui U\ntf 02 cmd C ->> 01\n",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "eventmodeling-invalid-flow",
+    "name": "forward reference to wrong-type frame",
+    "body": "eventmodeling\ntf 01 cmd C ->> 02\ntf 02 cmd D\n",
+    "mermaid": [],
+    "ours": [2]
+  },
+  {
+    "rule": "eventmodeling-invalid-flow",
+    "name": "forward reference to right-type frame",
+    "body": "eventmodeling\ntf 01 cmd C ->> 02\ntf 02 ui U\n",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "eventmodeling-invalid-flow",
+    "name": "self reference",
+    "body": "eventmodeling\ntf 01 cmd C ->> 01\n",
+    "mermaid": [["EVENTMODELING_INVALID_SOURCE", 2]],
+    "ours": [2]
+  },
+  {
+    "rule": "eventmodeling-invalid-flow",
+    "name": "rf frame with illegal source",
+    "body": "eventmodeling\ntf 01 evt A\nrf 02 cmd C ->> 01\n",
+    "mermaid": [["EVENTMODELING_INVALID_SOURCE", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "eventmodeling-invalid-flow",
+    "name": "long keywords (timeframe/command/event)",
+    "body": "eventmodeling\ntimeframe 01 event A\ntimeframe 02 command C ->> 01\n",
+    "mermaid": [["EVENTMODELING_INVALID_SOURCE", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "eventmodeling-invalid-flow",
+    "name": "illegal flow with source on the next line",
+    "body": "eventmodeling\ntf 01 evt A\ntf 02 cmd C\n    ->> 01\n",
+    "mermaid": [["EVENTMODELING_INVALID_SOURCE", 4]],
+    "ours": [4]
+  },
+  {
+    "rule": "eventmodeling-invalid-flow",
+    "name": "illegal flow after comments and blank lines",
+    "body": "eventmodeling\n%% c\n\ntf 01 evt A\n\ntf 02 cmd C ->> 01\n",
+    "mermaid": [["EVENTMODELING_INVALID_SOURCE", 6]],
+    "ours": [6]
+  },
+  {
+    "rule": "eventmodeling-invalid-flow",
+    "name": "illegal flow with front matter",
+    "body": "---\ntitle: T\n---\neventmodeling\ntf 01 evt A\ntf 02 cmd C ->> 01\n",
+    "mermaid": [["EVENTMODELING_INVALID_SOURCE", 6]],
+    "ours": [6]
+  },
+  {
+    "rule": "eventmodeling-invalid-flow",
+    "name": "illegal flow, source repeated twice in one frame",
+    "body": "eventmodeling\ntf 01 evt A\ntf 02 cmd C ->> 01 ->> 01\n",
+    "mermaid": [["EVENTMODELING_INVALID_SOURCE", 3]],
+    "ours": [3, 3]
+  },
+  {
+    "rule": "eventmodeling-invalid-flow",
+    "name": "ui sourced from cmd (illegal), pcr from ui (illegal)",
+    "body": "eventmodeling\ntf 01 cmd A\ntf 02 ui B ->> 01\ntf 03 pcr P ->> 02\n",
+    "mermaid": [["EVENTMODELING_INVALID_SOURCE", 3]],
+    "ours": [3, 4]
+  },
+  {
+    "rule": "eventmodeling-invalid-flow",
+    "name": "inline data after source then illegal flow",
+    "body": "eventmodeling\ntf 01 evt A\ntf 02 cmd C ->> 01 { x: 1 }\n",
+    "mermaid": [["EVENTMODELING_INVALID_SOURCE", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "eventmodeling-invalid-flow",
+    "name": "qualified entity names",
+    "body": "eventmodeling\ntf 01 evt Cart.Added\ntf 02 cmd Cart.Add ->> 01\n",
+    "mermaid": [["EVENTMODELING_INVALID_SOURCE", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "eventmodeling-invalid-flow",
+    "name": "ids 1 and 01 are different text (illegal flow only for exact id)",
+    "body": "eventmodeling\ntf 1 evt A\ntf 01 ui U\ntf 2 cmd C ->> 01 ->> 1\n",
+    "mermaid": [["EVENTMODELING_INVALID_SOURCE", 4]],
+    "ours": [4]
+  },
+  {
+    "rule": "eventmodeling-invalid-flow",
+    "name": "illegal chain across rf reset",
+    "body": "eventmodeling\ntf 01 evt A\nrf 02 evt B\ntf 03 cmd C ->> 02\n",
+    "mermaid": [["EVENTMODELING_INVALID_SOURCE", 4]],
+    "ours": [4]
+  },
+  {
+    "rule": "eventmodeling-undefined-frame",
+    "name": "source id never declared",
+    "body": "eventmodeling\ntf 01 cmd C ->> 09\n",
+    "mermaid": [["EVENTMODELING_UNKNOWN_SOURCE", 2]],
+    "ours": [2]
+  },
+  {
+    "rule": "eventmodeling-undefined-frame",
+    "name": "forward reference to later frame",
+    "body": "eventmodeling\ntf 01 cmd C ->> 02\ntf 02 ui U\n",
+    "mermaid": [["EVENTMODELING_UNKNOWN_SOURCE", 2]],
+    "ours": []
+  },
+  {
+    "rule": "eventmodeling-undefined-frame",
+    "name": "three undeclared sources",
+    "body": "eventmodeling\ntf 01 cmd C ->> 07\ntf 02 evt E ->> 08\ntf 03 rmo R ->> 09\n",
+    "mermaid": [["EVENTMODELING_UNKNOWN_SOURCE", 2]],
+    "ours": [2, 3, 4]
+  },
+  {
+    "rule": "eventmodeling-undefined-frame",
+    "name": "two undeclared in one frame",
+    "body": "eventmodeling\ntf 01 ui U\ntf 02 cmd C ->> 01 ->> 08 ->> 09\n",
+    "mermaid": [["EVENTMODELING_UNKNOWN_SOURCE", 3]],
+    "ours": [3, 3]
+  },
+  {
+    "rule": "eventmodeling-undefined-frame",
+    "name": "id 0 vs 00 text mismatch",
+    "body": "eventmodeling\ntf 0 ui U\ntf 02 cmd C ->> 00\n",
+    "mermaid": [["EVENTMODELING_UNKNOWN_SOURCE", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "eventmodeling-undefined-frame",
+    "name": "self reference (declared)",
+    "body": "eventmodeling\ntf 01 cmd C ->> 01\n",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "eventmodeling-undefined-frame",
+    "name": "undeclared source with comments/blank before",
+    "body": "eventmodeling\n%% c\n\ntf 01 cmd C\n\ntf 02 evt E ->> 99\n",
+    "mermaid": [["EVENTMODELING_UNKNOWN_SOURCE", 6]],
+    "ours": [6]
+  },
+  {
+    "rule": "eventmodeling-undefined-frame",
+    "name": "undeclared source with front matter",
+    "body": "---\ntitle: T\n---\neventmodeling\ntf 01 cmd C ->> 99\n",
+    "mermaid": [["EVENTMODELING_UNKNOWN_SOURCE", 5]],
+    "ours": [5]
+  },
+  {
+    "rule": "eventmodeling-undefined-frame",
+    "name": "undeclared source on rf frame",
+    "body": "eventmodeling\nrf 01 cmd C ->> 99\n",
+    "mermaid": [["EVENTMODELING_UNKNOWN_SOURCE", 2]],
+    "ours": [2]
+  },
+  {
+    "rule": "eventmodeling-undefined-frame",
+    "name": "undeclared source on next line",
+    "body": "eventmodeling\ntf 01 ui U\ntf 02 cmd C\n    ->> 99\n",
+    "mermaid": [["EVENTMODELING_UNKNOWN_SOURCE", 4]],
+    "ours": [4]
+  },
+  {
+    "rule": "eventmodeling-undefined-frame",
+    "name": "same undeclared id referenced twice",
+    "body": "eventmodeling\ntf 01 cmd A ->> 99\ntf 02 cmd B ->> 99\n",
+    "mermaid": [["EVENTMODELING_UNKNOWN_SOURCE", 2]],
+    "ours": [2, 3]
+  },
+  {
+    "rule": "eventmodeling-undefined-frame",
+    "name": "forward reference twice (both later)",
+    "body": "eventmodeling\ntf 01 cmd A ->> 03\ntf 02 cmd B ->> 03\ntf 03 ui U\n",
+    "mermaid": [["EVENTMODELING_UNKNOWN_SOURCE", 2]],
+    "ours": []
+  },
+  {
+    "rule": "eventmodeling-undefined-frame",
+    "name": "rf resets timeline then source before reset",
+    "body": "eventmodeling\ntf 01 ui U\nrf 02 cmd C\ntf 03 evt E ->> 01\n",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "eventmodeling-undefined-frame",
+    "name": "undeclared source with inline data payload",
+    "body": "eventmodeling\ntf 01 cmd C ->> 99 { x: 1 }\n",
+    "mermaid": [["EVENTMODELING_UNKNOWN_SOURCE", 2]],
+    "ours": [2]
+  },
+  {
+    "rule": "eventmodeling-undefined-frame",
+    "name": "ids 1 vs 01 mismatch",
+    "body": "eventmodeling\ntf 01 ui U\ntf 02 cmd C ->> 1\n",
+    "mermaid": [["EVENTMODELING_UNKNOWN_SOURCE", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "eventmodeling-undefined-frame",
+    "name": "forward ref + undeclared in same diagram",
+    "body": "eventmodeling\ntf 01 cmd C ->> 02 ->> 99\ntf 02 ui U\n",
+    "mermaid": [["EVENTMODELING_UNKNOWN_SOURCE", 2]],
+    "ours": [2]
+  },
+  {
+    "rule": "eventmodeling-undefined-frame",
+    "name": "source declared after an rf reset (forward) ",
+    "body": "eventmodeling\ntf 01 ui U\nrf 02 cmd C ->> 03\ntf 03 evt E\n",
+    "mermaid": [["EVENTMODELING_UNKNOWN_SOURCE", 3]],
+    "ours": []
+  },
+  {
+    "rule": "gitgraph-duplicate-commit-id",
+    "name": "two commits share an id",
+    "body": "gitGraph\n  commit id: \"A\"\n  commit id: \"A\"\n",
+    "mermaid": [["GIT_DUPLICATE_ID", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "gitgraph-duplicate-commit-id",
+    "name": "three commits share an id",
+    "body": "gitGraph\n  commit id: \"A\"\n  commit id: \"A\"\n  commit id: \"A\"\n",
+    "mermaid": [["GIT_DUPLICATE_ID", 3], ["GIT_DUPLICATE_ID", 4]],
+    "ours": [3, 4]
+  },
+  {
+    "rule": "gitgraph-duplicate-commit-id",
+    "name": "duplicate id across branches",
+    "body": "gitGraph\n  commit id: \"A\"\n  branch dev\n  commit id: \"A\"\n",
+    "mermaid": [["GIT_DUPLICATE_ID", 4]],
+    "ours": [4]
+  },
+  {
+    "rule": "gitgraph-duplicate-commit-id",
+    "name": "ids differing by case",
+    "body": "gitGraph\n  commit id: \"A\"\n  commit id: \"a\"\n",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "gitgraph-duplicate-commit-id",
+    "name": "empty id repeated",
+    "body": "gitGraph\n  commit id: \"\"\n  commit id: \"\"\n",
+    "mermaid": [],
+    "ours": [3]
+  },
+  {
+    "rule": "gitgraph-duplicate-commit-id",
+    "name": "single-quoted id repeated",
+    "body": "gitGraph\n  commit id: \"A\"\n  commit id: 'A'\n",
+    "mermaid": [["GIT_DUPLICATE_ID", 3]],
+    "ours": []
+  },
+  {
+    "rule": "gitgraph-duplicate-commit-id",
+    "name": "commit reuses a merge id",
+    "body": "gitGraph\n  commit id: \"A\"\n  branch dev\n  commit id: \"B\"\n  checkout main\n  merge dev id: \"M\"\n  commit id: \"M\"\n",
+    "mermaid": [["GIT_DUPLICATE_ID", 7]],
+    "ours": [7]
+  },
+  {
+    "rule": "gitgraph-duplicate-commit-id",
+    "name": "comment and blank line before duplicate",
+    "body": "gitGraph\n  %% c\n  commit id: \"A\"\n\n  commit id: \"A\"\n",
+    "mermaid": [["GIT_DUPLICATE_ID", 5]],
+    "ours": [5]
+  },
+  {
+    "rule": "pie-duplicate-label",
+    "name": "two slices same label",
+    "body": "pie\n  \"a\": 1\n  \"a\": 2\n",
+    "mermaid": [["PIE_DUPLICATE_SLICE", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "pie-duplicate-label",
+    "name": "three slices same label",
+    "body": "pie\n  \"a\": 1\n  \"a\": 2\n  \"a\": 3\n",
+    "mermaid": [["PIE_DUPLICATE_SLICE", 3], ["PIE_DUPLICATE_SLICE", 4]],
+    "ours": [3, 4]
+  },
+  {
+    "rule": "pie-duplicate-label",
+    "name": "single vs double quoted label",
+    "body": "pie\n  \"a\": 1\n  'a': 2\n",
+    "mermaid": [["PIE_DUPLICATE_SLICE", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "pie-duplicate-label",
+    "name": "labels differing by case",
+    "body": "pie\n  \"A\": 1\n  \"a\": 2\n",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "pie-duplicate-label",
+    "name": "labels differing by trailing space",
+    "body": "pie title T\n  \"a\": 1\n  \"a \": 2\n",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "pie-duplicate-label",
+    "name": "trailing %% comment on the repeated slice",
+    "body": "pie\n  \"a\": 1 %% c\n  \"a\": 2\n",
+    "mermaid": [["PIE_DUPLICATE_SLICE", 3]],
+    "ours": []
+  },
+  {
+    "rule": "pie-duplicate-label",
+    "name": "trailing %% comment on the repeat, first clean",
+    "body": "pie\n  \"a\": 1\n  \"a\": 2 %% trailing\n",
+    "mermaid": [["PIE_DUPLICATE_SLICE", 3]],
+    "ours": []
+  },
+  {
+    "rule": "pie-duplicate-label",
+    "name": "slice-like lines inside accDescr block",
+    "body": "pie\n  accDescr {\n  \"a\": 1\n  \"a\": 2\n  }\n  \"a\": 3\n",
+    "mermaid": [],
+    "ours": [4, 6]
+  },
+  {
+    "rule": "pie-duplicate-label",
+    "name": "label with escaped quote repeated",
+    "body": "pie\n  \"a\\\"b\": 1\n  \"a\\\"b\": 2\n",
+    "mermaid": [["PIE_DUPLICATE_SLICE", 3]],
+    "ours": []
+  },
+  {
+    "rule": "pie-duplicate-label",
+    "name": "first slice zero",
+    "body": "pie\n  \"a\": 0\n  \"a\": 2\n",
+    "mermaid": [["PIE_DUPLICATE_SLICE", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "pie-duplicate-label",
+    "name": "front matter and blank line",
+    "body": "---\ntitle: x\n---\npie\n  \"a\": 1\n\n  \"a\": 2\n",
+    "mermaid": [["PIE_DUPLICATE_SLICE", 7]],
+    "ours": [7]
+  },
+  {
+    "rule": "radar-curve-length-mismatch",
+    "name": "one short curve",
+    "body": "radar-beta\n  axis A, B, C\n  curve x{1, 2}\n",
+    "mermaid": [["RADAR_CURVE_SKIPPED", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "radar-curve-length-mismatch",
+    "name": "three bad curves",
+    "body": "radar-beta\n  axis A, B, C\n  curve x{1, 2}\n  curve y{1}\n  curve z{1, 2, 3, 4}\n",
+    "mermaid": [["RADAR_CURVE_SKIPPED", 3]],
+    "ours": [3, 4, 5]
+  },
+  {
+    "rule": "radar-curve-length-mismatch",
+    "name": "curve with no axis",
+    "body": "radar-beta\n  curve x{1, 2}\n",
+    "mermaid": [["RADAR_CURVE_SKIPPED", 2]],
+    "ours": []
+  },
+  {
+    "rule": "radar-curve-length-mismatch",
+    "name": "two curves on one line",
+    "body": "radar-beta\n  axis A, B, C\n  curve x{1, 2}, y{1, 2, 3}\n",
+    "mermaid": [["RADAR_CURVE_SKIPPED", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "radar-curve-length-mismatch",
+    "name": "second curve on same line as a good one",
+    "body": "radar-beta\n  axis A, B, C\n  curve x{1, 2, 3} curve y{1}\n",
+    "mermaid": [["RADAR_CURVE_SKIPPED", 3]],
+    "ours": []
+  },
+  {
+    "rule": "radar-curve-length-mismatch",
+    "name": "curve values over several lines",
+    "body": "radar-beta\n  axis A, B, C\n  curve x{\n    1, 2\n  }\n",
+    "mermaid": [["RADAR_CURVE_SKIPPED", 3]],
+    "ours": []
+  },
+  {
+    "rule": "radar-curve-length-mismatch",
+    "name": "curve values wrap lines",
+    "body": "radar-beta\n  axis A, B, C\n  curve x{1,\n  2}\n",
+    "mermaid": [["RADAR_CURVE_SKIPPED", 3]],
+    "ours": []
+  },
+  {
+    "rule": "radar-curve-length-mismatch",
+    "name": "trailing %% comment after curve",
+    "body": "radar-beta\n  axis A, B, C\n  curve x{1, 2} %% note\n",
+    "mermaid": [["RADAR_CURVE_SKIPPED", 3]],
+    "ours": []
+  },
+  {
+    "rule": "radar-curve-length-mismatch",
+    "name": "axes over two axis rows",
+    "body": "radar-beta\n  axis A, B\n  axis C\n  curve x{1, 2}\n",
+    "mermaid": [["RADAR_CURVE_SKIPPED", 4]],
+    "ours": [4]
+  },
+  {
+    "rule": "radar-curve-length-mismatch",
+    "name": "good curve then two bad ones",
+    "body": "radar-beta\n  axis A, B, C\n  curve x{1, 2, 3}\n  curve y{1, 2}\n  curve z{4}\n",
+    "mermaid": [["RADAR_CURVE_SKIPPED", 4]],
+    "ours": [4, 5]
+  },
+  {
+    "rule": "railroad-duplicate-rule",
+    "name": "ebnf rule defined twice",
+    "body": "railroad-ebnf-beta\n  a = \"x\" ;\n  a = \"y\" ;\n",
+    "mermaid": [["RAILROAD_DUPLICATE_RULE", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "railroad-duplicate-rule",
+    "name": "three definitions",
+    "body": "railroad-ebnf-beta\n  a = \"x\" ;\n  a = \"y\" ;\n  a = \"z\" ;\n",
+    "mermaid": [["RAILROAD_DUPLICATE_RULE", 3], ["RAILROAD_DUPLICATE_RULE", 4]],
+    "ours": [3, 4]
+  },
+  {
+    "rule": "railroad-duplicate-rule",
+    "name": "names differing by case",
+    "body": "railroad-ebnf-beta\n  a = \"x\" ;\n  A = \"y\" ;\n",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "railroad-duplicate-rule",
+    "name": "abnf",
+    "body": "railroad-abnf-beta\n  a = \"x\" ;\n  a = \"y\" ;\n",
+    "mermaid": [["RAILROAD_DUPLICATE_RULE", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "railroad-duplicate-rule",
+    "name": "peg",
+    "body": "railroad-peg-beta\n  a <- \"x\" ;\n  a <- \"y\" ;\n",
+    "mermaid": [["RAILROAD_DUPLICATE_RULE", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "railroad-duplicate-rule",
+    "name": "railroad-beta constructor form",
+    "body": "railroad-beta\n  a = terminal(\"x\") ;\n  a = terminal(\"y\") ;\n",
+    "mermaid": [["RAILROAD_DUPLICATE_RULE", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "railroad-duplicate-rule",
+    "name": "two rules on one line",
+    "body": "railroad-ebnf-beta\n  a = \"x\" ; a = \"y\" ;\n",
+    "mermaid": [["RAILROAD_DUPLICATE_RULE", 2]],
+    "ours": [2]
+  },
+  {
+    "rule": "railroad-duplicate-rule",
+    "name": "rule text inside a string",
+    "body": "railroad-ebnf-beta\n  a = \"a = x ;\" ;\n  b = \"q\" ;\n",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "railroad-duplicate-rule",
+    "name": "peg # comment containing a rule",
+    "body": "railroad-peg-beta\n  a <- \"x\" # a <- y ;\n  ;\n  a <- \"y\" ;\n",
+    "mermaid": [["RAILROAD_DUPLICATE_RULE", 4]],
+    "ours": [4]
+  },
+  {
+    "rule": "railroad-duplicate-rule",
+    "name": "header railroad (no -beta)",
+    "body": "railroad\n  a = terminal(\"x\") ;\n  a = terminal(\"y\") ;\n",
+    "mermaid": [["RAILROAD_DUPLICATE_RULE", 3]],
+    "ours": []
+  },
+  {
+    "rule": "railroad-duplicate-rule",
+    "name": "header railroad-ebnf (no -beta)",
+    "body": "railroad-ebnf\n  a = \"x\" ;\n  a = \"y\" ;\n",
+    "mermaid": [["RAILROAD_DUPLICATE_RULE", 3]],
+    "ours": []
+  },
+  {
+    "rule": "railroad-duplicate-rule",
+    "name": "ebnf /* */ block comment before the rule",
+    "body": "railroad-ebnf-beta\n  /* a = 1 ; */\n  a = \"x\" ;\n  a = \"y\" ;\n  /* b = 1 ; */\n  b = \"q\" ;\n",
+    "mermaid": [["RAILROAD_DUPLICATE_RULE", 4]],
+    "ours": []
+  },
+  {
+    "rule": "railroad-duplicate-rule",
+    "name": "accDescr block containing rule-like text",
+    "body": "railroad-ebnf-beta\n  accDescr {\n  a = 1 ;\n  }\n  a = \"x\" ;\n  a = \"y\" ;\n",
+    "mermaid": [["RAILROAD_DUPLICATE_RULE", 6]],
+    "ours": [6]
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "two requirements same name",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  requirement a {\n    id: 2\n    text: t\n    risk: low\n    verifymethod: test\n  }\n",
+    "mermaid": [["REQUIREMENT_DUPLICATE", 8]],
+    "ours": [8]
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "three repeats of a requirement",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  requirement a {\n    id: 2\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  requirement a {\n    id: 3\n    text: t\n    risk: low\n    verifymethod: test\n  }\n",
+    "mermaid": [["REQUIREMENT_DUPLICATE", 8]],
+    "ours": [8, 14]
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "duplicate elements",
+    "body": "requirementDiagram\n  element e {\n    type: sim\n  }\n  element e {\n    type: sim\n  }\n",
+    "mermaid": [["REQUIREMENT_DUPLICATE", 5]],
+    "ours": [5]
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "duplicate across separate names (a twice, b twice)",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  requirement a {\n    id: 2\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  requirement b {\n    id: 3\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  requirement b {\n    id: 4\n    text: t\n    risk: low\n    verifymethod: test\n  }\n",
+    "mermaid": [["REQUIREMENT_DUPLICATE", 8]],
+    "ours": [8, 20]
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "quoted vs unquoted same name",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  requirement \"a\" {\n    id: 2\n    text: t\n    risk: low\n    verifymethod: test\n  }\n",
+    "mermaid": [["REQUIREMENT_DUPLICATE", 8]],
+    "ours": [8]
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "case differs (a vs A)",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  requirement A {\n    id: 2\n    text: t\n    risk: low\n    verifymethod: test\n  }\n",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "quoted names differing by inner space",
+    "body": "requirementDiagram\n  requirement \"my req\" {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  requirement \"my  req\" {\n    id: 2\n    text: t\n    risk: low\n    verifymethod: test\n  }\n",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "different keywords same name (functionalRequirement vs requirement)",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  functionalRequirement a {\n    id: 2\n    text: t\n    risk: low\n    verifymethod: test\n  }\n",
+    "mermaid": [["REQUIREMENT_DUPLICATE", 8]],
+    "ours": [8]
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "duplicate after comments and blank lines",
+    "body": "requirementDiagram\n  %% c\n\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  %% another\n\n  requirement a {\n    id: 2\n    text: t\n    risk: low\n    verifymethod: test\n  }\n",
+    "mermaid": [["REQUIREMENT_DUPLICATE", 12]],
+    "ours": [12]
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "duplicate with front matter",
+    "body": "---\ntitle: T\n---\nrequirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  requirement a {\n    id: 2\n    text: t\n    risk: low\n    verifymethod: test\n  }\n",
+    "mermaid": [["REQUIREMENT_DUPLICATE", 11]],
+    "ours": [11]
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "duplicate with :::class suffix on one",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  requirement a:::x {\n    id: 2\n    text: t\n    risk: low\n    verifymethod: test\n  }\n",
+    "mermaid": [["REQUIREMENT_DUPLICATE", 8]],
+    "ours": [8]
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "duplicate element and requirement of same name (shared)",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  element a {\n    type: sim\n  }\n",
+    "mermaid": [["REQUIREMENT_SHARED_NAME", 8]],
+    "ours": [8]
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "quoted name with trailing space inside quotes",
+    "body": "requirementDiagram\n  requirement \"a \" {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  requirement \"a\" {\n    id: 2\n    text: t\n    risk: low\n    verifymethod: test\n  }\n",
+    "mermaid": [],
+    "ours": [8]
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "element then requirement same name",
+    "body": "requirementDiagram\n  element a {\n    type: sim\n  }\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n",
+    "mermaid": [["REQUIREMENT_SHARED_NAME", 5]],
+    "ours": [5]
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "two shared names",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  element a {\n    type: sim\n  }\n  requirement b {\n    id: 2\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  element b {\n    type: sim\n  }\n",
+    "mermaid": [["REQUIREMENT_SHARED_NAME", 8]],
+    "ours": [8, 17]
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "requirement, element, requirement of same name (duplicate + shared)",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  element a {\n    type: sim\n  }\n  requirement a {\n    id: 2\n    text: t\n    risk: low\n    verifymethod: test\n  }\n",
+    "mermaid": [["REQUIREMENT_SHARED_NAME", 8], ["REQUIREMENT_DUPLICATE", 11]],
+    "ours": [8, 11]
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "shared name, three boxes: req, elem, elem",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  element a {\n    type: sim\n  }\n  element a {\n    type: sim\n  }\n",
+    "mermaid": [["REQUIREMENT_SHARED_NAME", 8], ["REQUIREMENT_DUPLICATE", 11]],
+    "ours": [8, 11]
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "shared name quoted vs bare",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  element \"a\" {\n    type: sim\n  }\n",
+    "mermaid": [["REQUIREMENT_SHARED_NAME", 8]],
+    "ours": [8]
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "shared with relationship to it",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  element a {\n    type: sim\n  }\n  a - satisfies -> a\n",
+    "mermaid": [["REQUIREMENT_SHARED_NAME", 8]],
+    "ours": [8]
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "duplicate where first copy is quoted with spaces, second identical",
+    "body": "requirementDiagram\n  requirement \"my req\" {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  requirement \"my req\" {\n    id: 2\n    text: t\n    risk: low\n    verifymethod: test\n  }\n",
+    "mermaid": [["REQUIREMENT_DUPLICATE", 8]],
+    "ours": [8]
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "requirement keyword is case-insensitive (REQUIREMENT vs requirement)",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  Requirement a {\n    id: 2\n    text: t\n    risk: low\n    verifymethod: test\n  }\n",
+    "mermaid": [["REQUIREMENT_DUPLICATE", 8]],
+    "ours": [8]
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "duplicate defined inside a style-using diagram (classDef + :::)",
+    "body": "requirementDiagram\n  classDef x fill:#f00\n  requirement a:::x {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  requirement a {\n    id: 2\n    text: t\n    risk: low\n    verifymethod: test\n  }\n",
+    "mermaid": [["REQUIREMENT_DUPLICATE", 9]],
+    "ours": [9]
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "no space before brace (requirement a{)",
+    "body": "requirementDiagram\n  requirement a{\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  requirement a{\n    id: 2\n    text: t\n    risk: low\n    verifymethod: test\n  }\n",
+    "mermaid": [["REQUIREMENT_DUPLICATE", 8]],
+    "ours": [8]
+  },
+  {
+    "rule": "requirement-duplicate-name",
+    "name": "quoted second name with no space before brace",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  requirement \"a\"{\n    id: 2\n    text: t\n    risk: low\n    verifymethod: test\n  }\n",
+    "mermaid": [["REQUIREMENT_DUPLICATE", 8]],
+    "ours": [8]
+  },
+  {
+    "rule": "requirement-undefined-reference",
+    "name": "relationship target undefined",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  a - satisfies -> ghost\n",
+    "mermaid": [["REQUIREMENT_UNKNOWN_NODE", 8]],
+    "ours": [8]
+  },
+  {
+    "rule": "requirement-undefined-reference",
+    "name": "relationship source undefined",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  ghost - satisfies -> a\n",
+    "mermaid": [["REQUIREMENT_UNKNOWN_NODE", 8]],
+    "ours": [8]
+  },
+  {
+    "rule": "requirement-undefined-reference",
+    "name": "both ends undefined",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  x - satisfies -> y\n",
+    "mermaid": [["REQUIREMENT_UNKNOWN_NODE", 8]],
+    "ours": [8, 8]
+  },
+  {
+    "rule": "requirement-undefined-reference",
+    "name": "two relationships with undefined ends",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  a - satisfies -> g1\n  a - satisfies -> g2\n",
+    "mermaid": [["REQUIREMENT_UNKNOWN_NODE", 8]],
+    "ours": [8, 9]
+  },
+  {
+    "rule": "requirement-undefined-reference",
+    "name": "forward reference (defined after relation)",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  a - satisfies -> b\n  element b {\n    type: sim\n  }\n",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "requirement-undefined-reference",
+    "name": "reverse-arrow relationship with undefined ends",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  ghost <- satisfies - a\n",
+    "mermaid": [["REQUIREMENT_UNKNOWN_NODE", 8]],
+    "ours": [8]
+  },
+  {
+    "rule": "requirement-undefined-reference",
+    "name": "quoted names in relationship matching defined",
+    "body": "requirementDiagram\n  requirement \"my req\" {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  element \"my elem\" {\n    type: sim\n  }\n  \"my req\" - satisfies -> \"my elem\"\n",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "requirement-undefined-reference",
+    "name": "case differs in reference (A vs a)",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  element e {\n    type: sim\n  }\n  A - satisfies -> e\n",
+    "mermaid": [["REQUIREMENT_UNKNOWN_NODE", 11]],
+    "ours": [11]
+  },
+  {
+    "rule": "requirement-undefined-reference",
+    "name": "reference undefined plus style of undefined name",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  a - satisfies -> ghost\n  style ghost fill:#f00\n",
+    "mermaid": [["REQUIREMENT_UNKNOWN_NODE", 8]],
+    "ours": [8]
+  },
+  {
+    "rule": "requirement-undefined-reference",
+    "name": "style of undefined name only (no relation)",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  style ghost fill:#f00\n",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "requirement-undefined-reference",
+    "name": "class statement naming undefined",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  class ghost x\n",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "requirement-undefined-reference",
+    "name": "same undefined name used twice",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  a - satisfies -> g\n  a - copies -> g\n",
+    "mermaid": [["REQUIREMENT_UNKNOWN_NODE", 8]],
+    "ours": [8, 9]
+  },
+  {
+    "rule": "requirement-undefined-reference",
+    "name": "self relation to defined",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  a - refines -> a\n",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "requirement-undefined-reference",
+    "name": "relationship ghost with comments/blank lines before",
+    "body": "requirementDiagram\n  %% hi\n\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n\n %% c\n  a - satisfies -> ghost\n",
+    "mermaid": [["REQUIREMENT_UNKNOWN_NODE", 12]],
+    "ours": [12]
+  },
+  {
+    "rule": "requirement-undefined-reference",
+    "name": "relationship ghost with front matter",
+    "body": "---\ntitle: T\n---\nrequirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  a - satisfies -> ghost\n",
+    "mermaid": [["REQUIREMENT_UNKNOWN_NODE", 11]],
+    "ours": [11]
+  },
+  {
+    "rule": "requirement-undefined-reference",
+    "name": "relationship to element with quoted name containing spaces, typo",
+    "body": "requirementDiagram\n  requirement \"my req\" {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  element \"my elem\" {\n    type: sim\n  }\n  \"my req\" - satisfies -> \"my elm\"\n",
+    "mermaid": [["REQUIREMENT_UNKNOWN_NODE", 11]],
+    "ours": [11]
+  },
+  {
+    "rule": "requirement-undefined-reference",
+    "name": "relation endpoints defined by two kinds (element target)",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  element e {\n    type: sim\n  }\n  e - satisfies -> a\n  a - contains -> e\n",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "requirement-undefined-reference",
+    "name": "relation with trailing whitespace endpoint",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  a - satisfies -> ghost  \n",
+    "mermaid": [["REQUIREMENT_UNKNOWN_NODE", 8]],
+    "ours": [8]
+  },
+  {
+    "rule": "requirement-undefined-reference",
+    "name": "quoted endpoint differing only in trailing space",
+    "body": "requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }\n  element e {\n    type: sim\n  }\n  a - satisfies -> \"e \"\n",
+    "mermaid": [["REQUIREMENT_UNKNOWN_NODE", 11]],
+    "ours": []
+  },
+  {
+    "rule": "sankey-non-positive-value",
+    "name": "value 0",
+    "body": "sankey-beta\n\nA,B,0\n",
+    "mermaid": [],
+    "ours": [3]
+  },
+  {
+    "rule": "sankey-non-positive-value",
+    "name": "value -1",
+    "body": "sankey-beta\n\nA,B,-1\nB,C,5\n",
+    "mermaid": [["SANKEY_INVALID_VALUE", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "sankey-non-positive-value",
+    "name": "value abc",
+    "body": "sankey-beta\n\nA,B,abc\nB,C,5\n",
+    "mermaid": [["SANKEY_INVALID_VALUE", 3]],
+    "ours": []
+  },
+  {
+    "rule": "sankey-non-positive-value",
+    "name": "abc, -2, xyz (mermaid counts 3, ours flags only -2)",
+    "body": "sankey-beta\n\nA,B,abc\nB,C,-2\nC,D,xyz\nD,E,3\n",
+    "mermaid": [["SANKEY_INVALID_VALUE", 3]],
+    "ours": [4]
+  },
+  {
+    "rule": "sankey-non-positive-value",
+    "name": "three negatives",
+    "body": "sankey-beta\n\nA,B,-1\nB,C,-2\nC,D,-3\n",
+    "mermaid": [["SANKEY_INVALID_VALUE", 3]],
+    "ours": [3, 4, 5]
+  },
+  {
+    "rule": "sankey-non-positive-value",
+    "name": "three zeros",
+    "body": "sankey-beta\n\nA,B,0\nB,C,0\nC,D,0\n",
+    "mermaid": [],
+    "ours": [3, 4, 5]
+  },
+  {
+    "rule": "sankey-non-positive-value",
+    "name": "-1 then 0 then 5",
+    "body": "sankey-beta\n\nA,B,-1\nB,C,0\nC,D,5\n",
+    "mermaid": [["SANKEY_INVALID_VALUE", 3]],
+    "ours": [3, 4]
+  },
+  {
+    "rule": "sankey-non-positive-value",
+    "name": "value 1e400",
+    "body": "sankey-beta\n\nA,B,1e400\nB,C,5\n",
+    "mermaid": [["SANKEY_INVALID_VALUE", 3]],
+    "ours": []
+  },
+  {
+    "rule": "sankey-non-positive-value",
+    "name": "value Infinity",
+    "body": "sankey-beta\n\nA,B,Infinity\nB,C,5\n",
+    "mermaid": [["SANKEY_INVALID_VALUE", 3]],
+    "ours": []
+  },
+  {
+    "rule": "sankey-non-positive-value",
+    "name": "value NaN",
+    "body": "sankey-beta\n\nA,B,NaN\nB,C,5\n",
+    "mermaid": [["SANKEY_INVALID_VALUE", 3]],
+    "ours": []
+  },
+  {
+    "rule": "sankey-non-positive-value",
+    "name": "value -0",
+    "body": "sankey-beta\n\nA,B,-0\nB,C,5\n",
+    "mermaid": [],
+    "ours": [3]
+  },
+  {
+    "rule": "sankey-non-positive-value",
+    "name": "value 0.0",
+    "body": "sankey-beta\n\nA,B,0.0\nB,C,5\n",
+    "mermaid": [],
+    "ours": [3]
+  },
+  {
+    "rule": "sankey-non-positive-value",
+    "name": "value 1; (trailing text, other code)",
+    "body": "sankey-beta\n\nA,B,1;\nB,C,5\n",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "sankey-non-positive-value",
+    "name": "comments before the defect",
+    "body": "sankey-beta\n%% c\n\nA,B,5\n%% c\nB,C,-1\n",
+    "mermaid": [["SANKEY_INVALID_VALUE", 6]],
+    "ours": [6]
+  },
+  {
+    "rule": "sankey-non-positive-value",
+    "name": "front matter before the defect",
+    "body": "---\ntitle: T\n---\nsankey-beta\n\nA,B,5\nB,C,-1\n",
+    "mermaid": [["SANKEY_INVALID_VALUE", 7]],
+    "ours": [7]
+  },
+  {
+    "rule": "sankey-non-positive-value",
+    "name": "quoted value \" -1\"",
+    "body": "sankey-beta\n\nA,B,\" -1\"\nB,C,5\n",
+    "mermaid": [["SANKEY_INVALID_VALUE", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "sankey-non-positive-value",
+    "name": "-1 then abc (mermaid counts 2, lands on first)",
+    "body": "sankey-beta\n\nA,B,-1\nB,C,abc\n",
+    "mermaid": [["SANKEY_INVALID_VALUE", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "sankey-non-positive-value",
+    "name": "abc then -1 (mermaid lands on abc line, ours on -1 line)",
+    "body": "sankey-beta\n\nA,B,abc\nB,C,-1\n",
+    "mermaid": [["SANKEY_INVALID_VALUE", 3]],
+    "ours": [4]
+  },
+  {
+    "rule": "sankey-non-positive-value",
+    "name": "valid, -1, -2",
+    "body": "sankey-beta\n\nA,B,5\nB,C,-1\nC,D,-2\n",
+    "mermaid": [["SANKEY_INVALID_VALUE", 4]],
+    "ours": [4, 5]
+  },
+  {
+    "rule": "sankey-non-positive-value",
+    "name": "valid, 0, abc",
+    "body": "sankey-beta\n\nA,B,5\nB,C,0\nC,D,abc\n",
+    "mermaid": [["SANKEY_INVALID_VALUE", 5]],
+    "ours": [4]
+  },
+  {
+    "rule": "sankey-non-positive-value",
+    "name": "quoted \"abc\"",
+    "body": "sankey-beta\n\nA,B,\"abc\"\nB,C,5\n",
+    "mermaid": [["SANKEY_INVALID_VALUE", 3]],
+    "ours": []
+  },
+  {
+    "rule": "venn-duplicate-set",
+    "name": "set repeated once",
+    "body": "venn-beta\n  set A\n  set A\n",
+    "mermaid": [["VENN_DUPLICATE", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "venn-duplicate-set",
+    "name": "set repeated three times (one warning, three findings)",
+    "body": "venn-beta\n  set A\n  set A\n  set A\n  set A\n",
+    "mermaid": [["VENN_DUPLICATE", 3]],
+    "ours": [3, 4, 5]
+  },
+  {
+    "rule": "venn-duplicate-set",
+    "name": "quoted \"A\" repeats A",
+    "body": "venn-beta\n  set A\n  set \"A\"\n",
+    "mermaid": [["VENN_DUPLICATE", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "venn-duplicate-set",
+    "name": "case differs (set a vs set A): neither flags",
+    "body": "venn-beta\n  set A\n  set a\n",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "venn-duplicate-set",
+    "name": "uppercase SET keyword",
+    "body": "venn-beta\n  set A\n  SET A\n",
+    "mermaid": [["VENN_DUPLICATE", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "venn-duplicate-set",
+    "name": "two statements on one line",
+    "body": "venn-beta\n  set A set A\n",
+    "mermaid": [["VENN_DUPLICATE", 2]],
+    "ours": [2]
+  },
+  {
+    "rule": "venn-duplicate-set",
+    "name": "different labels same id",
+    "body": "venn-beta\n  set A[One]\n  set A[Two]\n",
+    "mermaid": [["VENN_DUPLICATE", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "venn-duplicate-set",
+    "name": "sets B,A,A repeats: warning on first repeat only",
+    "body": "venn-beta\n  set A\n  set B\n  set B\n  set A\n  set A\n",
+    "mermaid": [["VENN_DUPLICATE", 4]],
+    "ours": [4, 5, 6]
+  },
+  {
+    "rule": "venn-duplicate-set",
+    "name": "comment, blank lines and front matter before",
+    "body": "---\ntitle: T\n---\nvenn-beta\n  %% c\n\n  set A\n\n  set A\n",
+    "mermaid": [["VENN_DUPLICATE", 9]],
+    "ours": [9]
+  },
+  {
+    "rule": "venn-duplicate-union",
+    "name": "union repeated once",
+    "body": "venn-beta\n  set A\n  set B\n  union A,B\n  union A,B\n",
+    "mermaid": [["VENN_DUPLICATE", 5]],
+    "ours": [5]
+  },
+  {
+    "rule": "venn-duplicate-union",
+    "name": "union member order reversed",
+    "body": "venn-beta\n  set A\n  set B\n  union A,B\n  union B,A\n",
+    "mermaid": [["VENN_DUPLICATE", 5]],
+    "ours": [5]
+  },
+  {
+    "rule": "venn-duplicate-union",
+    "name": "union repeated twice (one warning, two findings)",
+    "body": "venn-beta\n  set A\n  set B\n  union A,B\n  union A,B\n  union A,B\n",
+    "mermaid": [["VENN_DUPLICATE", 5]],
+    "ours": [5, 6]
+  },
+  {
+    "rule": "venn-duplicate-union",
+    "name": "duplicate set first, then duplicate union",
+    "body": "venn-beta\n  set A\n  set B\n  union A,B\n  set A\n  union A,B\n",
+    "mermaid": [["VENN_DUPLICATE", 5]],
+    "ours": [6]
+  },
+  {
+    "rule": "venn-duplicate-union",
+    "name": "duplicate union first, then duplicate set",
+    "body": "venn-beta\n  set A\n  set B\n  union A,B\n  union A,B\n  set A\n",
+    "mermaid": [["VENN_DUPLICATE", 5]],
+    "ours": [5]
+  },
+  {
+    "rule": "venn-duplicate-union",
+    "name": "three-member union reordered",
+    "body": "venn-beta\n  set A\n  set B\n  set C\n  union A,B,C\n  union C,A,B\n",
+    "mermaid": [["VENN_DUPLICATE", 6]],
+    "ours": [6]
+  },
+  {
+    "rule": "venn-duplicate-union",
+    "name": "two distinct duplicated unions (one warning names both)",
+    "body": "venn-beta\n  set A\n  set B\n  set C\n  union A,B\n  union A,B\n  union A,C\n  union A,C\n",
+    "mermaid": [["VENN_DUPLICATE", 6]],
+    "ours": [6, 8]
+  },
+  {
+    "rule": "venn-duplicate-union",
+    "name": "uppercase UNION keyword",
+    "body": "venn-beta\n  set A\n  set B\n  union A,B\n  UNION A,B\n",
+    "mermaid": [["VENN_DUPLICATE", 5]],
+    "ours": [5]
+  },
+  {
+    "rule": "venn-duplicate-union",
+    "name": "union repeated on the same line",
+    "body": "venn-beta\n  set A\n  set B\n  union A,B union A,B\n",
+    "mermaid": [["VENN_DUPLICATE", 4]],
+    "ours": [4]
+  },
+  {
+    "rule": "venn-duplicate-union",
+    "name": "indented text node between the repeats",
+    "body": "venn-beta\n  set A\n  set B\n  union A,B\n    text X\n  union A,B\n",
+    "mermaid": [["VENN_DUPLICATE", 6]],
+    "ours": [6]
+  },
+  {
+    "rule": "venn-duplicate-union",
+    "name": "union A,A repeated (self-union)",
+    "body": "venn-beta\n  set A\n  set B\n  union A,A\n  union A,A\n",
+    "mermaid": [["VENN_DUPLICATE", 5]],
+    "ours": [5]
+  },
+  {
+    "rule": "venn-no-sets",
+    "name": "title only",
+    "body": "venn-beta\n  title Hi\n",
+    "mermaid": [["VENN_EMPTY", 1]],
+    "ours": [1]
+  },
+  {
+    "rule": "venn-no-sets",
+    "name": "header only",
+    "body": "venn-beta\n",
+    "mermaid": [["VENN_EMPTY", 1]],
+    "ours": [1]
+  },
+  {
+    "rule": "venn-no-sets",
+    "name": "only a comment",
+    "body": "venn-beta\n  %% only comment\n",
+    "mermaid": [["VENN_EMPTY", 1]],
+    "ours": [1]
+  },
+  {
+    "rule": "venn-no-sets",
+    "name": "title and one set",
+    "body": "venn-beta\n  title T\n  set A\n",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "venn-no-sets",
+    "name": "front matter then header only",
+    "body": "---\ntitle: X\n---\nvenn-beta\n",
+    "mermaid": [["VENN_EMPTY", 4]],
+    "ours": [4]
+  },
+  {
+    "rule": "venn-no-sets",
+    "name": "style only (VENN_UNKNOWN_TARGET too)",
+    "body": "venn-beta\n  style A fill:red\n",
+    "mermaid": [["VENN_EMPTY", 1]],
+    "ours": [1]
+  },
+  {
+    "rule": "venn-no-sets",
+    "name": "title text containing \"set A\"",
+    "body": "venn-beta\n  title set A\n",
+    "mermaid": [["VENN_EMPTY", 1]],
+    "ours": [1]
+  },
+  {
+    "rule": "venn-no-sets",
+    "name": "leading blank lines before header",
+    "body": "\n\nvenn-beta\n  title T\n",
+    "mermaid": [["VENN_EMPTY", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "venn-no-sets",
+    "name": "title on the header line",
+    "body": "venn-beta title T\n",
+    "mermaid": [["VENN_EMPTY", 1]],
+    "ours": [1]
+  },
+  {
+    "rule": "venn-no-sets",
+    "name": "init directive before header",
+    "body": "%%{init: {\"theme\":\"dark\"}}%%\nvenn-beta\n  title T\n",
+    "mermaid": [["VENN_EMPTY", 2]],
+    "ours": [2]
+  },
+  {
+    "rule": "venn-no-sets",
+    "name": "uppercase SET declares one",
+    "body": "venn-beta\n  SET A\n",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "venn-non-positive-size",
+    "name": "set size 0",
+    "body": "venn-beta\n  set A:0\n  set B:5\n",
+    "mermaid": [],
+    "ours": [2]
+  },
+  {
+    "rule": "venn-non-positive-size",
+    "name": "set size -1",
+    "body": "venn-beta\n  set A:-1\n  set B:5\n",
+    "mermaid": [["VENN_INVALID_SIZE", 2]],
+    "ours": [2]
+  },
+  {
+    "rule": "venn-non-positive-size",
+    "name": "set size 0.0",
+    "body": "venn-beta\n  set A:0.0\n  set B:5\n",
+    "mermaid": [],
+    "ours": [2]
+  },
+  {
+    "rule": "venn-non-positive-size",
+    "name": "union size 0",
+    "body": "venn-beta\n  set A:5\n  set B:5\n  union A,B:0\n",
+    "mermaid": [],
+    "ours": [4]
+  },
+  {
+    "rule": "venn-non-positive-size",
+    "name": "union size -2",
+    "body": "venn-beta\n  set A:5\n  set B:5\n  union A,B:-2\n",
+    "mermaid": [["VENN_INVALID_SIZE", 4]],
+    "ours": [4]
+  },
+  {
+    "rule": "venn-non-positive-size",
+    "name": "three negative sets (one warning, three findings)",
+    "body": "venn-beta\n  set A:-1\n  set B:-2\n  set C:-3\n",
+    "mermaid": [["VENN_INVALID_SIZE", 2]],
+    "ours": [2, 3, 4]
+  },
+  {
+    "rule": "venn-non-positive-size",
+    "name": "negative, positive, negative",
+    "body": "venn-beta\n  set A:-1\n  set B:5\n  set C:-3\n",
+    "mermaid": [["VENN_INVALID_SIZE", 2]],
+    "ours": [2, 4]
+  },
+  {
+    "rule": "venn-non-positive-size",
+    "name": "space after colon",
+    "body": "venn-beta\n  set A: -1\n  set B:5\n",
+    "mermaid": [["VENN_INVALID_SIZE", 2]],
+    "ours": [2]
+  },
+  {
+    "rule": "venn-non-positive-size",
+    "name": "160-digit size",
+    "body": "venn-beta\n  set A:9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999\n  set B:5\n",
+    "mermaid": [["VENN_INVALID_SIZE", 2]],
+    "ours": []
+  },
+  {
+    "rule": "venn-non-positive-size",
+    "name": "size -0",
+    "body": "venn-beta\n  set A:-0\n  set B:5\n",
+    "mermaid": [],
+    "ours": [2]
+  },
+  {
+    "rule": "venn-non-positive-size",
+    "name": "size -0.5",
+    "body": "venn-beta\n  set A:-0.5\n  set B:5\n",
+    "mermaid": [["VENN_INVALID_SIZE", 2]],
+    "ours": [2]
+  },
+  {
+    "rule": "venn-non-positive-size",
+    "name": "size +0",
+    "body": "venn-beta\n  set A:+0\n  set B:5\n",
+    "mermaid": [],
+    "ours": [2]
+  },
+  {
+    "rule": "venn-non-positive-size",
+    "name": "154-digit size",
+    "body": "venn-beta\n  set A:9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999\n  set B:5\n",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "venn-non-positive-size",
+    "name": "155-digit size",
+    "body": "venn-beta\n  set A:99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999\n  set B:5\n",
+    "mermaid": [["VENN_INVALID_SIZE", 2]],
+    "ours": []
+  },
+  {
+    "rule": "venn-non-positive-size",
+    "name": "negative set and negative union",
+    "body": "venn-beta\n  set A:5\n  set B:-1\n  union A,B:-1\n",
+    "mermaid": [["VENN_INVALID_SIZE", 3]],
+    "ours": [3, 4]
+  },
+  {
+    "rule": "venn-non-positive-size",
+    "name": "single set size 0",
+    "body": "venn-beta\n  set A:0\n",
+    "mermaid": [],
+    "ours": [2]
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "link target undefined",
+    "body": "wardley-beta\ncomponent A [0.5, 0.5]\ncomponent B [0.4, 0.6]\nA -> Ghost",
+    "mermaid": [["WARDLEY_LINK_DROPPED", 4]],
+    "ours": [4]
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "link source undefined",
+    "body": "wardley-beta\ncomponent A [0.5, 0.5]\ncomponent B [0.4, 0.6]\nGhost -> B",
+    "mermaid": [["WARDLEY_LINK_DROPPED", 4]],
+    "ours": [4]
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "both ends undefined (1 mermaid warning, 2 ours)",
+    "body": "wardley-beta\ncomponent A [0.5, 0.5]\nGhost -> Phantom",
+    "mermaid": [["WARDLEY_LINK_DROPPED", 3]],
+    "ours": [3, 3]
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "three bad links on lines 5,6,7: mermaid 1 warning, ours 3",
+    "body": "wardley-beta\ncomponent A [0.5, 0.5]\ncomponent B [0.4, 0.6]\nA -> B\nA -> Ghost\nGhost2 -> B\nA -> Ghost3",
+    "mermaid": [["WARDLEY_LINK_DROPPED", 5]],
+    "ours": [5, 6, 7]
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "self-link A -> A (mermaid only)",
+    "body": "wardley-beta\ncomponent A [0.5, 0.5]\ncomponent B [0.4, 0.6]\nA -> B\nA -> A",
+    "mermaid": [["WARDLEY_LINK_DROPPED", 5]],
+    "ours": []
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "link between components at same coordinates (mermaid only)",
+    "body": "wardley-beta\ncomponent A [0.5, 0.5]\ncomponent B [0.5, 0.5]\nA -> B",
+    "mermaid": [["WARDLEY_LINK_DROPPED", 4]],
+    "ours": []
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "quoted decl \"Cup of Tea\": case-differing and double-space links",
+    "body": "wardley-beta\ncomponent \"Cup of Tea\" [0.5, 0.5]\ncomponent B [0.4, 0.6]\nCup of Tea -> B\ncup of tea -> B\nB -> Cup  of Tea",
+    "mermaid": [["WARDLEY_LINK_DROPPED", 5]],
+    "ours": [5, 6]
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "forward reference link (both silent)",
+    "body": "wardley-beta\ncomponent A [0.5, 0.5]\ncomponent B [0.4, 0.6]\nA -> Later\ncomponent Later [0.2, 0.3]",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "anchor source, undefined target",
+    "body": "wardley-beta\nanchor U [0.9, 0.5]\ncomponent A [0.5, 0.5]\nU -> A\nU -> Gone",
+    "mermaid": [["WARDLEY_LINK_DROPPED", 5]],
+    "ours": [5]
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "front matter, comment, blank lines before defect",
+    "body": "---\ntitle: T\n---\nwardley-beta\n%% c\n\ncomponent A [0.5, 0.5]\n\nA -> Ghost",
+    "mermaid": [["WARDLEY_LINK_DROPPED", 9]],
+    "ours": [9]
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "ports, label and annotated arrows on bad links",
+    "body": "wardley-beta\ncomponent A [0.5, 0.5]\ncomponent B [0.4, 0.6]\nA+<> -> Ghost\nA -> B+<\nA -> Ghost2;label\nA +'x'> Ghost3",
+    "mermaid": [["WARDLEY_LINK_DROPPED", 4]],
+    "ours": [4, 6, 7]
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "double-space name vs quoted decl",
+    "body": "wardley-beta\ncomponent \"Cup of Tea\" [0.5, 0.5]\ncomponent B [0.4, 0.6]\nB -> Cup  of Tea",
+    "mermaid": [["WARDLEY_LINK_DROPPED", 4]],
+    "ours": [4]
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "quote styles resolve (both silent)",
+    "body": "wardley-beta\ncomponent \"Cup of Tea\" [0.5, 0.5]\ncomponent B [0.4, 0.6]\nB -> \"Cup of Tea\"\n\"B\" -> Cup of Tea\nB -> 'Cup of Tea'",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "good, bad, and self links mixed",
+    "body": "wardley-beta\ncomponent A [0.5, 0.5]\ncomponent B [0.4, 0.6]\nA -> B\nA -> Ghost\nA -> A\nB -> B",
+    "mermaid": [["WARDLEY_LINK_DROPPED", 5]],
+    "ours": [5]
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "pipeline child by bare name and synthetic id as link ends",
+    "body": "wardley-beta\ncomponent P [0.5, 0.5]\npipeline P {\n  component Kid [0.3]\n}\nKid -> Ghost\nP_Kid -> Ghost",
+    "mermaid": [["WARDLEY_LINK_DROPPED", 6]],
+    "ours": [6, 7]
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "links to pipeline child by bare name (both silent)",
+    "body": "wardley-beta\ncomponent P [0.5, 0.5]\npipeline P {\n  component Kid [0.3]\n}\nP -> Kid\nKid -> P",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "link to pipeline child by synthetic id (both silent)",
+    "body": "wardley-beta\ncomponent P [0.5, 0.5]\npipeline P {\n  component Kid [0.3]\n}\nP -> P_Kid",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "duplicate valid link (both silent)",
+    "body": "wardley-beta\ncomponent A [0.5, 0.5]\ncomponent B [0.4, 0.6]\nA -> B\nA -> B",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "arrow spellings on bad links",
+    "body": "wardley-beta\ncomponent A [0.5, 0.5]\ncomponent B [0.4, 0.6]\nA -> B\nA->Ghost\nA --> Ghost2\nA -.-> Ghost3",
+    "mermaid": [["WARDLEY_LINK_DROPPED", 5]],
+    "ours": [5, 6, 7]
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "same place but pipeline parent moved (parse-only silent)",
+    "body": "wardley-beta\ncomponent P [0.5, 0.5]\ncomponent B [0.5, 0.5]\npipeline P {\n  component Kid [0.3]\n}\nP -> B",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "evolve of undefined name",
+    "body": "wardley-beta\ncomponent A [0.5, 0.5]\nevolve Ghost 0.8",
+    "mermaid": [["WARDLEY_UNKNOWN_TARGET", 3]],
+    "ours": [3]
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "valid evolve plus two undefined: mermaid 1, ours 2",
+    "body": "wardley-beta\ncomponent A [0.5, 0.5]\nevolve A 0.8\nevolve Ghost 0.9\nevolve Ghost2 0.9",
+    "mermaid": [["WARDLEY_UNKNOWN_TARGET", 4]],
+    "ours": [4, 5]
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "evolve quoting and case: \"A\" ok, a flagged",
+    "body": "wardley-beta\ncomponent A [0.5, 0.5]\nevolve \"A\" 0.8\nevolve a 0.8\nevolve \"Ghost\" 0.8",
+    "mermaid": [["WARDLEY_UNKNOWN_TARGET", 4]],
+    "ours": [4, 5]
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "evolve before declaration (both silent)",
+    "body": "wardley-beta\ncomponent A [0.5, 0.5]\nevolve Later 0.8\ncomponent Later [0.2, 0.3]",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "evolve of an anchor (both silent)",
+    "body": "wardley-beta\nanchor U [0.9, 0.5]\nevolve U 0.8",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "same undefined evolve twice: mermaid 1, ours 2",
+    "body": "wardley-beta\ncomponent A [0.5, 0.5]\nevolve Ghost 0.8\nevolve Ghost 0.9",
+    "mermaid": [["WARDLEY_UNKNOWN_TARGET", 3]],
+    "ours": [3, 4]
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "notes/annotations/accelerator naming undefined component (both silent)",
+    "body": "wardley-beta\ncomponent A [0.5, 0.5]\nnote \"x about Ghost\" [0.3, 0.3]\nannotations [0.1, 0.1]\nannotation 1, [0.2, 0.2] \"Ghost\"\naccelerator Ghost [0.4, 0.4]",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "evolve of pipeline child by bare name",
+    "body": "wardley-beta\ncomponent P [0.5, 0.5]\npipeline P {\n  component Kid [0.3]\n}\nevolve Kid 0.8",
+    "mermaid": [["WARDLEY_EVOLVE_PIPELINE_COMPONENT", 6]],
+    "ours": [6]
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "evolve of pipeline child by synthetic id (both silent)",
+    "body": "wardley-beta\ncomponent P [0.5, 0.5]\npipeline P {\n  component Kid [0.3]\n}\nevolve P_Kid 0.8",
+    "mermaid": [],
+    "ours": []
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "mixed: child twice and Ghost: both codes",
+    "body": "wardley-beta\ncomponent P [0.5, 0.5]\npipeline P {\n  component Kid [0.3]\n}\nevolve Kid 0.8\nevolve Ghost 0.8\nevolve Kid 0.9",
+    "mermaid": [
+      ["WARDLEY_EVOLVE_PIPELINE_COMPONENT", 6],
+      ["WARDLEY_UNKNOWN_TARGET", 7]
+    ],
+    "ours": [6, 7, 8]
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "link and evolve defects together",
+    "body": "wardley-beta\ncomponent A [0.5, 0.5]\ncomponent B [0.4, 0.6]\nA -> B\nA -> Ghost\nGhost2 -> B\nA -> A\nevolve Ghost 0.8",
+    "mermaid": [["WARDLEY_LINK_DROPPED", 5], ["WARDLEY_UNKNOWN_TARGET", 8]],
+    "ours": [5, 6, 8]
+  },
+  {
+    "rule": "wardley-undefined-component",
+    "name": "trailing comment, duplicate decl, odd spacing",
+    "body": "wardley-beta\ncomponent A [0.5, 0.5]\ncomponent A [0.1, 0.1]\ncomponent B [0.4,0.6]\nA -> B\nevolve   A   0.7\nA -> Ghost %% trailing comment",
+    "mermaid": [["WARDLEY_LINK_DROPPED", 7]],
+    "ours": [7]
+  }
+]

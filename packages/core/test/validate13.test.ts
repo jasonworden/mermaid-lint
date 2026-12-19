@@ -497,6 +497,26 @@ describe('MERMAID_WARNING_OVERLAPS', () => {
   }
 });
 
+describe('a mapped warning whose key names a keyword', () => {
+  it('matches the keyword in any case, so a repeat is reported once', async () => {
+    for (const [body, ruleId] of [
+      ['venn-beta\n  SET A\n  SET B\n  SET A\n', 'venn-duplicate-set'],
+      [
+        'venn-beta\n  set A\n  set B\n  UNION A,B\n  Union A,B\n',
+        'venn-duplicate-union',
+      ],
+    ]) {
+      const found = (await lintMarkdown('a.mmd', body)).filter(
+        (d) => d.ruleId === 'mermaid-warnings' || d.ruleId === ruleId,
+      );
+      expect(
+        found.map((d) => d.ruleId),
+        body,
+      ).toEqual([ruleId]);
+    }
+  });
+});
+
 describe('a mapped warning on a line its rule does not report', () => {
   const warningsOf = async (body: string, rules = resolveRules()) =>
     (await lintMarkdown('a.mmd', body, {}, rules)).filter((d) =>
