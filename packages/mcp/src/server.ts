@@ -65,6 +65,18 @@ const diagnosticSchema = z.object({
     .boolean()
     .optional()
     .describe('True when `mermaid-lint --fix` writes exactly `suggestion`.'),
+  related: z
+    .array(
+      z.object({
+        line: z.number().describe('1-indexed line in the text passed in.'),
+        column: z.number().describe('1-indexed column.'),
+        message: z.string().describe('What is at this place, in one sentence.'),
+      }),
+    )
+    .optional()
+    .describe(
+      'Other places that explain the finding, such as where a repeated name was first declared. Only a mermaid warning (`mermaid/<CODE>`) has any.',
+    ),
 });
 
 /** A validate_mermaid verdict, as fix_mermaid and tidy_mermaid return it. */
