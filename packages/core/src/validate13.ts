@@ -281,12 +281,26 @@ function positionedWarnings(result: unknown, text: string): Mermaid13Warning[] {
  * math in a flowchart and a sequence diagram; none of them is reported.
  */
 const RENDERER_CODES: ReadonlySet<string> = new Set([
-  'ELK_NOT_INSTALLED',
-  'ICON_NOT_RENDERED',
   'ICON_UNAVAILABLE',
-  'MATH_NOT_RENDERED',
+  'LOOK_REMOVED',
   'SEQUENCE_MATH',
 ]);
+
+/**
+ * Whether a render-stage code describes the renderer (see
+ * {@link RENDERER_CODES}). mermaid builds a missing layout's code from the
+ * layout's name (`ELK_NOT_INSTALLED`, `TIDY_TREE_NOT_INSTALLED`,
+ * `GRID_NOT_INSTALLED`) and names what an extension would have drawn
+ * `<WHAT>_NOT_RENDERED` (icons, math, HTML in labels), so the two endings are
+ * matched and not listed.
+ */
+function isRendererCode(code: string): boolean {
+  return (
+    RENDERER_CODES.has(code) ||
+    code.endsWith('_NOT_INSTALLED') ||
+    code.endsWith('_NOT_RENDERED')
+  );
+}
 
 /**
  * The warnings in what a render returned that carry no range, at the
@@ -313,7 +327,7 @@ function rangelessWarnings(
   for (const w of warnings) {
     if (!isRecord(w) || rangeOf(w) !== undefined) continue;
     const code = String(w.code);
-    if (RENDERER_CODES.has(code)) continue;
+    if (isRendererCode(code)) continue;
     const message = oneLine(String(w.message));
     if (known.some((k) => k.code === code && k.message === message)) continue;
     line ??= locateHeader(text.split('\n')).line;
@@ -477,6 +491,41 @@ function overlappingRule(
 }
 
 /**
+ * How to read, from a rangeless warning's message, the names of what it warns
+ * about, for the codes whose one warning can hold a defect its rule does not
+ * report: a `click` on an unknown gantt task (the rule reads `after` and
+ * `until` only), a journey score that is not a number (the rule reads
+ * numbers). Checked on mermaid 13.0.0's wording; a code not listed is taken as
+ * covered whenever its rule reports in the block.
+ */
+const RANGELESS_NAMES: Readonly<Record<string, RegExp>> = {
+  GANTT_UNKNOWN_TASK: /has the id "([^"]+)"/g,
+  JOURNEY_SCORE: /"([^"]+)" \(/g,
+};
+
+/**
+ * Whether the findings of `rule` among `reported` cover what a rangeless
+ * warning is about. With no line to compare, the names decide, for the codes
+ * in {@link RANGELESS_NAMES}: the warning is covered when each name it gives
+ * is in one of the rule's messages. Otherwise it is reported beside the
+ * rule's findings, since it is the only report of the other defect.
+ */
+function namesAllOf(
+  warning: Mermaid13Warning,
+  reported: readonly SemanticWarning[],
+  rule: RuleId,
+): boolean {
+  const pattern = RANGELESS_NAMES[warning.code];
+  if (pattern === undefined) return true;
+  const names = [...warning.message.matchAll(pattern)].map((m) => m[1]);
+  const text = reported
+    .filter((f) => f.rule === rule)
+    .map((f) => f.message)
+    .join('\n');
+  return names.every((name) => text.includes(name));
+}
+
+/**
  * Turn the warnings mermaid 13 returned for a block, one per occurrence (see
  * {@link positionedWarnings}), into findings with the id `mermaid/<CODE>`, as
  * the semantic pass turns a rule's findings into warnings: at the code's
@@ -528,7 +577,11 @@ export function mermaidWarningFindings(
     if (seen.has(at)) continue;
     if (
       reported.some(
-        (f) => f.rule === own && (w.rangeless === true || f.line === w.line),
+        (f) =>
+          f.rule === own &&
+          (w.rangeless === true
+            ? namesAllOf(w, reported, own)
+            : f.line === w.line),
       )
     ) {
       continue;

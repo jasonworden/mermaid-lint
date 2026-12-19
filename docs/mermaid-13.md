@@ -370,11 +370,17 @@ What it adds:
   rule's finding is kept and the warning left out (`RANGELESS_OVERLAPS` in
   `packages/core/src/validate13.ts`; found by rendering every rule's
   example). Two warnings with the same code are told apart by their message.
-- **Not the renderer's own gaps.** mermaid-lint renders without ELK, icon
-  packs or math, so the warnings about those (`ELK_NOT_INSTALLED`,
-  `ICON_NOT_RENDERED`, `ICON_UNAVAILABLE`, `MATH_NOT_RENDERED`,
-  `SEQUENCE_MATH`) describe its setup, not the diagram, and are never
-  reported.
+  For `GANTT_UNKNOWN_TASK` and `JOURNEY_SCORE`, one warning can also name a
+  defect the rule does not report (a `click` on an unknown task, a score
+  that is not a number): then the warning is reported beside the rule's
+  finding.
+- **Not the renderer's own gaps.** mermaid-lint renders without the layout,
+  icon, math, HTML-label and hand-drawn extensions, so the warnings about
+  those describe its setup, not the diagram, and are never reported: every
+  code ending in `_NOT_INSTALLED` (`ELK_NOT_INSTALLED`,
+  `TIDY_TREE_NOT_INSTALLED`, `GRID_NOT_INSTALLED`) or `_NOT_RENDERED`
+  (`ICON_NOT_RENDERED`, `MATH_NOT_RENDERED`, `HTML_NOT_RENDERED`), and
+  `ICON_UNAVAILABLE`, `SEQUENCE_MATH` and `LOOK_REMOVED`.
 
 The async path uses mermaid's `render`, not `renderSync`: both work without a
 DOM in Node and return the same warnings, but `renderSync` throws
