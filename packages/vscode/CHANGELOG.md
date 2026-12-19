@@ -1,15 +1,5 @@
 # Changelog
 
-## 0.18.0
-
-- Diagrams are now validated with mermaid 13, the version the extension
-  bundles. Error messages are mermaid 13's own, positions are the ones it
-  reports, and a few diagrams get a different verdict than on mermaid 12.
-- A workspace that renders with mermaid 12 can keep linting with it: install
-  mermaid 12 in the project and set `"mermaid": "project"` in the mermaid-lint
-  config (in a trusted workspace). The quick-fix for mechanical syntax errors
-  works on both.
-
 ## 0.17.0
 
 - A `mermaid` fence quoted inside another fence (a four-backtick block showing

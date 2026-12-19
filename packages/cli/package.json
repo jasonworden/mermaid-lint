@@ -1,6 +1,6 @@
 {
   "name": "@mermaid-lint/cli",
-  "version": "0.79.0",
+  "version": "0.78.1",
   "type": "module",
   "description": "Validate Mermaid diagrams in Markdown files",
   "homepage": "https://mermaidlint.com/",
