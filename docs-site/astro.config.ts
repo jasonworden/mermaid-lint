@@ -171,7 +171,29 @@ export default defineConfig({
       },
       customCss: ['./src/styles/site.css'],
       // Keeps the current page's sidebar link in view; see sidebar-current.ts.
-      head: [{ tag: 'script', content: SIDEBAR_CURRENT_SCRIPT }],
+      head: [
+        { tag: 'script', content: SIDEBAR_CURRENT_SCRIPT },
+        // The share card for link previews, on every page. Starlight sets
+        // twitter:card to summary_large_image but adds no image of its own.
+        // public/og-card.png is drawn with merfolk-js/brand's share-card
+        // layout (scripts/og.mjs) and mermaid-lint's own mark.
+        {
+          tag: 'meta',
+          attrs: {
+            property: 'og:image',
+            content: 'https://mermaidlint.com/og-card.png',
+          },
+        },
+        { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
+        { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
+        {
+          tag: 'meta',
+          attrs: {
+            property: 'og:image:alt',
+            content: 'mermaid-lint: Stop shipping broken diagrams',
+          },
+        },
+      ],
       components: {
         // The default header, plus a mobile menu on the pages with no
         // sidebar (the home page and the playground).
