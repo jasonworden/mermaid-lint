@@ -700,7 +700,7 @@ describe('node-in-two-containers rule', () => {
     ).toEqual([5]);
   });
 
-  it('leaves edges, nesting, the top level and look-alikes alone', () => {
+  it('leaves edges, nesting, the top level and similar lines alone', () => {
     for (const body of [
       'flowchart TD\n  subgraph a\n    A\n  end\n  subgraph b\n    A --> B\n  end',
       'flowchart TD\n  A\n  subgraph b\n    A\n  end',

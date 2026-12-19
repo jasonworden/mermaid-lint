@@ -77,7 +77,7 @@ pie
     incorrect: `stateDiagram-v2
     [*] --> Pending
     Pending --> Paid
-    note right of Payed: settled by the bank`,
+    note right of paid: settled by the bank`,
     correct: `stateDiagram-v2
     [*] --> Pending
     Pending --> Paid

@@ -182,7 +182,7 @@ describe('radar-min-above-max rule', () => {
     );
   });
 
-  it('leaves a min below max, no min, comments and look-alikes alone', () => {
+  it('leaves a min below max, no min, comments and similar lines alone', () => {
     for (const body of [
       `${base}\n  max 5\n  min 1`,
       `${base}\n  max 5`,

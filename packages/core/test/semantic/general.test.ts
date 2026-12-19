@@ -1174,7 +1174,7 @@ describe('undefined-target rule', () => {
     }
   });
 
-  it('leaves declared targets, mermaid-warned forms and look-alikes alone', () => {
+  it('leaves declared targets, mermaid-warned forms and similar lines alone', () => {
     for (const body of [
       'stateDiagram-v2\n  A --> B\n  note left of B : ok',
       'stateDiagram-v2\n  state "Long" as Bb\n  note left of Bb : ok',
@@ -1324,7 +1324,7 @@ describe('setting-replaced rule', () => {
     ]);
   });
 
-  it('leaves one of each, the same text twice and look-alikes alone', () => {
+  it('leaves one of each, the same text twice and similar lines alone', () => {
     for (const body of [
       'flowchart TD\n  accTitle: One\n  A --> B',
       'flowchart TD\n  accTitle: One\n  A --> B\n  accTitle: One',
