@@ -98,9 +98,11 @@ missing sequence-message colons, always, plus the fixes of five semantic rules
 never changes diagram meaning.
 
 Each rule-backed fix applies only where the lint rule would report it, so pass
-the transformer the lint rule's `strict` and `rules`: the rule must not be
-`off`, a warning needs `strict: true` (without it the lint rule reports only
-errors, so only `state-truncated-text`'s fix applies), and a suppression
+the transformer the lint rule's `strict`, `rules` and `mermaid`: the rule must
+not be `off`, a warning needs `strict: true` (without it the lint rule reports
+only errors, so only `state-truncated-text`'s fix applies), a rule that runs on
+one mermaid major only fixes only there (`quadrant-color-without-hash` needs
+`mermaid: 'project'` on a project that installs mermaid 12), and a suppression
 directive covering the line holds the fix back too.
 
 ```js
