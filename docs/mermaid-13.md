@@ -152,7 +152,7 @@ docs/flow.mmd:3:9: warning: mermaid/STYLE_UNKNOWN_NODE: Style applied to unknown
 
 ### Rules mermaid 13 reports in their place
 
-Since 0.81.0, a rule whose every finding mermaid 13 also reports, on the same
+A rule whose every finding mermaid 13 also reports, on the same
 line, is `off` by default on mermaid 13, and mermaid's warning is what you see
 by default. The coverage is checked case by case in
 `packages/core/test/mermaid-warning-coverage.test.ts`. On mermaid 12, which
