@@ -96,6 +96,46 @@ describe('findConfig', () => {
   });
 });
 
+describe('findConfig on a file that cannot be loaded', () => {
+  it.each([
+    ['.mermaidlintrc.json', '{"strict":true,}\n'],
+    ['.mermaidlintrc', '{"strict":true,}\n'],
+    ['mermaid-lint.config.js', 'export default { strict: true,\n'],
+  ])('names %s in the error', async (name, text) => {
+    const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'mermaid-lint-cfg-')));
+    const file = join(tmp, name);
+    writeFileSync(file, text);
+
+    const error = await findConfig(tmp).catch((e) => e);
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message.startsWith(`${file}: `)).toBe(true);
+    expect(error.cause).toBeInstanceOf(SyntaxError);
+  });
+
+  it('names a broken package.json further up, even with no mermaidLint key', async () => {
+    const parent = realpathSync(
+      mkdtempSync(join(tmpdir(), 'mermaid-lint-cfg-')),
+    );
+    const file = join(parent, 'package.json');
+    writeFileSync(file, '{"private":true,}\n');
+    const child = join(parent, 'pkg');
+    mkdirSync(child);
+
+    await expect(findConfig(child)).rejects.toThrow(`${file}: `);
+  });
+
+  it('names a declarative file with javascript: false too', async () => {
+    const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'mermaid-lint-cfg-')));
+    const file = join(tmp, '.mermaidlintrc.json');
+    writeFileSync(file, '{"strict":true,}\n');
+
+    await expect(findConfig(tmp, { javascript: false })).rejects.toThrow(
+      `${file}: `,
+    );
+  });
+});
+
 describe('findConfig with javascript: false', () => {
   /** A JS config that leaves a marker file behind if it is ever run. */
   function jsConfig(dir: string, name: string): { file: string; ran: string } {
