@@ -298,6 +298,8 @@ pnpm bench:eslint
 ```
 
 `pnpm bench` prints one run per size for the by-count table,
-`pnpm bench:types` prints the by-type table, and `pnpm bench:eslint` prints the
+`pnpm bench:types` prints the by-type table (`pnpm bench:types --render` times
+each cell with and without the
+[render check](mermaid-13.md#render-check)), and `pnpm bench:eslint` prints the
 ESLint plugin's table, with a few more rows: mermaid's `renderSync` and `parse`
 alone, and core's pass with every rule on and off.

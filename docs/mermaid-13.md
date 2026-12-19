@@ -120,13 +120,12 @@ docs/flow.mmd:3:9: warning: mermaid/STYLE_UNKNOWN_NODE: Style applied to unknown
   line of the file like every other finding.
 - **Only for a diagram that parses.** A diagram with a syntax error gets the
   error alone.
-- **Only warnings with a position.** The synchronous path's `renderSync` also
+- **Warnings with no position need the render check.** A render also
   returns what the renderer warns about (an unknown gantt dependency, a
-  dropped style property), with no position; `parse` never sees those. Both
-  paths leave them out, so the CLI and the ESLint plugin report the same. A
-  config warning with no position (`CONFIG_UNKNOWN_KEY`) is left out too.
-  One render warning with no position has a rule instead:
-  `embedded-config-ignored`, for `EMBED_CONFIG_IGNORED`.
+  dropped style property), with no position; `parse` never sees those. By
+  default they are left out, and so is a config warning with no position
+  (`CONFIG_UNKNOWN_KEY`). The [render check](#render-check) reports them at
+  the diagram's first line, and the ESLint plugin always does.
 - **An embedded diagram's warnings too.** `parse` returns none for a diagram
   embedded in another, though `renderSync` returns them at their place in the
   host. On the async path mermaid-lint parses each embedded diagram itself, so
@@ -336,6 +335,70 @@ VS Code.
 The legacy pipeline is kept so a project can move at its own pace. It gets
 fixes, not features, and will be removed in a later release.
 
+## Render check
+
+`"render": true` in the config, or `--render` on the CLI, also renders every
+diagram mermaid 13's `parse` accepts, as a renderer would. It is off by
+default, and accepted and ignored on mermaid 12 (`"mermaid": "project"` on a
+project with 12), where there is no render to run.
+
+What it adds:
+
+- **What only a render rejects is an error.** mermaid compiles gantt tasks
+  when it renders, not when it parses, so `parse` accepts a task with no
+  start, a trailing comma after a task's last field, and a task with too many
+  fields. With the check on, each is the block's syntax error, with mermaid's
+  message and position:
+
+  ```text
+  $ mermaid-lint --render plan.mmd
+  plan.mmd:4:12: parse error: Task "Task A" has no start: the first task needs a start date or "after <id>".
+  ```
+
+  A render error inside an embedded diagram (`mermaid id { ... }`) is
+  reported at its line in the host. mermaid places it in the inner diagram's
+  own lines, so mermaid-lint renders each embedded diagram on its own to
+  find which one failed.
+- **Warnings with no position are reported**, each as `mermaid/<CODE>`, at
+  the diagram's first line, column 1: the line of its type keyword, after any
+  front matter, directives and comments. `rules`, `mermaid-warnings: "off"`,
+  a code's own setting and suppression directives apply as to any other
+  warning (`%% mermaid-lint-disable-next-line` goes above that first line).
+  Each is reported once: a warning that `parse` returned too, or that an
+  embedded diagram returned, is not repeated, and where one of
+  mermaid-lint's rules reports the same defect anywhere in the block, the
+  rule's finding is kept and the warning left out (`RANGELESS_OVERLAPS` in
+  `packages/core/src/validate13.ts`; found by rendering every rule's
+  example). Two warnings with the same code are told apart by their message.
+- **Not the renderer's own gaps.** mermaid-lint renders without ELK, icon
+  packs or math, so the warnings about those (`ELK_NOT_INSTALLED`,
+  `ICON_NOT_RENDERED`, `ICON_UNAVAILABLE`, `MATH_NOT_RENDERED`,
+  `SEQUENCE_MATH`) describe its setup, not the diagram, and are never
+  reported.
+
+The async path uses mermaid's `render`, not `renderSync`: both work without a
+DOM in Node and return the same warnings, but `renderSync` throws
+`Not loaded` for any diagram type or theme not yet loaded, and needs one
+asynchronous parse of a text with an embedded diagram before it accepts one
+(see [Embedded diagrams after `preload`](#embedded-diagrams-after-preload)).
+`render` loads what each text needs.
+
+**Cost.** About 0.02 to 0.1 ms more per diagram, plus 5 to 20 ms once per
+run, measured with `pnpm bench:types --render` (the CLI's wall time over one
+Markdown file of 10 or 1,000 valid diagrams of one type, median of nine runs,
+mermaid 13.0.0, Apple M5 Pro, Node 26.5):
+
+| Type | 10 diagrams | 1,000 diagrams |
+| --- | --- | --- |
+| `flowchart` | 101 → 111 ms | 217 → 298 ms |
+| `sequenceDiagram` | 95 → 102 ms | 196 → 240 ms |
+| `gantt` | 94 → 100 ms | 190 → 252 ms |
+| `pie` | 90 → 93 ms | 194 → 218 ms |
+| Mixed, one class diagram in ten | 129 → 145 ms | 248 → 354 ms |
+
+The CLI's `--cache` keys its entries on the switch, so turning it on or off
+re-lints every file.
+
 ## The synchronous path
 
 The ESLint plugin cannot await, so it validates with mermaid 13's `renderSync`
@@ -365,13 +428,13 @@ All seven are gantt diagrams that `renderSync` rejects and `parse` accepts: a
 task with no start (`Task A : 20`), a trailing comma after a task's last field,
 too many fields. mermaid compiles gantt tasks when it renders, not when it
 parses, so only the render path reports them. The two paths agree on every
-other diagram type. The synchronous path is the stricter one here: it reports
-what a renderer would fail on, which the async path (and so the CLI and the
-other adapters) does not. The ESLint plugin uses `renderSync`; the CLI and the
-other adapters use `parse`; so on these gantt defects ESLint reports an error
-the CLI does not. The difference holds on 13.0.0 and is pinned in
-`packages/core/test/validate13-sync.test.ts`, which fails if a mermaid release
-changes either side.
+other diagram type. The synchronous path always renders, so it is the async
+path with the [render check](#render-check) on: with the check off, ESLint
+reports these gantt defects and the warnings with no position, and the CLI
+does not; with it on, the two agree, which
+`packages/eslint/test/cli-parity.test.ts` checks. The difference from `parse`
+holds on 13.0.0 and is pinned in `packages/core/test/validate13-sync.test.ts`,
+which fails if a mermaid release changes either side.
 
 To rerun it, build, clone the docs outside the repo, and pass the directory:
 
@@ -460,14 +523,16 @@ How to read these:
   the bundled mermaid 13 by default; with `mermaid: "project"` it loads the
   project's, and rejects a project on mermaid 12 or a 13 prerelease. ESLint
   cannot await mermaid 12's `parse`. It is a beta because its synchronous
-  path is newer than the CLI's: it differs from the CLI in the known ways
-  under [The synchronous path](#the-synchronous-path) (the gantt task
-  defects), and the
+  path is newer than the CLI's: it always renders, so it differs from the CLI
+  without the [render check](#render-check) in the known ways under
+  [The synchronous path](#the-synchronous-path) (the gantt task defects and
+  warnings with no position), and the
   [embedded-diagram finding](#embedded-diagrams-after-preload) was found only
   on 13.0.0.
 - **The browser entry is 13 only.** The
   [playground](https://mermaidlint.com/playground/) and
   `@mermaid-lint/core/browser` validate with the bundled mermaid 13; the legacy
   pipeline needs Node.
-- **mermaid's warnings with no position are not reported** (see
-  [Warnings](#warnings)).
+- **mermaid's warnings with no position are reported only with the
+  [render check](#render-check)**, and then at the diagram's first line,
+  not at what they are about.

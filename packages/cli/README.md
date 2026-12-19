@@ -29,6 +29,7 @@ mermaid-lint --format json          # machine-readable JSON output
 mermaid-lint --format sarif         # SARIF 2.1.0 for GitHub code scanning
 mermaid-lint --strict               # treat semantic warnings as errors (exit 1)
 mermaid-lint --no-semantic          # skip semantic checks (syntax errors only)
+mermaid-lint --render               # also render each diagram (mermaid 13): render-only errors and warnings
 mermaid-lint --fix                  # autofix mechanical issues in place
 mermaid-lint --cache                # skip files unchanged since the last --cache run
 mermaid-lint --watch                # re-lint each file when you save it (Ctrl+C to exit)
@@ -44,6 +45,13 @@ mermaid-lint fix                    # --fix, then fmt, written in place: the fix
 **Exit codes:** `0` = all valid · `1` = validation failures (or warnings with `--strict`) · `2` = usage/IO error
 
 `--cache` stores results in `.mermaidlintcache` (override with `--cache-location <path>`) — add it to your `.gitignore`. See [docs/cli.md](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#caching) for what invalidates it.
+
+`--render` (or `"render": true` in the config) also renders each diagram
+mermaid 13 accepts, as a renderer would: a defect only a render finds (a gantt
+task with no start) becomes an error, and mermaid's warnings with no position
+are reported at the diagram's first line. It is off by default, costs about
+0.1 ms a diagram, and does nothing on mermaid 12. See
+[Render check](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#render-check).
 
 `mermaid-lint doctor` is a read-only report on your diagrams (counts by type,
 largest diagram, findings by rule, suppressions). It has `text`, `json`,

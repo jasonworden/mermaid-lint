@@ -56,6 +56,10 @@ export default {
   // 'bundled' (default) is the copy mermaid-lint ships; 'project' is the one
   // your project installs. See "Matching your mermaid version".
   mermaid: 'bundled',
+
+  // Also render each diagram mermaid 13 parses, as a renderer would — like
+  // --render. Off by default; ignored on mermaid 12. See mermaid 13 → Render check.
+  render: false,
 };
 ```
 
@@ -85,5 +89,16 @@ code mermaid gives it, in capitals (`mermaid/SANKEY_INVALID_VALUE`). A code's
 setting wins over `mermaid-warnings` either way, and any well-formed code is
 accepted, since a newer mermaid 13 may add codes; a malformed one
 (`mermaid/foo`) is a config error. See [mermaid 13](mermaid-13.md#warnings).
+
+`render` (`true` or `false`, default `false`) turns on the render check: on
+mermaid 13, a diagram `parse` accepts is also rendered, so what only a render
+rejects (a gantt task with no start) is an error, and mermaid's warnings with
+no position are reported at the diagram's first line. It costs about 0.1 ms a
+diagram. The `--render` flag turns it on for one run; there is no flag to turn
+it off when the config sets it. On mermaid 12 the key is accepted and does
+nothing. Every host that reads the config file (the CLI, the MCP server, VS
+Code) applies it; the markdownlint, remark, textlint, Jest and Vitest
+integrations take a `render` option of their own. See
+[mermaid 13 → Render check](mermaid-13.md#render-check).
 
 To have the verdict come from the `mermaid` your project installs instead of the bundled copy, see [Matching your mermaid version](mermaid-version.md). The bundled copy is mermaid 13; a project on mermaid 12 is linted on the legacy pipeline. See [mermaid 13](mermaid-13.md).
