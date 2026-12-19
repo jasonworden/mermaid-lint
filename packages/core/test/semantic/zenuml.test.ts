@@ -304,6 +304,30 @@ describe('zenuml-redeclared-participant rule', () => {
     ).toEqual([3]);
   });
 
+  it('reads a declaration inside a block, and statements split at `;`', () => {
+    // mermaid applies a declaration in a block that has more than a bare
+    // name: it draws "Alicia", and an `@Actor` or `<<svc>>` there too.
+    expect(
+      lines(
+        'zenuml\n  A as Alice\n  B\n  A.m()\n  if(x) {\n    A as Alicia #f00\n  }',
+      ),
+    ).toEqual([6]);
+    expect(
+      lines('zenuml\n  A as Alice\n  A.m() {\n    A as Alicia\n  }'),
+    ).toEqual([4]);
+    expect(
+      lines('zenuml\n  <<db>> A\n  A.m()\n  while(x) {\n    <<svc>> A\n  }'),
+    ).toEqual([5]);
+    expect(lines('zenuml\n  A as Alice; A as Alicia\n  A.m()')).toEqual([2]);
+    expect(lines('zenuml\n  A as Alice\n  B; A as Alicia\n  A.m()')).toEqual([
+      3,
+    ]);
+    // A bare name in a block is a message.
+    expect(
+      lines('zenuml\n  A as Alice\n  A.m()\n  if(x) {\n    A\n  }'),
+    ).toEqual([]);
+  });
+
   it('stays quiet where mermaid draws one participant as written', () => {
     for (const body of [
       // The fixed form, and a bare or partial redeclaration, which merges.
@@ -366,6 +390,17 @@ describe('zenuml-participant-in-two-groups rule', () => {
         'zenuml\r\n  group G1 { A B }\r\n  group G2 { B }\r\n  A->B: hi\r\n',
       ),
     ).toEqual([3]);
+  });
+
+  it('reads past a `}` in a string, and a group inside a block', () => {
+    expect(
+      lines('zenuml\n  group G1 { "A}" B }\n  group G2 { B }\n  B.m()'),
+    ).toEqual([3]);
+    expect(
+      lines(
+        'zenuml\n  group G1 { A }\n  A.m()\n  if(x) {\n    group G2 { A }\n  }',
+      ),
+    ).toEqual([5]);
   });
 
   it('stays quiet for a participant in one group', () => {
