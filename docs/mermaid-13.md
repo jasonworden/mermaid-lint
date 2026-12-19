@@ -77,8 +77,8 @@ docs/flow.mmd:3:9: warning: mermaid-warnings: Style applied to unknown node "pay
 - **Only warnings with a position.** The synchronous path's `renderSync` also
   returns what the renderer warns about (an unknown gantt dependency, a
   dropped style property), with no position; `parse` never sees those. Both
-  paths leave them out, so the CLI and the ESLint plugin report the same. So
-  is a config warning with no position (`CONFIG_UNKNOWN_KEY`).
+  paths leave them out, so the CLI and the ESLint plugin report the same. A
+  config warning with no position (`CONFIG_UNKNOWN_KEY`) is left out too.
 - **Not twice.** Where one of mermaid-lint's own rules reports the same defect
   on the same line of the diagram, the warning is left out. Where that rule is
   `off`, reports nothing on the warning's line (mermaid also warns about a
@@ -89,7 +89,13 @@ docs/flow.mmd:3:9: warning: mermaid-warnings: Style applied to unknown node "pay
   fixture through mermaid, are `MERMAID_WARNING_OVERLAPS` in
   `packages/core/src/validate13.ts`.
 - **A rule like the others.** `rules`, `strict`, `--no-semantic` and
-  suppression directives apply to it, in every adapter and in SARIF.
+  suppression directives apply to it, in SARIF and in every adapter that
+  takes a `rules` map. markdownlint and the ESLint plugin run one shared pass
+  per file with every rule on, and each of their rules reports its own
+  findings. There the rule that overlaps a warning always runs, so the
+  warning is always left out: with that rule not registered (markdownlint) or
+  off (ESLint), nothing reports the defect, where the CLI would report it as
+  `mermaid-warnings`. Turn the specific rule on, or use the CLI, to see it.
 
 ### Verdicts differ from mermaid 12
 

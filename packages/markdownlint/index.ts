@@ -22,7 +22,7 @@ import type { Rule, RuleOnError, RuleParams } from 'markdownlint';
 // One markdownlint rule per core check (mirroring ESLint / textlint / markdownlint
 // itself, which all use one rule per check rather than severity buckets). Each
 // rule's NAME mirrors its core rule id (`mermaid-<id>`, plus `mermaid-syntax` for
-// the parse check), so there's no separate numbering scheme to maintain — the
+// the parse check, and `mermaid-warnings` as itself rather than doubled), so there's no separate numbering scheme to maintain — the
 // only stability contract is core's rule ids, which the CLI already depends on.
 //
 // markdownlint has no severity levels (a rule reports or it doesn't) and a rule
@@ -524,10 +524,19 @@ const formatRule: Rule = {
   },
 };
 
+/**
+ * The markdownlint name of a core rule: `mermaid-<id>`, except
+ * `mermaid-warnings`, which already starts with `mermaid-` and keeps its id
+ * rather than become `mermaid-mermaid-warnings`.
+ */
+function markdownlintName(id: RuleId): string {
+  return id === 'mermaid-warnings' ? id : `mermaid-${id}`;
+}
+
 const semanticRules = Object.fromEntries(
   ALL_RULE_IDS.map((id) => [
     id,
-    makeRule(`mermaid-${id}`, id, RULE_DESCRIPTIONS[id]),
+    makeRule(markdownlintName(id), id, RULE_DESCRIPTIONS[id]),
   ]),
 ) as Record<RuleId, Rule>;
 

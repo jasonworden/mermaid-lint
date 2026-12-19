@@ -133,7 +133,11 @@ apply to it. Where one of mermaid-lint's own rules reports the same defect
 the warning is left out, so the defect is reported once; the map is
 `MERMAID_WARNING_OVERLAPS` in `packages/core/src/validate13.ts`. Where that
 rule is off, did not report the line, or a directive suppressed its finding
-there, the warning is reported. mermaid 12
+there, the warning is reported. That holds for the CLI and every adapter that
+takes a `rules` map, but not for markdownlint and the ESLint plugin, which run
+one shared pass with every rule on: there the warning is always left out, so a
+defect is reported only if its specific rule is registered (markdownlint) or
+on (ESLint). mermaid 12
 returns no warnings, so on the legacy pipeline the rule reports nothing. See
 [mermaid 13](mermaid-13.md#warnings) for which warnings are left out.
 
