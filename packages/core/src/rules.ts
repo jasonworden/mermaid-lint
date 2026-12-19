@@ -147,6 +147,7 @@ export type RuleId =
   | 'embedded-config-ignored'
   | 'require-acc-title'
   | 'low-contrast-style'
+  | 'unclosed-acc-descr'
   | 'mermaid-warnings';
 
 /**
@@ -231,6 +232,7 @@ export type RuleDocsScope =
   | 'flowchart / graph'
   | 'flowchart / graph / gantt'
   | 'flowchart / graph / swimlane-beta / agentflow'
+  | 'flowchart / graph / swimlane-beta / agentflow / sequenceDiagram / stateDiagram / requirementDiagram / radar-beta / xychart-beta'
   | 'flowchart / graph / swimlane-beta / agentflow / classDiagram / stateDiagram / erDiagram'
   | 'gantt'
   | 'gitGraph'
@@ -1424,6 +1426,13 @@ export const RULE_METADATA = {
       'A `classDef` or `style` setting both `fill` and `color` with a contrast below 4.5:1 (WCAG AA); the label is hard to read',
     docsScope:
       'flowchart / graph / classDiagram / stateDiagram / erDiagram / requirementDiagram / block-beta / treemap-beta / swimlane-beta / usecase-beta / agentflow',
+  },
+  'unclosed-acc-descr': {
+    defaultSeverity: 'error',
+    description:
+      "An `accDescr {` that a later block's `}` closes, or (flowchart, sequence, state, xychart) that is never closed; mermaid 12 and 13 read the lines up to that `}` as description text, or draw nothing after the block. On mermaid 13 an xychart reports the unclosed block itself (`XYCHART_UNCLOSED_DESCRIPTION`), so it is checked there on 12 only",
+    docsScope:
+      'flowchart / graph / swimlane-beta / agentflow / sequenceDiagram / stateDiagram / requirementDiagram / radar-beta / xychart-beta',
   },
   // Raised by `validate13.ts` from what mermaid 13 itself returns, not by a
   // rule under `semantic/rules/`, so it reports nothing on mermaid 12.

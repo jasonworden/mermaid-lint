@@ -2290,4 +2290,74 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
       'direction LR',
     );
   }, 60_000);
+  it('reads an accDescr block to the first `}` (unclosed-acc-descr)', async () => {
+    // "never closed, so mermaid draws nothing after it: every line below is
+    // dropped, and the description too" / "closed by the `}` on line N ...:
+    // mermaid reads everything up to it as description text".
+    const flowchart =
+      'flowchart LR\n  A --> B\n  accDescr { Order flow\n  B --> C';
+    expect(
+      await onBoth(
+        flowchart,
+        async (b) => {
+          const db = await probeDb<{
+            getVertices(): Map<string, unknown>;
+            getAccDescription(): string;
+          }>(b);
+          return [[...db.getVertices().keys()], db.getAccDescription()];
+        },
+        async (b) => {
+          const m = await model13<{
+            vertices: { id: string }[];
+            accDescr: string;
+          }>(b);
+          return [m.vertices.map((v) => v.id), m.accDescr];
+        },
+      ),
+    ).toEqual([['A', 'B'], '']);
+    const sequence =
+      'sequenceDiagram\n  A->>B: hi\n  accDescr { x\n  B->>C: yo';
+    expect(
+      (await probeDb<{ getMessages(): unknown[] }>(sequence)).getMessages(),
+    ).toHaveLength(1);
+    expect(await drawn13(sequence)).not.toContain('yo');
+    const state = 'stateDiagram-v2\n  A --> B\n  accDescr { x\n  B --> C';
+    expect(await drawn13(state)).not.toContain('C');
+    expect((await validateWithMermaidJS(state)).ok).toBe(true);
+    // A later block's `}` closes it: the lines up to it are the description.
+    const closedLate =
+      'stateDiagram-v2\n  accDescr { Order flow\n  state X {\n    A --> B\n  }\n  X --> Y';
+    expect(
+      (
+        await probeDb<{ getAccDescription(): string }>(closedLate)
+      ).getAccDescription(),
+    ).toBe('Order flow\nstate X {\nA --> B');
+    expect((await model13<{ accDescr: string }>(closedLate)).accDescr).toBe(
+      'Order flow\nstate X {\nA --> B',
+    );
+    const radar =
+      'radar-beta\n  axis x, y\n  accDescr { Scores\n  curve a{1, 2}';
+    expect(
+      await onBoth(
+        radar,
+        async (b) =>
+          (await probeDb<{ getCurves(): unknown[] }>(b)).getCurves().length,
+        async (b) => (await model13<{ curves: unknown[] }>(b)).curves.length,
+      ),
+    ).toBe(0);
+    // Never closed: requirement and radar diagrams reject it on both majors.
+    for (const body of [
+      'radar-beta\n  axis x, y\n  curve a{1, 2}\n  accDescr { x\n  max 10',
+      'requirementDiagram\n  requirement r {\n  id: 1\n  }\n  accDescr { x\n  e - satisfies -> r',
+    ]) {
+      expect((await validateWithMermaidJS(body)).ok, body).toBe(false);
+    }
+    // xychart: mermaid 13 warns, mermaid 12 drops the rest silently.
+    const xy =
+      'xychart\n  x-axis [a, b]\n  bar [1, 2]\n  accDescr { x\n  line [2, 3]';
+    expect(await parseWarnings13(xy)).toMatchObject([
+      { code: 'XYCHART_UNCLOSED_DESCRIPTION' },
+    ]);
+    expect((await validateWith12(xy)).ok).toBe(true);
+  }, 60_000);
 });

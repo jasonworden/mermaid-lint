@@ -100,7 +100,7 @@ The groups are `RULE_GROUPS` in `packages/core/src/rules.ts`, and
 | ZenUML | [`zenuml-late-alias`](https://mermaidlint.com/rules/zenuml-late-alias/), [`zenuml-empty-group`](https://mermaidlint.com/rules/zenuml-empty-group/), [`zenuml-redeclared-participant`](https://mermaidlint.com/rules/zenuml-redeclared-participant/), [`zenuml-participant-in-two-groups`](https://mermaidlint.com/rules/zenuml-participant-in-two-groups/) |
 | YAML | [`yaml-folded-line-break`](https://mermaidlint.com/rules/yaml-folded-line-break/) |
 | Embedded diagrams | [`embedded-config-ignored`](https://mermaidlint.com/rules/embedded-config-ignored/) |
-| Accessibility | [`require-acc-title`](https://mermaidlint.com/rules/require-acc-title/) (`off`), [`low-contrast-style`](https://mermaidlint.com/rules/low-contrast-style/) |
+| Accessibility | [`require-acc-title`](https://mermaidlint.com/rules/require-acc-title/) (`off`), [`low-contrast-style`](https://mermaidlint.com/rules/low-contrast-style/), [`unclosed-acc-descr`](https://mermaidlint.com/rules/unclosed-acc-descr/) (`error`) |
 | Mermaid's own warnings | [`mermaid-warnings`](https://mermaidlint.com/rules/mermaid-warnings/) |
 | Suppression directives | [`suppression-unknown-rule`](https://mermaidlint.com/rules/suppression-unknown-rule/), [`suppression-unused`](https://mermaidlint.com/rules/suppression-unused/), [`suppression-malformed`](https://mermaidlint.com/rules/suppression-malformed/) |
 

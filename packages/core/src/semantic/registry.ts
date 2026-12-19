@@ -1,4 +1,8 @@
-import { lowContrastStyle, requireAccTitle } from './rules/accessibility.js';
+import {
+  lowContrastStyle,
+  requireAccTitle,
+  unclosedAccDescr,
+} from './rules/accessibility.js';
 import {
   architectureDuplicateEdge,
   architectureNoEdges,
@@ -261,4 +265,5 @@ export const RULES: Rule[] = [
   requireAccTitle,
   lowContrastStyle,
   directionTextDropsLine,
+  unclosedAccDescr,
 ];
