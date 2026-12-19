@@ -590,3 +590,146 @@ describe('click-target-not-found rule', () => {
     expect(warnings).toHaveLength(1);
   });
 });
+
+describe('direction-text-drops-line rule', () => {
+  const rule = 'direction-text-drops-line';
+  // A block typed by its header, as `detectDiagramType` types it.
+  const typed = (body: string, type?: string) =>
+    block(body, type ?? body.split(/\s/)[0]);
+  const lines = (body: string, type?: string, major = 13) =>
+    only(typed(body, type), rule, undefined, major).map((w) => w.line);
+
+  it('reports a flowchart label, edge label or trailing comment holding `direction LR` (error)', () => {
+    const b = block(
+      'flowchart TB\n  A["Set direction LR"] --> B\n  B -->|direction TD| C\n  C --> D %% direction RL\n  D --> E',
+    );
+    const w = only(b, rule);
+    expect(w.map((x) => [x.line, x.severity])).toEqual([
+      [2, 'error'],
+      [3, 'error'],
+      [4, 'error'],
+    ]);
+    expect(w[0].message).toContain('"direction LR"');
+    expect(w[0].message).toContain('drops the whole line');
+    expect(w[0].message).not.toContain('lays out');
+    expect(w[2].message).toContain('Put the comment on a line of its own');
+  });
+
+  it('reads the text unbounded and case-sensitive, as the lexer does', () => {
+    expect(
+      lines(
+        'flowchart TB\n  A["mydirection LRX"] --> B\n  C["Direction LR"] --> D\n  E["DIRECTION LR"] --> F\n  G["direction: LR"] --> H\n  I["directionLR"] --> J\n  K["direction\tBT"] --> L',
+      ),
+    ).toEqual([2, 7]);
+  });
+
+  it('names the direction the lexer tries first when a line holds two', () => {
+    const [w] = only(
+      typed('classDiagram\n  A --> B : direction LR then direction TB'),
+      rule,
+    );
+    expect(w.message).toContain('lays out the diagram TB');
+  });
+
+  it('says a class, state or ER diagram is laid out in that direction', () => {
+    for (const body of [
+      'classDiagram\n  A --> B : set direction LR now',
+      'stateDiagram-v2\n  A --> B : set direction LR',
+      'erDiagram\n  A ||--o{ B : "direction LR"',
+    ]) {
+      const [w] = only(typed(body), rule);
+      expect(w.line, body).toBe(2);
+      expect(w.message, body).toContain('lays out the diagram LR');
+    }
+  });
+
+  it('names the subgraph, flow or composite state a stray direction lays out', () => {
+    const [sub] = only(
+      typed('flowchart TB\n  subgraph S\n    A["direction LR"] --> B\n  end'),
+      rule,
+    );
+    expect(sub.message).toContain('lays out the enclosing subgraph LR');
+    const [flow] = only(
+      typed(
+        'agentflow TB\n  flow f["F"]\n    a["direction LR"] --> b["B"]\n  end',
+        'agentflow',
+      ),
+      rule,
+    );
+    expect(flow.message).toContain('lays out the enclosing flow LR');
+    const [state] = only(
+      typed('stateDiagram-v2\n  state X {\n    A --> B : direction LR\n  }'),
+      rule,
+    );
+    expect(state.message).toContain(
+      'lays out the enclosing composite state LR',
+    );
+    // After the container closes, the diagram's own direction again.
+    expect(
+      only(
+        typed(
+          'flowchart TB\n  subgraph S\n    A\n  end\n  B["direction LR"] --> C',
+        ),
+        rule,
+      )[0].message,
+    ).not.toContain('lays out');
+  });
+
+  it('reports what follows a direction statement on its line', () => {
+    const [w] = only(
+      typed('flowchart TB\n  A --> B\n  direction LR; B --> C'),
+      rule,
+    );
+    expect(w.line).toBe(3);
+    expect(w.message).toContain('drops the rest of it');
+  });
+
+  it('leaves direction statements, comments and text in another lexer state alone', () => {
+    for (const body of [
+      'flowchart TB\n  subgraph S\n    direction LR\n    A --> B\n  end',
+      'classDiagram\n  direction LR;\n  A --> B',
+      'stateDiagram-v2\n  direction LR %% wide\n  A --> B',
+      'flowchart TB\n  %% direction LR\n  A --> B',
+      'flowchart TB\n  accDescr {\n    direction LR here\n  }\n  A --> B',
+      'flowchart TB\n  A["x\n  direction LR"] --> B',
+      'classDiagram\n  class A {\n    +direction LR\n  }\n  A --> B',
+      'classDiagram\n  namespace N {\n    class A["direction LR"]\n  }',
+      'stateDiagram-v2\n  A --> B\n  note left of A\n    direction LR here\n  end note',
+      'erDiagram\n  A {\n    string direction LR\n  }',
+      // Types whose lexer no longer reads it, or never did.
+      'C4Context\n  Person(a, "direction LR")',
+      'sequenceDiagram\n  A->>B: direction LR',
+      'block-beta\n  a["direction LR"] b',
+    ]) {
+      expect(lines(body), body).toEqual([]);
+    }
+  });
+
+  it('skips frontmatter and reads CRLF lines', () => {
+    expect(
+      lines(
+        '---\ntitle: direction LR\n---\nflowchart TB\n  A --> B',
+        'flowchart',
+      ),
+    ).toEqual([]);
+    expect(
+      lines(
+        'flowchart TB\r\n  A["direction LR"] --> B\r\n  B --> C',
+        'flowchart',
+      ),
+    ).toEqual([2]);
+    expect(
+      lines('flowchart TB\r\n  direction LR\r\n  A --> B', 'flowchart'),
+    ).toEqual([]);
+  });
+
+  it('accepts the fixed form', () => {
+    expect(lines('flowchart TB\n  A["Set direction: LR"] --> B')).toEqual([]);
+  });
+
+  it('runs on mermaid 12 too, which drops the line the same way', () => {
+    expect(
+      lines('flowchart TB\n  A -->|set direction LR| B', 'flowchart', 12),
+    ).toEqual([2]);
+  });
+});

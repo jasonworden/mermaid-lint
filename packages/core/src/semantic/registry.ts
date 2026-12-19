@@ -38,6 +38,7 @@ import {
 } from './rules/gantt.js';
 import {
   clickTargetNotFound,
+  directionTextDropsLine,
   frontmatterMustBeFirst,
   noExperimental,
   preferFlowchart,
@@ -259,4 +260,5 @@ export const RULES: Rule[] = [
   agentflowNodeSharesFlowId,
   requireAccTitle,
   lowContrastStyle,
+  directionTextDropsLine,
 ];

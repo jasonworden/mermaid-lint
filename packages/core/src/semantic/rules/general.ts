@@ -1,6 +1,12 @@
 import { describeMisplacedFrontmatter } from '../../header.js';
 import { host } from '../../host.js';
-import { DIRECTION_RE, isFlowchartOrGraph, isGantt } from '../helpers.js';
+import {
+  type AccDescrState,
+  DIRECTION_RE,
+  isFlowchartOrGraph,
+  isGantt,
+  scanAccDescr,
+} from '../helpers.js';
 import { stripHeaderColon } from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
 
@@ -196,3 +202,195 @@ export const clickTargetNotFound: Rule = {
     return findings;
   },
 };
+
+/** The diagram families whose lexer reads `direction XX` anywhere in a line. */
+type DirectionFamily = 'flow' | 'class' | 'state' | 'er';
+
+function directionFamily(type: string): DirectionFamily | null {
+  if (
+    type === 'flowchart' ||
+    type === 'graph' ||
+    type === 'swimlane-beta' ||
+    type === 'agentflow' ||
+    type === 'agentflow-beta'
+  ) {
+    return 'flow';
+  }
+  if (type === 'classDiagram' || type === 'classDiagram-v2') return 'class';
+  if (type === 'stateDiagram' || type === 'stateDiagram-v2') return 'state';
+  if (type === 'erDiagram') return 'er';
+  return null;
+}
+
+/**
+ * The direction names each family's lexer tries, in its rule order: where a
+ * line holds two, the first in this order is the one mermaid applies.
+ * Flowchart's grammar also has `TD`; the others do not.
+ */
+const LEXED_DIRECTIONS: Record<DirectionFamily, readonly string[]> = {
+  flow: ['TB', 'BT', 'RL', 'LR', 'TD'],
+  class: ['TB', 'BT', 'RL', 'LR'],
+  state: ['TB', 'BT', 'RL', 'LR'],
+  er: ['TB', 'BT', 'RL', 'LR'],
+};
+
+/**
+ * The direction mermaid's `.*direction\s+XX[^\n]*` rule reads in `text`, or
+ * `null`. Case-sensitive and bounded on neither side, as the rule is:
+ * `mydirection LRX` matches too.
+ */
+function lexedDirection(
+  text: string,
+  family: DirectionFamily,
+): { dir: string; at: number } | null {
+  for (const dir of LEXED_DIRECTIONS[family]) {
+    const m = new RegExp(`direction[ \\t]+${dir}`).exec(text);
+    if (m !== null) return { dir, at: m.index };
+  }
+  return null;
+}
+
+/** A line that is a direction statement and nothing else. */
+const BARE_DIRECTION_RE =
+  /^\s*direction[ \t]+(?:TB|BT|RL|LR|TD)[ \t]*;?[ \t]*(?:%%.*)?\r?$/;
+
+/** What opens and closes a container that a stray direction lays out. */
+const SUBGRAPH_OPEN_RE = /^\s*subgraph\b/;
+const FLOW_OPEN_RE = /^\s*flow\b/;
+const FLOW_END_RE = /^\s*end\s*;?\s*(?:%%.*)?\r?$/;
+const STATE_OPEN_RE = /^\s*state\s+.*\{\s*(?:%%.*)?\r?$/;
+const BLOCK_CLOSE_RE = /^\s*\}/;
+/** A state note whose text runs on to `end note`. */
+const STATE_NOTE_OPEN_RE = /^\s*note\s+(?:left|right)\s+of\s+[^:]+$/;
+const STATE_NOTE_END_RE = /^\s*end\s+note\b/;
+
+/**
+ * mermaid's flowchart, agentflow, class, state and ER lexers have a rule
+ * `.*direction\s+XX[^\n]*` (XX a direction name) that is tried at the start
+ * of every token. At the start of a line it takes the whole line as one
+ * direction statement, wherever on the line `direction XX` stands: in a
+ * quoted label, an edge label, a note or a trailing `%%` comment. Nothing
+ * else on the line is drawn, and the statement sets the direction of the
+ * enclosing subgraph, flow or composite state, or in a class, state or ER
+ * diagram of the whole diagram. mermaid 12 does it, and mermaid 13 keeps it
+ * for these types (it no longer does in C4 and requirement diagrams, which
+ * this rule leaves alone).
+ *
+ * A line that starts in another lexer state is not read this way: a `%%`
+ * comment line, the inside of an `accDescr { ... }` block, the second line
+ * of a flowchart label that spans lines, the inside of a class or namespace
+ * body, and a state note that runs to `end note`. ER entity blocks are left
+ * out too: there mermaid rejects the line itself.
+ */
+export const directionTextDropsLine: Rule = {
+  id: 'direction-text-drops-line',
+  appliesTo: (block) => directionFamily(block.type) !== null,
+  evaluate: ({ block, lines, headerLine }) => {
+    const family = directionFamily(block.type);
+    if (family === null) return [];
+    const findings: RuleFinding[] = [];
+    const acc: AccDescrState = { open: false };
+    // Containers a stray direction lays out, innermost last.
+    const containers: string[] = [];
+    let inString = false;
+    let braceDepth = 0;
+    let inNote = false;
+
+    for (let i = 0; i < lines.length; i++) {
+      const raw = lines[i];
+      if (i + 1 <= headerLine) continue;
+      if (raw.trimStart().startsWith('%%')) continue;
+      if (scanAccDescr(acc, lines, i, false) !== null) continue;
+
+      if (family === 'flow' && inString) {
+        if (countQuotes(raw) % 2 === 1) inString = false;
+        continue;
+      }
+      if ((family === 'class' || family === 'er') && braceDepth > 0) {
+        braceDepth = Math.max(0, braceDepth + braceDelta(raw));
+        continue;
+      }
+      if (family === 'state' && inNote) {
+        if (STATE_NOTE_END_RE.test(raw)) inNote = false;
+        continue;
+      }
+
+      const lexed = lexedDirection(raw, family);
+      if (lexed !== null) {
+        const bare = BARE_DIRECTION_RE.test(raw);
+        if (!bare) {
+          findings.push({
+            message: directionMessage(raw, lexed, family, containers),
+            line: i + 1,
+          });
+        }
+        // The line is one direction token to mermaid: nothing on it opens
+        // or closes anything.
+        continue;
+      }
+
+      if (family === 'flow') {
+        if (countQuotes(raw) % 2 === 1) inString = true;
+        if (SUBGRAPH_OPEN_RE.test(raw)) containers.push('subgraph');
+        else if (block.type.startsWith('agentflow') && FLOW_OPEN_RE.test(raw)) {
+          containers.push('flow');
+        } else if (FLOW_END_RE.test(raw)) containers.pop();
+      } else if (family === 'state') {
+        if (STATE_NOTE_OPEN_RE.test(raw)) inNote = true;
+        else if (STATE_OPEN_RE.test(raw)) containers.push('composite state');
+        else if (BLOCK_CLOSE_RE.test(raw)) containers.pop();
+      } else {
+        braceDepth = Math.max(0, braceDelta(raw));
+      }
+    }
+    return findings;
+  },
+};
+
+function countQuotes(line: string): number {
+  let n = 0;
+  for (const ch of line) if (ch === '"') n++;
+  return n;
+}
+
+/** `{` minus `}` outside double quotes. */
+function braceDelta(line: string): number {
+  let delta = 0;
+  let quoted = false;
+  for (const ch of line) {
+    if (ch === '"') quoted = !quoted;
+    else if (!quoted && ch === '{') delta++;
+    else if (!quoted && ch === '}') delta--;
+  }
+  return delta;
+}
+
+function directionMessage(
+  raw: string,
+  lexed: { dir: string; at: number },
+  family: DirectionFamily,
+  containers: string[],
+): string {
+  const inner = containers.at(-1);
+  const where =
+    inner !== undefined
+      ? `the enclosing ${inner}`
+      : family === 'flow'
+        ? undefined
+        : 'the diagram';
+  const layout =
+    where === undefined ? '' : `, and lays out ${where} ${lexed.dir}`;
+  if (/^\s*direction[ \t]/.test(raw)) {
+    return `mermaid reads this whole line as \`direction ${lexed.dir}\` and drops the rest of it${layout}. Put what follows the direction on a line of its own.`;
+  }
+  const quoted = raw.slice(
+    lexed.at,
+    lexed.at + raw.slice(lexed.at).search(/[A-Z]{2}/) + 2,
+  );
+  const comment = raw.indexOf('%%');
+  const remedy =
+    comment !== -1 && comment < lexed.at
+      ? 'Put the comment on a line of its own.'
+      : `Reword it so "direction" is not followed by a space and a direction, e.g. "direction: ${lexed.dir}".`;
+  return `mermaid reads "${quoted}" in this line as a direction statement and drops the whole line, so nothing on it is drawn${layout}. ${remedy}`;
+}

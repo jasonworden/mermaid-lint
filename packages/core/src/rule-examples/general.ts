@@ -53,4 +53,12 @@ pie
     cart[Cart] --> pay[Payment]
     click pay "https://example.com/docs/payments"`,
   },
+  'direction-text-drops-line': {
+    incorrect: `flowchart TB
+    config[Read settings] --> layout["Set direction LR"]
+    layout --> render[Render page]`,
+    correct: `flowchart TB
+    config[Read settings] --> layout["Set direction: LR"]
+    layout --> render[Render page]`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;

@@ -137,6 +137,7 @@ export type RuleId =
   | 'suppression-unused'
   | 'suppression-malformed'
   | 'click-target-not-found'
+  | 'direction-text-drops-line'
   | 'railroad-duplicate-rule'
   | 'zenuml-late-alias'
   | 'zenuml-empty-group'
@@ -230,6 +231,7 @@ export type RuleDocsScope =
   | 'flowchart / graph'
   | 'flowchart / graph / gantt'
   | 'flowchart / graph / swimlane-beta / agentflow'
+  | 'flowchart / graph / swimlane-beta / agentflow / classDiagram / stateDiagram / erDiagram'
   | 'gantt'
   | 'gitGraph'
   | 'graph'
@@ -1348,6 +1350,13 @@ export const RULE_METADATA = {
     description:
       'A `click` statement whose target is a local relative file path that does not exist relative to the containing file',
     docsScope: 'flowchart / graph / gantt',
+  },
+  'direction-text-drops-line': {
+    defaultSeverity: 'error',
+    description:
+      'A line with `direction LR` (or TB, BT, RL, TD) in its text: a label, a note or a trailing comment. mermaid 12 and 13 read the whole line as a direction statement, so nothing on it is drawn, and it sets the direction of its subgraph, or of a class, state or ER diagram',
+    docsScope:
+      'flowchart / graph / swimlane-beta / agentflow / classDiagram / stateDiagram / erDiagram',
   },
   'railroad-duplicate-rule': {
     defaultSeverity: 'warn',

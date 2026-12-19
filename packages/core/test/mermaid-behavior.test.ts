@@ -2171,3 +2171,123 @@ describe('mermaid behavior behind four rule messages, on both majors', () => {
     ]);
   }, 30_000);
 });
+
+describe('mermaid behavior behind the rules for text mermaid drops or misreads', () => {
+  it('reads a line holding `direction XX` as a direction statement (direction-text-drops-line)', async () => {
+    // "mermaid reads "direction LR" in this line as a direction statement
+    // and drops the whole line ... and lays out the diagram/the enclosing
+    // subgraph LR". Both majors' flowchart, class, state and ER lexers try
+    // `.*direction\s+XX[^\n]*` at every token start.
+    type Flow13 = {
+      direction: string;
+      vertices: { id: string }[];
+      subgraphs: { id: string; dir?: string }[];
+    };
+    const flow = (body: string) =>
+      onBoth(
+        body,
+        async (b) => {
+          const db = await probeDb<{
+            getVertices(): Map<string, unknown>;
+            getDirection(): string;
+            getSubGraphs(): { id: string; dir?: string }[];
+          }>(b);
+          return {
+            dir: db.getDirection(),
+            ids: [...db.getVertices().keys()],
+            sub: db.getSubGraphs().map((s) => `${s.id}:${s.dir}`),
+          };
+        },
+        async (b) => {
+          const m = await model13<Flow13>(b);
+          return {
+            dir: m.direction,
+            ids: m.vertices.map((v) => v.id),
+            sub: m.subgraphs.map((s) => `${s.id}:${s.dir}`),
+          };
+        },
+      );
+    for (const line of [
+      'A["Set direction LR"] --> B',
+      'A -->|set direction LR| B',
+      'A --> B %% direction LR',
+      'A["mydirection LRX"] --> B',
+      'A --> B; C["direction TD"]',
+    ]) {
+      expect(await flow(`flowchart TB\n  ${line}\n  B --> C`), line).toEqual({
+        dir: 'TB',
+        ids: ['B', 'C'],
+        sub: [],
+      });
+    }
+    expect(
+      await flow(
+        'flowchart TB\n  subgraph S\n    A["direction LR"] --> B\n  end',
+      ),
+    ).toEqual({ dir: 'TB', ids: [], sub: ['S:LR'] });
+    // Not read so: other case, no blank after it, an own-line comment, the
+    // second line of a label, an accDescr block.
+    for (const body of [
+      'flowchart TB\n  A["Direction LR"] --> B',
+      'flowchart TB\n  A["direction: LR"] --> B',
+      'flowchart TB\n  %% direction LR\n  A --> B',
+      'flowchart TB\n  A["x\n  direction LR"] --> B',
+      'flowchart TB\n  accDescr {\n    direction LR\n  }\n  A --> B',
+    ]) {
+      expect((await flow(body)).ids, body).toEqual(['A', 'B']);
+    }
+
+    // Class, state and ER: the line is dropped and the diagram turns.
+    const cls = await onBoth(
+      'classDiagram\n  A --> B : set direction LR now',
+      async (b) => {
+        const db = await probeDb<{
+          getDirection(): string;
+          getRelations(): unknown[];
+        }>(b);
+        return [db.getDirection(), db.getRelations().length];
+      },
+      async (b) => {
+        const m = await model13<{ direction: string; relations: unknown[] }>(b);
+        return [m.direction, m.relations.length];
+      },
+    );
+    expect(cls).toEqual(['LR', 0]);
+    const er = await onBoth(
+      'erDiagram\n  A ||--o{ B : "direction LR"',
+      async (b) => {
+        const db = await probeDb<{
+          getDirection(): string;
+          getRelationships(): unknown[];
+        }>(b);
+        return [db.getDirection(), db.getRelationships().length];
+      },
+      async (b) => {
+        const m = await model13<{
+          direction: string;
+          relationships: unknown[];
+        }>(b);
+        return [m.direction, m.relationships.length];
+      },
+    );
+    expect(er).toEqual(['LR', 0]);
+    const state = 'stateDiagram-v2\n  A --> B : set direction LR';
+    expect(
+      (await probeDb<{ getDirection(): string }>(state)).getDirection(),
+    ).toBe('LR');
+    const s13 = await model13<{ direction: string; transitions: unknown[] }>(
+      state,
+    );
+    expect([s13.direction, s13.transitions.length]).toEqual(['LR', 0]);
+    // A class body and a namespace are read in another state.
+    expect(
+      await drawn13(
+        'classDiagram\n  namespace N {\n    class A["direction LR"]\n  }',
+      ),
+    ).toContain('direction LR');
+    // mermaid 13 no longer does it in C4 diagrams (mermaid 12 rejects this).
+    expect(await drawn13('C4Context\n  Person(a, "direction LR")')).toContain(
+      'direction LR',
+    );
+  }, 60_000);
+});
