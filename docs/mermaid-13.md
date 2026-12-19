@@ -279,7 +279,7 @@ differs on 13:
 | `yaml-folded-line-break` | New for 13, which draws YAML; runs on 13 only |
 | `embedded-config-ignored` | New for 13, which embeds diagrams; runs on 13 only |
 
-The other 83 rules report the same on 13 as on 12.
+The other 84 rules report the same on 13 as on 12.
 
 - **Runs on 12 only.** A rule that 13 makes moot is skipped for a block 13
   validates (`majors` in `packages/core/src/rules.ts`, and in `explain_rule`).

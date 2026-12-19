@@ -364,6 +364,26 @@ describe('line citations in messages', () => {
     ).toEqual([[5, '6']]);
   });
 
+  it('cites the file line of the flow an agentflow node shares its id with', async () => {
+    const text = [
+      '# Title',
+      '',
+      '```mermaid',
+      'agentflow',
+      '  flow x["Team"]',
+      '    a["A"]',
+      '  end',
+      '  x["Node"] --> a',
+      '```',
+    ].join('\n');
+    const diags = await lintMarkdown('agentflow.md', text);
+    expect(
+      diags
+        .filter((d) => d.ruleId === 'agentflow-node-shares-flow-id')
+        .map((d) => [d.line, /line (\d+)/.exec(d.message)?.[1]]),
+    ).toEqual([[8, '5']]);
+  });
+
   it("reports only mermaid's error for a block nested five deep", async () => {
     const depth = (n: number) => {
       const lines = ['flowchart LR'];

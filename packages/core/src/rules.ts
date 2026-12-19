@@ -65,6 +65,7 @@ export type RuleId =
   | 'no-empty-labels'
   | 'no-orphan-nodes'
   | 'no-duplicate-node-declarations'
+  | 'agentflow-node-shares-flow-id'
   | 'no-activate-without-deactivate'
   | 'prefer-explicit-participants'
   | 'sequence-duplicate-participant'
@@ -249,6 +250,7 @@ export type RuleDocsScope =
   | 'venn-beta'
   | 'wardley-beta'
   | 'xychart-beta'
+  | 'agentflow'
   | 'yaml'
   | 'zenuml';
 
@@ -901,6 +903,12 @@ export const RULE_METADATA = {
     description:
       'The same node id declared more than once with the same label; usually copy-paste noise',
     docsScope: 'flowchart / graph / swimlane-beta / agentflow',
+  },
+  'agentflow-node-shares-flow-id': {
+    defaultSeverity: 'error',
+    description:
+      "An agentflow node declared with a label or shape under a `flow`'s id; mermaid draws the flow alone, and the node's label and shape nowhere",
+    docsScope: 'agentflow',
   },
   'no-activate-without-deactivate': {
     defaultSeverity: 'warn',

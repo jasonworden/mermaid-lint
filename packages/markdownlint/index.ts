@@ -329,6 +329,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'no-orphan-nodes': 'Mermaid: a node is declared but never connected',
   'no-duplicate-node-declarations':
     'Mermaid: a node is declared more than once with the same label',
+  'agentflow-node-shares-flow-id':
+    "Mermaid: an agentflow node shares a flow's id and is not drawn",
   'no-activate-without-deactivate':
     'Mermaid: activation without a matching deactivation',
   'prefer-explicit-participants':

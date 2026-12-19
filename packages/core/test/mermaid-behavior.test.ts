@@ -1671,17 +1671,39 @@ describe('mermaid behavior behind the #216–#219 scanners', () => {
     expect(connector.vertices).toEqual(['gh=Other', 'b=B']);
   });
 
-  it('lets an agentflow flow and a node share an id', async () => {
-    // mermaid 12 draws both the flow and a node `x`. mermaid 13 draws no node
-    // `x`: the edge starts at the flow, and the label "Node" is drawn nowhere.
-    // `duplicate-ids` reports the shared id either way.
-    const db = await flowFacts(
-      'agentflow\n  flow x["Team"]\n    a["A"]\n  end\n  x["Node"] --> a',
-      { vertices: ['a=A'], subgraphs: ['x:a'] },
-    );
+  it('draws an agentflow node that shares a flow id as the flow alone', async () => {
+    // What `agentflow-node-shares-flow-id` says. mermaid 12's db keeps a
+    // vertex `x`, but `getData`, which its renderer draws from, folds it into
+    // the flow's group node; mermaid 13's model has no vertex `x`. Either way
+    // the edge starts at the flow and the label "Node" is drawn nowhere.
+    const body =
+      'agentflow\n  flow x["Team"]\n    a["A"]\n  end\n  x["Node"] --> a';
+    const db = await flowFacts(body, { vertices: ['a=A'], subgraphs: ['x:a'] });
     expect(db.vertices).toEqual(['a=A', 'x=Node']);
     expect(db.subgraphs).toEqual(['x:a']);
-  });
+    const data = (
+      await probeDb<{
+        getData(): {
+          nodes: { id: string; label?: string; isGroup?: boolean }[];
+          edges: { start: string; end: string }[];
+        };
+      }>(body)
+    ).getData();
+    expect(data.nodes.map((n) => `${n.id}=${n.label}:${n.isGroup}`)).toEqual([
+      'x=Team:true',
+      'a=A:false',
+    ]);
+    expect(data.edges.map((e) => `${e.start}->${e.end}`)).toEqual(['x->a']);
+    expect(await drawn13(body)).toEqual(['Team', 'A']);
+    expect(await parseWarnings13(body)).toEqual([]);
+    // Declared before the flow, or under an untitled one, the same.
+    for (const other of [
+      'agentflow\n  x["Node"]\n  flow x["Team"]\n    a["A"]\n  end',
+      'agentflow\n  flow x\n    a["A"]\n  end\n  x["Node"]',
+    ]) {
+      expect(await drawn13(other), other).not.toContain('Node');
+    }
+  }, 30_000);
 
   it('places an agentflow node declared in two flows in the first only', async () => {
     const db = await flowFacts(

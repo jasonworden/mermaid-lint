@@ -64,7 +64,11 @@ Columns and cards share one id namespace.
 
 Needs mermaid 12.0 or later (the bare `agentflow` keyword, 12.4 or later).
 Agentflow declares nodes and edges in flowchart syntax, so the flowchart node
-and edge rules apply, and its `flow` container shares the node id namespace.
+and edge rules apply, and its `flow` container shares the node id namespace:
+a node declared under a flow's id is drawn as the flow alone, its label and
+shape nowhere, which
+[`agentflow-node-shares-flow-id`](https://mermaidlint.com/rules/agentflow-node-shares-flow-id/)
+reports.
 `no-experimental` flags only the `agentflow-beta` spelling. The Rust fast path
 is not trusted for this type, so mermaid.js always checks it.
 

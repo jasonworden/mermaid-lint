@@ -23,6 +23,7 @@ import {
   eventmodelingUndefinedFrame,
 } from './rules/eventmodeling.js';
 import {
+  agentflowNodeSharesFlowId,
   duplicateIds,
   noDuplicateEdges,
   noDuplicateNodeDeclarations,
@@ -248,6 +249,7 @@ export const RULES: Rule[] = [
   zenumlEmptyGroup,
   embeddedConfigIgnored,
   yamlFoldedLineBreak,
+  agentflowNodeSharesFlowId,
   requireAccTitle,
   lowContrastStyle,
 ];
