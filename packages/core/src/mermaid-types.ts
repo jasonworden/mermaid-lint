@@ -41,12 +41,12 @@ export class MermaidSourceError extends Error {
   override name = 'MermaidSourceError';
 }
 
-/** The slice of mermaid's API the validator uses. @internal */
+/** The slice of mermaid's API the validator uses. @public */
 export type MermaidLike = {
   parse(text: string, opts: object): Promise<unknown>;
 };
 
-/** A loaded `mermaid` with the versions that decide whether it is trusted. @internal */
+/** A loaded `mermaid` with the versions that decide whether it is trusted. @public */
 export interface LoadedMermaid {
   mermaid: MermaidLike;
   version: string;

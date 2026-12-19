@@ -85,6 +85,7 @@ export {
 export type {
   LoadedMermaid,
   Mermaid13Handle,
+  MermaidLike,
   MermaidSetting,
   MermaidSource,
 } from './src/mermaid-source.js';

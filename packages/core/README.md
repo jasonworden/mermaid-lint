@@ -129,6 +129,9 @@ The table matches the mermaid release core pins, and a test pins every `docsSlug
 | --- | --- | --- |
 | `getEngineVersions` | `() => EngineVersions` | The installed core, mermaid, and merman versions, resolved from core's own dependencies — for keying caches of lint results (the CLI's `--cache` uses it). |
 | `EngineVersions` | `interface` | `{ core, mermaid, merman }`. |
+| `loadMermaid` | `(source: MermaidSource) => Promise<LoadedMermaid>` | Load the mermaid a `MermaidSource` names (`mermaidSource(setting, dir)` builds one), once per entry file, and say which version it is and whether core is tested against it; throws `MermaidSourceError` if it cannot be used. The CLI's `doctor` and the MCP server report a project's mermaid with it. |
+| `LoadedMermaid` | `interface` | `{ mermaid, version, entry, major, bundledVersion, matchesBundled, testedVersion, fastPath }`. |
+| `MermaidLike` | `type` | The slice of mermaid's API the validator uses: `{ parse(text, opts) }`. |
 
 ### Config
 
