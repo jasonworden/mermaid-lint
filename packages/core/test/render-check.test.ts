@@ -157,6 +157,48 @@ describe('render check on', () => {
     ).toEqual(['1:1 mermaid/GANTT_UNKNOWN_TASK warning']);
   });
 
+  it('reports a rangeless warning beside its rule when it names a defect the rule does not report', async () => {
+    // The rule reads `after`; mermaid's one warning also names the click.
+    const gantt =
+      'gantt\n  dateFormat YYYY-MM-DD\n  section S\n  A :a1, 2024-01-01, 3d\n  B :b1, after zz, 2d\n  click qq href "https://example.com"\n';
+    expect(brief(await lint('g.mmd', gantt, { render: true }))).toEqual([
+      '5:1 gantt-undefined-dependency warning',
+      '1:1 mermaid/GANTT_UNKNOWN_TASK warning',
+    ]);
+    // The rule reads numbers; a score that is not one is mermaid's alone.
+    const journey =
+      'journey\n  section S\n    Make tea: 7: Me\n    Sleep: x: Me\n';
+    expect(brief(await lint('j.mmd', journey, { render: true }))).toEqual([
+      '3:1 journey-score-out-of-range warning',
+      '1:1 mermaid/JOURNEY_SCORE warning',
+    ]);
+    const covered = 'journey\n  section S\n    Make tea: 7: Me\n';
+    expect(brief(await lint('j.mmd', covered, { render: true }))).toEqual([
+      '3:1 journey-score-out-of-range warning',
+    ]);
+  });
+
+  it.each([
+    [
+      'a layout that is not installed',
+      '---\nconfig:\n  layout: tidy-tree\n---\nmindmap\n  root((r))\n    a\n    b\n',
+    ],
+    [
+      'the grid layout',
+      '---\nconfig:\n  layout: grid\n---\nflowchart TD\n  A --> B\n',
+    ],
+    [
+      'HTML in a label',
+      'flowchart TD\n  A["<span style=\'color:red\'>x</span>"] --> B\n',
+    ],
+    [
+      'the hand-drawn look',
+      '---\nconfig:\n  look: handDrawn\n---\nflowchart TD\n  A --> B\n',
+    ],
+  ])('does not report what the renderer lacks: %s', async (_name, body) => {
+    expect(await lint('r.mmd', body, { render: true })).toEqual([]);
+  });
+
   it('honours mermaid-warnings: off', async () => {
     expect(
       await lint(
