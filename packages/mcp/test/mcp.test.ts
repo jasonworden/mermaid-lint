@@ -202,6 +202,20 @@ describe('validateMermaid with a project config', () => {
     expect(result.warnings).toEqual([]);
   });
 
+  it('turns frontmatter-must-be-first on for mermaid 13 when the config names it', async () => {
+    // mermaid 13 (bundled) reads frontmatter below a comment, so the
+    // portability rule is off by default there, even at its 12 default.
+    const diagram = '%% note\n---\ntitle: T\n---\nflowchart LR\n  A --> B\n';
+    expect((await validateMermaid({ diagram })).ok).toBe(true);
+    const result = await validateMermaid(
+      { diagram },
+      { rules: { 'frontmatter-must-be-first': 'error' } },
+    );
+    expect(result.errors.map((e) => e.ruleId)).toEqual([
+      'frontmatter-must-be-first',
+    ]);
+  });
+
   it('drops a rule the config turns off', async () => {
     const result = await validateMermaid(
       { diagram: DUPLICATE_IDS },
@@ -2555,6 +2569,23 @@ describe('MCP server rule resources', () => {
     );
     expect(text).toContain(
       `## Correct\n\n\`\`\`mermaid\n${examples.correct}\n\`\`\``,
+    );
+  });
+
+  it('names the majors a rule is off by default on, in its resource and the index', async () => {
+    const client = await connect();
+    const ruleId = 'frontmatter-must-be-first';
+    const read = async (uri: string) =>
+      String((await client.readResource({ uri })).contents[0].text);
+
+    expect(await read(`mermaid-lint://rules/${ruleId}`)).toContain(
+      '- Default severity: `error`; `off` by default on mermaid 13\n',
+    );
+    expect(await read('mermaid-lint://rules')).toContain(
+      `- [${ruleId}](mermaid-lint://rules/${ruleId}) (\`error\`; \`off\` by default on mermaid 13; all):`,
+    );
+    expect(await read('mermaid-lint://rules/duplicate-ids')).toContain(
+      '- Default severity: `error`\n',
     );
   });
 

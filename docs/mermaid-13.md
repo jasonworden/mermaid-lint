@@ -132,7 +132,7 @@ differs on 13:
 | `c4-undefined-relationship-endpoint` | Rejected by mermaid itself; the rule runs on 12 only |
 | `sankey-self-loop` | Rejected by mermaid itself; the rule runs on 12 only |
 | `xychart-no-series` | Rejected by mermaid itself; the rule runs on 12 only |
-| `frontmatter-must-be-first` | Not a defect: mermaid reads the frontmatter and draws the diagram; the rule is `off` by default on 13, and when turned on says the diagram breaks on 12 and older |
+| `frontmatter-must-be-first` | Not a defect: mermaid reads the frontmatter and draws the diagram; the rule is `off` by default on 13, and when turned on says mermaid 12 and older do not read it |
 | `eventmodeling-invalid-flow` | Also a mermaid warning (`EVENTMODELING_INVALID_SOURCE`); the message says 13 draws the flow |
 | `eventmodeling-undefined-frame` | Also a mermaid warning (`EVENTMODELING_UNKNOWN_SOURCE`) |
 | `gitgraph-duplicate-commit-id` | Also a mermaid warning (`GIT_DUPLICATE_ID`) |
@@ -160,7 +160,10 @@ The other 82 rules report the same on 13 as on 12.
 - **Off by default on 13.** `frontmatter-must-be-first` names no defect on 13
   but one on 12 and older, so on 13 it runs only where `rules` turns it on
   (`offByDefaultOn` in `packages/core/src/rules.ts`, and in `explain_rule`), as
-  a portability check.
+  a portability check. Every integration turns it on its usual way: `rules`
+  in the config, ESLint's rule setting, or registering
+  `mermaid-frontmatter-must-be-first` with markdownlint. Their default sets
+  (ESLint's and markdownlint's `recommended`) follow 13 and leave it out.
 - **A mermaid warning too.** Where the rule reports the warning's line, the
   rule's finding is reported and the warning left out, as under
   [Warnings](#warnings). A warning on a line the rule does not report is kept:

@@ -512,8 +512,9 @@ Workflow rules:
   what 13 draws and 12 does not, so it runs on both and is `off` by default
   on 13 (`offByDefaultOn`; `defaultSeverityOn` gives a rule's default on a
   major). There it runs only where a `rules` map from `resolveRules` names
-  it, or gives it a severity other than its default (`severityOn`), and its
-  example runs turned on. A rule whose message depends on how the major
+  it, or gives it a severity other than its default (`severityOn`); a map
+  built any other way is read literally, so build every map in the repo with
+  `resolveRules`. Its example runs turned on. A rule whose message depends on how the major
   draws the defect reads `ctx.major`. The rules were checked again on 13.0.0
   (the table in [docs/mermaid-13.md](docs/mermaid-13.md#semantic-rules)), and
   `mermaid-behavior.test.ts` reads each fact they stand on from both majors

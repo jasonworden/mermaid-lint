@@ -79,6 +79,35 @@ describe('@mermaid-lint/markdownlint exports', () => {
   });
 });
 
+describe('@mermaid-lint/markdownlint — frontmatter-must-be-first', () => {
+  // A comment above the frontmatter: mermaid 13 (bundled) reads it, so the
+  // portability rule is off by default there, and registering it turns it on.
+  const MISPLACED =
+    '```mermaid\n%% note\n---\ntitle: T\n---\nflowchart LR\n  A --> B\n```\n';
+
+  it('reports on mermaid 13 when registered', async () => {
+    const result = await lintWith(MISPLACED, [
+      rules['frontmatter-must-be-first'],
+    ]);
+    expect(result['test.md']).toHaveLength(1);
+    expect(result['test.md'][0].ruleNames).toContain(
+      'mermaid-frontmatter-must-be-first',
+    );
+    expect(result['test.md'][0].lineNumber).toBe(3);
+  });
+
+  it('reports through the all bundle', async () => {
+    expect(firedNames(await lintWith(MISPLACED, all))).toContain(
+      'mermaid-frontmatter-must-be-first',
+    );
+  });
+
+  it('is not in recommended, matching the CLI default on mermaid 13', async () => {
+    expect(recommended).not.toContain(rules['frontmatter-must-be-first']);
+    expect((await lintWith(MISPLACED, recommended))['test.md']).toHaveLength(0);
+  });
+});
+
 describe('@mermaid-lint/markdownlint — recommended', () => {
   it('passes on a valid mermaid block', async () => {
     expect((await lintWith(VALID, recommended))['test.md']).toHaveLength(0);

@@ -6,6 +6,7 @@ import {
   type Diagnostic,
   type RuleSeverity,
   SYNTAX_RULE_ID,
+  defaultSeverityOn,
   explainRule,
 } from '@mermaid-lint/core';
 
@@ -87,12 +88,14 @@ function sarifRules(layoutChecked: boolean): SarifRule[] {
       defaultConfiguration: { level: 'error' },
     },
     ...ALL_RULE_IDS.map((id): SarifRule => {
-      const { defaultSeverity, description, docsUrl } = explainRule(id);
+      const { description, docsUrl } = explainRule(id);
       return {
         id,
         shortDescription: { text: description },
         helpUri: docsUrl,
-        defaultConfiguration: defaultConfiguration(defaultSeverity),
+        // The default on mermaid 13, which the CLI bundles: a rule that is
+        // `off` by default there (`frontmatter-must-be-first`) is disabled.
+        defaultConfiguration: defaultConfiguration(defaultSeverityOn(id, 13)),
       };
     }),
     ...(layoutChecked ? [FMT_RULE] : []),

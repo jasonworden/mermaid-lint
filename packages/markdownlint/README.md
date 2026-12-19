@@ -56,11 +56,19 @@ Each check is its own markdownlint rule, named after the underlying
 | `mermaid-quadrant-missing-y-axis` | A quadrantChart has no y-axis label | ✅ |
 | `mermaid-no-orphan-nodes` | A node is declared but never connected | — (`all` only) |
 | `mermaid-prefer-explicit-participants` | Sequence participant used before being declared | — (`all` only) |
+| `mermaid-frontmatter-must-be-first` | Frontmatter below a comment or blank line, which mermaid 12 does not read | — (`all` only; see below) |
 | `mermaid-format` | Diagram `mermaid-lint fmt` would change (report-only; see [below](#reporting-unformatted-diagrams-mermaid-format)) | — (`all` only) |
 
 **Granularity comes from which rules you register**, not from a config map —
 markdownlint has no severity levels, so a rule simply reports (as an error) when
 it's registered and enabled.
+
+`recommended` follows core's defaults on mermaid 13, the version the CLI
+bundles. So it leaves out `mermaid-frontmatter-must-be-first`, a portability
+check that is `off` by default on mermaid 13, which reads frontmatter wherever
+it sits. A project on mermaid 12, or one whose diagrams must still render
+there, registers `mermaid.rules['frontmatter-must-be-first']` itself (or uses
+`all`); registered, it reports on mermaid 13 too.
 
 ## Choosing which rules to run
 

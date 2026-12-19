@@ -209,7 +209,7 @@ describe('blockToDiagnostics', () => {
       rules: { 'frontmatter-must-be-first': 'warn' },
     });
     const message =
-      'frontmatter is not the first thing in the diagram; mermaid 13 reads it, but mermaid 12 and older ignore it there, so most diagram types fail to render and the rest are drawn without it. Move the `---` block to the top if the diagram must render on an older mermaid.';
+      'frontmatter is not the first thing in the diagram; mermaid 13 reads it, but mermaid 12 and older do not. Move the `---` block to the top if the diagram must render on an older mermaid.';
     const fencedText = ['# Doc', '', '```mermaid', ...body, '```'].join('\n');
     expect(await lintMarkdown('doc.md', fencedText, {}, rules)).toEqual([
       {

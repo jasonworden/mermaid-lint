@@ -241,7 +241,7 @@ describe('frontmatter-must-be-first rule', () => {
   // and draws the diagram with its title and config, so on 13 the rule is a
   // portability check: off by default, and on only where `rules` turns it on.
   const MESSAGE_13 =
-    'frontmatter is not the first thing in the diagram; mermaid 13 reads it, but mermaid 12 and older ignore it there, so most diagram types fail to render and the rest are drawn without it. Move the `---` block to the top if the diagram must render on an older mermaid.';
+    'frontmatter is not the first thing in the diagram; mermaid 13 reads it, but mermaid 12 and older do not. Move the `---` block to the top if the diagram must render on an older mermaid.';
 
   it('is off by default on mermaid 13, which reads the frontmatter there', () => {
     const comment = fenced(
@@ -277,13 +277,16 @@ describe('frontmatter-must-be-first rule', () => {
         },
       ]);
     }
-    // A map built by hand turns it on with a severity other than the default.
-    expect(
-      only(b, 'frontmatter-must-be-first', {
-        ...RULE_DEFAULTS,
-        'frontmatter-must-be-first': 'warn',
-      }),
-    ).toHaveLength(1);
+    // A map built by hand is read literally, so it turns it on at any
+    // severity, its mermaid 12 default `error` included.
+    for (const severity of ['warn', 'error'] as const) {
+      expect(
+        only(b, 'frontmatter-must-be-first', {
+          ...RULE_DEFAULTS,
+          'frontmatter-must-be-first': severity,
+        }),
+      ).toMatchObject([{ severity }]);
+    }
     // `off` keeps it off, as on mermaid 12.
     const off = resolveRules({ rules: { 'frontmatter-must-be-first': 'off' } });
     expect(only(b, 'frontmatter-must-be-first', off)).toEqual([]);

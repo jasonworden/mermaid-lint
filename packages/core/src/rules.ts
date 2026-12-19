@@ -152,6 +152,15 @@ export type RulesConfig = Partial<Record<RuleId, RuleSeverity>>;
 /**
  * A fully-resolved severity for every rule, as consumed by the semantic engine.
  *
+ * A rule that is `off` by default on one mermaid major (`offByDefaultOn` in
+ * {@link explainRule}) holds its other majors' default here, so the map alone
+ * cannot say whether the user asked for it. {@link resolveRules} and
+ * {@link RULE_DEFAULTS} record that alongside the map; a map built any other
+ * way, a spread copy included, carries no record and is read literally: every
+ * rule runs at the severity it holds, so `frontmatter-must-be-first` runs on
+ * mermaid 13 at its mermaid 12 default. Build maps with {@link resolveRules}
+ * to keep each major's defaults.
+ *
  * @public
  */
 export type ResolvedRules = Record<RuleId, RuleSeverity>;
@@ -1307,9 +1316,6 @@ function defaultsFromMetadata(): ResolvedRules {
   return defaults;
 }
 
-/** Default severity for each rule, derived from the metadata table. */
-export const RULE_DEFAULTS: ResolvedRules = defaultsFromMetadata();
-
 /**
  * Type guard for a {@link RuleSeverity} string, for validating config input.
  *
@@ -1338,25 +1344,50 @@ export function isRuleId(value: unknown): value is RuleId {
 }
 
 /**
- * Where {@link resolveRules} records the rules the user's `rules` named, so a
- * rule `off` by default on one major (`offByDefaultOn`) runs there when the
- * user set it to its default severity on the others.
+ * Where {@link resolveRules} and {@link RULE_DEFAULTS} record the rules the
+ * user's `rules` named, so a rule `off` by default on one major
+ * (`offByDefaultOn`) runs there when the user set it to the severity it
+ * defaults to on the others.
  */
 const CONFIGURED = Symbol('configured rules');
 
 /**
- * Whether the user turned `ruleId` on in `rules`: {@link resolveRules} names
- * it as configured, or its severity is not the rule's default. A map built by
- * hand rather than by {@link resolveRules} carries no record, so there only a
- * severity other than the default counts.
+ * Attach the record of configured rule ids. Not enumerable, so the map still
+ * equals and serializes as the plain one.
+ */
+function withConfigured(
+  rules: ResolvedRules,
+  configured: readonly string[],
+): ResolvedRules {
+  Object.defineProperty(rules, CONFIGURED, { value: configured });
+  return rules;
+}
+
+/**
+ * Whether `rules` asks for `ruleId`. A map with a record (from
+ * {@link resolveRules} or {@link RULE_DEFAULTS}) asks for the rules it names
+ * and any it holds at a severity other than the default. A map with none,
+ * built by hand or spread from another, is read literally, so it asks for
+ * every rule it holds.
  */
 function isConfigured(rules: ResolvedRules, ruleId: RuleId): boolean {
   const named = (rules as { [CONFIGURED]?: readonly string[] })[CONFIGURED];
   return (
-    named?.includes(ruleId) === true ||
+    named === undefined ||
+    named.includes(ruleId) ||
     rules[ruleId] !== RULE_METADATA[ruleId].defaultSeverity
   );
 }
+
+/**
+ * Default severity for each rule, derived from the metadata table. It records
+ * that no rule was configured, so a rule `off` by default on one mermaid major
+ * stays off there; a spread copy loses that record (see {@link ResolvedRules}).
+ */
+export const RULE_DEFAULTS: ResolvedRules = withConfigured(
+  defaultsFromMetadata(),
+  [],
+);
 
 /**
  * Resolve user configuration into a concrete severity for every rule.
@@ -1381,12 +1412,10 @@ export function resolveRules(
     return allOff;
   }
   const configured = opts.rules ?? {};
-  const resolved: ResolvedRules = { ...RULE_DEFAULTS, ...configured };
-  // Not enumerable, so the map still equals and serializes as the plain one.
-  Object.defineProperty(resolved, CONFIGURED, {
-    value: Object.keys(configured),
-  });
-  return resolved;
+  return withConfigured(
+    { ...RULE_DEFAULTS, ...configured },
+    Object.keys(configured),
+  );
 }
 
 /**

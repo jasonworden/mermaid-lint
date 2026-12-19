@@ -94,6 +94,29 @@ describe('@mermaid-lint/remark', () => {
     expect(fileEnabled.messages.length).toBeGreaterThan(0);
   });
 
+  it('rules: turns frontmatter-must-be-first on for mermaid 13, at its 12 default too', async () => {
+    // mermaid 13 (bundled) reads frontmatter below a comment, so the
+    // portability rule is off by default there.
+    const md =
+      '```mermaid\n%% note\n---\ntitle: T\n---\nflowchart LR\n  A --> B\n```\n';
+    const byDefault = await remark()
+      .use(remarkLint)
+      .use(remarkLintMermaid)
+      .process(md);
+    expect(byDefault.messages).toHaveLength(0);
+
+    const enabled = await remark()
+      .use(remarkLint)
+      .use(remarkLintMermaid, {
+        rules: { 'frontmatter-must-be-first': 'error' },
+      })
+      .process(md);
+    expect(enabled.messages).toHaveLength(1);
+    expect(enabled.messages[0].reason).toContain(
+      'frontmatter is not the first thing in the diagram',
+    );
+  });
+
   it('rules: silences a rule even under strict', async () => {
     // no-self-loop is warn-severity; strict would surface it, but an explicit
     // `off` override wins.

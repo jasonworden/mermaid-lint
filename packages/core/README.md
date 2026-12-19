@@ -51,8 +51,8 @@ npm install @mermaid-lint/core
 
 | Symbol | Signature | Description |
 | --- | --- | --- |
-| `resolveRules` | `(opts?) => ResolvedRules` | Resolve `{ rules?, semantic? }` into a concrete severity for every rule, layered over `RULE_DEFAULTS` (`semantic: false` disables all). |
-| `RULE_DEFAULTS` | `ResolvedRules` | The default severity for every rule. |
+| `resolveRules` | `(opts?) => ResolvedRules` | Resolve `{ rules?, semantic? }` into a concrete severity for every rule, layered over `RULE_DEFAULTS` (`semantic: false` disables all). Build every map you pass to core with it: see `ResolvedRules` for how a hand-built one is read. |
+| `RULE_DEFAULTS` | `ResolvedRules` | The default severity for every rule. Passed as is, it keeps `frontmatter-must-be-first` off on mermaid 13; a spread copy is a hand-built map (see `ResolvedRules`). |
 | `defaultSeverityOn` | `(ruleId: RuleId, major: number) => RuleSeverity` | A rule's default severity when that mermaid major validates: `RULE_DEFAULTS`' value, or `off` for a rule that is off by default on that major (`frontmatter-must-be-first` on 13). |
 | `ALL_RULE_IDS` | `RuleId[]` | Every known rule id. |
 | `isRuleSeverity` | `(value) => value is RuleSeverity` | Type guard for `'off' \| 'warn' \| 'error'`. |
@@ -63,7 +63,7 @@ npm install @mermaid-lint/core
 | `RuleId` | `type` | Union of rule ids (`'duplicate-ids' \| 'no-self-loop' \| …`). |
 | `RuleSeverity` | `type` | `'off' \| 'warn' \| 'error'`. |
 | `RulesConfig` | `type` | `Partial<Record<RuleId, RuleSeverity>>` — user overrides. |
-| `ResolvedRules` | `type` | `Record<RuleId, RuleSeverity>` — a severity for every rule. |
+| `ResolvedRules` | `type` | `Record<RuleId, RuleSeverity>` — a severity for every rule. `resolveRules` and `RULE_DEFAULTS` also record, out of sight, which rules the user named, so `frontmatter-must-be-first` stays off on mermaid 13 unless asked for, even at `error`, its mermaid 12 default. A map built any other way, a spread copy included, has no record and is read literally: it runs that rule on 13 at the severity it holds. |
 | `RuleDocsScope` | `type` | A rule's documentation scope — the diagram type(s) it applies to, or `'all'` — as its docs page and `mermaid-lint explain` name it. |
 | `RuleExample` | `type` | `{ incorrect, correct }` — a diagram a rule reports, and the same diagram fixed. |
 | `RuleGroup` | `type` | `{ id, title, ruleIds }` — one group of `RULE_GROUPS`. |
