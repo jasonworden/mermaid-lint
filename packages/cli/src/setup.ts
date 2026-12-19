@@ -100,6 +100,11 @@ export interface PreparedRun {
    */
   mermaid: MermaidSource;
   /**
+   * The render check: `--render`, or the config's `render`. Also render
+   * every diagram mermaid 13 parses; ignored on mermaid 12.
+   */
+  render: boolean;
+  /**
    * With no `mermaid` setting, the `mermaid` the project installs, when it is
    * not the bundled version. Only set for a run that validates.
    */
@@ -215,6 +220,7 @@ export async function prepareRun(
           content: stdinContent,
         };
   const strict = args.strict || (config.strict ?? false);
+  const render = args.render || config.render === true;
   // `--no-semantic` / `config.semantic: false` disables every rule; otherwise
   // the config `rules` map layers over the built-in defaults.
   const rules = resolveRules({
@@ -277,6 +283,7 @@ export async function prepareRun(
     fences,
     strict,
     mermaid,
+    render,
     installedMermaid: installed,
     configFormat: config.format,
     fmtIndent: config.fmt?.indent,

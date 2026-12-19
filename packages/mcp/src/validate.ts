@@ -133,7 +133,7 @@ export async function validateMermaid(
   const { blocks, document } = await lintDocument(
     path,
     diagram,
-    { fences: config.fences, mermaid },
+    { fences: config.fences, mermaid, render: config.render },
     resolveRules({
       rules: config.rules,
       semantic: config.semantic === false ? false : undefined,

@@ -71,6 +71,7 @@ export function activate(context: vscode.ExtensionContext): void {
     rules?: RulesConfig;
     fmt?: { indent?: number | 'tab' };
     mermaid?: MermaidSetting;
+    render?: boolean;
     /** The config file, whose directory is where a project's mermaid is found. */
     configPath?: string;
   };
@@ -190,6 +191,7 @@ export function activate(context: vscode.ExtensionContext): void {
       fences: cfg.fences,
       rules: cfg.rules,
       mermaid: await mermaidFor(doc, cfg),
+      render: cfg.render,
     });
     // Drop stale results: a newer edit superseded this run.
     if (doc.version !== versionAtStart) return;

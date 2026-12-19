@@ -24,7 +24,7 @@ import {
 
 /**
  * Options for {@link lintDocument} and {@link lintMarkdown}: which fences to
- * read, and which `mermaid` gives the verdict.
+ * read, which `mermaid` gives the verdict, and whether to render too.
  *
  * @public
  */
@@ -34,6 +34,11 @@ export interface LintOptions extends ExtractOptions {
    * copy core bundles.
    */
   mermaid?: MermaidSource;
+  /**
+   * The render check (see `ValidateOptions.render`): render every diagram
+   * mermaid 13 parses. Off by default; ignored on mermaid 12.
+   */
+  render?: boolean;
 }
 
 /**
@@ -322,7 +327,8 @@ function directiveDiagnostics(
  * @param block - The block to validate.
  * @param rules - Resolved per-rule severities for the semantic pass. Defaults
  *   to {@link RULE_DEFAULTS}.
- * @param options - Which `mermaid` gives the verdict (see `ValidateOptions`).
+ * @param options - Which `mermaid` gives the verdict, and whether to render
+ *   too (see `ValidateOptions`).
  * @returns Diagnostics with document-absolute line/column coordinates.
  * @throws `MermaidSourceError` if `options.mermaid` cannot be loaded.
  * @public
@@ -551,8 +557,8 @@ export interface DocumentLintResult {
  *
  * @param path - Source path (a `.mmd` extension switches to whole-file mode).
  * @param text - Document contents.
- * @param options - Fence markers to recognize, and which `mermaid` gives the
- *   verdict (see {@link LintOptions}).
+ * @param options - Fence markers to recognize, which `mermaid` gives the
+ *   verdict, and whether to render too (see {@link LintOptions}).
  * @param rules - Resolved per-rule severities for the semantic pass. Defaults
  *   to {@link RULE_DEFAULTS}.
  * @returns Per-block diagnostics and the document-level findings, all with
@@ -566,10 +572,10 @@ export async function lintDocument(
   options: LintOptions = {},
   rules: ResolvedRules = RULE_DEFAULTS,
 ): Promise<DocumentLintResult> {
-  const { mermaid, ...extractOptions } = options;
+  const { mermaid, render, ...extractOptions } = options;
   const blocks = extractMermaidBlocks(path, text, extractOptions);
   const perBlock = await Promise.all(
-    blocks.map((block) => blockDiagnostics(block, rules, { mermaid })),
+    blocks.map((block) => blockDiagnostics(block, rules, { mermaid, render })),
   );
   return documentResult(path, text, rules, blocks, perBlock);
 }
@@ -577,7 +583,9 @@ export async function lintDocument(
 /**
  * The synchronous twin of {@link lintDocument}, for hosts that cannot await
  * (an ESLint rule). The same extraction, suppression and document-level
- * findings, with a preloaded mermaid 13 deciding every block. It loads no
+ * findings, with a preloaded mermaid 13 deciding every block. It validates
+ * with `renderSync`, so it is {@link lintDocument} with `render` on: the
+ * render check cannot be turned off here. It loads no
  * module: no jsdom, no merman, no bundled mermaid. It can still touch the
  * disk, as {@link lintDocument} does: the semantic pass checks that a local
  * `click` target exists through the host's `files`.
@@ -596,7 +604,7 @@ export function lintDocumentSync(
   path: string,
   text: string,
   handle: Mermaid13Handle,
-  options: Omit<LintOptions, 'mermaid'> = {},
+  options: Omit<LintOptions, 'mermaid' | 'render'> = {},
   rules: ResolvedRules = RULE_DEFAULTS,
 ): DocumentLintResult {
   const blocks = extractMermaidBlocks(path, text, options);
@@ -696,8 +704,8 @@ function documentResult(
  *
  * @param path - Source path (a `.mmd` extension switches to whole-file mode).
  * @param text - Document contents.
- * @param options - Fence markers to recognize, and which `mermaid` gives the
- *   verdict (see {@link LintOptions}).
+ * @param options - Fence markers to recognize, which `mermaid` gives the
+ *   verdict, and whether to render too (see {@link LintOptions}).
  * @param rules - Resolved per-rule severities for the semantic pass. Defaults
  *   to {@link RULE_DEFAULTS}.
  * @returns Every diagnostic across all blocks, with absolute coordinates.

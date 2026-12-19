@@ -5,7 +5,6 @@ import {
   type Diagnostic,
   type EngineVersions,
   type FenceMarker,
-  type MermaidSource,
   type ResolvedRules,
   SYNTAX_RULE_ID,
   explainRule,
@@ -21,7 +20,7 @@ import { runCheck } from './check.js';
 import { runDoctor } from './doctor.js';
 import { runFix } from './fix.js';
 import { runFmt } from './fmt.js';
-import { lintContent } from './lint-file.js';
+import { type Engine, lintContent } from './lint-file.js';
 import { runJsonMode, runSarifMode, version } from './machine-report.js';
 import { type StdinEntry, prepareRun } from './setup.js';
 import {
@@ -39,7 +38,7 @@ import {
 import { runWatch } from './watch.js';
 
 function printHelp(): void {
-  process.stdout.write(`Usage: mermaid-lint [--all] [--changed | --since <ref>] [--quiet] [--strict] [--no-semantic] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [--format text|json|sarif] [--fix] [--cache] [--cache-location <path>] [--watch] [paths...] [-]
+  process.stdout.write(`Usage: mermaid-lint [--all] [--changed | --since <ref>] [--quiet] [--strict] [--no-semantic] [--render] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [--format text|json|sarif] [--fix] [--cache] [--cache-location <path>] [--watch] [paths...] [-]
        mermaid-lint explain <rule-id>
        mermaid-lint doctor [options] [paths...]
        mermaid-lint fmt [--check] [--diff] [--indent <n|tab>] [paths...] [-]
@@ -79,6 +78,11 @@ function printHelp(): void {
   --no-semantic      Disable all semantic rule checks (e.g. duplicate node IDs).
                      Per-rule severity is configurable via the "rules" config key
                      ("off" | "warn" | "error").
+  --render           Also render each diagram mermaid 13 parses, as a renderer
+                     would: a defect only a render finds (a gantt task with no
+                     start) is an error, and render warnings with no position
+                     are reported at the diagram's first line. Slower; also
+                     the config's "render": true. No effect on mermaid 12.
   --format text      Human-readable output (default).
   --format json      Machine-readable JSON to stdout; stderr is silent.
   --format sarif     SARIF 2.1.0 to stdout for code scanning; stderr is silent.
@@ -110,7 +114,7 @@ async function runTextMode(
   rules: ResolvedRules,
   strict: boolean,
   fences: readonly FenceMarker[],
-  mermaid: MermaidSource,
+  engine: Engine,
   fix: boolean,
   stdinEntry?: StdinEntry,
   cache?: LintCache,
@@ -136,7 +140,7 @@ async function runTextMode(
       text,
       rules,
       fences,
-      mermaid,
+      engine,
       fileCache,
     );
     addFile(tally, filePath, result);
@@ -329,7 +333,9 @@ async function main(argv: string[]): Promise<number> {
 
   const prepared = await prepareRun(args, { configFormat: true });
   if (typeof prepared === 'number') return prepared;
-  const { files, rules, strict, fences, mermaid, stdinEntry } = prepared;
+  const { files, rules, strict, fences, mermaid, render, stdinEntry } =
+    prepared;
+  const engine: Engine = { mermaid, render };
   const format = args.format ?? prepared.configFormat ?? 'text';
 
   // Nothing changed is a clean run, not a missing-files error — but say so,
@@ -338,9 +344,9 @@ async function main(argv: string[]): Promise<number> {
   // so does SARIF mode: code-scanning uploads expect a log on every run.
   if (prepared.changedSince !== undefined && files.length === 0) {
     if (format === 'json')
-      return runJsonMode([], rules, strict, fences, mermaid);
+      return runJsonMode([], rules, strict, fences, engine);
     if (format === 'sarif')
-      return runSarifMode([], rules, strict, fences, mermaid);
+      return runSarifMode([], rules, strict, fences, engine);
     process.stderr.write('no changed files to lint\n');
     return 0;
   }
@@ -352,7 +358,7 @@ async function main(argv: string[]): Promise<number> {
       files,
       rules,
       fences,
-      mermaid,
+      engine,
       strict,
       quiet: args.quiet,
     });
@@ -390,6 +396,7 @@ async function main(argv: string[]): Promise<number> {
           location: args.cacheLocation,
           cliVersion: version,
           mermaid,
+          render,
           rules,
           fences,
         })
@@ -397,12 +404,12 @@ async function main(argv: string[]): Promise<number> {
 
   const exitCode =
     format === 'json'
-      ? await runJsonMode(files, rules, strict, fences, mermaid, {
+      ? await runJsonMode(files, rules, strict, fences, engine, {
           stdinEntry,
           cache,
         })
       : format === 'sarif'
-        ? await runSarifMode(files, rules, strict, fences, mermaid, {
+        ? await runSarifMode(files, rules, strict, fences, engine, {
             stdinEntry,
             cache,
           })
@@ -412,7 +419,7 @@ async function main(argv: string[]): Promise<number> {
             rules,
             strict,
             fences,
-            mermaid,
+            engine,
             args.fix,
             stdinEntry,
             cache,

@@ -376,12 +376,13 @@ export function formatMarkdown(r: DoctorReport): string {
 }
 
 function printDoctorHelp(out: NodeJS.WritableStream = process.stdout): void {
-  out.write(`Usage: mermaid-lint doctor [--all] [--no-semantic] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [--format <format>] [paths...]
+  out.write(`Usage: mermaid-lint doctor [--all] [--no-semantic] [--render] [--no-gitignore] [--include <glob>] [--exclude <glob>] [--ext <list>] [--format <format>] [paths...]
 
   A read-only report on the repo's Mermaid diagrams: counts by type, the
   largest diagram, errors and warnings by rule, suppressions, and fun facts.
   Discovery and config work as in the lint run. Always exits 0 once the
-  report is produced, whatever it finds.
+  report is produced, whatever it finds. --render counts what the render
+  check finds, as mermaid-lint --render does.
 
   --format text      Human-readable report (default; the config "format" is ignored).
   --format json      Machine-readable report.
@@ -435,7 +436,7 @@ export async function runDoctor(
 
   const prepared = await prepareRun(args);
   if (typeof prepared === 'number') return prepared;
-  const { files, rules, fences, mermaid, installedMermaid } = prepared;
+  const { files, rules, fences, mermaid, render, installedMermaid } = prepared;
 
   const progress = format === 'text' && !!process.stderr.isTTY;
   const tally = createTally();
@@ -452,7 +453,11 @@ export async function runDoctor(
     }
     // The lint run's own per-file path, without a cache: doctor counts what
     // the lint run reports, and never reads or writes a --cache file.
-    addFile(tally, file, await lintContent(file, text, rules, fences, mermaid));
+    addFile(
+      tally,
+      file,
+      await lintContent(file, text, rules, fences, { mermaid, render }),
+    );
   }
 
   const report = buildReport(tally, {
