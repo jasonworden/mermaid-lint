@@ -2715,4 +2715,146 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
       ),
     ).toEqual([]);
   }, 60_000);
+
+  it('creates or ignores a target that names nothing (undefined-target)', async () => {
+    // "mermaid creates one, so the diagram gains a state" / "a node", and the
+    // rest are "applied to nothing" / "attached to nothing": no target, and
+    // no warning from mermaid 13.
+    const states = await onBoth(
+      'stateDiagram-v2\n  A --> B\n  note left of Bb : typo',
+      async (b) => [
+        ...(await probeDb<{ getStates(): Map<string, unknown> }>(b))
+          .getStates()
+          .keys(),
+      ],
+      async (b) =>
+        (await model13<{ states: { id: string }[] }>(b)).states.map(
+          (x) => x.id,
+        ),
+    );
+    expect(states).toEqual(['A', 'B', 'Bb']);
+    expect(
+      await drawn13('stateDiagram-v2\n  A --> B\n  NOTE LEFT OF Bb : typo'),
+    ).toContain('Bb');
+    const vertices = await onBoth(
+      'agentflow\n  A["a"] --> B["b"]\n  style C fill:#f00',
+      async (b) => [
+        ...(
+          await probeDb<{ vertices: Map<string, unknown> }>(b)
+        ).vertices.keys(),
+      ],
+      async (b) =>
+        (await model13<{ vertices: { id: string }[] }>(b)).vertices.map(
+          (x) => x.id,
+        ),
+    );
+    expect(vertices).toEqual(['A', 'B', 'C']);
+    // Nothing created, nothing applied.
+    const flow = (b: string) =>
+      onBoth(
+        b,
+        async (x) => [
+          ...(await probeDb<{ getVertices(): Map<string, unknown> }>(x))
+            .getVertices()
+            .keys(),
+        ],
+        async (x) =>
+          (await model13<{ vertices: { id: string }[] }>(x)).vertices.map(
+            (v) => v.id,
+          ),
+      );
+    expect(
+      await flow(
+        'flowchart TD\n  A --> B\n  class C hot\n  classDef hot fill:#f00',
+      ),
+    ).toEqual(['A', 'B']);
+    expect(
+      await flow('flowchart TD\n  A --> B\n  click C "https://x.io"'),
+    ).toEqual(['A', 'B']);
+    expect(
+      await flow(
+        'agentflow\n  A["a"] --> B["b"]\n  class C hot\n  classDef hot fill:#f00',
+      ),
+    ).toEqual(['A', 'B']);
+    const classes = (b: string) =>
+      onBoth(
+        b,
+        async (x) => [
+          ...(await probeDb<{ getClasses(): Map<string, unknown> }>(x))
+            .getClasses()
+            .keys(),
+        ],
+        async (x) =>
+          (await model13<{ classes: { id: string }[] }>(x)).classes.map(
+            (c) => c.id,
+          ),
+      );
+    for (const line of [
+      'cssClass "C" hot\n  classDef hot fill:#f00',
+      'click C href "https://x.io"',
+      'note for Z "hi"',
+      'style Z fill:#f00',
+    ]) {
+      expect(await classes(`classDiagram\n  class A\n  ${line}`), line).toEqual(
+        ['A'],
+      );
+    }
+    expect(
+      await onBoth(
+        'erDiagram\n  A ||--o{ B : has\n  style Z fill:#f00\n  class Y hot',
+        async (x) => [
+          ...(await probeDb<{ getEntities(): Map<string, unknown> }>(x))
+            .getEntities()
+            .keys(),
+        ],
+        async (x) =>
+          (await model13<{ entities: { name: string }[] }>(x)).entities.map(
+            (e) => e.name,
+          ),
+      ),
+    ).toEqual(['A', 'B']);
+    expect(
+      await onBoth(
+        'block-beta\n  A B\n  class Typo hot\n  classDef hot fill:#f00',
+        async (x) =>
+          (await probeDb<{ getBlocks(): { id: string }[] }>(x))
+            .getBlocks()
+            .map((b) => b.id),
+        async (x) =>
+          (await model13<{ blocks: { id: string }[] }>(x)).blocks.map(
+            (b) => b.id,
+          ),
+      ),
+    ).toEqual(['A', 'B']);
+    // A quadrant point whose class is not defined keeps the default fill.
+    const quadrant =
+      'quadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  classDef hot color: #ff0000\n  P:::hot: [0.3, 0.5]\n  Q:::cold: [0.6, 0.5]';
+    const fills = (
+      await probeDb<{
+        getQuadrantData(): {
+          points: { text: { text: string }; fill: string }[];
+        };
+      }>(quadrant)
+    )
+      .getQuadrantData()
+      .points.map((p) => [p.text.text, p.fill]);
+    expect(fills.find(([t]) => t === 'P')?.[1]).toBe('#ff0000');
+    expect(fills.find(([t]) => t === 'Q')?.[1]).not.toBe('#ff0000');
+    expect([
+      ...(
+        await model13<{ classes: Map<string, unknown> }>(quadrant)
+      ).classes.keys(),
+    ]).toEqual(['hot']);
+    for (const body of [
+      'stateDiagram-v2\n  A --> B\n  note left of Bb : typo\n  style Cc fill:#f00',
+      'agentflow\n  A["a"] --> B["b"]\n  style C fill:#f00',
+      'flowchart TD\n  A --> B\n  class C hot\n  classDef hot fill:#f00',
+      'classDiagram\n  class A\n  cssClass "C" hot\n  note for Z "hi"',
+      'erDiagram\n  A ||--o{ B : has\n  style Z fill:#f00',
+      'block-beta\n  A B\n  class Typo hot\n  classDef hot fill:#f00',
+      quadrant,
+    ]) {
+      expect(await parseWarnings13(body), body).toEqual([]);
+    }
+  }, 60_000);
 });

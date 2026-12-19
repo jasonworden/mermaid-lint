@@ -510,6 +510,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
     'Mermaid: a click target is a local relative path that does not exist',
   'direction-text-drops-line':
     'Mermaid: a line with "direction LR" in its text is read as a direction statement and not drawn',
+  'undefined-target':
+    'Mermaid: a note, style, class or click names an id the diagram does not have',
   'trailing-comment-drawn':
     'Mermaid: a trailing %% comment is drawn as part of the statement',
   'keyword-case-ignored':

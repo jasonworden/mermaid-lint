@@ -73,6 +73,16 @@ pie
     y-axis "Signups" 0 --> 200
     bar [120, 180, 150]`,
   },
+  'undefined-target': {
+    incorrect: `stateDiagram-v2
+    [*] --> Pending
+    Pending --> Paid
+    note right of Payed: settled by the bank`,
+    correct: `stateDiagram-v2
+    [*] --> Pending
+    Pending --> Paid
+    note right of Paid: settled by the bank`,
+  },
   'trailing-comment-drawn': {
     incorrect: `sequenceDiagram
     Client->>Shop: placeOrder() %% retried on timeout

@@ -556,3 +556,226 @@ export const keywordCaseIgnored: Rule = {
     return findings;
   },
 };
+
+/** One statement that names a target by id. */
+interface TargetForm {
+  /** Captures [1]=the id, or a `,`-separated list of them. */
+  re: RegExp;
+  /** The keyword, as a message quotes it. */
+  keyword: string;
+  /** What mermaid does with a target that names nothing. */
+  effect: (noun: string, id: string) => string;
+  /** mermaid creates the target, so it counts as declared for other forms. */
+  creates?: true;
+}
+
+const APPLIED = () => ', so it is applied to nothing';
+const ATTACHED = () => ', so it is attached to nothing';
+const CREATED = (noun: string, id: string) =>
+  `: mermaid creates one, so the diagram gains a ${noun} "${id}"`;
+
+/** The family a diagram type's target statements belong to, and their noun. */
+function targetFamily(
+  type: string,
+): { noun: string; forms: TargetForm[] } | null {
+  const base = stripHeaderColon(type).replace(/-beta$/, '');
+  if (base === 'flowchart' || base === 'graph' || base === 'swimlane') {
+    // `style` is left out: mermaid 13 warns (`STYLE_UNKNOWN_NODE`).
+    return {
+      noun: 'node',
+      forms: [
+        {
+          re: /^\s*class[ \t]+(\S+)[ \t]+\S/,
+          keyword: 'class',
+          effect: APPLIED,
+        },
+        { re: /^\s*click[ \t]+(\S+)/, keyword: 'click', effect: ATTACHED },
+      ],
+    };
+  }
+  if (base === 'agentflow') {
+    return {
+      noun: 'node',
+      forms: [
+        {
+          re: /^\s*style[ \t]+(\S+)/,
+          keyword: 'style',
+          effect: CREATED,
+          creates: true,
+        },
+        {
+          re: /^\s*class[ \t]+(\S+)[ \t]+\S/,
+          keyword: 'class',
+          effect: APPLIED,
+        },
+      ],
+    };
+  }
+  if (base === 'stateDiagram' || base === 'stateDiagram-v2') {
+    return {
+      noun: 'state',
+      forms: [
+        {
+          re: /^\s*note[ \t]+(?:left|right)[ \t]+of[ \t]+(\S+?)[ \t]*(?::|\r?$)/i,
+          keyword: 'note',
+          effect: (noun, id) =>
+            `: mermaid creates one, so the diagram gains a ${noun} "${id}" with the note beside it`,
+          creates: true,
+        },
+        { re: /^\s*style[ \t]+(\S+)/i, keyword: 'style', effect: APPLIED },
+        {
+          re: /^\s*class[ \t]+(\S+)[ \t]+\S/i,
+          keyword: 'class',
+          effect: APPLIED,
+        },
+      ],
+    };
+  }
+  if (base === 'classDiagram' || base === 'classDiagram-v2') {
+    return {
+      noun: 'class',
+      forms: [
+        {
+          re: /^\s*cssClass[ \t]+"([^"]*)"/,
+          keyword: 'cssClass',
+          effect: APPLIED,
+        },
+        { re: /^\s*click[ \t]+(\S+)/, keyword: 'click', effect: ATTACHED },
+        { re: /^\s*link[ \t]+(\S+)/, keyword: 'link', effect: ATTACHED },
+        {
+          re: /^\s*callback[ \t]+(\S+)/,
+          keyword: 'callback',
+          effect: ATTACHED,
+        },
+        {
+          re: /^\s*note[ \t]+for[ \t]+(\S+)/,
+          keyword: 'note for',
+          effect: () => ', so the note is drawn attached to nothing',
+        },
+        { re: /^\s*style[ \t]+(\S+)/, keyword: 'style', effect: APPLIED },
+      ],
+    };
+  }
+  if (base === 'erDiagram') {
+    return {
+      noun: 'entity',
+      forms: [
+        { re: /^\s*style[ \t]+(\S+)/i, keyword: 'style', effect: APPLIED },
+        {
+          re: /^\s*class[ \t]+(\S+)[ \t]+\S/i,
+          keyword: 'class',
+          effect: APPLIED,
+        },
+      ],
+    };
+  }
+  if (base === 'block') {
+    // `style` is left out: mermaid 13 warns (`BLOCK_STYLE_UNKNOWN`).
+    return {
+      noun: 'block',
+      forms: [
+        {
+          re: /^\s*class[ \t]+(\S+)[ \t]+\S/,
+          keyword: 'class',
+          effect: APPLIED,
+        },
+      ],
+    };
+  }
+  return null;
+}
+
+/** A word that could be an id, wherever it stands on a line. */
+const ID_WORD_RE = /\w[\w-]*/g;
+const PLAIN_ID_RE = /^\w[\w-]*$/;
+
+/** A quadrant point with a class (`P:::hot: [x, y]`); [1]=the class. */
+const QUADRANT_POINT_CLASS_RE = /^[^:\r]*:::([\w-]+)[ \t]*:/;
+/** A quadrant `classDef`; [1]=its name. */
+const QUADRANT_CLASSDEF_RE = /^\s*classDef[ \t]+([\w-]+)/i;
+
+/**
+ * A statement that names a target the diagram does not have, where mermaid
+ * 13 does not warn about it: in a state diagram, a note (mermaid creates the
+ * state), `style` and `class`; in agentflow, `style` (mermaid creates the
+ * node) and `class`; in a flowchart, `class` and `click`; in a class
+ * diagram, `cssClass`, `click`, `link`, `callback`, `note for` and `style`;
+ * in an ER diagram, `style` and `class`; in a block diagram, `class`; and a
+ * quadrant point's `:::class` with no `classDef`.
+ *
+ * An id counts as declared when it is a word anywhere else in the diagram
+ * (outside comments and these statements): in a label too, so the rule may
+ * miss a typo but never reports a target that exists.
+ */
+export const undefinedTarget: Rule = {
+  id: 'undefined-target',
+  appliesTo: (block) =>
+    targetFamily(block.type) !== null ||
+    stripHeaderColon(block.type) === 'quadrantChart',
+  evaluate: ({ block, lines }) => {
+    if (stripHeaderColon(block.type) === 'quadrantChart') {
+      return quadrantUndefinedClasses(lines);
+    }
+    const family = targetFamily(block.type);
+    if (family === null) return [];
+    const refs: { line: number; form: TargetForm; ids: string[] }[] = [];
+    const words = new Set<string>();
+    for (let i = 0; i < lines.length; i++) {
+      const raw = lines[i];
+      if (raw.trimStart().startsWith('%%')) continue;
+      let ref: (typeof refs)[number] | undefined;
+      for (const form of family.forms) {
+        const m = form.re.exec(raw);
+        if (m === null) continue;
+        ref = {
+          line: i + 1,
+          form,
+          ids: m[1].split(',').map((id) => id.trim()),
+        };
+        break;
+      }
+      if (ref !== undefined) {
+        refs.push(ref);
+        continue;
+      }
+      for (const w of raw.match(ID_WORD_RE) ?? []) words.add(w);
+    }
+    // A target mermaid creates is there for every other statement.
+    const withCreated = new Set(words);
+    for (const r of refs) {
+      if (r.form.creates) for (const id of r.ids) withCreated.add(id);
+    }
+    const findings: RuleFinding[] = [];
+    for (const { line, form, ids } of refs) {
+      const known = form.creates ? words : withCreated;
+      for (const id of ids) {
+        if (!PLAIN_ID_RE.test(id) || known.has(id)) continue;
+        findings.push({
+          message: `\`${form.keyword}\` names no ${family.noun} "${id}"${form.effect(family.noun, id)}. Check the spelling, or declare it.`,
+          line,
+        });
+      }
+    }
+    return findings;
+  },
+};
+
+function quadrantUndefinedClasses(lines: string[]): RuleFinding[] {
+  const defined = new Set<string>();
+  for (const raw of lines) {
+    const m = QUADRANT_CLASSDEF_RE.exec(raw);
+    if (m !== null) defined.add(m[1]);
+  }
+  const findings: RuleFinding[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    if (raw.trimStart().startsWith('%%')) continue;
+    const cls = QUADRANT_POINT_CLASS_RE.exec(raw)?.[1];
+    if (cls === undefined || defined.has(cls)) continue;
+    findings.push({
+      message: `\`:::${cls}\` names no \`classDef ${cls}\`, so the point keeps its default style. Check the spelling, or define the class.`,
+      line: i + 1,
+    });
+  }
+  return findings;
+}

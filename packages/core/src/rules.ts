@@ -144,6 +144,7 @@ export type RuleId =
   | 'direction-text-drops-line'
   | 'trailing-comment-drawn'
   | 'keyword-case-ignored'
+  | 'undefined-target'
   | 'railroad-duplicate-rule'
   | 'zenuml-late-alias'
   | 'zenuml-empty-group'
@@ -236,6 +237,7 @@ export type RuleDocsScope =
   | 'eventmodeling'
   | 'flowchart / graph / classDiagram / stateDiagram / erDiagram / requirementDiagram / block-beta / treemap-beta / swimlane-beta / usecase-beta / agentflow'
   | 'flowchart / graph'
+  | 'flowchart / graph / swimlane-beta / agentflow / stateDiagram / classDiagram / erDiagram / block-beta / quadrantChart'
   | 'flowchart / graph / gantt'
   | 'flowchart / graph / swimlane-beta / agentflow'
   | 'all (`%%{init}%%`) / xychart-beta / C4Context / venn-beta'
@@ -1404,6 +1406,13 @@ export const RULE_METADATA = {
     description:
       'A word mermaid 12 and 13 read in one case only, written in another, which they ignore without a word: `%%{INIT: ...}%%`, `xychart Horizontal`, a C4 `$BgColor=` argument, a venn `style A Fill:` key. `--fix` rewrites the case',
     docsScope: 'all (`%%{init}%%`) / xychart-beta / C4Context / venn-beta',
+  },
+  'undefined-target': {
+    defaultSeverity: 'warn',
+    description:
+      "A statement that names an id the diagram does not have, where mermaid 13 does not warn: a state note (mermaid creates the state), an agentflow `style` (mermaid creates the node), a flowchart `class` or `click`, a class diagram `cssClass`, `click`, `link`, `callback`, `note for` or `style`, a state, ER or block `style`/`class`, a quadrant point's `:::class` with no `classDef`",
+    docsScope:
+      'flowchart / graph / swimlane-beta / agentflow / stateDiagram / classDiagram / erDiagram / block-beta / quadrantChart',
   },
   'railroad-duplicate-rule': {
     defaultSeverity: 'warn',

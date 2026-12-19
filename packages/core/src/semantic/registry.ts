@@ -51,6 +51,7 @@ import {
   preferFlowchart,
   requireDirection,
   trailingCommentDrawn,
+  undefinedTarget,
 } from './rules/general.js';
 import {
   gitgraphDuplicateCommitId,
@@ -278,4 +279,5 @@ export const RULES: Rule[] = [
   keywordCaseIgnored,
   sequenceLinkLabelCut,
   nodeInTwoContainers,
+  undefinedTarget,
 ];
