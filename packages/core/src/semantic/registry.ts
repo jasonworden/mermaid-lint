@@ -8,7 +8,7 @@ import {
   architectureNoEdges,
   architectureNoElements,
 } from './rules/architecture.js';
-import { blockNoBlocks } from './rules/block.js';
+import { blockLabelledEdgeStart, blockNoBlocks } from './rules/block.js';
 import {
   c4DuplicateId,
   c4UndefinedElementStyle,
@@ -286,4 +286,5 @@ export const RULES: Rule[] = [
   ganttDateFormatReplaced,
   settingReplaced,
   radarMinAboveMax,
+  blockLabelledEdgeStart,
 ];

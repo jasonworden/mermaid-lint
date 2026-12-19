@@ -1,4 +1,4 @@
-import type { Rule } from '../types.js';
+import type { Rule, RuleFinding } from '../types.js';
 
 /** Lines that only style blocks; the ids they name declare nothing. */
 const STYLE_LINE_RE = /^(?:classDef|class|style)\b/;
@@ -50,5 +50,36 @@ export const blockNoBlocks: Rule = {
         line: headerLine,
       },
     ];
+  },
+};
+
+/**
+ * A start arrowhead (`<--`, `<==`, `<-.`) before a quoted edge label. In a
+ * block diagram that opening only starts the label, as `--` does, so
+ * mermaid 12 and 13 draw `A <-- "x" --> B` with one arrowhead, at B:
+ * a labelled edge has no start arrowhead.
+ */
+const LABELLED_START_RE = /(?:^|[\s;])(<(?:-{2,}|={2,}|-\.))[ \t]*"/g;
+
+export const blockLabelledEdgeStart: Rule = {
+  id: 'block-labelled-edge-start',
+  appliesTo: (block) => /^block(?:-beta)?$/.test(block.type),
+  evaluate: ({ lines, headerLine }) => {
+    const findings: RuleFinding[] = [];
+    for (let i = headerLine; i < lines.length; i++) {
+      const line = lines[i];
+      if (line.trimStart().startsWith('%%')) continue;
+      for (const m of line.matchAll(LABELLED_START_RE)) {
+        // Skip an opening that sits inside an earlier quoted label.
+        const before = line.slice(0, m.index);
+        if ((before.match(/"/g)?.length ?? 0) % 2 === 1) continue;
+        findings.push({
+          message: `\`${m[1]}\` before a quoted label draws no arrowhead: a labelled edge in a block diagram gets only its end arrowhead, so this edge points one way. Drop the \`<\`, or the label for a two-headed \`<-->\`.`,
+          line: i + 1,
+        });
+        break;
+      }
+    }
+    return findings;
   },
 };

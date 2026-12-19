@@ -68,3 +68,47 @@ describe('experimental diagram-specific rules', () => {
     expect(only(block(body, 'block-beta'), 'block-no-blocks')).toHaveLength(1);
   });
 });
+
+describe('block-labelled-edge-start rule', () => {
+  const rule = 'block-labelled-edge-start';
+  const find = (body: string, major = 13, type = 'block-beta') =>
+    only(block(body, type), rule, undefined, major);
+
+  it('reports a start arrowhead before a quoted label (warn)', () => {
+    const w = find('block-beta\n  A B\n  A <-- "x" --> B');
+    expect(w.map((x) => [x.line, x.severity])).toEqual([[3, 'warn']]);
+    expect(w[0].message).toBe(
+      '`<--` before a quoted label draws no arrowhead: a labelled edge in a block diagram gets only its end arrowhead, so this edge points one way. Drop the `<`, or the label for a two-headed `<-->`.',
+    );
+    for (const edge of [
+      'A <== "x" ==> B',
+      'A <-. "x" .-> B',
+      'A <--"x"--> B',
+    ]) {
+      expect(find(`block-beta\n  A B\n  ${edge}`), edge).toHaveLength(1);
+    }
+    expect(find('block\n  A B\n  A <-- "x" --> B', 13, 'block')).toHaveLength(
+      1,
+    );
+  });
+
+  it('leaves unlabelled two-headed edges, comments and labels alone', () => {
+    for (const body of [
+      'block-beta\n  A B\n  A <--> B',
+      'block-beta\n  A B\n  A -- "x" --> B',
+      'block-beta\n  A B\n  %% A <-- "x" --> B',
+      'block-beta\n  A B\n  A -- "a <-- \\"b" --> B',
+      'block-beta\n  A["<-- \\"x"] B',
+      'block-beta\n  A["a <-- "] B',
+    ]) {
+      expect(find(body), body).toEqual([]);
+    }
+  });
+
+  it('reads CRLF, frontmatter and mermaid 12', () => {
+    const body = 'block-beta\n  A B\n  A <-- "x" --> B';
+    expect(find(body.replaceAll('\n', '\r\n'))).toHaveLength(1);
+    expect(find(`---\ntitle: x\n---\n${body}`).map((x) => x.line)).toEqual([6]);
+    expect(find(body, 12)).toHaveLength(1);
+  });
+});

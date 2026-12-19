@@ -379,6 +379,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'sankey-duplicate-link': 'Mermaid: a sankey link is defined more than once',
   'sankey-self-loop': 'Mermaid: a sankey link points to itself',
   'block-no-blocks': 'Mermaid: a block diagram has no block declarations',
+  'block-labelled-edge-start':
+    'Mermaid: a block edge with a start arrowhead before its label draws only the end arrowhead',
   'packet-no-fields': 'Mermaid: a packet diagram has no fields',
   'packet-empty-labels': 'Mermaid: a packet field has an empty label',
   'architecture-no-elements':

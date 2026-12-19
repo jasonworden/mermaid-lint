@@ -56,6 +56,7 @@ export type RuleId =
   | 'sankey-duplicate-link'
   | 'sankey-self-loop'
   | 'block-no-blocks'
+  | 'block-labelled-edge-start'
   | 'packet-no-fields'
   | 'packet-empty-labels'
   | 'architecture-no-elements'
@@ -869,6 +870,12 @@ export const RULE_METADATA = {
     defaultSeverity: 'warn',
     description:
       'A `block-beta` diagram with no block declarations; parses but renders empty',
+    docsScope: 'block-beta',
+  },
+  'block-labelled-edge-start': {
+    defaultSeverity: 'warn',
+    description:
+      'A block-diagram edge with a start arrowhead before a quoted label (`A <-- "x" --> B`): mermaid 12 and 13 draw only the end arrowhead',
     docsScope: 'block-beta',
   },
   'packet-no-fields': {

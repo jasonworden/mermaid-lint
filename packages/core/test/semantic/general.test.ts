@@ -990,6 +990,8 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
     `x-axis${blanks}x`,
     `curve c{${'a: 1, '.repeat(run / 6)}}`,
     `min${blanks}1`,
+    `${' <--'.repeat(run / 4)}`,
+    `${'" <-- '.repeat(run / 6)}`,
   ];
   const types = [
     'flowchart LR',
@@ -1029,6 +1031,7 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
         'setting-replaced',
         'radar-min-above-max',
         'radar-duplicate-axis',
+        'block-labelled-edge-start',
       ].includes(id)
         ? 'warn'
         : 'off',

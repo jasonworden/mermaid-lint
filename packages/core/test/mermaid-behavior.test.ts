@@ -3010,4 +3010,29 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
       ).getCurves()[0].entries,
     ).toEqual([1, 3, 4]);
   }, 60_000);
+
+  it('draws a labelled block edge with its end arrowhead only (block-labelled-edge-start)', async () => {
+    const heads = async (b: string) =>
+      (await svg13(b)).match(/class="[^"]*marker"[^>]*\bd="[^"]*"/g)?.length ??
+      0;
+    const edge = (e: string) => `block-beta\n  A B\n  ${e}`;
+    expect(await heads(edge('A <--> B'))).toBe(2);
+    expect(await heads(edge('A <-- "x" --> B'))).toBe(1);
+    expect(await heads(edge('A -- "x" --> B'))).toBe(1);
+    expect(await parseWarnings13(edge('A <-- "x" --> B'))).toEqual([]);
+    expect(
+      (
+        await probeDb<{ getEdges(): { arrowTypeStart: string }[] }>(
+          edge('A <-- "x" --> B'),
+        )
+      ).getEdges()[0].arrowTypeStart,
+    ).toBe('arrow_open');
+    expect(
+      (
+        await probeDb<{ getEdges(): { arrowTypeStart: string }[] }>(
+          edge('A <--> B'),
+        )
+      ).getEdges()[0].arrowTypeStart,
+    ).toBe('arrow_point');
+  }, 60_000);
 });
