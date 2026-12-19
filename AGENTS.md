@@ -512,8 +512,10 @@ Workflow rules:
   rule is its only report. A rule whose message depends on how the major
   draws the defect reads `ctx.major`. The rules were checked again on 13.0.0
   (the table in [docs/mermaid-13.md](docs/mermaid-13.md#semantic-rules)), and
-  `mermaid-behavior.test.ts` pins the 13 facts they stand on in its last
-  `describe`; probe a rule on 13 before changing it. The
+  `mermaid-behavior.test.ts` reads each fact they stand on from both majors
+  (mermaid 12's db and 13's model, which must agree unless a test names
+  13's value); its header lists the few facts pinned on 12 alone, and why.
+  Probe a rule on 13 before changing it. The
   rule's page at mermaidlint.com/rules/`<rule-id>`/ is generated from the
   pair at site build (`docs-site/src/content-sync/rule-pages.ts`), with the
   linter's real output for `incorrect`; there is no Markdown file to edit for
