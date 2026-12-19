@@ -59,13 +59,53 @@ p.mermaid-caption {
 }
 /* The home page uses Starlight's splash template, whose content is 67.5rem
    wide: right for the demo and the cards, too long a line for running text.
-   Text and the code block stop at 48rem, the width astro-mermaid-starter
+   Text, code blocks and the install tabs stop at 48rem, the width astro-mermaid-starter
    gives its text (`max-w-3xl`). A docs page needs no rule: Starlight's
    `--sl-content-width` (45rem) already limits it. */
 [data-has-hero]
   .sl-markdown-content
-  > :is(p, ul, ol, blockquote, .expressive-code) {
+  > :is(p, ul, ol, blockquote, .expressive-code, starlight-tabs) {
   max-width: 48rem;
+}
+/* The install tabs look like the demo's tabs (`.tab` in LintDemo.astro), so
+   the page has one tab strip: text labels on a hairline rule, the selected
+   one underlined in the accent. Starlight's tab styles sit in a cascade
+   layer, so these win without raising specificity. */
+[data-has-hero] starlight-tabs [role="tablist"] {
+  gap: 0 1.75rem;
+  border-bottom: 1px solid var(--sl-color-hairline);
+}
+[data-has-hero] starlight-tabs .tab > [role="tab"] {
+  margin-bottom: -1px;
+  padding: 0.6rem 0.15rem 0.7rem;
+  border-bottom: 2px solid transparent;
+  box-shadow: none;
+  font-family: var(--ml-font-display);
+  font-size: var(--sl-text-sm);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: var(--sl-line-height);
+  color: var(--sl-color-gray-2);
+}
+/* Starlight's only Yarn icon is the old cat (`seti:yarn`), and a TabItem
+   takes only Starlight's icons. The Yarn tab, the third, keeps that icon for
+   its size and draws Yarn's current ball of yarn (public/icons/yarn.svg,
+   from yarnpkg.com) over it as a mask in the text colour. */
+[data-has-hero] starlight-tabs .tab:nth-child(3) [role="tab"] svg {
+  background-color: currentColor;
+  mask: url("/icons/yarn.svg") center / contain no-repeat;
+}
+[data-has-hero] starlight-tabs .tab:nth-child(3) [role="tab"] svg > * {
+  display: none;
+}
+[data-has-hero] starlight-tabs .tab > [role="tab"]:hover {
+  border-bottom-color: var(--sl-color-gray-4);
+  color: var(--sl-color-white);
+}
+[data-has-hero] starlight-tabs .tab > [role="tab"][aria-selected="true"] {
+  border-bottom-color: var(--sl-color-text-accent);
+  font-weight: 500;
+  color: var(--sl-color-white);
 }
 [data-has-hero] .card {
   border-radius: 1rem;
