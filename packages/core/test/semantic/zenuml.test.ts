@@ -94,13 +94,17 @@ describe('zenuml-late-alias rule', () => {
         lines.join(' / '),
       ).toEqual([line]);
     }
-    // The rest of the line holding that message is read after it.
-    expect(
-      only(
-        zen('zenuml\n  @Starter(A)\n  B C as Carol\n  A->C: hi'),
-        'zenuml-late-alias',
-      ).map((w) => w.line),
-    ).toEqual([3]);
+    // The rest of the line holding that message is read after it, and the
+    // message says the alias is on that line, not below it.
+    const sameLine = only(
+      zen('zenuml\n  @Starter(A)\n  B C as Carol\n  A->C: hi'),
+      'zenuml-late-alias',
+    );
+    expect(sameLine.map((w) => w.line)).toEqual([3]);
+    expect(sameLine[0].message).toContain(
+      'after the first message, on its line (line 3)',
+    );
+    expect(sameLine[0].message).not.toContain('below');
   });
 
   it('reads several declarations on one line as the head, as ZenUML does', () => {
