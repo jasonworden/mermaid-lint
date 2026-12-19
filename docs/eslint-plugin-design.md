@@ -187,7 +187,7 @@ table and the command to rerun it.
   while its synchronous path is newer than the CLI's. It lints with core's
   bundled mermaid 13 by default, as the CLI does, but `renderSync` still
   differs from `parse` on the gantt task defects above, and the embedded
-  diagram finding ([The synchronous path](mermaid-13.md#the-synchronous-path))
+  diagram finding ([Embedded diagrams after `preload`](mermaid-13.md#embedded-diagrams-after-preload))
   turned up only on mermaid 13.0.0. A stable release follows once the path
   has held on more mermaid 13 releases.
 

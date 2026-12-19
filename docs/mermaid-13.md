@@ -243,12 +243,8 @@ not read, so the probe reads that (and `mermaid-nocode`) as `mermaid`. The
 probe lists the seven below as known and exits 1 only on a new disagreement,
 so this run exits 0 (7 known, 0 new).
 
-The first run on 13.0.0 found three more, all embedded diagrams
-(`mermaid id { ... }` blocks, new in 13.0.0): `renderSync` failed them as
-"not loaded", because mermaid loads the pass embedded diagrams need on the
-first parse of a text with a block, which `preload` never does.
-`preloadMermaid13` now parses one such text after preloading, and
-`validate13-sync.test.ts` holds an embedded diagram to the async path.
+The first run on 13.0.0 found three more, all embedded diagrams; see
+[Embedded diagrams after `preload`](#embedded-diagrams-after-preload).
 
 All seven are gantt diagrams that `renderSync` rejects and `parse` accepts: a
 task with no start (`Task A : 20`), a trailing comma after a task's last field,
@@ -274,6 +270,31 @@ pnpm probe:sync13 <dir>/packages/docs
 
 Use the tag that matches the `mermaid` version core depends on. The docs are
 data: nothing in the clone is run.
+
+### Embedded diagrams after `preload`
+
+- **Symptom.** On mermaid 13.0.0, after `preload` with every diagram type,
+  `renderSync` rejects any diagram that embeds another (a `mermaid id { ... }`
+  block, new in 13.0.0) with `Not loaded: diagram "mermaid blocks"`, while
+  `parse` accepts the same text. The ESLint plugin would report an error on
+  a diagram the CLI accepts.
+- **Cause, as observed.** mermaid loads the pass embedded diagrams need on
+  the first asynchronous parse (or `prepare`) of a text that has a block.
+  `preload` takes diagram types and themes, and "mermaid blocks" is not a
+  type it accepts, so it offers no way to ask for that pass. Once one such
+  text has been parsed, `renderSync` accepts every embedded diagram after it.
+- **Workaround.** `preloadMermaid13` parses one small embedded diagram after
+  preloading. `validate13-sync.test.ts` holds an embedded diagram on the
+  synchronous path to the async path, and pins the upstream behaviour too: a
+  fresh instance, preloaded without that parse, still rejects one. When that
+  pin fails, a mermaid release loads the pass on `preload`, and the warm-up
+  parse can go.
+- **If the warm-up parse fails**, the failure is ignored and `preload` still
+  succeeds. A diagram with a block then reports mermaid's "not loaded" error,
+  as an error directives cannot suppress; it never passes unchecked.
+- **Not settled:** whether this is a gap in mermaid's `preload` or intended
+  (mermaid's error points at `prepare()`, which loads what one text needs).
+  It is one of the reasons the ESLint plugin is still a beta.
 
 ## Performance
 
@@ -323,7 +344,9 @@ How to read these:
   cannot await mermaid 12's `parse`. It is a beta because its synchronous
   path is newer than the CLI's: it differs from the CLI in the known ways
   under [The synchronous path](#the-synchronous-path) (the gantt task
-  defects), and the embedded-diagram finding there was found only on 13.0.0.
+  defects), and the
+  [embedded-diagram finding](#embedded-diagrams-after-preload) was found only
+  on 13.0.0.
 - **The browser entry is 13 only.** The
   [playground](https://mermaidlint.com/playground/) and
   `@mermaid-lint/core/browser` validate with the bundled mermaid 13; the legacy

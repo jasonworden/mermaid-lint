@@ -15,7 +15,9 @@ dist-tag. It is a beta because its synchronous path is newer than the CLI's:
 it differs from the CLI in the [known ways](#known-difference-from-the-cli)
 below, and one finding on that path, diagrams that embed another diagram,
 turned up only on mermaid 13.0.0 (see
-[The synchronous path](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#the-synchronous-path)).
+[Embedded diagrams after `preload`](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#embedded-diagrams-after-preload)).
+If mermaid's embedded-diagram pass fails to load, such a diagram reports
+mermaid's "not loaded" error; it never passes unchecked.
 It works only with **mermaid 13**:
 
 - By default it validates with the mermaid 13 that mermaid-lint bundles, as

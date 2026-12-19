@@ -249,7 +249,8 @@ core's formatter, never the lint adapter.
   just the plugin. It stays a beta while its synchronous path is newer than
   the CLI's: it differs from the CLI in the known ways in
   [docs/mermaid-13.md](docs/mermaid-13.md#the-synchronous-path), and the
-  embedded-diagram finding there was found only on mermaid 13.0.0.
+  [embedded-diagram finding](docs/mermaid-13.md#embedded-diagrams-after-preload)
+  there was found only on mermaid 13.0.0.
 
 ## Build, test, lint
 
