@@ -19,7 +19,7 @@ import {
   severityOn,
 } from './rules.js';
 import { commonIndent, isDroppedComment } from './semantic/embedded.js';
-import type { SemanticWarning } from './semantic/index.js';
+import type { SemanticRelated, SemanticWarning } from './semantic/index.js';
 import type { SuppressionIndex } from './suppress.js';
 import type { ValidationError } from './validate.js';
 
@@ -46,6 +46,11 @@ export interface Mermaid13Warning {
   line: number;
   /** 1-indexed column of the warning's `range.start`. */
   col: number;
+  /**
+   * The warning's context (see {@link positionedWarnings}), each entry at the
+   * start of its range; absent when there is none.
+   */
+  related?: SemanticRelated[];
 }
 
 /** What the mermaid 13 backend says about a diagram. */
@@ -153,12 +158,15 @@ const LISTS_OCCURRENCES: ReadonlySet<string> = new Set([
  *   start after the warning, when it is the first declaration of a later
  *   occurrence (`set A`, `set B`, `set A`, `set B` warns at line 4, with the
  *   occurrence at line 5 and context at lines 2 and 3), which is why order
- *   decides and not the position alone. Context is not reported yet; #439
- *   tracks showing it ("first on line N", SARIF `relatedLocations`).
+ *   decides and not the position alone.
  *
  * Nothing in an entry says which of the two it is, so later occurrences are
  * read only for the codes in {@link LISTS_OCCURRENCES}. For any other code
- * the warning is one finding, at its own range.
+ * the warning is one finding, at its own range, and every entry that does not
+ * restate it is its context.
+ *
+ * Context goes on the findings as `related` (see {@link assignContext}),
+ * each entry made one sentence on one line, as an occurrence's message is.
  *
  * Only a warning with a `range` is kept. `renderSync` also returns what the
  * renderer warns about (`GANTT_UNKNOWN_TASK`, `STYLE_VALUE_DROPPED`), with no
@@ -178,9 +186,9 @@ function positionedWarnings(result: unknown, text: string): Mermaid13Warning[] {
     const related = Array.isArray(w.related) ? w.related : [];
     let message = oneLine(String(w.message));
     const later: Mermaid13Warning[] = [];
+    const context: SemanticRelated[] = [];
     // Where the last occurrence starts; an entry before it opens the context.
     let last = range.start;
-    let context = false;
     for (const r of related) {
       const at = rangeOf(r);
       if (at === undefined || !isRecord(r) || typeof r.message !== 'string') {
@@ -189,7 +197,7 @@ function positionedWarnings(result: unknown, text: string): Mermaid13Warning[] {
       if (at.start === range.start && at.end === range.end) {
         message = sentence(r.message);
       } else if (
-        !context &&
+        context.length === 0 &&
         LISTS_OCCURRENCES.has(code) &&
         at.start > range.start &&
         at.start >= last
@@ -201,12 +209,47 @@ function positionedWarnings(result: unknown, text: string): Mermaid13Warning[] {
           ...positionAt(starts, at.start),
         });
       } else {
-        context = true;
+        context.push({
+          message: sentence(r.message),
+          ...positionAt(starts, at.start),
+        });
       }
     }
-    out.push({ code, message, ...positionAt(starts, range.start) }, ...later);
+    out.push(
+      ...assignContext(
+        [{ code, message, ...positionAt(starts, range.start) }, ...later],
+        context,
+      ),
+    );
   }
   return out;
+}
+
+/**
+ * Put a warning's context on the findings it produced (the warning, then its
+ * later occurrences): one entry each, in order, when there are exactly as many
+ * entries as findings, and otherwise all of them on the first finding.
+ *
+ * mermaid lists the context in the order of the occurrences it explains, one
+ * entry per repeated name, so equal counts pair each repeat with its own first
+ * declaration (venn's `First declared here`, requirement's `Earlier
+ * definition`, checked on 13.0.0 with repeats in either order). When a name
+ * repeats twice, mermaid lists its first declaration once and the counts
+ * differ, so no pairing is guessed. Of the codes in {@link LISTS_OCCURRENCES},
+ * only those two list context on 13.0.0. An entry at the finding's own line
+ * and column is left out: it says nothing the finding does not.
+ */
+function assignContext(
+  findings: Mermaid13Warning[],
+  context: readonly SemanticRelated[],
+): Mermaid13Warning[] {
+  if (context.length === 0) return findings;
+  const paired = context.length === findings.length;
+  return findings.map((f, i) => {
+    const own = paired ? [context[i]] : i === 0 ? context : [];
+    const related = own.filter((r) => r.line !== f.line || r.col !== f.col);
+    return related.length > 0 ? { ...f, related } : f;
+  });
 }
 
 /**
@@ -359,6 +402,8 @@ export function mermaidWarningFindings(
       message: w.message,
       line: w.line,
       col: w.col,
+      // A dropped occurrence takes its context with it.
+      ...(w.related !== undefined ? { related: w.related } : {}),
     });
   }
   return out;
@@ -522,7 +567,20 @@ async function embeddedWarnings(
     if (!verdict.ok) continue;
     for (const w of verdict.warnings) {
       const line = hostLine[w.line - 1];
-      if (line !== undefined) out.push({ ...w, line, col: w.col + indent });
+      if (line === undefined) continue;
+      const related = w.related?.flatMap((r) => {
+        const at = hostLine[r.line - 1];
+        return at === undefined
+          ? []
+          : [{ ...r, line: at, col: r.col + indent }];
+      });
+      out.push({
+        code: w.code,
+        message: w.message,
+        line,
+        col: w.col + indent,
+        ...(related !== undefined && related.length > 0 ? { related } : {}),
+      });
     }
   }
   return out;

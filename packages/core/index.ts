@@ -9,6 +9,7 @@ export type {
   ValidateOptions,
   ValidationResult,
   ValidationError,
+  SemanticRelated,
   SemanticWarning,
 } from './src/validate.js';
 export { checkSemantics } from './src/semantic/index.js';
@@ -43,9 +44,11 @@ export {
   lintDocument,
   lintDocumentSync,
   lintMarkdown,
+  withRelated,
 } from './src/markdown-adapter.js';
 export type {
   Diagnostic,
+  DiagnosticRelated,
   DocumentLintResult,
   LintOptions,
   Severity,
