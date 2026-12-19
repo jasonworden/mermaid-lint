@@ -45,7 +45,7 @@ diagram type, and each rule's page names the types it checks.
 | [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad-beta` | Experimental, [note](#railroad) |
 | [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin-beta` | Experimental |
 | [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase-beta` | Experimental, [note](#use-case) |
-| [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | Syntax only, [note](#zenuml) |
+| [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | Stable, [note](#zenuml) |
 | [JSON](https://mermaid.js.org/syntax/json.html) | `json` / `json-beta` | Syntax only, [note](#json-and-yaml) |
 | [YAML](https://mermaid.js.org/syntax/json.html) | `yaml` / `yaml-beta` | Syntax only, [note](#json-and-yaml) |
 
@@ -103,8 +103,11 @@ Needs mermaid 12.0 or later.
 
 ### ZenUML
 
-mermaid 13 bundles ZenUML, so a `zenuml` block gets mermaid's own verdict.
-mermaid-lint has no semantic rules for it, and `fmt` leaves it as written.
+mermaid 13 bundles ZenUML, so a `zenuml` block gets mermaid's own verdict,
+and two rules check it on mermaid 13:
+[`zenuml-late-alias`](https://mermaidlint.com/rules/zenuml-late-alias/) and
+[`zenuml-empty-group`](https://mermaidlint.com/rules/zenuml-empty-group/).
+`fmt` leaves it as written.
 
 mermaid 12 does not bundle it (it needs the separate
 [`@mermaid-js/mermaid-zenuml`](https://www.npmjs.com/package/@mermaid-js/mermaid-zenuml)
@@ -121,6 +124,16 @@ there. A block gets mermaid's own verdict; mermaid-lint has no semantic rules
 for either, and `fmt` leaves them as written. `no-experimental` flags the
 `json-beta` and `yaml-beta` spellings. mermaid 12 has neither, and reports
 each as an unknown diagram type.
+
+No rule was added because none was needed. Probing mermaid 13.0.0 found
+nothing it accepts and draws wrong without saying so: a duplicate key, in
+JSON or YAML, nested or escaped, gets a warning with a position
+(`JSON_DUPLICATE_KEY`), which mermaid-lint reports as
+[`mermaid-warnings`](https://mermaidlint.com/rules/mermaid-warnings/), and so
+do a `class`, `style` or fold naming a path that does not exist. Comments,
+trailing commas, tabs used for indentation, tags and a second document are
+syntax errors. YAML anchors and aliases are drawn as references, and a merge
+key (`<<: *base`) as a row of its own, as YAML 1.2 reads them.
 
 ## Why mermaid is pinned
 

@@ -16,6 +16,9 @@ import {
 import { validateWithMermaidJS } from '../src/validate.js';
 import {
   MERMAID_WARNING_OVERLAPS,
+  lineStarts,
+  mayEmbed,
+  positionAt,
   validateWithMermaid13,
 } from '../src/validate13.js';
 import { lintMarkdown as lintMarkdown12 } from './helpers/legacy.js';
@@ -325,6 +328,117 @@ describe("mermaid 13's warnings", () => {
     expect(
       (await lintMarkdown12('a.mmd', styleTypo)).map((d) => d.ruleId),
     ).not.toContain('mermaid-warnings');
+  });
+
+  // mermaid 13.0.0's `parse` returns no warning of an embedded diagram,
+  // where `renderSync` returns them at their place in the host (pinned in
+  // mermaid-behavior.test.ts). So the async path parses each inner diagram
+  // itself, and both paths report the same.
+  it('turns an offset into the line and column counting lines before it would', () => {
+    const text = 'a\r\nbc\n\nd';
+    const starts = lineStarts(text);
+    for (let offset = 0; offset <= text.length + 2; offset++) {
+      const before = text.slice(0, offset);
+      expect(positionAt(starts, offset), String(offset)).toEqual({
+        line: before.split('\n').length,
+        col: offset - (before.lastIndexOf('\n') + 1) + 1,
+      });
+    }
+  });
+
+  it('places many warnings in a long text without rescanning it', async () => {
+    // A stub returning 20,000 ranged warnings on a 200,000-line text: once
+    // a slice of the text per warning, linear in both, it is now one pass.
+    const body = `pie\n${'  "x" : 1\n'.repeat(200_000)}`;
+    const warnings = Array.from({ length: 20_000 }, (_, i) => ({
+      code: 'W',
+      message: 'w',
+      range: { start: body.length - 1 - i * 50, end: body.length - i * 50 },
+    }));
+    const stub = { parse: async () => ({ warnings }) };
+    const start = performance.now();
+    const verdict = await validateWithMermaid13(stub, body);
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(verdict.ok && verdict.warnings[0]).toMatchObject({
+      line: 200_001,
+      col: 10,
+    });
+  });
+
+  it('keeps a valid diagram valid when collecting embedded warnings fails', async () => {
+    const stub = {
+      parse: async () => ({ warnings: [] }),
+      prepare: async () => {
+        throw new Error('prepare failed');
+      },
+    };
+    expect(
+      await validateWithMermaid13(
+        stub,
+        'flowchart LR\n  mermaid a {\n    pie\n  }\n',
+      ),
+    ).toEqual({ ok: true, warnings: [] });
+  });
+
+  it('maps an embedded warning past a `%%` comment line mermaid drops', async () => {
+    const { mermaid } = await host().loadMermaid(BUNDLED);
+    const body =
+      'flowchart LR\n  mermaid chart {\n    pie\n      %% a note\n      "x" : 1\n      "x" : 2\n  }\n';
+    const verdict = await validateWithMermaid13(mermaid, body);
+    expect(verdict.ok && verdict.warnings).toMatchObject([
+      { code: 'PIE_DUPLICATE_SLICE', line: 6 },
+    ]);
+  });
+
+  it('looks for an embedded opener in linear time', () => {
+    // Parsed by hand: a regex with overlapping quantifiers would take
+    // seconds on these lines.
+    const spaces = ' '.repeat(50_000);
+    const start = performance.now();
+    expect(mayEmbed(`mermaid ${spaces}`)).toBe(false);
+    expect(mayEmbed(`${'a;'.repeat(25_000)}mermaid${spaces}x`)).toBe(false);
+    expect(mayEmbed(`x; ${spaces}mermaid a {`)).toBe(true);
+    expect(mayEmbed('  mermaid a {')).toBe(true);
+    expect(mayEmbed('  mermaid --> b')).toBe(false);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
+  it("returns an embedded diagram's warnings at their place in the host, nested ones too", async () => {
+    const { mermaid } = await host().loadMermaid(BUNDLED);
+    const body = [
+      'flowchart LR',
+      '  mermaid outer {',
+      '    flowchart TB',
+      '      style ghost fill:#cfc',
+      '      mermaid chart {',
+      '        pie',
+      '          "x" : 1',
+      '          "x" : 2',
+      '      }',
+      '  }',
+      '  mermaid folded {',
+      '    pie',
+      '      "y" : 1',
+      '      "y" : 2',
+      '  }',
+      '  folded@{ view: collapsed }',
+      '',
+    ].join('\n');
+    const verdict = await validateWithMermaid13(mermaid, body);
+    expect(verdict.ok && verdict.warnings).toMatchObject([
+      { code: 'STYLE_UNKNOWN_NODE', line: 4, col: 13 },
+      { code: 'PIE_DUPLICATE_SLICE', line: 8, col: 11 },
+    ]);
+    // A folded block is drawn as its node alone, and warns about nothing.
+    const rendered = (
+      mermaid as unknown as {
+        renderSync(text: string): { warnings: { code: string }[] };
+      }
+    ).renderSync(body);
+    expect(rendered.warnings.map((w) => w.code).sort()).toEqual([
+      'PIE_DUPLICATE_SLICE',
+      'STYLE_UNKNOWN_NODE',
+    ]);
   });
 });
 

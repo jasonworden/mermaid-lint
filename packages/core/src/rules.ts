@@ -137,6 +137,9 @@ export type RuleId =
   | 'suppression-malformed'
   | 'click-target-not-found'
   | 'railroad-duplicate-rule'
+  | 'zenuml-late-alias'
+  | 'zenuml-empty-group'
+  | 'embedded-config-ignored'
   | 'require-acc-title'
   | 'low-contrast-style'
   | 'mermaid-warnings';
@@ -180,6 +183,7 @@ export type RuleDocsScope =
   | 'classDiagram'
   | 'C4Context'
   | 'erDiagram'
+  | 'embedded diagrams'
   | 'eventmodeling'
   | 'flowchart / graph / classDiagram / stateDiagram / erDiagram / requirementDiagram / block-beta / treemap-beta / swimlane-beta / usecase-beta / agentflow'
   | 'flowchart / graph'
@@ -206,7 +210,8 @@ export type RuleDocsScope =
   | 'treeView-beta'
   | 'venn-beta'
   | 'wardley-beta'
-  | 'xychart-beta';
+  | 'xychart-beta'
+  | 'zenuml';
 
 /**
  * A rule's two examples, each a whole diagram as it would stand in a `.mmd`
@@ -1282,6 +1287,30 @@ export const RULE_METADATA = {
     description:
       'A railroad grammar rule defined more than once; each definition renders as its own diagram instead of merging',
     docsScope: 'railroad-*',
+  },
+  // ZenUML is bundled by mermaid 13 only, so both run on 13 alone.
+  'zenuml-late-alias': {
+    defaultSeverity: 'warn',
+    description:
+      'A ZenUML participant given an alias (`B as Bob`) below the first message; mermaid 13 keeps the name on the lifeline and draws the name and the alias as two more messages',
+    docsScope: 'zenuml',
+    majors: [13],
+  },
+  'zenuml-empty-group': {
+    defaultSeverity: 'warn',
+    description:
+      'A ZenUML `group` with no participants; mermaid 13 does not draw it',
+    docsScope: 'zenuml',
+    majors: [13],
+  },
+  // Embedded diagrams (`mermaid <id> { ... }` in a flowchart or state
+  // diagram) are new in mermaid 13.
+  'embedded-config-ignored': {
+    defaultSeverity: 'warn',
+    description:
+      "An embedded diagram's config setting anything but a diagram type's section (`theme`, `look`, …); mermaid 13 drops it, warning only when it draws the diagram",
+    docsScope: 'embedded diagrams',
+    majors: [13],
   },
   'require-acc-title': {
     defaultSeverity: 'off',

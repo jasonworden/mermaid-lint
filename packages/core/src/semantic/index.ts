@@ -8,6 +8,13 @@ import {
   severityOn,
 } from '../rules.js';
 import { type SuppressionIndex, buildSuppressionIndex } from '../suppress.js';
+import { detectDiagramType } from '../type-detect.js';
+import {
+  EMBED_HOSTS,
+  MAX_EMBED_DEPTH,
+  findEmbeddedDiagrams,
+  foldedIds,
+} from './embedded.js';
 import { RULES } from './registry.js';
 import type { RuleContext } from './types.js';
 
@@ -101,7 +108,9 @@ function blankMisplacedFrontmatter(
  * Run every semantic rule over a parsed {@link Block} and return all findings.
  * Each rule decides its own applicability (by diagram type), reads its severity
  * from `rules` (skipping when `off`), and honors suppression directives via the
- * supplied (or freshly built) {@link SuppressionIndex}.
+ * supplied (or freshly built) {@link SuppressionIndex}. On mermaid 13, each
+ * diagram a flowchart or state diagram embeds is checked as a diagram of its
+ * own type, and its findings are given the host's lines.
  *
  * @param block - The block to inspect.
  * @param rules - Resolved per-rule severities. Defaults to {@link RULE_DEFAULTS}.
@@ -121,9 +130,87 @@ export function checkSemantics(
   index?: SuppressionIndex,
   major = 13,
 ): SemanticWarning[] {
-  const rawLines = block.body.split('\n');
   const suppression =
-    index ?? buildSuppressionIndex(rawLines, block.fileDirectives);
+    index ??
+    buildSuppressionIndex(block.body.split('\n'), block.fileDirectives);
+  return checkBlock(block, rules, major, 0, (id, line) =>
+    suppression.isSuppressed(id, line),
+  );
+}
+
+type IsSuppressed = (ruleId: RuleId, line: number | undefined) => boolean;
+
+/**
+ * The semantic pass over one block. On mermaid 13 a flowchart or state
+ * diagram may embed whole diagrams (see `embedded.ts`): the host's rules read
+ * each block as the node it is drawn as, and each inner diagram is checked as
+ * a diagram of its own type, its findings moved to the host's lines.
+ */
+function checkBlock(
+  block: Block,
+  rules: ResolvedRules,
+  major: number,
+  depth: number,
+  isSuppressed: IsSuppressed,
+): SemanticWarning[] {
+  const embedded = depth > 0;
+  const lines = block.body.split('\n');
+  const embeds =
+    major >= 13 && EMBED_HOSTS.has(block.type)
+      ? findEmbeddedDiagrams(lines)
+      : [];
+  if (embeds.length === 0) {
+    return runRules(block, rules, major, embedded, isSuppressed);
+  }
+  for (const e of embeds) {
+    const indent = /^\s*/.exec(lines[e.opener - 1])?.[0] ?? '';
+    lines[e.opener - 1] = `${indent}${e.id}`;
+    for (let n = e.opener; n < e.close; n++) lines[n] = '';
+  }
+  const out = runRules(
+    { ...block, body: lines.join('\n') },
+    rules,
+    major,
+    embedded,
+    isSuppressed,
+  );
+  // A folded block (`<id>@{ view: collapsed }`) is drawn as its node alone:
+  // mermaid never parses its inner diagram, so neither does this pass.
+  const folded = foldedIds(lines);
+  // A block nested deeper than mermaid allows is an error of mermaid's
+  // (`EMBED_DEPTH`); it is still read as its node, but not checked, which
+  // also bounds the recursion.
+  if (depth >= MAX_EMBED_DEPTH) return out;
+  for (const e of embeds) {
+    if (folded.has(e.nodeId)) continue;
+    const at = (line: number | undefined) =>
+      line === undefined ? e.opener : line + e.opener;
+    const inner: Block = {
+      path: block.path,
+      line: block.line + e.opener,
+      col: block.col,
+      body: e.body,
+      type: detectDiagramType(e.body),
+      ...(block.fileDirectives ? { fileDirectives: block.fileDirectives } : {}),
+    };
+    for (const w of checkBlock(inner, rules, major, depth + 1, (id, line) =>
+      isSuppressed(id, at(line)),
+    )) {
+      out.push({ ...w, line: at(w.line) });
+    }
+  }
+  return out;
+}
+
+/** Every rule that runs on a block, with `embedded` set for an inner one. */
+function runRules(
+  block: Block,
+  rules: ResolvedRules,
+  major: number,
+  embedded: boolean,
+  isSuppressed: IsSuppressed,
+): SemanticWarning[] {
+  const rawLines = block.body.split('\n');
   const read: ReturnType<typeof blankMisplacedFrontmatter> =
     major >= 13
       ? blankMisplacedFrontmatter(block, blankFrontmatter(rawLines))
@@ -137,6 +224,7 @@ export function checkSemantics(
     headerText: header.text,
     fileLine: (bodyLine) => bodyLineToFileLine(block, bodyLine),
     major,
+    ...(embedded ? { embedded: true as const } : {}),
     ...(read.misplacedFrontmatterLine === undefined
       ? {}
       : { misplacedFrontmatterLine: read.misplacedFrontmatterLine }),
@@ -148,9 +236,12 @@ export function checkSemantics(
     // default on it and `rules` leaves it at that (see `severityOn`).
     const severity = severityOn(rules, rule.id, major);
     if (severity === 'off') continue;
+    // An embedded diagram is part of its host's drawing, which carries the
+    // accessible title.
+    if (embedded && rule.id === 'require-acc-title') continue;
     if (!rule.appliesTo(read.block)) continue;
     for (const f of rule.evaluate(ctx)) {
-      if (suppression.isSuppressed(rule.id, f.line)) continue;
+      if (isSuppressed(rule.id, f.line)) continue;
       out.push({ rule: rule.id, severity, message: f.message, line: f.line });
     }
   }

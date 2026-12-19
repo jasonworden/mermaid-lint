@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { EMBED_CONFIG_SECTIONS } from '../src/semantic/rules/embedded.js';
 import { detectDiagramType } from '../src/type-detect.js';
 import { validateWithMermaidJS as validateWithBundled } from '../src/validate.js';
 import { validateWithMermaidJS as validateWith12 } from './helpers/legacy.js';
@@ -95,8 +96,12 @@ const DIAGRAMS: Record<string, string> = {
 const DIRECTIVE = '%% mermaid-lint-disable-next-line duplicate-ids: probe';
 
 interface Mermaid13 {
+  parse(text: string, options: object): Promise<{ warnings: unknown[] }>;
   prepare(text: string): Promise<{ parse: { model: unknown } }>;
-  renderSync(text: string, options: { id: string }): { svg: string };
+  renderSync(
+    text: string,
+    options: { id: string },
+  ): { svg: string; warnings: { code: string; range?: unknown }[] };
 }
 
 let mermaid13: Promise<Mermaid13> | undefined;
@@ -120,6 +125,37 @@ async function svg13(body: string): Promise<string> {
   const mermaid = await bundled13();
   await mermaid.prepare(body);
   return mermaid.renderSync(body, { id: 'probe' }).svg;
+}
+
+/**
+ * An SVG with each `<style>` element cut out, by position: every element is
+ * dropped whole, and an unclosed one takes the rest of the text with it.
+ */
+function withoutStyleElements(svg: string): string {
+  const CLOSE = '</style>';
+  let out = '';
+  let at = 0;
+  for (;;) {
+    const open = svg.indexOf('<style', at);
+    if (open === -1) return out + svg.slice(at);
+    out += svg.slice(at, open);
+    const close = svg.indexOf(CLOSE, open);
+    if (close === -1) return out;
+    at = close + CLOSE.length;
+  }
+}
+
+/** The texts mermaid 13 draws for a body, its stylesheet left out. */
+async function drawn13(body: string): Promise<string[]> {
+  const svg = withoutStyleElements(await svg13(body));
+  return [...svg.matchAll(/>([^<>]+)</g)]
+    .map((m) => m[1].trim())
+    .filter((text) => text !== '');
+}
+
+/** The warnings mermaid 13's `parse` returns for a body it accepts. */
+async function parseWarnings13(body: string): Promise<unknown[]> {
+  return (await (await bundled13()).parse(body, {})).warnings;
 }
 
 /**
@@ -1734,5 +1770,108 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
       '2021',
       'Public launch',
     ]);
+  }, 30_000);
+  it('draws a ZenUML alias declared below the first message as two more messages, under the old name', async () => {
+    // What `zenuml-late-alias` says. Declared first, the alias names the
+    // lifeline; declared after a message, it does not, and the name and the
+    // alias are drawn as messages 2 and 3. mermaid warns about neither.
+    const early = 'zenuml\n  B as Bob\n  A->B: hi';
+    const late = 'zenuml\n  A->B: hi\n  B as Bob';
+    expect(await drawn13(early)).not.toContain('B');
+    expect(await drawn13(late)).toEqual(
+      expect.arrayContaining(['B', '2', 'Bob', '3']),
+    );
+    expect(await parseWarnings13(late)).toEqual([]);
+    // A colour or width on the late declaration, or a declaration below a
+    // comment or title, is applied.
+    for (const body of [
+      'zenuml\n  A->B: hi\n  B as Bob #f00',
+      'zenuml\n  title T\n  // c\n  B as Bob\n  A->B: hi',
+    ]) {
+      expect(await drawn13(body), body).not.toContain('B');
+    }
+    // Several declarations on one line are part of the head, so an alias
+    // below them is applied.
+    // A bare name below `@Starter(...)` is a message, so an alias below it
+    // is not applied; a name with `as`, a colour or a prefix still declares.
+    const afterStarter = await drawn13(
+      'zenuml\n  @Starter(A)\n  B\n  C as Carol\n  A->C: hi',
+    );
+    expect(afterStarter).toContain('Carol');
+    expect(afterStarter).toContain('C');
+    for (const body of [
+      'zenuml\n  D\n  @Starter(A)\n  @Actor E\n  F #f00\n  C as Carol\n  A->C: hi',
+    ]) {
+      expect(await drawn13(body), body).not.toContain('C');
+    }
+    for (const head of ['A B', '@Actor A @Database B', 'A as X Y']) {
+      const drawn = await drawn13(
+        `zenuml\n  ${head}\n  C as Carol\n  A->C: hi`,
+      );
+      expect(drawn, head).toContain('Carol');
+      expect(drawn, head).not.toContain('C');
+    }
+  }, 30_000);
+
+  it('does not draw a ZenUML group with no participants', async () => {
+    // What `zenuml-empty-group` says; mermaid warns about it neither.
+    const empty = 'zenuml\n  group Backend { }\n  A->B: hi';
+    expect(await drawn13(empty)).not.toContain('Backend');
+    expect(await parseWarnings13(empty)).toEqual([]);
+    expect(
+      await drawn13('zenuml\n  group Backend { A }\n  A->B: hi'),
+    ).toContain('Backend');
+  }, 30_000);
+  /** What mermaid 13 draws for a pie embedded in a flowchart. */
+  async function renderEmbedded(before: string, rows = '') {
+    const mermaid = await bundled13();
+    const pie = `${before}pie\n  "x" : 1${rows}`;
+    await mermaid.prepare(pie); // loads the inner type
+    const body = `flowchart LR\n  A --> chart\n  mermaid chart {\n${pie
+      .split('\n')
+      .map((l) => `    ${l}`)
+      .join('\n')}\n  }`;
+    await mermaid.prepare(body);
+    return {
+      body,
+      parsed: await parseWarnings13(body),
+      rendered: mermaid.renderSync(body, { id: 'probe' }).warnings,
+    };
+  }
+
+  it("returns an embedded diagram's warnings from renderSync only, at their place in the host", async () => {
+    // Why validate13.ts parses each inner diagram on the async path.
+    const { body, parsed, rendered } = await renderEmbedded('', '\n  "x" : 2');
+    expect(parsed).toEqual([]);
+    expect(rendered).toMatchObject([{ code: 'PIE_DUPLICATE_SLICE' }]);
+    const { start } = (rendered[0] as { range: { start: number } }).range;
+    expect(body.slice(0, start).split('\n')).toHaveLength(6);
+  }, 30_000);
+
+  it('drops every embedded config key but the diagram sections, warning only on render and with no position', async () => {
+    // What `embedded-config-ignored` stands on, and its list of sections.
+    const config = (key: string) => `---\nconfig:\n  ${key}: {}\n---\n`;
+    for (const key of ['theme', 'look', 'themeVariables', 'bogusKey']) {
+      const { parsed, rendered } = await renderEmbedded(config(key));
+      expect(parsed, key).toEqual([]);
+      const dropped = rendered.filter((w) => w.code === 'EMBED_CONFIG_IGNORED');
+      expect(dropped, key).toHaveLength(1);
+      expect(dropped[0].range, key).toBeUndefined();
+    }
+    for (const section of EMBED_CONFIG_SECTIONS) {
+      const { rendered } = await renderEmbedded(config(section));
+      expect(
+        rendered.map((w) => w.code),
+        section,
+      ).not.toContain('EMBED_CONFIG_IGNORED');
+    }
+  }, 60_000);
+
+  it("draws an embedded diagram's nodes apart from the host's that share their ids", async () => {
+    // Why the host's rules no longer read an inner diagram's lines.
+    const drawn = await drawn13(
+      'flowchart LR\n  A[Host] --> blk\n  mermaid blk {\n    flowchart LR\n      A[Inner] --> B\n  }',
+    );
+    expect(drawn).toEqual(expect.arrayContaining(['Host', 'Inner', 'B']));
   }, 30_000);
 });

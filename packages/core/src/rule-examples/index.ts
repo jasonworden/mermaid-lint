@@ -4,6 +4,7 @@ import { architectureExamples } from './architecture.js';
 import { blockExamples } from './block.js';
 import { c4Examples } from './c4.js';
 import { classExamples } from './class.js';
+import { embeddedExamples } from './embedded.js';
 import { erExamples } from './er.js';
 import { eventmodelingExamples } from './eventmodeling.js';
 import { flowchartExamples } from './flowchart.js';
@@ -31,6 +32,7 @@ import { treeviewExamples } from './treeview.js';
 import { vennExamples } from './venn.js';
 import { wardleyExamples } from './wardley.js';
 import { xychartExamples } from './xychart.js';
+import { zenumlExamples } from './zenuml.js';
 
 /**
  * The groups, in the order the rules index lists them. A group's id is the
@@ -75,6 +77,8 @@ const GROUPS: readonly [
   ['wardley', 'Wardley map', wardleyExamples],
   ['eventmodeling', 'Event modeling', eventmodelingExamples],
   ['railroad', 'Railroad diagram', railroadExamples],
+  ['zenuml', 'ZenUML', zenumlExamples],
+  ['embedded', 'Embedded diagrams', embeddedExamples],
   ['accessibility', 'Accessibility', accessibilityExamples],
   ['mermaid', "Mermaid's own warnings", mermaidExamples],
   ['suppressions', 'Suppression directives', suppressionsExamples],
@@ -115,6 +119,8 @@ export const RULE_EXAMPLES = {
   ...wardleyExamples,
   ...eventmodelingExamples,
   ...railroadExamples,
+  ...zenumlExamples,
+  ...embeddedExamples,
   ...accessibilityExamples,
   ...mermaidExamples,
   ...suppressionsExamples,

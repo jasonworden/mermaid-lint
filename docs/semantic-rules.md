@@ -27,7 +27,20 @@ which mermaid-lint bundles. Three run only when a project's mermaid 12 lints:
 diagram: turn it on with `"frontmatter-must-be-first": "warn"` (or `"error"`)
 to keep diagrams portable to a renderer that still runs mermaid 12 or older.
 A few others say something different on each, where the two draw the defect
-differently; [mermaid 13](mermaid-13.md#semantic-rules) lists them.
+differently; [mermaid 13](mermaid-13.md#semantic-rules) lists them. The
+ZenUML rules, `zenuml-late-alias` and `zenuml-empty-group`, run on mermaid 13
+alone, since mermaid 12 does not bundle ZenUML, and so does
+`embedded-config-ignored`, since mermaid 12 has no embedded diagrams.
+
+On mermaid 13 a flowchart or state diagram can embed whole diagrams of any
+type (`mermaid <id> { ... }`). Each embedded diagram is checked with its own
+type's rules, and its findings are reported at their lines in the file; the
+host's rules read the block as the node `<id>` it is drawn as. A folded
+block (`<id>@{ view: collapsed }`) is not checked, since mermaid draws it as
+its node alone and never parses it. As in mermaid, `%%` comment lines do not
+count when finding a block's closing `}`, and a block nests at most four
+deep. An opener written after a `;` on a flowchart line is not recognized,
+so its block is read as part of the host.
 
 ## Rule Reference
 
@@ -73,6 +86,8 @@ The groups are `RULE_GROUPS` in `packages/core/src/rules.ts`, and
 | Wardley map | [`wardley-undefined-component`](https://mermaidlint.com/rules/wardley-undefined-component/), [`wardley-orphan-component`](https://mermaidlint.com/rules/wardley-orphan-component/) (`off`), [`wardley-no-components`](https://mermaidlint.com/rules/wardley-no-components/), [`wardley-mixed-coordinate-scale`](https://mermaidlint.com/rules/wardley-mixed-coordinate-scale/), [`wardley-duplicate-component`](https://mermaidlint.com/rules/wardley-duplicate-component/) |
 | Event modeling | [`eventmodeling-undefined-frame`](https://mermaidlint.com/rules/eventmodeling-undefined-frame/) (`error`), [`eventmodeling-invalid-flow`](https://mermaidlint.com/rules/eventmodeling-invalid-flow/) |
 | Railroad diagram | [`railroad-duplicate-rule`](https://mermaidlint.com/rules/railroad-duplicate-rule/) |
+| ZenUML | [`zenuml-late-alias`](https://mermaidlint.com/rules/zenuml-late-alias/), [`zenuml-empty-group`](https://mermaidlint.com/rules/zenuml-empty-group/) |
+| Embedded diagrams | [`embedded-config-ignored`](https://mermaidlint.com/rules/embedded-config-ignored/) |
 | Accessibility | [`require-acc-title`](https://mermaidlint.com/rules/require-acc-title/) (`off`), [`low-contrast-style`](https://mermaidlint.com/rules/low-contrast-style/) |
 | Mermaid's own warnings | [`mermaid-warnings`](https://mermaidlint.com/rules/mermaid-warnings/) |
 | Suppression directives | [`suppression-unknown-rule`](https://mermaidlint.com/rules/suppression-unknown-rule/), [`suppression-unused`](https://mermaidlint.com/rules/suppression-unused/), [`suppression-malformed`](https://mermaidlint.com/rules/suppression-malformed/) |

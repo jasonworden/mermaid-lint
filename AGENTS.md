@@ -107,6 +107,10 @@ core's formatter, never the lint adapter.
   nothing under `rules/` imports from a sibling, so a shared helper belongs in
   `helpers.ts`. A new rule goes in its diagram's module and gets appended to
   `registry.ts`; its tests go in the matching `test/semantic/<diagram>.test.ts`.
+  `embedded.ts` finds mermaid 13's embedded diagrams (`mermaid <id> { ... }`
+  in a flowchart or state diagram); `index.ts` reads the host with each block
+  as its node and checks each inner diagram with its own type's rules
+  (`ctx.embedded` set), at the host's lines.
 - `rule-examples/` — each rule's example pair (`incorrect`, `correct`), one
   file per diagram type, named as the module under `semantic/rules/` that holds
   the rule. They are part of `explainRule`, so `mermaid-lint explain`, the MCP
