@@ -483,7 +483,9 @@ const TRAILING_COMMENT_READERS: Record<string, CommentReader> = {
   timeline: () => true,
   'ishikawa-beta': () => true,
   'block-beta': (pre) => !STYLE_LINE_RE.test(pre),
-  gantt: (pre) => /^\s*(?:title|section|axisFormat)\b/.test(pre),
+  // Not `axisFormat`: a `%%` there is d3's literal percent (`%d%%` draws
+  // "01%"), so a comment cannot be told from the format.
+  gantt: (pre) => /^\s*(?:title|section)\b/.test(pre),
   quadrantChart: (pre) => /^\s*title\b/.test(pre),
   C4Context: (pre) => /^\s*title\b/.test(pre),
   requirementDiagram: (pre, at) => at.inBody && /^\s*\w+\s*:/.test(pre),
@@ -496,13 +498,24 @@ TRAILING_COMMENT_READERS['stateDiagram-v2'] =
 TRAILING_COMMENT_READERS.block = TRAILING_COMMENT_READERS['block-beta'];
 TRAILING_COMMENT_READERS.ishikawa = TRAILING_COMMENT_READERS['ishikawa-beta'];
 
-/** The offset of a `%%` that is not in double quotes, or -1. */
+/**
+ * The offset of a `%%` written as a comment is, after a blank and not in
+ * double quotes, or -1. One run straight on from text (`50%% done`, a URL's
+ * `%%20`) is taken for text the author meant: mermaid draws it either way.
+ */
 function trailingCommentAt(line: string): number {
   let quoted = false;
-  for (let i = 0; i < line.length - 1; i++) {
+  for (let i = 1; i < line.length - 1; i++) {
     const ch = line[i];
     if (ch === '"') quoted = !quoted;
-    else if (!quoted && ch === '%' && line[i + 1] === '%') return i;
+    else if (
+      !quoted &&
+      ch === '%' &&
+      line[i + 1] === '%' &&
+      /\s/.test(line[i - 1])
+    ) {
+      return i;
+    }
   }
   return -1;
 }
@@ -521,6 +534,11 @@ const CLASS_MEMBER_LINE_RE = /^\s*([A-Za-z_][\w-]*)\s*:/;
  * (`TRAILING_COMMENT_READERS`). After a class relation with no label it
  * joins the next line too: `Animal <|-- Duck %% c` above `Cat : +int age`
  * draws a class "DuckCat". mermaid 12 and 13 do the same.
+ *
+ * Only a `%%` after a blank is taken for a comment: one run straight on
+ * from text (`50%% done`, a URL's `%%20`) is text the author meant, though
+ * mermaid draws both the same. A gantt `axisFormat` is left alone (`%%` is
+ * d3's literal percent there).
  *
  * There is no fix: moving the comment to a line of its own adds a line.
  */
@@ -546,7 +564,7 @@ export const trailingCommentDrawn: Rule = {
         if (pre.trim() !== '') {
           if (reads(pre, { inBody })) {
             findings.push({
-              message: `mermaid draws \`${comment}\` as part of this line's text: a \`%%\` comment is only a comment on a line of its own. Move it to the line above.`,
+              message: `mermaid draws \`${comment}\` as part of this line's text: \`%%\` starts a comment only on a line of its own. If it is a comment, move it to the line above.`,
               line: i + 1,
             });
           } else if (
@@ -561,7 +579,7 @@ export const trailingCommentDrawn: Rule = {
             if (member !== null && next === i + 1) {
               const target = pre.trimEnd().split(/\s+/).pop() ?? '';
               findings.push({
-                message: `mermaid reads \`${comment}\` and the next line into this relation, and draws a class "${target}${member[1]}" in place of ${target}: a \`%%\` comment is only a comment on a line of its own. Move it to the line above.`,
+                message: `mermaid reads \`${comment}\` and the next line into this relation, and draws a class "${target}${member[1]}" in place of ${target}: \`%%\` starts a comment only on a line of its own. If it is a comment, move it to the line above.`,
                 line: i + 1,
               });
             }

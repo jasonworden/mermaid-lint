@@ -2452,6 +2452,25 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
     ]);
     expect((await validateWith12(xy)).ok).toBe(true);
   }, 60_000);
+  it('draws a %% run straight on from text, and reads %% in axisFormat as d3 does (trailing-comment-drawn)', async () => {
+    // The rule leaves these alone: the text is drawn as written, and in a
+    // gantt axisFormat `%%` is d3's literal percent.
+    for (const [body, text] of [
+      ['sequenceDiagram\n  A->>B: 50%% done', '50%% done'],
+      [
+        'sequenceDiagram\n  A->>B: see https://x.io/a%%20b',
+        'https://x.io/a%%20b',
+      ],
+      ['stateDiagram-v2\n  A : 50%% done', '50%% done'],
+    ]) {
+      expect((await drawn13(body)).join('|'), body).toContain(text);
+    }
+    expect(
+      await drawn13(
+        'gantt\n  dateFormat YYYY-MM-DD\n  axisFormat %d%%\n  section S\n  T :a, 2024-01-01, 3d',
+      ),
+    ).toContain('01%');
+  }, 60_000);
   it('draws a trailing `%%` comment after text that runs to the end of the line (trailing-comment-drawn)', async () => {
     // "mermaid draws `%% c` as part of this line's text" / "reads `%% c` and
     // the next line into this relation, and draws a class "DuckCat"".

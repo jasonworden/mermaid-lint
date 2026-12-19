@@ -1388,7 +1388,7 @@ export const RULE_METADATA = {
   'trailing-comment-drawn': {
     defaultSeverity: 'warn',
     description:
-      'A `%%` comment after a statement whose text runs to the end of the line (a sequence message, a class member, a state label, a mindmap node, a journey or timeline line, ...); mermaid 12 and 13 draw the comment as part of the text, or after a class relation join it to the next line',
+      'A `%%` comment, after a blank, following a statement whose text runs to the end of the line (a sequence message, a class member, a state label, a mindmap node, a journey or timeline line, ...); mermaid 12 and 13 draw the comment as part of the text, or after a class relation join it to the next line',
     docsScope:
       'sequenceDiagram / classDiagram / stateDiagram / mindmap / kanban / journey / timeline / ishikawa-beta / block-beta / gantt / quadrantChart / C4Context / requirementDiagram / zenuml',
   },
