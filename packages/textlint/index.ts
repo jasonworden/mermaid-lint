@@ -1,5 +1,6 @@
 import {
   type Block,
+  type Diagnostic,
   type FormatOptions,
   type MermaidSetting,
   type RulesConfig,
@@ -13,6 +14,7 @@ import {
   parseFileDirectives,
   resolveRules,
   validateConfig,
+  withRelated,
 } from '@mermaid-lint/core';
 import type {
   TextlintFixableRuleModule,
@@ -54,8 +56,11 @@ export interface Options {
  * leads it: this host shows no rule id, and the id is what a `rules` entry
  * or a suppression directive names to act on that one code.
  */
-const withId = (d: { ruleId: string; message: string }): string =>
-  d.ruleId.startsWith('mermaid/') ? `${d.ruleId}: ${d.message}` : d.message;
+const withId = (d: Diagnostic): string =>
+  withRelated(
+    d.ruleId.startsWith('mermaid/') ? `${d.ruleId}: ${d.message}` : d.message,
+    d.related,
+  );
 
 /** The `fmt` option as formatter options, or `undefined` when it is off. */
 function readFmt(fmt: Options['fmt']): FormatOptions | undefined {

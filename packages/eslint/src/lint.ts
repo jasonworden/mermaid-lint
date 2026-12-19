@@ -95,7 +95,10 @@ export function diagnosticsFor(
   ];
   // Columns hold: the stripped comments are whole lines.
   if (injected.lines > 0) {
-    for (const d of diagnostics) d.line += injected.lines;
+    for (const d of diagnostics) {
+      d.line += injected.lines;
+      for (const r of d.related ?? []) r.line += injected.lines;
+    }
   }
   cache.set(sourceCode, diagnostics);
   return diagnostics;

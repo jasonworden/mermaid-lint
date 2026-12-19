@@ -273,6 +273,34 @@ describe("Markdown through @eslint/markdown's processor", () => {
       );
     });
 
+    it("counts a related location's line in its message from the fence", async () => {
+      // The finding is at its document line, but the "(line N: ...)" written
+      // into its message is the virtual file's line: the fence's second
+      // line, where the language mode writes the document's fifth.
+      const text =
+        '# Doc\n\n```mermaid\nvenn-beta\n  set A\n  set B\n  set A\n```\n';
+      const warning = (ms: Linter.LintMessage[]) =>
+        pick(ms).filter((m) => m.ruleId === 'mermaid-lint/mermaid-warnings');
+      const message = (line: number) =>
+        `VENN_DUPLICATE: A set or overlap is declared more than once: \`set A\` repeats an earlier one. Each copy is drawn, and the last size counts; declare each once. (line ${line}: First declared here: \`set A\`.)`;
+      expect(warning(await lint(text))).toEqual([
+        {
+          ruleId: 'mermaid-lint/mermaid-warnings',
+          line: 7,
+          column: 3,
+          message: message(2),
+        },
+      ]);
+      expect(warning(await lint(text, languageConfig))).toEqual([
+        {
+          ruleId: 'mermaid-lint/mermaid-warnings',
+          line: 7,
+          column: 3,
+          message: message(5),
+        },
+      ]);
+    });
+
     it("reports an undetected type on the diagram's first line", async () => {
       // The CLI and the language mode report it on the fence's opening line.
       const text = '# Doc\n\n```mermaid\nnotadiagram\n  A --> B\n```\n';

@@ -5,6 +5,7 @@ import {
   type FenceMarker,
   explainRule,
   isFenceMarker,
+  withRelated,
 } from '@mermaid-lint/core';
 import { diagnosticsFor } from './lint.js';
 import { ADD_PRELOAD, getHandle } from './state.js';
@@ -25,11 +26,18 @@ const SEMANTIC = new Set<string>(ALL_RULE_IDS);
 const isMermaidWarning = (d: Diagnostic): boolean =>
   d.ruleId.startsWith('mermaid/');
 
-/** What a rule reports for `d`: its message, after the code for a warning. */
+/**
+ * What a rule reports for `d`: its message, after the code for a warning, and
+ * then each related location as ` (line N: ...)`, since ESLint shows one
+ * message per finding.
+ */
 const messageOf = (d: Diagnostic): string =>
-  isMermaidWarning(d)
-    ? `${d.ruleId.slice('mermaid/'.length)}: ${d.message}`
-    : d.message;
+  withRelated(
+    isMermaidWarning(d)
+      ? `${d.ruleId.slice('mermaid/'.length)}: ${d.message}`
+      : d.message,
+    d.related,
+  );
 
 /** Thrown when a Markdown file is linted before `preload()` has resolved. */
 const MARKDOWN_NOT_READY = `mermaid-lint config error: ${ADD_PRELOAD}`;

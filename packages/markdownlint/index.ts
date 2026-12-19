@@ -18,6 +18,7 @@ import {
   overlappingMermaidWarnings,
   resolveRules,
   validateConfig,
+  withRelated,
 } from '@mermaid-lint/core';
 import type { Rule, RuleOnError, RuleParams } from 'markdownlint';
 
@@ -174,7 +175,10 @@ function reportMatching(
     const rangeLength = errorLine.length - d.column + 1;
     onError({
       lineNumber: d.line,
-      detail: code === undefined ? d.message : `${code}: ${d.message}`,
+      detail: withRelated(
+        code === undefined ? d.message : `${code}: ${d.message}`,
+        d.related,
+      ),
       ...(rangeLength > 0 ? { range: [d.column, rangeLength] } : {}),
     });
   }

@@ -1,4 +1,5 @@
 import {
+  type Diagnostic,
   type LintFilesOptions,
   blockToDiagnostics,
   collectMermaidBlocks,
@@ -6,6 +7,7 @@ import {
   mermaidSource,
   resolveRules,
   selectFailures,
+  withRelated,
 } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 
@@ -23,8 +25,11 @@ export interface MermaidTestOptions extends LintFilesOptions {
  * leads it: this host shows no rule id, and the id is what a `rules` entry
  * or a suppression directive names to act on that one code.
  */
-const withId = (d: { ruleId: string; message: string }): string =>
-  d.ruleId.startsWith('mermaid/') ? `${d.ruleId}: ${d.message}` : d.message;
+const withId = (d: Diagnostic): string =>
+  withRelated(
+    d.ruleId.startsWith('mermaid/') ? `${d.ruleId}: ${d.message}` : d.message,
+    d.related,
+  );
 
 /**
  * Register one Vitest test per Mermaid block found under `opts`, failing any

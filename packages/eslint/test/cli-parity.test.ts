@@ -85,6 +85,29 @@ const FILES: Record<string, string> = {
   'crlf.md': FENCES.replaceAll('\n', '\r\n'),
   'embedded.mmd': EMBEDDED,
   'embedded.md': `# Embedded\n\n\`\`\`mermaid\n${EMBEDDED}\`\`\`\n`,
+  // mermaid warnings with related locations: paired for a repeated venn
+  // set and union, all on the one finding for radar.
+  'related.md': [
+    '# Related',
+    '',
+    '```mermaid',
+    'venn-beta',
+    '  set A',
+    '  set B',
+    '  union A,B',
+    '  union A,B',
+    '  set A',
+    '```',
+    '',
+    '```mermaid',
+    'radar-beta',
+    '  axis A, B, C',
+    '  curve one{1, 2, 3}',
+    '  max 2',
+    '  min 2',
+    '```',
+    '',
+  ].join('\n'),
 };
 
 interface Finding {
@@ -99,6 +122,7 @@ interface CliFinding {
   line: number;
   column: number;
   message: string;
+  related?: { line: number; column: number; message: string }[];
 }
 
 interface CliReport {
@@ -141,14 +165,16 @@ function cliRuns(cwd: string): Map<string, CliRun> {
         ? 'mermaid-warnings'
         : 'syntax';
   // The plugin's `mermaid-warnings` reports every mermaid code, the code
-  // leading its message.
+  // leading its message, and each related location after it.
   const finding = (w: CliFinding): Finding => ({
     line: w.line,
     column: w.column,
     ruleId: rule(w.ruleId),
-    message: w.ruleId.startsWith('mermaid/')
-      ? `${w.ruleId.slice('mermaid/'.length)}: ${w.message}`
-      : w.message,
+    message:
+      (w.ruleId.startsWith('mermaid/')
+        ? `${w.ruleId.slice('mermaid/'.length)}: ${w.message}`
+        : w.message) +
+      (w.related ?? []).map((r) => ` (line ${r.line}: ${r.message})`).join(''),
   });
   const runs = new Map<string, CliRun>();
   for (const name of Object.keys(FILES)) {
@@ -232,6 +258,28 @@ describe('the plugin and the CLI agree', () => {
 
   it.each(Object.keys(FILES))('on %s', (name) => {
     expect(eslint.get(name)).toEqual(cli.get(name)?.findings);
+  });
+
+  it('on a related location, written into the message', () => {
+    expect(
+      eslint
+        .get('related.md')
+        ?.filter((f) => f.ruleId === 'mermaid-warnings')
+        .map((f) => [f.line, f.message]),
+    ).toEqual([
+      [
+        8,
+        'VENN_DUPLICATE: A set or overlap is declared more than once: `union A,B` and `set A` repeat earlier ones. Each copy is drawn, and the last size counts; declare each once. (line 7: First declared here: `union A,B`.)',
+      ],
+      [
+        9,
+        'VENN_DUPLICATE: Also repeated: `set A`. (line 5: First declared here: `set A`.)',
+      ],
+      [
+        16,
+        'RADAR_EMPTY_RANGE: `max 2` and `min 2` are the same value: every curve is drawn at the centre. (line 17: The `min` option.) (line 15: The curve `one`, drawn at the centre.)',
+      ],
+    ]);
   });
 
   it('on fixtures that report something', () => {
