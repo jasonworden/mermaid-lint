@@ -12,6 +12,7 @@ import {
   c4UndefinedRelationshipStyleEndpoint,
 } from './rules/c4.js';
 import { classDuplicateClass, noDuplicateMethods } from './rules/class.js';
+import { embeddedConfigIgnored } from './rules/embedded.js';
 import {
   erDuplicateAttribute,
   erDuplicateEntity,
@@ -244,6 +245,7 @@ export const RULES: Rule[] = [
   railroadDuplicateRule,
   zenumlLateAlias,
   zenumlEmptyGroup,
+  embeddedConfigIgnored,
   requireAccTitle,
   lowContrastStyle,
 ];

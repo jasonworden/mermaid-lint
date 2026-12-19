@@ -242,10 +242,64 @@ export async function validateWithMermaid13(
 ): Promise<Mermaid13Verdict> {
   try {
     const result = await mermaid.parse(body, {});
-    return { ok: true, warnings: positionedWarnings(result, body) };
+    return {
+      ok: true,
+      warnings: [
+        ...positionedWarnings(result, body),
+        ...(await embeddedWarnings(mermaid, body)),
+      ],
+    };
   } catch (err: unknown) {
     return { ok: false, error: located(err, body) };
   }
+}
+
+/** A line that may open an embedded diagram (`mermaid <id> {`). */
+const MAY_EMBED_RE = /^[ \t]*(?:.*;[ \t]*)?mermaid[ \t].*\{[ \t]*$/m;
+
+/**
+ * The warnings of the diagrams `text` embeds, nested ones included, at their
+ * place in `text`.
+ *
+ * mermaid 13.0.0's `parse` returns no warning of an embedded diagram, though
+ * `renderSync` returns them, at their place in the host. So each inner
+ * diagram mermaid's `prepare` finds is parsed here, the way the renderer
+ * reads it: its common indentation removed. A folded block (`view:
+ * collapsed`) is drawn as its node alone and warns about nothing, as in
+ * `renderSync`.
+ */
+async function embeddedWarnings(
+  mermaid: MermaidLike,
+  text: string,
+): Promise<Mermaid13Warning[]> {
+  const { prepare } = mermaid as {
+    prepare?: (text: string) => Promise<unknown>;
+  };
+  if (prepare === undefined || !MAY_EMBED_RE.test(text)) return [];
+  const prepared = await prepare.call(mermaid, text);
+  const parsed = isRecord(prepared) ? prepared.parse : undefined;
+  const embeds = isRecord(parsed) ? parsed.embeds : undefined;
+  if (!Array.isArray(embeds)) return [];
+  const out: Mermaid13Warning[] = [];
+  for (const embed of embeds) {
+    if (!isRecord(embed) || embed.folded === true) continue;
+    const { text: raw, offset } = embed;
+    if (typeof raw !== 'string' || typeof offset !== 'number') continue;
+    const lines = raw.split('\n');
+    const indent = Math.min(
+      ...lines
+        .filter((l) => l.trim() !== '')
+        .map((l) => l.length - l.trimStart().length),
+    );
+    const inner = lines.map((l) => l.slice(indent)).join('\n');
+    const first = text.slice(0, offset).split('\n').length;
+    const verdict = await validateWithMermaid13(mermaid, inner);
+    if (!verdict.ok) continue;
+    for (const w of verdict.warnings) {
+      out.push({ ...w, line: first + w.line - 1, col: w.col + indent });
+    }
+  }
+  return out;
 }
 
 /**

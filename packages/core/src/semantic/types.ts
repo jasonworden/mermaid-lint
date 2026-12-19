@@ -33,6 +33,12 @@ export interface RuleContext {
    * 12 does not, and there this is never set (the block types as `---`).
    */
   misplacedFrontmatterLine?: number;
+  /**
+   * Set for a diagram embedded in another: on mermaid 13, a flowchart or
+   * state diagram's `mermaid <id> {` block (see `semantic/embedded.ts`).
+   * `block`, `lines` and `fileLine` are then the inner diagram's own.
+   */
+  embedded?: true;
 }
 
 export interface RuleFinding {

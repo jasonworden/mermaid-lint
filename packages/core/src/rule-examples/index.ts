@@ -4,6 +4,7 @@ import { architectureExamples } from './architecture.js';
 import { blockExamples } from './block.js';
 import { c4Examples } from './c4.js';
 import { classExamples } from './class.js';
+import { embeddedExamples } from './embedded.js';
 import { erExamples } from './er.js';
 import { eventmodelingExamples } from './eventmodeling.js';
 import { flowchartExamples } from './flowchart.js';
@@ -77,6 +78,7 @@ const GROUPS: readonly [
   ['eventmodeling', 'Event modeling', eventmodelingExamples],
   ['railroad', 'Railroad diagram', railroadExamples],
   ['zenuml', 'ZenUML', zenumlExamples],
+  ['embedded', 'Embedded diagrams', embeddedExamples],
   ['accessibility', 'Accessibility', accessibilityExamples],
   ['mermaid', "Mermaid's own warnings", mermaidExamples],
   ['suppressions', 'Suppression directives', suppressionsExamples],
@@ -118,6 +120,7 @@ export const RULE_EXAMPLES = {
   ...eventmodelingExamples,
   ...railroadExamples,
   ...zenumlExamples,
+  ...embeddedExamples,
   ...accessibilityExamples,
   ...mermaidExamples,
   ...suppressionsExamples,

@@ -79,6 +79,13 @@ docs/flow.mmd:3:9: warning: mermaid-warnings: Style applied to unknown node "pay
   dropped style property), with no position; `parse` never sees those. Both
   paths leave them out, so the CLI and the ESLint plugin report the same. A
   config warning with no position (`CONFIG_UNKNOWN_KEY`) is left out too.
+  One render warning with no position has a rule instead:
+  `embedded-config-ignored`, for `EMBED_CONFIG_IGNORED`.
+- **An embedded diagram's warnings too.** `parse` returns none for a diagram
+  embedded in another, though `renderSync` returns them at their place in the
+  host. On the async path mermaid-lint parses each embedded diagram itself, so
+  the CLI reports them where `renderSync` puts them. A folded block
+  (`view: collapsed`) draws, and warns about, nothing.
 - **Not twice.** Where one of mermaid-lint's own rules reports the same defect
   on the same line of the diagram, the warning is left out. Where that rule is
   `off`, reports nothing on the warning's line (mermaid also warns about a
@@ -159,6 +166,7 @@ differs on 13:
 | `timeline-empty-event` | A trailing `:` makes mermaid read the next line as one more event of the period |
 | `zenuml-late-alias` | New for 13, which bundles ZenUML; runs on 13 only |
 | `zenuml-empty-group` | New for 13, which bundles ZenUML; runs on 13 only |
+| `embedded-config-ignored` | New for 13, which embeds diagrams; runs on 13 only |
 
 The other 82 rules report the same on 13 as on 12.
 
@@ -182,8 +190,13 @@ The other 82 rules report the same on 13 as on 12.
 - **Frontmatter below a comment.** On 13 such a diagram is an ordinary one, so
   its own type's rules check it.
 - **Runs on 13 only.** The ZenUML rules (`zenuml-late-alias`,
-  `zenuml-empty-group`) check a diagram mermaid 12 does not bundle, so they
-  are skipped for a block 12 validates (`majors: [13]`).
+  `zenuml-empty-group`) check a diagram mermaid 12 does not bundle, and
+  `embedded-config-ignored` an embedded diagram, which 12 does not have, so
+  they are skipped for a block 12 validates (`majors: [13]`).
+- **Embedded diagrams.** A flowchart or state diagram's `mermaid <id> { ... }`
+  block is checked as a diagram of its own type, at its lines in the file,
+  and the host's rules read it as the node `<id>`; see
+  [Semantic rules](semantic-rules.md).
 - The other diagram types new in mermaid 13, `json` and `yaml`, have no
   rules; see [the diagram types table](diagram-types.md).
 

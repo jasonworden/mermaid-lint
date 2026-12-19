@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { EMBED_CONFIG_SECTIONS } from '../src/semantic/rules/embedded.js';
 import { detectDiagramType } from '../src/type-detect.js';
 import { validateWithMermaidJS as validateWithBundled } from '../src/validate.js';
 import { validateWithMermaidJS as validateWith12 } from './helpers/legacy.js';
@@ -97,7 +98,10 @@ const DIRECTIVE = '%% mermaid-lint-disable-next-line duplicate-ids: probe';
 interface Mermaid13 {
   parse(text: string, options: object): Promise<{ warnings: unknown[] }>;
   prepare(text: string): Promise<{ parse: { model: unknown } }>;
-  renderSync(text: string, options: { id: string }): { svg: string };
+  renderSync(
+    text: string,
+    options: { id: string },
+  ): { svg: string; warnings: { code: string; range?: unknown }[] };
 }
 
 let mermaid13: Promise<Mermaid13> | undefined;
@@ -1778,5 +1782,57 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
     expect(
       await drawn13('zenuml\n  group Backend { A }\n  A->B: hi'),
     ).toContain('Backend');
+  }, 30_000);
+  /** What mermaid 13 draws for a pie embedded in a flowchart. */
+  async function renderEmbedded(before: string, rows = '') {
+    const mermaid = await bundled13();
+    const pie = `${before}pie\n  "x" : 1${rows}`;
+    await mermaid.prepare(pie); // loads the inner type
+    const body = `flowchart LR\n  A --> chart\n  mermaid chart {\n${pie
+      .split('\n')
+      .map((l) => `    ${l}`)
+      .join('\n')}\n  }`;
+    await mermaid.prepare(body);
+    return {
+      body,
+      parsed: await parseWarnings13(body),
+      rendered: mermaid.renderSync(body, { id: 'probe' }).warnings,
+    };
+  }
+
+  it("returns an embedded diagram's warnings from renderSync only, at their place in the host", async () => {
+    // Why validate13.ts parses each inner diagram on the async path.
+    const { body, parsed, rendered } = await renderEmbedded('', '\n  "x" : 2');
+    expect(parsed).toEqual([]);
+    expect(rendered).toMatchObject([{ code: 'PIE_DUPLICATE_SLICE' }]);
+    const { start } = (rendered[0] as { range: { start: number } }).range;
+    expect(body.slice(0, start).split('\n')).toHaveLength(6);
+  }, 30_000);
+
+  it('drops every embedded config key but the diagram sections, warning only on render and with no position', async () => {
+    // What `embedded-config-ignored` stands on, and its list of sections.
+    const config = (key: string) => `---\nconfig:\n  ${key}: {}\n---\n`;
+    for (const key of ['theme', 'look', 'themeVariables', 'bogusKey']) {
+      const { parsed, rendered } = await renderEmbedded(config(key));
+      expect(parsed, key).toEqual([]);
+      const dropped = rendered.filter((w) => w.code === 'EMBED_CONFIG_IGNORED');
+      expect(dropped, key).toHaveLength(1);
+      expect(dropped[0].range, key).toBeUndefined();
+    }
+    for (const section of EMBED_CONFIG_SECTIONS) {
+      const { rendered } = await renderEmbedded(config(section));
+      expect(
+        rendered.map((w) => w.code),
+        section,
+      ).not.toContain('EMBED_CONFIG_IGNORED');
+    }
+  }, 60_000);
+
+  it("draws an embedded diagram's nodes apart from the host's that share their ids", async () => {
+    // Why the host's rules no longer read an inner diagram's lines.
+    const drawn = await drawn13(
+      'flowchart LR\n  A[Host] --> blk\n  mermaid blk {\n    flowchart LR\n      A[Inner] --> B\n  }',
+    );
+    expect(drawn).toEqual(expect.arrayContaining(['Host', 'Inner', 'B']));
   }, 30_000);
 });

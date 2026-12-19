@@ -394,6 +394,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'zenuml-late-alias':
     'Mermaid: a ZenUML alias is declared below the first message',
   'zenuml-empty-group': 'Mermaid: a ZenUML group has no participants',
+  'embedded-config-ignored':
+    "Mermaid: an embedded diagram's config sets a key mermaid drops",
   'require-acc-title': 'Mermaid: a diagram has no accTitle for screen readers',
   'low-contrast-style':
     'Mermaid: a classDef or style sets fill and color with too little contrast',

@@ -1,0 +1,180 @@
+import type { Rule, RuleContext, RuleFinding } from '../types.js';
+
+// Rules for a diagram embedded in another: on mermaid 13, a flowchart or
+// state diagram's `mermaid <id> {` block. The semantic pass checks each
+// inner diagram as a diagram of its own type and sets `ctx.embedded`.
+
+/**
+ * The config keys mermaid 13.0.0 keeps in an embedded diagram: one section
+ * per diagram type. Every other top-level key is dropped, with a render
+ * warning that has no position (`EMBED_CONFIG_IGNORED`) and that `parse`
+ * never returns. mermaid-behavior.test.ts pins the list.
+ */
+export const EMBED_CONFIG_SECTIONS: ReadonlySet<string> = new Set([
+  'flowchart',
+  'swimlane',
+  'agentflow',
+  'sequence',
+  'gantt',
+  'journey',
+  'timeline',
+  'class',
+  'state',
+  'er',
+  'pie',
+  'quadrantChart',
+  'xyChart',
+  'requirement',
+  'architecture',
+  'mindmap',
+  'ishikawa',
+  'treemap',
+  'kanban',
+  'gitGraph',
+  'c4',
+  'c4beta',
+  'sankey',
+  'packet',
+  'block',
+  'eventmodeling',
+  'treeView',
+  'radar',
+  'usecase',
+  'venn',
+  'wardley-beta',
+  'cynefin',
+  'railroad',
+  'json',
+  'zenuml',
+]);
+
+const unquote = (key: string): string =>
+  key.trim().replace(/^(["'])(.*)\1$/, '$2');
+
+/** The keys at the top level of a `{…}` object written in JSON or YAML flow style. */
+function topLevelKeys(text: string): string[] {
+  const keys: string[] = [];
+  let depth = 0;
+  let quote = '';
+  let key = '';
+  let reading = false;
+  for (const ch of text) {
+    if (quote !== '') {
+      if (ch === quote) quote = '';
+      if (reading) key += ch;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      if (reading) key += ch;
+    } else if (ch === '{' || ch === '[') {
+      depth++;
+      reading = depth === 1 && ch === '{';
+      key = '';
+    } else if (ch === '}' || ch === ']') {
+      depth--;
+      reading = false;
+    } else if (depth === 1 && ch === ',') {
+      reading = true;
+      key = '';
+    } else if (reading && ch === ':') {
+      if (unquote(key) !== '') keys.push(unquote(key));
+      reading = false;
+    } else if (reading) {
+      key += ch;
+    }
+  }
+  return keys;
+}
+
+const indentOf = (line: string): number =>
+  line.length - line.trimStart().length;
+
+/** `[1]` what follows `config:` on its line, a YAML comment left out. */
+const CONFIG_RE = /^config\s*:\s*(.*?)\s*(?:#.*)?$/;
+/** `[1]` a YAML block mapping key. */
+const YAML_KEY_RE = /^((?:"[^"]*"|'[^']*'|[^\s"'#:][^:#]*?))\s*:(?:\s|$)/;
+
+/** Each top-level key of the frontmatter's `config`, with its body line. */
+function frontmatterConfigKeys(lines: string[]): [string, number][] {
+  // mermaid 13 reads frontmatter below blank lines and `%%` comments too.
+  const open = lines.findIndex(
+    (l) => l.trim() !== '' && !l.trimStart().startsWith('%%'),
+  );
+  if (open === -1 || lines[open].trim() !== '---') return [];
+  const close = lines.findIndex((l, i) => i > open && l.trim() === '---');
+  if (close === -1) return [];
+  const yaml = lines.slice(open + 1, close);
+  const content = yaml.filter(
+    (l) => l.trim() !== '' && !l.trim().startsWith('#'),
+  );
+  if (content.length === 0) return [];
+  const top = Math.min(...content.map(indentOf));
+  const out: [string, number][] = [];
+  for (let i = 0; i < yaml.length; i++) {
+    if (indentOf(yaml[i]) !== top) continue;
+    const config = CONFIG_RE.exec(yaml[i].trim());
+    if (config === null) continue;
+    if (config[1].startsWith('{')) {
+      // Flow style, which may run over several lines.
+      let flow = config[1];
+      for (
+        let j = i + 1;
+        j < yaml.length && flow.split('{').length > flow.split('}').length;
+        j++
+      ) {
+        flow += ` ${yaml[j].trim()}`;
+      }
+      for (const key of topLevelKeys(flow)) out.push([key, open + i + 2]);
+      continue;
+    }
+    let child: number | undefined;
+    for (let j = i + 1; j < yaml.length; j++) {
+      const line = yaml[j];
+      if (line.trim() === '' || line.trim().startsWith('#')) continue;
+      if (indentOf(line) <= top) break;
+      child ??= indentOf(line);
+      if (indentOf(line) !== child) continue;
+      const key = YAML_KEY_RE.exec(line.trim());
+      if (key !== null) out.push([unquote(key[1]), open + j + 2]);
+    }
+  }
+  return out;
+}
+
+/** `[1]` the object a `%%{init: …}%%` or `%%{initialize: …}%%` directive sets. */
+const DIRECTIVE_RE = /^\s*%%\{\s*(?:init|initialize)\s*:\s*(\{.*\})\s*\}%%\s*$/;
+
+/** Each top-level key an `init` directive sets, with its body line. */
+function directiveConfigKeys(lines: string[]): [string, number][] {
+  const out: [string, number][] = [];
+  lines.forEach((line, i) => {
+    const directive = DIRECTIVE_RE.exec(line);
+    if (directive === null) return;
+    for (const key of topLevelKeys(directive[1])) out.push([key, i + 1]);
+  });
+  return out;
+}
+
+export const embeddedConfigIgnored: Rule = {
+  id: 'embedded-config-ignored',
+  appliesTo: () => true,
+  evaluate: ({ block, embedded }: RuleContext) => {
+    if (!embedded) return [];
+    // The raw body: the semantic pass hands rules `lines` with the
+    // frontmatter blanked.
+    const lines = block.body.split('\n');
+    const findings: RuleFinding[] = [];
+    for (const [key, line] of [
+      ...frontmatterConfigKeys(lines),
+      ...directiveConfigKeys(lines),
+    ]) {
+      if (EMBED_CONFIG_SECTIONS.has(key)) continue;
+      findings.push({
+        message: `this embedded diagram's config sets "${key}", which mermaid 13 drops when it draws the diagram: an embedded diagram keeps only the config section of a diagram type (such as "pie" or "flowchart").`,
+        line,
+      });
+    }
+    return findings;
+  },
+};

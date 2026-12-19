@@ -312,6 +312,40 @@ describe('line citations in messages', () => {
     expect(found[0].message).toContain('first on line 9');
   });
 
+  it('cites file lines for a ZenUML late alias and inside an embedded diagram', async () => {
+    // An embedded diagram is checked as a block of its own, whose body
+    // starts below the host's `mermaid <id> {` line; both its finding's
+    // position and the line its message names are the file's. The
+    // `PIE_DUPLICATE_SLICE` mermaid also returns there is left out, as
+    // `pie-duplicate-label` reports that line.
+    const text = [
+      '# Title',
+      '',
+      '```mermaid',
+      'flowchart LR',
+      '  A --> chart',
+      '  mermaid chart {',
+      '    pie',
+      '      "x" : 1',
+      '      "x" : 2',
+      '  }',
+      '```',
+      '',
+      '```mermaid',
+      'zenuml',
+      '  A->B: hi',
+      '  B as Bob',
+      '```',
+    ].join('\n');
+    const diags = await lintMarkdown('embedded.md', text);
+    expect(
+      diags.map((d) => [d.ruleId, d.line, /line (\d+)/.exec(d.message)?.[1]]),
+    ).toEqual([
+      ['pie-duplicate-label', 9, '8'],
+      ['zenuml-late-alias', 16, '15'],
+    ]);
+  });
+
   it('cites the file line for an ishikawa duplicate sibling', async () => {
     // The offset table below cannot catch `fileLine` handed the wrong variable
     // — a wrong line still shifts by the offset — so the citing ishikawa rule

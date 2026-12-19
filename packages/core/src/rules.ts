@@ -139,6 +139,7 @@ export type RuleId =
   | 'railroad-duplicate-rule'
   | 'zenuml-late-alias'
   | 'zenuml-empty-group'
+  | 'embedded-config-ignored'
   | 'require-acc-title'
   | 'low-contrast-style'
   | 'mermaid-warnings';
@@ -182,6 +183,7 @@ export type RuleDocsScope =
   | 'classDiagram'
   | 'C4Context'
   | 'erDiagram'
+  | 'embedded diagrams'
   | 'eventmodeling'
   | 'flowchart / graph / classDiagram / stateDiagram / erDiagram / requirementDiagram / block-beta / treemap-beta / swimlane-beta / usecase-beta / agentflow'
   | 'flowchart / graph'
@@ -1299,6 +1301,15 @@ export const RULE_METADATA = {
     description:
       'A ZenUML `group` with no participants; mermaid 13 does not draw it',
     docsScope: 'zenuml',
+    majors: [13],
+  },
+  // Embedded diagrams (`mermaid <id> { ... }` in a flowchart or state
+  // diagram) are new in mermaid 13.
+  'embedded-config-ignored': {
+    defaultSeverity: 'warn',
+    description:
+      "An embedded diagram's config setting anything but a diagram type's section (`theme`, `look`, …); mermaid 13 drops it, warning only when it draws the diagram",
+    docsScope: 'embedded diagrams',
     majors: [13],
   },
   'require-acc-title': {

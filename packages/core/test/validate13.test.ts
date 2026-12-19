@@ -326,6 +326,48 @@ describe("mermaid 13's warnings", () => {
       (await lintMarkdown12('a.mmd', styleTypo)).map((d) => d.ruleId),
     ).not.toContain('mermaid-warnings');
   });
+
+  // mermaid 13.0.0's `parse` returns no warning of an embedded diagram,
+  // where `renderSync` returns them at their place in the host (pinned in
+  // mermaid-behavior.test.ts). So the async path parses each inner diagram
+  // itself, and both paths report the same.
+  it("returns an embedded diagram's warnings at their place in the host, nested ones too", async () => {
+    const { mermaid } = await host().loadMermaid(BUNDLED);
+    const body = [
+      'flowchart LR',
+      '  mermaid outer {',
+      '    flowchart TB',
+      '      style ghost fill:#cfc',
+      '      mermaid chart {',
+      '        pie',
+      '          "x" : 1',
+      '          "x" : 2',
+      '      }',
+      '  }',
+      '  mermaid folded {',
+      '    pie',
+      '      "y" : 1',
+      '      "y" : 2',
+      '  }',
+      '  folded@{ view: collapsed }',
+      '',
+    ].join('\n');
+    const verdict = await validateWithMermaid13(mermaid, body);
+    expect(verdict.ok && verdict.warnings).toMatchObject([
+      { code: 'STYLE_UNKNOWN_NODE', line: 4, col: 13 },
+      { code: 'PIE_DUPLICATE_SLICE', line: 8, col: 11 },
+    ]);
+    // A folded block is drawn as its node alone, and warns about nothing.
+    const rendered = (
+      mermaid as unknown as {
+        renderSync(text: string): { warnings: { code: string }[] };
+      }
+    ).renderSync(body);
+    expect(rendered.warnings.map((w) => w.code).sort()).toEqual([
+      'PIE_DUPLICATE_SLICE',
+      'STYLE_UNKNOWN_NODE',
+    ]);
+  });
 });
 
 // One test per entry: the warning names a defect one of mermaid-lint's own
