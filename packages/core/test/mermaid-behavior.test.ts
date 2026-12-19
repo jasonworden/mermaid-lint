@@ -2338,6 +2338,49 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
     expect(await drawn13('C4Context\n  Person(a, "direction LR")')).toContain(
       'direction LR',
     );
+    // The state and ER lexers are case-insensitive, so any case is read
+    // there; flowchart and class read the rule as written.
+    const relationships = (b: string) =>
+      onBoth(
+        b,
+        async (body) =>
+          (
+            await probeDb<{ getRelationships(): unknown[] }>(body)
+          ).getRelationships().length,
+        async (body) =>
+          (await model13<{ relationships: unknown[] }>(body)).relationships
+            .length,
+      );
+    for (const label of ['Direction LR here', 'direction lr', 'DIRECTION Lr']) {
+      expect(
+        await relationships(`erDiagram\n  C ||--o{ D : "${label}"`),
+        label,
+      ).toBe(0);
+    }
+    for (const line of [
+      'X : going direction lr',
+      'X : going Direction LR text',
+      'Direction LR text',
+    ]) {
+      const body = `stateDiagram-v2\n  ${line}\n  Y : ok`;
+      expect(
+        (await probeDb<{ getDirection(): string }>(body)).getDirection(),
+        line,
+      ).toBe('LR');
+      expect((await model13<{ direction: string }>(body)).direction).toBe('LR');
+      expect(await drawn13(body), line).not.toContain(
+        line.replace(/^X : /, ''),
+      );
+    }
+    expect(
+      await drawn13('classDiagram\n  class A["go Direction LR"]'),
+    ).toContain('go Direction LR');
+    // A crow's foot opens no entity block: a line below it is read the same.
+    expect(
+      await relationships(
+        'erDiagram\n  A ||--o{ B : places\n  C ||--|| D : "see direction LR"',
+      ),
+    ).toBe(1);
   }, 60_000);
   it('reads an accDescr block to the first `}` (unclosed-acc-descr)', async () => {
     // "never closed, so mermaid draws nothing after it: every line below is
@@ -2408,6 +2451,25 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
       { code: 'XYCHART_UNCLOSED_DESCRIPTION' },
     ]);
     expect((await validateWith12(xy)).ok).toBe(true);
+  }, 60_000);
+  it('draws a %% run straight on from text, and reads %% in axisFormat as d3 does (trailing-comment-drawn)', async () => {
+    // The rule leaves these alone: the text is drawn as written, and in a
+    // gantt axisFormat `%%` is d3's literal percent.
+    for (const [body, text] of [
+      ['sequenceDiagram\n  A->>B: 50%% done', '50%% done'],
+      [
+        'sequenceDiagram\n  A->>B: see https://x.io/a%%20b',
+        'https://x.io/a%%20b',
+      ],
+      ['stateDiagram-v2\n  A : 50%% done', '50%% done'],
+    ]) {
+      expect((await drawn13(body)).join('|'), body).toContain(text);
+    }
+    expect(
+      await drawn13(
+        'gantt\n  dateFormat YYYY-MM-DD\n  axisFormat %d%%\n  section S\n  T :a, 2024-01-01, 3d',
+      ),
+    ).toContain('01%');
   }, 60_000);
   it('draws a trailing `%%` comment after text that runs to the end of the line (trailing-comment-drawn)', async () => {
     // "mermaid draws `%% c` as part of this line's text" / "reads `%% c` and
@@ -2528,6 +2590,14 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
           ),
       ),
     ).toEqual(['ello']);
+    // A second `:` in a note's text is an error on both majors, spaced or
+    // not, so the rule leaves that line to the syntax error.
+    for (const body of [
+      'stateDiagram-v2\n  A --> B\n  note right of A:12:30',
+      'stateDiagram-v2\n  A --> B\n  note right of A: 12:30',
+    ]) {
+      expect((await validateWithMermaidJS(body)).ok, body).toBe(false);
+    }
   }, 60_000);
   it('ignores gantt excludes words other than weekends, day names and dates (gantt-ignored-exclude)', async () => {
     // "mermaid ignores `weekend` in this `excludes` list, so the schedule
@@ -2650,6 +2720,29 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
     expect(await links('link A: Docs @https://example.com')).toEqual({
       Docs: 'https://example.com',
     });
+    // "has no label before its `@`, so mermaid draws its menu entry as ...".
+    expect(await links('link A: @ https://example.com')).toEqual({
+      '@ https://example.co': 'https://example.com',
+    });
+  }, 60_000);
+  it('reads `link` before an arrow as a participant (sequence-link-label-cut)', async () => {
+    // The lexer takes `link` for the keyword only before blanks and a
+    // character outside `[^/\\+()<>:\n,;\s-]`, so these lines are messages
+    // from a participant named `link`, their text drawn as written.
+    for (const [arrow, text] of [
+      ['->>', 'see https://x.io'],
+      ['-)', 'Visit@https://x.io'],
+    ]) {
+      const body = `sequenceDiagram\n  participant link\n  link ${arrow} B: ${text}`;
+      expect(await drawn13(body), body).toContain(text);
+      const db = await probeDb<{
+        getMessages(): { from: string; message: string }[];
+      }>(body);
+      expect(
+        db.getMessages().map((m) => [m.from, m.message]),
+        body,
+      ).toContainEqual(['link', text]);
+    }
   }, 60_000);
 });
 

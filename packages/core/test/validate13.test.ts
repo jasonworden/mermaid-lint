@@ -160,6 +160,16 @@ describe('what --fix would write, on mermaid 13', () => {
     expect(d.fixable).toBeUndefined();
   });
 
+  it("marks only a syntax fix: a rule's fix follows that rule's setting", async () => {
+    // `keyword-case-ignored` would rewrite this line, but only where that
+    // rule is on, which the syntax error cannot know: its own finding
+    // carries that fix.
+    const [d] = await bundled('a.mmd', 'xychart Horizontal ]\n  bar [1]\n');
+    expect(d.line).toBe(1);
+    expect(d.suggestion).toBeUndefined();
+    expect(d.fixable).toBeUndefined();
+  });
+
   it('adds neither field when the fix is on another line than the error', async () => {
     // The error is the unclosed label on line 2; the fixer would only touch
     // the arrow on line 3, which mermaid 13 never got to.

@@ -21,7 +21,12 @@ import { runDoctor } from './doctor.js';
 import { runFix } from './fix.js';
 import { runFmt } from './fmt.js';
 import { type Engine, lintContent } from './lint-file.js';
-import { runJsonMode, runSarifMode, version } from './machine-report.js';
+import {
+  mermaidMajor,
+  runJsonMode,
+  runSarifMode,
+  version,
+} from './machine-report.js';
 import { type StdinEntry, prepareRun } from './setup.js';
 import {
   addFile,
@@ -365,10 +370,13 @@ async function main(argv: string[]): Promise<number> {
   }
 
   if (args.fix) {
+    // A rule-backed fix follows its rule, as the lint below reads it.
+    const fixRules = { rules, major: mermaidMajor(engine) };
     if (stdinEntry) {
       const fixed = fixText(stdinEntry.content, {
         path: stdinEntry.lintPath,
         fences,
+        ...fixRules,
       });
       process.stdout.write(fixed);
       return 0;
@@ -380,7 +388,7 @@ async function main(argv: string[]): Promise<number> {
       } catch {
         continue;
       }
-      const fixed = fixText(content, { path: file, fences });
+      const fixed = fixText(content, { path: file, fences, ...fixRules });
       if (fixed !== content) {
         writeFileSync(file, fixed, 'utf8');
         process.stderr.write(`fixed: ${file}\n`);

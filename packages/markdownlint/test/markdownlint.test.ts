@@ -487,44 +487,104 @@ describe('@mermaid-lint/markdownlint — autofix (--fix)', () => {
     );
   });
 
-  it('rewrites a gantt excludes word mermaid ignores', async () => {
-    const input =
-      '```mermaid\ngantt\n  excludes weekend\n  T : 2024-01-04, 4d\n```\n';
-    expect(await fix(input)).toBe(
+  /** Lint with the given rules, then apply markdownlint's fixes. */
+  async function fixWith(content: string, ruleList: Rule[]): Promise<string> {
+    const result = await lintWith(content, ruleList);
+    return applyFixes(content, result['test.md']);
+  }
+
+  // A rule-backed fix rides on its own rule's finding: with that rule
+  // registered it applies, with the syntax rule alone it does not.
+  const RULE_FIXES: [string, string, string][] = [
+    [
+      'gantt-ignored-exclude',
+      '```mermaid\ngantt\n  excludes weekend\n  T : 2024-01-04, 4d\n```\n',
       '```mermaid\ngantt\n  excludes weekends\n  T : 2024-01-04, 4d\n```\n',
-    );
-  });
-
-  it('rewrites the case of a word mermaid ignores', async () => {
-    const input =
-      '```mermaid\n%%{INIT: {"theme": "forest"}}%%\nflowchart LR\n  A --> B\n```\n';
-    expect(await fix(input)).toBe(
+    ],
+    [
+      'keyword-case-ignored',
+      '```mermaid\n%%{INIT: {"theme": "forest"}}%%\nflowchart LR\n  A --> B\n```\n',
       '```mermaid\n%%{init: {"theme": "forest"}}%%\nflowchart LR\n  A --> B\n```\n',
-    );
-  });
-
-  it('puts the @ into a sequence link', async () => {
-    const input =
-      '```mermaid\nsequenceDiagram\n  participant A\n  link A: Docs https://x.io\n```\n';
-    expect(await fix(input)).toBe(
+    ],
+    [
+      'sequence-link-label-cut',
+      '```mermaid\nsequenceDiagram\n  participant A\n  link A: Docs https://x.io\n```\n',
       '```mermaid\nsequenceDiagram\n  participant A\n  link A: Docs @ https://x.io\n```\n',
-    );
-  });
-
-  it('puts a space after a state note colon', async () => {
-    const input =
-      '```mermaid\nstateDiagram-v2\n  A --> B\n  note left of A:hello\n```\n';
-    expect(await fix(input)).toBe(
+    ],
+    [
+      'state-truncated-text',
+      '```mermaid\nstateDiagram-v2\n  A --> B\n  note left of A:hello\n```\n',
       '```mermaid\nstateDiagram-v2\n  A --> B\n  note left of A: hello\n```\n',
-    );
+    ],
+  ];
+
+  it("attaches a rule-backed fix to that rule's own finding", async () => {
+    for (const [id, input, fixed] of RULE_FIXES) {
+      const rule = rules[id as keyof typeof rules];
+      expect(await fixWith(input, [rules.syntax, rule]), id).toBe(fixed);
+      const errors = (await lintWith(input, [rules.syntax, rule]))['test.md'];
+      expect(
+        errors.map((e) => [e.ruleNames[0], e.fixInfo !== null]),
+        id,
+      ).toEqual([[`mermaid-${id}`, true]]);
+      expect(errors[0].errorDetail, id).toContain('(run with --fix)');
+    }
   });
 
-  it('puts the # into a quadrant colour', async () => {
+  it('offers no rule-backed fix through mermaid-syntax, or with the rule left out', async () => {
+    for (const [id, input] of RULE_FIXES) {
+      // The diagram is valid: the syntax check reports nothing at all.
+      expect((await lintWith(input, [rules.syntax]))['test.md'], id).toEqual(
+        [],
+      );
+      expect(await fixWith(input, [rules.syntax]), id).toBe(input);
+      expect(
+        await fixWith(
+          input,
+          recommended.filter((r) => r !== rules[id as keyof typeof rules]),
+        ),
+        id,
+      ).toBe(input);
+    }
+  });
+
+  it('offers no rule-backed fix on a line a directive suppresses', async () => {
+    const input =
+      '```mermaid\nstateDiagram-v2\n  A --> B\n  %% mermaid-lint-disable-next-line state-truncated-text: meant\n  note left of A:hello\n```\n';
+    const ruleList = [
+      rules.syntax,
+      rules['state-truncated-text'],
+      rules['suppression-unused'],
+    ];
+    expect((await lintWith(input, ruleList))['test.md']).toEqual([]);
+    expect(await fixWith(input, ruleList)).toBe(input);
+  });
+
+  it("puts the # into a quadrant colour on mermaid 12 only, on the rule's own finding", async () => {
     const input =
       '```mermaid\nquadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.3, 0.5] color: f00\n```\n';
-    expect(await fix(input)).toBe(
-      '```mermaid\nquadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.3, 0.5] color: #f00\n```\n',
-    );
+    const rule = rules['quadrant-color-without-hash'];
+    // mermaid 13 draws the colour: no finding, no fix.
+    expect(await fixWith(input, [rules.syntax, rule])).toBe(input);
+    const dir = await makeMermaidProject({
+      version: '12.9.0',
+      accept: 'quadrantChart',
+    });
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    try {
+      const config = {
+        'mermaid-quadrant-color-without-hash': { mermaid: 'project' },
+      };
+      const result = await lintWith(input, [rules.syntax, rule], config);
+      expect(
+        result['test.md'].map((e) => [e.ruleNames[0], e.fixInfo !== null]),
+      ).toEqual([['mermaid-quadrant-color-without-hash', true]]);
+      expect(applyFixes(input, result['test.md'])).toBe(
+        input.replace('f00', '#f00'),
+      );
+    } finally {
+      cwd.mockRestore();
+    }
   });
 
   it('fixes every bad line in one pass (multiple arrows)', async () => {

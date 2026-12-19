@@ -1401,6 +1401,38 @@ describe('fixMermaid', () => {
     expect(result.validation.ok).toBe(false);
   });
 
+  it("follows the config's rules for a rule-backed fix, as --fix does", async () => {
+    const diagram =
+      '%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n    A --> B\n';
+    const fixed = diagram.replace('INIT', 'init');
+    expect((await fixMermaid({ diagram })).fixed).toBe(fixed);
+    expect((await tidyMermaid({ diagram })).text).toBe(fixed);
+    const off = { rules: { 'keyword-case-ignored': 'off' as const } };
+    expect((await fixMermaid({ diagram }, off)).changed).toBe(false);
+    expect((await tidyMermaid({ diagram }, off)).changed).toBe(false);
+    expect((await fixMermaid({ diagram }, { semantic: false })).changed).toBe(
+      false,
+    );
+  });
+
+  it("applies a mermaid-12-only rule's fix on the project's mermaid 12 alone", async () => {
+    const diagram =
+      'quadrantChart\n    x-axis Low --> High\n    y-axis Low --> High\n    A: [0.3, 0.5] color: f00\n';
+    const input = { diagram, path: 'a.mmd' };
+    expect((await fixMermaid(input)).changed).toBe(false);
+    expect((await tidyMermaid(input)).changed).toBe(false);
+    const v12 = {
+      from: 'project' as const,
+      baseDir: await makeMermaidProject({
+        version: '12.9.0',
+        accept: 'quadrantChart',
+      }),
+    };
+    const fixed = diagram.replace('f00', '#f00');
+    expect((await fixMermaid(input, {}, v12)).fixed).toBe(fixed);
+    expect((await tidyMermaid(input, {}, v12)).text).toBe(fixed);
+  });
+
   it('fixes no block in a fence the config does not recognize', async () => {
     const result = await fixMermaid(
       { diagram: TILDE },

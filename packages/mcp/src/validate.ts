@@ -2,6 +2,7 @@ import {
   type Diagnostic,
   type MermaidLintConfig,
   type MermaidSource,
+  type ResolvedRules,
   extractMermaidBlocks,
   lintDocument,
   resolveRules,
@@ -122,6 +123,17 @@ export function documentPath(text: string, path?: string): string {
  *   that were checked.
  * @public
  */
+/**
+ * The resolved rules a project's config sets, as every tool reads them: the
+ * verdict's, and the rule-backed fixes' of `fix_mermaid` and `tidy_mermaid`.
+ */
+export function configRules(config: MermaidLintConfig): ResolvedRules {
+  return resolveRules({
+    rules: config.rules,
+    semantic: config.semantic === false ? false : undefined,
+  });
+}
+
 export async function validateMermaid(
   input: ValidateInput,
   config: MermaidLintConfig = {},
@@ -134,10 +146,7 @@ export async function validateMermaid(
     path,
     diagram,
     { fences: config.fences, mermaid, render: config.render },
-    resolveRules({
-      rules: config.rules,
-      semantic: config.semantic === false ? false : undefined,
-    }),
+    configRules(config),
   );
   // The order `lintMarkdown` returns: each block's findings, then the
   // document's.

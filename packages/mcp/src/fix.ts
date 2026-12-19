@@ -2,9 +2,11 @@ import {
   type MermaidLintConfig,
   type MermaidSource,
   fixText,
+  mermaidMajorOf,
 } from '@mermaid-lint/core';
 import {
   type ValidateResult,
+  configRules,
   documentPath,
   validateMermaid,
 } from './validate.js';
@@ -103,8 +105,10 @@ function diffLines(src: string, fixed: string): FixChange[] {
  *
  * The fixes are the mechanical ones `--fix` makes: flowchart `->` arrows
  * become `-->`, sequence messages missing a colon get one, and a fence left
- * open is closed. Anything else is left as it is and still reported in
- * `validation`.
+ * open is closed; and the rule-backed ones (core's `FIXABLE_RULE_IDS`),
+ * each where its rule would report under the config's `rules` and the
+ * text's suppression directives. Anything else is left as it is and still
+ * reported in `validation`.
  *
  * @param input - The source to fix, and whether warnings fail the verdict.
  * @param config - A project's mermaid-lint config, already checked with
@@ -122,7 +126,12 @@ export async function fixMermaid(
 ): Promise<FixResult> {
   const { diagram, strict } = input;
   const path = documentPath(diagram, input.path);
-  const fixed = fixText(diagram, { path, fences: config.fences });
+  const fixed = fixText(diagram, {
+    path,
+    fences: config.fences,
+    rules: configRules(config),
+    major: mermaidMajorOf(mermaid),
+  });
   return {
     fixed,
     changed: fixed !== diagram,

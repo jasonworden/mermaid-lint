@@ -430,14 +430,23 @@ describe('mermaid-lint CLI', () => {
       },
     );
 
-    // A keyword that is a plain word can open a sentence: two or more words
-    // of prose after it make the text Markdown, unless the first is one a
-    // header takes before free text (`title`).
+    // A keyword that is a plain word can open a sentence or a heading: any
+    // text after it but what mermaid 13 reads on that header (a direction, a
+    // title, ...) makes the text Markdown.
     it.each([
       'packet loss was high\n\nThe router dropped them.\n',
       'info about the release\n\nIt ships today.\n',
       'pie charts are hard to read.\n',
       'timeline of events, in order\n',
+      'treemap layouts: an overview\n',
+      'venn diagrams - a primer\n',
+      'kanban (a method)\n',
+      'architecture decisions\n',
+      'mindmap ideas\n',
+      'railroad history\n',
+      'gantt charts — explained\n',
+      'venn & euler\n',
+      'packet loss\n  0-15: "Src"\n',
     ])('reads %j as Markdown', (text) => {
       const r = runWithStdin(['-'], '.', text);
       expect(r.status).toBe(0);
@@ -447,8 +456,11 @@ describe('mermaid-lint CLI', () => {
     it.each([
       ['a title', 'pie title Pets adopted by volunteers\n  "Dogs" : 386\n'],
       ['a direction', 'flowchart LR\n  A-->B\n'],
-      ['diagram punctuation', 'graph TD; A-->B\n'],
-      ['one stray word', 'packet loss\n  0-15: "Src"\n'],
+      ['statements after a `;`', 'graph TD; A-->B\n'],
+      ['a comment', 'packet %% fields\n  0-15: "Src"\n'],
+      ['showData', 'pie showData\n  "Dogs" : 386\n'],
+      ['an orientation', 'xychart horizontal\n  x-axis [a, b]\n  bar [1, 2]\n'],
+      ['nothing', 'venn\n  set A\n  set B\n'],
     ])('reads a header with %s after the keyword as a diagram', (_, text) => {
       const r = runWithStdin(['-'], '.', text);
       expect(r.stderr).toContain('checked 1 diagram');

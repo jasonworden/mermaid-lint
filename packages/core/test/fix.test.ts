@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fixBlockBody, fixText } from '../src/fix.js';
+import { FIXABLE_RULE_IDS, fixBlockBody, fixText } from '../src/fix.js';
+import { resolveRules } from '../src/rules.js';
 
 describe('fixText', () => {
   describe('unclosed fence', () => {
@@ -442,6 +443,9 @@ describe('sequence link @ (via fixBlockBody)', () => {
     }
     for (const line of [
       'link A: https://example.com',
+      'link A: @ https://example.com',
+      'link ->> A: see https://example.com',
+      'link -) A: Visit@https://example.com',
       'link A: Docs example.com',
       'link A: Docs @ https://example.com',
       '%% link A: Docs https://example.com',
@@ -457,20 +461,47 @@ describe('sequence link @ (via fixBlockBody)', () => {
 });
 
 describe('quadrant colour without # (via fixBlockBody)', () => {
-  it('puts the # into a point or class colour, keeping the line count', () => {
+  // quadrant-color-without-hash runs on mermaid 12 only, and so does its fix.
+  const V12 = { major: 12 } as const;
+
+  it('puts the # into a point or class colour on mermaid 12, keeping the line count', () => {
     const body =
       'quadrantChart\n  x-axis Low --> High\n  classDef hot color: ff0000, stroke-color: 0f0, stroke-width: 2px\n  A: [0.3, 0.5] radius: 10, color: f00\n  B:::hot: [0.6, 0.2]';
-    const fixed = fixBlockBody(body);
+    const fixed = fixBlockBody(body, V12);
     expect(fixed).toBe(
       'quadrantChart\n  x-axis Low --> High\n  classDef hot color: #ff0000, stroke-color: #0f0, stroke-width: 2px\n  A: [0.3, 0.5] radius: 10, color: #f00\n  B:::hot: [0.6, 0.2]',
     );
     expect(fixed.split('\n')).toHaveLength(body.split('\n').length);
-    expect(fixBlockBody(fixed)).toBe(fixed);
+    expect(fixBlockBody(fixed, V12)).toBe(fixed);
+  });
+
+  it('leaves the colour alone on mermaid 13, which draws it, and where the rule is off or suppressed', () => {
+    const body =
+      'quadrantChart\n  x-axis Low --> High\n  A: [0.3, 0.5] color: f00';
+    expect(fixBlockBody(body)).toBe(body);
+    expect(fixBlockBody(body, { major: 13 })).toBe(body);
+    expect(
+      fixBlockBody(body, {
+        major: 12,
+        rules: resolveRules({
+          rules: { 'quadrant-color-without-hash': 'off' },
+        }),
+      }),
+    ).toBe(body);
+    const suppressed =
+      'quadrantChart\n  %% mermaid-lint-disable-next-line quadrant-color-without-hash: meant\n  A: [0.3, 0.5] color: f00\n  B: [0.6, 0.2] color: 0f0';
+    expect(fixBlockBody(suppressed, V12)).toBe(
+      suppressed.replace('0f0', '#0f0'),
+    );
+    expect(fixText(`${body}\n`, { path: 'a.mmd' })).toBe(`${body}\n`);
+    expect(fixText(`${body}\n`, { path: 'a.mmd', major: 12 })).toBe(
+      `${body.replace('f00', '#f00')}\n`,
+    );
   });
 
   it('keeps CRLF, comments, labels, frontmatter and other types as they are', () => {
     expect(
-      fixBlockBody('quadrantChart\r\n  A: [0.3, 0.5] color: f00\r\n'),
+      fixBlockBody('quadrantChart\r\n  A: [0.3, 0.5] color: f00\r\n', V12),
     ).toBe('quadrantChart\r\n  A: [0.3, 0.5] color: #f00\r\n');
     for (const body of [
       'quadrantChart\n  %% A: [0.3, 0.5] color: f00',
@@ -481,14 +512,145 @@ describe('quadrant colour without # (via fixBlockBody)', () => {
       'quadrantChart\n  x-axis color: abc --> High',
       'flowchart LR\n  A: [0.3, 0.5] color: f00',
     ]) {
-      expect(fixBlockBody(body)).toBe(body);
+      expect(fixBlockBody(body, V12)).toBe(body);
     }
     expect(
       fixBlockBody(
         '---\ntitle: "A: [0.3, 0.5] color: f00"\n---\nquadrantChart\n  A: [0.3, 0.5] color: f00',
+        V12,
       ),
     ).toBe(
       '---\ntitle: "A: [0.3, 0.5] color: f00"\n---\nquadrantChart\n  A: [0.3, 0.5] color: #f00',
     );
+  });
+});
+
+describe('rule-backed fixes follow their rule', () => {
+  const INIT = '%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n  A -> B';
+  const NOTE = 'stateDiagram-v2\n  A --> B\n  note left of A:hi';
+
+  it('names the rules with a fix', () => {
+    expect([...FIXABLE_RULE_IDS].sort()).toEqual([
+      'gantt-ignored-exclude',
+      'keyword-case-ignored',
+      'quadrant-color-without-hash',
+      'sequence-link-label-cut',
+      'state-truncated-text',
+    ]);
+  });
+
+  it('applies them under the default rule set when given no options', () => {
+    expect(fixBlockBody(INIT)).toBe(
+      '%%{init: {"theme":"forest"}}%%\nflowchart LR\n  A --> B',
+    );
+    expect(fixBlockBody(NOTE)).toBe(
+      'stateDiagram-v2\n  A --> B\n  note left of A: hi',
+    );
+  });
+
+  it('leaves them out for a rule that is off, keeping the syntax fixes', () => {
+    const rules = resolveRules({ rules: { 'keyword-case-ignored': 'off' } });
+    expect(fixBlockBody(INIT, { rules })).toBe(
+      '%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n  A --> B',
+    );
+    expect(
+      fixBlockBody(INIT, { rules: resolveRules({ semantic: false }) }),
+    ).toBe('%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n  A --> B');
+    expect(fixText(`\`\`\`mermaid\n${INIT}\n\`\`\`\n`, { rules })).toBe(
+      '```mermaid\n%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n  A --> B\n```\n',
+    );
+    expect(fixText(`${INIT}\n`, { path: 'a.mmd', rules })).toBe(
+      '%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n  A --> B\n',
+    );
+  });
+
+  it('leaves them out on a line a directive suppresses', () => {
+    const nextLine =
+      'stateDiagram-v2\n  A --> B\n  %% mermaid-lint-disable-next-line state-truncated-text: meant\n  note left of A:hi\n  note right of B:yo';
+    expect(fixBlockBody(nextLine)).toBe(nextLine.replace('B:yo', 'B: yo'));
+    const range =
+      'stateDiagram-v2\n  %% mermaid-lint-disable state-truncated-text: meant\n  note left of A:hi\n  %% mermaid-lint-enable state-truncated-text\n  note right of B:yo';
+    expect(fixBlockBody(range)).toBe(range.replace('B:yo', 'B: yo'));
+    // A directive naming another rule holds nothing back.
+    const other =
+      'stateDiagram-v2\n  %% mermaid-lint-disable-next-line state-self-transition: meant\n  note left of A:hi';
+    expect(fixBlockBody(other)).toBe(other.replace('A:hi', 'A: hi'));
+    // A Markdown file-scope directive, read by fixText.
+    const md = `<!-- mermaid-lint-disable-file state-truncated-text: meant -->\n\n\`\`\`mermaid\n${NOTE}\n\`\`\`\n`;
+    expect(fixText(md)).toBe(md);
+  });
+
+  it('applies only error-severity rules with errorsOnly', () => {
+    expect(fixBlockBody(INIT, { errorsOnly: true })).toBe(
+      '%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n  A --> B',
+    );
+    expect(fixBlockBody(NOTE, { errorsOnly: true })).toBe(
+      'stateDiagram-v2\n  A --> B\n  note left of A: hi',
+    );
+  });
+
+  it('applies the rule-backed fixes alone with syntax off', () => {
+    expect(fixBlockBody(INIT, { syntax: false })).toBe(
+      '%%{init: {"theme":"forest"}}%%\nflowchart LR\n  A -> B',
+    );
+  });
+});
+
+describe('rule-backed fixes read the type and the lines their rule reads', () => {
+  it('reads a keyword without its -beta as the rules do', () => {
+    // `venn` is `venn-beta` to the rules, and to their fixes.
+    expect(fixBlockBody('venn\n  set A\n  style A Fill:red\n')).toBe(
+      'venn\n  set A\n  style A fill:red\n',
+    );
+  });
+
+  it('leaves a state note with a second colon to the syntax error', () => {
+    const body = 'stateDiagram-v2\n  A --> B\n  note right of A:12:30';
+    expect(fixBlockBody(body)).toBe(body);
+  });
+
+  const host = (inner: string) =>
+    `flowchart LR\n  A --> chart\n  mermaid chart {\n${inner}\n  }\n  B -> C\n`;
+
+  it("fixes an embedded diagram with its own type's fixes, at the host's lines", () => {
+    expect(
+      fixBlockBody(
+        host('    stateDiagram-v2\n      X --> Y\n      note left of X:hi'),
+      ),
+    ).toBe(
+      host(
+        '    stateDiagram-v2\n      X --> Y\n      note left of X: hi',
+      ).replace('B -> C', 'B --> C'),
+    );
+    // A flowchart inside a state diagram gets the arrow fix.
+    expect(
+      fixBlockBody(
+        'stateDiagram-v2\n  A --> chart\n  mermaid chart {\n    flowchart LR\n      M -> N\n  }\n',
+      ),
+    ).toBe(
+      'stateDiagram-v2\n  A --> chart\n  mermaid chart {\n    flowchart LR\n      M --> N\n  }\n',
+    );
+  });
+
+  it("never gives an embedded diagram its host's fixes", () => {
+    // `P->Q` is a sequence arrow, not a flowchart one.
+    const body = host('    sequenceDiagram\n      P->Q: hi');
+    expect(fixBlockBody(body)).toBe(body.replace('B -> C', 'B --> C'));
+  });
+
+  it('honors a directive inside an embedded diagram, and leaves a folded one alone', () => {
+    const suppressed = host(
+      '    stateDiagram-v2\n      %% mermaid-lint-disable-next-line state-truncated-text: meant\n      note left of X:hi',
+    );
+    expect(fixBlockBody(suppressed)).toBe(
+      suppressed.replace('B -> C', 'B --> C'),
+    );
+    const folded = `${host('    stateDiagram-v2\n      note left of X:hi')}  chart@{ view: collapsed }\n`;
+    expect(fixBlockBody(folded)).toBe(folded.replace('B -> C', 'B --> C'));
+  });
+
+  it('reads no embedded diagram on mermaid 12', () => {
+    const body = host('    sequenceDiagram\n      P->Q: hi');
+    expect(fixBlockBody(body, { major: 12 })).toContain('P-->Q');
   });
 });

@@ -246,16 +246,28 @@ const LEXED_DIRECTIONS: Record<DirectionFamily, readonly string[]> = {
 };
 
 /**
+ * The families whose lexer is case-insensitive (`%options case-insensitive`
+ * in mermaid 12's state and ER grammars, kept by 13.0.0), so `Direction lr`
+ * is read there too. The flowchart and class lexers match the rule as
+ * written.
+ */
+const CASE_INSENSITIVE_DIRECTION: ReadonlySet<DirectionFamily> = new Set([
+  'state',
+  'er',
+]);
+
+/**
  * The direction mermaid's `.*direction\s+XX[^\n]*` rule reads in `text`, or
- * `null`. Case-sensitive and bounded on neither side, as the rule is:
- * `mydirection LRX` matches too.
+ * `null`. Bounded on neither side, as the rule is: `mydirection LRX` matches
+ * too. Case-sensitive where the family's lexer is.
  */
 function lexedDirection(
   text: string,
   family: DirectionFamily,
 ): { dir: string; at: number } | null {
+  const flags = CASE_INSENSITIVE_DIRECTION.has(family) ? 'i' : '';
   for (const dir of LEXED_DIRECTIONS[family]) {
-    const m = new RegExp(`direction[ \\t]+${dir}`).exec(text);
+    const m = new RegExp(`direction[ \\t]+${dir}`, flags).exec(text);
     if (m !== null) return { dir, at: m.index };
   }
   return null;
@@ -264,6 +276,7 @@ function lexedDirection(
 /** A line that is a direction statement and nothing else. */
 const BARE_DIRECTION_RE =
   /^\s*direction[ \t]+(?:TB|BT|RL|LR|TD)[ \t]*(?:;[ \t]*)?(?:%%.*)?\r?$/;
+const BARE_DIRECTION_ANY_CASE_RE = new RegExp(BARE_DIRECTION_RE.source, 'i');
 
 /** What opens and closes a container that a stray direction lays out. */
 const SUBGRAPH_OPEN_RE = /^\s*subgraph\b/;
@@ -285,7 +298,9 @@ const STATE_NOTE_END_RE = /^\s*end\s+note\b/;
  * enclosing subgraph, flow or composite state, or in a class, state or ER
  * diagram of the whole diagram. mermaid 12 does it, and mermaid 13 keeps it
  * for these types (it no longer does in C4 and requirement diagrams, which
- * this rule leaves alone).
+ * this rule leaves alone). The state and ER lexers are case-insensitive, so
+ * there `Direction lr` is read too; the flowchart and class lexers read the
+ * rule as written.
  *
  * A line that starts in another lexer state is not read this way: a `%%`
  * comment line, the inside of an `accDescr { ... }` block, the second line
@@ -317,8 +332,12 @@ export const directionTextDropsLine: Rule = {
         if (countQuotes(raw) % 2 === 1) inString = false;
         continue;
       }
-      if ((family === 'class' || family === 'er') && braceDepth > 0) {
+      if (family === 'class' && braceDepth > 0) {
         braceDepth = Math.max(0, braceDepth + braceDelta(raw));
+        continue;
+      }
+      if (family === 'er' && braceDepth > 0) {
+        braceDepth = Math.max(0, braceDepth + erBraceDelta(raw));
         continue;
       }
       if (family === 'state' && inNote) {
@@ -328,7 +347,11 @@ export const directionTextDropsLine: Rule = {
 
       const lexed = lexedDirection(raw, family);
       if (lexed !== null) {
-        const bare = BARE_DIRECTION_RE.test(raw);
+        const bare = (
+          CASE_INSENSITIVE_DIRECTION.has(family)
+            ? BARE_DIRECTION_ANY_CASE_RE
+            : BARE_DIRECTION_RE
+        ).test(raw);
         if (!bare) {
           findings.push({
             message: directionMessage(raw, lexed, family, containers),
@@ -350,6 +373,8 @@ export const directionTextDropsLine: Rule = {
         if (STATE_NOTE_OPEN_RE.test(raw)) inNote = true;
         else if (STATE_OPEN_RE.test(raw)) containers.push('composite state');
         else if (BLOCK_CLOSE_RE.test(raw)) containers.pop();
+      } else if (family === 'er') {
+        braceDepth = Math.max(0, erBraceDelta(raw));
       } else {
         braceDepth = Math.max(0, braceDelta(raw));
       }
@@ -376,6 +401,20 @@ function braceDelta(line: string): number {
   return delta;
 }
 
+/**
+ * An ER line's entity-block braces: `+1` for a line ending in `{` (an entity
+ * opening its attributes), `-1` for one starting with `}`. A `{` or `}`
+ * anywhere else is a crow's foot (`||--o{`, `}|..|{`), not a block.
+ */
+function erBraceDelta(line: string): number {
+  const code = line
+    .replace(/"[^"]*"/g, '""')
+    .replace(/%%.*$/, '')
+    .trim();
+  if (code.startsWith('}')) return -1;
+  return code.endsWith('{') ? 1 : 0;
+}
+
 function directionMessage(
   raw: string,
   lexed: { dir: string; at: number },
@@ -391,12 +430,15 @@ function directionMessage(
         : 'the diagram';
   const layout =
     where === undefined ? '' : `, and lays out ${where} ${lexed.dir}`;
-  if (/^\s*direction[ \t]/.test(raw)) {
+  if (/^\s*direction[ \t]/i.test(raw)) {
     return `mermaid reads this whole line as \`direction ${lexed.dir}\` and drops the rest of it${layout}. Put what follows the direction on a line of its own.`;
   }
   const quoted = raw.slice(
     lexed.at,
-    lexed.at + raw.slice(lexed.at).search(/[A-Z]{2}/) + 2,
+    lexed.at +
+      raw.slice(lexed.at).search(new RegExp(`[ \t]${lexed.dir}`, 'i')) +
+      lexed.dir.length +
+      1,
   );
   const comment = raw.indexOf('%%');
   const remedy =
@@ -441,7 +483,9 @@ const TRAILING_COMMENT_READERS: Record<string, CommentReader> = {
   timeline: () => true,
   'ishikawa-beta': () => true,
   'block-beta': (pre) => !STYLE_LINE_RE.test(pre),
-  gantt: (pre) => /^\s*(?:title|section|axisFormat)\b/.test(pre),
+  // Not `axisFormat`: a `%%` there is d3's literal percent (`%d%%` draws
+  // "01%"), so a comment cannot be told from the format.
+  gantt: (pre) => /^\s*(?:title|section)\b/.test(pre),
   quadrantChart: (pre) => /^\s*title\b/.test(pre),
   C4Context: (pre) => /^\s*title\b/.test(pre),
   requirementDiagram: (pre, at) => at.inBody && /^\s*\w+\s*:/.test(pre),
@@ -454,13 +498,24 @@ TRAILING_COMMENT_READERS['stateDiagram-v2'] =
 TRAILING_COMMENT_READERS.block = TRAILING_COMMENT_READERS['block-beta'];
 TRAILING_COMMENT_READERS.ishikawa = TRAILING_COMMENT_READERS['ishikawa-beta'];
 
-/** The offset of a `%%` that is not in double quotes, or -1. */
+/**
+ * The offset of a `%%` written as a comment is, after a blank and not in
+ * double quotes, or -1. One run straight on from text (`50%% done`, a URL's
+ * `%%20`) is taken for text the author meant: mermaid draws it either way.
+ */
 function trailingCommentAt(line: string): number {
   let quoted = false;
-  for (let i = 0; i < line.length - 1; i++) {
+  for (let i = 1; i < line.length - 1; i++) {
     const ch = line[i];
     if (ch === '"') quoted = !quoted;
-    else if (!quoted && ch === '%' && line[i + 1] === '%') return i;
+    else if (
+      !quoted &&
+      ch === '%' &&
+      line[i + 1] === '%' &&
+      /\s/.test(line[i - 1])
+    ) {
+      return i;
+    }
   }
   return -1;
 }
@@ -479,6 +534,11 @@ const CLASS_MEMBER_LINE_RE = /^\s*([A-Za-z_][\w-]*)\s*:/;
  * (`TRAILING_COMMENT_READERS`). After a class relation with no label it
  * joins the next line too: `Animal <|-- Duck %% c` above `Cat : +int age`
  * draws a class "DuckCat". mermaid 12 and 13 do the same.
+ *
+ * Only a `%%` after a blank is taken for a comment: one run straight on
+ * from text (`50%% done`, a URL's `%%20`) is text the author meant, though
+ * mermaid draws both the same. A gantt `axisFormat` is left alone (`%%` is
+ * d3's literal percent there).
  *
  * There is no fix: moving the comment to a line of its own adds a line.
  */
@@ -504,7 +564,7 @@ export const trailingCommentDrawn: Rule = {
         if (pre.trim() !== '') {
           if (reads(pre, { inBody })) {
             findings.push({
-              message: `mermaid draws \`${comment}\` as part of this line's text: a \`%%\` comment is only a comment on a line of its own. Move it to the line above.`,
+              message: `mermaid draws \`${comment}\` as part of this line's text: \`%%\` starts a comment only on a line of its own. If it is a comment, move it to the line above.`,
               line: i + 1,
             });
           } else if (
@@ -519,7 +579,7 @@ export const trailingCommentDrawn: Rule = {
             if (member !== null && next === i + 1) {
               const target = pre.trimEnd().split(/\s+/).pop() ?? '';
               findings.push({
-                message: `mermaid reads \`${comment}\` and the next line into this relation, and draws a class "${target}${member[1]}" in place of ${target}: a \`%%\` comment is only a comment on a line of its own. Move it to the line above.`,
+                message: `mermaid reads \`${comment}\` and the next line into this relation, and draws a class "${target}${member[1]}" in place of ${target}: \`%%\` starts a comment only on a line of its own. If it is a comment, move it to the line above.`,
                 line: i + 1,
               });
             }

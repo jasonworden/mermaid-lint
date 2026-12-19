@@ -256,7 +256,7 @@ differs on 13:
 | `c4-undefined-relationship-endpoint` | Rejected by mermaid itself; the rule runs on 12 only |
 | `sankey-self-loop` | Rejected by mermaid itself; the rule runs on 12 only |
 | `xychart-no-series` | Rejected by mermaid itself; the rule runs on 12 only |
-| `quadrant-color-without-hash` | mermaid 13 adds the `#` and draws the colour; the rule runs on 12 only (its `--fix` still adds the `#`, which 13 draws the same) |
+| `quadrant-color-without-hash` | mermaid 13 adds the `#` and draws the colour; the rule runs on 12 only, and so does its `--fix` |
 | `frontmatter-must-be-first` | Not a defect: mermaid reads the frontmatter and draws the diagram; the rule is `off` by default on 13, and when turned on says mermaid 12 and older do not read it |
 | `eventmodeling-invalid-flow` | Also a mermaid warning (`EVENTMODELING_INVALID_SOURCE`); the message says 13 draws the flow |
 | `eventmodeling-undefined-frame` | Reported by mermaid (`mermaid/EVENTMODELING_UNKNOWN_SOURCE`); the rule is `off` by default on 13, and when turned on its message says 13 warns, where 12 drops the relation silently |
