@@ -879,14 +879,15 @@ describe('MCP server in a project with a config', () => {
     },
   );
 
-  it('fails the call on a config that cannot be parsed', async () => {
+  it('fails the call on a config that cannot be parsed, naming the file', async () => {
     const cwd = project();
-    writeFileSync(join(cwd, '.mermaidlintrc.json'), '{ not json');
+    const file = join(cwd, '.mermaidlintrc.json');
+    writeFileSync(file, '{ not json');
     const response = await call(cwd, { diagram: VALID });
 
     expect(response.isError).toBe(true);
     const [{ text }] = response.content as Array<{ text: string }>;
-    expect(text).toContain('config error: ');
+    expect(text).toContain(`config error: ${file}: `);
   });
 
   it.each([

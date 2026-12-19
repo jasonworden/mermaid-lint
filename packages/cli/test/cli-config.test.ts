@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -31,6 +32,26 @@ describe('mermaid-lint CLI', () => {
     writeFileSync(join(tmp, 'warn.md'), '```mermaid\ngraph LR\n  A-->B\n```\n');
     const r = run([join(tmp, 'warn.md')], tmp);
     expect(r.status).toBe(1);
+  });
+
+  it.each([
+    ['.mermaidlintrc.json', '{"strict":true,}\n'],
+    ['package.json', '{"private":true,}\n'],
+    ['mermaid-lint.config.js', 'export default { strict: true,\n'],
+  ])('names a malformed %s in the error', (name, text) => {
+    const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'mermaid-lint-')));
+    writeFileSync(
+      join(tmp, 'doc.md'),
+      '```mermaid\nflowchart TD\n  A-->B\n```\n',
+    );
+    writeFileSync(join(tmp, name), text);
+    const r = run(['doc.md'], tmp);
+    expect(r.status).toBe(2);
+    expect(r.stdout).toBe('');
+    expect(r.stderr.startsWith(`config error: ${join(tmp, name)}: `)).toBe(
+      true,
+    );
+    expect(r.stderr).toMatch(/^[^\n]+\n$/);
   });
 
   it('config rules can disable a rule globally', () => {
