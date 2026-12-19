@@ -360,16 +360,31 @@ Workflow rules:
   together (minor for features, patch for fixes). `mermaid-lint-vscode` versions
   on its own track. `.github/workflows/release.yml` publishes when a version
   bump lands on `main`, then creates the `v*` tag and GitHub Release itself.
-  When you bump the version, also update the `--format json` `version`
-  assertions in `packages/cli/test/cli.test.ts` (they hard-code the current
-  version), the `@mermaid-lint/cli@x.y.z` pins in `.pre-commit-hooks.yaml`,
-  the pins and `rev: vx.y.z` in
-  [docs/ci-and-precommit.md](docs/ci-and-precommit.md), and both `version`
+  **Bump with `pnpm bump <patch|minor|major|x.y.z>`** (`scripts/bump-version.mjs`;
+  add `--dry-run` to print each file and line it would change), never by hand.
+  It refuses to run unless the lockstep packages already agree on one version,
+  and it stops before writing anything if a pin it expects has moved, so
+  update its `EDITS` list when you move or add one. It rewrites: `version` in
+  every package on the `stable` list in release.yml's "Inspect release state"
+  step, and `<new>-beta.0` for those on its `prereleases` list; the
+  `--format json` `version` assertions in `packages/cli/test/cli.test.ts`;
+  the `@mermaid-lint/cli@x.y.z` pins and `rev: vx.y.z` in
+  `.pre-commit-hooks.yaml` and
+  [docs/ci-and-precommit.md](docs/ci-and-precommit.md); both `version`
   fields in `packages/mcp/server.json` (the MCP registry listing, which
   release.yml's `mcp-registry` job publishes; a registry version can never be
-  published twice). `@mermaid-lint/eslint-plugin` takes the same version
+  published twice); the JSON and SARIF examples in
+  [docs/json-output.md](docs/json-output.md),
+  [docs/sarif-output.md](docs/sarif-output.md) and `packages/mcp/README.md`;
+  and the example version in `packages/eslint/index.ts`. It also lists any
+  other tracked line naming the old version, which it leaves alone (history,
+  or a pin to add). It only edits files: run `pnpm install` (the
+  workspace versions changed; the lockfile does not) and `pnpm test`, then
+  commit them as the release PR.
+  `@mermaid-lint/eslint-plugin` takes the same version
   plus `-beta.N` (`x.y.z-beta.N`): N is 0 on every lockstep bump, and may be
-  raised for a plugin-only fix between lockstep releases. Its tests check
+  raised for a plugin-only fix between lockstep releases (by hand; the script
+  does lockstep bumps only). Its tests check
   the base; it is published under the `beta` dist-tag. pre-commit installs
   this repo's root as an npm git dependency, so keep the root `prepare` script
   as `husky || true`: npm runs it there without the dev dependencies.
