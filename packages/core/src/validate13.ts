@@ -10,6 +10,9 @@
 // `validate.ts` and leaving this file alone.
 import { fixBlockBody } from './fix.js';
 import type { Mermaid13Handle, MermaidLike } from './mermaid-types.js';
+import type { ResolvedRules, RuleId } from './rules.js';
+import type { SemanticWarning } from './semantic/index.js';
+import type { SuppressionIndex } from './suppress.js';
 import type { ValidationError } from './validate.js';
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -18,60 +21,161 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 const positive = (v: unknown): number | undefined =>
   typeof v === 'number' && Number.isInteger(v) && v >= 1 ? v : undefined;
 
-/** Run `rewrite` over the parts of `message` outside backticks. */
-function outsideBackticks(
-  message: string,
-  rewrite: (part: string) => string,
-): string {
-  // Text in backticks is the author's own (or a keyword) and is left alone.
-  return message
-    .split('`')
-    .map((part, i) => (i % 2 === 1 ? part : rewrite(part)))
-    .join('`');
-}
+/** mermaid's text as one line: it can quote a line break of the source. */
+const oneLine = (text: string): string => text.replace(/\r?\n/g, ' ');
 
 /**
- * Replace mermaid's ` at line N` with ` here` where N is the line the error is
- * reported on.
- *
- * 13 cites lines of the diagram body in some of its prose (``the `{` at line
- * 2 has no closing `}` ``). Read beside a file position, inside a Markdown
- * fence, that number names an unrelated line. Where it names the error's own
- * line, which the diagnostic already carries, the number can go. A citation of
- * any other line stays, body-relative like the rest of a `ValidationError`,
- * and {@link mapMermaid13MessageLines} takes it to a file line.
- */
-function withoutOwnLine(message: string, line: number | undefined): string {
-  if (line === undefined) return message;
-  const cited = ` at line ${line}`;
-  return outsideBackticks(message, (part) => {
-    const at = part.indexOf(cited);
-    // Not a prefix of a longer number (`at line 21` when the line is 2).
-    if (at === -1 || /\d/.test(part[at + cited.length] ?? '')) return part;
-    return `${part.slice(0, at)} here${part.slice(at + cited.length)}`;
-  });
-}
-
-/**
- * Map every line mermaid 13 cites in a message (` at line N`) with `toLine`.
- *
- * The citations count from the diagram body. `blockToDiagnostics` uses this
- * to turn them into file lines, as `mapParserMessageLines` does for mermaid
- * 12's text. Only mermaid's own wording outside backticks is matched, so a
- * number the author typed is never rewritten.
+ * A warning mermaid 13 returned for a diagram it parsed: its code, its
+ * message, and where it starts, counted in the text mermaid was handed.
  *
  * @internal
  */
-export function mapMermaid13MessageLines(
-  message: string,
-  toLine: (bodyLine: number) => number,
-): string {
-  return outsideBackticks(message, (part) =>
-    part.replace(
-      / at line (\d+)(?!\d)/g,
-      (_m, n: string) => ` at line ${toLine(Number(n))}`,
-    ),
+export interface Mermaid13Warning {
+  /** mermaid's code, e.g. `STYLE_UNKNOWN_NODE`. */
+  code: string;
+  message: string;
+  /** 1-indexed line of the warning's `range.start`. */
+  line: number;
+  /** 1-indexed column of the warning's `range.start`. */
+  col: number;
+}
+
+/** What the mermaid 13 backend says about a diagram. */
+type Mermaid13Verdict =
+  | { ok: true; warnings: Mermaid13Warning[] }
+  | { ok: false; error: ValidationError };
+
+/**
+ * The warnings in what `parse` or `renderSync` returned, with their offsets
+ * turned into lines and columns of `text`.
+ *
+ * Only a warning with a `range` is kept. `renderSync` also returns what the
+ * renderer warns about (`GANTT_UNKNOWN_TASK`, `STYLE_VALUE_DROPPED`), with no
+ * position, and `parse` never sees those; keeping only the positioned ones
+ * makes the two paths, and so the CLI and the ESLint plugin, report the same.
+ */
+function positionedWarnings(result: unknown, text: string): Mermaid13Warning[] {
+  const warnings = isRecord(result) ? result.warnings : undefined;
+  if (!Array.isArray(warnings)) return [];
+  const out: Mermaid13Warning[] = [];
+  for (const w of warnings) {
+    if (!isRecord(w) || !isRecord(w.range)) continue;
+    const { start } = w.range;
+    if (typeof start !== 'number' || !Number.isInteger(start) || start < 0) {
+      continue;
+    }
+    const before = text.slice(0, start);
+    const lineStart = before.lastIndexOf('\n') + 1;
+    out.push({
+      code: String(w.code),
+      message: oneLine(String(w.message)),
+      line: before.split('\n').length,
+      col: start - lineStart + 1,
+    });
+  }
+  return out;
+}
+
+const MERMAID_WARNINGS_RULE = 'mermaid-warnings' satisfies RuleId;
+
+/**
+ * Where a warning mermaid 13 returns names a defect one of mermaid-lint's own
+ * rules reports: the warning is dropped while that rule is not `off`, so one
+ * defect is reported once. Keyed by mermaid's code, or by the code and the
+ * first word of the statement the warning starts on where one code covers two
+ * rules (`VENN_DUPLICATE` is a repeated `set` or a repeated `union`).
+ *
+ * Found by running every rule example's `incorrect` diagram and every parity
+ * fixture through mermaid 13.0.0 and listing the codes; each entry has a test
+ * in `validate13.test.ts`.
+ *
+ * @internal
+ */
+export const MERMAID_WARNING_OVERLAPS: Readonly<Record<string, RuleId>> = {
+  EVENTMODELING_INVALID_SOURCE: 'eventmodeling-invalid-flow',
+  EVENTMODELING_UNKNOWN_SOURCE: 'eventmodeling-undefined-frame',
+  GIT_DUPLICATE_ID: 'gitgraph-duplicate-commit-id',
+  PIE_DUPLICATE_SLICE: 'pie-duplicate-label',
+  RADAR_CURVE_SKIPPED: 'radar-curve-length-mismatch',
+  RAILROAD_DUPLICATE_RULE: 'railroad-duplicate-rule',
+  REQUIREMENT_DUPLICATE: 'requirement-duplicate-name',
+  REQUIREMENT_UNKNOWN_NODE: 'requirement-undefined-reference',
+  'VENN_DUPLICATE set': 'venn-duplicate-set',
+  'VENN_DUPLICATE union': 'venn-duplicate-union',
+  VENN_EMPTY: 'venn-no-sets',
+  WARDLEY_LINK_DROPPED: 'wardley-undefined-component',
+};
+
+/** The rule of mermaid-lint's own that reports what `warning` names, if any. */
+function overlappingRule(
+  warning: Mermaid13Warning,
+  lines: readonly string[],
+): RuleId | undefined {
+  const word = (lines[warning.line - 1] ?? '')
+    .slice(warning.col - 1)
+    .match(/^\S+/)?.[0];
+  return (
+    MERMAID_WARNING_OVERLAPS[`${warning.code} ${word}`] ??
+    MERMAID_WARNING_OVERLAPS[warning.code]
   );
+}
+
+/**
+ * Turn the warnings mermaid 13 returned for a block into `mermaid-warnings`
+ * findings, as the semantic pass turns a rule's findings into warnings: at the
+ * rule's resolved severity, nothing when it is `off`, and none on a line a
+ * suppression directive covers. A warning that one of mermaid-lint's own rules
+ * already reports is dropped while that rule is on (see
+ * {@link MERMAID_WARNING_OVERLAPS}).
+ *
+ * @internal
+ */
+export function mermaidWarningFindings(
+  warnings: readonly Mermaid13Warning[],
+  body: string,
+  rules: ResolvedRules,
+  index: SuppressionIndex,
+): SemanticWarning[] {
+  const severity = rules[MERMAID_WARNINGS_RULE];
+  if (severity === 'off' || warnings.length === 0) return [];
+  const lines = body.split('\n');
+  const out: SemanticWarning[] = [];
+  for (const w of warnings) {
+    const own = overlappingRule(w, lines);
+    if (own !== undefined && rules[own] !== 'off') continue;
+    if (index.isSuppressed(MERMAID_WARNINGS_RULE, w.line)) continue;
+    out.push({
+      rule: MERMAID_WARNINGS_RULE,
+      severity,
+      message: `${w.message} (${w.code})`,
+      line: w.line,
+      col: w.col,
+    });
+  }
+  return out;
+}
+
+const isBlankOrComment = (line: string): boolean =>
+  line.trim() === '' || line.trimStart().startsWith('%%');
+
+/**
+ * Move an error mermaid places on a trailing `%%` comment or blank line up to
+ * the last line that is neither, at its end.
+ *
+ * mermaid 13 reports an end-of-text error at the end of the text, and when a
+ * comment line closes the diagram that is the comment (`B -->` followed by
+ * `%% done` is reported on the comment). The defect is on the line above it,
+ * where the text the parser wanted is missing.
+ */
+function onContentLine(error: ValidationError, text: string): ValidationError {
+  if (error.line === undefined) return error;
+  const lines = text.split('\n');
+  if (!lines.slice(error.line - 1).every(isBlankOrComment)) return error;
+  for (let i = Math.min(error.line - 2, lines.length - 1); i >= 0; i--) {
+    if (isBlankOrComment(lines[i])) continue;
+    return { ...error, line: i + 1, col: lines[i].trimEnd().length + 1 };
+  }
+  return error;
 }
 
 /**
@@ -99,7 +203,9 @@ function withFix(error: ValidationError, body: string): ValidationError {
  *
  * The error is the first one mermaid reports (it can recover and report
  * several). It has no `raw`: the message is already mermaid's own. Its
- * `suggestion` and `fixable` come from the fixer (see {@link withFix}).
+ * `suggestion` and `fixable` come from the fixer (see {@link withFix}). A
+ * diagram that parses comes with the warnings mermaid returned for it that
+ * carry a position (see {@link positionedWarnings}).
  *
  * @param mermaid - An instance from mermaid 13's `createMermaid()`.
  * @param body - Raw Mermaid diagram source, front matter and comments included.
@@ -108,19 +214,20 @@ function withFix(error: ValidationError, body: string): ValidationError {
 export async function validateWithMermaid13(
   mermaid: MermaidLike,
   body: string,
-): Promise<{ ok: true } | { ok: false; error: ValidationError }> {
+): Promise<Mermaid13Verdict> {
   try {
-    await mermaid.parse(body, {});
-    return { ok: true };
+    const result = await mermaid.parse(body, {});
+    return { ok: true, warnings: positionedWarnings(result, body) };
   } catch (err: unknown) {
-    return { ok: false, error: withFix(toValidationError(err), body) };
+    return { ok: false, error: located(err, body) };
   }
 }
 
 /**
  * The synchronous twin of {@link validateWithMermaid13}, for hosts that cannot
  * await (an ESLint rule). It runs mermaid's `renderSync`, which throws the same
- * errors `parse` rejects with, and discards the result. The handle has every
+ * errors `parse` rejects with and returns the same warnings, plus render
+ * warnings with no position, which are left out. The handle has every
  * diagram type and theme preloaded, so a `NOT_LOADED` error is never a pass: it
  * is reported, and never suppressible.
  *
@@ -129,13 +236,18 @@ export async function validateWithMermaid13(
 export function validateWithMermaid13Sync(
   handle: Mermaid13Handle,
   body: string,
-): { ok: true } | { ok: false; error: ValidationError } {
+): Mermaid13Verdict {
   try {
-    handle.mermaid.renderSync(body);
-    return { ok: true };
+    const result = handle.mermaid.renderSync(body);
+    return { ok: true, warnings: positionedWarnings(result, body) };
   } catch (err: unknown) {
-    return { ok: false, error: withFix(toValidationError(err), body) };
+    return { ok: false, error: located(err, body) };
   }
+}
+
+/** The error for what mermaid 13 threw on `body`, placed and with its fix. */
+function located(err: unknown, body: string): ValidationError {
+  return withFix(onContentLine(toValidationError(err), body), body);
 }
 
 /** Turn what mermaid 13 threw into a {@link ValidationError}. */
@@ -152,17 +264,19 @@ function toValidationError(err: unknown): ValidationError {
   }
   const first = Array.isArray(e.diagnostics) ? e.diagnostics[0] : undefined;
   // `UNSUPPORTED_DIAGRAM` reports 1:1 as a placeholder, not a located defect.
-  const located = e.code !== 'UNSUPPORTED_DIAGRAM';
-  const line = located ? positive(e.line) : undefined;
-  const col = located ? positive(e.column) : undefined;
-  // Without a diagnostic, mermaid's message is all there is. Its first line
-  // is the sentence; below it come the echoed body or a code frame.
+  const placed = e.code !== 'UNSUPPORTED_DIAGRAM';
+  const line = placed ? positive(e.line) : undefined;
+  const col = placed ? positive(e.column) : undefined;
+  // `shortMessage` is the sentence alone; `message` adds a position and a
+  // code frame below it, so only its first line is the sentence.
   const message =
-    isRecord(first) && typeof first.message === 'string'
-      ? first.message
-      : own.split('\n')[0];
+    typeof e.shortMessage === 'string'
+      ? e.shortMessage
+      : isRecord(first) && typeof first.message === 'string'
+        ? first.message
+        : own.split('\n')[0];
   return {
-    message: withoutOwnLine(message, line),
+    message: oneLine(message),
     ...(line !== undefined ? { line } : {}),
     ...(col !== undefined ? { col } : {}),
   };

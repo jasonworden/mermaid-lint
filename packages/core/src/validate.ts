@@ -13,9 +13,11 @@ import {
 import { parsedLineToBodyLine } from './preprocess.js';
 import { RULE_DEFAULTS, type ResolvedRules } from './rules.js';
 import { type SemanticWarning, checkSemantics } from './semantic/index.js';
-import type { SuppressionIndex } from './suppress.js';
+import { type SuppressionIndex, buildSuppressionIndex } from './suppress.js';
 import { detectDiagramType } from './type-detect.js';
 import {
+  type Mermaid13Warning,
+  mermaidWarningFindings,
   validateWithMermaid13,
   validateWithMermaid13Sync,
 } from './validate13.js';
@@ -514,10 +516,18 @@ function refineColumn(
   return firstNonBlank >= 0 ? firstNonBlank + 1 : reported;
 }
 
+/**
+ * A parser's verdict on one diagram. mermaid 13 adds the warnings it returned
+ * for a diagram that parses; the legacy pipeline has none.
+ */
+type Verdict =
+  | { ok: true; warnings?: readonly Mermaid13Warning[] }
+  | { ok: false; error: ValidationError };
+
 async function runMermaidValidation(
   body: string,
   source: MermaidSource,
-): Promise<{ ok: true } | { ok: false; error: ValidationError }> {
+): Promise<Verdict> {
   // Outside the try: a source that cannot load is the caller's problem to
   // report, not a verdict on this diagram.
   const { mermaid, major } = await host().loadMermaid(source);
@@ -621,7 +631,10 @@ export async function validateWithMermaidJS(
   body: string,
   options: ValidateOptions = {},
 ): Promise<{ ok: true } | { ok: false; error: ValidationError }> {
-  return runMermaidValidation(body, options.mermaid ?? BUNDLED);
+  const verdict = await runMermaidValidation(body, options.mermaid ?? BUNDLED);
+  // mermaid 13's warnings reach a caller as `mermaid-warnings` findings,
+  // through `validateBlock`; this verdict stays a verdict.
+  return verdict.ok ? { ok: true } : verdict;
 }
 
 /**
@@ -1323,11 +1336,7 @@ export async function validateBlock(
   // mermaid.js is authoritative for error location and the final verdict. On
   // the legacy pipeline this is also the fallback for anything merman did not
   // accept (it may be stricter than mermaid on edge cases).
-  return afterParse(
-    block.body,
-    await runMermaidValidation(parsed, source),
-    warnings,
-  );
+  return afterParse(prepared, await runMermaidValidation(parsed, source));
 }
 
 /**
@@ -1353,10 +1362,21 @@ export function validateBlockSync(
   const prepared = beforeParse(block, rules, index);
   if (prepared.settled) return prepared.settled;
   return afterParse(
-    block.body,
+    prepared,
     validateWithMermaid13Sync(handle, prepared.parsed),
-    prepared.warnings,
   );
+}
+
+/** A block {@link beforeParse} did not settle, ready for a parser. */
+interface Prepared {
+  settled?: undefined;
+  block: Block;
+  rules: ResolvedRules;
+  /** The suppression index the semantic pass used, for mermaid's warnings. */
+  index: SuppressionIndex;
+  warnings: SemanticWarning[];
+  /** The text a parser is handed. */
+  parsed: string;
 }
 
 /**
@@ -1368,9 +1388,7 @@ function beforeParse(
   block: Block,
   rules: ResolvedRules,
   index: SuppressionIndex | undefined,
-):
-  | { settled: ValidationResult }
-  | { settled?: undefined; warnings: SemanticWarning[]; parsed: string } {
+): { settled: ValidationResult } | Prepared {
   const { body } = block;
 
   if (body === '__UNCLOSED_FENCE__' && block.hiddenFences) {
@@ -1411,8 +1429,15 @@ function beforeParse(
     };
   }
 
+  // Built here when the caller passed none, as `checkSemantics` would, so the
+  // semantic pass and mermaid's warnings share one.
+  const suppression =
+    index ?? buildSuppressionIndex(body.split('\n'), block.fileDirectives);
   return {
-    warnings: checkSemantics(block, rules, index),
+    block,
+    rules,
+    index: suppression,
+    warnings: checkSemantics(block, rules, suppression),
     // A `.mmd` file is parsed as written, final line breaks included: to some
     // grammars they are syntax (see `Block.trailingNewlines`). They add lines
     // only below the body, so every line the parsers report still indexes it.
@@ -1422,15 +1447,21 @@ function beforeParse(
 
 /**
  * What {@link validateBlock} and {@link validateBlockSync} do with the
- * parser's verdict: keep an error inside the body, and drop the warnings that
- * restate it.
+ * parser's verdict: add mermaid 13's warnings to a diagram that parses, or
+ * keep an error inside the body and drop the warnings that restate it.
  */
-function afterParse(
-  body: string,
-  verdict: { ok: true } | { ok: false; error: ValidationError },
-  warnings: SemanticWarning[],
-): ValidationResult {
-  if (verdict.ok) return { ok: true, warnings };
+function afterParse(prepared: Prepared, verdict: Verdict): ValidationResult {
+  const { block, rules, index, warnings } = prepared;
+  const body = block.body;
+  if (verdict.ok) {
+    return {
+      ok: true,
+      warnings: [
+        ...warnings,
+        ...mermaidWarningFindings(verdict.warnings ?? [], body, rules, index),
+      ],
+    };
+  }
   const error = withinBody(body, verdict.error);
   return {
     ok: false,

@@ -8,6 +8,8 @@ import {
   extractMermaidBlocks,
   lintDocument,
   lintMarkdown,
+  resolveRules,
+  selectFailures,
 } from '../index.js';
 // The legacy mermaid 12 pipeline, for the tests of what only it reports
 // (mermaid 12's own text in `raw`, its end-of-input positions).
@@ -1598,5 +1600,41 @@ describe('lintMarkdown with a project mermaid', () => {
     expect(syntax[0].severity).toBe('error');
     // The stub cites line 1 of the body, which is file line 4.
     expect(syntax[0].line).toBe(4);
+  });
+});
+
+describe("mermaid 13's warnings (mermaid-warnings)", () => {
+  const body =
+    'flowchart LR\n  cart[Cart] --> checkout[Checkout]\n  style pay fill:#cfc\n';
+  const fenced = (b: string) => `# Title\n\n\`\`\`mermaid\n${b}\`\`\`\n`;
+  const warnings = (diags: Diagnostic[]) =>
+    diags.filter((d) => d.ruleId === 'mermaid-warnings');
+
+  it("reports a warning inside a fenced block on the file's line", async () => {
+    const [d, ...rest] = warnings(await lintMarkdown('a.md', fenced(body)));
+    expect(rest).toEqual([]);
+    // The fence opens on line 3; the `style` line is body line 3.
+    expect(d).toMatchObject({ line: 6, column: 9, severity: 'warning' });
+    expect(d.message).toMatch(/ \(STYLE_UNKNOWN_NODE\)$/);
+  });
+
+  it('is silenced by a suppression directive', async () => {
+    const suppressed = body.replace(
+      '  style',
+      '  %% mermaid-lint-disable-next-line mermaid-warnings: styled later\n  style',
+    );
+    expect(await lintMarkdown('a.md', fenced(suppressed))).toEqual([]);
+  });
+
+  it('is silenced by "mermaid-warnings": "off"', async () => {
+    const rules = resolveRules({ rules: { 'mermaid-warnings': 'off' } });
+    expect(await lintMarkdown('a.md', fenced(body), {}, rules)).toEqual([]);
+  });
+
+  it('fails the run under strict only', async () => {
+    const diags = await lintMarkdown('a.md', fenced(body));
+    expect(warnings(diags)).toHaveLength(1);
+    expect(selectFailures(diags)).toEqual([]);
+    expect(selectFailures(diags, true)).toEqual(warnings(diags));
   });
 });

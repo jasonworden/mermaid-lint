@@ -34,6 +34,11 @@ export interface SemanticWarning {
   message: string;
   /** 1-indexed line within the diagram body, when known. */
   line?: number;
+  /**
+   * 1-indexed column within the diagram body, when known. Only a
+   * `mermaid-warnings` finding has one: mermaid gives each warning a position.
+   */
+  col?: number;
   /** Resolved severity for this finding (`'warn'` or `'error'`). */
   severity: EmittedSeverity;
 }

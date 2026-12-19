@@ -20,7 +20,8 @@ answer is the verdict.
 
 The semantic rules are mermaid-lint's own and do not use a parser. They run
 on 13 as they did on 12, with the caveats under
-[Semantic rules](#semantic-rules).
+[Semantic rules](#semantic-rules). One rule, `mermaid-warnings`, reports what
+mermaid 13 itself warns about; see [Warnings](#warnings).
 
 To check which version a run used, look at `versions.mermaid` in
 `--format json`, or run `mermaid-lint doctor`.
@@ -38,19 +39,52 @@ If you are upgrading from a mermaid-lint that bundled mermaid 12:
 | Errors reported per diagram | One | One (the first mermaid reports) |
 | Semantic rules, suppression directives | Yes | Yes |
 | `--fix`, `fmt`, the Prettier plugin | Yes | Yes |
-| mermaid 13's own warnings | n/a | Not reported |
+| mermaid's own warnings | None | Reported as `mermaid-warnings` |
 
 - **Positions.** The line and column are the ones mermaid 13 reports, which
   are often more exact than mermaid 12's: an unclosed `[` is reported at the
   bracket, and an unclosed block at the line that opens it. An error at the end
-  of the text is on the last line of the diagram.
-- **Messages cite no line.** mermaid 13.0.0 keeps line numbers out of its
-  messages. If a later release cites one ("at line N", counted within the
-  diagram), mermaid-lint maps it to a line of the file.
+  of the text is on the last line of the diagram. Where mermaid places one on
+  a `%%` comment or blank line that closes the diagram, it is reported at the
+  end of the last line above that is neither, where the missing text belongs.
+- **Messages.** The message is mermaid 13's `shortMessage`: the sentence,
+  without the position and code frame its full message adds. It cites no line
+  (13.0.0 keeps line numbers out of its messages, and a test over the invalid
+  parity fixtures holds that), and it is one line: where mermaid quotes a line
+  break of the source, it becomes a space.
 - **Unknown diagram types.** A block whose type mermaid 13 does not detect is
   reported at the block with mermaid's "No diagram type detected" message.
 - **JSON and SARIF.** `raw` is absent from a syntax error; `suggestion` and
   `fixable` are present when `--fix` would correct the line.
+
+### Warnings
+
+mermaid 13's `parse` returns warnings for a diagram it accepts, each with a
+code and a position (`STYLE_UNKNOWN_NODE` for a `style` naming a node that does
+not exist, `GIT_DUPLICATE_ID` for a commit id used twice). mermaid-lint
+reports them as findings of the rule
+[`mermaid-warnings`](https://mermaidlint.com/rules/mermaid-warnings/), `warn`
+by default:
+
+```text
+docs/flow.mmd:3:9: warning: mermaid-warnings: Style applied to unknown node "pay". This may indicate a typo. The node will be created automatically. (STYLE_UNKNOWN_NODE)
+```
+
+- **At mermaid's position**, the start of what it warns about, mapped to a
+  line of the file like every other finding.
+- **Only for a diagram that parses.** A diagram with a syntax error gets the
+  error alone.
+- **Only warnings with a position.** The synchronous path's `renderSync` also
+  returns what the renderer warns about (an unknown gantt dependency, a
+  dropped style property), with no position; `parse` never sees those. Both
+  paths leave them out, so the CLI and the ESLint plugin report the same. So
+  is a config warning with no position (`CONFIG_UNKNOWN_KEY`).
+- **Not twice.** Where one of mermaid-lint's own rules reports the same defect,
+  the warning is left out while that rule is not `off`. The overlaps found on
+  13.0.0, by running every rule's example and every parity fixture through
+  mermaid, are `MERMAID_WARNING_OVERLAPS` in `packages/core/src/validate13.ts`.
+- **A rule like the others.** `rules`, `strict`, `--no-semantic` and
+  suppression directives apply to it, in every adapter and in SARIF.
 
 ### Verdicts differ from mermaid 12
 
@@ -211,6 +245,5 @@ How to read these:
   [playground](https://mermaidlint.com/playground/) and
   `@mermaid-lint/core/browser` validate with the bundled mermaid 13; the legacy
   pipeline needs Node.
-- **mermaid's own warnings are not reported.** mermaid 13 returns warnings
-  from `parse` (an unknown node in a `style` line, a duplicate commit id);
-  mermaid-lint does not surface them yet.
+- **mermaid's warnings with no position are not reported** (see
+  [Warnings](#warnings)).

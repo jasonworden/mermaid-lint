@@ -1,11 +1,24 @@
 // The mermaid 13 backend, the default: against the mermaid 13 core bundles,
 // reached both as the bundled copy and as a project's own. It pins what 13
 // reports, so a bump that changes the error shape fails here.
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { host } from '../src/host.js';
 import { lintMarkdown } from '../src/markdown-adapter.js';
-import { resolveRules } from '../src/rules.js';
+import { BUNDLED } from '../src/mermaid-types.js';
+import {
+  RULE_DEFAULTS,
+  type RuleId,
+  explainRule,
+  resolveRules,
+} from '../src/rules.js';
 import { validateWithMermaidJS } from '../src/validate.js';
-import { mapMermaid13MessageLines } from '../src/validate13.js';
+import {
+  MERMAID_WARNING_OVERLAPS,
+  validateWithMermaid13,
+} from '../src/validate13.js';
+import { lintMarkdown as lintMarkdown12 } from './helpers/legacy.js';
 import { makeMermaid13Project } from './helpers/mermaid-project.js';
 
 let mermaid: { from: 'project'; baseDir: string };
@@ -157,26 +170,178 @@ describe('what --fix would write, on mermaid 13', () => {
   });
 });
 
-describe('mapMermaid13MessageLines', () => {
-  const plus3 = (n: number) => n + 3;
+describe("mermaid 13's own message", () => {
+  type Parser = Parameters<typeof validateWithMermaid13>[0];
+  const throwing = (err: unknown) =>
+    ({ parse: () => Promise.reject(err) }) as unknown as Parser;
+  const body = 'flowchart TD\n  A --> B\n';
 
-  it('maps every line mermaid cites', () => {
+  it('takes shortMessage first', async () => {
+    const err = Object.assign(new Error('Error at line 2: long\n2 | x'), {
+      shortMessage: 'Short.',
+      diagnostics: [{ message: 'From the diagnostic.' }],
+      line: 2,
+      column: 3,
+    });
+    expect(await validateWithMermaid13(throwing(err), body)).toEqual({
+      ok: false,
+      error: { message: 'Short.', line: 2, col: 3 },
+    });
+  });
+
+  it("then the first diagnostic's message", async () => {
+    const err = Object.assign(new Error('Error at line 2: long\n2 | x'), {
+      diagnostics: [{ message: 'From the diagnostic.' }],
+    });
+    expect(await validateWithMermaid13(throwing(err), body)).toEqual({
+      ok: false,
+      error: { message: 'From the diagnostic.' },
+    });
+  });
+
+  it("then the first line of the error's own message", async () => {
+    const err = new Error('The first line.\n2 | x\n  | ^');
+    expect(await validateWithMermaid13(throwing(err), body)).toEqual({
+      ok: false,
+      error: { message: 'The first line.' },
+    });
+  });
+
+  it('is one line, even where mermaid quotes a line break', async () => {
+    const result = await validateWithMermaidJS('flowchart LR\n  A --\n');
+    expect(result.ok).toBe(false);
+    const { message } = (result as { error: { message: string } }).error;
+    expect(message).not.toMatch(/[\r\n]/);
+    expect(message).toBe(
+      'Unclosed edge label: the ` -- ` has no closing arrow such as `-->`. Add arrow such as `-->` to close it.',
+    );
+  });
+
+  // 13.0.0 keeps line numbers out of its messages, so nothing maps them. If a
+  // release starts citing lines again, this fails.
+  describe('cites no line, on any invalid parity fixture', () => {
+    const root = join(import.meta.dirname, 'fixtures', 'parity', 'invalid');
+    for (const file of readdirSync(root)) {
+      it(file, async () => {
+        const result = await validateWithMermaidJS(
+          readFileSync(join(root, file), 'utf8'),
+        );
+        if (!result.ok) expect(result.error.message).not.toMatch(/\bline \d+/i);
+      });
+    }
+  });
+});
+
+describe('an end-of-text error below the last line of the diagram', () => {
+  const tail = 'flowchart TD\n  A --> B\n  B -->\n%% done\n';
+
+  it('mermaid 13 places it on a trailing comment line', async () => {
+    const { mermaid } = await host().loadMermaid(BUNDLED);
+    await expect(mermaid.parse(tail, {})).rejects.toMatchObject({
+      line: 4,
+      column: 8,
+    });
+  });
+
+  it('is reported on the last line that is not a comment, in a .mmd file', async () => {
+    const [d, ...rest] = await syntax('a.mmd', tail);
+    expect(rest).toEqual([]);
+    expect(d).toMatchObject({ line: 3, column: 8 });
+  });
+
+  it('is reported there in a fenced block too', async () => {
+    const [d] = await syntax('a.md', fenced(`${tail}\n\n`));
+    expect(d).toMatchObject({ line: 6, column: 8 });
+  });
+
+  it('skips blank lines as well as comments', async () => {
+    const [d] = await syntax(
+      'a.mmd',
+      'flowchart TD\n  A --> B\n  B -->\n\n%% one\n\n%% two\n',
+    );
+    expect(d).toMatchObject({ line: 3, column: 8 });
+  });
+});
+
+describe("mermaid 13's warnings", () => {
+  const styleTypo =
+    'flowchart LR\n  cart[Cart] --> checkout[Checkout]\n  style pay fill:#cfc\n';
+
+  it('returns the warnings of a diagram that parses, at their place in the body', async () => {
+    const { mermaid } = await host().loadMermaid(BUNDLED);
+    expect(await validateWithMermaid13(mermaid, styleTypo)).toEqual({
+      ok: true,
+      warnings: [
+        {
+          code: 'STYLE_UNKNOWN_NODE',
+          message:
+            'Style applied to unknown node "pay". This may indicate a typo. The node will be created automatically.',
+          line: 3,
+          col: 9,
+        },
+      ],
+    });
+  });
+
+  it('leaves out a warning with no position', async () => {
+    const { mermaid } = await host().loadMermaid(BUNDLED);
+    const body = '---\nconfig:\n  bogusKey: 1\n---\nflowchart LR\n  A --> B\n';
+    const parsed = (await mermaid.parse(body, {})) as {
+      warnings: { code: string; range?: unknown }[];
+    };
+    // mermaid warns about the key, with no `range`.
+    expect(parsed.warnings).toMatchObject([{ code: 'CONFIG_UNKNOWN_KEY' }]);
+    expect(parsed.warnings[0].range).toBeUndefined();
+    expect(await validateWithMermaid13(mermaid, body)).toEqual({
+      ok: true,
+      warnings: [],
+    });
+  });
+
+  it('reports one as a mermaid-warnings finding with its code', async () => {
+    const diagnostics = await lintMarkdown('a.mmd', styleTypo);
+    expect(diagnostics).toEqual([
+      {
+        line: 3,
+        column: 9,
+        message:
+          'Style applied to unknown node "pay". This may indicate a typo. The node will be created automatically. (STYLE_UNKNOWN_NODE)',
+        ruleId: 'mermaid-warnings',
+        severity: 'warning',
+      },
+    ]);
+  });
+
+  it('reports nothing on the legacy mermaid 12 pipeline', async () => {
     expect(
-      mapMermaid13MessageLines(
-        'The id `a` is declared twice, at line 2 and at line 14.',
-        plus3,
-      ),
-    ).toBe('The id `a` is declared twice, at line 5 and at line 17.');
+      (await lintMarkdown12('a.mmd', styleTypo)).map((d) => d.ruleId),
+    ).not.toContain('mermaid-warnings');
   });
+});
 
-  it('leaves text in backticks alone', () => {
-    expect(
-      mapMermaid13MessageLines('Unexpected `x at line 2`, at line 2.', plus3),
-    ).toBe('Unexpected `x at line 2`, at line 5.');
-  });
-
-  it('leaves a message that cites nothing as it is', () => {
-    const message = 'Unclosed node label: the `[` has no closing `]`.';
-    expect(mapMermaid13MessageLines(message, plus3)).toBe(message);
-  });
+// One test per entry: the warning names a defect one of mermaid-lint's own
+// rules reports, so it is dropped while that rule is on and reported while it
+// is off. Each entry's rule example is a diagram that draws the warning.
+describe('MERMAID_WARNING_OVERLAPS', () => {
+  const codeOf = (key: string) => key.split(' ')[0];
+  for (const [key, ruleId] of Object.entries(MERMAID_WARNING_OVERLAPS)) {
+    it(`${key} → ${ruleId}`, async () => {
+      const { incorrect } = explainRule(ruleId).examples;
+      const lint = async (overrides: Partial<Record<RuleId, 'off'>>) =>
+        (
+          await lintMarkdown(
+            'a.mmd',
+            `${incorrect}\n`,
+            {},
+            { ...RULE_DEFAULTS, [ruleId]: 'warn', ...overrides },
+          )
+        ).filter((d) => d.ruleId === 'mermaid-warnings' || d.ruleId === ruleId);
+      const on = await lint({});
+      expect(on.map((d) => d.ruleId)).toContain(ruleId);
+      expect(on.map((d) => d.ruleId)).not.toContain('mermaid-warnings');
+      const off = await lint({ [ruleId]: 'off' });
+      expect(off.map((d) => d.ruleId)).toEqual(['mermaid-warnings']);
+      expect(off[0].message).toMatch(new RegExp(`\\(${codeOf(key)}\\)$`));
+    });
+  }
 });

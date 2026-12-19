@@ -108,7 +108,7 @@ describe('validateWithMermaid13Sync', () => {
   it('accepts a valid diagram', () => {
     expect(
       validateWithMermaid13Sync(handle, 'flowchart TD\n  A --> B\n'),
-    ).toEqual({ ok: true });
+    ).toEqual({ ok: true, warnings: [] });
   });
 
   it('reports what the async path reports', async () => {
@@ -130,13 +130,13 @@ describe('validateWithMermaid13Sync', () => {
         handle,
         '%%{init: {"theme":"dark"}}%%\nflowchart TD\n  A --> B\n',
       ),
-    ).toEqual({ ok: true });
+    ).toEqual({ ok: true, warnings: [] });
     expect(
       validateWithMermaid13Sync(
         handle,
         '---\nconfig: { theme: forest }\n---\nflowchart TD\n  A --> B\n',
       ),
-    ).toEqual({ ok: true });
+    ).toEqual({ ok: true, warnings: [] });
   });
 
   it('never passes a diagram that mermaid had not loaded what it needs for', () => {
@@ -191,6 +191,43 @@ describe('validateWithMermaid13Sync', () => {
     expect(r).toEqual(validateWithMermaid13Sync(stub, body));
   });
 
+  it('returns the warnings the async path returns', async () => {
+    const body =
+      'flowchart LR\n  cart[Cart] --> checkout[Checkout]\n  style pay fill:#cfc\n';
+    const sync = validateWithMermaid13Sync(handle, body);
+    expect(sync).toEqual(await validateWithMermaid13(asyncInstance, body));
+    expect(sync).toEqual({
+      ok: true,
+      warnings: [
+        {
+          code: 'STYLE_UNKNOWN_NODE',
+          message:
+            'Style applied to unknown node "pay". This may indicate a typo. The node will be created automatically.',
+          line: 3,
+          col: 9,
+        },
+      ],
+    });
+  });
+
+  // `renderSync` also returns what the renderer warns about, with no
+  // position (an unknown gantt dependency, a dropped style). The async path
+  // never sees those, so neither path reports a warning with no `range`, and
+  // the CLI and the ESLint plugin agree.
+  it('leaves out a render warning with no position', () => {
+    const body =
+      'gantt\n  dateFormat YYYY-MM-DD\n  section A\n    Task A :a1, 2024-01-01, 3d\n    Task B :after zz, 2d\n';
+    const rendered = handle.mermaid.renderSync(body) as {
+      warnings: { code: string; range?: unknown }[];
+    };
+    expect(rendered.warnings).toMatchObject([{ code: 'GANTT_UNKNOWN_TASK' }]);
+    expect(rendered.warnings[0].range).toBeUndefined();
+    expect(validateWithMermaid13Sync(handle, body)).toEqual({
+      ok: true,
+      warnings: [],
+    });
+  });
+
   // `scripts/sync13-probe.mjs` found these on mermaid's own syntax docs and
   // the parity corpus. mermaid compiles gantt tasks when it renders, not when
   // it parses, so `renderSync` reports a task defect that `parse` accepts.
@@ -234,6 +271,7 @@ describe('validateWithMermaid13Sync', () => {
       it(`renderSync rejects ${what}; parse accepts it`, async () => {
         expect(await validateWithMermaid13(asyncInstance, body)).toEqual({
           ok: true,
+          warnings: [],
         });
         expect(validateWithMermaid13Sync(handle, body)).toEqual({
           ok: false,

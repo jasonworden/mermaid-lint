@@ -13,6 +13,7 @@ import { gitgraphExamples } from './gitgraph.js';
 import { ishikawaExamples } from './ishikawa.js';
 import { journeyExamples } from './journey.js';
 import { kanbanExamples } from './kanban.js';
+import { mermaidExamples } from './mermaid.js';
 import { mindmapExamples } from './mindmap.js';
 import { packetExamples } from './packet.js';
 import { pieExamples } from './pie.js';
@@ -35,9 +36,10 @@ import { xychartExamples } from './xychart.js';
  * The groups, in the order the rules index lists them. A group's id is the
  * name of its file here, which is also the name of the module under
  * `semantic/rules/` that holds its rules (`suppressions` has none: those
- * three are raised by `suppress.ts`). rule-examples.test.ts holds the two
- * to each other, so a rule's example lives beside the examples of the rules
- * it shares a diagram type with.
+ * three are raised by `suppress.ts`; nor has `mermaid`, whose one rule is
+ * raised by `validate13.ts` from mermaid 13's own warnings).
+ * rule-examples.test.ts holds the two to each other, so a rule's example
+ * lives beside the examples of the rules it shares a diagram type with.
  */
 const GROUPS: readonly [
   id: string,
@@ -74,6 +76,7 @@ const GROUPS: readonly [
   ['eventmodeling', 'Event modeling', eventmodelingExamples],
   ['railroad', 'Railroad diagram', railroadExamples],
   ['accessibility', 'Accessibility', accessibilityExamples],
+  ['mermaid', "Mermaid's own warnings", mermaidExamples],
   ['suppressions', 'Suppression directives', suppressionsExamples],
 ];
 
@@ -113,6 +116,7 @@ export const RULE_EXAMPLES = {
   ...eventmodelingExamples,
   ...railroadExamples,
   ...accessibilityExamples,
+  ...mermaidExamples,
   ...suppressionsExamples,
 } satisfies Record<RuleId, RuleExample>;
 
