@@ -3007,6 +3007,24 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
     ).toBe('T2');
     expect((await model13<{ title: string }>(title)).title).toBe('T2');
     expect(await parseWarnings13(title)).toEqual([]);
+    // The other title forms: a sequence `title: One` titles "One", a
+    // quadrant `title:One` ":One".
+    const seqTitle = 'sequenceDiagram\n  title: One\n  A->>B: hi';
+    expect(
+      (
+        await probeDb<{ getDiagramTitle(): string }>(seqTitle)
+      ).getDiagramTitle(),
+    ).toBe('One');
+    expect(await drawn13(seqTitle)).toContain('One');
+    expect(await drawn13(seqTitle)).not.toContain(': One');
+    const quadTitle =
+      'quadrantChart\n  title:One\n  x-axis L --> H\n  y-axis L --> H\n  P: [0.3, 0.5]';
+    expect(await drawn13(quadTitle)).toContain(':One');
+    expect(
+      (
+        await probeDb<{ getDiagramTitle(): string }>(quadTitle)
+      ).getDiagramTitle(),
+    ).toBe(':One');
     const acc = 'flowchart TD\n  accTitle: One\n  A --> B\n  accTitle: Two';
     expect((await probeDb<{ getAccTitle(): string }>(acc)).getAccTitle()).toBe(
       'Two',

@@ -1358,6 +1358,32 @@ describe('setting-replaced rule', () => {
     ).toHaveLength(1);
   });
 
+  it("reads each type's other title forms as mermaid does", () => {
+    // A sequence `title: One` draws "One".
+    expect(
+      find('sequenceDiagram\n  title: One\n  title Two\n  A->>B: hi').map(
+        (x) => x.line,
+      ),
+    ).toEqual([3]);
+    expect(
+      find('sequenceDiagram\n  title One\n  title: Two\n  A->>B: hi'),
+    ).toHaveLength(1);
+    expect(
+      find('sequenceDiagram\n  title: One\n  title One\n  A->>B: hi'),
+    ).toEqual([]);
+    // A quadrant `title: One` draws ": One"; `title:One` is a title too.
+    const quadrant = (t: string) =>
+      `quadrantChart\n  ${t}\n  x-axis L --> H\n  y-axis L --> H\n  P: [0.3, 0.5]`;
+    expect(find(quadrant('title:One\n  title Two'))).toHaveLength(1);
+    expect(find(quadrant('title One\n  title: Two'))).toHaveLength(1);
+    expect(find(quadrant('title: One\n  title: One'))).toEqual([]);
+    // A journey's `title: Two` is a task, a timeline's a period: no title.
+    expect(
+      find('journey\n  title One\n  title: Two\n  section S\n  T: 5: Me'),
+    ).toEqual([]);
+    expect(find('timeline\n  title One\n  title: Two\n  2020 : a')).toEqual([]);
+  });
+
   it('reports a second direction, columns, axis and axisFormat', () => {
     const cases: [string, number, string][] = [
       [

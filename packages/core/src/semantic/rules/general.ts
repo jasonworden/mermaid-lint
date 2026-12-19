@@ -969,6 +969,16 @@ const TITLE_TYPES = new Set([
 const ACC_TITLE_RE = /^\s*accTitle[ \t]*:([^\r]*)/;
 const ACC_DESCR_RE = /^\s*accDescr(?=[ \t]*[:{]|[ \t]*\r?$)([^\r]*)/;
 const TITLE_RE = /^\s*title(?=[ \t]|\r?$)([^\r]*)/;
+/**
+ * The title forms other than `title Text`, by type, as mermaid 12 and 13 read
+ * them: a sequence diagram's `title: Text` draws "Text", and a quadrant
+ * chart's `title: Text` or `title:Text` draws the colon too. Elsewhere a
+ * `title:` is something else (a journey task, a timeline period) or rejected.
+ */
+const TITLE_FORMS: Record<string, RegExp> = {
+  sequenceDiagram: /^\s*title(?=[ \t:]|\r?$):?([^\r]*)/,
+  quadrantChart: /^\s*title(?=[ \t:]|\r?$)([^\r]*)/,
+};
 const DIRECTION_STATEMENT_RE =
   /^\s*direction[ \t]+(TB|TD|BT|RL|LR)[ \t]*(?:;[ \t]*)?\r?$/;
 const COLUMNS_RE = /^\s*columns[ \t]+([^\s;]+)/;
@@ -1117,7 +1127,7 @@ export const settingReplaced: Rule = {
         if (quotes % 2 === 1) inString = true;
       }
       if (title) {
-        const t = TITLE_RE.exec(raw);
+        const t = (TITLE_FORMS[base] ?? TITLE_RE).exec(raw);
         if (t !== null) {
           seen('title', t[1].trim(), line, 'the earlier title is not drawn');
           continue;
