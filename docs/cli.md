@@ -48,9 +48,18 @@ npx mermaid-lint fix                    # --fix, then fmt, written in place: the
 `-` reads the document from stdin and reports it as `<stdin>`. It is linted
 as a bare diagram, like a `.mmd` file, when it has no Mermaid fence and its
 first statement (after any frontmatter, `%%` comments and blank lines) is a
-diagram-type keyword such as `flowchart` or `sequenceDiagram`, spelled exactly.
-Anything else is read as Markdown, so piping a document with no diagrams still
-passes. `--fix` follows the same rule and writes the result to stdout.
+diagram-type keyword such as `flowchart` or `sequenceDiagram`, spelled exactly
+(the spellings mermaid 13 takes without `-beta`, such as `sankey` or `packet`,
+count too). Anything else is read as Markdown, so piping a document with no
+diagrams still passes. `--fix` follows the same rule and writes the result to
+stdout.
+
+A keyword that is also an ordinary word (`pie`, `packet`, `timeline`) can open
+a sentence, so for those the rest of the line decides: two or more words
+of prose after it (`packet loss was high`) make the text Markdown, unless the
+first is `title` or `showData`, which a header takes before free text
+(`pie title Pets`). A direction (`flowchart LR`), a single word, or anything
+with diagram punctuation (`graph TD; A-->B`) leaves it a diagram.
 
 A misspelled keyword (`flowchar TD`) is therefore read as Markdown and holds no
 diagram; the text output says so with a `note:` line on stderr (not under

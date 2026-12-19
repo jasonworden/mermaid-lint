@@ -17,6 +17,50 @@ const TREEVIEW_TITLE_KEYWORD_RE = /^title/;
 /** The two accessibility statements that take a `:` and swallow their line. */
 const TREEVIEW_ACC_COLON_RE = /^acc(?:Title|Descr)[\t ]*:/;
 
+/** A 0-indexed line and column in a body. */
+interface BodyPosition {
+  line: number;
+  col: number;
+}
+
+/**
+ * Where the `{` of an `accDescr` block that line `i` opens sits: on that line
+ * for `accDescr {`, or on the next non-blank line for a bare `accDescr` whose
+ * brace follows it. `null` when the line opens no block.
+ */
+function accDescrBrace(lines: string[], i: number): BodyPosition | null {
+  const trimmed = lines[i].trim();
+  if (/^accDescr\s*\{/.test(trimmed)) {
+    return { line: i, col: lines[i].indexOf('{') };
+  }
+  if (!ACC_DESCR_BARE_RE.test(trimmed)) return null;
+  let next = i + 1;
+  while (next < lines.length && lines[next].trim() === '') next++;
+  if (next >= lines.length || !lines[next].trim().startsWith('{')) return null;
+  return { line: next, col: lines[next].indexOf('{') };
+}
+
+/** The position of the last `}` in a body, or `null` when it has none. */
+function lastClosingBrace(lines: string[]): BodyPosition | null {
+  for (let line = lines.length - 1; line >= 0; line--) {
+    const col = lines[line].lastIndexOf('}');
+    if (col !== -1) return { line, col };
+  }
+  return null;
+}
+
+/** Whether a `}` follows `brace`, given the body's last one. */
+function closesAfter(
+  lastClose: BodyPosition | null,
+  brace: BodyPosition,
+): boolean {
+  return (
+    lastClose !== null &&
+    (lastClose.line > brace.line ||
+      (lastClose.line === brace.line && lastClose.col > brace.col))
+  );
+}
+
 /**
  * Advance the metadata scan by one line of a treeView body, and say what is
  * left of that line to read as nodes.
@@ -42,10 +86,20 @@ function scanTreeViewMeta(
   state: AccDescrState,
   lines: string[],
   i: number,
+  lastClose: BodyPosition | null,
 ): number | null {
   const raw = lines[i];
   const trimmed = raw.trim();
   const lead = raw.length - raw.trimStart().length;
+
+  // An `accDescr` brace no `}` ever closes is not an `ACC_DESCR` at all: the
+  // terminal spans lines up to its `}`, and without one the line lexes as
+  // nodes (`accDescr {` is a node of that name, and so is a lone `{` below a
+  // bare `accDescr`), as do the lines after it.
+  if (!state.open) {
+    const brace = accDescrBrace(lines, i);
+    if (brace !== null && !closesAfter(lastClose, brace)) return null;
+  }
 
   const wasOpen = state.open;
   const verdict = scanAccDescr(state, lines, i, true);
@@ -295,6 +349,9 @@ function parseTreeViewNodes(
   // `scanAccDescr` looks ahead for the brace of a bare `accDescr`, so it needs
   // the body as the flat array of text its index walks.
   const texts = body.map((l) => l.text);
+  // Whether an `accDescr` brace is ever closed is asked of every line that
+  // opens one, so the last `}` is found once rather than scanned for each.
+  const lastClose = lastClosingBrace(texts);
 
   const nodes: TreeViewNode[] = [];
   const stack: { indent: number; index: number }[] = [];
@@ -306,7 +363,7 @@ function parseTreeViewNodes(
 
     // Where the rest of this line starts lexing as nodes. Zero for an ordinary
     // node line; past a closing `}` or a bare `title` for the mid-line cases.
-    const verdict = scanTreeViewMeta(accDescr, texts, i);
+    const verdict = scanTreeViewMeta(accDescr, texts, i, lastClose);
     if (verdict === CONSUME_LINE) continue;
 
     TREEVIEW_NAME_RE.lastIndex = verdict ?? 0;

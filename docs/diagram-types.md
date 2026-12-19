@@ -54,6 +54,14 @@ diagram type, and each rule's page names the types it checks.
 on all of them, without any per-type wiring. *Syntax only* is a type mermaid
 13 added, which mermaid validates and mermaid-lint has no rules for.
 
+mermaid 13 also takes each Experimental type's keyword without `-beta`
+(`treemap`, `venn`, `railroad-ebnf`, ...), and its syntax pages give that
+plain keyword as the type's own, with the `-beta` one kept as an alias for
+earlier versions. The table lists the `-beta` spellings, which both majors
+accept. A plain keyword gets the same rules as its `-beta` spelling, and
+`no-experimental` does not flag it. mermaid 12 accepts only `ishikawa`,
+`packet`, `sankey`, `treemap` and `xychart` that way.
+
 ## Notes
 
 ### Kanban
@@ -168,4 +176,5 @@ have your own project's mermaid judge diagrams instead, see
 The keywords in this table, with a readable name and a mermaid.js.org syntax
 page for each, are exported from `@mermaid-lint/core` as `DIAGRAM_TYPE_INFO`
 and `getDiagramTypeInfo(keyword)`, for sites that caption each diagram by its
-type; see the [core README](../packages/core/README.md#type-detection).
+type. The export also lists, as aliases, the spellings mermaid 13 accepts
+without `-beta` (`sankey`, `packet`, `treeView`, ...); see the [core README](../packages/core/README.md#type-detection).

@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import {
+  DIAGRAM_TYPE_INFO,
+  KNOWN_DIAGRAM_TYPES,
+} from '../src/explain/diagram-types.js';
 import { EMBED_CONFIG_SECTIONS } from '../src/semantic/rules/embedded.js';
 import { detectDiagramType } from '../src/type-detect.js';
 import { validateWithMermaidJS as validateWithBundled } from '../src/validate.js';
@@ -1387,6 +1391,15 @@ describe('mermaid behavior contracts', () => {
       '/ > accDescr',
       '/ > p',
     ]);
+    // `ACC_DESCR` runs to its `}`, so a brace that none closes is no block:
+    // `accDescr {` is a node of that name, and the lines below it are nodes.
+    // Without a `}`, a bare `accDescr` and its `{` are two nodes.
+    expect(
+      await treeViewEdges('treeView-beta\n  accDescr {\n  "root"\n    "c"\n'),
+    ).toEqual(['/ > accDescr {', '/ > root', 'root > c']);
+    expect(
+      await treeViewEdges('treeView-beta\n  accDescr\n  {\n  "root"\n'),
+    ).toEqual(['/ > accDescr', '/ > {', '/ > root']);
     // And the node is a real parent, not one the scan may drop: `x` at a
     // deeper indent nests under it, and the shallower `x` does not.
     expect(
@@ -1801,6 +1814,42 @@ describe('mermaid behavior behind the #216–#219 scanners', () => {
 });
 
 describe('mermaid 13 behavior behind the semantic rules', () => {
+  // The keywords DIAGRAM_TYPE_INFO lists without their `-beta`, which is what
+  // lets `mermaid-lint -` read such a diagram on stdin: each parses on 13 as
+  // its `-beta` keyword's type, and on 12 exactly when KNOWN_DIAGRAM_TYPES
+  // (the list mermaid 12's typo suggestions draw on) holds it.
+  it('parses every keyword listed without -beta, on 12 only those it knows', async () => {
+    const bodies: Record<string, string> = {
+      architecture: 'architecture\n  group api(cloud)[API]',
+      cynefin: 'cynefin\n  complex\n    "Investigate root cause"',
+      ishikawa: 'ishikawa\n  Problem\n    Cause A',
+      packet: 'packet\n  0-15: "Src"',
+      radar: 'radar\n  axis a, b\n  curve c{1, 2}',
+      railroad: 'railroad\n  digit = choice(terminal("0"), terminal("1")) ;',
+      'railroad-abnf': 'railroad-abnf\n  digit = "0" / "1" ;',
+      'railroad-ebnf': 'railroad-ebnf\n  digit = "0" | "1" ;',
+      'railroad-peg': 'railroad-peg\n  digit <- "0" / "1" ;',
+      sankey: 'sankey\nA,B,10',
+      swimlane: 'swimlane LR\n  subgraph s [S]\n    a[A]\n  end',
+      treemap: 'treemap\n"A"\n  "B": 10',
+      treeView: 'treeView\n  "root"\n    "child"',
+      usecase: 'usecase\n  actor Customer\n  Customer --> Checkout',
+      venn: 'venn\n  set A\n  set B',
+      wardley: 'wardley\n  title Map\n  component User [0.9, 0.5]',
+      xychart: 'xychart\n  x-axis [a, b]\n  y-axis "v" 0 --> 10\n  bar [1, 2]',
+    };
+    const unsuffixed = DIAGRAM_TYPE_INFO.filter(
+      (i) => !i.keyword.endsWith('-beta') && i.type.endsWith('-beta'),
+    ).map((i) => i.keyword);
+    expect(Object.keys(bodies).sort()).toEqual(unsuffixed.sort());
+    for (const [keyword, body] of Object.entries(bodies)) {
+      expect((await validateWithBundled(body)).ok, keyword).toBe(true);
+      expect((await validateWith12(body)).ok, keyword).toBe(
+        KNOWN_DIAGRAM_TYPES.includes(keyword),
+      );
+    }
+  }, 30_000);
+
   it('parses every type only mermaid 13 bundles', async () => {
     for (const [type, body] of Object.entries(DIAGRAMS_13)) {
       expect((await validateWithBundled(body)).ok, type).toBe(true);

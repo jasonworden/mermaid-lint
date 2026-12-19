@@ -10,12 +10,13 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { DIAGRAM_TYPE_INFO } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import {
   makeMermaid13Project,
   makeMermaidProject,
 } from '../../core/test/helpers/mermaid-project.js';
-import { run, runWithStdin } from './cli-helpers.js';
+import { UNSUFFIXED_DIAGRAMS, run, runWithStdin } from './cli-helpers.js';
 
 // The CLI suite is split across cli*.test.ts files by topic so vitest can run
 // them in parallel: each test spawns the CLI, and tests within one file run
@@ -408,6 +409,48 @@ describe('mermaid-lint CLI', () => {
         'flowchart TD\n\n```mermaid\nflowchart LR\n  A-->B\n```\n',
       );
       expect(r.status).toBe(0);
+      expect(r.stderr).toContain('checked 1 diagram');
+    });
+
+    it('lists a body for every keyword mermaid 13 takes without -beta', () => {
+      const unsuffixed = DIAGRAM_TYPE_INFO.filter(
+        (i) => !i.keyword.endsWith('-beta') && i.type.endsWith('-beta'),
+      ).map((i) => i.keyword);
+      expect(Object.keys(UNSUFFIXED_DIAGRAMS).sort()).toEqual(
+        unsuffixed.sort(),
+      );
+    });
+
+    it.each(Object.entries(UNSUFFIXED_DIAGRAMS))(
+      'reads a bare `%s` diagram, its keyword without -beta',
+      (_keyword, body) => {
+        const r = runWithStdin(['-'], '.', body);
+        expect(r.stderr).toContain('checked 1 diagram');
+        expect(r.status).toBe(0);
+      },
+    );
+
+    // A keyword that is a plain word can open a sentence: two or more words
+    // of prose after it make the text Markdown, unless the first is one a
+    // header takes before free text (`title`).
+    it.each([
+      'packet loss was high\n\nThe router dropped them.\n',
+      'info about the release\n\nIt ships today.\n',
+      'pie charts are hard to read.\n',
+      'timeline of events, in order\n',
+    ])('reads %j as Markdown', (text) => {
+      const r = runWithStdin(['-'], '.', text);
+      expect(r.status).toBe(0);
+      expect(r.stderr).toContain('checked 0 diagrams');
+    });
+
+    it.each([
+      ['a title', 'pie title Pets adopted by volunteers\n  "Dogs" : 386\n'],
+      ['a direction', 'flowchart LR\n  A-->B\n'],
+      ['diagram punctuation', 'graph TD; A-->B\n'],
+      ['one stray word', 'packet loss\n  0-15: "Src"\n'],
+    ])('reads a header with %s after the keyword as a diagram', (_, text) => {
+      const r = runWithStdin(['-'], '.', text);
       expect(r.stderr).toContain('checked 1 diagram');
     });
 

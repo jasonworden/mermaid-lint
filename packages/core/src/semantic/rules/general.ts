@@ -105,15 +105,25 @@ export const requireDirection: Rule = {
   },
 };
 
+/**
+ * Keys on the keyword as written, not the type the rules resolve: mermaid 13
+ * documents the plain spellings (`treemap`, `venn`, ...) as each type's
+ * keyword and keeps `-beta` only as an alias for earlier versions, so a
+ * plain spelling is not flagged, while its `-beta` alias still is.
+ */
 export const noExperimental: Rule = {
   id: 'no-experimental',
   appliesTo: (block) => stripHeaderColon(block.type).endsWith('-beta'),
-  evaluate: ({ block, headerLine }) => [
-    {
-      message: `\`${block.type}\` is an experimental Mermaid diagram type. Its syntax is unstable and may break on a Mermaid upgrade; prefer a stable diagram type where possible.`,
-      line: headerLine,
-    },
-  ],
+  evaluate: ({ headerText, headerLine }) => {
+    const keyword = headerText.split(/\s+/)[0] ?? '';
+    if (!stripHeaderColon(keyword).endsWith('-beta')) return [];
+    return [
+      {
+        message: `\`${keyword}\` is an experimental Mermaid diagram type. Its syntax is unstable and may break on a Mermaid upgrade; prefer a stable diagram type where possible.`,
+        line: headerLine,
+      },
+    ];
+  },
 };
 
 /**
