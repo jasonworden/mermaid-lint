@@ -92,6 +92,24 @@ describe('block-labelled-edge-start rule', () => {
     );
   });
 
+  it('reads an opening with no blank before it', () => {
+    for (const edge of ['A<--"x"-->B', 'A<=="x"==>B', 'A;A<-."x".->B']) {
+      expect(find(`block-beta\n  A B\n  ${edge}`), edge).toHaveLength(1);
+    }
+  });
+
+  it('says a labelled edge with no end arrowhead is drawn with none', () => {
+    for (const edge of ['A <-- "x" --- B', 'A <== "x" === B', 'A<-."x".-B']) {
+      const w = find(`block-beta\n  A B\n  ${edge}`);
+      expect(
+        w.map((x) => x.message),
+        edge,
+      ).toEqual([
+        `\`${edge.match(/<[-=.]+/)?.[0]}\` before a quoted label draws no arrowhead: a labelled edge in a block diagram gets no start arrowhead, and this one has no end arrowhead either, so it is drawn with none. Drop the \`<\`, or end the edge with \`-->\` for one arrowhead.`,
+      ]);
+    }
+  });
+
   it('leaves unlabelled two-headed edges, comments and labels alone', () => {
     for (const body of [
       'block-beta\n  A B\n  A <--> B',

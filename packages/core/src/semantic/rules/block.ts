@@ -54,12 +54,15 @@ export const blockNoBlocks: Rule = {
 };
 
 /**
- * A start arrowhead (`<--`, `<==`, `<-.`) before a quoted edge label. In a
- * block diagram that opening only starts the label, as `--` does, so
- * mermaid 12 and 13 draw `A <-- "x" --> B` with one arrowhead, at B:
- * a labelled edge has no start arrowhead.
+ * A start arrowhead (`<--`, `<==`, `<-.`) before a quoted edge label, with or
+ * without a blank before it (`A<--"x"-->B`). In a block diagram that opening
+ * only starts the label, as `--` does, so mermaid 12 and 13 draw a labelled
+ * edge with no start arrowhead: `A <-- "x" --> B` with one arrowhead, at B,
+ * and `A <-- "x" --- B` with none. [1]=the opening, [2]=the closing after the
+ * label, when there is one.
  */
-const LABELLED_START_RE = /(?:^|[\s;])(<(?:-{2,}|={2,}|-\.))[ \t]*"/g;
+const LABELLED_START_RE =
+  /(<(?:-{2,}|={2,}|-\.))[ \t]*"[^"]*"[ \t]*((?:-{2,}|={2,}|\.-)>?)?/g;
 
 export const blockLabelledEdgeStart: Rule = {
   id: 'block-labelled-edge-start',
@@ -73,8 +76,11 @@ export const blockLabelledEdgeStart: Rule = {
         // Skip an opening that sits inside an earlier quoted label.
         const before = line.slice(0, m.index);
         if ((before.match(/"/g)?.length ?? 0) % 2 === 1) continue;
+        const drawn = m[2]?.endsWith('>')
+          ? 'a labelled edge in a block diagram gets only its end arrowhead, so this edge points one way. Drop the `<`, or the label for a two-headed `<-->`.'
+          : 'a labelled edge in a block diagram gets no start arrowhead, and this one has no end arrowhead either, so it is drawn with none. Drop the `<`, or end the edge with `-->` for one arrowhead.';
         findings.push({
-          message: `\`${m[1]}\` before a quoted label draws no arrowhead: a labelled edge in a block diagram gets only its end arrowhead, so this edge points one way. Drop the \`<\`, or the label for a two-headed \`<-->\`.`,
+          message: `\`${m[1]}\` before a quoted label draws no arrowhead: ${drawn}`,
           line: i + 1,
         });
         break;

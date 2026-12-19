@@ -876,7 +876,7 @@ export const RULE_METADATA = {
   'block-labelled-edge-start': {
     defaultSeverity: 'warn',
     description:
-      'A block-diagram edge with a start arrowhead before a quoted label (`A <-- "x" --> B`): mermaid 12 and 13 draw only the end arrowhead',
+      'A block-diagram edge with a start arrowhead before a quoted label (`A <-- "x" --> B`): mermaid 12 and 13 draw no start arrowhead, so only the end one, or none for an open end (`A <-- "x" --- B`)',
     docsScope: 'block-beta',
   },
   'packet-no-fields': {

@@ -3112,6 +3112,10 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
     expect(await heads(edge('A <--> B'))).toBe(2);
     expect(await heads(edge('A <-- "x" --> B'))).toBe(1);
     expect(await heads(edge('A -- "x" --> B'))).toBe(1);
+    // No blank before the opening reads the same; an open end draws none.
+    expect(await heads(edge('A<--"x"-->B'))).toBe(1);
+    expect(await heads(edge('A <-- "x" --- B'))).toBe(0);
+    expect(await heads(edge('A <-. "x" .- B'))).toBe(0);
     expect(await parseWarnings13(edge('A <-- "x" --> B'))).toEqual([]);
     expect(
       (
@@ -3120,6 +3124,13 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
         )
       ).getEdges()[0].arrowTypeStart,
     ).toBe('arrow_open');
+    expect(
+      (
+        await probeDb<{
+          getEdges(): { arrowTypeStart: string; arrowTypeEnd: string }[];
+        }>(edge('A<--"x"---B'))
+      ).getEdges()[0],
+    ).toMatchObject({ arrowTypeStart: 'arrow_open', arrowTypeEnd: '' });
     expect(
       (
         await probeDb<{ getEdges(): { arrowTypeStart: string }[] }>(
