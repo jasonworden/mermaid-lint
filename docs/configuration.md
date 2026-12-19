@@ -27,7 +27,8 @@ export default {
   // Per-rule severity ('off' | 'warn' | 'error'), layered over the defaults.
   // Most rules default to 'warn'; 'duplicate-ids' and
   // 'frontmatter-must-be-first' default to 'error' (the latter is 'off' on
-  // mermaid 13, the default, and on only where set here).
+  // mermaid 13, the default, and on only where set here; so are seven rules
+  // whose defects mermaid 13 reports itself, as `mermaid/<CODE>`).
   rules: {
     'prefer-flowchart': 'warn',  // legacy `graph` keyword → prefer `flowchart`
     'require-direction': 'warn', // `flowchart`/`graph` with no direction (defaults to TD)

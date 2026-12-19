@@ -51,8 +51,8 @@ npx mermaid-lint --format sarif --all > mermaid-lint.sarif
 - **One run**, whose `tool.driver.rules[]` lists `mermaid-syntax` followed by
   every semantic rule (including ones that are `off`, which carry
   `"enabled": false`; each `defaultConfiguration` is the default on mermaid
-  13, the CLI's bundled copy, so `frontmatter-must-be-first`, `off` there, is
-  disabled), each with its one-line description and a `helpUri` (a semantic rule's is
+  13, the CLI's bundled copy, so `frontmatter-must-be-first` and the rules
+  mermaid 13 reports in their place, `off` there, are disabled), each with its one-line description and a `helpUri` (a semantic rule's is
   its own page on mermaidlint.com). After them comes one rule per mermaid 13
   warning code the results name (`mermaid/STYLE_UNKNOWN_NODE`), sorted, whose
   `helpUri` is the page of `mermaid-warnings`, the rule that reports every

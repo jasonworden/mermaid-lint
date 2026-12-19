@@ -16,7 +16,8 @@ default to `error`, because none leaves a judgment call to the reader:
 `eventmodeling-undefined-frame` (Mermaid drops the arrow, which never renders),
 `venn-no-sets` (no set is drawn: mermaid 12's renderer throws, and mermaid 13
 draws the title alone), and `frontmatter-must-be-first` (mermaid 12 does not
-render the diagram at all; `off` by default on mermaid 13, below).
+render the diagram at all). All but `duplicate-ids` are `off` by default on
+mermaid 13, below.
 
 The rules were written against mermaid 12 and checked again on mermaid 13,
 which mermaid-lint bundles. Three run only when a project's mermaid 12 lints:
@@ -26,6 +27,15 @@ which mermaid-lint bundles. Three run only when a project's mermaid 12 lints:
 13, which reads frontmatter below a comment or blank line and draws the
 diagram: turn it on with `"frontmatter-must-be-first": "warn"` (or `"error"`)
 to keep diagrams portable to a renderer that still runs mermaid 12 or older.
+Seven rules are `off` by default on mermaid 13 because mermaid 13 reports the
+same defects itself, as warnings mermaid-lint reports as `mermaid/<CODE>`:
+`venn-no-sets`, `venn-duplicate-set`, `venn-duplicate-union`,
+`wardley-undefined-component`, `eventmodeling-undefined-frame`,
+`requirement-undefined-reference` and `railroad-duplicate-rule`. Set one to
+`"warn"` to have it report on 13 again; [mermaid 13](mermaid-13.md#rules-mermaid-13-reports-in-their-place)
+lists the code that replaces each. `venn-non-positive-size` and
+`sankey-non-positive-value` report a zero alone on mermaid 13, which warns
+about the rest.
 A few others say something different on each, where the two draw the defect
 differently; [mermaid 13](mermaid-13.md#semantic-rules) lists them. The
 ZenUML rules, `zenuml-late-alias` and `zenuml-empty-group`, run on mermaid 13
