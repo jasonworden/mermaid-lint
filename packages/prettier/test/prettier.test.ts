@@ -263,6 +263,8 @@ const FIXTURES: Record<string, string> = {
     '```',
     '',
   ].join('\n'),
+  // Source shown as code: neither tool formats a fence tagged `mmd`.
+  'shown.md': '# Before\n\n```mmd\nflowchart LR\nsubgraph S\nA-->B\nend\n```\n',
   'diagram.mmd': 'flowchart LR\nsubgraph S\nA-->B\nend\n\n\n',
   'declined.mmd': 'flowchart LR\nsubgraph S\nA-->B\n',
   'off.mmd': 'flowchart LR\n%% mermaid-lint-fmt: off\nsubgraph S\nA-->B\nend\n',
@@ -437,11 +439,42 @@ describe('where Prettier owns the fence', () => {
     expect(await prettier.format(src, { filepath: 'a.md' })).toBe(out);
   });
 
-  it('also formats ```mmd and blockquoted fences, which fmt does not', async () => {
+  it('leaves a ```mmd fence as Prettier alone leaves it, as fmt does', async () => {
+    // Trailing whitespace and a blank line too: what Prettier does to them
+    // without the plugin is what it does with it.
+    const body = 'flowchart TD\nsubgraph S \nA\n\n\nend\n';
+    const fenced = `\`\`\`mmd\n${body}\`\`\`\n`;
+    const inList = `- item\n\n  \`\`\`mmd\n${body.replace(/^(?=.)/gm, '  ')}  \`\`\`\n`;
+    for (const src of [fenced, inList, fenced.replaceAll('```', '~~~')]) {
+      const alone = await prettier.format(src, { filepath: 'a.md' });
+      expect(alone).toMatch(/^ *subgraph S\n *A$/m);
+      expect(await format('a.md', src)).toBe(alone);
+    }
+    // And the `mermaid` fence beside it is still formatted.
+    expect(
+      await format('a.md', `${fenced}\n\`\`\`mermaid\n${body}\`\`\`\n`),
+    ).toContain('```mermaid\nflowchart TD\n    subgraph S \n        A\n');
+  });
+
+  it('reads no config for a ```mmd fence, which it does not format', async () => {
+    const dir = project({}, { fmt: { indent: 99 } } as MermaidLintConfig);
+    const src = '```mmd\nflowchart TD\nA\n```\n';
+    expect(await format(join(dir, 'a.md'), src)).toBe(src);
+  });
+
+  it('still formats a .mmd file, and one Prettier is told is mermaid', async () => {
+    const src = 'flowchart TD\nsubgraph S\nA\nend\n';
+    const out = 'flowchart TD\n    subgraph S\n        A\n    end\n';
+    expect(await format('a.mmd', src)).toBe(out);
+    expect(
+      await prettier.format(src, { parser: 'mermaid', plugins: [plugin] }),
+    ).toBe(out);
+    const info = await prettier.getFileInfo('a.mmd', { plugins: [plugin] });
+    expect(info.inferredParser).toBe('mermaid-file');
+  });
+
+  it('also formats a blockquoted fence, which fmt does not', async () => {
     const body = 'flowchart TD\nsubgraph S\nA\nend\n';
-    expect(await format('a.md', `\`\`\`mmd\n${body}\`\`\`\n`)).toBe(
-      '```mmd\nflowchart TD\n    subgraph S\n        A\n    end\n```\n',
-    );
     expect(
       await format(
         'a.md',
