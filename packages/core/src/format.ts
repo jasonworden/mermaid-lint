@@ -1,6 +1,7 @@
 import {
   ALL_FENCE_MARKERS,
   type FenceMarker,
+  isDiagramFile,
   makeFenceCloseRe,
   makeFenceOpenRe,
   skipFencedBlock,
@@ -1352,7 +1353,7 @@ export function formatTextWithReport(
 ): FormatReport {
   const skipped: FormatSkip[] = [];
   const changes: FormatChange[] = [];
-  if (opts?.path?.endsWith('.mmd')) {
+  if (opts?.path !== undefined && isDiagramFile(opts.path)) {
     const unchanged: FormatReport = {
       text: src,
       skipped,

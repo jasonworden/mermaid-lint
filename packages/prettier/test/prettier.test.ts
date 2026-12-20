@@ -266,6 +266,7 @@ const FIXTURES: Record<string, string> = {
   // Source shown as code: neither tool formats a fence tagged `mmd`.
   'shown.md': '# Before\n\n```mmd\nflowchart LR\nsubgraph S\nA-->B\nend\n```\n',
   'diagram.mmd': 'flowchart LR\nsubgraph S\nA-->B\nend\n\n\n',
+  'diagram.mermaid': 'flowchart LR\nsubgraph S\nA-->B\nend\n',
   'declined.mmd': 'flowchart LR\nsubgraph S\nA-->B\n',
   'off.mmd': 'flowchart LR\n%% mermaid-lint-fmt: off\nsubgraph S\nA-->B\nend\n',
   'no-newline.mmd': 'sequenceDiagram\nloop x\nA->>B: hi\nend',
@@ -462,15 +463,18 @@ describe('where Prettier owns the fence', () => {
     expect(await format(join(dir, 'a.md'), src)).toBe(src);
   });
 
-  it('still formats a .mmd file, and one Prettier is told is mermaid', async () => {
+  it('still formats a .mmd or .mermaid file, and one Prettier is told is mermaid', async () => {
     const src = 'flowchart TD\nsubgraph S\nA\nend\n';
     const out = 'flowchart TD\n    subgraph S\n        A\n    end\n';
     expect(await format('a.mmd', src)).toBe(out);
     expect(
       await prettier.format(src, { parser: 'mermaid', plugins: [plugin] }),
     ).toBe(out);
-    const info = await prettier.getFileInfo('a.mmd', { plugins: [plugin] });
-    expect(info.inferredParser).toBe('mermaid-file');
+    for (const name of ['a.mmd', 'a.mermaid']) {
+      expect(await format(name, src), name).toBe(out);
+      const info = await prettier.getFileInfo(name, { plugins: [plugin] });
+      expect(info.inferredParser, name).toBe('mermaid-file');
+    }
   });
 
   it('also formats a blockquoted fence, which fmt does not', async () => {

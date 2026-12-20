@@ -2,6 +2,7 @@ import { ruleDiagramType } from './diagram-types.js';
 import {
   ALL_FENCE_MARKERS,
   type FenceMarker,
+  isDiagramFile,
   makeFenceCloseRe,
   makeFenceOpenRe,
   skipFencedBlock,
@@ -774,7 +775,7 @@ export interface FixOptions
  * @public
  */
 export function fixText(src: string, opts?: FixOptions): string {
-  const isMmd = opts?.path?.endsWith('.mmd') ?? false;
+  const isMmd = opts?.path !== undefined && isDiagramFile(opts.path);
   const fences = opts?.fences ?? ALL_FENCE_MARKERS;
   const ctx = fixContext({
     ...opts,

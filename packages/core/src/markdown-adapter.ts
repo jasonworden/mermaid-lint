@@ -4,6 +4,7 @@ import {
   bodyLineToFileLine,
   extractMermaidBlocks,
 } from './extract.js';
+import { isDiagramFile } from './fences.js';
 import { type BlockFixOptions, fixBlockBody } from './fix.js';
 import { typeBelowMisplacedFrontmatter } from './header.js';
 import type { MermaidHandle, MermaidSource } from './mermaid-types.js';
@@ -647,7 +648,7 @@ function documentResult(
   // Mirrors extract.ts: a `.mmd` file is a whole-file diagram, not Markdown,
   // so `<!-- -->` file directives are not meaningful for it (extract.ts
   // always attaches `fileDirectives: []` for `.mmd`).
-  if (!path.endsWith('.mmd')) {
+  if (!isDiagramFile(path)) {
     // Reuse the array `extractMermaidBlocks` already parsed and attached to
     // every block, rather than re-running `parseFileDirectives` over the
     // same text a second time. Only falls back to parsing directly when the

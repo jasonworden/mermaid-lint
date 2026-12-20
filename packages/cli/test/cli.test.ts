@@ -39,6 +39,21 @@ describe('mermaid-lint CLI', () => {
     expect(r.stdout).toContain('parse error');
   });
 
+  it('reads a .mermaid file as one diagram, as it reads a .mmd file', () => {
+    // It used to be read as Markdown: no fence, so no diagram, so exit 0.
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    for (const name of ['bad.mermaid', 'bad.mmd']) {
+      writeFileSync(join(tmp, name), 'flowchart LR\n  A -->|broken\n');
+    }
+    const mermaid = run([join(tmp, 'bad.mermaid')], tmp);
+    const mmd = run([join(tmp, 'bad.mmd')], tmp);
+    expect(mermaid.status).toBe(1);
+    expect(mermaid.stdout).toContain('bad.mermaid:2:');
+    expect(mermaid.stdout.replaceAll('bad.mermaid', 'bad.mmd')).toBe(
+      mmd.stdout,
+    );
+  });
+
   it('text mode prints a suggestion line and the fixable marker for a fixable parse error', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
     writeFileSync(
@@ -255,7 +270,7 @@ describe('mermaid-lint CLI', () => {
     const r = run(['--format', 'json', join(tmp, 'ok.md')], tmp);
     expect(r.status).toBe(0);
     const json = JSON.parse(r.stdout);
-    expect(json.version).toBe('0.84.2');
+    expect(json.version).toBe('0.85.0');
     expect(json.files).toHaveLength(1);
     expect(json.files[0].diagrams[0].ok).toBe(true);
     expect(json.files[0].diagrams[0].type).toBe('flowchart');
@@ -489,7 +504,7 @@ describe('mermaid-lint CLI', () => {
     // An error-severity finding fails the run even though the diagram parses.
     expect(r.status).toBe(1);
     const json = JSON.parse(r.stdout);
-    expect(json.version).toBe('0.84.2');
+    expect(json.version).toBe('0.85.0');
     expect(json.files[0].diagrams[0].ok).toBe(true);
     expect(json.files[0].diagrams[0].warnings).toHaveLength(1);
     expect(json.files[0].diagrams[0].warnings[0].ruleId).toBe('duplicate-ids');

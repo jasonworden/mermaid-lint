@@ -60,7 +60,7 @@ function printHelp(): void {
                      and pre-commit. See mermaid-lint check --help.
   fix                --fix, then fmt, written in place: the one fix for what
                      check reports. See mermaid-lint fix --help.
-  (no args)          Default: git-tracked *.md / *.mdx / *.markdown / *.mmd files.
+  (no args)          Default: git-tracked *.md / *.mdx / *.markdown / *.mmd / *.mermaid files.
   --all              Scan every supported file on disk; skips node_modules/.
   --no-gitignore     Scan filesystem instead of git-tracked files; finds gitignored docs.
   --include <glob>   Add a glob pattern to validate (repeatable; merges with positional paths).

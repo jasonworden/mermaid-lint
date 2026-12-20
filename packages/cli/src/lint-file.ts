@@ -3,6 +3,7 @@ import {
   type FenceMarker,
   type MermaidSource,
   type ResolvedRules,
+  isDiagramFile,
   lintDocument,
   parseBodyDirectives,
   parseFileDirectives,
@@ -50,7 +51,7 @@ export function summarizeDocument(
   const fileDirectives =
     result.blocks.length > 0
       ? (result.blocks[0].block.fileDirectives ?? [])
-      : !path.endsWith('.mmd') && text.includes('<!--')
+      : !isDiagramFile(path) && text.includes('<!--')
         ? parseFileDirectives(text)
         : [];
   return {

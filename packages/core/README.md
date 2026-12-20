@@ -2,7 +2,7 @@
 
 <img src="https://raw.githubusercontent.com/jasonworden/mermaid-lint/main/packages/core/assets/favicon.svg" alt="" width="64" align="right">
 
-Core extraction, validation, and discovery utilities for [mermaid-lint](https://github.com/jasonworden/mermaid-lint) — the engine that finds Mermaid diagrams in Markdown (and `.mmd`) files, validates them, and reports diagnostics.
+Core extraction, validation, and discovery utilities for [mermaid-lint](https://github.com/jasonworden/mermaid-lint) — the engine that finds Mermaid diagrams in Markdown (and `.mmd` / `.mermaid`) files, validates them, and reports diagnostics.
 
 ESM-only. Requires **Node >= 22.12**.
 
@@ -18,7 +18,7 @@ npm install @mermaid-lint/core
 
 | Symbol | Signature | Description |
 | --- | --- | --- |
-| `extractMermaidBlocks` | `(path, text, options?) => Block[]` | Extract every Mermaid block from a Markdown document, or the whole file as one diagram when `path` ends in `.mmd`. |
+| `extractMermaidBlocks` | `(path, text, options?) => Block[]` | Extract every Mermaid block from a Markdown document, or the whole file as one diagram when `path` ends in `.mmd` or `.mermaid` (`isDiagramFile`). |
 | `Block` | `interface` | An extracted diagram: `{ path, line, col, body, type, fileDirectives? }`. |
 | `ExtractOptions` | `interface` | `{ fences?: FenceMarker[] }` — which fence markers to recognize. |
 

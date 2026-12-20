@@ -17,7 +17,7 @@ npx mermaid-lint
 ## Usage
 
 ```bash
-mermaid-lint                        # validate git-tracked *.md / *.mdx / *.markdown / *.mmd
+mermaid-lint                        # validate git-tracked *.md / *.mdx / *.markdown / *.mmd / *.mermaid
 mermaid-lint --all                  # scan every supported file on disk
 mermaid-lint "docs/**/*.md"         # glob pattern (quoted to prevent shell expansion)
 mermaid-lint --ext crv              # also discover *.crv files (Carve, etc.)
@@ -94,7 +94,7 @@ Drop a `mermaid-lint.config.js` in your project root:
 export default {
   files: ['docs/**/*.md', '**/*.mmd'],
   ignore: ['dist/**'],
-  extensions: ['crv'], // extra extensions for discovery, beyond .md/.mdx/.markdown/.mmd
+  extensions: ['crv'], // extra extensions for discovery, beyond .md/.mdx/.markdown/.mmd/.mermaid
   strict: false,
   semantic: true,
   format: 'text',

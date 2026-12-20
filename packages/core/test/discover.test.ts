@@ -61,6 +61,13 @@ describe('discoverFiles', () => {
     expect(result.some((p) => p.endsWith('.mmd'))).toBe(true);
   });
 
+  it('discovers .mermaid files with all:true', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    writeFileSync(join(tmp, 'diagram.mermaid'), 'flowchart LR\n  A-->B');
+    const result = discoverFiles({ root: tmp, all: true });
+    expect(result.some((p) => p.endsWith('.mermaid'))).toBe(true);
+  });
+
   it('discovers .mdx files with all:true', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
     writeFileSync(join(tmp, 'page.mdx'), '# page');

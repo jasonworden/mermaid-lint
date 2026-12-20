@@ -4,7 +4,8 @@
 
 A [Prettier](https://prettier.io) 3 plugin that lays out Mermaid diagrams the
 way [`mermaid-lint fmt`](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#formatting)
-does: `mermaid` code fences in Markdown, and standalone `.mmd` files. If your
+does: `mermaid` code fences in Markdown, and standalone `.mmd` and `.mermaid`
+files. If your
 repo already runs Prettier on save and in CI, this gets you `fmt`'s layout
 without a second tool or a second check.
 
@@ -24,7 +25,8 @@ npm install --save-dev prettier @mermaid-lint/prettier-plugin
 
 That is all. `prettier --write .` now formats the diagrams in your Markdown and
 your `.mmd` files, and `prettier --check .` fails on one that `fmt` would
-change. Requires Node.js 22.12 or newer and Prettier 3.
+change. Requires Node.js 22.12 or newer and Prettier 3 (for Prettier 4, see
+[below](#prettier-4)).
 
 ## What it does
 
@@ -41,8 +43,18 @@ want kept as written, such as a "before" example. (Up to 0.84.1 the plugin
 formatted it.) To keep one ` ```mermaid ` fence as written, put
 `<!-- prettier-ignore -->` on the line above it.
 
-To format a file with another extension, name the parser in your Prettier
-config: `{ "overrides": [{ "files": "*.mermaid", "options": { "parser": "mermaid" } }] }`.
+A `.mmd` or `.mermaid` file is one whole diagram. To format a file with
+another extension, name the parser in your Prettier config:
+`{ "overrides": [{ "files": "*.diagram", "options": { "parser": "mermaid" } }] }`.
+
+### Prettier 4
+
+Prettier 4 is an alpha, and the plugin's peer range is Prettier 3 alone until
+it is released. Tried by hand on `4.0.0-alpha.13`, the plugin loads and
+formats, and its test suite passes but for one case: a fence in a list item
+with a line that lacks the item's indentation. Prettier 3 ends the fence at
+that line and the plugin leaves the diagram alone; Prettier 4 keeps the fence
+whole, so the plugin formats it. CI runs Prettier 3 only.
 
 The printer is a thin transport over `@mermaid-lint/core`'s formatter, the
 same one behind `mermaid-lint fmt` and the MCP server's `format_mermaid` tool,
@@ -151,7 +163,9 @@ with or without a final newline) gives the same result as `fmt`.
   formatted like a `mermaid` one. So `mermaid` has the name and alias, and
   `mermaid-file` has the extension: a ` ```mmd ` fence reaches the second
   one's parser as a fence, which leaves it alone, and `prettier .` still
-  finds `.mmd` files by extension.
+  finds `.mmd` and `.mermaid` files by extension. `mermaid` is listed first,
+  so a ` ```mermaid ` fence, which also matches the `.mermaid` extension,
+  goes to it.
 - **Languages, not a Markdown override.** Declaring a `mermaid` language is
   enough for Prettier's Markdown printer to hand over each `mermaid` fence's
   body, with the fence and any list-item or blockquote indentation handled by

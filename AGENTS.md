@@ -6,7 +6,7 @@ CI runs, and follow the existing patterns in the package you're editing.
 ## What this is
 
 `mermaid-lint` validates [Mermaid](https://mermaid.js.org/) diagrams embedded in
-Markdown (and standalone `.mmd` files). It's a **pnpm workspace** monorepo: one
+Markdown (and standalone `.mmd` and `.mermaid` files). It's a **pnpm workspace** monorepo: one
 core engine plus thin adapters that plug it into different linters and editors.
 
 Validation is **mermaid.js itself** (the authoritative parser): the bundled
@@ -67,6 +67,10 @@ core's formatter, never the lint adapter.
 ### Core source map (`packages/core/src/`)
 
 - `extract.ts` / `fences.ts` — find Mermaid fenced blocks (CommonMark fences).
+  `isDiagramFile` in `fences.ts` says which paths are one whole diagram
+  (`.mmd`, `.mermaid`); **never test a path's extension anywhere else**, or
+  the entry points disagree about a file, as the CLI and the ESLint plugin
+  did over `.mermaid` up to 0.84.2.
 - `mermaid-backend.ts` — the one backend (#229, #441): core bundles
   mermaid 13, and `mermaid-source.ts` loads it (or a project's own 13.x under
   `"mermaid": "project"`). **Everything that reads mermaid's results stays in
@@ -183,7 +187,8 @@ core's formatter, never the lint adapter.
   trusting one project, and the caller picks `path`.
 - **`path` is a hint, never a file to open.** It moves the start of the config
   search to that file's directory and picks the mode from its extension, as
-  core's extractor does (`.mmd` is one diagram, anything else Markdown).
+  core's extractor does (`.mmd` or `.mermaid` is one diagram, anything else
+  Markdown).
 - **Zero blocks stays `ok: true`.** `diagramCount` and `diagrams` come straight
   from the blocks `lintDocument` returns, and a file with no diagrams exits 0
   in the CLI too.
@@ -196,8 +201,10 @@ core's formatter, never the lint adapter.
   change goes in core's `format.ts`, never here.
 - **Two languages, not a Markdown override.** `mermaid` (name and alias, no
   extension) is what makes Prettier's Markdown printer route `mermaid` fences
-  to the plugin; `mermaid-file` owns the `.mmd` extension, which Prettier needs
-  to find files when it expands a directory. Keep them apart: Prettier matches
+  to the plugin; `mermaid-file` owns the `.mmd` and `.mermaid` extensions, which
+  Prettier needs to find files when it expands a directory. `mermaid` stays
+  first in the list: a `mermaid` fence matches `.mermaid` too, and Prettier
+  takes the first match. Keep them apart: Prettier matches
   a fence's tag against extensions too, so one language with both formats a
   ` ```mmd ` fence, which `fmt` leaves alone (it did, up to 0.84.1). The
   `mermaid-file` parser leaves a fence's body as Prettier prints it without

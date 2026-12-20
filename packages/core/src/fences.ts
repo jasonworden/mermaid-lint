@@ -136,3 +136,22 @@ export function scanFencedBlock(
 export function skipFencedBlock(lines: readonly string[], i: number): number {
   return scanFencedBlock(lines, i)?.end ?? i;
 }
+
+/**
+ * The extensions of a file that is one whole diagram, not Markdown: `.mmd`,
+ * and `.mermaid`, which mermaid's own tools and GitHub also read as one.
+ *
+ * @public
+ */
+export const DIAGRAM_FILE_EXTENSIONS: readonly string[] = ['.mmd', '.mermaid'];
+
+/**
+ * Whether `path` names a file that is one whole diagram (see
+ * {@link DIAGRAM_FILE_EXTENSIONS}). Every entry point that takes a path
+ * decides with this, so they read the same file the same way.
+ *
+ * @public
+ */
+export function isDiagramFile(path: string): boolean {
+  return DIAGRAM_FILE_EXTENSIONS.some((ext) => path.endsWith(ext));
+}

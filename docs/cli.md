@@ -7,8 +7,9 @@ without adding a dependency:
 npx mermaid-lint
 ```
 
-By default, the CLI validates git-tracked `.md`, `.mdx`, `.markdown`, and `.mmd`
-files. It exits with `0` when all diagrams are valid, `1` when validation fails
+By default, the CLI validates git-tracked `.md`, `.mdx`, `.markdown`, `.mmd`
+and `.mermaid` files. A `.mmd` or `.mermaid` file is one whole diagram; the
+others are Markdown. It exits with `0` when all diagrams are valid, `1` when validation fails
 (or warnings are promoted by `--strict`), and `2` for usage or IO errors.
 
 ## Common Commands
