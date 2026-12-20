@@ -378,9 +378,9 @@ Workflow rules:
   little per package; follow the file you're in.
 - **Commits and PR titles:** Conventional Commits (`feat:`, `fix(cli):`, `chore:`, `docs:`…); the `pr-title` check enforces it on PR titles.
 - **A mermaid bump is a change to review.** Core pins `mermaid` exactly, and
-  two other copies must agree with it or stay put: the docs site's `mermaid-13`
-  alias (the playground's preview; `docs-site/test/scaffold.test.ts` holds it to
-  core's pin) and core's dev-only `mermaid-12` (the legacy pipeline's tests;
+  two other copies must agree with it or stay put: the docs site's `mermaid`
+  (its figures and the playground's preview; `docs-site/test/scaffold.test.ts`
+  holds it to core's pin) and core's dev-only `mermaid-12` (the legacy pipeline's tests;
   stays on 12). After a bump, run `pnpm test` (`parity13.test.ts`,
   `validate13*.test.ts` and `mermaid-behavior.test.ts` pin verdicts and
   wording), `pnpm probe:sync13`, and update the versions quoted in

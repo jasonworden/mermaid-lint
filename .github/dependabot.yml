@@ -17,9 +17,8 @@ updates:
       # supports (see packages/vscode/AGENTS.md). Move it with engines.vscode.
       - dependency-name: '@types/vscode'
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
-      # A new mermaid major is a change to plan, not a bump. And two copies
-      # must stay on 12: core's `mermaid-12` (the legacy pipeline's tests) and
-      # the docs site's `mermaid` (astro-mermaid-kit's peer).
+      # A new mermaid major is a change to plan, not a bump. And one copy
+      # must stay on 12: core's `mermaid-12` (the legacy pipeline's tests).
       - dependency-name: mermaid
         update-types: ['version-update:semver-major']
       - dependency-name: mermaid-12
@@ -80,7 +79,7 @@ updates:
           - prettier
       # The docs site toolchain (docs-site/): Astro, Starlight and its plugins
       # move together. mermaid stays in its group above, because the
-      # playground's `mermaid-13` must match core's pin; typedoc stays in
+      # site's `mermaid` must match core's pin; typedoc stays in
       # `typescript`, which already owns it.
       docs-site:
         patterns:

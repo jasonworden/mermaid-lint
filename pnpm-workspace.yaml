@@ -20,3 +20,13 @@ allowBuilds:
   # `vsce publish` for credential storage/signing); skip their build scripts.
   '@vscode/vsce-sign': false
   keytar: false
+overrides:
+  # Starlight and starlight-links-validator ask for satteri ^0.10 while Astro
+  # and astro-mermaid-kit use 0.11. Starlight's satteri is bundled into the
+  # docs site's prerender chunks, where its native binding resolves to
+  # whichever version pnpm hoisted; with two installed, one version's reader
+  # can get the other's binding and the home page's tabs fail to build
+  # ("Invalid typed array length"). One version removes the mismatch. Drop
+  # these when both packages move to 0.11.
+  '@astrojs/starlight>satteri': 0.11.7
+  'starlight-links-validator>satteri': 0.11.7
