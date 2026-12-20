@@ -16,6 +16,8 @@
 //
 // `notes` never fails a release over its notes: a `!` pull request with no
 // text gets a line saying so, with its number.
+// It copies a section only when its author can push to the repository; any
+// other author's stays on the pull request, and the notes point to it.
 
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
@@ -136,21 +138,32 @@ export function checkPullRequest(title, body) {
 }
 
 /**
+ * Whose description the release notes print as written: people who can push
+ * to the repository. Anyone can open a pull request and edit its description,
+ * after the merge too, so another author's text stays on the pull request.
+ */
+const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+
+/**
  * The release notes' breaking-changes block for a list of merged pull
- * requests (`{ number, title, body }`), oldest first: the section of each
- * that has one, and a line for a `!` title that has none. Empty when no
- * pull request breaks anything.
+ * requests (`{ number, title, body, association }`), oldest first: the
+ * section of each that has one, and a line for a `!` title that has none.
+ * `association` is GitHub's `author_association`; a section whose author is
+ * not in `TRUSTED` is pointed to, never copied. Empty when no pull request
+ * breaks anything.
  */
 export function renderNotes(pullRequests) {
   const parts = [];
   for (const pr of pullRequests) {
     const text = extractBreaking(pr.body);
     if (text === null && !isBreakingTitle(pr.title)) continue;
-    parts.push(
-      `### ${String(pr.title).trim()} (#${pr.number})\n\n${
-        text ?? 'Not described. See the pull request.'
-      }`,
-    );
+    let shown = 'Not described. See the pull request.';
+    if (text !== null) {
+      shown = TRUSTED.has(pr.association)
+        ? text
+        : 'Described in the pull request.';
+    }
+    parts.push(`### ${String(pr.title).trim()} (#${pr.number})\n\n${shown}`);
   }
   return parts.length === 0 ? '' : `## ${HEADING}\n\n${parts.join('\n\n')}\n`;
 }
@@ -183,7 +196,7 @@ export function mergedPullRequests(repo, previous, head, run = gh) {
         'api',
         `repos/${repo}/commits/${sha}/pulls`,
         '--jq',
-        '[.[] | select(.merged_at != null) | {number, title, body}]',
+        '[.[] | select(.merged_at != null) | {number, title, body, association: .author_association}]',
       ]),
     );
     for (const pr of listed) {

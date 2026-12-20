@@ -389,6 +389,11 @@ Workflow rules:
   breaks, whichever PR carries the bump. A change that breaks something and
   has no `!` passes the check: marking it is on the author. The release never
   fails over its notes; a `!` PR with no text shows there as "Not described".
+  Only a section whose author can push to the repo (GitHub's
+  `author_association` of owner, member or collaborator) is copied: anyone
+  can edit their PR's description, after the merge too, so an outside
+  contributor's section stays on the PR and the notes point to it. Don't
+  widen that list.
 - **A mermaid bump is a change to review.** Core pins `mermaid` exactly, and
   the docs site's `mermaid` must agree with it (its figures and the
   playground's preview; `docs-site/test/scaffold.test.ts` holds it to core's

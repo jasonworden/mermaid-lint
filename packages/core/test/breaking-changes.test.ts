@@ -15,6 +15,7 @@ interface PullRequest {
   number: number;
   title: string;
   body: string | null;
+  association?: string;
 }
 
 const {
@@ -203,12 +204,14 @@ describe('renderNotes', () => {
         number: 469,
         title: 'feat(core)!: remove the mermaid 12 pipeline (#441)',
         body: '## Breaking changes\n\n- `raw` is gone.\n',
+        association: 'OWNER',
       },
       { number: 470, title: 'docs: reword', body: null },
       {
         number: 471,
         title: 'refactor(core)!: drop 13 from names',
         body: '## Breaking changes\n\n`preloadMermaid13` is `preloadMermaid`.',
+        association: 'COLLABORATOR',
       },
     ]);
     expect(notes).toBe(
@@ -242,10 +245,29 @@ describe('renderNotes', () => {
           number: 8,
           title: 'feat: new default',
           body: '## Breaking changes\n\nThe default is now 4.',
+          association: 'MEMBER',
         },
       ]),
     ).toContain('The default is now 4.');
   });
+
+  // Anyone can open a pull request and edit its description after the merge.
+  it.each(['CONTRIBUTOR', 'FIRST_TIME_CONTRIBUTOR', 'NONE', undefined])(
+    'points to the pull request, and copies nothing, for author %s',
+    (association) => {
+      const notes = renderNotes([
+        {
+          number: 9,
+          title: 'feat!: drop the flag',
+          body: '## Breaking changes\n\n[Upgrade here](https://example.com/x)',
+          association,
+        },
+      ]);
+      expect(notes).toContain('### feat!: drop the flag (#9)');
+      expect(notes).toContain('Described in the pull request.');
+      expect(notes).not.toContain('example.com');
+    },
+  );
 });
 
 describe('mergedPullRequests', () => {
