@@ -1,3 +1,4 @@
+import { ruleDiagramType } from '../explain/diagram-types.js';
 import { type Block, bodyLineToFileLine } from '../extract.js';
 import { locateFrontmatter, locateHeader } from '../header.js';
 import {
@@ -202,9 +203,11 @@ function checkBlock(
 ): SemanticWarning[] {
   const embedded = depth > 0;
   const lines = block.body.split('\n');
+  // A `swimlane` hosts embedded diagrams as `swimlane-beta` does.
+  const hostType = ruleDiagramType(block.type, major);
   const embeds =
-    major >= 13 && EMBED_HOSTS.has(block.type)
-      ? findEmbeddedDiagrams(lines, EMBED_AFTER_SEMICOLON.has(block.type))
+    major >= 13 && EMBED_HOSTS.has(hostType)
+      ? findEmbeddedDiagrams(lines, EMBED_AFTER_SEMICOLON.has(hostType))
       : [];
   if (embeds.length === 0) {
     return runRules(block, rules, major, embedded, isSuppressed);
@@ -263,8 +266,15 @@ function runRules(
       : { block, lines: blankFrontmatter(rawLines) };
   const { lines } = read;
   const header = locateHeader(lines);
+  // Rules key on one spelling per type (see `ruleDiagramType`): a `treemap`
+  // gets the `treemap-beta` rules. This is the one place a block's type is
+  // resolved for them, embedded diagrams included.
+  const ruleBlock: Block = {
+    ...read.block,
+    type: ruleDiagramType(read.block.type, major),
+  };
   const ctx: RuleContext = {
-    block: read.block,
+    block: ruleBlock,
     lines,
     headerLine: header.line,
     headerText: header.text,
@@ -285,7 +295,7 @@ function runRules(
     // An embedded diagram is part of its host's drawing, which carries the
     // accessible title.
     if (embedded && rule.id === 'require-acc-title') continue;
-    if (!rule.appliesTo(read.block)) continue;
+    if (!rule.appliesTo(ruleBlock)) continue;
     for (const f of rule.evaluate(ctx)) {
       if (isSuppressed(rule.id, f.line)) continue;
       out.push({ rule: rule.id, severity, message: f.message, line: f.line });
