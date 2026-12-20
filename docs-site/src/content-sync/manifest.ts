@@ -153,7 +153,11 @@ export const README_ALIASES: Record<string, string> = {
 };
 
 /** Root README `##` headings that are on no page. */
-export const README_EXCLUDED: string[] = ['Further reading', 'Development'];
+export const README_EXCLUDED: string[] = [
+  'Further reading',
+  'Development',
+  'Maintainer',
+];
 
 /** Repo-relative files deliberately off the site. */
 export const EXCLUDED_SOURCES: string[] = [

@@ -9,6 +9,8 @@
     "url": "git+https://github.com/jasonworden/mermaid-lint.git",
     "directory": "packages/markdownlint"
   },
+  "author": { "name": "Jason Worden", "url": "https://github.com/jasonworden" },
+  "funding": { "type": "ko-fi", "url": "https://ko-fi.com/jasonworden" },
   "exports": {
     ".": {
       "import": "./dist/index.js",

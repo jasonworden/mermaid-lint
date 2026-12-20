@@ -9,6 +9,8 @@
     "url": "git+https://github.com/jasonworden/mermaid-lint.git",
     "directory": "packages/cli"
   },
+  "author": { "name": "Jason Worden", "url": "https://github.com/jasonworden" },
+  "funding": { "type": "ko-fi", "url": "https://ko-fi.com/jasonworden" },
   "bin": {
     "mermaid-lint": "./dist/cli.js"
   },
