@@ -20,7 +20,7 @@ const plugin = {
     name: '@mermaid-lint/eslint-plugin',
     /**
      * The package's version, plus the loaded mermaid's as build metadata
-     * once `preload()` has resolved (`0.85.0-beta.0+mermaid.13.0.0`).
+     * once `preload()` has resolved (`0.84.2-beta.0+mermaid.13.0.0`).
      * `eslint --cache` hashes this, so a mermaid upgrade, which can change
      * verdicts, invalidates cached results as a plugin upgrade does.
      */
