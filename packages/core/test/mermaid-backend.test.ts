@@ -253,21 +253,15 @@ describe("mermaid 13's own message", () => {
   // 13.0.0 keeps line numbers out of its messages, so nothing maps them. If a
   // release starts citing lines again, this fails.
   describe('cites no line, on any invalid parity fixture', () => {
-    const parity = join(import.meta.dirname, 'fixtures', 'parity');
-    const root = join(parity, 'invalid');
-    // The invalid fixtures mermaid 13 accepts (parity.test.ts holds the
-    // list to what mermaid does); every other one must be rejected, so a
-    // fixture that starts to parse fails here instead of passing vacuously.
-    const { acceptsInvalid } = JSON.parse(
-      readFileSync(join(parity, 'mermaid-13.json'), 'utf8'),
-    ) as { acceptsInvalid: string[] };
+    const root = join(import.meta.dirname, 'fixtures', 'parity', 'invalid');
+    // Every one must be rejected, so a fixture that starts to parse fails
+    // here instead of passing vacuously.
     for (const file of readdirSync(root)) {
-      const accepted = acceptsInvalid.includes(file);
-      it(`${file} (${accepted ? 'accepted' : 'rejected'})`, async () => {
+      it(file, async () => {
         const result = await validateWithMermaidJS(
           readFileSync(join(root, file), 'utf8'),
         );
-        expect(result.ok).toBe(accepted);
+        expect(result.ok).toBe(false);
         if (!result.ok) expect(result.error.message).not.toMatch(/\bline \d+/i);
       });
     }

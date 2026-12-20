@@ -329,10 +329,10 @@ CI (`.github/workflows/ci.yml`) has four jobs plus a gate and a deploy:
   than giving `docs.yml` a `push` trigger of its own.
 
 A separate weekly workflow, `mermaid-drift.yml`, runs the parity fixtures
-against the latest mermaid 13.x and 12.x (`pnpm drift:mermaid <dir>`, one job
-per major); it never runs on pull requests. The fixtures record mermaid 12's
-verdicts, and `test/fixtures/parity/mermaid-13.json` lists the `invalid/` ones
-mermaid 13 accepts; `parity.test.ts` and the drift script both read it. See [docs/node-support.md](docs/node-support.md) for why it's
+against the latest mermaid 13.x (`pnpm drift:mermaid <dir>`); it never runs on
+pull requests. The fixtures record the bundled mermaid's verdicts: `valid/`
+parses and `invalid/` does not, and `parity.test.ts` and the drift script hold
+mermaid to both lists. See [docs/node-support.md](docs/node-support.md) for why it's
 split this way.
 Only the Windows job splits the vitest files across runners (`--shard`,
 balanced by `vitest.sequencer.ts`), showing as two checks (`1/2`, `2/2`); each

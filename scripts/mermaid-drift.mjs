@@ -5,10 +5,9 @@
 // major core validates with.
 //
 // Loads the mermaid installed in <dir> as a project source and runs
-// validateWithMermaidJS on every fixture: those under valid/ must parse, those
-// under invalid/ must not, except the invalid/ fixtures listed in the
-// fixtures' mermaid-13.json, which mermaid 13 parses. Each mismatch prints
-// one line:
+// validateWithMermaidJS on every fixture: those under valid/ must parse and
+// those under invalid/ must not, as on the mermaid core bundles. Each
+// mismatch prints one line:
 //
 //   drift: <file> expected <valid|invalid>, got <valid|invalid>
 //
@@ -49,12 +48,6 @@ try {
   process.exit(2);
 }
 
-// The invalid/ fixtures mermaid 13 accepts.
-const accepts13 = new Set(
-  JSON.parse(readFileSync(join(FIXTURES, 'mermaid-13.json'), 'utf8'))
-    .acceptsInvalid,
-);
-
 let checked = 0;
 let drifted = 0;
 for (const expected of ['valid', 'invalid']) {
@@ -66,12 +59,12 @@ for (const expected of ['valid', 'invalid']) {
     const body = readFileSync(join(sub, file), 'utf8').trim();
     const result = await validateWithMermaidJS(body, { mermaid: source });
     const got = result.ok ? 'valid' : 'invalid';
-    const want =
-      expected === 'invalid' && accepts13.has(file) ? 'valid' : expected;
     checked++;
-    if (got !== want) {
+    if (got !== expected) {
       drifted++;
-      console.log(`drift: ${expected}/${file} expected ${want}, got ${got}`);
+      console.log(
+        `drift: ${expected}/${file} expected ${expected}, got ${got}`,
+      );
     }
   }
 }
