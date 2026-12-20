@@ -10,7 +10,10 @@
     "directory": "packages/eslint"
   },
   "author": { "name": "Jason Worden", "url": "https://github.com/jasonworden" },
-  "funding": { "type": "ko-fi", "url": "https://ko-fi.com/jasonworden" },
+  "funding": [
+    { "type": "github", "url": "https://github.com/sponsors/jasonworden" },
+    { "type": "ko-fi", "url": "https://ko-fi.com/jasonworden" }
+  ],
   "exports": {
     ".": {
       "import": "./dist/index.js",
