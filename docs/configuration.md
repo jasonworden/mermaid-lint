@@ -90,6 +90,20 @@ setting wins over `mermaid-warnings` either way, and any well-formed code is
 accepted, since a newer mermaid 13 may add codes; a malformed one
 (`mermaid/foo`) is a config error. See [mermaid 13](mermaid-13.md#warnings).
 
+`fmt.indent` (1 to 8 spaces, or `"tab"`; default `4`) is one indentation
+level for `mermaid-lint fmt`, and for everything that formats through it: the
+Prettier plugin and the MCP `format_mermaid` and `tidy_mermaid` tools. The
+default is 4 because that is what most diagrams already use: of the examples
+in mermaid 13.0.0's own syntax docs that indent at all, about two thirds
+indent by 4 and a third by 2, so 4 changes the fewest lines the first time
+`fmt` runs on an existing project. It has two costs. Prettier's own default is
+2, and the Prettier plugin reads `fmt.indent` rather than `tabWidth`, so a
+project on Prettier's defaults gets 4-space diagrams beside 2-space Markdown,
+JSON and YAML (a diagram's front matter included, which `fmt` leaves as
+written). And nested blocks get wide sooner, which shows most in a diagram
+fenced inside a list item. A project that minds either sets
+`"fmt": { "indent": 2 }`.
+
 `render` (`true` or `false`, default `false`) turns on the render check: on
 mermaid 13, a diagram `parse` accepts is also rendered, so what only a render
 rejects (a gantt task with no start) is an error, and mermaid's warnings with
