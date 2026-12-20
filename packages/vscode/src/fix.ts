@@ -1,4 +1,4 @@
-import type { RulesConfig } from '@mermaid-lint/core';
+import type { MermaidSource, RulesConfig } from '@mermaid-lint/core';
 import { loadCore } from './core.js';
 
 export interface FixOptions {
@@ -10,6 +10,11 @@ export interface FixOptions {
    */
   rules?: RulesConfig;
   semantic?: boolean;
+  /**
+   * The `mermaid` diagnostics validate with: its major decides which rules,
+   * and so which rule-backed fixes, run. Defaults to the bundled copy.
+   */
+  mermaid?: MermaidSource;
 }
 
 /**
@@ -23,11 +28,12 @@ export async function computeFix(
   text: string,
   opts: FixOptions = {},
 ): Promise<string | null> {
-  const { fixText, resolveRules } = await loadCore();
+  const { fixText, mermaidMajorOf, resolveRules } = await loadCore();
   const fixed = fixText(text, {
     path,
     fences: opts.fences,
     rules: resolveRules({ rules: opts.rules, semantic: opts.semantic }),
+    major: mermaidMajorOf(opts.mermaid),
   });
   return fixed === text ? null : fixed;
 }

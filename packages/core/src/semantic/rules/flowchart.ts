@@ -1,8 +1,10 @@
 import { extractEdges } from '../../edges.js';
 import type { Block } from '../../extract.js';
 import {
+  type AccDescrState,
   mayDeclareNodes,
   nodeDeclarations,
+  scanAccDescr,
   usesFlowchartSyntax,
 } from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
@@ -289,6 +291,168 @@ export const agentflowNodeSharesFlowId: Rule = {
           message: `node "${id}" has the id of the flow on line ${fileLine(flow.line)}, so mermaid draws the flow alone: ${lost}, and an edge to "${id}" ends at the flow. Give the node an id of its own.`,
           line: i + 1,
         });
+      }
+    }
+    return findings;
+  },
+};
+
+/** A `subgraph` header. */
+const SUBGRAPH_HEADER_RE = /^\s*subgraph(?![\w-])/;
+
+/** An agentflow `flow` header, named or not. */
+const FLOW_HEADER_RE = /^\s*flow(?:[ \t;]|\r?$)/;
+
+/** The `end` that closes a subgraph or flow. */
+const CONTAINER_END_RE = /^\s*end[ \t]*(?:;[ \t]*)?\r?$/;
+
+/**
+ * A line that names nodes and nothing else: `A`, `A;`, `A:::hot`, `A & B`.
+ * Captures [1]=the names, `&`-separated.
+ */
+const BARE_NODES_RE =
+  /^\s*(\w[\w-]*(?::::[\w-]+)?(?:[ \t]*&[ \t]*\w[\w-]*(?::::[\w-]+)?)*)[ \t]*(?:;[ \t]*)?\r?$/;
+
+/** A container a node can be listed in, and the one around it. */
+interface Container {
+  name: string;
+  line: number;
+  parent: number;
+}
+
+/** How a message names a container: `subgraph "a"`, or by its line. */
+function containerName(kind: 'subgraph' | 'flow', header: string): string {
+  const text = header.trim();
+  if (text === '') return '';
+  const quoted = /^"([^"]*)"/.exec(text);
+  if (quoted !== null) return `${kind} "${quoted[1]}"`;
+  const id = /^[^\s[(@;]+/.exec(text)?.[0];
+  return id === undefined ? '' : `${kind} "${id}"`;
+}
+
+/**
+ * The node ids among `wanted` that a flowchart statement names. Edges are
+ * read only when one of those ids is a word on the line: `extractEdges` is
+ * slow on a long run of dashes, and most lines name none of them.
+ */
+function namedNodes(text: string, wanted: Set<string>): string[] {
+  const masked = text.replace(
+    /"[^"]*"/g,
+    (s) => `"${' '.repeat(s.length - 2)}"`,
+  );
+  if (!(masked.match(/\w[\w-]*/g) ?? []).some((w) => wanted.has(w))) return [];
+  const ids = [...nodeDeclarations(text)].map((d) => d.id);
+  for (const e of extractEdges([text])) ids.push(e.source, e.target);
+  for (const m of masked.matchAll(SHAPE_DECL_RE)) ids.push(m[1]);
+  const bare = BARE_NODES_RE.exec(text);
+  if (bare !== null) ids.push(...bareIds(bare[1]));
+  return ids.filter((id) => wanted.has(id));
+}
+
+function bareIds(names: string): string[] {
+  return names
+    .split('&')
+    .map((n) => n.trim().replace(/:::.*$/, ''))
+    .filter((n) => n !== 'end');
+}
+
+/**
+ * A node written again, alone on its line, in a later subgraph (or agentflow
+ * flow) than the one that first lists it. mermaid 12 and 13 keep a node in
+ * the first container that lists it (13's model shows the later one with the
+ * node in `listed` but not in `nodes`), so the later container does not
+ * contain it. A container nested in the first, or around it, is left alone:
+ * the node is inside both either way. A node the later container only uses in
+ * an edge is left alone too: linking to a node elsewhere is ordinary.
+ */
+export const nodeInTwoContainers: Rule = {
+  id: 'node-in-two-containers',
+  appliesTo: usesFlowchartSyntax,
+  evaluate: ({ block, lines, headerLine, fileLine }) => {
+    const agentflow = isAgentflow(block);
+    const kind = agentflow ? 'flow' : 'subgraph';
+    const containers: Container[] = [];
+    const owner = new Map<string, { container: number; line: number }>();
+    const findings: RuleFinding[] = [];
+    const acc: AccDescrState = { open: false };
+    const open: number[] = [];
+    let inString = false;
+    const within = (inner: number, outer: number): boolean => {
+      for (let c = inner; c !== -1; c = containers[c].parent) {
+        if (c === outer) return true;
+      }
+      return false;
+    };
+    // Only a node some line names alone can be reported.
+    const wanted = new Set<string>();
+    for (const line of lines) {
+      const bare = BARE_NODES_RE.exec(line);
+      if (bare !== null) for (const id of bareIds(bare[1])) wanted.add(id);
+    }
+    if (wanted.size === 0) return [];
+    const describe = (c: number): string =>
+      containers[c].name ||
+      `the ${kind} on line ${fileLine(containers[c].line)}`;
+
+    for (let i = headerLine; i < lines.length; i++) {
+      const raw = lines[i];
+      if (raw.trimStart().startsWith('%%')) continue;
+      if (scanAccDescr(acc, lines, i, false) !== null) continue;
+      const quotes = (raw.match(/"/g) ?? []).length;
+      if (inString) {
+        if (quotes % 2 === 1) inString = false;
+        continue;
+      }
+      if (quotes % 2 === 1) inString = true;
+
+      let text = raw;
+      const sub = !agentflow && SUBGRAPH_HEADER_RE.test(raw);
+      if (sub || (agentflow && FLOW_HEADER_RE.test(raw))) {
+        // `splitFlowHeader` wants a blank after `flow`; a bare `flow` (or
+        // `flow;`) is a header too.
+        const semi = raw.indexOf(';');
+        const { header, rest } = !agentflow
+          ? { header: raw, rest: '' }
+          : AGENTFLOW_CONTAINER_RE.test(raw)
+            ? splitFlowHeader(raw)
+            : semi < 0
+              ? { header: raw, rest: '' }
+              : { header: raw.slice(0, semi), rest: raw.slice(semi + 1) };
+        containers.push({
+          name: containerName(
+            kind,
+            agentflow
+              ? header.replace(/^\s*flow/, '')
+              : raw.replace(SUBGRAPH_HEADER_RE, ''),
+          ),
+          line: i + 1,
+          parent: open.at(-1) ?? -1,
+        });
+        open.push(containers.length - 1);
+        text = rest;
+      } else if (CONTAINER_END_RE.test(raw)) {
+        open.pop();
+        continue;
+      }
+      const here = open.at(-1);
+      if (here === undefined || !mayDeclareNodes(text)) continue;
+
+      const bare = BARE_NODES_RE.exec(text);
+      if (bare !== null) {
+        for (const id of bareIds(bare[1])) {
+          const first = owner.get(id);
+          if (first === undefined) continue;
+          if (within(here, first.container) || within(first.container, here)) {
+            continue;
+          }
+          findings.push({
+            message: `node "${id}" is already in ${describe(first.container)} (line ${fileLine(first.line)}), and mermaid keeps a node in the first ${kind} that lists it: ${describe(here)} does not contain it. Remove one of the two lines.`,
+            line: i + 1,
+          });
+        }
+      }
+      for (const id of namedNodes(text, wanted)) {
+        if (!owner.has(id)) owner.set(id, { container: here, line: i + 1 });
       }
     }
     return findings;

@@ -1415,6 +1415,24 @@ describe('fixMermaid', () => {
     );
   });
 
+  it("applies a mermaid-12-only rule's fix on the project's mermaid 12 alone", async () => {
+    const diagram =
+      'quadrantChart\n    x-axis Low --> High\n    y-axis Low --> High\n    A: [0.3, 0.5] color: f00\n';
+    const input = { diagram, path: 'a.mmd' };
+    expect((await fixMermaid(input)).changed).toBe(false);
+    expect((await tidyMermaid(input)).changed).toBe(false);
+    const v12 = {
+      from: 'project' as const,
+      baseDir: await makeMermaidProject({
+        version: '12.9.0',
+        accept: 'quadrantChart',
+      }),
+    };
+    const fixed = diagram.replace('f00', '#f00');
+    expect((await fixMermaid(input, {}, v12)).fixed).toBe(fixed);
+    expect((await tidyMermaid(input, {}, v12)).text).toBe(fixed);
+  });
+
   it('fixes no block in a fence the config does not recognize', async () => {
     const result = await fixMermaid(
       { diagram: TILDE },

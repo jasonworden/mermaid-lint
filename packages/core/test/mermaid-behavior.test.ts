@@ -2745,3 +2745,436 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
     }
   }, 60_000);
 });
+
+describe('mermaid behavior behind the rules for statements mermaid reads differently than written', () => {
+  it('keeps a node in the first subgraph or flow that lists it (node-in-two-containers)', async () => {
+    // "mermaid keeps a node in the first subgraph that lists it: subgraph
+    // "b" does not contain it", whether the first lists it bare or in an
+    // edge; a container nested in the first still holds it.
+    type Sub12 = { id: string; nodes: string[] };
+    type Sub13 = { id: string; nodes: string[] };
+    const read12 = async (b: string) =>
+      (await probeDb<{ getSubGraphs(): Sub12[] }>(b))
+        .getSubGraphs()
+        .map((s) => [s.id, s.nodes]);
+    const read13 = async (b: string) =>
+      (await model13<{ subgraphs: Sub13[] }>(b)).subgraphs.map((s) => [
+        s.id,
+        s.nodes,
+      ]);
+    expect(
+      await onBoth(
+        'flowchart TD\n  subgraph a\n    A\n  end\n  subgraph b\n    A\n    B\n  end',
+        read12,
+        read13,
+      ),
+    ).toEqual([
+      ['a', ['A']],
+      ['b', ['B']],
+    ]);
+    expect(
+      await onBoth(
+        'flowchart TD\n  subgraph a\n    A --> C\n  end\n  subgraph b\n    A\n  end',
+        read12,
+        read13,
+      ),
+    ).toEqual([
+      ['a', ['C', 'A']],
+      ['b', []],
+    ]);
+    // Written at the top level first, the node moves into the subgraph.
+    expect(
+      await read13('flowchart TD\n  A\n  subgraph b\n    A\n  end'),
+    ).toEqual([['b', ['A']]]);
+    // agentflow: the later flow is empty on both majors.
+    const flows12 = await probeDb<{
+      subGraphs: { id: string; nodes: string[] }[];
+    }>('agentflow\n  flow f1\n    A --> B\n  end\n  flow f2\n    A\n  end');
+    expect(flows12.subGraphs.map((s) => [s.id, s.nodes])).toEqual([
+      ['f1', ['B', 'A']],
+      ['f2', []],
+    ]);
+    const flows13 = await model13<{ flows: { id: string; nodes: string[] }[] }>(
+      'agentflow\n  flow f1\n    A --> B\n  end\n  flow f2\n    A\n  end',
+    );
+    expect(flows13.flows.map((s) => [s.id, s.nodes])).toEqual([
+      ['f1', ['B', 'A']],
+      ['f2', []],
+    ]);
+    // mermaid itself says nothing.
+    expect(
+      await parseWarnings13(
+        'flowchart TD\n  subgraph a\n    A\n  end\n  subgraph b\n    A\n  end',
+      ),
+    ).toEqual([]);
+  }, 60_000);
+
+  it('creates or ignores a target that names nothing (undefined-target)', async () => {
+    // "mermaid creates one, so the diagram gains a state" / "a node", and the
+    // rest are "applied to nothing" / "attached to nothing": no target, and
+    // no warning from mermaid 13.
+    const states = await onBoth(
+      'stateDiagram-v2\n  A --> B\n  note left of Bb : typo',
+      async (b) => [
+        ...(await probeDb<{ getStates(): Map<string, unknown> }>(b))
+          .getStates()
+          .keys(),
+      ],
+      async (b) =>
+        (await model13<{ states: { id: string }[] }>(b)).states.map(
+          (x) => x.id,
+        ),
+    );
+    expect(states).toEqual(['A', 'B', 'Bb']);
+    expect(
+      await drawn13('stateDiagram-v2\n  A --> B\n  NOTE LEFT OF Bb : typo'),
+    ).toContain('Bb');
+    const vertices = await onBoth(
+      'agentflow\n  A["a"] --> B["b"]\n  style C fill:#f00',
+      async (b) => [
+        ...(
+          await probeDb<{ vertices: Map<string, unknown> }>(b)
+        ).vertices.keys(),
+      ],
+      async (b) =>
+        (await model13<{ vertices: { id: string }[] }>(b)).vertices.map(
+          (x) => x.id,
+        ),
+    );
+    expect(vertices).toEqual(['A', 'B', 'C']);
+    // Nothing created, nothing applied.
+    const flow = (b: string) =>
+      onBoth(
+        b,
+        async (x) => [
+          ...(await probeDb<{ getVertices(): Map<string, unknown> }>(x))
+            .getVertices()
+            .keys(),
+        ],
+        async (x) =>
+          (await model13<{ vertices: { id: string }[] }>(x)).vertices.map(
+            (v) => v.id,
+          ),
+      );
+    expect(
+      await flow(
+        'flowchart TD\n  A --> B\n  class C hot\n  classDef hot fill:#f00',
+      ),
+    ).toEqual(['A', 'B']);
+    expect(
+      await flow('flowchart TD\n  A --> B\n  click C "https://x.io"'),
+    ).toEqual(['A', 'B']);
+    expect(
+      await flow(
+        'agentflow\n  A["a"] --> B["b"]\n  class C hot\n  classDef hot fill:#f00',
+      ),
+    ).toEqual(['A', 'B']);
+    const classes = (b: string) =>
+      onBoth(
+        b,
+        async (x) => [
+          ...(await probeDb<{ getClasses(): Map<string, unknown> }>(x))
+            .getClasses()
+            .keys(),
+        ],
+        async (x) =>
+          (await model13<{ classes: { id: string }[] }>(x)).classes.map(
+            (c) => c.id,
+          ),
+      );
+    for (const line of [
+      'cssClass "C" hot\n  classDef hot fill:#f00',
+      'click C href "https://x.io"',
+      'note for Z "hi"',
+      'style Z fill:#f00',
+    ]) {
+      expect(await classes(`classDiagram\n  class A\n  ${line}`), line).toEqual(
+        ['A'],
+      );
+    }
+    expect(
+      await onBoth(
+        'erDiagram\n  A ||--o{ B : has\n  style Z fill:#f00\n  class Y hot',
+        async (x) => [
+          ...(await probeDb<{ getEntities(): Map<string, unknown> }>(x))
+            .getEntities()
+            .keys(),
+        ],
+        async (x) =>
+          (await model13<{ entities: { name: string }[] }>(x)).entities.map(
+            (e) => e.name,
+          ),
+      ),
+    ).toEqual(['A', 'B']);
+    expect(
+      await onBoth(
+        'block-beta\n  A B\n  class Typo hot\n  classDef hot fill:#f00',
+        async (x) =>
+          (await probeDb<{ getBlocks(): { id: string }[] }>(x))
+            .getBlocks()
+            .map((b) => b.id),
+        async (x) =>
+          (await model13<{ blocks: { id: string }[] }>(x)).blocks.map(
+            (b) => b.id,
+          ),
+      ),
+    ).toEqual(['A', 'B']);
+    // A quadrant point whose class is not defined keeps the default fill.
+    const quadrant =
+      'quadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  classDef hot color: #ff0000\n  P:::hot: [0.3, 0.5]\n  Q:::cold: [0.6, 0.5]';
+    const fills = (
+      await probeDb<{
+        getQuadrantData(): {
+          points: { text: { text: string }; fill: string }[];
+        };
+      }>(quadrant)
+    )
+      .getQuadrantData()
+      .points.map((p) => [p.text.text, p.fill]);
+    expect(fills.find(([t]) => t === 'P')?.[1]).toBe('#ff0000');
+    expect(fills.find(([t]) => t === 'Q')?.[1]).not.toBe('#ff0000');
+    expect([
+      ...(
+        await model13<{ classes: Map<string, unknown> }>(quadrant)
+      ).classes.keys(),
+    ]).toEqual(['hot']);
+    for (const body of [
+      'stateDiagram-v2\n  A --> B\n  note left of Bb : typo\n  style Cc fill:#f00',
+      'agentflow\n  A["a"] --> B["b"]\n  style C fill:#f00',
+      'flowchart TD\n  A --> B\n  class C hot\n  classDef hot fill:#f00',
+      'classDiagram\n  class A\n  cssClass "C" hot\n  note for Z "hi"',
+      'erDiagram\n  A ||--o{ B : has\n  style Z fill:#f00',
+      'block-beta\n  A B\n  class Typo hot\n  classDef hot fill:#f00',
+      quadrant,
+    ]) {
+      expect(await parseWarnings13(body), body).toEqual([]);
+    }
+  }, 60_000);
+
+  it('reads every gantt task with the last dateFormat (gantt-date-format-replaced)', async () => {
+    // "mermaid reads every task's dates with the last one, the tasks above
+    // this line too": `01-02-2024` under DD-MM-YYYY starts on 2 January once
+    // a later line sets YYYY-MM-DD, on both majors, and in any case.
+    const body =
+      'gantt\n  dateFormat DD-MM-YYYY\n  Design : 01-02-2024, 3d\n  dateFormat YYYY-MM-DD\n  Build : 2024-02-05, 5d';
+    const starts12 = (
+      await probeDb<{
+        getTasks(): { task: string; startTime: Date }[];
+      }>(body)
+    )
+      .getTasks()
+      .map((t) => [t.task.trim(), t.startTime.toISOString().slice(0, 10)]);
+    expect(starts12).toEqual([
+      ['Design', '2024-01-02'],
+      ['Build', '2024-02-05'],
+    ]);
+    expect((await model13<{ dateFormat: string }>(body)).dateFormat).toBe(
+      'YYYY-MM-DD',
+    );
+    // 13 draws the chart exactly as if the task were written 2024-01-02.
+    const bars = async (b: string) =>
+      [...(await svg13(b)).matchAll(/<rect[^>]*class="task[^"]*"[^>]*>/g)].map(
+        (r) => [
+          / x="([\d.]+)"/.exec(r[0])?.[1],
+          /width="([\d.]+)"/.exec(r[0])?.[1],
+        ],
+      );
+    expect(await bars(body)).toEqual(
+      await bars(
+        'gantt\n  dateFormat YYYY-MM-DD\n  Design : 2024-01-02, 3d\n  Build : 2024-02-05, 5d',
+      ),
+    );
+    expect(await bars(body)).not.toEqual(
+      await bars(
+        'gantt\n  dateFormat DD-MM-YYYY\n  Design : 01-02-2024, 3d\n  Build : 05-02-2024, 5d',
+      ),
+    );
+    expect(
+      (
+        await model13<{ dateFormat: string }>(
+          'gantt\n  DATEFORMAT DD-MM-YYYY\n  A : 01-02-2024, 3d',
+        )
+      ).dateFormat,
+    ).toBe('DD-MM-YYYY');
+    expect(await parseWarnings13(body)).toEqual([]);
+  }, 60_000);
+
+  it('keeps the last of a repeated setting (setting-replaced)', async () => {
+    // "mermaid keeps only the last one", on both majors, with no warning.
+    const title = 'pie\n  title T1\n  "a" : 1\n  title T2';
+    expect(
+      (await probeDb<{ getDiagramTitle(): string }>(title)).getDiagramTitle(),
+    ).toBe('T2');
+    expect((await model13<{ title: string }>(title)).title).toBe('T2');
+    expect(await parseWarnings13(title)).toEqual([]);
+    // The other title forms: a sequence `title: One` titles "One", a
+    // quadrant `title:One` ":One".
+    const seqTitle = 'sequenceDiagram\n  title: One\n  A->>B: hi';
+    expect(
+      (
+        await probeDb<{ getDiagramTitle(): string }>(seqTitle)
+      ).getDiagramTitle(),
+    ).toBe('One');
+    expect(await drawn13(seqTitle)).toContain('One');
+    expect(await drawn13(seqTitle)).not.toContain(': One');
+    const quadTitle =
+      'quadrantChart\n  title:One\n  x-axis L --> H\n  y-axis L --> H\n  P: [0.3, 0.5]';
+    expect(await drawn13(quadTitle)).toContain(':One');
+    expect(
+      (
+        await probeDb<{ getDiagramTitle(): string }>(quadTitle)
+      ).getDiagramTitle(),
+    ).toBe(':One');
+    const acc = 'flowchart TD\n  accTitle: One\n  A --> B\n  accTitle: Two';
+    expect((await probeDb<{ getAccTitle(): string }>(acc)).getAccTitle()).toBe(
+      'Two',
+    );
+    expect(await svg13(acc)).toContain('>Two<');
+    expect(await svg13(acc)).not.toContain('>One<');
+    const descr =
+      'sequenceDiagram\n  accDescr {\n    one\n  }\n  A->>B: hi\n  accDescr {\n    two\n  }';
+    expect(
+      (
+        await probeDb<{ getAccDescription(): string }>(descr)
+      ).getAccDescription(),
+    ).toBe('two');
+    expect(await svg13(descr)).not.toContain('>one<');
+    const direction =
+      'flowchart TD\n  subgraph S\n    direction LR\n    A --> B\n    direction BT\n  end';
+    expect(
+      (
+        await probeDb<{ getSubGraphs(): { dir?: string }[] }>(direction)
+      ).getSubGraphs()[0].dir,
+    ).toBe('BT');
+    expect(await parseWarnings13(direction)).toEqual([]);
+    const columns = 'block-beta\n  columns 2\n  A B C\n  columns 3';
+    expect(
+      (await probeDb<{ getColumns(id: string): number }>(columns)).getColumns(
+        'root',
+      ),
+    ).toBe(3);
+    const axis =
+      'quadrantChart\n  x-axis Low --> High\n  x-axis Cold --> Hot\n  y-axis Low --> High\n  P: [0.3, 0.5]';
+    const drawn = await drawn13(axis);
+    expect(drawn).toContain('Cold');
+    expect(drawn).not.toContain('Low --> High');
+    expect(
+      (
+        await probeDb<{
+          getQuadrantData(): { axisLabels: { text: string }[] };
+        }>(axis)
+      )
+        .getQuadrantData()
+        .axisLabels.map((a) => a.text)
+        .slice(0, 2),
+    ).toEqual(['Cold', 'Hot']);
+    // JSON keeps the last of a key written twice: the init directive with
+    // "forest" then "dark" draws exactly as "dark" alone.
+    const init = (json: string) =>
+      svg13(`%%{init: ${json}}%%\nflowchart TD\n  A --> B`);
+    expect(await init('{"theme": "forest", "theme": "dark"}')).toBe(
+      await init('{"theme": "dark"}'),
+    );
+    expect(await init('{"theme": "forest", "theme": "dark"}')).not.toBe(
+      await init('{"theme": "forest"}'),
+    );
+  }, 60_000);
+
+  it('draws a radar curve at one radius when min is not below max (radar-min-above-max, radar-duplicate-axis)', async () => {
+    const curve = async (b: string) =>
+      /<path[^>]*radarCurve[^>]*\bd="([^"]*)"/.exec(await svg13(b))?.[1];
+    const base = 'radar-beta\n  axis a, b, c\n  curve c1{1, 2, 3}';
+    // "on the rim": with min above max every point sits at the outer radius,
+    // as it does for values all equal to max.
+    expect(await curve(`${base}\n  max 1\n  min 5`)).toBe(
+      await curve('radar-beta\n  axis a, b, c\n  curve c1{1, 1, 1}\n  max 1'),
+    );
+    // With no max, the largest value is the top: min 5 does the same.
+    expect(await curve(`${base}\n  min 5`)).toBe(
+      await curve(`${base}\n  max 1\n  min 5`),
+    );
+    // A min equal to max is 13's own warning, so the rule leaves it to 13.
+    expect(
+      (
+        (await parseWarnings13(`${base}\n  max 3\n  min 3`)) as {
+          code: string;
+        }[]
+      ).map((w) => w.code),
+    ).toEqual(['RADAR_EMPTY_RANGE']);
+    expect(await parseWarnings13(`${base}\n  max 1\n  min 5`)).toEqual([]);
+    const options12 = (
+      await probeDb<{ getOptions(): { min: number; max: number } }>(
+        `${base}\n  max 1\n  min 5`,
+      )
+    ).getOptions();
+    expect([options12.min, options12.max]).toEqual([5, 1]);
+    // A keyed curve naming an axis twice: the first value is drawn.
+    const keyed =
+      'radar-beta\n  axis a, b, c\n  curve c1{a: 1, a: 2, b: 3, c: 4}';
+    expect(await curve(keyed)).toBe(
+      await curve('radar-beta\n  axis a, b, c\n  curve c1{a: 1, b: 3, c: 4}'),
+    );
+    expect(await parseWarnings13(keyed)).toEqual([]);
+    expect(
+      (
+        await probeDb<{ getCurves(): { entries: number[] }[] }>(keyed)
+      ).getCurves()[0].entries,
+    ).toEqual([1, 3, 4]);
+  }, 60_000);
+
+  it('draws a labelled block edge with its end arrowhead only (block-labelled-edge-start)', async () => {
+    const heads = async (b: string) =>
+      (await svg13(b)).match(/class="[^"]*marker"[^>]*\bd="[^"]*"/g)?.length ??
+      0;
+    const edge = (e: string) => `block-beta\n  A B\n  ${e}`;
+    expect(await heads(edge('A <--> B'))).toBe(2);
+    expect(await heads(edge('A <-- "x" --> B'))).toBe(1);
+    expect(await heads(edge('A -- "x" --> B'))).toBe(1);
+    // No blank before the opening reads the same; an open end draws none.
+    expect(await heads(edge('A<--"x"-->B'))).toBe(1);
+    expect(await heads(edge('A <-- "x" --- B'))).toBe(0);
+    expect(await heads(edge('A <-. "x" .- B'))).toBe(0);
+    expect(await parseWarnings13(edge('A <-- "x" --> B'))).toEqual([]);
+    expect(
+      (
+        await probeDb<{ getEdges(): { arrowTypeStart: string }[] }>(
+          edge('A <-- "x" --> B'),
+        )
+      ).getEdges()[0].arrowTypeStart,
+    ).toBe('arrow_open');
+    expect(
+      (
+        await probeDb<{
+          getEdges(): { arrowTypeStart: string; arrowTypeEnd: string }[];
+        }>(edge('A<--"x"---B'))
+      ).getEdges()[0],
+    ).toMatchObject({ arrowTypeStart: 'arrow_open', arrowTypeEnd: '' });
+    expect(
+      (
+        await probeDb<{ getEdges(): { arrowTypeStart: string }[] }>(
+          edge('A <--> B'),
+        )
+      ).getEdges()[0].arrowTypeStart,
+    ).toBe('arrow_point');
+  }, 60_000);
+
+  it('draws a quadrant colour without # on mermaid 13 only (quadrant-color-without-hash)', async () => {
+    const body =
+      'quadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.3, 0.5] color: f00, stroke-color: 0f0';
+    // mermaid 12 hands the value to the SVG as written: fill="f00".
+    const point12 = (
+      await probeDb<{
+        getQuadrantData(): { points: { fill: string; strokeColor: string }[] };
+      }>(body)
+    ).getQuadrantData().points[0];
+    expect([point12.fill, point12.strokeColor]).toEqual(['f00', '0f0']);
+    // mermaid 13 adds the #, and draws the point as `color: #f00` does.
+    const circle = async (b: string) =>
+      /<circle[^>]*fill="[^"]*"[^>]*>/.exec(await svg13(b))?.[0];
+    expect(await circle(body)).toContain('fill="#f00" stroke="#0f0"');
+    expect(await circle(body)).toBe(
+      await circle(body.replace('f00', '#f00').replace('0f0', '#0f0')),
+    );
+    expect(await parseWarnings13(body)).toEqual([]);
+  }, 60_000);
+});

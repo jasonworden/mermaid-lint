@@ -560,6 +560,33 @@ describe('@mermaid-lint/markdownlint — autofix (--fix)', () => {
     expect(await fixWith(input, ruleList)).toBe(input);
   });
 
+  it("puts the # into a quadrant colour on mermaid 12 only, on the rule's own finding", async () => {
+    const input =
+      '```mermaid\nquadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.3, 0.5] color: f00\n```\n';
+    const rule = rules['quadrant-color-without-hash'];
+    // mermaid 13 draws the colour: no finding, no fix.
+    expect(await fixWith(input, [rules.syntax, rule])).toBe(input);
+    const dir = await makeMermaidProject({
+      version: '12.9.0',
+      accept: 'quadrantChart',
+    });
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    try {
+      const config = {
+        'mermaid-quadrant-color-without-hash': { mermaid: 'project' },
+      };
+      const result = await lintWith(input, [rules.syntax, rule], config);
+      expect(
+        result['test.md'].map((e) => [e.ruleNames[0], e.fixInfo !== null]),
+      ).toEqual([['mermaid-quadrant-color-without-hash', true]]);
+      expect(applyFixes(input, result['test.md'])).toBe(
+        input.replace('f00', '#f00'),
+      );
+    } finally {
+      cwd.mockRestore();
+    }
+  });
+
   it('fixes every bad line in one pass (multiple arrows)', async () => {
     const input = '```mermaid\nflowchart LR\n  A -> B\n  C -> D\n```\n';
     expect(await fix(input)).toBe(

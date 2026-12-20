@@ -394,6 +394,47 @@ function fixSequenceLink(line: string): string {
   return sequenceLinkSlip(line)?.fixed ?? line;
 }
 
+/** A quadrant `classDef name` head, before its styles. */
+const QUADRANT_CLASSDEF_HEAD_RE = /^\s*classDef[ \t]+[\w-]+[ \t]+/;
+/** A quadrant point, `label: [x, y]`, through its `]`. */
+const QUADRANT_POINT_HEAD_RE = /^[^\r[\]]*:[ \t]*\[[^\]\r]*\]/;
+/** One style, `color: f00`, whose colour is hex digits with no `#`. */
+const QUADRANT_BARE_HEX_RE =
+  /^([ \t]*(color|stroke-color)[ \t]*:[ \t]*)([\dA-Fa-f]{6}|[\dA-Fa-f]{3})([ \t]*\r?)$/;
+
+/**
+ * The styles of a quadrant point or `classDef` line whose colour is hex with
+ * no `#` (`color: f00`), as the style text, and the line with the `#` added.
+ * mermaid 12 writes such a colour into the SVG as is (`fill="f00"`), which
+ * no browser reads as a colour; mermaid 13 adds the `#` itself.
+ *
+ * @internal — shared with the `quadrant-color-without-hash` rule, so the
+ * rule's report and this fix agree on which styles they mean.
+ */
+export function quadrantBareHexColors(line: string): {
+  styles: string[];
+  fixed: string;
+} {
+  const head =
+    QUADRANT_CLASSDEF_HEAD_RE.exec(line) ?? QUADRANT_POINT_HEAD_RE.exec(line);
+  if (head === null || line.trimStart().startsWith('%%')) {
+    return { styles: [], fixed: line };
+  }
+  const styles: string[] = [];
+  const parts = line.slice(head[0].length).split(',');
+  const fixedParts = parts.map((part) => {
+    const m = QUADRANT_BARE_HEX_RE.exec(part);
+    if (m === null) return part;
+    styles.push(`${m[2]}: ${m[3]}`);
+    return `${m[1]}#${m[3]}${m[4]}`;
+  });
+  return { styles, fixed: head[0] + fixedParts.join(',') };
+}
+
+function fixQuadrantColor(line: string): string {
+  return quadrantBareHexColors(line).fixed;
+}
+
 function fixStateNoteColon(line: string): string {
   return line.replace(STATE_NOTE_TIGHT_COLON_RE, '$1 $2$3');
 }
@@ -417,7 +458,7 @@ interface RuleFix {
 /**
  * Each rule-backed fix, with the very recogniser its rule reports with
  * (`sequenceLinkSlip`, `STATE_NOTE_TIGHT_COLON_RE`, `GANTT_EXCLUDES_RE`,
- * `caseSlips`), so a fix never touches a line its rule does not report.
+ * `quadrantBareHexColors`, `caseSlips`), so a fix never touches a line its rule does not report.
  */
 const RULE_FIXES: readonly RuleFix[] = [
   {
@@ -434,6 +475,11 @@ const RULE_FIXES: readonly RuleFix[] = [
     rule: 'gantt-ignored-exclude',
     appliesTo: (type) => type === 'gantt',
     fixLine: fixGanttExcludes,
+  },
+  {
+    rule: 'quadrant-color-without-hash',
+    appliesTo: (type) => type === 'quadrantChart',
+    fixLine: fixQuadrantColor,
   },
   {
     rule: 'keyword-case-ignored',
@@ -717,7 +763,8 @@ function fixMmd(src: string, ctx: FixContext): string {
  * apply (unless `opts.syntax` is false). The rule-backed fixes — a blank
  * after a state note's `:`, a gantt `excludes` word mermaid ignores that can
  * mean one day only, a word mermaid reads in one case only, a sequence
- * `link`'s missing `@` ({@link FIXABLE_RULE_IDS}) — apply only where their
+ * `link`'s missing `@`, a quadrant colour's missing `#` ({@link
+ * FIXABLE_RULE_IDS}) — apply only where their
  * rule would report the line: the rule is not `off` in `opts.rules` (the
  * default rule set when omitted) for `opts.major`, and no directive
  * suppresses it there. `%%` comments and a leading YAML frontmatter block are

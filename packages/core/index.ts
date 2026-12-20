@@ -89,7 +89,7 @@ export type {
   MermaidSetting,
   MermaidSource,
 } from './src/mermaid-source.js';
-export { getEngineVersions } from './src/engine-versions.js';
+export { getEngineVersions, mermaidMajorOf } from './src/engine-versions.js';
 export type { EngineVersions } from './src/engine-versions.js';
 export {
   JavaScriptConfigError,

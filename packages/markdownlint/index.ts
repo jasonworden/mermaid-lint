@@ -17,6 +17,7 @@ import {
   isFenceMarker,
   isMermaidSetting,
   lintMarkdown,
+  mermaidMajorOf,
   mermaidSource,
   overlappingMermaidWarnings,
   resolveRules,
@@ -359,6 +360,10 @@ function makeRule(name: string, ruleId: string, description: string): Rule {
       const fixes = FIXABLE.has(ruleId)
         ? computeBlockFixes(params.name, params.lines, fences, {
             rules: onlyRule(ruleId as RuleId),
+            // The rule runs on the major that validates, and so does its fix.
+            major: mermaidMajorOf(
+              mermaidSource(readMermaid(name, params.config), process.cwd()),
+            ),
             syntax: false,
           })
         : undefined;
@@ -400,6 +405,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'radar-no-curves': 'Mermaid: a radar chart has no curves',
   'radar-curve-length-mismatch':
     'Mermaid: a radar curve has a different value count than the axes',
+  'radar-min-above-max':
+    'Mermaid: radar-beta min is above max, so every value is drawn on the rim',
   'radar-duplicate-axis':
     'Mermaid: a radar chart declares the same axis label twice',
   'treemap-zero-value': 'Mermaid: a treemap leaf has a value of 0',
@@ -413,6 +420,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'sankey-duplicate-link': 'Mermaid: a sankey link is defined more than once',
   'sankey-self-loop': 'Mermaid: a sankey link points to itself',
   'block-no-blocks': 'Mermaid: a block diagram has no block declarations',
+  'block-labelled-edge-start':
+    'Mermaid: a block edge with a start arrowhead before its label draws only the end arrowhead',
   'packet-no-fields': 'Mermaid: a packet diagram has no fields',
   'packet-empty-labels': 'Mermaid: a packet field has an empty label',
   'architecture-no-elements':
@@ -429,6 +438,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
     'Mermaid: a node is declared more than once with the same label',
   'agentflow-node-shares-flow-id':
     "Mermaid: an agentflow node shares a flow's id and is not drawn",
+  'node-in-two-containers':
+    'Mermaid: a node listed again in a later subgraph stays in the first one',
   'no-activate-without-deactivate':
     'Mermaid: activation without a matching deactivation',
   'prefer-explicit-participants':
@@ -459,6 +470,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'gantt-undefined-dependency':
     'Mermaid: a gantt task depends on an undefined task id',
   'gantt-empty-section': 'Mermaid: a gantt section has no tasks',
+  'gantt-date-format-replaced':
+    'Mermaid: a second gantt dateFormat re-reads every task with the new format',
   'gantt-ignored-exclude':
     'Mermaid: mermaid ignores a word in a gantt excludes list',
   'requirement-duplicate-name':
@@ -488,6 +501,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'quadrant-no-points': 'Mermaid: a quadrantChart has no data points',
   'quadrant-missing-x-axis': 'Mermaid: a quadrantChart has no x-axis label',
   'quadrant-missing-y-axis': 'Mermaid: a quadrantChart has no y-axis label',
+  'quadrant-color-without-hash':
+    'Mermaid: a quadrant colour has no #, so mermaid 12 does not draw it',
   'quadrant-duplicate-quadrant':
     'Mermaid: a quadrantChart region is labeled more than once',
   'c4-duplicate-id': 'Mermaid: a C4 element or boundary id is reused',
@@ -544,6 +559,10 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
     'Mermaid: a click target is a local relative path that does not exist',
   'direction-text-drops-line':
     'Mermaid: a line with "direction LR" in its text is read as a direction statement and not drawn',
+  'undefined-target':
+    'Mermaid: a note, style, class or click names an id the diagram does not have',
+  'setting-replaced':
+    'Mermaid: a setting is written again and mermaid keeps only the last one',
   'trailing-comment-drawn':
     'Mermaid: a trailing %% comment is drawn as part of the statement',
   'keyword-case-ignored':

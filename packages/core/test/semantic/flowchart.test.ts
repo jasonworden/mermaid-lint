@@ -635,3 +635,99 @@ describe('agentflow-node-shares-flow-id rule', () => {
     ).toEqual([]);
   });
 });
+
+describe('node-in-two-containers rule', () => {
+  const rule = 'node-in-two-containers';
+  const find = (body: string, type = 'flowchart', major = 13) =>
+    only(block(body, type), rule, undefined, major);
+  const twice =
+    'flowchart TD\n  subgraph a\n    A\n  end\n  subgraph b\n    A\n  end';
+
+  it('reports a node written alone in a later subgraph (warn)', () => {
+    const w = find(twice);
+    expect(w.map((x) => [x.line, x.severity])).toEqual([[6, 'warn']]);
+    expect(w[0].message).toBe(
+      'node "A" is already in subgraph "a" (line 3), and mermaid keeps a node in the first subgraph that lists it: subgraph "b" does not contain it. Remove one of the two lines.',
+    );
+  });
+
+  it('takes the first listing from an edge, a label or a shape', () => {
+    for (const first of [
+      'A --> C',
+      'C --> A',
+      'A[Start]',
+      'A@{ shape: rect }',
+      'C & A --> D',
+    ]) {
+      const body = `flowchart TD\n  subgraph a\n    ${first}\n  end\n  subgraph b\n    A\n  end`;
+      expect(
+        find(body).map((x) => x.line),
+        body,
+      ).toEqual([6]);
+    }
+  });
+
+  it('reads `;`, a class, `&` and titled or quoted subgraphs', () => {
+    expect(
+      find(
+        'flowchart TD\n  subgraph a [Shop]\n    A\n    B\n  end\n  subgraph "Ware house"\n    A:::hot;\n    C & B\n  end\n  classDef hot fill:#f00',
+      ).map((x) => [x.line, x.message.split(', and')[0]]),
+    ).toEqual([
+      [7, 'node "A" is already in subgraph "a" (line 3)'],
+      [8, 'node "B" is already in subgraph "a" (line 4)'],
+    ]);
+    expect(
+      find(
+        'flowchart TD\n  subgraph "Shop"\n    A\n  end\n  subgraph b\n    A\n  end',
+      )[0].message,
+    ).toContain('already in subgraph "Shop" (line 3)');
+  });
+
+  it('reads agentflow flows', () => {
+    const w = find(
+      'agentflow\n  flow f1["One"]\n    A --> B\n  end\n  flow\n    A\n  end',
+      'agentflow',
+    );
+    expect(w.map((x) => x.line)).toEqual([6]);
+    expect(w[0].message).toContain(
+      'already in flow "f1" (line 3), and mermaid keeps a node in the first flow that lists it: the flow on line 5 does not contain it',
+    );
+    expect(
+      find(
+        'agentflow\n  flow f1; A\n  end\n  flow f2\n    A\n  end',
+        'agentflow-beta',
+      ).map((x) => x.line),
+    ).toEqual([5]);
+  });
+
+  it('leaves edges, nesting, the top level and similar lines alone', () => {
+    for (const body of [
+      'flowchart TD\n  subgraph a\n    A\n  end\n  subgraph b\n    A --> B\n  end',
+      'flowchart TD\n  A\n  subgraph b\n    A\n  end',
+      'flowchart TD\n  subgraph a\n    A\n  end\n  A',
+      'flowchart TD\n  subgraph b\n    A\n    subgraph a\n      A\n    end\n  end',
+      'flowchart TD\n  subgraph b\n    subgraph a\n      A\n    end\n    A\n  end',
+      'flowchart TD\n  subgraph a\n    A\n    A\n  end',
+      'flowchart TD\n  subgraph a\n    A\n  end\n  subgraph b\n    %% A\n  end',
+      'flowchart TD\n  subgraph a\n    A\n  end\n  subgraph b\n    B["x\nA\ny"]\n  end',
+      'flowchart TD\n  subgraph a\n    A\n  end\n  subgraph b\n    accDescr {\n    A\n    }\n    B\n  end',
+      'flowchart TD\n  subgraph a\n    A\n  end\n  subgraph b\n    click A callback\n    style A fill:#f00\n    B\n  end',
+    ]) {
+      expect(find(body), body).toEqual([]);
+    }
+  });
+
+  it('reads graph, swimlane-beta, CRLF, frontmatter and mermaid 12', () => {
+    expect(find(twice.replace('flowchart', 'graph'), 'graph')).toHaveLength(1);
+    expect(
+      find(twice.replace('flowchart TD', 'swimlane-beta'), 'swimlane-beta'),
+    ).toHaveLength(1);
+    expect(find(twice.replaceAll('\n', '\r\n')).map((x) => x.line)).toEqual([
+      6,
+    ]);
+    expect(
+      find(`---\ntitle: subgraph a\n---\n${twice}`).map((x) => x.line),
+    ).toEqual([9]);
+    expect(find(twice, 'flowchart', 12)).toHaveLength(1);
+  });
+});

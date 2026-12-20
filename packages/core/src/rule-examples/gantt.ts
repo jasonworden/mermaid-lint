@@ -52,4 +52,17 @@ export const ganttExamples = {
     section Build
     Write copy :copy, 2026-03-05, 5d`,
   },
+  'gantt-date-format-replaced': {
+    incorrect: `gantt
+    dateFormat DD-MM-YYYY
+    section Build
+    Write copy :copy, 05-03-2026, 5d
+    dateFormat YYYY-MM-DD
+    Review :2026-03-12, 2d`,
+    correct: `gantt
+    dateFormat YYYY-MM-DD
+    section Build
+    Write copy :copy, 2026-03-05, 5d
+    Review :2026-03-12, 2d`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;

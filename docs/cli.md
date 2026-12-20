@@ -344,10 +344,13 @@ is never cached.
   [`keyword-case-ignored`](semantic-rules.md)).
 - Put the `@` into a sequence `link` that has none, or a blank before it,
   where the address is plain ([`sequence-link-label-cut`](semantic-rules.md)).
+- Put the `#` into a quadrant colour written without one (`color: f00`),
+  which mermaid 12 does not draw ([`quadrant-color-without-hash`](semantic-rules.md)).
+  Like its rule, it runs only for a project on mermaid 12 (`"mermaid": "project"`).
 - Close unclosed Markdown code fences when the CLI owns the file rewrite.
 
 The arrows, colons and fences are syntax fixes and always apply. The other
-four correct a semantic rule's finding, so each follows that rule: it applies
+five correct a semantic rule's finding, so each follows that rule: it applies
 only where the rule would report the line, never where the rule is `off` in
 your config (or `--no-semantic` / `semantic: false` turns every rule off), and
 never on a line a suppression directive covers for that rule. Other semantic

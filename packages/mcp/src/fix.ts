@@ -2,6 +2,7 @@ import {
   type MermaidLintConfig,
   type MermaidSource,
   fixText,
+  mermaidMajorOf,
 } from '@mermaid-lint/core';
 import {
   type ValidateResult,
@@ -129,6 +130,7 @@ export async function fixMermaid(
     path,
     fences: config.fences,
     rules: configRules(config),
+    major: mermaidMajorOf(mermaid),
   });
   return {
     fixed,

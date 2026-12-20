@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { extractMermaidBlocks } from '../../src/extract.js';
 import { fixBlockBody } from '../../src/fix.js';
-import { RULE_DEFAULTS, resolveRules } from '../../src/rules.js';
+import { locateHeader } from '../../src/header.js';
+import { RULE_DEFAULTS, RULE_METADATA, resolveRules } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
 import { checkSemantics } from '../../src/semantic/index.js';
 import { block } from './helpers.js';
@@ -1029,6 +1030,29 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
     `link A: ${words}`,
     `link${blanks}x`,
     `link A: ${blanks}x`,
+    `subgraph${blanks}x`,
+    `${'a & '.repeat(run / 4)}-`,
+    `${'a:::b'.repeat(run / 5)} x`,
+    `${blanks}:::x`,
+    `note left of ${words} x`,
+    `note left of${blanks}x`,
+    `class ${words}${blanks}`,
+    `cssClass "${words}`,
+    `dateFormat${blanks}x`,
+    `%%{init: ${'{"a": '.repeat(run / 6)}`,
+    `%%{init: {${'"a": 1, '.repeat(run / 8)}}}%%`,
+    `accDescr${blanks}x`,
+    `title${blanks}x`,
+    `direction LR${blanks}`,
+    `columns${blanks}x`,
+    `x-axis${blanks}x`,
+    `curve c{${'a: 1, '.repeat(run / 6)}}`,
+    `min${blanks}1`,
+    `${' <--'.repeat(run / 4)}`,
+    `${'" <-- '.repeat(run / 6)}`,
+    `A: [0.3, 0.5] ${'color: f00 '.repeat(run / 11)}`,
+    `${'a: ['.repeat(run / 4)}`,
+    `classDef${blanks}x`,
   ];
   const types = [
     'flowchart LR',
@@ -1042,6 +1066,11 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
     'xychart',
     'requirementDiagram',
     'mindmap',
+    'quadrantChart',
+    'erDiagram',
+    'block-beta',
+    'pie',
+    'radar-beta',
   ];
 
   // These rules only: some older flowchart rules take about half a second on
@@ -1057,6 +1086,14 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
         'gantt-ignored-exclude',
         'keyword-case-ignored',
         'sequence-link-label-cut',
+        'node-in-two-containers',
+        'undefined-target',
+        'gantt-date-format-replaced',
+        'setting-replaced',
+        'radar-min-above-max',
+        'radar-duplicate-axis',
+        'block-labelled-edge-start',
+        'quadrant-color-without-hash',
       ].includes(id)
         ? 'warn'
         : 'off',
@@ -1067,12 +1104,399 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
     for (const header of types) {
       for (const line of lines) {
         const body = `${header}\n  ${line}\n  Cat : +int age`;
+        // The line again in two containers, for the rules that track them.
+        const nested = `${header}\n  subgraph s\n  ${line}\n  end\n  subgraph t\n  ${line}\n  end`;
         const start = performance.now();
         checkSemantics(block(body, header.split(' ')[0]), mine);
+        checkSemantics(block(nested, header.split(' ')[0]), mine);
         fixBlockBody(body);
         const took = performance.now() - start;
         expect(took, `${header}: ${line.slice(0, 30)}`).toBeLessThan(500);
       }
     }
+  });
+});
+
+describe('undefined-target rule', () => {
+  const rule = 'undefined-target';
+  const find = (body: string, major = 13) =>
+    only(
+      block(body, locateHeader(body.split('\n')).text.split(/\s+/)[0]),
+      rule,
+      undefined,
+      major,
+    );
+
+  it('reports a state note on no state, which mermaid creates (warn)', () => {
+    const w = find('stateDiagram-v2\n  A --> B\n  note left of Bb : typo');
+    expect(w.map((x) => [x.line, x.severity])).toEqual([[3, 'warn']]);
+    expect(w[0].message).toBe(
+      '`note` names no state "Bb": mermaid creates one, so the diagram gains a state "Bb" with the note beside it. Check the spelling, or declare it.',
+    );
+    expect(
+      find(
+        'stateDiagram-v2\n  A --> B\n  note right of Bb\n    two\n  end note',
+      ).map((x) => x.line),
+    ).toEqual([3]);
+    expect(
+      find('stateDiagram-v2\n  A --> B\n  NOTE LEFT OF Bb:typo'),
+    ).toHaveLength(1);
+  });
+
+  it('reports an agentflow style on no node, which mermaid creates', () => {
+    const w = find('agentflow\n  A["a"] --> B["b"]\n  style C fill:#f00');
+    expect(w[0].message).toBe(
+      '`style` names no node "C": mermaid creates one, so the diagram gains a node "C". Check the spelling, or declare it.',
+    );
+    // The node `style` creates is there for a `class`.
+    expect(
+      find(
+        'agentflow\n  A["a"] --> B["b"]\n  style C fill:#f00\n  class C hot\n  classDef hot fill:#00f',
+      ).map((x) => x.line),
+    ).toEqual([3]);
+  });
+
+  it('reports class, click, cssClass, note for, style and quadrant classes', () => {
+    const cases: [string, string][] = [
+      [
+        'flowchart TD\n  A --> B\n  classDef hot fill:#f00\n  class B,C hot',
+        '`class` names no node "C", so it is applied to nothing.',
+      ],
+      [
+        'graph TD\n  A --> B\n  click C "https://x.io"',
+        '`click` names no node "C", so it is attached to nothing.',
+      ],
+      [
+        'swimlane-beta\n  A --> B\n  click C "https://x.io"',
+        '`click` names no node "C"',
+      ],
+      [
+        'agentflow\n  A["a"] --> B["b"]\n  class C hot',
+        '`class` names no node "C"',
+      ],
+      [
+        'stateDiagram-v2\n  A --> B\n  style Bb fill:#f00',
+        '`style` names no state "Bb", so it is applied to nothing.',
+      ],
+      [
+        'stateDiagram\n  A --> B\n  class Bb hot',
+        '`class` names no state "Bb"',
+      ],
+      [
+        'classDiagram\n  class A\n  cssClass "A,C" hot',
+        '`cssClass` names no class "C", so it is applied to nothing.',
+      ],
+      [
+        'classDiagram\n  class A\n  click C href "https://x.io"',
+        '`click` names no class "C", so it is attached to nothing.',
+      ],
+      [
+        'classDiagram\n  class A\n  link C "https://x.io"',
+        '`link` names no class "C"',
+      ],
+      [
+        'classDiagram\n  class A\n  callback C "fn"',
+        '`callback` names no class "C"',
+      ],
+      [
+        'classDiagram-v2\n  class A\n  note for Z "hi"',
+        '`note for` names no class "Z", so the note is drawn attached to nothing.',
+      ],
+      [
+        'classDiagram\n  class A\n  style Z fill:#f00',
+        '`style` names no class "Z"',
+      ],
+      [
+        'erDiagram\n  A ||--o{ B : has\n  style Z fill:#f00',
+        '`style` names no entity "Z", so it is applied to nothing.',
+      ],
+      [
+        'erDiagram\n  A ||--o{ B : has\n  CLASS Z hot',
+        '`class` names no entity "Z"',
+      ],
+      [
+        'block-beta\n  A B\n  class Typo hot',
+        '`class` names no block "Typo", so it is applied to nothing.',
+      ],
+      ['block\n  A B\n  class Typo hot', '`class` names no block "Typo"'],
+      [
+        'quadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  P:::hot: [0.3, 0.5]',
+        '`:::hot` names no `classDef hot`, so the point keeps its default style. Check the spelling, or define the class.',
+      ],
+    ];
+    for (const [body, message] of cases) {
+      const w = find(body);
+      expect(w.length, body).toBe(1);
+      expect(w[0].message, body).toContain(message);
+      expect(w[0].line, body).toBe(body.split('\n').length);
+    }
+  });
+
+  it('leaves declared targets, mermaid-warned forms and similar lines alone', () => {
+    for (const body of [
+      'stateDiagram-v2\n  A --> B\n  note left of B : ok',
+      'stateDiagram-v2\n  state "Long" as Bb\n  note left of Bb : ok',
+      'stateDiagram-v2\n  A --> B\n  %% note left of Bb : typo',
+      'stateDiagram-v2\n  A --> B : note left of Bb',
+      'stateDiagram-v2\n  A --> B\n  note left of Bb : x\n  Bb --> A',
+      'agentflow\n  A["a"] --> B["b"]\n  style B fill:#f00',
+      'flowchart TD\n  A --> B\n  style C fill:#f00',
+      'flowchart TD\n  A --> B\n  subgraph S\n    B\n  end\n  click S "https://x.io"',
+      'flowchart TD\n  A["class C hot"] --> B',
+      'flowchart TD\n  A --> B\n  CLASS C hot',
+      'flowchart TD\n  A --> B\n  class C hot\n  C --> A',
+      'classDiagram\n  class A~T~\n  click A href "https://x.io"',
+      'classDiagram\n  A <|-- B\n  note for B "hi"\n  note "free"',
+      'erDiagram\n  "A" ||--o{ B : has\n  style A fill:#f00',
+      'block-beta\n  A B\n  style Typo fill:#f00',
+      'quadrantChart\n  P:::hot: [0.3, 0.5]\n  CLASSDEF hot color: #f00',
+      'quadrantChart\n  P:::hot: [0.3, 0.5]\n  classDef hot color: #f00',
+      'sequenceDiagram\n  A->>B: hi\n  note left of C: x',
+    ]) {
+      expect(find(body), body).toEqual([]);
+    }
+  });
+
+  it('describes the forms it checks, and no others', () => {
+    const { description } = RULE_METADATA[rule];
+    // A block `style` is mermaid 13's to warn about (BLOCK_STYLE_UNKNOWN).
+    expect(find('block-beta\n  A B\n  style Typo fill:#f00')).toEqual([]);
+    expect(description).not.toMatch(/block `style`\/`class`/);
+    expect(description).toContain('a block `class`');
+    expect(find('block-beta\n  A B\n  class Typo hot')).toHaveLength(1);
+  });
+
+  it('reads an id an arrow is written against, with no blanks', () => {
+    for (const body of [
+      'flowchart LR\n  A-->B\n  class A foo\n  classDef foo fill:#f00',
+      'flowchart LR\n  A---B\n  A-.->C\n  A==>D\n  class A,B,C,D foo',
+      'flowchart LR\n  A--text-->B\n  click A "https://x.io"',
+      'flowchart LR\n  A--oB\n  A--xC\n  class B,C foo',
+      'flowchart LR\n  my-node-->B\n  click my-node "https://x.io"',
+      'flowchart LR\n  A-->|yes|B\n  A~~~C\n  class B,C foo',
+      'stateDiagram-v2\n  s1-->s2\n  note right of s1 : hi',
+      'stateDiagram-v2\n  state Comp {\n    a-->b\n  }\n  note left of a : x',
+      'block-beta\n  A-->B\n  class A hot\n  classDef hot fill:#f00',
+      'classDiagram\n  Duck--|>Animal\n  note for Duck "quack"',
+      'classDiagram\n  Animal<|--Duck\n  style Animal fill:#f00',
+      'erDiagram\n  CUSTOMER||--o{ORDER : places\n  style CUSTOMER fill:#f00',
+    ]) {
+      expect(find(body), body).toEqual([]);
+    }
+  });
+
+  it('reads no statement in text mermaid reads as text', () => {
+    for (const body of [
+      'classDiagram\n  class Page {\n    link url\n    style String\n    click handler\n  }',
+      'classDiagram\n  namespace N {\n    class Page {\n      callback cb\n    }\n  }',
+      'erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  ORDER {\n    string id PK\n    class section FK\n  }',
+      'stateDiagram-v2\n  A --> B\n  note right of A\n    class Foo is the main entry\n    style choices matter\n  end note',
+      'flowchart LR\n  A["First line\n  click here for docs"] --> B',
+      'flowchart LR\n  A --> B\n  accDescr {\n    class Nope here\n  }',
+      'flowchart LR\n  A --> B\n  class A,B foo\n  class default bar\n  classDef foo fill:#f00',
+    ]) {
+      expect(find(body), body).toEqual([]);
+    }
+    // A statement after the text is read again.
+    expect(
+      find(
+        'stateDiagram-v2\n  A --> B\n  note right of A\n    text\n  end note\n  style Typo fill:#f00',
+      ).map((x) => x.line),
+    ).toEqual([6]);
+    expect(
+      find(
+        'classDiagram\n  class Page {\n    +go()\n  }\n  note for Typo "x"',
+      ).map((x) => x.line),
+    ).toEqual([5]);
+  });
+
+  it('reads CRLF, frontmatter and mermaid 12', () => {
+    expect(
+      find('stateDiagram-v2\r\n  A --> B\r\n  note left of Bb : t\r\n').map(
+        (x) => x.line,
+      ),
+    ).toEqual([3]);
+    expect(
+      find(
+        'stateDiagram-v2\r\n  A --> B\r\n  note left of Bb\r\n  t\r\n  end note',
+      ),
+    ).toHaveLength(1);
+    expect(
+      find(
+        '---\ntitle: Bb\n---\nstateDiagram-v2\n  A --> B\n  note left of Bb : t',
+      ).map((x) => x.line),
+    ).toEqual([6]);
+    expect(
+      find('stateDiagram-v2\n  A --> B\n  note left of Bb : t', 12),
+    ).toHaveLength(1);
+  });
+});
+
+describe('setting-replaced rule', () => {
+  const rule = 'setting-replaced';
+  const find = (body: string, major = 13) =>
+    only(
+      block(body, locateHeader(body.split('\n')).text.split(/\s+/)[0]),
+      rule,
+      undefined,
+      major,
+    );
+
+  it('reports a second accTitle, accDescr or title (warn)', () => {
+    const w = find('flowchart TD\n  accTitle: One\n  A --> B\n  accTitle: Two');
+    expect(w.map((x) => [x.line, x.severity])).toEqual([[4, 'warn']]);
+    expect(w[0].message).toBe(
+      '`accTitle` is set again (before on line 2): mermaid keeps only the last one, so the earlier one is never read out. Keep one.',
+    );
+    expect(find('pie\n  title T1\n  "a" : 1\n  title T2')[0].message).toBe(
+      '`title` is set again (before on line 2): mermaid keeps only the last one, so the earlier title is not drawn. Keep one.',
+    );
+    expect(
+      find(
+        'stateDiagram-v2\n  accDescr {\n    one\n  }\n  A --> B\n  accDescr: two',
+      ).map((x) => x.line),
+    ).toEqual([6]);
+    expect(
+      find(
+        'sequenceDiagram\n  accDescr {\n    one\n  }\n  A->>B: hi\n  accDescr {\n    two\n  }',
+      ).map((x) => x.line),
+    ).toEqual([6]);
+    expect(find('C4Context\n  title A\n  title B')).toHaveLength(1);
+    expect(
+      find('xychart-beta\n  title "A"\n  title "B"\n  bar [1]'),
+    ).toHaveLength(1);
+  });
+
+  it("reads each type's other title forms as mermaid does", () => {
+    // A sequence `title: One` draws "One".
+    expect(
+      find('sequenceDiagram\n  title: One\n  title Two\n  A->>B: hi').map(
+        (x) => x.line,
+      ),
+    ).toEqual([3]);
+    expect(
+      find('sequenceDiagram\n  title One\n  title: Two\n  A->>B: hi'),
+    ).toHaveLength(1);
+    expect(
+      find('sequenceDiagram\n  title: One\n  title One\n  A->>B: hi'),
+    ).toEqual([]);
+    // A quadrant `title: One` draws ": One"; `title:One` is a title too.
+    const quadrant = (t: string) =>
+      `quadrantChart\n  ${t}\n  x-axis L --> H\n  y-axis L --> H\n  P: [0.3, 0.5]`;
+    expect(find(quadrant('title:One\n  title Two'))).toHaveLength(1);
+    expect(find(quadrant('title One\n  title: Two'))).toHaveLength(1);
+    expect(find(quadrant('title: One\n  title: One'))).toEqual([]);
+    // A journey's `title: Two` is a task, a timeline's a period: no title.
+    expect(
+      find('journey\n  title One\n  title: Two\n  section S\n  T: 5: Me'),
+    ).toEqual([]);
+    expect(find('timeline\n  title One\n  title: Two\n  2020 : a')).toEqual([]);
+  });
+
+  it('reports a second direction, columns, axis and axisFormat', () => {
+    const cases: [string, number, string][] = [
+      [
+        'flowchart TD\n  subgraph S\n    direction LR\n    A --> B\n    direction BT\n  end',
+        5,
+        'the earlier one is ignored for this subgraph',
+      ],
+      [
+        'agentflow\n  flow f1\n    direction LR\n    A --> B\n    direction BT\n  end',
+        5,
+        'ignored for this flow',
+      ],
+      [
+        'classDiagram\n  direction LR\n  class A\n  direction BT',
+        4,
+        '`direction` is set again (before on line 2)',
+      ],
+      [
+        'erDiagram\n  direction LR\n  A ||--o{ B : has\n  direction BT',
+        4,
+        'the earlier one is ignored',
+      ],
+      [
+        'block-beta\n  columns 2\n  A B C\n  columns 3',
+        4,
+        '`columns` is set again',
+      ],
+      [
+        'block-beta\n  block:g\n    columns 2\n    A B C\n    columns 3\n  end',
+        5,
+        'ignored for this block',
+      ],
+      [
+        'xychart\n  x-axis [a, b]\n  x-axis [c, d]\n  y-axis 0 --> 10\n  bar [1, 2]',
+        3,
+        'the earlier axis is not drawn',
+      ],
+      [
+        'quadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  y-axis Cold --> Hot\n  P: [0.3, 0.5]',
+        4,
+        '`y-axis` is set again',
+      ],
+      [
+        'gantt\n  dateFormat YYYY-MM-DD\n  axisFormat %d\n  A : 2024-01-01, 3d\n  AXISFORMAT %m',
+        5,
+        'the earlier format is not used',
+      ],
+    ];
+    for (const [body, line, message] of cases) {
+      const w = find(body);
+      expect(
+        w.map((x) => x.line),
+        body,
+      ).toEqual([line]);
+      expect(w[0].message, body).toContain(message);
+    }
+  });
+
+  it('reports a key written twice in an init directive', () => {
+    const w = find(
+      '%%{init: {"theme": "forest", "themeVariables": {"a": 1, "a": 2}, "theme": "dark"}}%%\nflowchart TD\n  A --> B',
+    );
+    expect(w.map((x) => [x.line, x.message.slice(0, 50)])).toEqual([
+      [1, 'the key `a` is written twice in this directive: me'],
+      [1, 'the key `theme` is written twice in this directive'],
+    ]);
+  });
+
+  it('leaves one of each, the same text twice and similar lines alone', () => {
+    for (const body of [
+      'flowchart TD\n  accTitle: One\n  A --> B',
+      'flowchart TD\n  accTitle: One\n  A --> B\n  accTitle: One',
+      'pie\n  title T\n  "a" : 1\n  title T',
+      'flowchart TD\n  accTitle: One\n  %% accTitle: Two\n  A --> B',
+      'flowchart TD\n  A["accTitle: Two"] --> B\n  accTitle: One',
+      'flowchart TD\n  accTitle: One\n  A --> B\n  ACCTITLE: Two',
+      'stateDiagram-v2\n  title A\n  title B',
+      'mindmap\n  root\n    accTitle: a\n    accTitle: b',
+      'ishikawa-beta\n  accTitle: a\n  P\n  accTitle: b',
+      'flowchart TD\n  direction LR\n  A --> B\n  direction BT',
+      'flowchart TD\n  subgraph S\n    direction LR\n  end\n  subgraph T\n    direction BT\n  end',
+      'flowchart TD\n  subgraph S\n    direction LR\n    subgraph T\n      direction BT\n    end\n  end',
+      'classDiagram\n  direction LR\n  class A {\n    direction BT\n  }',
+      'block-beta\n  columns 2\n  block:g\n    columns 3\n  end',
+      'xychart\n  x-axis [a, b]\n  y-axis 0 --> 10\n  bar [1, 2]',
+      'flowchart TD\n  accDescr {\n    accTitle: x\n    accTitle: y\n  }\n  A --> B',
+      '%%{init: {"theme": "forest", "themeVariables": {"theme": "x"}}}%%\nflowchart TD\n  A --> B',
+      '%%{init: {"a": ["a", "a"], "b": "a: a"}}%%\nflowchart TD\n  A --> B',
+    ]) {
+      expect(find(body), body).toEqual([]);
+    }
+  });
+
+  it('reads CRLF, frontmatter and mermaid 12', () => {
+    expect(
+      find('pie\r\n  title T1\r\n  "a" : 1\r\n  title T2\r\n').map(
+        (x) => x.line,
+      ),
+    ).toEqual([4]);
+    expect(
+      find('---\ntitle: x\n---\npie\n  title T1\n  "a" : 1\n  title T2').map(
+        (x) => x.line,
+      ),
+    ).toEqual([7]);
+    expect(find('pie\n  title T1\n  "a" : 1\n  title T2', 12)).toHaveLength(1);
   });
 });

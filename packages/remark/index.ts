@@ -10,6 +10,7 @@ import {
   fixBlockBody,
   formatText,
   isMermaidSetting,
+  mermaidMajorOf,
   mermaidSource,
   parseFileDirectives,
   resolveRules,
@@ -192,10 +193,11 @@ const remarkLintMermaid = lintRule<Root, Options>(
 export default remarkLintMermaid;
 
 /**
- * Options for {@link remarkMermaidFix}: the lint rule's `strict` and `rules`,
- * so a rule-backed fix applies only where the lint rule reports.
+ * Options for {@link remarkMermaidFix}: the lint rule's `strict`, `rules` and
+ * `mermaid`, so a rule-backed fix applies only where the lint rule reports
+ * (a rule that runs on one mermaid major only fixes only there).
  */
-export type FixOptions = Pick<Options, 'strict' | 'rules'>;
+export type FixOptions = Pick<Options, 'strict' | 'rules' | 'mermaid'>;
 
 /**
  * remark **fix** transformer for Mermaid blocks.
@@ -232,10 +234,15 @@ export function remarkMermaidFix(options: FixOptions = {}) {
   const errorsOnly = !(options.strict ?? false);
   return (tree: Root, file: { value?: unknown }): void => {
     const fileDirectives = parseFileDirectives(String(file.value ?? ''));
+    // Read at run time, as the lint rule reads it.
+    const major = mermaidMajorOf(
+      mermaidSource(readMermaid(options.mermaid), process.cwd()),
+    );
     visit(tree, 'code', (node: Code) => {
       if (node.lang !== 'mermaid') return;
       node.value = fixBlockBody(node.value, {
         rules,
+        major,
         errorsOnly,
         fileDirectives,
       });

@@ -460,6 +460,71 @@ describe('sequence link @ (via fixBlockBody)', () => {
   });
 });
 
+describe('quadrant colour without # (via fixBlockBody)', () => {
+  // quadrant-color-without-hash runs on mermaid 12 only, and so does its fix.
+  const V12 = { major: 12 } as const;
+
+  it('puts the # into a point or class colour on mermaid 12, keeping the line count', () => {
+    const body =
+      'quadrantChart\n  x-axis Low --> High\n  classDef hot color: ff0000, stroke-color: 0f0, stroke-width: 2px\n  A: [0.3, 0.5] radius: 10, color: f00\n  B:::hot: [0.6, 0.2]';
+    const fixed = fixBlockBody(body, V12);
+    expect(fixed).toBe(
+      'quadrantChart\n  x-axis Low --> High\n  classDef hot color: #ff0000, stroke-color: #0f0, stroke-width: 2px\n  A: [0.3, 0.5] radius: 10, color: #f00\n  B:::hot: [0.6, 0.2]',
+    );
+    expect(fixed.split('\n')).toHaveLength(body.split('\n').length);
+    expect(fixBlockBody(fixed, V12)).toBe(fixed);
+  });
+
+  it('leaves the colour alone on mermaid 13, which draws it, and where the rule is off or suppressed', () => {
+    const body =
+      'quadrantChart\n  x-axis Low --> High\n  A: [0.3, 0.5] color: f00';
+    expect(fixBlockBody(body)).toBe(body);
+    expect(fixBlockBody(body, { major: 13 })).toBe(body);
+    expect(
+      fixBlockBody(body, {
+        major: 12,
+        rules: resolveRules({
+          rules: { 'quadrant-color-without-hash': 'off' },
+        }),
+      }),
+    ).toBe(body);
+    const suppressed =
+      'quadrantChart\n  %% mermaid-lint-disable-next-line quadrant-color-without-hash: meant\n  A: [0.3, 0.5] color: f00\n  B: [0.6, 0.2] color: 0f0';
+    expect(fixBlockBody(suppressed, V12)).toBe(
+      suppressed.replace('0f0', '#0f0'),
+    );
+    expect(fixText(`${body}\n`, { path: 'a.mmd' })).toBe(`${body}\n`);
+    expect(fixText(`${body}\n`, { path: 'a.mmd', major: 12 })).toBe(
+      `${body.replace('f00', '#f00')}\n`,
+    );
+  });
+
+  it('keeps CRLF, comments, labels, frontmatter and other types as they are', () => {
+    expect(
+      fixBlockBody('quadrantChart\r\n  A: [0.3, 0.5] color: f00\r\n', V12),
+    ).toBe('quadrantChart\r\n  A: [0.3, 0.5] color: #f00\r\n');
+    for (const body of [
+      'quadrantChart\n  %% A: [0.3, 0.5] color: f00',
+      'quadrantChart\n  A: [0.3, 0.5] color: #f00',
+      'quadrantChart\n  A: [0.3, 0.5] color: red',
+      'quadrantChart\n  A: [0.3, 0.5] color: f00f',
+      'quadrantChart\n  title color: f00',
+      'quadrantChart\n  x-axis color: abc --> High',
+      'flowchart LR\n  A: [0.3, 0.5] color: f00',
+    ]) {
+      expect(fixBlockBody(body, V12)).toBe(body);
+    }
+    expect(
+      fixBlockBody(
+        '---\ntitle: "A: [0.3, 0.5] color: f00"\n---\nquadrantChart\n  A: [0.3, 0.5] color: f00',
+        V12,
+      ),
+    ).toBe(
+      '---\ntitle: "A: [0.3, 0.5] color: f00"\n---\nquadrantChart\n  A: [0.3, 0.5] color: #f00',
+    );
+  });
+});
+
 describe('rule-backed fixes follow their rule', () => {
   const INIT = '%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n  A -> B';
   const NOTE = 'stateDiagram-v2\n  A --> B\n  note left of A:hi';
@@ -468,6 +533,7 @@ describe('rule-backed fixes follow their rule', () => {
     expect([...FIXABLE_RULE_IDS].sort()).toEqual([
       'gantt-ignored-exclude',
       'keyword-case-ignored',
+      'quadrant-color-without-hash',
       'sequence-link-label-cut',
       'state-truncated-text',
     ]);

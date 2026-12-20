@@ -84,6 +84,12 @@ const INCORRECT_DOES_NOT_PARSE: readonly RuleId[] = [
   'xychart-no-series',
 ];
 
+/**
+ * Rules for mermaid 12 alone because mermaid 13 draws their `incorrect`
+ * correctly: 13 accepts the diagram and the rule stays quiet there.
+ */
+const DRAWN_RIGHT_BY_13: readonly RuleId[] = ['quadrant-color-without-hash'];
+
 describe('rule groups', () => {
   it('put every rule in exactly one group', () => {
     const grouped = RULE_GROUPS.flatMap((group) => group.ruleIds);
@@ -191,7 +197,10 @@ describe.each(RULE_GROUPS.map((group) => [group.title, group] as const))(
       });
 
       it('runs on mermaid 13 unless it is one of the rules 13 made moot', () => {
-        expect(on13).toBe(!INCORRECT_DOES_NOT_PARSE.includes(ruleId));
+        expect(on13).toBe(
+          !INCORRECT_DOES_NOT_PARSE.includes(ruleId) &&
+            !DRAWN_RIGHT_BY_13.includes(ruleId),
+        );
       });
 
       it('correct: parses and the rule stays quiet', async () => {

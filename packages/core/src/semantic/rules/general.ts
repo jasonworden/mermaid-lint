@@ -6,6 +6,8 @@ import {
   DIRECTION_RE,
   isFlowchartOrGraph,
   isGantt,
+  mayDeclareNodes,
+  nodeDeclarations,
   scanAccDescr,
 } from '../helpers.js';
 import { stripHeaderColon } from '../helpers.js';
@@ -611,6 +613,584 @@ export const keywordCaseIgnored: Rule = {
           message: `mermaid reads \`${slip.to}\` in this case only: it ignores \`${slip.from}\`${slip.effect}. Write \`${slip.to}\`.`,
           line: i + 1,
         });
+      }
+    }
+    return findings;
+  },
+};
+
+/** One statement that names a target by id. */
+interface TargetForm {
+  /** Captures [1]=the id, or a `,`-separated list of them. */
+  re: RegExp;
+  /** The keyword, as a message quotes it. */
+  keyword: string;
+  /** What mermaid does with a target that names nothing. */
+  effect: (noun: string, id: string) => string;
+  /** mermaid creates the target, so it counts as declared for other forms. */
+  creates?: true;
+}
+
+const APPLIED = () => ', so it is applied to nothing';
+const ATTACHED = () => ', so it is attached to nothing';
+const CREATED = (noun: string, id: string) =>
+  `: mermaid creates one, so the diagram gains a ${noun} "${id}"`;
+
+/** The family a diagram type's target statements belong to, and their noun. */
+function targetFamily(
+  type: string,
+): { noun: string; forms: TargetForm[] } | null {
+  const base = stripHeaderColon(type).replace(/-beta$/, '');
+  if (base === 'flowchart' || base === 'graph' || base === 'swimlane') {
+    // `style` is left out: mermaid 13 warns (`STYLE_UNKNOWN_NODE`).
+    return {
+      noun: 'node',
+      forms: [
+        {
+          re: /^\s*class[ \t]+(\S+)[ \t]+\S/,
+          keyword: 'class',
+          effect: APPLIED,
+        },
+        { re: /^\s*click[ \t]+(\S+)/, keyword: 'click', effect: ATTACHED },
+      ],
+    };
+  }
+  if (base === 'agentflow') {
+    return {
+      noun: 'node',
+      forms: [
+        {
+          re: /^\s*style[ \t]+(\S+)/,
+          keyword: 'style',
+          effect: CREATED,
+          creates: true,
+        },
+        {
+          re: /^\s*class[ \t]+(\S+)[ \t]+\S/,
+          keyword: 'class',
+          effect: APPLIED,
+        },
+      ],
+    };
+  }
+  if (base === 'stateDiagram' || base === 'stateDiagram-v2') {
+    return {
+      noun: 'state',
+      forms: [
+        {
+          re: /^\s*note[ \t]+(?:left|right)[ \t]+of[ \t]+(\S+?)[ \t]*(?::|\r?$)/i,
+          keyword: 'note',
+          effect: (noun, id) =>
+            `: mermaid creates one, so the diagram gains a ${noun} "${id}" with the note beside it`,
+          creates: true,
+        },
+        { re: /^\s*style[ \t]+(\S+)/i, keyword: 'style', effect: APPLIED },
+        {
+          re: /^\s*class[ \t]+(\S+)[ \t]+\S/i,
+          keyword: 'class',
+          effect: APPLIED,
+        },
+      ],
+    };
+  }
+  if (base === 'classDiagram' || base === 'classDiagram-v2') {
+    return {
+      noun: 'class',
+      forms: [
+        {
+          re: /^\s*cssClass[ \t]+"([^"]*)"/,
+          keyword: 'cssClass',
+          effect: APPLIED,
+        },
+        { re: /^\s*click[ \t]+(\S+)/, keyword: 'click', effect: ATTACHED },
+        { re: /^\s*link[ \t]+(\S+)/, keyword: 'link', effect: ATTACHED },
+        {
+          re: /^\s*callback[ \t]+(\S+)/,
+          keyword: 'callback',
+          effect: ATTACHED,
+        },
+        {
+          re: /^\s*note[ \t]+for[ \t]+(\S+)/,
+          keyword: 'note for',
+          effect: () => ', so the note is drawn attached to nothing',
+        },
+        { re: /^\s*style[ \t]+(\S+)/, keyword: 'style', effect: APPLIED },
+      ],
+    };
+  }
+  if (base === 'erDiagram') {
+    return {
+      noun: 'entity',
+      forms: [
+        { re: /^\s*style[ \t]+(\S+)/i, keyword: 'style', effect: APPLIED },
+        {
+          re: /^\s*class[ \t]+(\S+)[ \t]+\S/i,
+          keyword: 'class',
+          effect: APPLIED,
+        },
+      ],
+    };
+  }
+  if (base === 'block') {
+    // `style` is left out: mermaid 13 warns (`BLOCK_STYLE_UNKNOWN`).
+    return {
+      noun: 'block',
+      forms: [
+        {
+          re: /^\s*class[ \t]+(\S+)[ \t]+\S/,
+          keyword: 'class',
+          effect: APPLIED,
+        },
+      ],
+    };
+  }
+  return null;
+}
+
+/**
+ * A word that could be an id, wherever it stands on a line: the id pattern
+ * the flowchart scanners use (`ID_RE` in `edges.ts`, `nodeDeclarations`).
+ */
+const ID_WORD_RE = /\w[\w-]*/g;
+const PLAIN_ID_RE = /^\w[\w-]*$/;
+
+/**
+ * Every word on `line` that could be an id, read so that a run never hides
+ * one. `\w[\w-]*` takes an arrow written against an id into the run
+ * (`A-->B` gives `A--`, `A--text-->B` gives `A--text--`, `A--oB` gives
+ * `A--oB`), so each run's pieces between dash runs come too, without a
+ * trailing `-` (`A-.->B`'s `A-`), and without the `o` or `x` of an arrow
+ * head (`--o`, `--x`). Only ever more words: a word stands for a declared
+ * id, so an extra one can hide a typo but never invent a report.
+ */
+function* idWords(line: string): Generator<string> {
+  for (const run of line.match(ID_WORD_RE) ?? []) {
+    yield run;
+    if (!run.includes('-')) continue;
+    for (const piece of run.split(/-{2,}/)) {
+      const id = piece.replace(/-+$/, '');
+      if (id === '') continue;
+      yield id;
+      if (/^[ox]\w/.test(id)) yield id.slice(1);
+    }
+  }
+}
+
+/** The lexer family a target family's bodies are read in. */
+function bodyFamily(type: string): 'flow' | 'class' | 'er' | 'state' | null {
+  const base = stripHeaderColon(type).replace(/-beta$/, '');
+  if (
+    base === 'flowchart' ||
+    base === 'graph' ||
+    base === 'swimlane' ||
+    base === 'agentflow'
+  ) {
+    return 'flow';
+  }
+  if (base === 'classDiagram' || base === 'classDiagram-v2') return 'class';
+  if (base === 'erDiagram') return 'er';
+  if (base === 'stateDiagram' || base === 'stateDiagram-v2') return 'state';
+  return null;
+}
+
+/** A quadrant point with a class (`P:::hot: [x, y]`); [1]=the class. */
+const QUADRANT_POINT_CLASS_RE = /^[^:\r]*:::([\w-]+)[ \t]*:/;
+/** A quadrant `classDef`; [1]=its name. */
+const QUADRANT_CLASSDEF_RE = /^\s*classDef[ \t]+([\w-]+)/i;
+
+/**
+ * A statement that names a target the diagram does not have, where mermaid
+ * 13 does not warn about it: in a state diagram, a note (mermaid creates the
+ * state), `style` and `class`; in agentflow, `style` (mermaid creates the
+ * node) and `class`; in a flowchart, `class` and `click`; in a class
+ * diagram, `cssClass`, `click`, `link`, `callback`, `note for` and `style`;
+ * in an ER diagram, `style` and `class`; in a block diagram, `class`; and a
+ * quadrant point's `:::class` with no `classDef`.
+ *
+ * An id counts as declared when it is a word anywhere else in the diagram
+ * (outside comments and these statements; see {@link idWords}): in a label
+ * too, so the rule may miss a typo but never reports a target that exists.
+ * In a flowchart, the ids the node scanner reads (`nodeDeclarations`) count
+ * too. A line mermaid reads as text, not as a
+ * statement, is only words: a flowchart label's second line, a class or
+ * namespace body, an ER entity's attributes, a state note that runs to `end
+ * note` and an `accDescr { ... }` block, as `direction-text-drops-line`
+ * reads them. `class default ...` names mermaid's reserved class, never a
+ * node.
+ */
+export const undefinedTarget: Rule = {
+  id: 'undefined-target',
+  appliesTo: (block) =>
+    targetFamily(block.type) !== null ||
+    stripHeaderColon(block.type) === 'quadrantChart',
+  evaluate: ({ block, lines }) => {
+    if (stripHeaderColon(block.type) === 'quadrantChart') {
+      return quadrantUndefinedClasses(lines);
+    }
+    const family = targetFamily(block.type);
+    if (family === null) return [];
+    const bodies = bodyFamily(block.type);
+    const refs: { line: number; form: TargetForm; ids: string[] }[] = [];
+    const words = new Set<string>();
+    const acc: AccDescrState = { open: false };
+    let inString = false;
+    let braceDepth = 0;
+    let inNote = false;
+    for (let i = 0; i < lines.length; i++) {
+      const raw = lines[i];
+      if (raw.trimStart().startsWith('%%')) continue;
+      // Text mermaid reads in another lexer state: words, never a statement.
+      const asText =
+        scanAccDescr(acc, lines, i, false) !== null ||
+        (bodies === 'flow' && inString) ||
+        ((bodies === 'class' || bodies === 'er') && braceDepth > 0) ||
+        (bodies === 'state' && inNote);
+      let ref: (typeof refs)[number] | undefined;
+      if (!asText) {
+        for (const form of family.forms) {
+          const m = form.re.exec(raw);
+          if (m === null) continue;
+          ref = {
+            line: i + 1,
+            form,
+            ids: m[1].split(',').map((id) => id.trim()),
+          };
+          break;
+        }
+      }
+      if (ref !== undefined) refs.push(ref);
+      else for (const w of idWords(raw)) words.add(w);
+      // Where the next line starts, as `direction-text-drops-line` tracks it.
+      if (bodies === 'flow') {
+        if (countQuotes(raw) % 2 === 1) inString = !inString;
+      } else if (bodies === 'class') {
+        braceDepth = Math.max(0, braceDepth + braceDelta(raw));
+      } else if (bodies === 'er') {
+        braceDepth = Math.max(0, braceDepth + erBraceDelta(raw));
+      } else if (bodies === 'state') {
+        if (inNote) inNote = !STATE_NOTE_END_RE.test(raw);
+        else inNote = STATE_NOTE_OPEN_RE.test(raw);
+      }
+    }
+    if (bodies === 'flow') {
+      // Not `extractEdges`: it is slow on a long line of dashes, and the
+      // test against mermaid's model finds every id in `idWords` already.
+      for (const raw of lines) {
+        if (!mayDeclareNodes(raw)) continue;
+        for (const { id } of nodeDeclarations(raw)) words.add(id);
+      }
+    }
+    // A target mermaid creates is there for every other statement.
+    const withCreated = new Set(words);
+    for (const r of refs) {
+      if (r.form.creates) for (const id of r.ids) withCreated.add(id);
+    }
+    const findings: RuleFinding[] = [];
+    for (const { line, form, ids } of refs) {
+      const known = form.creates ? words : withCreated;
+      for (const id of ids) {
+        if (!PLAIN_ID_RE.test(id) || known.has(id)) continue;
+        if (form.keyword === 'class' && id === 'default') continue;
+        findings.push({
+          message: `\`${form.keyword}\` names no ${family.noun} "${id}"${form.effect(family.noun, id)}. Check the spelling, or declare it.`,
+          line,
+        });
+      }
+    }
+    return findings;
+  },
+};
+
+function quadrantUndefinedClasses(lines: string[]): RuleFinding[] {
+  const defined = new Set<string>();
+  for (const raw of lines) {
+    const m = QUADRANT_CLASSDEF_RE.exec(raw);
+    if (m !== null) defined.add(m[1]);
+  }
+  const findings: RuleFinding[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    if (raw.trimStart().startsWith('%%')) continue;
+    const cls = QUADRANT_POINT_CLASS_RE.exec(raw)?.[1];
+    if (cls === undefined || defined.has(cls)) continue;
+    findings.push({
+      message: `\`:::${cls}\` names no \`classDef ${cls}\`, so the point keeps its default style. Check the spelling, or define the class.`,
+      line: i + 1,
+    });
+  }
+  return findings;
+}
+
+/** Types whose `accTitle` and `accDescr` mermaid reads, last one winning. */
+const ACC_TYPES = new Set([
+  'flowchart',
+  'graph',
+  'swimlane',
+  'agentflow',
+  'stateDiagram',
+  'stateDiagram-v2',
+  'classDiagram',
+  'classDiagram-v2',
+  'erDiagram',
+  'sequenceDiagram',
+  'gantt',
+  'pie',
+  'journey',
+  'timeline',
+  'quadrantChart',
+  'xychart',
+  'gitGraph',
+  'requirementDiagram',
+  'kanban',
+  'packet',
+  'radar',
+  'architecture',
+  'treemap',
+  'wardley',
+]);
+
+/** Types with a `title` statement that mermaid draws, last one winning. */
+const TITLE_TYPES = new Set([
+  'sequenceDiagram',
+  'gantt',
+  'pie',
+  'journey',
+  'timeline',
+  'quadrantChart',
+  'xychart',
+  'gitGraph',
+  'packet',
+  'radar',
+  'treemap',
+  'venn',
+  'wardley',
+]);
+
+const ACC_TITLE_RE = /^\s*accTitle[ \t]*:([^\r]*)/;
+const ACC_DESCR_RE = /^\s*accDescr(?=[ \t]*[:{]|[ \t]*\r?$)([^\r]*)/;
+const TITLE_RE = /^\s*title(?=[ \t]|\r?$)([^\r]*)/;
+/**
+ * The title forms other than `title Text`, by type, as mermaid 12 and 13 read
+ * them: a sequence diagram's `title: Text` draws "Text", and a quadrant
+ * chart's `title: Text` or `title:Text` draws the colon too. Elsewhere a
+ * `title:` is something else (a journey task, a timeline period) or rejected.
+ */
+const TITLE_FORMS: Record<string, RegExp> = {
+  sequenceDiagram: /^\s*title(?=[ \t:]|\r?$):?([^\r]*)/,
+  quadrantChart: /^\s*title(?=[ \t:]|\r?$)([^\r]*)/,
+};
+const DIRECTION_STATEMENT_RE =
+  /^\s*direction[ \t]+(TB|TD|BT|RL|LR)[ \t]*(?:;[ \t]*)?\r?$/;
+const COLUMNS_RE = /^\s*columns[ \t]+([^\s;]+)/;
+const BLOCK_OPEN_RE = /^\s*block(?::|[ \t]*\r?$)/;
+const AXIS_RE = /^\s*([xy]-axis)(?![\w-])([^\r]*)/;
+const AXIS_FORMAT_RE = /^\s*axisFormat(?![\w-])([^\r]*)/i;
+const INIT_DIRECTIVE_RE = /^\s*%%\{\s*(?:init|initialize)\s*:/;
+const END_RE = /^\s*end[ \t]*(?:;[ \t]*)?\r?$/;
+
+/**
+ * An `accDescr`'s text, to compare two: what follows the keyword, and for a
+ * `{` block every line up to its `}`.
+ */
+function accDescrText(lines: string[], i: number, rest: string): string {
+  let text = rest.trim();
+  const block =
+    text.includes('{') ||
+    (text === '' && (lines[i + 1] ?? '').trim().startsWith('{'));
+  if (!block) return text;
+  for (let n = i + 1; n < lines.length && !text.includes('}'); n++) {
+    text += `\n${lines[n].trim()}`;
+  }
+  return text;
+}
+
+/**
+ * The keys that appear twice in one object of a JSON text, in order, with
+ * where the second one starts. A scan of strings and braces, not a parser:
+ * it stops at the first thing it cannot read.
+ */
+function duplicateJsonKeys(text: string): { key: string; at: number }[] {
+  const out: { key: string; at: number }[] = [];
+  const objects: (Set<string> | null)[] = [];
+  let pending: { key: string; at: number } | null = null;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"') {
+      const start = i;
+      let s = '';
+      for (i++; i < text.length && text[i] !== '"'; i++) {
+        if (text[i] === '\\') i++;
+        s += text[i] ?? '';
+      }
+      pending = { key: s, at: start };
+      continue;
+    }
+    if (c === ':' && pending !== null) {
+      const keys = objects.at(-1);
+      if (keys) {
+        if (keys.has(pending.key)) out.push(pending);
+        keys.add(pending.key);
+      }
+    } else if (c === '{') objects.push(new Set());
+    else if (c === '[') objects.push(null);
+    else if (c === '}' || c === ']') objects.pop();
+    if (!/\s/.test(c)) pending = null;
+  }
+  return out;
+}
+
+/**
+ * A statement written twice where mermaid 12 and 13 keep only the last one,
+ * silently: `accTitle`, `accDescr` and a drawn `title`; a second `direction`
+ * in one subgraph or agentflow flow, or at the top of a class or ER
+ * diagram; a second `columns` in one block; a second xychart or quadrant
+ * `x-axis`/`y-axis`; a second gantt `axisFormat`; and a key written twice in
+ * one object of an `%%{init: ...}%%` directive (JSON keeps the last). The
+ * same text twice loses nothing and is left alone. A gantt `dateFormat` has
+ * a rule of its own, `gantt-date-format-replaced`: it re-reads every task.
+ */
+export const settingReplaced: Rule = {
+  id: 'setting-replaced',
+  appliesTo: () => true,
+  evaluate: ({ block, lines, headerLine, fileLine }) => {
+    const base = stripHeaderColon(block.type).replace(/-beta$/, '');
+    const acc = ACC_TYPES.has(base);
+    const title = TITLE_TYPES.has(base) || base.startsWith('C4');
+    const flow =
+      base === 'flowchart' || base === 'graph' || base === 'swimlane';
+    const agentflow = base === 'agentflow';
+    const topDirection =
+      base === 'classDiagram' ||
+      base === 'classDiagram-v2' ||
+      base === 'erDiagram';
+    const axes = base === 'xychart' || base === 'quadrantChart';
+    const findings: RuleFinding[] = [];
+    // Per scope: the setting's first line and value. Scope 0 is the diagram.
+    const scopes: Map<string, { line: number; value: string }>[] = [new Map()];
+    const accState: AccDescrState = { open: false };
+    let braces = 0;
+    let inString = false;
+
+    const seen = (key: string, value: string, line: number, lost: string) => {
+      const scope = scopes[scopes.length - 1];
+      const before = scope.get(key);
+      scope.set(key, { line, value });
+      if (before === undefined || before.value === value) return;
+      findings.push({
+        message: `\`${key}\` is set again (before on line ${fileLine(before.line)}): mermaid keeps only the last one, so ${lost}. Keep one.`,
+        line,
+      });
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+      const raw = lines[i];
+      const line = i + 1;
+      if (INIT_DIRECTIVE_RE.test(raw)) {
+        const json = raw.slice(raw.indexOf(':') + 1);
+        for (const { key } of duplicateJsonKeys(json)) {
+          findings.push({
+            message: `the key \`${key}\` is written twice in this directive: mermaid keeps only the last one, so the first is ignored. Keep one.`,
+            line,
+          });
+        }
+        continue;
+      }
+      if (line <= headerLine || raw.trimStart().startsWith('%%')) continue;
+      if (acc && !accState.open) {
+        const at = ACC_TITLE_RE.exec(raw);
+        if (at !== null) {
+          seen(
+            'accTitle',
+            at[1].trim(),
+            line,
+            'the earlier one is never read out',
+          );
+          continue;
+        }
+        const ad = ACC_DESCR_RE.exec(raw);
+        if (ad !== null) {
+          seen(
+            'accDescr',
+            accDescrText(lines, i, ad[1]),
+            line,
+            'the earlier one is never read out',
+          );
+        }
+      }
+      if (scanAccDescr(accState, lines, i, false) !== null) continue;
+      if (flow || agentflow) {
+        const quotes = countQuotes(raw);
+        if (inString) {
+          if (quotes % 2 === 1) inString = false;
+          continue;
+        }
+        if (quotes % 2 === 1) inString = true;
+      }
+      if (title) {
+        const t = (TITLE_FORMS[base] ?? TITLE_RE).exec(raw);
+        if (t !== null) {
+          seen('title', t[1].trim(), line, 'the earlier title is not drawn');
+          continue;
+        }
+      }
+      if (flow || agentflow) {
+        if (
+          (flow && SUBGRAPH_OPEN_RE.test(raw)) ||
+          (agentflow && FLOW_OPEN_RE.test(raw))
+        ) {
+          scopes.push(new Map());
+        } else if (END_RE.test(raw)) {
+          if (scopes.length > 1) scopes.pop();
+        } else if (scopes.length > 1) {
+          const d = DIRECTION_STATEMENT_RE.exec(raw);
+          const where = flow ? 'subgraph' : 'flow';
+          if (d !== null) {
+            seen(
+              'direction',
+              d[1],
+              line,
+              `the earlier one is ignored for this ${where}`,
+            );
+          }
+        }
+      } else if (topDirection) {
+        const d = braces === 0 ? DIRECTION_STATEMENT_RE.exec(raw) : null;
+        if (d !== null) {
+          seen('direction', d[1], line, 'the earlier one is ignored');
+        }
+        // An ER relationship's cardinality (`||--o{`) is not a block.
+        const relationship = base === 'erDiagram' && /--|\.\./.test(raw);
+        if (!relationship) braces = Math.max(0, braces + braceDelta(raw));
+      } else if (base === 'block') {
+        if (BLOCK_OPEN_RE.test(raw)) scopes.push(new Map());
+        else if (END_RE.test(raw)) {
+          if (scopes.length > 1) scopes.pop();
+        } else {
+          const c = COLUMNS_RE.exec(raw);
+          if (c !== null) {
+            seen(
+              'columns',
+              c[1],
+              line,
+              'the earlier one is ignored for this block',
+            );
+          }
+        }
+      } else if (axes) {
+        const a = AXIS_RE.exec(raw);
+        if (a !== null) {
+          seen(a[1], a[2].trim(), line, 'the earlier axis is not drawn');
+        }
+      } else if (base === 'gantt') {
+        const f = AXIS_FORMAT_RE.exec(raw);
+        if (f !== null) {
+          seen(
+            'axisFormat',
+            f[1].trim(),
+            line,
+            'the earlier format is not used',
+          );
+        }
       }
     }
     return findings;

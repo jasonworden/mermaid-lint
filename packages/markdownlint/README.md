@@ -275,7 +275,7 @@ It applies the same meaning-preserving corrections as the CLI's `--fix`.
 - normalize flowchart/graph arrows (`->` → `-->`)
 - insert a missing sequence-message colon (`A->>B msg` → `A->>B: msg`)
 
-Four semantic rules offer a fix on their own finding, so each applies only
+Five semantic rules offer a fix on their own finding, so each applies only
 when that rule is registered and enabled, and never on a line a suppression
 directive covers for it:
 
@@ -289,6 +289,9 @@ directive covers for it:
   one case only (`%%{INIT:` → `%%{init:`, `xychart Horizontal` → `xychart horizontal`)
 - `mermaid-sequence-link-label-cut`: put the `@` into a sequence `link`
   (`link A: Docs https://x.io` → `link A: Docs @ https://x.io`)
+- `mermaid-quadrant-color-without-hash`: put the `#` into a quadrant colour
+  (`color: f00` → `color: #f00`), which mermaid 12 does not draw; it runs only
+  on a project on mermaid 12, as the rule does
 
 Other semantic checks (self-loops, duplicate ids, …) are reported but never
 auto-changed, and closing an unclosed fence stays CLI-only (use
@@ -313,7 +316,7 @@ You must **trust the workspace** — the extension blocks custom-rule JavaScript
 | ` ```mermaid ` blocks in Markdown (`.md`, `.markdown`, …) | ✅ | CLI, CI, and in-editor squiggles |
 | Standalone `.mmd` files | ❌ | markdownlint only processes Markdown; it never invokes the rules on `.mmd`. Use the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=mermaid-lint.mermaid-lint-vscode) for `.mmd` coverage in the editor. |
 | Zero-config editor setup | ❌ | Requires the [VS Code steps above](#vs-code-inline-squiggles-no-separate-extension) (npm install + setting + workspace trust). |
-| Autofix via `markdownlint-cli2 --fix` | ✅ | `mermaid-syntax` corrects arrows and missing colons; four semantic rules fix their own findings (a state note's colon, gantt `excludes` words, keyword case, a sequence `link`'s `@`) when registered; other semantic rules never autofix. |
+| Autofix via `markdownlint-cli2 --fix` | ✅ | `mermaid-syntax` corrects arrows and missing colons; five semantic rules fix their own findings (a state note's colon, gantt `excludes` words, keyword case, a sequence `link`'s `@`, a quadrant colour's `#` on mermaid 12) when registered; other semantic rules never autofix. |
 | Unformatted diagrams | ✅ (opt-in) | `mermaid-format` reports each diagram `mermaid-lint fmt` would change. It is in `all`, not `recommended`, and never fixes; see [Reporting unformatted diagrams](#reporting-unformatted-diagrams-mermaid-format). |
 
 Requires `markdownlint >= 0.37.0` for async custom rule support. Validation is delegated to [`@mermaid-lint/core`](https://www.npmjs.com/package/@mermaid-lint/core).

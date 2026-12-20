@@ -12,6 +12,7 @@ import {
   fixBlockBody,
   formatText,
   isMermaidSetting,
+  mermaidMajorOf,
   mermaidSource,
   parseFileDirectives,
   resolveRules,
@@ -111,7 +112,7 @@ function readRender(render: unknown): boolean {
  * `->` arrows, inserting missing sequence-message colons) via core's shared
  * `fixBlockBody`, and the corrections some semantic rules name (a blank after
  * a state note's `:`, a gantt `excludes` word, a keyword's case, a sequence
- * `link`'s `@`) where this rule reports them: the rule on in `rules`, at
+ * `link`'s `@`, a quadrant colour's `#`) where this rule reports them: the rule on in `rules`, at
  * `error` unless `strict`, and not suppressed. Other semantic findings are
  * never auto-changed, and the opt-in `fmt` report never carries a fix.
  */
@@ -213,6 +214,7 @@ const reporter: TextlintRuleReporter<Options> = (context, options = {}) => {
           // on in `rules`, at `error` unless `strict`, and not suppressed.
           const fixedBody = fixBlockBody(body, {
             rules: resolved,
+            major: mermaidMajorOf(mermaid),
             errorsOnly: !strict,
             fileDirectives,
           });

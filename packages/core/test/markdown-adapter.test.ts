@@ -805,6 +805,19 @@ const CITING_RULES: ReadonlyArray<readonly [string, string]> = [
   ],
   ['c4-duplicate-id', 'C4Context\n  Person(a, "A")\n  Person(a, "B")'],
   [
+    'radar-min-above-max',
+    'radar-beta\n  axis a, b, c\n  curve c1{1, 2, 3}\n  max 1\n  min 5',
+  ],
+  ['setting-replaced', 'pie\n  title T1\n  "a" : 1\n  title T2'],
+  [
+    'gantt-date-format-replaced',
+    'gantt\n  dateFormat DD-MM-YYYY\n  A : 01-02-2024, 1d\n  dateFormat YYYY-MM-DD',
+  ],
+  [
+    'node-in-two-containers',
+    'flowchart TD\n  subgraph a\n    A\n  end\n  subgraph b\n    A\n  end',
+  ],
+  [
     'ishikawa-duplicate-sibling',
     'ishikawa-beta\n  P\n    M\n      Same\n      Same',
   ],
