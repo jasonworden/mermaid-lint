@@ -273,6 +273,9 @@ describe('validateWithMermaid13Sync', () => {
             'Task "Task A" has no start: the first task needs a start date or "after <id>".',
           line: 4,
           col: 12,
+          code: 'GANTT_NO_START',
+          endLine: 4,
+          endCol: 16,
         },
       ],
       [
@@ -283,6 +286,9 @@ describe('validateWithMermaid13Sync', () => {
             'Invalid date:7d (it is not a date in the "YYYY-MM-DD" format, nor one JavaScript can read).',
           line: 4,
           col: 12,
+          code: 'GANTT_INVALID_DATE',
+          endLine: 4,
+          endCol: 29,
         },
       ],
       [
@@ -293,6 +299,9 @@ describe('validateWithMermaid13Sync', () => {
             'Task "Task A" has too many fields: a task takes tags, then an id, a start, and an end or a duration.',
           line: 4,
           col: 12,
+          code: 'GANTT_TOO_MANY_FIELDS',
+          endLine: 4,
+          endCol: 45,
         },
       ],
     ];

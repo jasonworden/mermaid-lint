@@ -22,7 +22,8 @@ npx mermaid-lint --format json --all
           "warnings": [{ "ruleId": "duplicate-ids", "message": "node \"A\" declared with label \"Start\" (line 44) and \"Begin\" (line 49)", "line": 49, "column": 1, "severity": "error" }] },
         { "line": 89, "column": 1, "type": "sequenceDiagram", "ok": false,
           "error": { "message": "Expected a message text such as `: Hello`, got a line break; write a message as `<from><arrow><to>: <text>`, e.g. `Alice->>Bob: Hello`.",
-                     "line": 91, "column": 18, "suggestion": "Alice->>Bob: hello", "fixable": true },
+                     "line": 91, "column": 18, "code": "UNEXPECTED",
+                     "suggestion": "Alice->>Bob: hello", "fixable": true },
           "warnings": [] }
       ],
       "warnings": []
@@ -60,7 +61,7 @@ see [Changed in 0.62.0](#changed-in-0620).
       12, which does not.
     - **`ok`** — `true` if the diagram parses.
     - **`error`** — present when `ok` is `false`: `{ message, line, column }` with the
-      precise location of the syntax error, plus three optional fields:
+      precise location of the syntax error, plus optional fields:
       - **`message`** — human-readable. For a parser failure on mermaid 13,
         the default, it is mermaid's own message, which names the defect. On
         the legacy mermaid 12 pipeline it is *translated* (see
@@ -74,12 +75,23 @@ see [Changed in 0.62.0](#changed-in-0620).
         into file coordinates exactly like every other `line` in this report —
         see the callout below.
       - **`suggestion`** — the corrected version of the offending source line,
-        when there is one: on mermaid 13, what `--fix` would write there; on
-        the legacy pipeline, the one the translation is confident about. This
+        when there is one: on mermaid 13, what `--fix` would write there, or
+        the correction for one of a few common mistakes; on the legacy
+        pipeline, the one the translation is confident about. This
         is quoted source, not prose, so unlike `raw` it is never line-mapped:
         rewriting a number inside it could corrupt a number the author
         actually typed.
       - **`fixable`** — `true` when `--fix` would write `suggestion` verbatim.
+        A suggestion without it is one reading of what was meant (see
+        [mermaid-13.md](mermaid-13.md#what-changed-from-mermaid-12)).
+      - **`code`** — mermaid 13's own code for the defect, such as
+        `UNCLOSED`, `UNEXPECTED`, `UNKNOWN_DIRECTION` or
+        `UNSUPPORTED_DIAGRAM`. The codes are mermaid's, an open set; key on
+        one where `message` may be reworded. Absent on the legacy mermaid 12
+        pipeline and for a structural defect.
+      - **`endLine`**, **`endColumn`** — where the offending text ends, when
+        mermaid 13 names a range: the file line, and the column just past the
+        last character. Both or neither.
     - **`warnings[]`** — semantic findings:
       `{ ruleId, message, line, column, severity }`. `severity` is `"error"` or
       `"warning"`: a rule configured as `"warn"` reports `"warning"` here. (The

@@ -5,7 +5,7 @@ import {
   DIAGRAM_TYPE_INFO,
   type DiagramTypeInfo,
   getDiagramTypeInfo,
-} from '../src/explain/diagram-types.js';
+} from '../src/diagram-types.js';
 import {
   ALL_RULE_IDS,
   RULE_GROUPS,

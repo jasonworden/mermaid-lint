@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DIAGRAM_TYPE_INFO,
   KNOWN_DIAGRAM_TYPES,
-} from '../src/explain/diagram-types.js';
+} from '../src/diagram-types.js';
 import { EMBED_CONFIG_SECTIONS } from '../src/semantic/rules/embedded.js';
 import { detectDiagramType } from '../src/type-detect.js';
 import { validateWithMermaidJS as validateWithBundled } from '../src/validate.js';

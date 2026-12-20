@@ -146,6 +146,9 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
 const isOptionalString = (v: unknown) =>
   v === undefined || typeof v === 'string';
 
+const isOptionalNumber = (v: unknown) =>
+  v === undefined || typeof v === 'number';
+
 function isDiagnostic(v: unknown): v is Diagnostic {
   return (
     isObject(v) &&
@@ -155,6 +158,9 @@ function isDiagnostic(v: unknown): v is Diagnostic {
     typeof v.ruleId === 'string' &&
     typeof v.severity === 'string' &&
     isOptionalString(v.raw) &&
+    isOptionalString(v.code) &&
+    isOptionalNumber(v.endLine) &&
+    isOptionalNumber(v.endColumn) &&
     isOptionalString(v.suggestion) &&
     (v.fixable === undefined || typeof v.fixable === 'boolean') &&
     (v.related === undefined ||

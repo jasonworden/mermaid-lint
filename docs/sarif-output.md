@@ -79,11 +79,13 @@ npx mermaid-lint --format sarif --all > mermaid-lint.sarif
     from the repository root for code scanning to match files. Stdin input
     (`-`) is reported as `stdin`. `region.startLine` / `startColumn` are
     1-based file coordinates, the same numbers as the JSON `line`/`column`.
+    A syntax error whose JSON has `endLine` / `endColumn` carries them in
+    the region too.
   - **`relatedLocations`** — present only on a mermaid 13 warning whose JSON
     finding has `related`: one location per entry, in the same artifact, with
     `region.startLine` / `startColumn` and `message.text` as the JSON
     `line`, `column` and `message`.
-  - **`properties`** — `suggestion` and `fixable` for parse failures (and `raw`
+  - **`properties`** — `suggestion`, `fixable` and `code` for parse failures (and `raw`
     on the legacy mermaid 12 pipeline), with the same meaning as the JSON
     `error` fields in
     [json-output.md](json-output.md#fields).

@@ -1,5 +1,5 @@
 import { scanFencedBlock } from './fences.js';
-import { ALL_RULE_IDS, isMermaidWarningId } from './rules.js';
+import { ALL_RULE_IDS, REMOVED_RULES, isMermaidWarningId } from './rules.js';
 
 /**
  * Scope of a suppression directive.
@@ -55,6 +55,25 @@ export interface Directive {
   line: number;
   /** Anything wrong with the directive; empty when well-formed. */
   problems: DirectiveProblem[];
+  /**
+   * The ids in {@link Directive.rules} that name a removed rule (see
+   * `REMOVED_RULES`). Not a problem: the directive still suppresses its
+   * other ids, and each removed id is reported on its own so it can be
+   * deleted. Absent when there is none.
+   */
+  removed?: readonly string[];
+}
+
+/**
+ * Whether every id a directive names is a removed rule, so it can suppress
+ * nothing and is reported as naming removed rules, not as unused.
+ */
+function namesOnlyRemoved(d: Directive): boolean {
+  return (
+    d.removed !== undefined &&
+    d.rules !== 'all' &&
+    d.removed.length === d.rules.length
+  );
 }
 
 /** Rule id reserved for syntax errors from the parser. @public */
@@ -112,6 +131,7 @@ function parseDirective(
 
   let rules: readonly string[] | 'all';
   let emptyRules = false;
+  const removed: string[] = [];
   // `unknown-rule`/`syntax-rule-at-line-scope` problems, held back until after
   // the missing-reason/empty-rules problem(s) below so message order stays
   // stable regardless of which branch fires.
@@ -132,8 +152,9 @@ function parseDirective(
       rules = ids;
       emptyRules = ids.length === 0;
       for (const id of ids) {
-        if (!KNOWN_RULES.has(id) && !isMermaidWarningId(id))
-          laterProblems.push({ kind: 'unknown-rule', rule: id });
+        if (KNOWN_RULES.has(id) || isMermaidWarningId(id)) continue;
+        if (Object.hasOwn(REMOVED_RULES, id)) removed.push(id);
+        else laterProblems.push({ kind: 'unknown-rule', rule: id });
       }
       // A parse failure is not reliably attributable to one line, so the
       // syntax rule id is only honored at diagram/file scope.
@@ -160,7 +181,14 @@ function parseDirective(
   }
   problems.push(...laterProblems);
 
-  return { kind, rules, reason, line, problems };
+  return {
+    kind,
+    rules,
+    reason,
+    line,
+    problems,
+    ...(removed.length > 0 ? { removed } : {}),
+  };
 }
 
 /**
@@ -478,7 +506,11 @@ export function unusedFileDirectives(
   used: ReadonlySet<Directive>,
 ): Directive[] {
   return fileDirectives.filter(
-    (d) => d.kind === 'file' && d.problems.length === 0 && !used.has(d),
+    (d) =>
+      d.kind === 'file' &&
+      d.problems.length === 0 &&
+      !namesOnlyRemoved(d) &&
+      !used.has(d),
   );
 }
 
@@ -699,6 +731,8 @@ export function buildSuppressionIndex(
           // the only place it's reported.
           d.kind !== 'file' &&
           d.problems.length === 0 &&
+          // Reported as naming removed rules instead: see `Directive.removed`.
+          !namesOnlyRemoved(d) &&
           !used.has(d),
       ),
     isUsed: (d) => used.has(d),

@@ -90,6 +90,10 @@ setting wins over `mermaid-warnings` either way, and any well-formed code is
 accepted, since a newer mermaid 13 may add codes; a malformed one
 (`mermaid/foo`) is a config error. See [mermaid 13](mermaid-13.md#warnings).
 
+A key that names a rule a release removed is not an error. The CLI prints a
+`config warning:` line on stderr that says when the rule was removed and why,
+and the entry does nothing.
+
 `fmt.indent` (1 to 8 spaces, or `"tab"`; default `4`) is one indentation
 level for `mermaid-lint fmt`, and for everything that formats through it: the
 Prettier plugin and the MCP `format_mermaid` and `tidy_mermaid` tools. The
