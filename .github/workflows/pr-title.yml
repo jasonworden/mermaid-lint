@@ -1,7 +1,9 @@
 name: pr-title
 
 # Pull requests are squash-merged, so the title becomes the commit message on main. It must use a
-# Conventional Commits prefix (feat:, fix:, docs:, chore:, ...).
+# Conventional Commits prefix (feat:, fix:, docs:, chore:, ...). A title that marks a breaking change
+# (`feat!:`, `feat(core)!:`) also needs a "## Breaking changes" section in the description, which
+# release.yml copies into the release notes.
 on:
   pull_request:
     types: [opened, edited, reopened, synchronize]
@@ -18,3 +20,20 @@ jobs:
       - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         env:
           GITHUB_TOKEN: ${{ github.token }}
+
+  breaking-changes:
+    name: breaking changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # check out scripts/breaking-changes.mjs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No install: the script has no dependencies.
+      - name: Require a description of a breaking change
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node scripts/breaking-changes.mjs check

@@ -8,6 +8,15 @@ the commit message on main; the pr-title check enforces it. See CONTRIBUTING.md.
 
 <!-- What does this change, and why? Link the issue it closes, if any. -->
 
+## Breaking changes
+
+<!--
+Delete this section if nothing breaks. If something does, put `!` in the title
+(`feat(core)!: ...`) and say here what breaks for someone upgrading and what to
+do instead: the release notes take this text as written, and the pr-title
+check fails a `!` title without it.
+-->
+
 ## Test plan
 
 - [ ] `pnpm lint`, `pnpm lint:spelling`, `pnpm lint:unused` and `pnpm lint:workflows` pass

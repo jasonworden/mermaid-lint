@@ -378,6 +378,17 @@ Workflow rules:
 - **Match the surrounding code** — comment density, naming, and idioms vary a
   little per package; follow the file you're in.
 - **Commits and PR titles:** Conventional Commits (`feat:`, `fix(cli):`, `chore:`, `docs:`…); the `pr-title` check enforces it on PR titles.
+- **A breaking change is marked and described on its PR.** Put `!` in the
+  title (`feat(core)!: ...`) and a `## Breaking changes` section in the
+  description: what breaks for someone upgrading, and what to do instead.
+  `pr-title.yml`'s `breaking changes` check fails a `!` title without that
+  text ("None" and an empty section do not count), and `release.yml` copies
+  each merged PR's section, as written, to the top of the GitHub Release
+  notes (`scripts/breaking-changes.mjs`). So write it for a reader of the
+  release page, not for the reviewer. In a stack, each PR describes its own
+  breaks, whichever PR carries the bump. A change that breaks something and
+  has no `!` passes the check: marking it is on the author. The release never
+  fails over its notes; a `!` PR with no text shows there as "Not described".
 - **A mermaid bump is a change to review.** Core pins `mermaid` exactly, and
   the docs site's `mermaid` must agree with it (its figures and the
   playground's preview; `docs-site/test/scaffold.test.ts` holds it to core's
