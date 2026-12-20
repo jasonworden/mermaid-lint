@@ -64,6 +64,7 @@ Run all of these before pushing. Each one is a step in CI, named as below.
 | Tests (jest adapter) | `pnpm --filter @mermaid-lint/jest test` | the same jobs |
 | VS Code extension host | `pnpm --filter mermaid-lint-vscode test:e2e` (needs a display) | `e2e (vscode-stable)`, `e2e (vscode-min)` |
 | Pull request title | — | `pr-title` → `conventional commits` |
+| A breaking change's description | — | `pr-title` → `breaking changes` |
 
 `pnpm test` and the jest suite run the built `dist`, so build first.
 
@@ -99,7 +100,8 @@ The other workflows: `docs.yml` builds and deploys the docs site (CI's
 `deploy docs` job calls it on a push to `main` once every other job it needs has
 passed), `release.yml` and `publish-vscode.yml` publish (see
 [packages/vscode/PUBLISHING.md](packages/vscode/PUBLISHING.md)), and
-`pr-title.yml` checks pull request titles.
+`pr-title.yml` checks pull request titles, and that a breaking change is
+described.
 
 ### Adding an ignore
 
@@ -150,6 +152,12 @@ message on `main`. It must use a
 optional scope: `feat: ...`, `fix(cli): ...`, `docs: ...`, `chore(ci): ...`,
 `refactor: ...`, `test: ...`. The `pr-title` workflow checks it on every edit
 and push.
+
+A change that breaks something for a user gets `!` before the colon
+(`feat(cli)!: ...`) and a `## Breaking changes` section in the description,
+saying what breaks and what to do instead. The same workflow fails a `!` title
+without that text, and the release copies it, as written, to the top of the
+GitHub Release notes.
 
 ## Reporting problems
 
