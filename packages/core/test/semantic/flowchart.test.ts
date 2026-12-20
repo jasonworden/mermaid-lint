@@ -717,7 +717,7 @@ describe('node-in-two-containers rule', () => {
     }
   });
 
-  it('reads graph, swimlane-beta, CRLF, frontmatter and mermaid 12', () => {
+  it('reads graph, swimlane-beta, CRLF and frontmatter', () => {
     expect(find(twice.replace('flowchart', 'graph'), 'graph')).toHaveLength(1);
     expect(
       find(twice.replace('flowchart TD', 'swimlane-beta'), 'swimlane-beta'),

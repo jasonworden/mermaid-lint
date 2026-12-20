@@ -17,10 +17,9 @@ Every published package declares a runtime floor of **Node.js ≥22.12** via
 | 24 | Supported |
 | 26 | Supported — **recommended** (current LTS) |
 
-The floor sits at 22.12 rather than 22.0 because that is what mermaid 12
-declares (`engines.node` `>=22.12.0`), and a project on mermaid 12 still runs
-through `@mermaid-lint/core`'s legacy pipeline. The bundled mermaid 13 declares
-`>=20`, but nothing below 22.12 is tested, so the floor has not moved.
+The bundled mermaid 13 itself asks only for Node 20 or later. The floor is
+higher because Node 20 is past its end of life, and 22.12 is the oldest line
+CI proves: nothing below it is tested.
 
 **The ESLint plugin needs a little more, from ESLint itself.**
 `@mermaid-lint/eslint-plugin` declares the same `>=22.12.0`, and its own code

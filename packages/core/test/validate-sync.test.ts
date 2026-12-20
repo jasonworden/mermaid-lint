@@ -261,7 +261,7 @@ describe('runMermaidSync', () => {
   // it parses, so `renderSync` reports a task defect that `parse` accepts,
   // and so does the async path's render check. They are not parity fixtures:
   // that suite holds the two paths equal. If a later mermaid compiles at
-  // parse time, this fails and the note in docs/mermaid-13.md goes.
+  // parse time, this fails and the note in docs/mermaid-version.md goes.
   describe('known difference: gantt task defects', () => {
     const cases: [string, string, unknown][] = [
       [
@@ -328,7 +328,7 @@ describe('runMermaidSync', () => {
   // it ('validates an embedded diagram as the async path does', under
   // runMermaidSync). When this starts failing, a mermaid release
   // loads the pass on `preload`: drop the warm-up parse in `preloadMermaid`
-  // and the subsection in docs/mermaid-13.md#embedded-diagrams-after-preload.
+  // and the subsection in docs/mermaid-version.md#embedded-diagrams-after-preload.
   describe('known upstream behaviour: preload leaves out embedded diagrams', () => {
     it('renderSync rejects an embedded diagram after preload alone', async () => {
       const mod = (await import('mermaid')) as unknown as {

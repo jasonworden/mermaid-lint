@@ -176,7 +176,7 @@ const STATE_ALIAS_SECOND_COLON_RE =
   /^\s*state\s+"[^"]*"\s+as\s+[A-Za-z0-9_]+\s*:([^:]*):([^\r]*)/;
 
 /**
- * Text that mermaid 12 and 13 cut from a state diagram: the first character
+ * Text that mermaid cuts from a state diagram: the first character
  * of a note written `note left of A:text`, with no blank after the `:` (the
  * `--fix` inserts one), and whatever follows a second `:` in a described
  * alias's text, `state "d" as A : x : y` (no fix: a `:` cannot be kept

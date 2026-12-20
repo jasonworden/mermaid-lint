@@ -252,9 +252,9 @@ describe('sidebarTopics', () => {
       expect(page?.badge, slug).toBe('Beta');
       expect(page?.title, slug).not.toMatch(/beta/i);
     }
-    // mermaid 13 is the default, no longer a prerelease feature.
+    // Its page was folded into "Matching your mermaid version".
     expect(
-      PAGES.find((p) => p.slug === 'docs/configuration/mermaid-13')?.badge,
+      PAGES.find((p) => p.slug === 'docs/configuration/mermaid-13'),
     ).toBeUndefined();
   });
 

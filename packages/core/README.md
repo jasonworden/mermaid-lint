@@ -54,6 +54,7 @@ npm install @mermaid-lint/core
 | `resolveRules` | `(opts?) => ResolvedRules` | Resolve `{ rules?, semantic? }` into a concrete severity for every rule, layered over `RULE_DEFAULTS` (`semantic: false` disables all). |
 | `RULE_DEFAULTS` | `ResolvedRules` | The default severity for every rule. |
 | `coversMermaidWarnings` | `(ruleId: RuleId) => boolean` | Whether a finding of the rule stands in for a mermaid 13 warning, which core then leaves out (positioned warnings, and the render check's warnings with no position). An integration that lints once for several host rules turns such a rule `off` in that pass when the host has it off, so the warning is reported instead, as markdownlint and the ESLint plugin do. |
+| `mermaidWarningDefault` | `(id: string) => RuleSeverity` | The severity a mermaid warning code (`mermaid/<CODE>`, or the bare code) is reported at when no `rules` entry names it: `error` for `VENN_EMPTY` and `EVENTMODELING_UNKNOWN_SOURCE`, and the default of `mermaid-warnings` for every other code. The CLI's SARIF output uses it for each code's `defaultConfiguration`. |
 | `effectiveRules` | `(rules: ResolvedRules) => Record<RuleId \| MermaidWarningId, RuleSeverity>` | What a resolved map decides, as plain data in a fixed key order: the severity every rule runs at, then each `mermaid/<CODE>` the map sets, sorted. Hash, compare or store this rather than the map, whose key order is the caller's; the CLI's `--cache` key uses it. |
 | `ALL_RULE_IDS` | `RuleId[]` | Every known rule id. |
 | `isRuleSeverity` | `(value) => value is RuleSeverity` | Type guard for `'off' \| 'warn' \| 'error'`. |
@@ -125,10 +126,10 @@ The table matches the mermaid release core pins, and a test pins every `docsSlug
 
 | Symbol | Signature | Description |
 | --- | --- | --- |
-| `getEngineVersions` | `() => EngineVersions` | The installed core, mermaid, and merman versions, resolved from core's own dependencies — for keying caches of lint results (the CLI's `--cache` uses it). |
-| `EngineVersions` | `interface` | `{ core, mermaid, merman }`. |
+| `getEngineVersions` | `() => EngineVersions` | The installed core and mermaid versions, resolved from core's own dependencies — for keying caches of lint results (the CLI's `--cache` uses it). |
+| `EngineVersions` | `interface` | `{ core, mermaid }`. |
 | `loadMermaid` | `(source: MermaidSource) => Promise<LoadedMermaid>` | Load the mermaid a `MermaidSource` names (`mermaidSource(setting, dir)` builds one), once per entry file, and say which version it is and whether core is tested against it; throws `MermaidSourceError` if it cannot be used. The CLI's `doctor` and the MCP server report a project's mermaid with it. |
-| `LoadedMermaid` | `interface` | `{ mermaid, version, entry, major, bundledVersion, matchesBundled, testedVersion, fastPath }`. |
+| `LoadedMermaid` | `interface` | `{ mermaid, version, entry, bundledVersion, matchesBundled, testedVersion, major }`. |
 | `MermaidLike` | `type` | The slice of mermaid's API the validator uses: `{ parse(text, opts) }`. |
 
 ### Config
@@ -136,7 +137,7 @@ The table matches the mermaid release core pins, and a test pins every `docsSlug
 | Symbol | Signature | Description |
 | --- | --- | --- |
 | `loadConfig` | `(cwd?) => Promise<MermaidLintConfig>` | Load config via lilconfig (`.mermaidlintrc*`, `mermaid-lint.config.*`, or `package.json#mermaidLint`). |
-| `MermaidLintConfig` | `interface` | `{ files?, ignore?, strict?, semantic?, format?, extensions?, fences?, mermaid? }`. `mermaid` is `'bundled'` (default) or `'project'`, which validates with the `mermaid` the project installs, resolved from the config file's directory; 13.x from 13.0.0, or 12.x on the legacy pipeline. See [Matching your mermaid version](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-version.md). |
+| `MermaidLintConfig` | `interface` | `{ files?, ignore?, strict?, semantic?, format?, extensions?, fences?, mermaid? }`. `mermaid` is `'bundled'` (default) or `'project'`, which validates with the `mermaid` the project installs, resolved from the config file's directory; 13.x from 13.0.0. See [Matching your mermaid version](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-version.md). |
 
 ### Fix
 

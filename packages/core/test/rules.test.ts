@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { coversMermaidWarnings } from '../src/mermaid-backend.js';
+import {
+  coversMermaidWarnings,
+  mermaidWarningDefault,
+} from '../src/mermaid-backend.js';
 import {
   ALL_RULE_IDS,
   RULE_DEFAULTS,
@@ -207,6 +210,15 @@ describe('a rule that stands in for a mermaid warning', () => {
     // RANGELESS_OVERLAPS only: the render check's warning with no position.
     expect(coversMermaidWarnings('journey-score-out-of-range')).toBe(true);
     expect(coversMermaidWarnings('no-self-loop')).toBe(false);
+  });
+
+  it('gives each mermaid warning code its default severity', () => {
+    expect(mermaidWarningDefault('mermaid/VENN_EMPTY')).toBe('error');
+    expect(mermaidWarningDefault('EVENTMODELING_UNKNOWN_SOURCE')).toBe('error');
+    expect(mermaidWarningDefault('mermaid/STYLE_UNKNOWN_NODE')).toBe(
+      RULE_DEFAULTS['mermaid-warnings'],
+    );
+    expect(RULE_DEFAULTS['mermaid-warnings']).toBe('warn');
   });
 });
 

@@ -55,8 +55,8 @@ export default {
   // your project installs. See "Matching your mermaid version".
   mermaid: 'bundled',
 
-  // Also render each diagram mermaid 13 parses, as a renderer would — like
-  // --render. Off by default; ignored on mermaid 12. See mermaid 13 → Render check.
+  // Also render each diagram mermaid parses, as a renderer would — like
+  // --render. Off by default. See "Matching your mermaid version" → Render check.
   render: false,
 };
 ```
@@ -86,7 +86,7 @@ A `rules` key is a rule id or a mermaid 13 warning code: `mermaid/` and the
 code mermaid gives it, in capitals (`mermaid/SANKEY_INVALID_VALUE`). A code's
 setting wins over `mermaid-warnings` either way, and any well-formed code is
 accepted, since a newer mermaid 13 may add codes; a malformed one
-(`mermaid/foo`) is a config error. See [mermaid 13](mermaid-13.md#warnings).
+(`mermaid/foo`) is a config error. See [Warnings](mermaid-version.md#warnings).
 
 A key that names a rule a release removed is not an error. The CLI prints a
 `config warning:` line on stderr that says when the rule was removed and why,
@@ -112,15 +112,14 @@ written). And nested blocks get wide sooner, which shows most in a diagram
 fenced inside a list item. A project that minds either sets
 `"fmt": { "indent": 2 }`.
 
-`render` (`true` or `false`, default `false`) turns on the render check: on
-mermaid 13, a diagram `parse` accepts is also rendered, so what only a render
+`render` (`true` or `false`, default `false`) turns on the render check: a
+diagram `parse` accepts is also rendered, so what only a render
 rejects (a gantt task with no start) is an error, and mermaid's warnings with
 no position are reported at the diagram's first line. It costs about 0.1 ms a
 diagram. The `--render` flag turns it on for one run; there is no flag to turn
-it off when the config sets it. On mermaid 12 the key is accepted and does
-nothing. Every host that reads the config file (the CLI, the MCP server, VS
+it off when the config sets it. Every host that reads the config file (the CLI, the MCP server, VS
 Code) applies it; the markdownlint, remark, textlint, Jest and Vitest
 integrations take a `render` option of their own. See
-[mermaid 13 → Render check](mermaid-13.md#render-check).
+[Render check](mermaid-version.md#render-check).
 
-To have the verdict come from the `mermaid` your project installs instead of the bundled copy, see [Matching your mermaid version](mermaid-version.md). The bundled copy is mermaid 13; a project on mermaid 12 is linted on the legacy pipeline. See [mermaid 13](mermaid-13.md).
+To have the verdict come from the `mermaid` your project installs instead of the bundled copy, see [Matching your mermaid version](mermaid-version.md). The bundled copy is mermaid 13, and `"project"` accepts a 13.x only: 0.83.0 is the last release that lints with mermaid 12.

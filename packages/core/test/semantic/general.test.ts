@@ -693,16 +693,6 @@ describe('trailing-comment-drawn rule', () => {
       ),
     ).toEqual([5]);
   });
-
-  it('runs on mermaid 12 too, which draws the comment the same way', () => {
-    expect(
-      lines(
-        'journey\n  title Day %% c\n  section S\n    Wake: 5: Me',
-        undefined,
-        12,
-      ),
-    ).toEqual([2]);
-  });
 });
 
 describe('keyword-case-ignored rule', () => {
@@ -778,7 +768,7 @@ describe('keyword-case-ignored rule', () => {
     }
   });
 
-  it('reads CRLF, frontmatter and mermaid 12', () => {
+  it('reads CRLF and frontmatter', () => {
     expect(
       find('xychart Horizontal\r\n  bar [1, 2]\r\n', 'xychart').map(
         (x) => x.line,
@@ -1096,7 +1086,7 @@ describe('undefined-target rule', () => {
     ).toEqual([5]);
   });
 
-  it('reads CRLF, frontmatter and mermaid 12', () => {
+  it('reads CRLF and frontmatter', () => {
     expect(
       find('stateDiagram-v2\r\n  A --> B\r\n  note left of Bb : t\r\n').map(
         (x) => x.line,
@@ -1267,7 +1257,7 @@ describe('setting-replaced rule', () => {
     }
   });
 
-  it('reads CRLF, frontmatter and mermaid 12', () => {
+  it('reads CRLF and frontmatter', () => {
     expect(
       find('pie\r\n  title T1\r\n  "a" : 1\r\n  title T2\r\n').map(
         (x) => x.line,

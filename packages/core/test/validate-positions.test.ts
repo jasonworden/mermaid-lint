@@ -5,13 +5,13 @@ import { validateWithMermaidJS } from '../src/validate.js';
 // diagram, with the 1-indexed line and column counted in the body as written
 // (comments, directives, blank lines and front matter included).
 //
-// The inputs are the ones the legacy mermaid 12 pipeline's position logic was
-// built against (`validate.test.ts`, "syntax error position"): tokens that
-// span a line break, input that runs out mid-construct, Langium grammars,
-// errors a diagram's own module raises after parsing, and lines mermaid 12
-// removed before it counted. mermaid 13 reports its own position for all of
-// them, so these rows pin mermaid's behavior: a mermaid bump that moves one
-// fails here.
+// The inputs are the ones that were hard to place while mermaid-lint worked
+// positions out itself (up to 0.83.0, for mermaid 12): tokens that span a
+// line break, input that runs out mid-construct, Langium grammars, errors a
+// diagram's own module raises after parsing, and lines above the diagram
+// that are comments or directives. mermaid reports its own position for all
+// of them, so these rows pin mermaid's behavior: a mermaid bump that moves
+// one fails here.
 const CASES: ReadonlyArray<readonly [body: string, line: number, col: number]> =
   [
     ['flowchart TD\n  A --> B\n  B -> C', 3, 5],

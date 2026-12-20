@@ -5,11 +5,11 @@ import {
   ALL_RULE_IDS,
   type Diagnostic,
   type MermaidWarningId,
-  RULE_DEFAULTS,
   type RuleId,
   type RuleSeverity,
   SYNTAX_RULE_ID,
   explainRule,
+  mermaidWarningDefault,
   ruleDocsUrl,
 } from '@mermaid-lint/core';
 
@@ -84,7 +84,7 @@ const FMT_RULE: SarifRule = {
  * A rule entry for one mermaid 13 warning code a result names
  * (`mermaid/<CODE>`). The codes are mermaid's, an open set, so they are listed
  * only when they occur; each is documented by the rule `mermaid-warnings`,
- * whose default it takes.
+ * and has the default level core reports that code at.
  */
 function codeRule(id: string): SarifRule {
   return {
@@ -93,9 +93,7 @@ function codeRule(id: string): SarifRule {
       text: `The mermaid 13 warning ${id.slice('mermaid/'.length)}, reported by the rule mermaid-warnings`,
     },
     helpUri: ruleDocsUrl(id as MermaidWarningId),
-    defaultConfiguration: defaultConfiguration(
-      RULE_DEFAULTS['mermaid-warnings'],
-    ),
+    defaultConfiguration: defaultConfiguration(mermaidWarningDefault(id)),
   };
 }
 

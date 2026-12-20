@@ -69,7 +69,7 @@ const { runMermaid, runMermaidSync } = await dist('src/mermaid-backend.js');
 // The one accepted difference: mermaid compiles gantt tasks at render, not at
 // parse, so `renderSync` rejects a task defect that `parse` accepts. Keep this
 // narrow; anything else is new. See "The synchronous path" in
-// docs/mermaid-13.md.
+// docs/mermaid-version.md.
 function isKnown({ body, sync, async: async_ }) {
   return core.detectDiagramType(body) === 'gantt' && async_.ok && !sync.ok;
 }

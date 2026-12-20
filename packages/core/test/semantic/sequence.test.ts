@@ -252,7 +252,7 @@ describe('sequence-link-label-cut rule', () => {
     ).toEqual([]);
   });
 
-  it('reads CRLF, frontmatter and mermaid 12', () => {
+  it('reads CRLF and frontmatter', () => {
     expect(
       only(
         block(

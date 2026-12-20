@@ -47,11 +47,11 @@ mermaid-lint fix                    # --fix, then fmt, written in place: the fix
 `--cache` stores results in `.mermaidlintcache` (override with `--cache-location <path>`) — add it to your `.gitignore`. See [docs/cli.md](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#caching) for what invalidates it.
 
 `--render` (or `"render": true` in the config) also renders each diagram
-mermaid 13 accepts, as a renderer would: a defect only a render finds (a gantt
+mermaid accepts, as a renderer would: a defect only a render finds (a gantt
 task with no start) becomes an error, and mermaid's warnings with no position
 are reported at the diagram's first line. It is off by default, costs about
-0.1 ms a diagram, and does nothing on mermaid 12. See
-[Render check](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#render-check).
+0.1 ms a diagram. See
+[Render check](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-version.md#render-check).
 
 `mermaid-lint doctor` is a read-only report on your diagrams (counts by type,
 largest diagram, findings by rule, suppressions). It has `text`, `json`,

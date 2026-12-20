@@ -62,3 +62,26 @@ export function removedRuleRedirects(
  * group went too: `railroad` held `railroad-duplicate-rule` alone.
  */
 export const REMOVED_GROUPS: readonly string[] = ['railroad'];
+
+/**
+ * Pages that were folded into another: the old path, without slashes at
+ * either end, and where its readers go. `docs/mermaid-13.md` became part of
+ * `docs/mermaid-version.md` when mermaid 13 became the only major (0.84.0).
+ */
+export const MOVED_PAGES: Readonly<Record<string, string>> = {
+  'docs/configuration/mermaid-13': '/docs/configuration/mermaid-version/',
+};
+
+/**
+ * `_redirects` rules for {@link MOVED_PAGES}: each old path, with and without
+ * the trailing slash, goes to the page that holds its content now.
+ */
+export function movedPageRedirects(
+  moved: Readonly<Record<string, string>> = MOVED_PAGES,
+): string {
+  const lines = Object.entries(moved).flatMap(([from, to]) => [
+    `/${from} ${to} 301`,
+    `/${from}/ ${to} 301`,
+  ]);
+  return lines.length === 0 ? '' : `${lines.join('\n')}\n`;
+}

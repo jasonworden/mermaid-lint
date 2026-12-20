@@ -346,6 +346,18 @@ describe('docs under /docs/', () => {
         '/rules/venn-no-sets/ /rules/#removed-rules 301\n',
       );
       expect(existsSync(join(dist, 'rules', 'venn-no-sets'))).toBe(false);
+      // A page folded into another goes to that page, which must exist.
+      expect(redirects).toContain(
+        '/docs/configuration/mermaid-13/ /docs/configuration/mermaid-version/ 301\n',
+      );
+      expect(
+        existsSync(join(dist, 'docs', 'configuration', 'mermaid-13')),
+      ).toBe(false);
+      expect(
+        existsSync(
+          join(dist, 'docs', 'configuration', 'mermaid-version', 'index.html'),
+        ),
+      ).toBe(true);
       expect(
         readFileSync(join(dist, 'rules', 'index.html'), 'utf8').includes(
           'id="removed-rules"',

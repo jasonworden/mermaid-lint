@@ -132,7 +132,7 @@ describe('validating with the bundled mermaid, which is a 13', () => {
   });
 });
 
-describe('what --fix would write, on mermaid 13', () => {
+describe('what --fix would write', () => {
   const bundled = async (path: string, text: string) =>
     (await lintMarkdown(path, text)).filter((d) => d.ruleId === 'mermaid');
 

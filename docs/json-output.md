@@ -12,8 +12,8 @@ npx mermaid-lint --format json --all
 
 ```json
 {
-  "version": "0.83.0",
-  "versions": { "core": "0.83.0", "mermaid": "13.0.0" },
+  "version": "0.84.0",
+  "versions": { "core": "0.84.0", "mermaid": "13.0.0" },
   "files": [
     {
       "path": "docs/api.md",
@@ -69,7 +69,7 @@ see [Changed in 0.62.0](#changed-in-0620).
         number the author actually typed.
       - **`fixable`** — `true` when `--fix` would write `suggestion` verbatim.
         A suggestion without it is one reading of what was meant (see
-        [mermaid-13.md](mermaid-13.md#what-changed-from-mermaid-12)).
+        [Error messages](error-messages.md#suggestions)).
       - **`code`** — mermaid 13's own code for the defect, such as
         `UNCLOSED`, `UNEXPECTED`, `UNKNOWN_DIRECTION` or
         `UNSUPPORTED_DIAGRAM`. The codes are mermaid's, an open set; key on
@@ -84,7 +84,7 @@ see [Changed in 0.62.0](#changed-in-0620).
       [semantic-rules.md](semantic-rules.md) for the rule list and how to tune
       severity. `ruleId` is a rule id, or for a warning mermaid 13 returns,
       `mermaid/` and mermaid's code (`mermaid/STYLE_UNKNOWN_NODE`), one
-      finding per defect; see [mermaid-13.md](mermaid-13.md#warnings).
+      finding per defect; see [Warnings](mermaid-version.md#warnings).
       - **`related`** — present only on a mermaid 13 warning that has
         context: the other places mermaid lists with it, such as where a
         repeated name was first declared, each
@@ -113,6 +113,24 @@ they reach this report.) `error.suggestion` is the one field
 that is deliberately exempt: it quotes the author's source line verbatim, and
 running the same mapping over it would risk rewriting a number the author
 actually typed.
+
+## Changed in 0.84.0
+
+0.84.0 removed the mermaid 12 pipeline, and two fields that only it filled.
+This is a breaking change for anything that reads them.
+
+| Before 0.84.0 | 0.84.0 and later | Where |
+|---|---|---|
+| `raw` (mermaid 12's untranslated message) | gone; `message` is mermaid's own text | `diagrams[].error` |
+| `merman` | gone | `versions` |
+
+To migrate, read `error.message` where you read `error.raw`, and key on
+`error.code` where you matched the wording. SARIF results and the MCP
+server's results lost `raw` the same way, and the MCP `engine` lost `merman`.
+The `--cache` file's schema changed too, so a cache written by an earlier
+release is discarded once and rebuilt. Everything else 0.84.0 changed is
+listed under
+[What changed in 0.84.0](mermaid-version.md#what-changed-in-0840).
 
 ## Changed in 0.62.0
 
@@ -178,7 +196,7 @@ if out['summary']['errors']:
 
 ```json
 {
-  "version": "0.83.0",
+  "version": "0.84.0",
   "files": { "scanned": 18, "withDiagrams": 4, "unreadable": 0 },
   "diagrams": 5,
   "types": { "flowchart": 3, "graph": 1, "timeline": 1 },

@@ -50,7 +50,7 @@ describe('timeline-empty-event rule', () => {
     expect(only(b, 'timeline-empty-event')).toEqual([]);
   });
 
-  // mermaid 12 and 13 read a line ending in `:` as going on: the next line
+  // mermaid reads a line ending in `:` as going on: the next line
   // becomes more events of this period, and its own period is lost.
   it('says a trailing colon swallows the next line', () => {
     const b = timelineBlock(
@@ -109,7 +109,7 @@ describe('timeline-empty-event rule', () => {
     }
   });
 
-  // An event with no text at all is a syntax error on both majors, which
+  // An event with no text at all is a syntax error, which
   // mermaid reports; the rule describes no drawing for it.
   it('leaves an event mermaid rejects to its syntax error', () => {
     for (const body of [

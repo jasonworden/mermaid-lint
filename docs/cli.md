@@ -344,9 +344,6 @@ is never cached.
   [`keyword-case-ignored`](semantic-rules.md)).
 - Put the `@` into a sequence `link` that has none, or a blank before it,
   where the address is plain ([`sequence-link-label-cut`](semantic-rules.md)).
-- Put the `#` into a quadrant colour written without one (`color: f00`),
-  which mermaid 12 does not draw ([`quadrant-color-without-hash`](semantic-rules.md)).
-  Like its rule, it runs only for a project on mermaid 12 (`"mermaid": "project"`).
 - Close unclosed Markdown code fences when the CLI owns the file rewrite.
 
 The arrows, colons and fences are syntax fixes and always apply. The other
@@ -652,7 +649,7 @@ npx mermaid-lint --cache --cache-location .cache/mermaidlint
 - Each file is keyed on its path, relative to the cache file, and a SHA-256
   hash of its contents.
 - The whole cache is discarded when anything else that decides results
-  changes: the mermaid-lint version, the mermaid in use and the installed merman,
+  changes: the mermaid-lint version, the mermaid in use,
   the Node.js version, the resolved rules and `fences` (from config,
   `--no-semantic`, or `semantic: false`), or the render check (`--render` or
   `render: true`). `--strict`, `--quiet`, and `--format`

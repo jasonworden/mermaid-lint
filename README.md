@@ -175,7 +175,7 @@ CLI flags always override config values. A starter template is provided at [`mer
 }
 ```
 
-mermaid-lint bundles mermaid 13 and validates with it. To get the verdict from the `mermaid` your project installs (13.x from 13.0.0, or 12.x on the legacy pipeline), set `"mermaid": "project"`; see [Matching your mermaid version](docs/mermaid-version.md) and [mermaid 13](docs/mermaid-13.md).
+mermaid-lint bundles mermaid 13 and validates with it. To get the verdict from the `mermaid` your project installs (13.x from 13.0.0), set `"mermaid": "project"`; see [Matching your mermaid version](docs/mermaid-version.md). mermaid 13 is the only major it lints with: **0.83.0 is the last release that supports mermaid 12**, so a project whose renderer is still on 12 pins mermaid-lint to 0.83.0.
 
 The full reference, including the JavaScript form and the `package.json` form, is in [docs/configuration.md](docs/configuration.md).
 
@@ -203,7 +203,7 @@ The full reference, including the JavaScript form and the `package.json` form, i
 
 - `npm install --save-dev eslint @eslint/markdown @mermaid-lint/eslint-plugin@beta`
 - `eslint.config.mjs`: `import markdown from '@eslint/markdown'; import mermaidLint from '@mermaid-lint/eslint-plugin'; await mermaidLint.preload(); export default [{ files: ['**/*.md'], plugins: { markdown }, language: 'markdown/gfm' }, ...mermaidLint.configs.recommended];`
-- Lints with the bundled mermaid 13, as the CLI does; `preload({ mermaid: 'project' })` uses the project's mermaid 13 instead and rejects mermaid 12. See [packages/eslint/README.md](packages/eslint/README.md).
+- Lints with the bundled mermaid 13, as the CLI does; `preload({ mermaid: 'project' })` uses the project's mermaid 13 instead. See [packages/eslint/README.md](packages/eslint/README.md).
 
 ### VS Code extension
 
@@ -257,8 +257,8 @@ flowchart LR
 
 - **Discovery:** `git ls-files -- '*.md' '*.mdx' '*.markdown' '*.mmd'` by default; `--all` falls back to recursive filesystem scan. Add extensions with `--ext crv,foo` or `extensions: ['crv']` in config to discover other fenced-Markdown file types (e.g. [Carve](https://github.com/markup-carve/carve) `.crv`). Files you name explicitly are always linted, whatever their extension. `--changed` / `--since <ref>` narrow any of these to the files git reports as changed (see [docs/cli.md](docs/cli.md#changed-files-only)).
 - **Extraction:** Parses CommonMark fenced `mermaid` blocks — backtick (` ```mermaid ` ) and tilde (`~~~mermaid`) markers, variable-length fences (4+ chars, so a body can contain ` ``` `), CRLF, indentation, info-strings, and unclosed fences. A `mermaid` fence quoted inside another fence (a four-backtick block showing Markdown, say) is content, not a diagram; but a fence of any language left open above a `mermaid` fence is an error at that fence, because the diagram has become part of it and does not render. Restrict recognized markers with the [`fences`](#configuration) config option. Only `.mmd` files are treated as a single whole-file diagram — every other extension uses fenced-block extraction
-- **Validation:** every diagram goes to `mermaid.parse()` of the bundled mermaid 13, which needs no DOM; its answer is the verdict, with the line and column mermaid reports. A project on mermaid 12 (`"mermaid": "project"`) runs the legacy pipeline instead: the [`@mermanjs/web-analysis`](https://github.com/Latias94/merman) Rust/WASM parser first, then mermaid 12 on jsdom. See [docs/mermaid-13.md](docs/mermaid-13.md).
-- **Error messages:** the message is mermaid 13's own, which names the defect (``Unclosed node label: the `[` has no closing `]`.``). Where `--fix` would correct the line (a missing sequence-message colon, a single-dash flowchart arrow, …), the error also carries the corrected line as a suggestion, and so do a few mistakes `--fix` leaves alone (a mistyped diagram type, a lowercase direction, an unclosed label). On the legacy mermaid 12 pipeline, mermaid-lint translates mermaid 12's grammar-token wording instead; see [docs/error-messages.md](docs/error-messages.md).
+- **Validation:** every diagram goes to `mermaid.parse()` of the bundled mermaid 13, which needs no DOM; its answer is the verdict, with the line and column mermaid reports. Nothing else gives a verdict. See [docs/mermaid-version.md](docs/mermaid-version.md).
+- **Error messages:** the message is mermaid's own, which names the defect (``Unclosed node label: the `[` has no closing `]`.``). Where `--fix` would correct the line (a missing sequence-message colon, a single-dash flowchart arrow, …), the error also carries the corrected line as a suggestion, and so do a few mistakes `--fix` leaves alone (a mistyped diagram type, a lowercase direction, an unclosed label). See [docs/error-messages.md](docs/error-messages.md).
 
 ## Semantic rules
 
@@ -304,8 +304,8 @@ parser: `flowchart`/`graph`, `sequenceDiagram`, `classDiagram`,
 `kanban`, `eventmodeling`, `agentflow`, and the experimental `*-beta` types
 (`xychart`, `sankey`, `block`, `packet`, `architecture`, `radar`, `treemap`,
 `venn`, `ishikawa`, `wardley`, `treeView`, `swimlane`, `railroad`, `cynefin`,
-`usecase`). ZenUML and YAML have rules of their own on mermaid 13; mermaid
-13's new `json` diagram gets mermaid's verdict but has no rules of its own.
+`usecase`). ZenUML and YAML have rules of their own; the `json` diagram
+gets mermaid's verdict but has no rules of its own.
 
 See [docs/diagram-types.md](docs/diagram-types.md) for the table, notes on
 each type, and why mermaid is pinned exactly.
@@ -313,11 +313,9 @@ each type, and why mermaid is pinned exactly.
 ## Performance
 
 mermaid 13's parser needs no DOM, so a run costs about 100 ms of startup and
-about 0.1 ms per diagram, whatever the diagram type. (On mermaid 12 that took a
-Rust/WASM fast path in front of mermaid.js; a project on mermaid 12 still gets
-it.)
+about 0.1 ms per diagram, whatever the diagram type.
 
-See [docs/performance.md](docs/performance.md) for benchmarks, parser-accuracy
+See [docs/performance.md](docs/performance.md) for benchmarks, accuracy
 checks, and reproduction steps.
 
 ## Further reading
@@ -331,8 +329,8 @@ mermaid-lint works and why:
   the same setup as a ready-to-use Astro template, with a live demo at
   [astro-starter.merfolkjs.com](https://astro-starter.merfolkjs.com)
 - [Trusting a Fast Parser That Disagrees With the Official One](https://jasonworden.com/blog/trusting-a-fast-parser/):
-  how the Rust/WASM fast path of the mermaid 12 pipeline is checked against
-  mermaid.js
+  how the Rust/WASM fast path mermaid-lint used with mermaid 12 (up to 0.83.0)
+  was checked against mermaid.js
 - [Publishing to npm, the VS Code Marketplace and Open VSX Without Tokens](https://jasonworden.com/blog/publishing-without-tokens/):
   the trusted-publishing setup this repo releases with
 - [Let Your Agent Check Its Own Mermaid Diagrams](https://jasonworden.com/blog/mermaid-lint-mcp-server/):

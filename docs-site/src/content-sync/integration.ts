@@ -3,7 +3,11 @@ import { fileURLToPath } from 'node:url';
 import type { AstroIntegration } from 'astro';
 import { groupPages } from './group-pages.js';
 import { PAGES } from './manifest.js';
-import { legacyRedirects, removedRuleRedirects } from './redirects.js';
+import {
+  legacyRedirects,
+  movedPageRedirects,
+  removedRuleRedirects,
+} from './redirects.js';
 import { rulePages } from './rule-pages.js';
 import { syncContent } from './sync.js';
 
@@ -38,7 +42,7 @@ export function contentSync(): AstroIntegration {
       'astro:build:done': ({ dir }) => {
         writeFileSync(
           fileURLToPath(new URL('_redirects', dir)),
-          legacyRedirects() + removedRuleRedirects(),
+          legacyRedirects() + removedRuleRedirects() + movedPageRedirects(),
         );
       },
       'astro:server:setup': ({ server, logger }) => {

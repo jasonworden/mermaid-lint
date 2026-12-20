@@ -223,10 +223,8 @@ export const kanbanDuplicateColumn: Rule = {
       if (holder.kind === 'card') {
         return `kanban column id \`${column.id}\` ${kanbanCollidingIdsClause(holder, fileLine)}`;
       }
-      // Two *columns* is the severe case and gets its own sentence. mermaid
-      // 12's `getData` hands each of them every card whose `parentId`
-      // matches, and the renderer re-filters that already-duplicated list per
-      // column. mermaid 13 folds the two into one column instead.
+      // Two *columns* is the severe case and gets its own sentence: mermaid
+      // folds the two into one column.
       const declared = `kanban column id \`${column.id}\` is already declared on line ${fileLine(holder.line)}`;
       return `${declared}; mermaid 13 draws every column with that id as one, in the first one's place and under the last one's label, holding all their cards.`;
     }),

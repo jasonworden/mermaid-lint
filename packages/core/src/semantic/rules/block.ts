@@ -56,7 +56,7 @@ export const blockNoBlocks: Rule = {
 /**
  * A start arrowhead (`<--`, `<==`, `<-.`) before a quoted edge label, with or
  * without a blank before it (`A<--"x"-->B`). In a block diagram that opening
- * only starts the label, as `--` does, so mermaid 12 and 13 draw a labelled
+ * only starts the label, as `--` does, so mermaid draws a labelled
  * edge with no start arrowhead: `A <-- "x" --> B` with one arrowhead, at B,
  * and `A <-- "x" --- B` with none. [1]=the opening, [2]=the closing after the
  * label, when there is one.

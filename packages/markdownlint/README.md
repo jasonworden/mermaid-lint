@@ -178,13 +178,13 @@ than `'bundled'` or `'project'` is an error (`mermaid-syntax: mermaid must be
 copy. If no usable `mermaid` is found, linting fails with an error that says so.
 
 The same rules accept `render: true`, the render check: each diagram mermaid
-13 parses is also rendered, so what only a render rejects (a gantt task with
+parses is also rendered, so what only a render rejects (a gantt task with
 no start) is a `mermaid-syntax` error, and mermaid's warnings with no
 position are reported by `mermaid-warnings` at the diagram's first line. It
-is off by default, not read from `.mermaidlintrc`, and does nothing on
-mermaid 12; a value that is not a boolean is an error. Set it on every rule
+is off by default and not read from `.mermaidlintrc`; a value that is not a
+boolean is an error. Set it on every rule
 you register, as with `mermaid`. See
-[Render check](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#render-check).
+[Render check](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-version.md#render-check).
 
 Set it on every rule you register, so they all judge with the project's copy:
 

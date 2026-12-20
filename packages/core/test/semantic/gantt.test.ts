@@ -176,7 +176,7 @@ describe('gantt-ignored-exclude rule', () => {
     }
   });
 
-  it('reads CRLF, frontmatter and mermaid 12', () => {
+  it('reads CRLF and frontmatter', () => {
     expect(
       only(
         block('gantt\r\n  excludes weekend\r\n  T : 2024-01-04, 4d', 'gantt'),
@@ -230,7 +230,7 @@ describe('gantt-date-format-replaced rule', () => {
     }
   });
 
-  it('reads uppercase keywords, CRLF, frontmatter and mermaid 12', () => {
+  it('reads uppercase keywords, CRLF and frontmatter', () => {
     expect(
       find(twice.replace('dateFormat YYYY', 'DATEFORMAT YYYY')),
     ).toHaveLength(1);

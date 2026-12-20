@@ -182,7 +182,7 @@ export const sequenceDuplicateParticipant: Rule = {
  */
 
 /**
- * A sequence `link` whose menu entry mermaid 12 and 13 get wrong: with no
+ * A sequence `link` whose menu entry mermaid gets wrong: with no
  * `@`, the whole text becomes the address and its first characters the
  * label (`link A: Docs https://x.io` opens "Docs https://x.io" from an
  * entry "Docs https://x."); with no blank before the `@`, the label loses

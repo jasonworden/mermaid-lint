@@ -2,9 +2,11 @@ import { ALL_RULE_IDS, REMOVED_RULES, RULE_GROUPS } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import { PAGES } from '../src/content-sync/manifest';
 import {
+  MOVED_PAGES,
   REMOVED_GROUPS,
   REMOVED_RULES_URL,
   legacyRedirects,
+  movedPageRedirects,
   removedRuleRedirects,
 } from '../src/content-sync/redirects';
 
@@ -93,5 +95,40 @@ describe('removedRuleRedirects', () => {
     expect(rules.some(([from]) => from.includes('*'))).toBe(false);
     expect(removedRuleRedirects().endsWith('\n')).toBe(true);
     expect(legacyRedirects().endsWith('\n')).toBe(true);
+  });
+});
+
+describe('movedPageRedirects', () => {
+  const rules = movedPageRedirects()
+    .trim()
+    .split('\n')
+    .map((line) => line.split(' '));
+
+  it('sends the mermaid 13 page, with and without a slash, to the page it was folded into', () => {
+    expect(rules).toEqual([
+      [
+        '/docs/configuration/mermaid-13',
+        '/docs/configuration/mermaid-version/',
+        '301',
+      ],
+      [
+        '/docs/configuration/mermaid-13/',
+        '/docs/configuration/mermaid-version/',
+        '301',
+      ],
+    ]);
+  });
+
+  it('redirects no page the site still builds, to a page it does build', () => {
+    const slugs = new Set(PAGES.map((p) => p.slug));
+    for (const [from, to] of Object.entries(MOVED_PAGES)) {
+      expect(slugs.has(from), from).toBe(false);
+      expect(slugs.has(to.replace(/^\/|\/$/g, '')), to).toBe(true);
+    }
+  });
+
+  it('ends in a line break, and is empty with nothing moved', () => {
+    expect(movedPageRedirects().endsWith('\n')).toBe(true);
+    expect(movedPageRedirects({})).toBe('');
   });
 });
