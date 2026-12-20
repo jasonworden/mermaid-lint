@@ -349,3 +349,11 @@ pnpm test                              # vitest (core + cli + vitest adapter)
 pnpm --filter @mermaid-lint/jest test  # jest adapter
 pnpm lint                              # biome
 ```
+
+## Maintainer
+
+mermaid-lint is created and maintained by
+[Jason Worden](https://github.com/jasonworden). Contributions are welcome: see
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+If mermaid-lint saves you time, you can sponsor the work on [GitHub Sponsors](https://github.com/sponsors/jasonworden) or [Ko-fi](https://ko-fi.com/jasonworden).
