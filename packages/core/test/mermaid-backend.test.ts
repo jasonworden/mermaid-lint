@@ -6,6 +6,13 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { host } from '../src/host.js';
 import { lintMarkdown } from '../src/markdown-adapter.js';
+import {
+  MERMAID_WARNING_OVERLAPS,
+  lineStarts,
+  mayEmbed,
+  positionAt,
+  runMermaid,
+} from '../src/mermaid-backend.js';
 import { BUNDLED } from '../src/mermaid-types.js';
 import {
   RULE_DEFAULTS,
@@ -14,18 +21,11 @@ import {
   resolveRules,
 } from '../src/rules.js';
 import { validateWithMermaidJS } from '../src/validate.js';
-import {
-  MERMAID_WARNING_OVERLAPS,
-  lineStarts,
-  mayEmbed,
-  positionAt,
-  validateWithMermaid13,
-} from '../src/validate13.js';
-import { makeMermaid13Project } from './helpers/mermaid-project.js';
+import { makeRealMermaidProject } from './helpers/mermaid-project.js';
 
 let mermaid: { from: 'project'; baseDir: string };
 beforeAll(async () => {
-  mermaid = { from: 'project', baseDir: await makeMermaid13Project() };
+  mermaid = { from: 'project', baseDir: await makeRealMermaidProject() };
 });
 
 const fenced = (body: string) => `# Title\n\n\`\`\`mermaid\n${body}\`\`\`\n`;
@@ -204,7 +204,7 @@ describe('what --fix would write, on mermaid 13', () => {
 });
 
 describe("mermaid 13's own message", () => {
-  type Parser = Parameters<typeof validateWithMermaid13>[0];
+  type Parser = Parameters<typeof runMermaid>[0];
   const throwing = (err: unknown) =>
     ({ parse: () => Promise.reject(err) }) as unknown as Parser;
   const body = 'flowchart TD\n  A --> B\n';
@@ -216,7 +216,7 @@ describe("mermaid 13's own message", () => {
       line: 2,
       column: 3,
     });
-    expect(await validateWithMermaid13(throwing(err), body)).toEqual({
+    expect(await runMermaid(throwing(err), body)).toEqual({
       ok: false,
       error: { message: 'Short.', line: 2, col: 3 },
     });
@@ -226,7 +226,7 @@ describe("mermaid 13's own message", () => {
     const err = Object.assign(new Error('Error at line 2: long\n2 | x'), {
       diagnostics: [{ message: 'From the diagnostic.' }],
     });
-    expect(await validateWithMermaid13(throwing(err), body)).toEqual({
+    expect(await runMermaid(throwing(err), body)).toEqual({
       ok: false,
       error: { message: 'From the diagnostic.' },
     });
@@ -234,7 +234,7 @@ describe("mermaid 13's own message", () => {
 
   it("then the first line of the error's own message", async () => {
     const err = new Error('The first line.\n2 | x\n  | ^');
-    expect(await validateWithMermaid13(throwing(err), body)).toEqual({
+    expect(await runMermaid(throwing(err), body)).toEqual({
       ok: false,
       error: { message: 'The first line.' },
     });
@@ -253,21 +253,15 @@ describe("mermaid 13's own message", () => {
   // 13.0.0 keeps line numbers out of its messages, so nothing maps them. If a
   // release starts citing lines again, this fails.
   describe('cites no line, on any invalid parity fixture', () => {
-    const parity = join(import.meta.dirname, 'fixtures', 'parity');
-    const root = join(parity, 'invalid');
-    // The invalid fixtures mermaid 13 accepts (parity13.test.ts holds the
-    // list to what mermaid does); every other one must be rejected, so a
-    // fixture that starts to parse fails here instead of passing vacuously.
-    const { acceptsInvalid } = JSON.parse(
-      readFileSync(join(parity, 'mermaid-13.json'), 'utf8'),
-    ) as { acceptsInvalid: string[] };
+    const root = join(import.meta.dirname, 'fixtures', 'parity', 'invalid');
+    // Every one must be rejected, so a fixture that starts to parse fails
+    // here instead of passing vacuously.
     for (const file of readdirSync(root)) {
-      const accepted = acceptsInvalid.includes(file);
-      it(`${file} (${accepted ? 'accepted' : 'rejected'})`, async () => {
+      it(file, async () => {
         const result = await validateWithMermaidJS(
           readFileSync(join(root, file), 'utf8'),
         );
-        expect(result.ok).toBe(accepted);
+        expect(result.ok).toBe(false);
         if (!result.ok) expect(result.error.message).not.toMatch(/\bline \d+/i);
       });
     }
@@ -311,7 +305,7 @@ describe("mermaid 13's warnings", () => {
 
   it('returns the warnings of a diagram that parses, at their place in the body', async () => {
     const { mermaid } = await host().loadMermaid(BUNDLED);
-    expect(await validateWithMermaid13(mermaid, styleTypo)).toEqual({
+    expect(await runMermaid(mermaid, styleTypo)).toEqual({
       ok: true,
       warnings: [
         {
@@ -334,7 +328,7 @@ describe("mermaid 13's warnings", () => {
     // mermaid warns about the key, with no `range`.
     expect(parsed.warnings).toMatchObject([{ code: 'CONFIG_UNKNOWN_KEY' }]);
     expect(parsed.warnings[0].range).toBeUndefined();
-    expect(await validateWithMermaid13(mermaid, body)).toEqual({
+    expect(await runMermaid(mermaid, body)).toEqual({
       ok: true,
       warnings: [],
     });
@@ -381,7 +375,7 @@ describe("mermaid 13's warnings", () => {
     }));
     const stub = { parse: async () => ({ warnings }) };
     const start = performance.now();
-    const verdict = await validateWithMermaid13(stub, body);
+    const verdict = await runMermaid(stub, body);
     expect(performance.now() - start).toBeLessThan(1000);
     expect(verdict.ok && verdict.warnings[0]).toMatchObject({
       line: 200_001,
@@ -397,10 +391,7 @@ describe("mermaid 13's warnings", () => {
       },
     };
     expect(
-      await validateWithMermaid13(
-        stub,
-        'flowchart LR\n  mermaid a {\n    pie\n  }\n',
-      ),
+      await runMermaid(stub, 'flowchart LR\n  mermaid a {\n    pie\n  }\n'),
     ).toEqual({ ok: true, warnings: [] });
   });
 
@@ -408,7 +399,7 @@ describe("mermaid 13's warnings", () => {
     const { mermaid } = await host().loadMermaid(BUNDLED);
     const body =
       'flowchart LR\n  mermaid chart {\n    pie\n      %% a note\n      "x" : 1\n      "x" : 2\n  }\n';
-    const verdict = await validateWithMermaid13(mermaid, body);
+    const verdict = await runMermaid(mermaid, body);
     expect(verdict.ok && verdict.warnings).toMatchObject([
       { code: 'PIE_DUPLICATE_SLICE', line: 6 },
     ]);
@@ -448,7 +439,7 @@ describe("mermaid 13's warnings", () => {
       '  folded@{ view: collapsed }',
       '',
     ].join('\n');
-    const verdict = await validateWithMermaid13(mermaid, body);
+    const verdict = await runMermaid(mermaid, body);
     expect(verdict.ok && verdict.warnings).toMatchObject([
       { code: 'STYLE_UNKNOWN_NODE', line: 4, col: 13 },
       { code: 'PIE_DUPLICATE_SLICE', line: 8, col: 11 },

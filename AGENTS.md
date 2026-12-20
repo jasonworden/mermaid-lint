@@ -67,20 +67,20 @@ core's formatter, never the lint adapter.
 ### Core source map (`packages/core/src/`)
 
 - `extract.ts` / `fences.ts` — find Mermaid fenced blocks (CommonMark fences).
-- `validate13.ts` — the mermaid 13 backend, the only one (#229, #441): core
+- `mermaid-backend.ts` — the mermaid 13 backend, the only one (#229, #441): core
   bundles mermaid 13, and `mermaid-source.ts` loads it (or a project's own 13
   under `"mermaid": "project"`). 13 needs no merman, jsdom, `preprocess.ts` or
   `explain/`, so **13-only logic stays in that file**; `validate.ts` holds one
   dispatch line to it. Its error message is mermaid's own `shortMessage`, on
   one line; `suggestion` and `fixable` come from `fixBlockBody` for the
-  error's line. `validate13-hints.ts` adds what mermaid's error lacks and the
+  error's line. `hints.ts` adds what mermaid's error lacks and the
   diagram's text shows (`withHint`): the type a mistyped keyword was meant
   to be, a corrected line for a few common mistakes (never `fixable`), and
   where a missing `end` belongs. It keys on mermaid's error `code`, which
   the error also carries with the end of mermaid's range (`code`, `endLine`,
   `endCol`). Its text helpers are in `suggest.ts`, `shapes.ts` and
   `diagram-types.ts`, which read source text only and are shared with the
-  legacy `explain/`: a hint for 13 goes in `validate13-hints.ts`, never in
+  legacy `explain/`: a hint for 13 goes in `hints.ts`, never in
   `explain/`. The warnings mermaid returns for a diagram that parses become
   findings there too (`mermaidWarningFindings`), one per defect, each with
   the id `mermaid/<CODE>` (`isMermaidWarningId` in `rules.ts`), an open set
@@ -98,7 +98,7 @@ core's formatter, never the lint adapter.
   range at the diagram's first line (`rangelessWarnings`). User-facing notes are in
   [docs/mermaid-13.md](docs/mermaid-13.md).
 - `validate.ts` — the entry points every caller uses; each hands the body
-  to `validate13.ts`. The mermaid 12 pipeline (merman, mermaid 12 on jsdom,
+  to `mermaid-backend.ts`. The mermaid 12 pipeline (merman, mermaid 12 on jsdom,
   `preprocess.ts`, `explain/`) is gone: a project on mermaid 12 under
   `"mermaid": "project"` is refused by `mermaid-source.ts`, which names
   0.83.0 as the last release that lints with it.
@@ -228,12 +228,12 @@ core's formatter, never the lint adapter.
 ### ESLint plugin (`packages/eslint/`)
 
 - **A transport over core's synchronous path.** ESLint rules cannot await, so
-  the user's config awaits `preload()` (core's `preloadMermaid13`, once per
+  the user's config awaits `preload()` (core's `preloadMermaid`, once per
   process and source), and each file then gets one `lintDocumentSync` pass, cached per
   source code object, whatever number of rules is on; each rule reports the
   diagnostics carrying its own rule id. No validation, extraction or rule
   logic lives in the package: a behavior change goes in core, and 13-only
-  logic in `validate13.ts`.
+  logic in `mermaid-backend.ts`.
 - **mermaid 13 only, never a silent pass.** `preload()` loads core's bundled
   mermaid 13 by default, so a project needs no `mermaid` (an optional peer
   dependency). With `mermaid: 'project'` it loads the project's, and rejects
@@ -329,10 +329,10 @@ CI (`.github/workflows/ci.yml`) has four jobs plus a gate and a deploy:
   than giving `docs.yml` a `push` trigger of its own.
 
 A separate weekly workflow, `mermaid-drift.yml`, runs the parity fixtures
-against the latest mermaid 13.x and 12.x (`pnpm drift:mermaid <dir>`, one job
-per major); it never runs on pull requests. The fixtures record mermaid 12's
-verdicts, and `test/fixtures/parity/mermaid-13.json` lists the `invalid/` ones
-mermaid 13 accepts; `parity13.test.ts` and the drift script both read it. See [docs/node-support.md](docs/node-support.md) for why it's
+against the latest mermaid 13.x (`pnpm drift:mermaid <dir>`); it never runs on
+pull requests. The fixtures record the bundled mermaid's verdicts: `valid/`
+parses and `invalid/` does not, and `parity.test.ts` and the drift script hold
+mermaid to both lists. See [docs/node-support.md](docs/node-support.md) for why it's
 split this way.
 Only the Windows job splits the vitest files across runners (`--shard`,
 balanced by `vitest.sequencer.ts`), showing as two checks (`1/2`, `2/2`); each
@@ -388,9 +388,9 @@ Workflow rules:
   two other copies must agree with it or stay put: the docs site's `mermaid`
   (its figures and the playground's preview; `docs-site/test/scaffold.test.ts`
   holds it to core's pin) and core's dev-only `mermaid-12` (the legacy pipeline's tests;
-  stays on 12). After a bump, run `pnpm test` (`parity13.test.ts`,
-  `validate13*.test.ts` and `mermaid-behavior.test.ts` pin verdicts and
-  wording), `pnpm probe:sync13`, and update the versions quoted in
+  stays on 12). After a bump, run `pnpm test` (`parity.test.ts`,
+  `mermaid-backend.test.ts`, `validate-*.test.ts` and `mermaid-behavior.test.ts` pin verdicts and
+  wording), `pnpm probe:sync`, and update the versions quoted in
   [docs/mermaid-13.md](docs/mermaid-13.md), [docs/mermaid-version.md](docs/mermaid-version.md),
   [docs/json-output.md](docs/json-output.md) and the MCP README.
 - **Versioning:** the `@mermaid-lint/*` packages move in **lockstep**; bump them
@@ -587,7 +587,7 @@ Workflow rules:
 - **The next three bullets are about the legacy mermaid 12 pipeline.** On
   mermaid 13 the position comes from the error's own `line`/`column` (already
   counted in the body mermaid was handed, front matter and comments included),
-  its message cites no line (13.0.0; `validate13.test.ts` fails if a release
+  its message cites no line (13.0.0; `mermaid-backend.test.ts` fails if a release
   starts citing one), and nothing is preprocessed or translated.
 - **Parser prose is body-relative too, and is mapped on the way out.** Every
   "on line N" mermaid prints counts from the diagram body, because the body is

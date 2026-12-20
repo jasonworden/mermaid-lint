@@ -7,7 +7,7 @@ import { versionAbove } from './engine-versions.js';
 import {
   BUNDLED,
   type LoadedMermaid,
-  type Mermaid13Handle,
+  type MermaidHandle,
   type MermaidSetting,
   type MermaidSource,
   MermaidSourceError,
@@ -20,7 +20,7 @@ export {
 } from './mermaid-types.js';
 export type {
   LoadedMermaid,
-  Mermaid13Handle,
+  MermaidHandle,
   MermaidLike,
   MermaidSetting,
   MermaidSource,
@@ -101,7 +101,7 @@ const CURRENT_MAJOR = 13;
 
 /**
  * The first mermaid 13 release a project may install. A 13 prerelease is
- * refused: `validate13.ts` relies on behavior only 13.0.0 and later have.
+ * refused: `mermaid-backend.ts` relies on behavior only 13.0.0 and later have.
  */
 const CURRENT_FLOOR = '13.0.0';
 
@@ -260,16 +260,16 @@ const EMBEDDED_DIAGRAM =
 /**
  * Load a mermaid 13 (the bundled copy, or a project's) with every diagram
  * type and theme preloaded, and the pass embedded diagrams need, so
- * {@link validateWithMermaid13Sync} can run with no await. It makes an
+ * {@link runMermaidSync} can run with no await. It makes an
  * instance of its own.
  *
  * @public
  * @throws {MermaidSourceError} if `source` is a project whose mermaid is not
  *   a supported 13.
  */
-export async function preloadMermaid13(
+export async function preloadMermaid(
   source: MermaidSource,
-): Promise<Mermaid13Handle> {
+): Promise<MermaidHandle> {
   const { entry, version } = resolveSupported(source);
   const mod = await import(pathToFileURL(entry).href);
   const mermaid =

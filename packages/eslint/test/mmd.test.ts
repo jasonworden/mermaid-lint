@@ -8,16 +8,16 @@ import {
   type ResolvedRules,
   lintDocumentSync,
   mermaidSource,
-  preloadMermaid13,
+  preloadMermaid,
   resolveRules,
 } from '@mermaid-lint/core';
 import { ESLint, type Linter } from 'eslint';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
-  makeMermaid12Project,
-  makeMermaid13Project,
   makeMermaidProject,
-  makeStubMermaid13Project,
+  makeRealMermaidProject,
+  makeStubMermaidProject,
+  makeUnsupportedMermaidProject,
 } from '../../core/test/helpers/mermaid-project.js';
 import plugin from '../index.js';
 import { diagnosticsFor } from '../src/lint.js';
@@ -28,7 +28,7 @@ let cwd: string;
 // Loading every mermaid 13 diagram type is slow on a Windows runner;
 // vitest's 10 s default for a hook leaves too little room.
 beforeAll(async () => {
-  cwd = await makeMermaid13Project();
+  cwd = await makeRealMermaidProject();
   await plugin.preload();
 }, 60_000);
 
@@ -52,7 +52,7 @@ describe('the mermaid language on .mmd files', () => {
   });
 
   it("reports a syntax error with core's message at core's position", async () => {
-    const handle = await preloadMermaid13(mermaidSource('bundled', cwd));
+    const handle = await preloadMermaid(mermaidSource('bundled', cwd));
     const [expected] = lintDocumentSync('a.mmd', BROKEN, handle).blocks[0]
       .diagnostics;
     const messages = await lint(BROKEN);
@@ -118,7 +118,7 @@ describe('the mermaid language on .mmd files', () => {
     ['an empty file', ''],
     ['a file of blank lines', '\n\n'],
   ])('reports %s as an empty block at line 1', async (_, text) => {
-    const handle = await preloadMermaid13(mermaidSource('bundled', cwd));
+    const handle = await preloadMermaid(mermaidSource('bundled', cwd));
     const [expected] = lintDocumentSync('a.mmd', text, handle).blocks[0]
       .diagnostics;
     expect(expected.message).toContain('empty mermaid block');
@@ -240,7 +240,7 @@ describe('the mermaid language on .mmd files', () => {
     expect((await lint(text)).map((m) => m.ruleId)).toEqual([
       'mermaid-lint/pie-duplicate-label',
     ]);
-    const handle = await preloadMermaid13(mermaidSource('bundled', cwd));
+    const handle = await preloadMermaid(mermaidSource('bundled', cwd));
     const cliLike = lintDocumentSync(
       'a.mmd',
       text,
@@ -258,7 +258,7 @@ describe('the mermaid language on .mmd files', () => {
     // syntax error: findings from three different rules in one file.
     const text =
       'flowchart TD\n  A --> A\n  %% mermaid-lint-disable-next-line no-orphan-nodes: test\n  B --> C\n  C[open --> D\n';
-    const handle = await preloadMermaid13(mermaidSource('bundled', cwd));
+    const handle = await preloadMermaid(mermaidSource('bundled', cwd));
     const allOn = Object.fromEntries(
       ALL_RULE_IDS.map((id) => [id, 'error']),
     ) as ResolvedRules;
@@ -396,7 +396,7 @@ describe('preload', () => {
       } finally {
         spy.mockRestore();
       }
-      const bundled = await preloadMermaid13(mermaidSource('bundled', dir));
+      const bundled = await preloadMermaid(mermaidSource('bundled', dir));
       expect(getHandle()?.version).toBe(bundled.version);
       // And lints with it there.
       const eslint = new ESLint({
@@ -413,13 +413,13 @@ describe('preload', () => {
     });
 
     it('ignores a mermaid 12 the project installs', async () => {
-      const dir = await makeMermaid12Project();
+      const dir = await makeUnsupportedMermaidProject();
       await expect(plugin.preload({ cwd: dir })).resolves.toBeUndefined();
       expect(getHandle()?.version).toMatch(/^13\./);
     });
 
     it('is what mermaid: "bundled" asks for', async () => {
-      const dir = await makeMermaid12Project();
+      const dir = await makeUnsupportedMermaidProject();
       await expect(
         plugin.preload({ mermaid: 'bundled', cwd: dir }),
       ).resolves.toBeUndefined();
@@ -447,7 +447,7 @@ describe('preload', () => {
     });
 
     it('rejects a project on mermaid 12', async () => {
-      const dir = await makeMermaid12Project();
+      const dir = await makeUnsupportedMermaidProject();
       await expect(
         plugin.preload({ mermaid: 'project', cwd: dir }),
       ).rejects.toThrow(
@@ -475,7 +475,7 @@ describe('preload', () => {
     });
 
     it('retries a failed load once the project has mermaid 13', async () => {
-      const dir = await makeMermaid13Project();
+      const dir = await makeRealMermaidProject();
       const link = join(dir, 'node_modules', 'mermaid');
       await rename(link, `${link}-later`);
       await expect(
@@ -488,7 +488,7 @@ describe('preload', () => {
     });
 
     it('rejects when loading mermaid throws something other than an Error', async () => {
-      const dir = await makeStubMermaid13Project("throw 'boom';\n");
+      const dir = await makeStubMermaidProject("throw 'boom';\n");
       const err = await plugin
         .preload({ mermaid: 'project', cwd: dir })
         .catch((e: Error) => e);
@@ -504,7 +504,7 @@ describe('preload', () => {
     const bundled = getHandle();
     expect(bundled).not.toBe(project);
     // A failed call leaves the last good one in place.
-    const dir = await makeMermaid12Project();
+    const dir = await makeUnsupportedMermaidProject();
     await expect(
       plugin.preload({ mermaid: 'project', cwd: dir }),
     ).rejects.toThrow();

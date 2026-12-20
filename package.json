@@ -23,7 +23,7 @@
     "bench": "node scripts/bench-semantic.mjs",
     "bench:types": "node scripts/bench-types.mjs",
     "bench:eslint": "node scripts/eslint-bench.mjs",
-    "probe:sync13": "node scripts/sync13-probe.mjs",
+    "probe:sync": "node scripts/sync-probe.mjs",
     "test:pm": "node scripts/pm-integration/run.mjs",
     "drift:mermaid": "node scripts/mermaid-drift.mjs",
     "bump": "node scripts/bump-version.mjs",

@@ -5,7 +5,7 @@ import type { Block } from '../src/extract.js';
 import { MermaidSourceError } from '../src/mermaid-source.js';
 import { detectDiagramType } from '../src/type-detect.js';
 // The entry points every caller uses, on the bundled mermaid. What mermaid
-// itself reports (messages, positions, warnings) is in validate13*.test.ts.
+// itself reports (messages, positions, warnings) is in validate-*.test.ts.
 import { validateBlock, validateWithMermaidJS } from '../src/validate.js';
 
 function makeBlock(body: string): Block {

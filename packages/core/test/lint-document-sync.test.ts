@@ -5,28 +5,28 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   type DocumentLintResult,
   type LintOptions,
-  type Mermaid13Handle,
+  type MermaidHandle,
   type MermaidSource,
   type ResolvedRules,
   lintDocument,
   lintDocumentSync,
-  preloadMermaid13,
+  preloadMermaid,
   resolveRules,
 } from '../index.js';
 import { host, setHost } from '../src/host.js';
 import {
-  makeMermaid13Project,
-  makeStubMermaid13Project,
+  makeRealMermaidProject,
+  makeStubMermaidProject,
 } from './helpers/mermaid-project.js';
 
 let source: MermaidSource;
-let handle: Mermaid13Handle;
+let handle: MermaidHandle;
 
 // Loading every mermaid 13 diagram type is slow on a Windows runner;
 // vitest's 10 s default for a hook leaves too little room.
 beforeAll(async () => {
-  source = { from: 'project', baseDir: await makeMermaid13Project() };
-  handle = await preloadMermaid13(source);
+  source = { from: 'project', baseDir: await makeRealMermaidProject() };
+  handle = await preloadMermaid(source);
 }, 60_000);
 
 /** The sync result, after asserting it equals the async one. */
@@ -35,7 +35,7 @@ async function both(
   text: string,
   options?: Omit<LintOptions, 'mermaid'>,
   rules?: ResolvedRules,
-  via: { source: MermaidSource; handle: Mermaid13Handle } = { source, handle },
+  via: { source: MermaidSource; handle: MermaidHandle } = { source, handle },
 ): Promise<DocumentLintResult> {
   const sync = lintDocumentSync(path, text, via.handle, options, rules);
   const async = await lintDocument(
@@ -228,7 +228,7 @@ describe('lintDocumentSync', () => {
     }
   });
 
-  // `preloadMermaid13` loads mermaid's embedded-diagram pass, so the sync
+  // `preloadMermaid` loads mermaid's embedded-diagram pass, so the sync
   // path checks a `mermaid <id> { ... }` block instead of reporting it "not
   // checked". The inner diagram gets its own type's rules at the host's lines;
   // `renderSync` returns the inner diagram's warnings itself (the async path
@@ -273,7 +273,7 @@ describe('lintDocumentSync', () => {
   // neither path reports it. A stub 13 that rejects the `---` line, as 12
   // did, holds both paths to the syntax error alone.
   it('reports only the syntax error for misplaced frontmatter a mermaid 13 rejects', async () => {
-    const stub = await makeStubMermaid13Project(`function check(text) {
+    const stub = await makeStubMermaidProject(`function check(text) {
   if (text.includes('%% a note'))
     throw Object.assign(new Error('frontmatter must open the diagram'), {
       line: 2,
@@ -292,7 +292,7 @@ export function createMermaid() {
     const stubSource: MermaidSource = { from: 'project', baseDir: stub };
     const via = {
       source: stubSource,
-      handle: await preloadMermaid13(stubSource),
+      handle: await preloadMermaid(stubSource),
     };
     const text = [
       '# Doc',

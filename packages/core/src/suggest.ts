@@ -1,7 +1,7 @@
 // Source-reading helpers that work out what an author meant from the text of
 // the diagram alone: the corrected line for a handful of common mistakes, and
 // where a missing `end` belongs. They read no parser output;
-// `validate13-hints.ts` decides when each applies.
+// `hints.ts` decides when each applies.
 import { FLOWCHART_DIRECTIONS } from './directions.js';
 import { locateHeader } from './header.js';
 import { LINK_START_RE, blankQuoted } from './shapes.js';

@@ -1,11 +1,11 @@
 import {
-  type Mermaid13Handle,
+  type MermaidHandle,
   type MermaidSetting,
   type MermaidSource,
   MermaidSourceError,
   isMermaidSetting,
   mermaidSource,
-  preloadMermaid13,
+  preloadMermaid,
 } from '@mermaid-lint/core';
 
 // ESLint rules and languages are synchronous, and loading mermaid is not. So
@@ -35,15 +35,15 @@ export interface PreloadOptions {
  * for the life of the process. A failed load is dropped, so fixing the
  * project and calling again retries.
  */
-const loads = new Map<string, Promise<Mermaid13Handle>>();
+const loads = new Map<string, Promise<MermaidHandle>>();
 
 // Process-wide: the last `preload()` to succeed is the mermaid every rule uses.
-let handle: Mermaid13Handle | undefined;
+let handle: MermaidHandle | undefined;
 
-async function load(source: MermaidSource): Promise<Mermaid13Handle> {
-  if (source.from === 'bundled') return preloadMermaid13(source);
+async function load(source: MermaidSource): Promise<MermaidHandle> {
+  if (source.from === 'bundled') return preloadMermaid(source);
   try {
-    return await preloadMermaid13(source);
+    return await preloadMermaid(source);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     throw new MermaidSourceError(
@@ -90,6 +90,6 @@ export async function preload(options: PreloadOptions = {}): Promise<void> {
 }
 
 /** The mermaid `preload()` loaded, or `undefined` before it has resolved. */
-export function getHandle(): Mermaid13Handle | undefined {
+export function getHandle(): MermaidHandle | undefined {
   return handle;
 }

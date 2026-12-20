@@ -13,8 +13,8 @@ import { join, resolve } from 'node:path';
 import { DIAGRAM_TYPE_INFO } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import {
-  makeMermaid13Project,
   makeMermaidProject,
+  makeRealMermaidProject,
 } from '../../core/test/helpers/mermaid-project.js';
 import { UNSUFFIXED_DIAGRAMS, run, runWithStdin } from './cli-helpers.js';
 
@@ -696,7 +696,7 @@ describe('mermaid-lint CLI', () => {
     });
 
     it('validates with a project mermaid 13, and notes nothing for the bundled version', async () => {
-      const dir = await makeMermaid13Project();
+      const dir = await makeRealMermaidProject();
       writeFileSync(
         join(dir, '.mermaidlintrc.json'),
         JSON.stringify({ mermaid: 'project' }),
@@ -812,7 +812,7 @@ describe('mermaid-lint CLI', () => {
       });
 
       it('is silent when the installed version is the bundled one', async () => {
-        const dir = await makeMermaid13Project();
+        const dir = await makeRealMermaidProject();
         writeFileSync(join(dir, 'a.mmd'), BROKEN);
         expect(run(['a.mmd'], dir).stderr).not.toContain('note:');
       });

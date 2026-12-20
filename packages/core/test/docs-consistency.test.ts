@@ -382,6 +382,23 @@ describe('docs consistency', () => {
     }
   });
 
+  // mermaid 13 parses and renders with no DOM, and it is the only parser.
+  // The mermaid 12 pipeline needed these three; none should come back.
+  it('keeps jsdom, dompurify and merman out of every package', () => {
+    const dropped = /^(?:jsdom|dompurify|@mermanjs\/.+)$/;
+    for (const pkg of packages) {
+      const names = Object.keys({
+        ...pkg.manifest.dependencies,
+        ...pkg.manifest.devDependencies,
+        ...pkg.manifest.peerDependencies,
+      });
+      expect(
+        names.filter((name) => dropped.test(name)),
+        pkg.manifestPath,
+      ).toEqual([]);
+    }
+  });
+
   // npm trusted publishing checks the published manifest's `repository.url`
   // against the repository in the workflow's OIDC token, and provenance does
   // the same. A package without it cannot be published from release.yml.

@@ -87,7 +87,7 @@ function normalizeFlowchartArrows(body: string): string {
 // space runs (js/polynomial-redos).
 //
 // @internal — not part of the published API.
-export const SEQ_MISSING_COLON_RE =
+const SEQ_MISSING_COLON_RE =
   /^(\s*)([\w][\w ]*)((?:-->>|-->|->>|->|-x|--x)\s*(?:[+-]\s*)?)(\w+)\s+([^:\s].*)$/;
 
 function fixSequenceColons(body: string): string {

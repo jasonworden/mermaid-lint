@@ -260,7 +260,7 @@ reported once. In that pass such a rule runs only when its ESLint rule is on:
 turn `mermaid-lint/pie-duplicate-label` `off`, and
 `mermaid-lint/mermaid-warnings` reports the defect as `PIE_DUPLICATE_SLICE`,
 as the CLI does with that rule `off`. The pairs are
-`MERMAID_WARNING_OVERLAPS` in `packages/core/src/validate13.ts`.
+`MERMAID_WARNING_OVERLAPS` in `packages/core/src/mermaid-backend.ts`.
 
 ### One rule for every mermaid warning code
 

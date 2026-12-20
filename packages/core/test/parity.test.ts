@@ -4,11 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { validateWithMermaidJS } from '../src/validate.js';
 
-// The parity fixtures record mermaid 12's verdicts: `valid/` parses there and
-// `invalid/` does not. mermaid 13, the default, agrees on all but the
-// `invalid/` fixtures listed in `mermaid-13.json`, which it accepts. The list
-// is pinned both ways, so a mermaid 13 bump that changes a verdict fails here,
-// and `scripts/mermaid-drift.mjs` reads the same list for its weekly check.
+// The parity fixtures record the bundled mermaid's verdicts: `valid/` parses
+// and `invalid/` does not. A mermaid bump that changes a verdict fails here,
+// and `scripts/mermaid-drift.mjs` holds the latest release to the same two
+// lists in its weekly check.
 const FIXTURES_DIR = join(
   fileURLToPath(import.meta.url),
   '..',
@@ -27,7 +26,7 @@ async function verdicts(subdir: string): Promise<[string, boolean][]> {
   );
 }
 
-describe('parity fixtures on mermaid 13, the default', () => {
+describe('parity fixtures on the bundled mermaid', () => {
   it('accepts every valid fixture', async () => {
     const rejected = (await verdicts('valid'))
       .filter(([, ok]) => !ok)
@@ -35,13 +34,10 @@ describe('parity fixtures on mermaid 13, the default', () => {
     expect(rejected).toEqual([]);
   });
 
-  it('rejects every invalid fixture but the listed ones', async () => {
-    const { acceptsInvalid } = JSON.parse(
-      await readFile(join(FIXTURES_DIR, 'mermaid-13.json'), 'utf8'),
-    ) as { acceptsInvalid: string[] };
+  it('rejects every invalid fixture', async () => {
     const accepted = (await verdicts('invalid'))
       .filter(([, ok]) => ok)
       .map(([file]) => file);
-    expect(accepted).toEqual(acceptsInvalid);
+    expect(accepted).toEqual([]);
   });
 });

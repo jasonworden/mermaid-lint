@@ -159,7 +159,7 @@ docs/flow.mmd:3:9: warning: mermaid/STYLE_UNKNOWN_NODE: Style applied to unknown
   flags), or had its finding there suppressed by a directive, the warning is
   reported. The overlaps found on 13.0.0, by running every rule's example and
   every parity fixture through mermaid, are `MERMAID_WARNING_OVERLAPS` in
-  `packages/core/src/validate13.ts`. Where mermaid reports every line a rule
+  `packages/core/src/mermaid-backend.ts`. Where mermaid reports every line a rule
   reports, the rule is `off` by default on 13, so the warning is the report:
   see [Rules mermaid 13 reports in their place](#rules-mermaid-13-reports-in-their-place).
 - **In every output and adapter.** `rules`, `strict`, `--no-semantic` and
@@ -256,7 +256,7 @@ The two agree on almost all input. The differences found so far:
 | gantt `topAxis` | rejects | accepts |
 | Sequence message to `-x` with a space before it (`A ->> -x: done`) | rejects | accepts |
 
-The last seven are parity fixtures: `packages/core/test/parity13.test.ts` pins
+The last seven are parity fixtures: `packages/core/test/parity.test.ts` pins
 them, so a mermaid release that changes one fails the tests. The comparison
 behind the first rows is in
 [#229](https://github.com/jasonworden/mermaid-lint/issues/229).
@@ -392,7 +392,7 @@ What it adds:
   embedded diagram returned, is not repeated, and where one of
   mermaid-lint's rules reports the same defect anywhere in the block, the
   rule's finding is kept and the warning left out (`RANGELESS_OVERLAPS` in
-  `packages/core/src/validate13.ts`; found by rendering every rule's
+  `packages/core/src/mermaid-backend.ts`; found by rendering every rule's
   example). Two warnings with the same code are told apart by their message.
   For `GANTT_UNKNOWN_TASK` and `JOURNEY_SCORE`, one warning can also name a
   defect the rule does not report (a `click` on an unknown task, a score
@@ -432,7 +432,7 @@ re-lints every file.
 ## The synchronous path
 
 The ESLint plugin cannot await, so it validates with mermaid 13's `renderSync`
-instead of `parse`. `scripts/sync13-probe.mjs` holds the two to each other on
+instead of `parse`. `scripts/sync-probe.mjs` holds the two to each other on
 a wider corpus than the parity fixtures: every Mermaid fence in mermaid's own
 syntax docs, plus the corpus `pnpm probe:parity` builds (the fixtures, every
 block in tracked Markdown, and their mutations). Both run on one mermaid 13,
@@ -463,7 +463,7 @@ path with the [render check](#render-check) on: with the check off, ESLint
 reports these gantt defects and the warnings with no position, and the CLI
 does not; with it on, the two agree, which
 `packages/eslint/test/cli-parity.test.ts` checks. The difference from `parse`
-holds on 13.0.0 and is pinned in `packages/core/test/validate13-sync.test.ts`,
+holds on 13.0.0 and is pinned in `packages/core/test/validate-sync.test.ts`,
 which fails if a mermaid release changes either side.
 
 To rerun it, build, clone the docs outside the repo, and pass the directory:
@@ -473,7 +473,7 @@ pnpm -r build
 git clone --depth 1 --filter=blob:none --sparse \
   --branch mermaid@13.0.0 https://github.com/mermaid-js/mermaid <dir>
 git -C <dir> sparse-checkout set packages/docs
-pnpm probe:sync13 <dir>/packages/docs
+pnpm probe:sync <dir>/packages/docs
 ```
 
 Use the tag that matches the `mermaid` version core depends on. The docs are
@@ -492,11 +492,11 @@ data: nothing in the clone is run.
   type it accepts, so it offers no way to ask for that pass. Once one such
   text has been parsed, `renderSync` accepted every embedded diagram tried
   after it.
-- **Workaround.** `preloadMermaid13` parses one small embedded diagram after
-  preloading. `validate13-sync.test.ts` and `lint-document-sync.test.ts`
+- **Workaround.** `preloadMermaid` parses one small embedded diagram after
+  preloading. `validate-sync.test.ts` and `lint-document-sync.test.ts`
   hold an embedded diagram on the synchronous path to the async path (inner
   rule findings, inner warnings and a folded block, in `.mmd` and Markdown),
-  and `validate13-sync.test.ts` pins the upstream behaviour too: a fresh
+  and `validate-sync.test.ts` pins the upstream behaviour too: a fresh
   instance, preloaded without that parse, still rejects one. When that pin
   fails, a mermaid release loads the pass on `preload`, and the warm-up
   parse can go.

@@ -81,7 +81,7 @@ async function linkRealMermaid(): Promise<string> {
  * A throwaway project that installs the real mermaid 13: the copy core
  * bundles, reached as a project's own.
  */
-export function makeMermaid13Project(): Promise<string> {
+export function makeRealMermaidProject(): Promise<string> {
   return linkRealMermaid();
 }
 
@@ -89,7 +89,7 @@ export function makeMermaid13Project(): Promise<string> {
  * A throwaway project on mermaid 12, which core refuses: a stub with the
  * version of the last mermaid 12 core linted with. It is never imported.
  */
-export function makeMermaid12Project(): Promise<string> {
+export function makeUnsupportedMermaidProject(): Promise<string> {
   return makeMermaidProject({ version: '12.4.1' });
 }
 
@@ -97,7 +97,7 @@ export function makeMermaid12Project(): Promise<string> {
  * Write a throwaway project whose `node_modules/mermaid` is a 13.0.0 stub with
  * `indexMjs` as its entry, and return its directory.
  */
-export async function makeStubMermaid13Project(
+export async function makeStubMermaidProject(
   indexMjs: string,
 ): Promise<string> {
   const dir = await makeMermaidProject({ version: '13.0.0' });

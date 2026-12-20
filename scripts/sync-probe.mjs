@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Holds mermaid 13's synchronous path (`renderSync`, behind
-// `validateWithMermaid13Sync`, which the ESLint plugin runs) to its async one
-// (`parse`, behind `validateWithMermaid13`) on a wider corpus than the parity
-// fixtures `validate13-sync.test.ts` covers.
+// `runMermaidSync`, which the ESLint plugin runs) to its async one
+// (`parse`, behind `runMermaid`) on a wider corpus than the parity
+// fixtures `validate-sync.test.ts` covers.
 //
 // The corpus is every Mermaid fence in a directory of upstream syntax docs
 // (Markdown), plus the one `lib/parity-corpus.mjs` builds (the parity fixtures,
@@ -16,7 +16,7 @@
 // Run `pnpm -r build` first; the probe imports @mermaid-lint/core's dist.
 //
 // Usage:
-//   node scripts/sync13-probe.mjs <docs-dir> [--json <out.json>]
+//   node scripts/sync-probe.mjs <docs-dir> [--json <out.json>]
 //
 // mermaid's own docs fence their examples as `mermaid-example` (and
 // `mermaid-nocode`), which core's extractor does not read, so those info
@@ -25,7 +25,7 @@
 //   git clone --depth 1 --filter=blob:none --sparse \
 //     --branch mermaid@13.0.0 https://github.com/mermaid-js/mermaid <dir>
 //   git -C <dir> sparse-checkout set packages/docs
-//   node scripts/sync13-probe.mjs <dir>/packages/docs
+//   node scripts/sync-probe.mjs <dir>/packages/docs
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -52,7 +52,7 @@ for (let i = 0; i < args.length; i++) {
 }
 if (docsDir === undefined || !existsSync(docsDir)) {
   console.error(
-    'usage: node scripts/sync13-probe.mjs <docs-dir> [--json <file>]',
+    'usage: node scripts/sync-probe.mjs <docs-dir> [--json <file>]',
   );
   process.exit(2);
 }
@@ -64,8 +64,7 @@ if (!existsSync(join(CORE_DIST, 'index.js'))) {
 const dist = (p) => import(pathToFileURL(join(CORE_DIST, p)).href);
 const core = await dist('index.js');
 const { loadMermaid } = await dist('src/mermaid-source.js');
-const { validateWithMermaid13, validateWithMermaid13Sync } =
-  await dist('src/validate13.js');
+const { runMermaid, runMermaidSync } = await dist('src/mermaid-backend.js');
 
 // The one accepted difference: mermaid compiles gantt tasks at render, not at
 // parse, so `renderSync` rejects a task defect that `parse` accepts. Keep this
@@ -110,8 +109,8 @@ if (docs.length === 0) {
 }
 
 // A throwaway project whose `node_modules/mermaid` is the mermaid 13 core
-// depends on, as `makeMermaid13Project` does for core's tests.
-const project = await realpath(await mkdtemp(join(tmpdir(), 'sync13-probe-')));
+// depends on, as `makeRealMermaidProject` does for core's tests.
+const project = await realpath(await mkdtemp(join(tmpdir(), 'sync-probe-')));
 let exitCode = 0;
 try {
   await mkdir(join(project, 'node_modules'));
@@ -122,7 +121,7 @@ try {
   );
   await symlink(real, join(project, 'node_modules', 'mermaid'), 'junction');
   const source = { from: 'project', baseDir: project };
-  const handle = await core.preloadMermaid13(source);
+  const handle = await core.preloadMermaid(source);
   const { mermaid: asyncInstance } = await loadMermaid(source);
 
   const seen = new Set();
@@ -139,8 +138,8 @@ try {
   const disagreements = [];
   const tally = { docs: [0, 0], 'parity-corpus': [0, 0] };
   for (const { name, body, origin } of corpus) {
-    const sync = validateWithMermaid13Sync(handle, body);
-    const async_ = await validateWithMermaid13(asyncInstance, body);
+    const sync = runMermaidSync(handle, body);
+    const async_ = await runMermaid(asyncInstance, body);
     tally[origin][sync.ok ? 0 : 1]++;
     if (!isDeepStrictEqual(sync, async_)) {
       disagreements.push({ name, origin, body, sync, async: async_ });

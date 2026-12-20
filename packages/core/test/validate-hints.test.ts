@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { noteParts } from '../src/suggest.js';
 import { validateWithMermaidJS } from '../src/validate.js';
 
-// What `validate13-hints.ts` adds to mermaid 13's errors from the diagram's
+// What `hints.ts` adds to mermaid 13's errors from the diagram's
 // own text: the type a mistyped keyword was meant to be, a corrected line for
 // a few common mistakes, and where a missing `end` belongs. Each has a case
 // that fires and a near miss that must not.

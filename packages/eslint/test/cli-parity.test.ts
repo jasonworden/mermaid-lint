@@ -5,7 +5,7 @@ import markdown from '@eslint/markdown';
 import { ALL_RULE_IDS } from '@mermaid-lint/core';
 import { ESLint } from 'eslint';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { makeMermaid13Project } from '../../core/test/helpers/mermaid-project.js';
+import { makeRealMermaidProject } from '../../core/test/helpers/mermaid-project.js';
 import plugin from '../index.js';
 
 // Needs `pnpm -r build`: this spawns the built CLI.
@@ -249,7 +249,7 @@ describe('the plugin and the CLI agree', () => {
   // Nine CLI starts, each loading mermaid: about 1.3 s apiece on a
   // Windows runner, past vitest's 10 s default for a hook.
   beforeAll(async () => {
-    const cwd = await makeMermaid13Project();
+    const cwd = await makeRealMermaidProject();
     await writeFile(
       join(cwd, '.mermaidlintrc.json'),
       JSON.stringify({ mermaid: 'project' }),
@@ -347,7 +347,7 @@ describe('the plugin and the CLI with the render check agree', () => {
   let eslint: Map<string, Finding[]>;
 
   beforeAll(async () => {
-    const cwd = await makeMermaid13Project();
+    const cwd = await makeRealMermaidProject();
     await writeFile(
       join(cwd, '.mermaidlintrc.json'),
       JSON.stringify({ mermaid: 'project', render: true }),

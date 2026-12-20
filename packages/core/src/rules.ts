@@ -1331,7 +1331,7 @@ export const RULE_METADATA = {
     docsScope:
       'flowchart / graph / swimlane-beta / agentflow / sequenceDiagram / stateDiagram / requirementDiagram / radar-beta / xychart-beta',
   },
-  // Raised by `validate13.ts` from what mermaid 13 itself returns, not by a
+  // Raised by `mermaid-backend.ts` from what mermaid 13 itself returns, not by a
   // rule under `semantic/rules/`, so it reports nothing on mermaid 12.
   'mermaid-warnings': {
     defaultSeverity: 'warn',

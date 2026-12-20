@@ -5,7 +5,7 @@ import {
   extractMermaidBlocks,
 } from './extract.js';
 import { typeBelowMisplacedFrontmatter } from './header.js';
-import type { Mermaid13Handle, MermaidSource } from './mermaid-types.js';
+import type { MermaidHandle, MermaidSource } from './mermaid-types.js';
 import {
   REMOVED_RULES,
   RULE_DEFAULTS,
@@ -394,7 +394,7 @@ async function blockDiagnostics(
 function blockDiagnosticsSync(
   block: Block,
   rules: ResolvedRules,
-  handle: Mermaid13Handle,
+  handle: MermaidHandle,
 ): BlockDiagnostics {
   const index = blockSuppressionIndex(block);
   return resultDiagnostics(
@@ -597,7 +597,7 @@ export async function lintDocument(
  *
  * @param path - Source path (a `.mmd` extension switches to whole-file mode).
  * @param text - Document contents.
- * @param handle - A mermaid 13 from `preloadMermaid13`.
+ * @param handle - A mermaid 13 from `preloadMermaid`.
  * @param options - Fence markers to recognize.
  * @param rules - Resolved per-rule severities for the semantic pass. Defaults
  *   to {@link RULE_DEFAULTS}.
@@ -608,7 +608,7 @@ export async function lintDocument(
 export function lintDocumentSync(
   path: string,
   text: string,
-  handle: Mermaid13Handle,
+  handle: MermaidHandle,
   options: Omit<LintOptions, 'mermaid' | 'render'> = {},
   rules: ResolvedRules = RULE_DEFAULTS,
 ): DocumentLintResult {
