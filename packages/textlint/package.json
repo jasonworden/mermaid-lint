@@ -1,6 +1,6 @@
 {
   "name": "@mermaid-lint/textlint",
-  "version": "0.81.0",
+  "version": "0.82.0",
   "type": "module",
   "description": "textlint rule for Mermaid diagram validation",
   "homepage": "https://mermaidlint.com/",

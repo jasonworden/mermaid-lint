@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.20.0
+
+- New rules for input mermaid accepts and then draws wrong or drops:
+  `direction-text-drops-line`, `unclosed-acc-descr`,
+  `trailing-comment-drawn`, `state-truncated-text`, `gantt-ignored-exclude`,
+  `keyword-case-ignored`, `sequence-link-label-cut`,
+  `node-in-two-containers`, `undefined-target`,
+  `gantt-date-format-replaced`, `setting-replaced`, `radar-min-above-max`,
+  `block-labelled-edge-start` and, on mermaid 12,
+  `quadrant-color-without-hash`.
+- Five of them have a quick fix. A quick fix for a rule is offered only
+  where that rule reports: not when the rule is off, and not on a line a
+  directive suppresses.
+- A diagram whose keyword is written without `-beta` (`xychart`, `sankey`,
+  `architecture`, ...) gets the same rules as the `-beta` spelling, and
+  `no-experimental` no longer flags it.
+- Quick fixes run inside an embedded diagram with that diagram's own fixes;
+  a flowchart fix no longer rewrites an embedded sequence diagram's arrows.
+
 ## 0.19.0
 
 - Each mermaid 13 warning now has its own id, `mermaid/<CODE>`
