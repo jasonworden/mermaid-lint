@@ -126,6 +126,10 @@ describe('corrected lines', () => {
       'sequenceDiagram\n  participant Notebook\n  Notebook->>B hello there @',
     ],
     ['an unclosed class body', 'classDiagram\n  class A {\n    +int x'],
+    [
+      'a Note over three actors, which no colon repairs',
+      'sequenceDiagram\n  Note over A,B,C hello',
+    ],
     ['a pie row with no colon', 'pie\n  "A" 40'],
   ];
 

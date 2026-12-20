@@ -134,7 +134,11 @@ function correctedLine(
   code: string,
 ): string | undefined {
   if (type === 'sequenceDiagram') {
-    return code === 'UNEXPECTED' ? noteWithColon(source) : undefined;
+    // Only where mermaid ran out of line looking for the text: an error
+    // elsewhere on the line (a third actor, say) is another mistake.
+    return code === 'UNEXPECTED' && error.col === source.trimEnd().length + 1
+      ? noteWithColon(source)
+      : undefined;
   }
   if (!isFlowchart(type)) return undefined;
   if (code === 'UNKNOWN_DIRECTION') return headerWithDirection(error, body);
