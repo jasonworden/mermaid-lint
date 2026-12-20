@@ -205,6 +205,27 @@ const TEXT_FIXTURES: [string, string][] = [
       '2004 : b',
     ),
   ],
+  // A keyword ending another statement's text is part of that text, so the
+  // line after it is laid out like any other.
+  [
+    'gantt section and title ending in a keyword',
+    lines(
+      'gantt',
+      'title Plan title',
+      'dateFormat YYYY-MM-DD',
+      'section Section',
+      '  A task: a1, 2026-01-01, 30d',
+      '    Another task: after a1, 20d',
+    ),
+  ],
+  [
+    'journey section named Section',
+    lines('journey', 'title My section', 'section Section', '   A: 5: Me'),
+  ],
+  [
+    'timeline section and event ending in a keyword',
+    lines('timeline', 'section Section', '  2003 : b title', '   2004 : a'),
+  ],
   // The shared rule lexer skips a `---` block anywhere, and counts its
   // closer only at the start of a line.
   [

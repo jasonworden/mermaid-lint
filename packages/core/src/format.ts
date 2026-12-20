@@ -473,9 +473,7 @@ function openRegion(trimmed: string, family: Family): Region {
   if (family === 'gantt' || family === 'journey' || family === 'timeline') {
     // jison's `\s` takes a line break, so a keyword whose argument runs to
     // the end of the line, written with none, reads the next line as it.
-    if (BARE_KEYWORD_RE[family].test(withoutDirectives(trimmed))) {
-      return nextStatementLine();
-    }
+    if (endsWithBareKeyword(trimmed, family)) return nextStatementLine();
     // Text after a one-line `accDescr { … }` reads on into the next line.
     if (/^accDescr\s*\{[^}]*\}\s*\S/.test(trimmed)) return nextStatementLine();
     // The same goes for a timeline event with no text (`2004 :`): it reads
@@ -583,16 +581,48 @@ function countChar(s: string, c: string): number {
 
 /**
  * The keywords of gantt, journey and timeline whose argument jison reads with
- * `\s[^\n]+` (or the like), ending their line with no argument: alone, after
- * another statement (`accDescr { … } title`, `weekday monday title`), on the
- * header line (`gantt title`), or split by a directive (`ti%%{…}%%tle`).
+ * `\s[^\n]+` (or the like), as the last word of a line. Such a word is a
+ * keyword with no argument only where a statement starts
+ * ({@link endsWithBareKeyword}).
  */
 const BARE_KEYWORD_RE: Record<'gantt' | 'journey' | 'timeline', RegExp> = {
   gantt:
-    /(?:^|[^\w-])(?:title|section|dateFormat|axisFormat|tickInterval|includes|excludes|todayMarker|weekday|weekend|accDescription|accTitle|accDescr);?$/i,
-  journey: /(?:^|[^\w-])(?:title|section|accTitle|accDescr);?$/i,
-  timeline: /(?:^|[^\w-])(?:title|section|accTitle|accDescr);?$/i,
+    /(?<![\w-])(?:title|section|dateFormat|axisFormat|tickInterval|includes|excludes|todayMarker|weekday|weekend|accDescription|accTitle|accDescr);?$/i,
+  journey: /(?<![\w-])(?:title|section|accTitle|accDescr);?$/i,
+  timeline: /(?<![\w-])(?:title|section|accTitle|accDescr);?$/i,
 };
+
+/**
+ * What may stand before a bare keyword on its line, the start of a statement:
+ * nothing, a `;` or the `}` of an `accDescr { … }`, the header (`gantt title`,
+ * `timeline TD title`), or in gantt a `weekday` or `weekend`, whose argument
+ * is one word (`weekday monday title`).
+ */
+const STATEMENT_START_RE: Record<'gantt' | 'journey' | 'timeline', RegExp> = {
+  gantt: /(?:^|[;}]|^gantt|^week(?:day|end)\s+\S+)$/i,
+  journey: /(?:^|[;}]|^journey)$/,
+  timeline: /(?:^|[;}]|^timeline(?:\s+\S+)?)$/,
+};
+
+/**
+ * Whether a gantt, journey or timeline line ends with a keyword that has no
+ * argument, so that mermaid reads the next line as its argument: alone,
+ * after another statement, on the header line, or split by a directive
+ * (`ti%%{…}%%tle`). The same word ending another statement's text is part of
+ * that text, which runs to the end of the line: a section named `Section`, a
+ * title, period or event ending in `title`, a journey task's actor.
+ */
+function endsWithBareKeyword(trimmed: string, family: Family): boolean {
+  if (family !== 'gantt' && family !== 'journey' && family !== 'timeline') {
+    return false;
+  }
+  const bare = withoutDirectives(trimmed);
+  const keyword = BARE_KEYWORD_RE[family].exec(bare);
+  if (!keyword) return false;
+  return STATEMENT_START_RE[family].test(
+    bare.slice(0, keyword.index).trimEnd(),
+  );
+}
 
 /**
  * What can carry a statement over a line break in one of the newer families,
@@ -1201,10 +1231,7 @@ function layoutBody(
           ? openRegion(t, family)
           : CLICK_FAMILIES.has(family) && /click\b/.test(t)
             ? restOfBody()
-            : family in BARE_KEYWORD_RE &&
-                BARE_KEYWORD_RE[family as keyof typeof BARE_KEYWORD_RE].test(
-                  withoutDirectives(t),
-                )
+            : endsWithBareKeyword(t, family)
               ? nextStatementLine()
               : null;
       }

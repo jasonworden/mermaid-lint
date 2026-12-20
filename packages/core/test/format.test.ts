@@ -920,6 +920,83 @@ describe('formatBlockBody', () => {
     expect(formatBlockBody(input)).toBe(out);
   });
 
+  // A keyword ending a line reads the next line only when it starts a
+  // statement. As the last word of another statement's text (a section
+  // named `Section`, a title ending in `title`) it is that text, so the
+  // next line is laid out as usual, wherever it was indented.
+  it('lays out every gantt task under a section named Section alike', () => {
+    const input = lines(
+      'gantt',
+      '  title A Gantt chart',
+      '  dateFormat YYYY-MM-DD',
+      '  section Section',
+      '    A task: a1, 2026-01-01, 30d',
+      '    Another task: after a1, 20d',
+    );
+    expect(formatBlockBody(input)).toBe(
+      lines(
+        'gantt',
+        '    title A Gantt chart',
+        '    dateFormat YYYY-MM-DD',
+        '    section Section',
+        '        A task: a1, 2026-01-01, 30d',
+        '        Another task: after a1, 20d',
+      ),
+    );
+  });
+
+  it.each([
+    ['a gantt section named Section', 'gantt', 'section Section', 'T :1d'],
+    ['a gantt section ending in title', 'gantt', 'section Ti title', 'T :1d'],
+    ['a gantt title ending in title', 'gantt', 'title Plan title', 'T :1d'],
+    [
+      'a gantt accTitle ending in section',
+      'gantt',
+      'accTitle: A section',
+      'T :1d',
+    ],
+    [
+      'a gantt todayMarker ending in title',
+      'gantt',
+      'todayMarker x title',
+      'T :1d',
+    ],
+    [
+      'a journey section named Section',
+      'journey',
+      'section Section',
+      'A: 5: Me',
+    ],
+    [
+      'a journey title ending in section',
+      'journey',
+      'title My section',
+      'A: 5: Me',
+    ],
+    [
+      'a timeline section named Section',
+      'timeline',
+      'section Section',
+      '2004 : a',
+    ],
+    [
+      'a timeline event ending in title',
+      'timeline',
+      '2003 : b title',
+      '2004 : a',
+    ],
+    ['a timeline period ending in title', 'timeline', '2003 title', '2004 : a'],
+  ])('lays out the line after %s as usual', (_name, header, line, next) => {
+    const flush = lines(header, line, next);
+    const out = formatBlockBody(flush);
+    expect(out.split('\n')[2]).toMatch(/^ {4,8}\S/);
+    for (const indent of ['  ', '    ', '\t', '      ']) {
+      expect(formatBlockBody(lines(header, line, `${indent}${next}`))).toBe(
+        out,
+      );
+    }
+  });
+
   it('keeps the lines of a hidden --- block in the rule-lexer types', () => {
     const input = lines('pie', '---', 'title: Hidden', '---', '"A" : 1');
     expect(formatBlockBody(input)).toBe(
@@ -1515,6 +1592,39 @@ describe('formatter invariants', () => {
     expect(formatBlockBody(once)).toBe(once);
     expect(nonBlank(once)).toEqual(nonBlank(body));
   });
+
+  // The layout is the formatter's own: reindenting the input, flush, two
+  // spaces deeper or staggered, gives one formatted text, and formatting it
+  // again changes nothing. Text the formatter keeps as written is the
+  // exception, so a fixture holding some is left out, with what it holds.
+  const KEPT_AS_WRITTEN: Record<string, string> = {
+    'flowchart-data-block-null.mmd': 'the YAML of an `@{ … }` metadata block',
+    'flowchart-frontmatter-bad-config.mmd': 'front matter',
+    'gantt-directive-bad-init.mmd': 'a gantt `%%{ … }%%` directive line',
+    'block-nested.mmd': 'a quoted label continued over lines',
+    'class-members.mmd': 'an `accDescr { … }` block',
+    'pie-show-data.mmd': 'an `accDescr { … }` block',
+  };
+  const reindented = fixtures
+    .filter(([f]) => !(f in KEPT_AS_WRITTEN))
+    .map(([f, body]) => {
+      const ls = body.split('\n').map((l) => l.trimStart());
+      const at = (indent: (i: number) => string) =>
+        ls.map((l, i) => (i === 0 ? l : indent(i) + l)).join('\n');
+      return [f, at(() => ''), at(() => '  '), at((i) => '  '.repeat(i % 4))];
+    });
+
+  it.each(reindented)(
+    '%s: the layout does not depend on the input indentation',
+    (_name, ...variants) => {
+      const outs = variants.map((v) => formatBlockBody(v));
+      // A type whose indentation the formatter leaves alone keeps each.
+      if (outs.every((out, i) => out === variants[i])) return;
+      expect(outs[1]).toBe(outs[0]);
+      expect(outs[2]).toBe(outs[0]);
+      expect(formatBlockBody(outs[0])).toBe(outs[0]);
+    },
+  );
 
   it.each(cases)('%s: changes rebuild the formatted text', (_name, body) => {
     const src = `# Doc\n\n\`\`\`mermaid\n${body}\n\`\`\`\n\n~~~mermaid\n${body}\n~~~\n`;
