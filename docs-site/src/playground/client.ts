@@ -337,15 +337,6 @@ async function start(root: HTMLElement) {
           rule.textContent = d.ruleId;
           body.append(rule);
         }
-        if (d.raw && d.raw !== d.message) {
-          const details = document.createElement('details');
-          const label = document.createElement('summary');
-          label.textContent = 'What mermaid.js said';
-          const raw = document.createElement('pre');
-          raw.textContent = d.raw;
-          details.append(label, raw);
-          body.append(details);
-        }
         li.append(where, severity, body);
         return li;
       }),

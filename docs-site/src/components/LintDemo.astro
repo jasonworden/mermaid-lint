@@ -146,7 +146,6 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
                   <path d="M40 14l12 12M52 14L40 26" class="cross" />
                 </svg>
                 <p class="title">Unable to render diagram</p>
-                {finding.raw !== undefined && <pre class="raw">{finding.raw}</pre>}
                 <button type="button" class="cta" data-toggle-fix>
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" /></svg>
                   {example.fixable ? (
@@ -625,20 +624,6 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
     font-weight: 600;
     color: var(--sl-color-white);
   }
-  .raw {
-    align-self: stretch;
-    margin: 0;
-    padding: 0.6rem 0.75rem;
-    border-radius: 0.4rem;
-    background: var(--demo-surface);
-    color: var(--sl-color-gray-2);
-    font-family: var(--__sl-font-mono);
-    font-size: var(--sl-text-xs);
-    line-height: 1.5;
-    text-align: start;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
 
   /* On a phone the demo is one example, the first, with no tabs or arrows:
      three stacked panes for each of three examples is more than a narrow
@@ -670,9 +655,6 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
     }
     .unrendered {
       padding: 1rem 0.75rem;
-    }
-    .raw {
-      display: none;
     }
     .code,
     .term {
