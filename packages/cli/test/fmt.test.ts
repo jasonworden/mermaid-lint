@@ -122,22 +122,29 @@ describe('mermaid-lint fmt', () => {
     expect(r.stdout).toBe('graph TD\n    A-->B\n');
   });
 
-  // fmt lays out only some types and leaves the rest as written, so the
-  // count on stderr is what tells a diagram from Markdown with none.
+  // The count on stderr is what tells a diagram from Markdown with none:
+  // fmt leaves some types as written, so the output alone cannot.
   it.each(Object.entries(UNSUFFIXED_DIAGRAMS))(
     'formats a bare `%s` diagram on stdin, its keyword without -beta',
     (_keyword, body) => {
       const r = run(['-'], project({}), body);
       expect(r.status).toBe(0);
-      expect(r.stderr).toBe('1 diagram in 1 file — all formatted\n');
-      expect(r.stdout).toBe(body);
+      expect(r.stderr).toMatch(
+        /^(1 diagram in 1 file — all formatted|formatted 1 of 1 diagram in 1 file)\n$/,
+      );
+      const again = run(['-'], project({}), r.stdout);
+      expect(again.stdout).toBe(r.stdout);
+      expect(again.stderr).toBe('1 diagram in 1 file — all formatted\n');
     },
   );
 
   it('lays out a bare `sankey` diagram as `sankey-beta` is laid out', () => {
-    const r = run(['-'], project({}), 'sankey   \nA,B,10   \n');
-    expect(r.status).toBe(0);
-    expect(r.stdout).toBe('sankey\nA,B,10\n');
+    const body = '\n\nA,B,10   \n\n\n\nB,C,5\n';
+    const plain = run(['-'], project({}), `sankey${body}`);
+    const beta = run(['-'], project({}), `sankey-beta${body}`);
+    expect(plain.status).toBe(0);
+    expect(plain.stderr).toBe(beta.stderr);
+    expect(plain.stdout).toBe(beta.stdout.replace('sankey-beta', 'sankey'));
   });
 
   it('leaves Markdown that opens with a keyword in prose as it is', () => {
@@ -205,6 +212,11 @@ describe('mermaid-lint fmt notes', () => {
       'mixed line endings',
       '```mermaid\r\ngraph TD\nA-->B\r\n```\n',
       'a.md:1: left unformatted: it mixes CRLF and LF line endings',
+    ],
+    [
+      'another line break',
+      md('graph TD\nA-->B\u2028C\n'),
+      'a.md:3: left unformatted: it holds a lone CR, VT, FF, NEL, U+2028 or U+2029 outside a string, which some mermaid lexers read as a line break',
     ],
     [
       'an unclosed fence',

@@ -1,0 +1,16 @@
+zenuml
+  title Order service
+  // a comment on a message
+  Client->OrderService: place()
+  if(valid) {
+    OrderService->Store: save()
+  } else {
+    OrderService->Client: reject()
+  }
+  try {
+    Store.commit() {
+      Log.write()
+    }
+  } catch {
+    Store.rollback()
+  }

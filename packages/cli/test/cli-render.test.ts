@@ -88,7 +88,8 @@ describe('mermaid-lint --render', () => {
   });
 
   it('runs in check, fix and doctor too', () => {
-    const dir = project();
+    // GANTT is laid out at two spaces, so `check` passes its fmt step.
+    const dir = project({ fmt: { indent: 2 } });
     expect(run(['check', '--render', 'gantt.mmd'], dir).stdout).toContain(
       'gantt.mmd:4:12: parse error',
     );

@@ -1,0 +1,12 @@
+usecase-beta
+  direction LR
+  actor Customer
+  systemBoundary Shop["Online shop"]
+    Checkout("Place order")
+  end
+  systemBoundary Payments
+    Pay("Pay by card")
+  end
+  json Session@{ "active": true }
+  Customer --> Checkout
+  Checkout --> Pay

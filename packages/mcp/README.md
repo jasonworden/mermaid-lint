@@ -162,7 +162,7 @@ Fixes leave the layout as it was, so call [`format_mermaid`](#the-format_mermaid
 
 ## The `format_mermaid` tool
 
-Lays out Mermaid source as [`mermaid-lint fmt`](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#formatting) does and returns the formatted text: blocks indented by nesting (flowchart subgraphs, sequence `alt`/`loop`/`par`/… blocks, state composites, class bodies and namespaces, `block-beta` blocks, ER entity bodies, C4 boundaries, requirement and element bodies), trailing whitespace trimmed, and runs of blank lines collapsed. Diagram types with no nesting (gantt, journey, pie, gitGraph, quadrantChart, xychart-beta, sankey-beta, packet-beta, architecture-beta, radar-beta) keep their indentation and only get the trimming and collapsing. Only whitespace changes, so the diagram renders as before. Other diagram types, frontmatter, and text that spans lines are left alone.
+Lays out Mermaid source as [`mermaid-lint fmt`](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#formatting) does and returns the formatted text: statements indented under the header and blocks by nesting (flowchart and swimlane subgraphs, sequence `alt`/`loop`/`par`/… blocks, state composites, class bodies and namespaces, `block-beta` blocks, ER entity bodies, C4 boundaries, requirement and element bodies, gantt, journey and timeline sections, cynefin domains, wardley pipelines, usecase boundaries, agentflow flows, zenuml blocks), trailing whitespace trimmed in C4, block-beta, pie, gitGraph, packet, architecture, radar, info, cynefin, usecase, wardley and zenuml (every other type's lexer can read it, so it is kept), and runs of blank lines collapsed (except in xychart, which counts them). pie, gitGraph, quadrantChart, xychart, packet, architecture, radar and info get one level under the header; sankey only has its blank lines collapsed. Only whitespace changes, so the diagram renders as before. Types whose indentation is structure (mindmap, kanban, treeView, ishikawa, treemap, venn), eventmodeling, railroad, json, yaml, frontmatter, and text that spans lines are left alone.
 
 Use it on diagrams you save in a project that runs `mermaid-lint fmt --check` in CI, so they pass it. `validate_mermaid`'s [`formatted`](#the-validate_mermaid-tool) says when it would change anything.
 
@@ -201,6 +201,8 @@ It returns `{ formatted, changed, changes, skipped }` (plus `config` when a proj
 | `open-string` | An odd number of `"` leaves a string open. |
 | `fence-indent` | A line of the fenced block lacks the fence's indentation. |
 | `mixed-line-endings` | The block mixes CRLF and LF line endings. |
+| `other-line-break` | The block holds a lone CR, VT, FF, NEL, U+2028 or U+2029 outside a quoted string, which some mermaid lexers read as a line break. |
+| `too-long` | Indenting the block would take it past 50,000 characters, mermaid's default `maxTextSize`, which it is under now. mermaid only lets the page or app that renders a diagram raise the limit. |
 | `unclosed-fence` | The block's fence is never closed. |
 | `inline-block` | A block-beta `block` or `end` shares a line with other statements, so it cannot be indented. |
 | `disabled` | The diagram has a `%% mermaid-lint-fmt: off` line, so it is left as written on purpose. |

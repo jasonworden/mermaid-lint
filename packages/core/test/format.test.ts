@@ -93,7 +93,7 @@ describe('formatBlockBody', () => {
   it('only touches whitespace: statement text is never rewritten', () => {
     const input = lines(
       'flowchart LR',
-      '  A["two  spaces"] --> B[ padded ]   ',
+      '  A["two  spaces"] --> B[ padded ]',
       '  B -->| yes | C( round )',
     );
     expect(formatBlockBody(input)).toBe(
@@ -218,7 +218,9 @@ describe('formatBlockBody', () => {
     ['kanban', lines('kanban', '  Todo', '    t1[Write docs]')],
     ['mindmap', lines('mindmap', '  root', '    child')],
     ['treeView-beta', lines('treeView-beta', '    "root"', '        "src"')],
-    ['timeline', lines('timeline', '  title Day  ', '', '', '  2024 : a  ')],
+    ['venn-beta', lines('venn-beta', '  set A', '    text t1')],
+    ['eventmodeling', lines('eventmodeling', '  tf 01 scn Start', '')],
+    ['railroad-beta', lines('railroad-beta', 'a ::= "x"', '    | "y"  ')],
     ['ishikawa', lines('ishikawa', '  Effect  ', '', '', '    Cause  ')],
     ['misplaced frontmatter', lines('', '---', 'title: x', '---', 'graph TD')],
   ])('passes %s through untouched', (_name, input) => {
@@ -245,13 +247,7 @@ describe('formatBlockBody', () => {
   ])(
     'keeps the trailing whitespace of a subgraph header with %s',
     (_, header) => {
-      const input = lines(
-        'flowchart TD',
-        `  ${header}`,
-        'A  ',
-        'end',
-        'B --> S',
-      );
+      const input = lines('flowchart TD', `  ${header}`, 'A', 'end', 'B --> S');
       expect(formatBlockBody(input)).toBe(
         lines(
           'flowchart TD',
@@ -263,6 +259,47 @@ describe('formatBlockBody', () => {
       );
     },
   );
+
+  // The flowchart lexer reads a style list's whitespace with the line break
+  // in it: `fill:#f00, ` runs on into the next line, where `fill:#f00,` ends
+  // the statement and fails to parse. So every flowchart line keeps its tail.
+  it.each([
+    ['flowchart-elk LR', 'classDef c fill:#f00, ', 'class A c'],
+    ['swimlane-beta', 'classDef c fill:#f00, ', 'class A c'],
+    ['swimlane-beta', 'style A fill:#f00, ', 'A --> B'],
+    ['flowchart LR', 'classDef c fill:#f00, ', 'class A c'],
+    ['graph TD', 'style A fill:#f00,\t', 'A --> B'],
+  ])(
+    'keeps the tail of a %s style list continued on the next line',
+    (header, stmt, last) => {
+      const input = lines(
+        header,
+        '  A',
+        `  ${stmt}`,
+        '  stroke:#0f0',
+        `  ${last}`,
+      );
+      expect(formatBlockBody(input)).toBe(
+        lines(header, '    A', `    ${stmt}`, '    stroke:#0f0', `    ${last}`),
+      );
+    },
+  );
+
+  it.each([
+    'flowchart-elk LR\n  A\n  classDef c fill:#f00, \n  stroke:#0f0\n  class A c',
+    'swimlane-beta\n  a\n  style a fill:#f00, \n  stroke:#0f0',
+    'flowchart LR\n  A --> B\n  classDef c fill:#f00, \n  stroke:#0f0',
+  ])('keeps %j valid', async (input) => {
+    expect((await validateWithMermaidJS(input)).ok).toBe(true);
+    expect((await validateWithMermaidJS(formatBlockBody(input))).ok).toBe(true);
+  });
+
+  it('keeps the tail of every flowchart line', () => {
+    const input = lines('flowchart TD', 'A --> B  ', '  click A cb\t', 'B');
+    expect(formatBlockBody(input)).toBe(
+      lines('flowchart TD', '    A --> B  ', '    click A cb\t', '    B'),
+    );
+  });
 
   it('indents class bodies and namespaces by braces', () => {
     const input = lines(
@@ -291,10 +328,130 @@ describe('formatBlockBody', () => {
     );
   });
 
-  it('keeps the trailing whitespace of a class style line', () => {
+  // Text that runs on into the next line is a region: its lines keep their
+  // indentation, which is part of the text mermaid reads.
+  it.each([
+    ['classDiagram\n  class `Animal \n      Class!`\n  A', 2],
+    ['classDiagram\n  class Square~ \n      Shape~\n  A', 2],
+    ['classDiagram\n  class A\n  click A call cb \n      ()', 3],
+    ['flowchart LR\n  A\n  click A call cb \n      ()', 3],
+    ['flowchart LR\n  subgraph S[foo \n      bar]\n  A\n  end', 2],
+    ['flowchart LR\n  subgraph click \n      me\n  A\n  end', 2],
+    ['pie\n  "<b class=" \n      x">A</b>":1', 2],
+    ['flowchart LR\n  A[a\n      b]\n  B', 2],
+    ['flowchart TB\n  A@{\n      label: x\n  }', 2],
+    ['flowchart LR\n  A\n  click A\n      cb', 3],
+    ['flowchart LR\n  A\n  style A fill:red click ""\n      x', 3],
+    ['flowchart LR\n  subgraph 1click me\n      A\n  end', 2],
+    ['flowchart LR\n  subgraph Front end\n      A\n  end', 2],
+    ['usecase-beta\n  A <<\n      Human>>', 2],
+    // A `click` the lexer reads on past its line keeps the rest as written.
+    ['flowchart LR\n  A\n  click\n    A call c\n%% c\nb()', 5],
+    ['flowchart LR\n  A\n  click A call f(a\n    b)\n C', 4],
+    ['flowchart TD\n  subgraph click\n    me\n \nend', 3],
+    ['flowchart LR\n  subgraph Handle click\n    events\n    A\n  end', 3],
+    ['agentflow-beta TB\n  flow "First" click\n    A\n  B\n  end', 3],
+    ['agentflow-beta TB\n  flow "\n    First" click A\n  B\n  end', 3],
+    ['gantt\n  a : a1, 2014-01-01, 3d\n  click\n    a1 call cb(\n  "x")', 4],
+    // A directive left open after text, inside a YAML block.
+    ['pie\n"A":---\nx: y\n-%%{init:\n  {}}%%--\n1', 3],
+    ['radar-beta\n---\nx\n--%%{\n  init:{}}%%-\naxis A', 3],
+    // A directive spanning lines inside an accDescr block.
+    [
+      'swimlane-beta\nsubgraph S\n  accDescr {\n  a\n  %%{init:\n    {}}%%\n  b\n  }\nend',
+      6,
+    ],
+    // An HTML tag left open, even in a comment.
+    ['gitGraph\n  %% <b\n  commit msg:"class="\n    x">M</b>"', 3],
+    ['quadrantChart\n  title <a\n  "b="\n    c">d": [0.1, 0.2]', 3],
+    // A keyword with no argument ending a line after other text.
+    ['gantt title\n      T', 1],
+    ['gantt\n  ti%%{init: {}}%%tle\n      T', 2],
+    ['gantt\n  weekday monday title\n      T', 2],
+    ['gantt\n  accDescr { style:#x } ti;tle\n      T', 2],
+    ['journey\n  accDescr {\n    a\n  }title\n      T', 4],
+    ['timeline TD title\n      T', 1],
+    // A Markdown string runs to its closing backtick and quote.
+    ['usecase\n  actor R("`*R*` \n  ")\nL("x")\n  R --> L', 3],
+  ])('keeps the text of %j that runs on past a line', (input, line) => {
+    expect(formatBlockBody(input).split('\n')[line]).toBe(
+      input.split('\n')[line],
+    );
+  });
+
+  // mermaid 13 accepts each of these keywords without `-beta` too; the two
+  // spellings name one type, so they get one layout.
+  it.each([
+    ['swimlane', ' LR\nsubgraph S\na --> b  \nend'],
+    ['block', '\ncolumns 2\nblock:g\na b\nend'],
+    ['cynefin', '\ncomplex\n"Probe"  \nclear\n"Do"'],
+    ['agentflow', ' TB\nflow F\nA --> B\nend'],
+    ['usecase', '\nactor U\nU --> Login  '],
+    ['wardley', '\ntitle T  \ncomponent A [0.1, 0.2]'],
+    ['packet', '\n0-7: "a"  \n\n\n8-15: "b"'],
+    ['architecture', '\ngroup g(cloud)[G]\nservice a(server)[A] in g  '],
+    ['radar', '\naxis A, B, C\ncurve c{1, 2, 3}  '],
+    ['xychart', '\nx-axis [a, b]\n\n\nline [1, 2]'],
+    ['sankey', '\n\nA,B,1\n\n\nB,C,2'],
+  ])('lays out %s and its -beta spelling alike', async (keyword, rest) => {
+    const plain = `${keyword}${rest}`;
+    const beta = `${keyword}-beta${rest}`;
+    expect((await validateWithMermaidJS(plain)).ok).toBe(true);
+    expect(formatBlockBody(plain)).toBe(
+      formatBlockBody(beta).replace(`${keyword}-beta`, keyword),
+    );
+    expect(formatBlockBody(beta)).not.toBe(beta);
+  });
+
+  // Each of these changes what mermaid reads once the line moves.
+  it.each([
+    ['flowchart LR\nA\n  style A direction TB', 2],
+    ['agentflow-beta TB\n  connector C["direction LR"]', 1],
+    ['sankey\n   \na,b,1', 1],
+    ['gantt\ntitle T\n \n\t%%{ }%%', 2],
+    ['xychart\nx-axis A; line [1]\n %%\ntitle Q1', 2],
+  ])('keeps that line of %j as written', (input, line) => {
+    expect(formatBlockBody(input).split('\n')[line]).toBe(
+      input.split('\n')[line],
+    );
+  });
+
+  it('keeps the trailing whitespace of every class line', () => {
     const input = lines('classDiagram', 'class A  ', '  style A fill:#f00  ');
     expect(formatBlockBody(input)).toBe(
-      lines('classDiagram', '    class A', '    style A fill:#f00  '),
+      lines('classDiagram', '    class A  ', '    style A fill:#f00  '),
+    );
+  });
+
+  // In these lexers a blank before a line break lets a statement run on into
+  // the next line, where the line break alone ends it; trimming the blank
+  // fails a valid diagram, and in sequence it can make an invalid one parse.
+  it.each([
+    'stateDiagram-v2\n  A --> \n  B',
+    'stateDiagram-v2\n  A --> B : \n  label next',
+    'stateDiagram-v2\n  A : \n  desc',
+    'stateDiagram-v2\n  [*] --> \n  A',
+    'stateDiagram-v2\n  note right of A : \n  text',
+    'stateDiagram\n  A -->\t\n  B',
+    'classDiagram\n  A --> B : \n  label',
+    'erDiagram\n  A ||--|| B : \n  label',
+    'erDiagram\n  A\n  classDef c fill:#f00, \n  stroke:#0f0',
+    'sequenceDiagram\n  A->> \n  B: hi',
+    'sequenceDiagram\n  Note over \n  A: hi',
+    'sequenceDiagram\n  title \n  T',
+    'sequenceDiagram\n  participant A@{ "type" : "database" } \n  A->>A: m',
+    'requirementDiagram\n  requirement r {\n  id: \n  1\n  }',
+    'requirementDiagram\n  element e {\n  type: t\n  }\n  requirement r {\n  id: 1\n  }\n  e - \n  satisfies -> r',
+    'usecase-beta\n  %% \n  comment\n  A',
+    'gitGraph\n  %%{}%% \n  commit',
+    'zenuml\n  if(x \n    is big) {\n    A->B: m\n  }',
+  ])('keeps the tail and the verdict of %j', async (input) => {
+    const out = formatBlockBody(input);
+    const tails = (t: string) =>
+      t.split('\n').map((l) => /[ \t]*$/.exec(l)?.[0]);
+    expect(tails(out)).toEqual(tails(input));
+    expect((await validateWithMermaidJS(out)).ok).toBe(
+      (await validateWithMermaidJS(input)).ok,
     );
   });
 
@@ -325,7 +482,7 @@ describe('formatBlockBody', () => {
     );
   });
 
-  it('indents ER entity bodies and keeps the tail of classDef and style', () => {
+  it('indents ER entity bodies and keeps every tail', () => {
     const input = lines(
       'erDiagram',
       'CUSTOMER {',
@@ -340,12 +497,12 @@ describe('formatBlockBody', () => {
       lines(
         'erDiagram',
         '    CUSTOMER {',
-        '        string name PK "the  name"',
+        '        string name PK "the  name"  ',
         '    }',
         '    A { string x }',
         '    classDef big fill:#f9f  ',
         '    style A fill:#ccc ',
-        '    class A big',
+        '    class A big  ',
       ),
     );
   });
@@ -373,7 +530,7 @@ describe('formatBlockBody', () => {
     );
   });
 
-  it('indents requirement and element bodies', () => {
+  it('indents requirement and element bodies and keeps every tail', () => {
     const input = lines(
       'requirementDiagram',
       'requirement r {',
@@ -390,7 +547,7 @@ describe('formatBlockBody', () => {
         'requirementDiagram',
         '    requirement r {',
         '        id: 1',
-        '        text: the  text',
+        '        text: the  text  ',
         '    }',
         '    element e {',
         '        type: t',
@@ -401,102 +558,431 @@ describe('formatBlockBody', () => {
   });
 
   it.each([
-    ['pie', lines('pie showData  ', '  title Pets ', '', '', '  "Dogs" : 3\t')],
-    ['gitGraph', lines('gitGraph  ', '  commit  ', '', '', '    branch b  ')],
     [
-      'quadrantChart',
-      lines('quadrantChart', '  title T  ', '', '', '  A: [0.1, 0.2]  '),
+      'pie',
+      lines('pie showData  ', '  title Pets ', '', '', '  "Dogs" : 3\t'),
+      lines('pie showData', '    title Pets', '', '    "Dogs" : 3'),
     ],
-    ['xychart', lines('xychart', '  title "T"  ', '', '', '  bar [1, 2]  ')],
     [
-      'xychart-beta',
-      lines('xychart-beta', '  x-axis [a]  ', '', '', '  line [1]  '),
+      'gitGraph',
+      lines('gitGraph  ', '  commit  ', '', '', '    branch b  '),
+      lines('gitGraph', '    commit', '', '    branch b'),
     ],
-    ['sankey', lines('sankey', 'A,B,10  ', '', '', 'B,C,5\t')],
-    ['sankey-beta', lines('sankey-beta', 'A,B,10  ', '', '', 'B,C,5 ')],
-    ['packet', lines('packet', '  0-7: "a"  ', '', '', '  8-15: "b"  ')],
-    ['packet-beta', lines('packet-beta', '0-7: "a"  ', '', '', '+8: "b"  ')],
+    [
+      'packet',
+      lines('packet', '  0-7: "a"  ', '', '', '  8-15: "b"  '),
+      lines('packet', '    0-7: "a"', '', '    8-15: "b"'),
+    ],
+    [
+      'packet-beta',
+      lines('packet-beta', '0-7: "a"  ', '', '', '+8: "b"  '),
+      lines('packet-beta', '    0-7: "a"', '', '    +8: "b"'),
+    ],
     [
       'architecture-beta',
       lines(
         'architecture-beta',
-        '  service a(server)[A]  ',
+        'service a(server)[A]  ',
         '',
         '',
         'a:L -- R:a ',
+      ),
+      lines(
+        'architecture-beta',
+        '    service a(server)[A]',
+        '',
+        '    a:L -- R:a',
       ),
     ],
     [
       'radar-beta',
       lines('radar-beta', '  axis a, b, c  ', '', '', '  curve x{1, 2, 3} '),
+      lines('radar-beta', '    axis a, b, c', '', '    curve x{1, 2, 3}'),
     ],
+    ['info', lines('info', 'showInfo  '), lines('info', '    showInfo')],
+    [
+      'wardley-beta',
+      lines('wardley-beta', 'title Map ', 'component A [0.4, 0.6]  '),
+      lines('wardley-beta', '    title Map', '    component A [0.4, 0.6]'),
+    ],
+    [
+      'usecase-beta',
+      lines('usecase-beta', 'actor User  ', '', '', 'User --> Login'),
+      lines('usecase-beta', '    actor User', '', '    User --> Login'),
+    ],
+    [
+      'swimlane-beta',
+      lines('swimlane-beta', 'subgraph A', 'a --> b', 'end'),
+      lines('swimlane-beta', '    subgraph A', '        a --> b', '    end'),
+    ],
+  ])('indents %s one level under its header and trims', (_name, input, out) => {
+    expect(formatBlockBody(input)).toBe(out);
+  });
+
+  // These lexers read trailing whitespace in too many places to list (a
+  // gantt task `A : `, a quadrant point `A:::c `, an xychart `line `), so
+  // every line keeps its tail; xychart keeps its blank-line runs whole too.
+  it.each([
     [
       'gantt',
       lines('gantt', '  A task :a1, 2014-01-01, 3d  ', '', '', '  B :2d\t'),
+      lines('gantt', '    A task :a1, 2014-01-01, 3d  ', '', '    B :2d\t'),
     ],
     [
       'journey',
       lines('journey', '  Make tea: 5: Me  ', '', '', '    Sit: 3: Me '),
+      lines('journey', '    Make tea: 5: Me  ', '', '    Sit: 3: Me '),
     ],
-  ])('trims and collapses %s without re-indenting', (_name, input) => {
-    const lines = input.split('\n');
+    [
+      'quadrantChart',
+      lines('quadrantChart', '  title T  ', '', '', '  A: [0.1, 0.2]  '),
+      lines('quadrantChart', '    title T  ', '', '    A: [0.1, 0.2]  '),
+    ],
+    [
+      'xychart',
+      lines('xychart', '  title "T"  ', '', '', '  bar [1, 2]  '),
+      lines('xychart', '    title "T"  ', '', '', '    bar [1, 2]  '),
+    ],
+    [
+      'xychart-beta',
+      lines('xychart-beta', 'x-axis [a]  ', '', '', 'line [1]  '),
+      lines('xychart-beta', '    x-axis [a]  ', '', '', '    line [1]  '),
+    ],
+    [
+      'timeline',
+      lines('timeline', '  title Day  ', '', '', '  2024 : a  '),
+      lines('timeline', '    title Day  ', '', '    2024 : a  '),
+    ],
+    [
+      'agentflow-beta',
+      lines('agentflow-beta LR', 'flow f ', 'a --> b  ', 'end'),
+      lines('agentflow-beta LR', '    flow f ', '        a --> b  ', '    end'),
+    ],
+  ])('indents %s and keeps every tail', (_name, input, out) => {
+    expect(formatBlockBody(input)).toBe(out);
+  });
+
+  it('only trims sankey and collapses its blank lines', () => {
+    const input = lines('sankey', 'A,B,10  ', '', '', '\t  B,C,5\t');
     expect(formatBlockBody(input)).toBe(
-      [lines[0], lines[1], '', lines[4]].map((l) => l.trimEnd()).join('\n'),
+      lines('sankey', 'A,B,10  ', '', '\t  B,C,5\t'),
+    );
+    expect(
+      formatBlockBody(lines('', '  ', 'sankey-beta', 'A,B,1', '', '')),
+    ).toBe(lines('sankey-beta', 'A,B,1'));
+  });
+
+  it('indents gantt, journey and timeline sections one step deeper', () => {
+    expect(
+      formatBlockBody(
+        lines(
+          'gantt',
+          'dateFormat YYYY-MM-DD',
+          'section Design',
+          'Spec :a1, 2024-01-01, 3d',
+          '%% note',
+          'section Build',
+          'Code :after a1, 5d',
+        ),
+      ),
+    ).toBe(
+      lines(
+        'gantt',
+        '    dateFormat YYYY-MM-DD',
+        '    section Design',
+        '        Spec :a1, 2024-01-01, 3d',
+        '        %% note',
+        '    section Build',
+        '        Code :after a1, 5d',
+      ),
+    );
+    expect(
+      formatBlockBody(
+        lines('journey', 'title Day', 'section Work', 'Make tea: 5: Me'),
+      ),
+    ).toBe(
+      lines(
+        'journey',
+        '    title Day',
+        '    section Work',
+        '        Make tea: 5: Me',
+      ),
+    );
+    expect(
+      formatBlockBody(
+        lines(
+          'timeline',
+          'title History',
+          '2002 : LinkedIn',
+          'section Later',
+          '2004 : Facebook',
+          ': Google',
+        ),
+      ),
+    ).toBe(
+      lines(
+        'timeline',
+        '    title History',
+        '    2002 : LinkedIn',
+        '    section Later',
+        '        2004 : Facebook',
+        '            : Google',
+      ),
     );
   });
 
-  it('drops blank lines at either end of a type it does not re-indent', () => {
-    expect(formatBlockBody(lines('', '  ', 'pie', '"a" : 1', '', '\t'))).toBe(
-      lines('pie', '"a" : 1'),
+  it('indents cynefin domain items one step deeper, transitions not', () => {
+    expect(
+      formatBlockBody(
+        lines(
+          'cynefin-beta',
+          'complex',
+          '"Probe"',
+          "'Run a spike'",
+          'clear --> chaotic : "Complacency"',
+          'chaotic',
+          '"Act"',
+        ),
+      ),
+    ).toBe(
+      lines(
+        'cynefin-beta',
+        '    complex',
+        '        "Probe"',
+        "        'Run a spike'",
+        '    clear --> chaotic : "Complacency"',
+        '    chaotic',
+        '        "Act"',
+      ),
     );
   });
 
-  it('keeps the indentation of a type it does not re-indent, even if mixed', () => {
-    const input = lines('gitGraph', 'commit', '\t  branch b', '        commit');
-    expect(formatBlockBody(input)).toBe(input);
+  it('indents blocks by nesting in wardley, usecase, agentflow and zenuml', () => {
+    expect(
+      formatBlockBody(
+        lines(
+          'wardley',
+          'pipeline DB {',
+          'component "SQL" [0.5]',
+          '}',
+          'A -> DB',
+        ),
+      ),
+    ).toBe(
+      lines(
+        'wardley',
+        '    pipeline DB {',
+        '        component "SQL" [0.5]',
+        '    }',
+        '    A -> DB',
+      ),
+    );
+    expect(
+      formatBlockBody(
+        lines(
+          'usecase',
+          'systemBoundary Shop',
+          'Pay("Pay")',
+          'end',
+          'A --> Pay',
+        ),
+      ),
+    ).toBe(
+      lines(
+        'usecase',
+        '    systemBoundary Shop',
+        '        Pay("Pay")',
+        '    end',
+        '    A --> Pay',
+      ),
+    );
+    expect(
+      formatBlockBody(
+        lines(
+          'agentflow LR',
+          'flow outer',
+          'flow inner',
+          'a',
+          'end',
+          'end',
+          'global',
+          'g',
+          'end',
+        ),
+      ),
+    ).toBe(
+      lines(
+        'agentflow LR',
+        '    flow outer',
+        '        flow inner',
+        '            a',
+        '        end',
+        '    end',
+        '    global',
+        '        g',
+        '    end',
+      ),
+    );
+    expect(
+      formatBlockBody(
+        lines(
+          'zenuml',
+          'if(x) {',
+          'A->B: m',
+          '} else {',
+          'B.n() {',
+          'C.o()',
+          '}',
+          '}',
+          'opt { A->B: inline }',
+        ),
+      ),
+    ).toBe(
+      lines(
+        'zenuml',
+        '    if(x) {',
+        '        A->B: m',
+        '    } else {',
+        '        B.n() {',
+        '            C.o()',
+        '        }',
+        '    }',
+        '    opt { A->B: inline }',
+      ),
+    );
   });
 
-  // gantt and journey read these keywords' arguments to the end of the line,
-  // trailing whitespace and all, into the render.
   it.each([
-    'title A Gantt Diagram  ',
-    'TITLE upper  ',
-    'section Section ',
-    'dateFormat YYYY-MM-DD ',
-    'axisFormat %m/%d  ',
-    'tickInterval 1week ',
-    'includes 2014-01-02 ',
-    'excludes weekends\t',
-    'todayMarker off  ',
-    'accDescription text ',
-  ])('keeps the trailing whitespace of gantt %j', (stmt) => {
-    const input = lines('gantt', `  ${stmt}`, '  A task :a1, 2014-01-01, 3d  ');
+    ['a multi-line string', lines('pie', '"multi', '   line" : 1', '"b" : 2')],
+    [
+      'a single-quoted string',
+      lines('packet', "0-7: 'multi", "  line'", '8-15: "b"'),
+    ],
+    ['a radar list', lines('radar-beta', 'curve a{', '   1,', '     2', '}')],
+    ['a usecase JSON body', lines('usecase', 'json P@{', '  "a": 1', '}')],
+    ['agentflow metadata', lines('agentflow', 'a@{', '  shape: tool', ' }')],
+    ['a zenuml block comment', lines('zenuml', '/* a', '   b */', 'A->B: m')],
+    [
+      'an xychart array',
+      lines('xychart', 'x-axis [a,', '      b]', 'bar [1, 2]'),
+    ],
+  ])('keeps the lines of %s as written', (_name, input) => {
+    const [header, first, ...rest] = input.split('\n');
+    const out = formatBlockBody(input).split('\n');
+    expect(out[0]).toBe(header);
+    expect(out[1]).toBe(`    ${first}`);
+    // The lines the open construct carries over stay byte for byte.
+    expect(out.slice(2, 2 + rest.length - 1)).toEqual(rest.slice(0, -1));
+  });
+
+  it.each([
+    [
+      'a bare gantt section',
+      lines('gantt', 'section', '   Spec :a1, 2024-01-01, 1d'),
+      lines('gantt', '    section', '   Spec :a1, 2024-01-01, 1d'),
+    ],
+    [
+      'a bare title before a comment',
+      lines('journey', 'title', '%% c', '  Day'),
+      lines('journey', '    title', '%% c', '  Day'),
+    ],
+    [
+      'a timeline event with no text',
+      lines('timeline', '2004 :', '  : b'),
+      lines('timeline', '    2004 :', '  : b'),
+    ],
+    [
+      'a gantt call with arguments over lines',
+      lines('gantt', 'a : id1, 2024-01-01, 1d', 'click id1 call f(1,', '2)'),
+      lines(
+        'gantt',
+        '    a : id1, 2024-01-01, 1d',
+        '    click id1 call f(1,',
+        '2)',
+      ),
+    ],
+    [
+      'an edge label over lines',
+      lines('flowchart TB', 'A -- first', 'second --> B'),
+      lines('flowchart TB', '    A -- first', 'second --> B'),
+    ],
+    [
+      'a pipe label over lines',
+      lines('agentflow-beta TB', 'A-->|first', 'second|B'),
+      lines('agentflow-beta TB', '    A-->|first', 'second|B'),
+    ],
+    [
+      'a statement ending in a directive',
+      lines('pie', '"a" : 1%%{init: {}}%%', ' "b" : 2'),
+      lines('pie', '    "a" : 1%%{init: {}}%%', ' "b" : 2'),
+    ],
+  ])('keeps the line after %s as written', (_name, input, out) => {
+    expect(formatBlockBody(input)).toBe(out);
+  });
+
+  it('keeps the lines of a hidden --- block in the rule-lexer types', () => {
+    const input = lines('pie', '---', 'title: Hidden', '---', '"A" : 1');
     expect(formatBlockBody(input)).toBe(
-      lines('gantt', `  ${stmt}`, '  A task :a1, 2014-01-01, 3d'),
+      lines('pie', '---', '    title: Hidden', '---', '    "A" : 1'),
     );
   });
 
-  it.each(['title My working day  ', 'section Go to work\t'])(
-    'keeps the trailing whitespace of journey %j',
-    (stmt) => {
-      const input = lines('journey', stmt, '  Make tea: 5: Me  ');
+  it('keeps an indented accessibility line that says direction', () => {
+    const input = lines('flowchart TB', 'accDescr: x direction LR', 'A');
+    expect(formatBlockBody(input)).toBe(
+      lines('flowchart TB', 'accDescr: x direction LR', '    A'),
+    );
+  });
+
+  it('owns only spaces and tabs: other whitespace stays', () => {
+    const input = lines('usecase-beta', 'A', 'note for A \u3000note\u00a0 ');
+    expect(formatBlockBody(input)).toBe(
+      lines('usecase-beta', '    A', '    note for A \u3000note\u00a0'),
+    );
+  });
+
+  it('declines a body with a line break mermaid reads that split does not', () => {
+    for (const ch of ['\u2028', '\u2029', '\u0085', '\v', '\f', '\r']) {
+      const input = lines('pie', `"a" : 1${ch}"b" : 2`, '  "c" : 3');
+      expect(formatBlockBody(input)).toBe(input);
+      expect(formatTextWithReport(input, { path: 'a.mmd' }).skipped).toEqual([
+        { line: 1, reason: 'other-line-break' },
+      ]);
+    }
+  });
+
+  it('formats a body whose other line breaks are all inside strings', () => {
+    for (const ch of ['\u2028', '\u2029', '\u0085', '\v', '\f', '\r']) {
+      const input = lines('flowchart LR', `A["x${ch}y"] --> B`, 'B --> C');
       expect(formatBlockBody(input)).toBe(
-        lines('journey', stmt, '  Make tea: 5: Me'),
+        lines('flowchart LR', `    A["x${ch}y"] --> B`, '    B --> C'),
       );
-    },
-  );
+    }
+  });
 
-  it('leaves a multi-line quoted field alone in a type it does not re-indent', () => {
-    const input = lines('sankey-beta', '"multi  ', 'line  ",B,10  ', 'B,C,5  ');
-    expect(formatBlockBody(input)).toBe(
-      lines('sankey-beta', '"multi  ', 'line  ",B,10  ', 'B,C,5'),
+  it('re-indents a flowchart line with an odd number of | outside a label', () => {
+    expect(formatBlockBody(lines('flowchart LR', 'A[a|b] --> B', 'B'))).toBe(
+      lines('flowchart LR', '    A[a|b] --> B', '    B'),
     );
   });
 
-  it('keeps frontmatter and honors the off directive in a type it does not re-indent', () => {
+  it("declines a body that indenting would push past mermaid's maxTextSize", () => {
+    const slices = Array.from({ length: 4000 }, (_, i) => `"s${i}" : 1`);
+    const input = lines('pie', ...slices);
+    expect(input.length).toBeLessThanOrEqual(50_000);
+    expect(formatBlockBody(input)).toBe(input);
+    expect(formatTextWithReport(input, { path: 'a.mmd' }).skipped).toEqual([
+      { line: 1, reason: 'too-long' },
+    ]);
+    // A body already past the limit is laid out: mermaid rejects it either way.
+    const long = lines('pie', ...slices, ...slices);
+    expect(formatBlockBody(long)).not.toBe(long);
+  });
+
+  it('keeps frontmatter and honors the off directive in a newly indented type', () => {
     expect(
       formatBlockBody(lines('---', 'title: t  ', '---', 'pie  ', '"a" : 1  ')),
-    ).toBe(lines('---', 'title: t  ', '---', 'pie', '"a" : 1'));
+    ).toBe(lines('---', 'title: t  ', '---', 'pie', '    "a" : 1'));
     const off = lines('pie  ', '%% mermaid-lint-fmt: off', '"a" : 1  ');
     expect(formatBlockBody(off)).toBe(off);
     expect(formatTextWithReport(off, { path: 'a.mmd' }).skipped).toEqual([
@@ -601,6 +1087,43 @@ describe('formatText', () => {
     expect(formatText('graph TD\r\nA --> B', { path: 'x.mmd' })).toBe(
       'graph TD\r\n    A --> B',
     );
+  });
+
+  it('lays out the newly indented types in a list-item fence and with CRLF', () => {
+    const src = lines(
+      '- Plan:',
+      '',
+      '  ```mermaid',
+      '  gantt',
+      '  section Build',
+      '  Code :a1, 2024-01-01, 3d  ',
+      '',
+      '',
+      '  Test :after a1, 1d',
+      '  ```',
+      '',
+    );
+    expect(formatText(src)).toBe(
+      lines(
+        '- Plan:',
+        '',
+        '  ```mermaid',
+        '  gantt',
+        '      section Build',
+        '          Code :a1, 2024-01-01, 3d  ',
+        '',
+        '          Test :after a1, 1d',
+        '  ```',
+        '',
+      ),
+    );
+    const crlf = '```mermaid\r\ntimeline\r\nsection S\r\n2004 : a\r\n```\r\n';
+    expect(formatText(crlf)).toBe(
+      '```mermaid\r\ntimeline\r\n    section S\r\n        2004 : a\r\n```\r\n',
+    );
+    expect(
+      formatText('zenuml\r\nif(x) {\r\nA->B: m\r\n}\r\n', { path: 'a.mmd' }),
+    ).toBe('zenuml\r\n    if(x) {\r\n        A->B: m\r\n    }\r\n');
   });
 
   it('honors the fences option', () => {
@@ -815,10 +1338,7 @@ describe('formatTextWithReport', () => {
     ['an unbalanced pie', md('pie', 'end')],
     ['a mindmap with mixed line endings', '```mermaid\r\nmindmap\n  a\r\n```'],
     ['an unclosed kanban fence', lines('```mermaid', 'kanban', '  Todo')],
-    [
-      'a timeline lacking the indent',
-      lines('  ```mermaid', 'timeline', '  ```'),
-    ],
+    ['a mindmap lacking the indent', lines('  ```mermaid', 'mindmap', '  ```')],
     ['a formatted diagram', md('graph TD', '    A-->B')],
     ['an empty block', md()],
   ])('reports nothing for %s', (_name, src) => {
