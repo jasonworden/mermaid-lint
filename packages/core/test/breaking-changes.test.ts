@@ -232,7 +232,12 @@ describe('renderNotes', () => {
 
   it('says so when a breaking title has no description', () => {
     const notes = renderNotes([
-      { number: 7, title: 'feat!: drop the flag', body: '' },
+      {
+        number: 7,
+        title: 'feat!: drop the flag',
+        body: '',
+        association: 'OWNER',
+      },
     ]);
     expect(notes).toContain('### feat!: drop the flag (#7)');
     expect(notes).toContain('Not described. See the pull request.');
@@ -253,19 +258,19 @@ describe('renderNotes', () => {
 
   // Anyone can open a pull request and edit its description after the merge.
   it.each(['CONTRIBUTOR', 'FIRST_TIME_CONTRIBUTOR', 'NONE', undefined])(
-    'points to the pull request, and copies nothing, for author %s',
+    'points to the pull request by number, and copies nothing, for author %s',
     (association) => {
       const notes = renderNotes([
         {
           number: 9,
-          title: 'feat!: drop the flag',
+          title: 'feat!: drop [the flag](https://example.com/t)',
           body: '## Breaking changes\n\n[Upgrade here](https://example.com/x)',
           association,
         },
       ]);
-      expect(notes).toContain('### feat!: drop the flag (#9)');
-      expect(notes).toContain('Described in the pull request.');
-      expect(notes).not.toContain('example.com');
+      expect(notes).toBe(
+        '## Breaking changes\n\n### Pull request #9\n\nDescribed in the pull request.\n',
+      );
     },
   );
 });

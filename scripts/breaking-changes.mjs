@@ -149,7 +149,8 @@ const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
  * requests (`{ number, title, body, association }`), oldest first: the
  * section of each that has one, and a line for a `!` title that has none.
  * `association` is GitHub's `author_association`; a section whose author is
- * not in `TRUSTED` is pointed to, never copied. Empty when no pull request
+ * not in `TRUSTED` is pointed to by number: neither it nor the title is
+ * copied. Empty when no pull request
  * breaks anything.
  */
 export function renderNotes(pullRequests) {
@@ -157,13 +158,16 @@ export function renderNotes(pullRequests) {
   for (const pr of pullRequests) {
     const text = extractBreaking(pr.body);
     if (text === null && !isBreakingTitle(pr.title)) continue;
+    const trusted = TRUSTED.has(pr.association);
     let shown = 'Not described. See the pull request.';
     if (text !== null) {
-      shown = TRUSTED.has(pr.association)
-        ? text
-        : 'Described in the pull request.';
+      shown = trusted ? text : 'Described in the pull request.';
     }
-    parts.push(`### ${String(pr.title).trim()} (#${pr.number})\n\n${shown}`);
+    // The title is the author's text too: a number alone for anyone else.
+    const heading = trusted
+      ? `${String(pr.title).trim()} (#${pr.number})`
+      : `Pull request #${pr.number}`;
+    parts.push(`### ${heading}\n\n${shown}`);
   }
   return parts.length === 0 ? '' : `## ${HEADING}\n\n${parts.join('\n\n')}\n`;
 }
