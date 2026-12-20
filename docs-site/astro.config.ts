@@ -36,9 +36,10 @@ export default defineConfig({
   vite: {
     // Core finds the mermaid it validates with by resolving `mermaid` from its
     // own file. Vite would bundle a workspace package into the prerender
-    // chunks, where that resolves this site's mermaid (12, which
-    // astro-mermaid-kit still needs) and not core's (13). Left external, core
-    // loads from packages/core and gives the verdicts the CLI does.
+    // chunks, where that resolves this site's mermaid and not core's. The two
+    // are pinned to one version, but left external, core loads from
+    // packages/core and gives the verdicts the CLI does whatever this site
+    // installs.
     environments: {
       prerender: { resolve: { external: ['@mermaid-lint/core'] } },
       ssr: { resolve: { external: ['@mermaid-lint/core'] } },

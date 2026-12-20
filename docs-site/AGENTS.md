@@ -292,13 +292,12 @@ must set both attributes; `test/built-site.test.ts` checks every built link.
   focus; Escape hides it. Explain a new control the same way.
 - **The playground validates and draws with mermaid 13.** Core's browser
   entry validates with the mermaid 13 it depends on, and the preview imports
-  the same version through the `mermaid-13` alias in `package.json`; keep the
-  two versions equal. The site's own figures are drawn by astro-mermaid-kit
-  with `mermaid` 12, which the kit still requires (and validated with core's
-  mermaid 13, so a figure the two disagree on can stay a code block).
-  `astro.config.ts` keeps `@mermaid-lint/core` external in the prerender
-  build: bundled into a chunk, core would resolve this site's mermaid 12 as
-  its own. No merman WASM is loaded:
+  this site's `mermaid`, pinned to the same version
+  (`test/scaffold.test.ts` holds the two equal). The site's own figures are
+  drawn by astro-mermaid-kit with that same `mermaid`, so what core accepts
+  is what gets drawn. `astro.config.ts` keeps `@mermaid-lint/core` external
+  in the prerender build, so core resolves the `mermaid` beside its own file
+  and not this site's. No merman WASM is loaded:
   it belongs to core's legacy mermaid 12 pipeline, which a browser never
   reaches.
 

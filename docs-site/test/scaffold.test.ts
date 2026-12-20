@@ -29,18 +29,17 @@ describe('docs-site package', () => {
     }
   });
 
-  it("draws the playground preview with core's mermaid", () => {
-    // The playground imports `mermaid-13` to draw; core validates with its
-    // own `mermaid`. A preview from another version could draw what the
-    // verdict beside it rejects.
+  it("draws the figures and the playground preview with core's mermaid", () => {
+    // astro-mermaid-kit and the playground both import this site's `mermaid`
+    // to draw; core validates with its own. A drawing from another version
+    // could show what the verdict beside it rejects.
     const core = JSON.parse(
       readFileSync(
         new URL('../../packages/core/package.json', import.meta.url),
         'utf8',
       ),
     );
-    expect(pkg.dependencies['mermaid-13']).toBe(
-      `npm:mermaid@${core.dependencies.mermaid}`,
-    );
+    expect(pkg.dependencies.mermaid).toBe(core.dependencies.mermaid);
+    expect(pkg.dependencies).not.toHaveProperty('mermaid-13');
   });
 });

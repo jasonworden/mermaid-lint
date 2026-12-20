@@ -37,7 +37,6 @@ async function act(page: Page, action: 'fix' | 'format' | 'tidy') {
 
 // mermaid 13, the engine: Vite names the chunk of a package's `dist/index.js`
 // `dist.<hash>.js`, and mermaid and each of its diagram packages has one.
-// (The site's own figures use mermaid 12, in `mermaid.core.<hash>.js`.)
 const ENGINE = '**/_astro/dist.*.js';
 
 test("reports a syntax error where it is, in core's words", async ({
