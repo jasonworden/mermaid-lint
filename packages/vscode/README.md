@@ -2,7 +2,7 @@
 
 Live [Mermaid](https://mermaid.js.org/) diagram validation, right in the editor.
 Invalid diagrams get red squiggles as you type — in Markdown fenced
-` ```mermaid ` blocks **and** in standalone `.mmd` files.
+` ```mermaid ` blocks **and** in standalone `.mmd` and `.mermaid` files.
 
 Powered by [`@mermaid-lint/core`](https://www.npmjs.com/package/@mermaid-lint/core),
 the same engine behind the `mermaid-lint` CLI, so the editor matches CI.
@@ -33,7 +33,7 @@ Standalone `.mmd` file (coverage the markdownlint rule can't provide):
 ## Features
 
 - **Inline diagnostics** on invalid Mermaid in `.md` / `.markdown` fenced blocks
-  and in `.mmd` files — hover for the error message.
+  and in `.mmd` and `.mermaid` files — hover for the error message.
 - **Problems panel** entries that jump to the offending line. A mermaid 13
   warning that points elsewhere too (where a repeated name was first
   declared, say) lists that place as related information, one click away.
@@ -41,7 +41,7 @@ Standalone `.mmd` file (coverage the markdownlint rule can't provide):
 - **Quick-fix code actions** — apply mermaid-lint's mechanical autocorrections
   (`--fix`) without leaving the editor.
 - **Formatting** — Format Document (and format on save) lays out `.mmd`
-  files the way [`mermaid-lint fmt`](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#formatting)
+  and `.mermaid` files the way [`mermaid-lint fmt`](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#formatting)
   does: whitespace only, never the text of a statement. Markdown is opt-in;
   see [Formatting](#formatting).
 - **Config-aware** — respects your project's mermaid-lint config file
@@ -67,9 +67,9 @@ Indentation comes from `fmt.indent` in your mermaid-lint config file (1–8
 spaces, or `"tab"`; default 4), not from the editor's tab size, so the editor
 and `mermaid-lint fmt --check` in CI always agree.
 
-### `.mmd` files
+### `.mmd` and `.mermaid` files
 
-Format Document works on any `.mmd` file. If another extension also formats
+Format Document works on any `.mmd` or `.mermaid` file. If another extension also formats
 Mermaid, VS Code asks which to use; to pick this one, and to format on save,
 add to your `settings.json`:
 

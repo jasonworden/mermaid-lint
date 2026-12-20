@@ -202,3 +202,13 @@ export async function computeMermaidDiagnostics(
   out.sort((a, b) => a.startLine - b.startLine || a.startCol - b.startCol);
   return out;
 }
+
+/**
+ * Whether `path` names a file that is one whole diagram: core's
+ * `isDiagramFile`, restated here because the extension's entry cannot import
+ * core statically and needs the answer before core is loaded. A test holds
+ * this list to core's `DIAGRAM_FILE_EXTENSIONS`.
+ */
+export function isDiagramFile(path: string): boolean {
+  return path.endsWith('.mmd') || path.endsWith('.mermaid');
+}

@@ -1,13 +1,14 @@
 import { mkdtemp, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { validateConfig } from '@mermaid-lint/core';
+import { DIAGRAM_FILE_EXTENSIONS, validateConfig } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import { makeMermaidProject } from '../../core/test/helpers/mermaid-project.js';
 import {
   computeMermaidDiagnostics,
   configErrorDiagnostic,
   configErrorDiagnostics,
+  isDiagramFile,
 } from '../src/diagnostics.js';
 import { computeFix } from '../src/fix.js';
 
@@ -19,6 +20,32 @@ const VALID_MD = '```mermaid\nflowchart LR\n  A --> B\n```\n';
 const DUP_MMD = 'flowchart LR\n  A[First] --> B\n  A[Second] --> C\n';
 // A valid diagram that only trips a warn-severity rule (prefer-flowchart).
 const WARN_MMD = 'graph LR\n  A --> B\n';
+
+describe('a .mermaid file', () => {
+  const BROKEN = 'flowchart LR\n  A -->|broken label B\n';
+
+  it("isDiagramFile agrees with core's list of diagram-file extensions", () => {
+    for (const ext of DIAGRAM_FILE_EXTENSIONS) {
+      expect(isDiagramFile(`a${ext}`), ext).toBe(true);
+    }
+    expect(DIAGRAM_FILE_EXTENSIONS).toHaveLength(2);
+    expect(isDiagramFile('a.md')).toBe(false);
+  });
+
+  it('gets the diagnostics a .mmd file gets, at the same lines', async () => {
+    const mermaid = await computeMermaidDiagnostics('a.mermaid', BROKEN);
+    expect(mermaid.length).toBeGreaterThan(0);
+    expect(mermaid[0].startLine).toBe(1);
+    expect(mermaid).toEqual(await computeMermaidDiagnostics('a.mmd', BROKEN));
+  });
+
+  it('gets the fix a .mmd file gets', async () => {
+    const src = 'flowchart LR\n  A->B\n';
+    const fixed = await computeFix('a.mermaid', src);
+    expect(fixed).toEqual(await computeFix('a.mmd', src));
+    expect(JSON.stringify(fixed)).toContain('A-->B');
+  });
+});
 
 describe('computeMermaidDiagnostics — markdown', () => {
   it('returns no diagnostics for a valid mermaid block', async () => {

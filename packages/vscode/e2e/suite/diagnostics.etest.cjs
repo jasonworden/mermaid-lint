@@ -61,6 +61,22 @@ test('mermaid-lint-vscode (real VS Code host)', async (t) => {
   );
 
   await t.test(
+    'lints a .mermaid file as one diagram, with the mermaid language',
+    async (t) => {
+      const uri = vscode.Uri.file(
+        path.join(__dirname, '..', 'fixtures', 'mermaid-ext', 'bad.mermaid'),
+      );
+      const doc = await vscode.workspace.openTextDocument(uri);
+      await vscode.window.showTextDocument(doc);
+      t.eq(doc.languageId, 'mermaid', 'language');
+      const diags = await waitForDiagnostics(uri, (d) => d.length >= 1, 25000);
+      t.eq(diags[0].severity, vscode.DiagnosticSeverity.Error, 'severity');
+      t.eq(diags[0].source, 'mermaid-lint', 'source');
+      t.eq(diags[0].range.start.line, 1, 'line (0-indexed body line 2)');
+    },
+  );
+
+  await t.test(
     'gives a mermaid warning its context as related information',
     async (t) => {
       const uri = vscode.Uri.file(

@@ -7,6 +7,7 @@ import {
   type MermaidRelated,
   computeMermaidDiagnostics,
   configErrorDiagnostics,
+  isDiagramFile,
 } from './diagnostics.js';
 import { computeFix } from './fix.js';
 import { computeFormatEdits } from './format.js';
@@ -21,11 +22,11 @@ const FIX_ACTION_TITLE = 'Fix auto-fixable Mermaid issues';
 
 function isEligible(doc: vscode.TextDocument): boolean {
   if (doc.uri.scheme !== 'file') return false;
-  return doc.languageId === 'markdown' || doc.fileName.endsWith('.mmd');
+  return doc.languageId === 'markdown' || isDiagramFile(doc.fileName);
 }
 
 function isMermaidFile(doc: vscode.TextDocument): boolean {
-  return doc.languageId === 'mermaid' || doc.fileName.endsWith('.mmd');
+  return doc.languageId === 'mermaid' || isDiagramFile(doc.fileName);
 }
 
 function toRange(d: MermaidRelated): vscode.Range {
@@ -262,7 +263,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.languages.registerCodeActionsProvider(
       [
         { scheme: 'file', language: 'markdown' },
-        { scheme: 'file', pattern: '**/*.mmd' },
+        { scheme: 'file', pattern: '**/*.{mmd,mermaid}' },
       ],
       {
         async provideCodeActions(doc) {
@@ -317,10 +318,10 @@ export function activate(context: vscode.ExtensionContext): void {
       );
       return [];
     }
-    // A `mermaid` document not saved as .mmd (untitled, say) is still one
-    // diagram; core picks that mode from the extension.
+    // A `mermaid` document not saved as .mmd or .mermaid (untitled, say) is
+    // still one diagram; core picks that mode from the extension.
     const path =
-      mmd && !doc.fileName.endsWith('.mmd')
+      mmd && !isDiagramFile(doc.fileName)
         ? `${doc.fileName}.mmd`
         : doc.fileName;
     const edits = await computeFormatEdits(path, text, {
@@ -344,11 +345,11 @@ export function activate(context: vscode.ExtensionContext): void {
       formatEdits(doc, range),
   };
 
-  // .mmd files: always. A .mmd file is nothing but a diagram, so this
-  // extension is the natural formatter for it.
+  // .mmd and .mermaid files: always. Such a file is nothing but a diagram,
+  // so this extension is the natural formatter for it.
   const mmdSelector: vscode.DocumentSelector = [
     { language: 'mermaid' },
-    { pattern: '**/*.mmd' },
+    { pattern: '**/*.{mmd,mermaid}' },
   ];
   context.subscriptions.push(
     vscode.languages.registerDocumentFormattingEditProvider(
