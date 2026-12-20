@@ -258,7 +258,7 @@ describe('sidebarTopics', () => {
     ).toBeUndefined();
   });
 
-  it('gives Rules the index, then every rule page under its diagram type', () => {
+  it("gives Rules the index, then each group's page and its rule pages", () => {
     expect(topic('rules').items).toEqual([
       ...PAGES.filter((p) => p.group === 'Rules').map((p) => ({
         label: p.title,
@@ -266,10 +266,13 @@ describe('sidebarTopics', () => {
       })),
       ...RULE_GROUPS.map((group) => ({
         label: group.title,
-        items: group.ruleIds.map((ruleId) => ({
-          label: ruleId,
-          slug: `rules/${ruleId}`,
-        })),
+        items: [
+          { label: 'Overview', slug: `rules/${group.id}` },
+          ...group.ruleIds.map((ruleId) => ({
+            label: ruleId,
+            slug: `rules/${ruleId}`,
+          })),
+        ],
       })),
     ]);
   });

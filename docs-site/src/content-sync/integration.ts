@@ -1,14 +1,16 @@
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { AstroIntegration } from 'astro';
+import { groupPages } from './group-pages.js';
 import { PAGES } from './manifest.js';
 import { legacyRedirects } from './redirects.js';
 import { rulePages } from './rule-pages.js';
 import { syncContent } from './sync.js';
 
 /**
- * Generates the docs pages from the repo's Markdown, and one page per rule
- * from core's rule data, and writes the `_redirects` file that sends the
+ * Generates the docs pages from the repo's Markdown, one page per rule from
+ * core's rule data, one page per rule group (core's `RULE_GROUPS`, with each
+ * type's row of `docs/diagram-types.md`), and writes the `_redirects` file that sends the
  * Docs topic's old URLs to `/docs/` (see redirects.ts). Paths come from Astro's
  * resolved project root rather than `import.meta.url`, which Vite changes when
  * it bundles `astro.config.ts`.
@@ -20,13 +22,14 @@ export function contentSync(): AstroIntegration {
     hooks: {
       'astro:config:setup': async ({ config, logger }) => {
         const root = fileURLToPath(config.root);
+        const repoRoot = fileURLToPath(new URL('../', config.root));
         options = {
-          repoRoot: fileURLToPath(new URL('../', config.root)),
+          repoRoot,
           outDir: `${root}src/content/docs`,
           assetsDir: `${root}public/repo-assets`,
           // From the built core, so they change only when it is rebuilt: a
           // dev server keeps the pages it started with.
-          generated: await rulePages(),
+          generated: [...(await rulePages()), ...groupPages(repoRoot)],
         };
         const { pages, assets } = syncContent(options);
         logger.info(`generated ${pages} pages and ${assets} images`);

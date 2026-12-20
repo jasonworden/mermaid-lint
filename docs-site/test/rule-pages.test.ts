@@ -61,7 +61,7 @@ describe('rule pages', () => {
     expect(body.startsWith('[← All rules](/rules/#rule-reference)\n')).toBe(
       true,
     );
-    expect(body).toContain('| Flowchart |');
+    expect(body).toContain('| [Flowchart](/rules/flowchart/) |');
     expect(source).toBe('packages/core/src/rule-examples/flowchart.ts');
   });
 

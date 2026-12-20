@@ -235,7 +235,7 @@ export async function rulePage(ruleId: RuleId): Promise<GeneratedPage> {
 
 | Default | Applies to | Group |
 |---|---|---|
-| ${offOn13 ? `\`off\` (\`${defaultSeverity}\` on mermaid 12)` : `\`${defaultSeverity}\``} | ${docsScope} | ${group.title} |
+| ${offOn13 ? `\`off\` (\`${defaultSeverity}\` on mermaid 12)` : `\`${defaultSeverity}\``} | ${docsScope} | [${group.title}](/rules/${group.id}/) |
 
 ${description}.
 
@@ -256,7 +256,7 @@ ${configure}${suppress}${perCode}
 ## See also
 
 - \`mermaid-lint explain ${ruleId}\` prints this rule's summary and examples in a terminal.
-- [All rules](/rules/#rule-reference), by diagram type.
+- [All ${group.title} rules](/rules/${group.id}/), and [all rules](/rules/#rule-reference) by diagram type.
 - The rule's [source](${REPO}/blob/main/${files.rule}) and [tests](${REPO}/blob/main/${files.tests}).
 `;
 
