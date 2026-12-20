@@ -16,6 +16,7 @@ import {
   isKnownDiagramType,
   loadMermaid,
   mermaidSource,
+  removedRulesIn,
   resolveRules,
   validateConfig,
 } from '@mermaid-lint/core';
@@ -242,6 +243,10 @@ export async function prepareRun(
   if (configProblem !== undefined) {
     process.stderr.write(`config error: ${configProblem}\n`);
     return 2;
+  }
+  // A rule that was removed is not an error: the entry does nothing.
+  for (const note of removedRulesIn(config.rules)) {
+    process.stderr.write(`config warning: ${note}\n`);
   }
 
   // A project's mermaid is looked up from the config file's directory, so a

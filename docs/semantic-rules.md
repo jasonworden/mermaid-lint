@@ -259,6 +259,10 @@ unclosed fence has no parseable body for a `%%` directive to live in, so
 indefinitely. `mermaid` suppression applies to diagrams the parser rejected,
 not to fences that never closed.
 
+A directive that names a rule a release removed keeps suppressing the other
+rules it names. The removed id is reported by `suppression-unknown-rule`, with
+the release that removed it and the reason, so it can be deleted.
+
 Malformed and unknown directives are themselves reported, and so is a directive
 that suppressed nothing — see `suppression-malformed`,
 `suppression-unknown-rule`, and `suppression-unused` in

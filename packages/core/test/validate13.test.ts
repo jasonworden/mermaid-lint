@@ -51,7 +51,8 @@ describe('validating with a project mermaid 13', () => {
       'Unclosed node label: the `[` has no closing `]`. Add `]` to close it.',
     );
     expect(d.raw).toBeUndefined();
-    expect(d.suggestion).toBeUndefined();
+    // The corrected line is read off the text; `--fix` does not write it.
+    expect(d.suggestion).toBe('  A[open] --> B');
     expect(d.fixable).toBeUndefined();
   });
 
@@ -68,11 +69,10 @@ describe('validating with a project mermaid 13', () => {
     expect(d.line).toBe(2);
   });
 
-  it('gives an undetected diagram type a one-line message at the block', async () => {
+  it('names an unknown diagram type, on its keyword', async () => {
     const [d] = await syntax('a.md', fenced('bogus\n  x\n'));
-    expect(d.line).toBe(3);
-    expect(d.message).not.toContain('\n');
-    expect(d.message).toMatch(/^No diagram type detected/);
+    expect(d).toMatchObject({ line: 4, column: 1 });
+    expect(d.message).toBe('unknown diagram type `bogus`');
   });
 
   it('still runs the semantic rules and honors suppression', async () => {
@@ -91,7 +91,14 @@ describe('validating with a project mermaid 13', () => {
     const result = await validateWithMermaidJS('pie\n "a" : x\n', { mermaid });
     expect(result).toEqual({
       ok: false,
-      error: { message: 'Unexpected character `x`.', line: 2, col: 8 },
+      error: {
+        message: 'Unexpected character `x`.',
+        line: 2,
+        col: 8,
+        code: 'UNEXPECTED_CHARACTER',
+        endLine: 2,
+        endCol: 9,
+      },
     });
   });
 });
@@ -114,7 +121,14 @@ describe('validating with the bundled mermaid, which is a 13', () => {
   it('answers validateWithMermaidJS with no source named', async () => {
     expect(await validateWithMermaidJS('pie\n "a" : x\n')).toEqual({
       ok: false,
-      error: { message: 'Unexpected character `x`.', line: 2, col: 8 },
+      error: {
+        message: 'Unexpected character `x`.',
+        line: 2,
+        col: 8,
+        code: 'UNEXPECTED_CHARACTER',
+        endLine: 2,
+        endCol: 9,
+      },
     });
   });
 });
@@ -154,8 +168,15 @@ describe('what --fix would write, on mermaid 13', () => {
     expect(d.suggestion).toBe('  A->>B: at line 2');
   });
 
-  it('adds neither field when the fixer leaves the line alone', async () => {
+  it('marks nothing fixable when the fixer leaves the line alone', async () => {
     const [d] = await bundled('a.mmd', 'flowchart LR\n  A[open --> B\n');
+    // The suggestion here is a hint read off the text, not the fixer's line.
+    expect(d.suggestion).toBe('  A[open] --> B');
+    expect(d.fixable).toBeUndefined();
+  });
+
+  it('adds neither field where neither the fixer nor a hint has a line', async () => {
+    const [d] = await bundled('a.mmd', 'pie\n  "A" 40\n');
     expect(d.suggestion).toBeUndefined();
     expect(d.fixable).toBeUndefined();
   });
@@ -170,7 +191,7 @@ describe('what --fix would write, on mermaid 13', () => {
     expect(d.fixable).toBeUndefined();
   });
 
-  it('adds neither field when the fix is on another line than the error', async () => {
+  it('is not fixable when the fix is on another line than the error', async () => {
     // The error is the unclosed label on line 2; the fixer would only touch
     // the arrow on line 3, which mermaid 13 never got to.
     const [d] = await bundled(
@@ -178,7 +199,7 @@ describe('what --fix would write, on mermaid 13', () => {
       'flowchart LR\n  A[open --> B\n  C -> D\n',
     );
     expect(d.line).toBe(2);
-    expect(d.suggestion).toBeUndefined();
+    expect(d.suggestion).toBe('  A[open] --> B');
     expect(d.fixable).toBeUndefined();
   });
 });

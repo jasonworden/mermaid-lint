@@ -57,6 +57,7 @@ It returns `{ ok, errors, warnings, diagramCount, diagrams, engine, formatted }`
       "message": "Expected a message text such as `: Hello`, got a line break; write a message as `<from><arrow><to>: <text>`, e.g. `Alice->>Bob: Hello`.",
       "suggestion": "  Alice->>Bob: hello",
       "fixable": true,
+      "code": "UNEXPECTED",
       "ruleId": "mermaid",
       "severity": "error"
     }
@@ -64,7 +65,7 @@ It returns `{ ok, errors, warnings, diagramCount, diagrams, engine, formatted }`
   "warnings": [],
   "diagramCount": 1,
   "diagrams": [{ "type": "sequenceDiagram", "line": 1 }],
-  "engine": { "core": "0.82.0", "mermaid": "13.0.0", "merman": "0.12.4" },
+  "engine": { "core": "0.83.0", "mermaid": "13.0.0", "merman": "0.12.4" },
   "formatted": true
 }
 ```
@@ -79,7 +80,7 @@ It returns `{ ok, errors, warnings, diagramCount, diagrams, engine, formatted }`
 - **`formatHint`** — present only when `formatted` is `false`: a short reminder to pass the text through [`tidy_mermaid`](#the-tidy_mermaid-tool) (fixes and layout, the finished text) or `format_mermaid` (layout only) before saving. It is there so a clean verdict still tells an agent that formatting is left to do.
 - **`config`** — the path of the mermaid-lint config that was applied. Absent when the built-in defaults were used, so an agent can tell why a verdict differs from them.
 
-Each entry carries a 1-indexed `line` and `column` in the text that was passed in, a `ruleId`, a `severity`, and a `message`. A syntax error's `message` is mermaid 13's own, and when [`fix_mermaid`](#the-fix_mermaid-tool) would correct the line, the corrected line is there as `suggestion`. A mermaid 13 warning (`mermaid/<CODE>`) that points elsewhere too, such as where a repeated name was first declared, lists each place in `related`, as `{ line, column, message }`. (On the legacy mermaid 12 pipeline the message is mermaid-lint's translation, and mermaid 12's own text is in `raw`.)
+Each entry carries a 1-indexed `line` and `column` in the text that was passed in, a `ruleId`, a `severity`, and a `message`. A syntax error's `message` is mermaid 13's own, and when [`fix_mermaid`](#the-fix_mermaid-tool) would correct the line, the corrected line is there as `suggestion`, with `fixable`; a few other mistakes get a `suggestion` without it. `code` is mermaid's own code for the defect, and `endLine` / `endColumn` mark where the offending text ends, when mermaid names a range. A mermaid 13 warning (`mermaid/<CODE>`) that points elsewhere too, such as where a repeated name was first declared, lists each place in `related`, as `{ line, column, message }`. (On the legacy mermaid 12 pipeline the message is mermaid-lint's translation, and mermaid 12's own text is in `raw`.)
 
 An invalid diagram is a successful call with `ok: false`, not a tool error.
 

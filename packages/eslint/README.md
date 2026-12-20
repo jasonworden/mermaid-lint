@@ -212,9 +212,10 @@ differences from the language mode above. Each is pinned by a test in
   is ignored. `%%` directives inside the diagram work.
 - **An unclosed fence** is linted as a body that runs to the end of the file,
   not reported as unclosed. An empty fence is reported on its closing line.
-- **A finding with no line of its own** (no diagram type detected, say) is
-  reported on the diagram's first line, where the CLI and the language mode
-  report it on the fence's opening line.
+- **A finding with no line of its own** is reported on the diagram's first
+  line, where the CLI and the language mode report it on the fence's opening
+  line. An unknown diagram type is not one: it is reported on the keyword
+  everywhere.
 - **`<!-- eslint-disable ... -->` above a fence does not silence this
   plugin's rules.** The processor turns that comment (and `<!-- global ... -->`)
   into a `/* ... */` line at the top of the fence's body, and drops every

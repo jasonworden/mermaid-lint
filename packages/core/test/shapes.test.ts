@@ -6,7 +6,7 @@ import {
   shapeLabelSpan,
   withCloserCorrected,
   withCloserInserted,
-} from '../../src/explain/shapes.js';
+} from '../src/shapes.js';
 
 describe('blankQuoted', () => {
   it('replaces a quoted segment with spaces of the same width', () => {

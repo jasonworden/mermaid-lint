@@ -1,4 +1,4 @@
-import { ruleDiagramType } from '../explain/diagram-types.js';
+import { ruleDiagramType } from '../diagram-types.js';
 import { type Block, bodyLineToFileLine } from '../extract.js';
 import { locateFrontmatter, locateHeader } from '../header.js';
 import {

@@ -19,6 +19,7 @@ export {
 } from './src/validate13.js';
 export {
   ALL_RULE_IDS,
+  REMOVED_RULES,
   RULE_DEFAULTS,
   RULE_GROUPS,
   defaultSeverityOn,
@@ -27,6 +28,8 @@ export {
   isMermaidWarningId,
   isRuleId,
   isRuleSeverity,
+  removedRuleMessage,
+  removedRulesIn,
   resolveRules,
   ruleDocsUrl,
 } from './src/rules.js';
@@ -35,6 +38,7 @@ export type {
   ResolvedRules,
   MermaidMajor,
   MermaidWarningId,
+  RemovedRule,
   RuleDocsScope,
   RuleExample,
   RuleGroup,
@@ -72,8 +76,8 @@ export {
   DIAGRAM_TYPE_INFO,
   getDiagramTypeInfo,
   isKnownDiagramType,
-} from './src/explain/diagram-types.js';
-export type { DiagramTypeInfo } from './src/explain/diagram-types.js';
+} from './src/diagram-types.js';
+export type { DiagramTypeInfo } from './src/diagram-types.js';
 export {
   MermaidSourceError,
   installedMermaid,

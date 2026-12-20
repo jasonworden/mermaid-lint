@@ -75,6 +75,9 @@ interface DiagramResult {
     message: string;
     line?: number;
     column?: number;
+    endLine?: number;
+    endColumn?: number;
+    code?: string;
     raw?: string;
     suggestion?: string;
     fixable?: boolean;
@@ -178,6 +181,9 @@ export async function runJsonMode(
           message: syntaxDiag.message,
           line: syntaxDiag.line,
           column: syntaxDiag.column,
+          endLine: syntaxDiag.endLine,
+          endColumn: syntaxDiag.endColumn,
+          code: syntaxDiag.code,
           raw: syntaxDiag.raw,
           suggestion: syntaxDiag.suggestion,
           fixable: syntaxDiag.fixable,

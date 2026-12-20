@@ -65,6 +65,22 @@ const diagnosticSchema = z.object({
     .boolean()
     .optional()
     .describe('True when `mermaid-lint --fix` writes exactly `suggestion`.'),
+  code: z
+    .string()
+    .optional()
+    .describe(
+      "mermaid's own code for a syntax error's defect, such as `UNCLOSED` or `UNKNOWN_DIRECTION`.",
+    ),
+  endLine: z
+    .number()
+    .optional()
+    .describe(
+      "1-indexed line where a syntax error's offending text ends, when mermaid names a range.",
+    ),
+  endColumn: z
+    .number()
+    .optional()
+    .describe('1-indexed column just past the end of that text.'),
   related: z
     .array(
       z.object({

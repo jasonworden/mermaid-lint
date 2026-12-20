@@ -73,7 +73,15 @@ core's formatter, never the lint adapter.
   `explain/`, so **13-only logic stays in that file**; `validate.ts` holds one
   dispatch line to it. Its error message is mermaid's own `shortMessage`, on
   one line; `suggestion` and `fixable` come from `fixBlockBody` for the
-  error's line. The warnings mermaid returns for a diagram that parses become
+  error's line. `validate13-hints.ts` adds what mermaid's error lacks and the
+  diagram's text shows (`withHint`): the type a mistyped keyword was meant
+  to be, a corrected line for a few common mistakes (never `fixable`), and
+  where a missing `end` belongs. It keys on mermaid's error `code`, which
+  the error also carries with the end of mermaid's range (`code`, `endLine`,
+  `endCol`). Its text helpers are in `suggest.ts`, `shapes.ts` and
+  `diagram-types.ts`, which read source text only and are shared with the
+  legacy `explain/`: a hint for 13 goes in `validate13-hints.ts`, never in
+  `explain/`. The warnings mermaid returns for a diagram that parses become
   findings there too (`mermaidWarningFindings`), one per defect, each with
   the id `mermaid/<CODE>` (`isMermaidWarningId` in `rules.ts`), an open set
   that `rules` and directives accept by pattern; `MERMAID_WARNING_OVERLAPS`
@@ -130,6 +138,11 @@ core's formatter, never the lint adapter.
   lists the groups in the order the rules index does; `RULE_GROUPS` in
   `rules.ts` is that list with each group's rule ids.
 - `markdown-adapter.ts` — `blockToDiagnostics` / `lintMarkdown` / `lintDocument` (the shared API; `lintDocument` returns per-block plus document-level findings and is what the CLI uses).
+- `rules.ts` — every rule's metadata, and `REMOVED_RULES`: the ids of rules
+  that no longer exist, each with the release and the reason. **A change that
+  deletes a rule adds its id there**, so a directive that names it keeps
+  working for its other ids and says why (`Directive.removed`), and a config
+  that names it gets a warning, not a silent no-op.
 - `config.ts` — `.mermaidlintrc` / config-file loading (`findConfig` / `loadConfig`) and `validateConfig`, the one check of config values every integration shares.
 - `fix.ts` — `--fix` autofixer. `fix-and-format.ts` — `fixAndFormat`, the two in order, for `mermaid-lint fix` and MCP `tidy_mermaid`. `format.ts` — `mermaid-lint fmt`: whitespace-only layout, free to change line counts, so never wired into the host fixers. `discover.ts` — file discovery. `type-detect.ts` — diagram-type sniffing.
 
