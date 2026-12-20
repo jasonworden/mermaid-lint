@@ -40,4 +40,16 @@ export const sequenceExamples = {
     Client->>API: GET /orders
     API-->>Client: 200 OK`,
   },
+  'sequence-link-label-cut': {
+    incorrect: `sequenceDiagram
+    participant API
+    link API: Runbook https://example.com/runbook
+    Client->>API: GET /orders
+    API-->>Client: 200 OK`,
+    correct: `sequenceDiagram
+    participant API
+    link API: Runbook @ https://example.com/runbook
+    Client->>API: GET /orders
+    API-->>Client: 200 OK`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;

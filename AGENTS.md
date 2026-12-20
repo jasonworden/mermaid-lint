@@ -26,7 +26,7 @@ the two.
 |---|---|
 | `@mermaid-lint/core` | The engine: extraction, validation, semantic checks, discovery, config, autofix. Everything else depends on it. |
 | `@mermaid-lint/cli` | `mermaid-lint` command — scans files / stdin, `--fix`, `--watch`, text, JSON, or SARIF output, `fmt` (whitespace-only layout: indentation by nesting in flowchart, sequence, state, class, block, ER, C4 and requirement diagrams, trimming only in the types with no nesting), `check` (lint then `fmt --check` in one pass, for CI and pre-commit), `fix` (`--fix` then `fmt`, written; CLI-only), and `doctor` (a read-only repo report). |
-| `@mermaid-lint/markdownlint` | markdownlint async custom rules — one per check (`mermaid-syntax` + `mermaid-<rule-id>`); `recommended`/`all` bundles. `mermaid-syntax` also emits `fixInfo`, so `markdownlint-cli2 --fix` mechanically corrects blocks (arrows, missing colons) via core's `fixBlockBody`. |
+| `@mermaid-lint/markdownlint` | markdownlint async custom rules — one per check (`mermaid-syntax` + `mermaid-<rule-id>`); `recommended`/`all` bundles. `mermaid-syntax` also emits `fixInfo`, so `markdownlint-cli2 --fix` mechanically corrects blocks (arrows, missing colons) via core's `fixBlockBody`; a rule with a fix (`FIXABLE_RULE_IDS`) attaches its own to its own finding, and only when registered. |
 | `@mermaid-lint/remark` | remark-lint plugin (`strict` + per-rule `rules` options). remark has no lint-fixer API, so autofix ships as a **separate transformer** `remarkMermaidFix` (mutates `Code` node values via core's `fixBlockBody`); takes effect on `remark --output`. |
 | `@mermaid-lint/textlint` | textlint rule (`strict` + per-rule `rules` options); also a **fixer** (`{ linter, fixer }`), so `textlint --fix` mechanically corrects blocks via core's `fixBlockBody` (whole-node `replaceText`). |
 | `@mermaid-lint/eslint-plugin` | ESLint plugin (`packages/eslint`), **a beta and mermaid 13 only**: one ESLint rule per check (`mermaid-lint/syntax` + `mermaid-lint/<rule-id>`), `configs.recommended`/`all`, a `mermaid` language for `.mmd`/`.mermaid`, and rules that read `@eslint/markdown`'s language for Markdown. The user's config awaits `preload()`, which loads core's bundled mermaid 13 (or the project's, with `mermaid: 'project'`); every rule after it validates synchronously with core's `lintDocumentSync`. Published as `<lockstep version>-beta.N` under the npm dist-tag `beta`. No autofix. |
@@ -491,8 +491,18 @@ Workflow rules:
   package README is the reference. `mermaid-lint-vscode` is
   `private` (Marketplace, not npm) but still ships a README.
 - **Treat `fixBlockBody` as a mechanical contract.** Keep it line-count
-  preserving and limited to syntax-only fixes so markdownlint, remark, and
-  textlint can map fixes back to source correctly. `mermaid-lint fix` runs it
+  preserving and limited to one-line, meaning-preserving fixes so
+  markdownlint, remark, and textlint can map fixes back to source correctly.
+  The syntax fixes (arrows, missing colons) always apply. A rule-backed fix
+  (`RULE_FIXES` in `fix.ts`, listed as `FIXABLE_RULE_IDS`) corrects a
+  semantic rule's finding, so it shares that rule's recogniser and follows
+  the rule: it applies only where the rule would report the line, under the
+  `rules` (and `major`) the caller passes, the default rule set when none,
+  and never on a line a suppression directive covers for that rule. Every
+  caller threads what its linter reads: the CLI and MCP their config's
+  rules, remark and textlint their `rules` and `strict` (`errorsOnly` when
+  not strict), markdownlint one rule per registered rule, attaching the fix
+  to that rule's finding, never to `mermaid-syntax`. `mermaid-lint fix` runs it
   (through `fixText`) and then `fmt`, in that order, so the layout is applied
   to fixed text; both steps live in core's `fixAndFormat`
   (`fix-and-format.ts`), which the MCP `tidy_mermaid` tool calls too. Since

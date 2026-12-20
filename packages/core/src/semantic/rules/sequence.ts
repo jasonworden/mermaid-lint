@@ -1,3 +1,4 @@
+import { sequenceLinkSlip } from '../../fix.js';
 import type { Rule, RuleFinding } from '../types.js';
 
 /**
@@ -179,3 +180,35 @@ export const sequenceDuplicateParticipant: Rule = {
  * A method is any member line containing `(...)`. The signature key is
  * `name(params)` with internal whitespace collapsed.
  */
+
+/**
+ * A sequence `link` whose menu entry mermaid 12 and 13 get wrong: with no
+ * `@`, the whole text becomes the address and its first characters the
+ * label (`link A: Docs https://x.io` opens "Docs https://x.io" from an
+ * entry "Docs https://x."); with no blank before the `@`, the label loses
+ * its last character (`Docs@https://x.io` draws "Doc"); with nothing before
+ * the `@`, the entry is the text less its last character. `--fix` puts in
+ * the `@` or the blank where the address is plain (`sequenceLinkSlip`). A
+ * line is a `link` statement only as mermaid's lexer reads one, so a message
+ * from a participant named `link` is not.
+ */
+export const sequenceLinkLabelCut: Rule = {
+  id: 'sequence-link-label-cut',
+  appliesTo: (block) => block.type === 'sequenceDiagram',
+  evaluate: ({ lines }) => {
+    const findings: RuleFinding[] = [];
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].trimStart().startsWith('%%')) continue;
+      const slip = sequenceLinkSlip(lines[i]);
+      if (slip === null) continue;
+      const message =
+        slip.kind === 'no-at'
+          ? `this \`link\` has no \`@\` between its label and its address, so mermaid opens the whole text "${slip.text}" from a menu entry "${slip.drawn}". Write it as \`${slip.label ?? '<label>'} @ ${slip.label === undefined ? '<address>' : slip.text.slice(slip.label.length).trim()}\`.`
+          : slip.kind === 'no-label'
+            ? `this \`link\` has no label before its \`@\`, so mermaid draws its menu entry as "${slip.drawn}". Write a label before the \`@\`: \`<label> @ <address>\`.`
+            : `mermaid drops the character before the \`@\` from this \`link\`'s label, so its menu entry reads "${slip.drawn}" instead of "${slip.label}". Put a blank before the \`@\`.`;
+      findings.push({ message, line: i + 1 });
+    }
+    return findings;
+  },
+};

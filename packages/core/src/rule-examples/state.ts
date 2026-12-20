@@ -46,4 +46,14 @@ export const stateExamples = {
     [*] --> Pending
     Pending --> Paid`,
   },
+  'state-truncated-text': {
+    incorrect: `stateDiagram-v2
+    [*] --> Pending
+    Pending --> Paid
+    note right of Pending:awaiting card`,
+    correct: `stateDiagram-v2
+    [*] --> Pending
+    Pending --> Paid
+    note right of Pending: awaiting card`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;

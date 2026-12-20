@@ -1,8 +1,15 @@
+import type { RulesConfig } from '@mermaid-lint/core';
 import { loadCore } from './core.js';
 
 export interface FixOptions {
   /** Fence markers to recognize — the project config's `fences`. */
   fences?: ('backtick' | 'tilde')[];
+  /**
+   * The project config's `rules` and `semantic`: a rule-backed fix applies
+   * only where its rule would report, as diagnostics read them.
+   */
+  rules?: RulesConfig;
+  semantic?: boolean;
 }
 
 /**
@@ -16,7 +23,11 @@ export async function computeFix(
   text: string,
   opts: FixOptions = {},
 ): Promise<string | null> {
-  const { fixText } = await loadCore();
-  const fixed = fixText(text, { path, fences: opts.fences });
+  const { fixText, resolveRules } = await loadCore();
+  const fixed = fixText(text, {
+    path,
+    fences: opts.fences,
+    rules: resolveRules({ rules: opts.rules, semantic: opts.semantic }),
+  });
   return fixed === text ? null : fixed;
 }

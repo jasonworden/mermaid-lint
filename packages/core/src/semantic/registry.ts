@@ -1,4 +1,8 @@
-import { lowContrastStyle, requireAccTitle } from './rules/accessibility.js';
+import {
+  lowContrastStyle,
+  requireAccTitle,
+  unclosedAccDescr,
+} from './rules/accessibility.js';
 import {
   architectureDuplicateEdge,
   architectureNoEdges,
@@ -34,14 +38,18 @@ import {
 import {
   ganttDuplicateTaskId,
   ganttEmptySection,
+  ganttIgnoredExclude,
   ganttUndefinedDependency,
 } from './rules/gantt.js';
 import {
   clickTargetNotFound,
+  directionTextDropsLine,
   frontmatterMustBeFirst,
+  keywordCaseIgnored,
   noExperimental,
   preferFlowchart,
   requireDirection,
+  trailingCommentDrawn,
 } from './rules/general.js';
 import {
   gitgraphDuplicateCommitId,
@@ -100,12 +108,14 @@ import {
   noActivateWithoutDeactivate,
   preferExplicitParticipants,
   sequenceDuplicateParticipant,
+  sequenceLinkLabelCut,
 } from './rules/sequence.js';
 import {
   stateDuplicateState,
   stateDuplicateTransition,
   stateEmptyComposite,
   stateSelfTransition,
+  stateTruncatedText,
 } from './rules/state.js';
 import {
   timelineEmptyEvent,
@@ -259,4 +269,11 @@ export const RULES: Rule[] = [
   agentflowNodeSharesFlowId,
   requireAccTitle,
   lowContrastStyle,
+  directionTextDropsLine,
+  unclosedAccDescr,
+  trailingCommentDrawn,
+  stateTruncatedText,
+  ganttIgnoredExclude,
+  keywordCaseIgnored,
+  sequenceLinkLabelCut,
 ];

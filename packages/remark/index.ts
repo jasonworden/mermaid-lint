@@ -192,13 +192,24 @@ const remarkLintMermaid = lintRule<Root, Options>(
 export default remarkLintMermaid;
 
 /**
+ * Options for {@link remarkMermaidFix}: the lint rule's `strict` and `rules`,
+ * so a rule-backed fix applies only where the lint rule reports.
+ */
+export type FixOptions = Pick<Options, 'strict' | 'rules'>;
+
+/**
  * remark **fix** transformer for Mermaid blocks.
  *
  * Unlike {@link remarkLintMermaid} (which only reports), this is a plain
  * unified transformer that mutates the tree: it rewrites the body of every
  * `mermaid` code block in place via core's {@link fixBlockBody} — normalizing
  * flowchart/graph arrows (`->` → `-->`) and inserting missing sequence-message
- * colons, the same mechanical set `mermaid-lint --fix` applies.
+ * colons, the same mechanical set `mermaid-lint --fix` applies, and the
+ * corrections some semantic rules name (core's `FIXABLE_RULE_IDS`). A
+ * rule-backed fix applies only where the lint rule would report it with the
+ * same options: the rule is on in `rules`, at `error` unless `strict` is set
+ * (the lint rule reports warnings only in strict mode), and no suppression
+ * directive covers the line.
  *
  * remark has no lint-fixer API, so a "fix" can only take effect when remark
  * serializes the tree — i.e. when run with `remark --output` (or any pipeline
@@ -207,19 +218,27 @@ export default remarkLintMermaid;
  * introduces no new reformatting: it only changes the Mermaid fence bodies
  * within a serialization that was already going to happen.
  *
- * Compose it alongside the lint rule to both report and fix:
- * `remark().use(remarkLintMermaid).use(remarkMermaidFix)`.
+ * Compose it alongside the lint rule, with the same `strict` and `rules`, to
+ * both report and fix:
+ * `remark().use(remarkLintMermaid, opts).use(remarkMermaidFix, opts)`.
  *
- * The fix is mechanical-only and takes no options; it never alters diagram
- * meaning (semantic findings are left untouched) and is a no-op on valid or
- * non-mermaid blocks. It never formats either: the lint rule's `fmt` option
- * only reports, because formatting can change a block's line count.
+ * The fix is mechanical-only; it never alters diagram meaning (other semantic
+ * findings are left untouched) and is a no-op on valid or non-mermaid blocks.
+ * It never formats either: the lint rule's `fmt` option only reports, because
+ * formatting can change a block's line count.
  */
-export function remarkMermaidFix() {
-  return (tree: Root): void => {
+export function remarkMermaidFix(options: FixOptions = {}) {
+  const rules = resolveRules({ rules: options.rules });
+  const errorsOnly = !(options.strict ?? false);
+  return (tree: Root, file: { value?: unknown }): void => {
+    const fileDirectives = parseFileDirectives(String(file.value ?? ''));
     visit(tree, 'code', (node: Code) => {
       if (node.lang !== 'mermaid') return;
-      node.value = fixBlockBody(node.value);
+      node.value = fixBlockBody(node.value, {
+        rules,
+        errorsOnly,
+        fileDirectives,
+      });
     });
   };
 }

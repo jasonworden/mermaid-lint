@@ -175,3 +175,104 @@ describe('sequence-duplicate-participant rule', () => {
     expect(warnings[0].line).toBe(4);
   });
 });
+
+describe('sequence-link-label-cut rule', () => {
+  const rule = 'sequence-link-label-cut';
+  const find = (link: string, major = 13) =>
+    only(
+      block(
+        `sequenceDiagram\n  participant A\n  ${link}\n  A->>A: x`,
+        'sequenceDiagram',
+      ),
+      rule,
+      undefined,
+      major,
+    );
+
+  it('reports a link with no @ (warn)', () => {
+    const w = find('link A: Docs https://example.com');
+    expect(w.map((x) => [x.line, x.severity])).toEqual([[3, 'warn']]);
+    expect(w[0].message).toContain(
+      'opens the whole text "Docs https://example.com" from a menu entry "Docs https://example.c"',
+    );
+    expect(w[0].message).toContain('Write it as `Docs @ https://example.com`.');
+    expect(find('link A: https://example.com')[0].message).toContain(
+      '`<label> @ <address>`',
+    );
+  });
+
+  it('reports a link with no blank before its @', () => {
+    const w = find('LINK A: Docs@https://example.com');
+    expect(w[0].message).toContain('reads "Doc" instead of "Docs"');
+  });
+
+  it('reports a link with nothing before its @', () => {
+    const w = find('link A: @ https://example.com');
+    expect(w.map((x) => x.line)).toEqual([3]);
+    expect(w[0].message).toContain(
+      'draws its menu entry as "@ https://example.co"',
+    );
+  });
+
+  it('reads a message from a participant named link as a message', () => {
+    // mermaid's lexer reads `link` as the keyword only before a blank and a
+    // character outside `/\\+()<>:,;-`, so these are messages.
+    for (const line of [
+      'link ->> A: see https://x.io',
+      'link -) A: Visit@https://x.io',
+      'link->>A: see https://x.io',
+      'link --> A: see https://x.io',
+    ]) {
+      expect(
+        only(
+          block(
+            `sequenceDiagram\n  participant link\n  participant A\n  ${line}`,
+            'sequenceDiagram',
+          ),
+          rule,
+        ),
+        line,
+      ).toEqual([]);
+    }
+  });
+
+  it('accepts the fixed forms, links, comments and other types', () => {
+    for (const link of [
+      'link A: Docs @ https://example.com',
+      'link A:  Docs   @https://example.com',
+      'links A: {"Docs": "https://example.com"}',
+      '%% link A: Docs https://example.com',
+      'Note over A: link A: Docs https://example.com',
+    ]) {
+      expect(find(link), link).toEqual([]);
+    }
+    expect(
+      only(
+        block('flowchart LR\n  link A: Docs https://x.io', 'flowchart'),
+        rule,
+      ),
+    ).toEqual([]);
+  });
+
+  it('reads CRLF, frontmatter and mermaid 12', () => {
+    expect(
+      only(
+        block(
+          'sequenceDiagram\r\n  link A: Docs https://x.io\r\n',
+          'sequenceDiagram',
+        ),
+        rule,
+      )[0].message,
+    ).toContain('"Docs https://x.io"');
+    expect(
+      only(
+        block(
+          '---\ntitle: link A: x y\n---\nsequenceDiagram\n  link A: Docs https://x.io',
+          'sequenceDiagram',
+        ),
+        rule,
+      ).map((x) => x.line),
+    ).toEqual([5]);
+    expect(find('link A: Docs https://x.io', 12)).toHaveLength(1);
+  });
+});

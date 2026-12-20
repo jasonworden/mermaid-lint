@@ -387,6 +387,29 @@ describe('line citations in messages', () => {
     ).toEqual([[8, '5']]);
   });
 
+  it('cites the file lines unclosed-acc-descr names', async () => {
+    const text = [
+      '# Title',
+      '',
+      '```mermaid',
+      'stateDiagram-v2',
+      '  accDescr { Order flow',
+      '  state X {',
+      '    A --> B',
+      '  }',
+      '```',
+    ].join('\n');
+    const diags = await lintMarkdown('state.md', text);
+    expect(
+      diags
+        .filter((d) => d.ruleId === 'unclosed-acc-descr')
+        .map((d) => [
+          d.line,
+          [...d.message.matchAll(/line (\d+)/g)].map((m) => m[1]),
+        ]),
+    ).toEqual([[5, ['8', '6', '6']]]);
+  });
+
   it('cites the file lines the ZenUML participant rules name', async () => {
     const text = [
       '# Title',

@@ -40,4 +40,16 @@ export const ganttExamples = {
     section Launch
     Publish :after copy, 2d`,
   },
+  'gantt-ignored-exclude': {
+    incorrect: `gantt
+    dateFormat YYYY-MM-DD
+    excludes weekend
+    section Build
+    Write copy :copy, 2026-03-05, 5d`,
+    correct: `gantt
+    dateFormat YYYY-MM-DD
+    excludes weekends
+    section Build
+    Write copy :copy, 2026-03-05, 5d`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;

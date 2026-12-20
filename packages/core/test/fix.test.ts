@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fixBlockBody, fixText } from '../src/fix.js';
+import { FIXABLE_RULE_IDS, fixBlockBody, fixText } from '../src/fix.js';
+import { resolveRules } from '../src/rules.js';
 
 describe('fixText', () => {
   describe('unclosed fence', () => {
@@ -317,5 +318,273 @@ describe('fixText and a mermaid fence inside another fence', () => {
   it('leaves a diagram quoted in a tilde fence alone', () => {
     const input = '~~~~md\n```mermaid\nflowchart LR\n  A -> B\n```\n~~~~\n';
     expect(fixText(input)).toBe(input);
+  });
+});
+
+describe('state note colon (via fixBlockBody)', () => {
+  it('puts a space after a state note colon, keeping the line count', () => {
+    const body =
+      'stateDiagram-v2\n  A --> B\n  note left of A:hello\n  note right of B:x';
+    const fixed = fixBlockBody(body);
+    expect(fixed).toBe(
+      'stateDiagram-v2\n  A --> B\n  note left of A: hello\n  note right of B: x',
+    );
+    expect(fixed.split('\n')).toHaveLength(body.split('\n').length);
+    expect(fixBlockBody(fixed)).toBe(fixed);
+  });
+
+  it('keeps CRLF, comments, frontmatter and other types as they are', () => {
+    expect(fixBlockBody('stateDiagram\r\n  note left of A:hi\r\n')).toBe(
+      'stateDiagram\r\n  note left of A: hi\r\n',
+    );
+    for (const body of [
+      'stateDiagram-v2\n  %% note left of A:hi',
+      'stateDiagram-v2\n  state "d" as A : x : y',
+      'flowchart LR\n  note left of A:hi',
+    ]) {
+      expect(fixBlockBody(body)).toBe(body);
+    }
+    expect(
+      fixBlockBody(
+        '---\ntitle: note left of A:x\n---\nstateDiagram-v2\n  note left of A:hi',
+      ),
+    ).toBe(
+      '---\ntitle: note left of A:x\n---\nstateDiagram-v2\n  note left of A: hi',
+    );
+  });
+});
+
+describe('gantt excludes words (via fixBlockBody)', () => {
+  it('rewrites the words that mean one day only, keeping the rest', () => {
+    const body =
+      'gantt\n  dateFormat YYYY-MM-DD\n  excludes weekend, Sat sundays, satruday, 2024-01-05 %% weekend\n  T : 2024-01-04, 4d';
+    const fixed = fixBlockBody(body);
+    expect(fixed).toBe(
+      'gantt\n  dateFormat YYYY-MM-DD\n  excludes weekends, saturday sunday, satruday, 2024-01-05 %% weekend\n  T : 2024-01-04, 4d',
+    );
+    expect(fixed.split('\n')).toHaveLength(4);
+    expect(fixBlockBody(fixed)).toBe(fixed);
+  });
+
+  it('leaves CRLF, comments, frontmatter and other types alone', () => {
+    expect(fixBlockBody('gantt\r\n  excludes weekend\r\n')).toBe(
+      'gantt\r\n  excludes weekends\r\n',
+    );
+    for (const body of [
+      'gantt\n  %% excludes weekend',
+      'gantt\n  excludes weekends, friday',
+      'flowchart LR\n  excludes weekend',
+    ]) {
+      expect(fixBlockBody(body)).toBe(body);
+    }
+    expect(
+      fixBlockBody('---\ntitle: excludes weekend\n---\ngantt\n  excludes sun'),
+    ).toBe('---\ntitle: excludes weekend\n---\ngantt\n  excludes sunday');
+  });
+});
+
+describe('keyword case (via fixBlockBody)', () => {
+  it('rewrites the case of words mermaid reads in one case only', () => {
+    const cases: [string, string][] = [
+      [
+        '%%{INIT: {"theme": "forest"}}%%\nflowchart LR\n  A --> B',
+        '%%{init: {"theme": "forest"}}%%\nflowchart LR\n  A --> B',
+      ],
+      [
+        'xychart Horizontal\r\n  bar [1, 2]\r\n',
+        'xychart horizontal\r\n  bar [1, 2]\r\n',
+      ],
+      [
+        'C4Context\n  Person(a, "$BgColor=x", $BgColor="#f00", $Custom="y")',
+        'C4Context\n  Person(a, "$BgColor=x", $bgColor="#f00", $Custom="y")',
+      ],
+      [
+        'venn-beta\n  set A["Fill: x"]\n  style A Fill: #f00, Color: red',
+        'venn-beta\n  set A["Fill: x"]\n  style A fill: #f00, color: red',
+      ],
+      [
+        '---\ntitle: "%%{INIT: x}%%"\n---\n%%{INIT: {}}%%\nflowchart LR\n  A',
+        '---\ntitle: "%%{INIT: x}%%"\n---\n%%{init: {}}%%\nflowchart LR\n  A',
+      ],
+    ];
+    for (const [body, expected] of cases) {
+      const fixed = fixBlockBody(body);
+      expect(fixed, body).toBe(expected);
+      expect(fixed.split('\n')).toHaveLength(body.split('\n').length);
+      expect(fixBlockBody(fixed)).toBe(fixed);
+    }
+    for (const body of [
+      'flowchart LR\n  A\n  style A Fill:#f00',
+      'xychart Vertical\n  bar [1]',
+      '%% %%{INIT: x}%% is a comment\nflowchart LR\n  A',
+    ]) {
+      expect(fixBlockBody(body), body).toBe(body);
+    }
+  });
+});
+
+describe('sequence link @ (via fixBlockBody)', () => {
+  it('puts in the @, or a blank before it, where the address is plain', () => {
+    const cases: [string, string][] = [
+      [
+        'link A: Docs https://example.com',
+        'link A: Docs @ https://example.com',
+      ],
+      ['link A: Run book /docs/run', 'link A: Run book @ /docs/run'],
+      ['LINK A: Docs@https://example.com', 'LINK A: Docs @https://example.com'],
+    ];
+    for (const [line, expected] of cases) {
+      const body = `sequenceDiagram\n  participant A\n  ${line}`;
+      const fixed = fixBlockBody(body);
+      expect(fixed, line).toBe(
+        `sequenceDiagram\n  participant A\n  ${expected}`,
+      );
+      expect(fixBlockBody(fixed)).toBe(fixed);
+    }
+    for (const line of [
+      'link A: https://example.com',
+      'link A: @ https://example.com',
+      'link ->> A: see https://example.com',
+      'link -) A: Visit@https://example.com',
+      'link A: Docs example.com',
+      'link A: Docs @ https://example.com',
+      '%% link A: Docs https://example.com',
+      'links A: {"Docs": "https://example.com"}',
+    ]) {
+      const body = `sequenceDiagram\n  participant A\n  ${line}`;
+      expect(fixBlockBody(body), line).toBe(body);
+    }
+    expect(
+      fixBlockBody('sequenceDiagram\r\n  link A: Docs https://x.io\r\n'),
+    ).toBe('sequenceDiagram\r\n  link A: Docs @ https://x.io\r\n');
+  });
+});
+
+describe('rule-backed fixes follow their rule', () => {
+  const INIT = '%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n  A -> B';
+  const NOTE = 'stateDiagram-v2\n  A --> B\n  note left of A:hi';
+
+  it('names the rules with a fix', () => {
+    expect([...FIXABLE_RULE_IDS].sort()).toEqual([
+      'gantt-ignored-exclude',
+      'keyword-case-ignored',
+      'sequence-link-label-cut',
+      'state-truncated-text',
+    ]);
+  });
+
+  it('applies them under the default rule set when given no options', () => {
+    expect(fixBlockBody(INIT)).toBe(
+      '%%{init: {"theme":"forest"}}%%\nflowchart LR\n  A --> B',
+    );
+    expect(fixBlockBody(NOTE)).toBe(
+      'stateDiagram-v2\n  A --> B\n  note left of A: hi',
+    );
+  });
+
+  it('leaves them out for a rule that is off, keeping the syntax fixes', () => {
+    const rules = resolveRules({ rules: { 'keyword-case-ignored': 'off' } });
+    expect(fixBlockBody(INIT, { rules })).toBe(
+      '%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n  A --> B',
+    );
+    expect(
+      fixBlockBody(INIT, { rules: resolveRules({ semantic: false }) }),
+    ).toBe('%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n  A --> B');
+    expect(fixText(`\`\`\`mermaid\n${INIT}\n\`\`\`\n`, { rules })).toBe(
+      '```mermaid\n%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n  A --> B\n```\n',
+    );
+    expect(fixText(`${INIT}\n`, { path: 'a.mmd', rules })).toBe(
+      '%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n  A --> B\n',
+    );
+  });
+
+  it('leaves them out on a line a directive suppresses', () => {
+    const nextLine =
+      'stateDiagram-v2\n  A --> B\n  %% mermaid-lint-disable-next-line state-truncated-text: meant\n  note left of A:hi\n  note right of B:yo';
+    expect(fixBlockBody(nextLine)).toBe(nextLine.replace('B:yo', 'B: yo'));
+    const range =
+      'stateDiagram-v2\n  %% mermaid-lint-disable state-truncated-text: meant\n  note left of A:hi\n  %% mermaid-lint-enable state-truncated-text\n  note right of B:yo';
+    expect(fixBlockBody(range)).toBe(range.replace('B:yo', 'B: yo'));
+    // A directive naming another rule holds nothing back.
+    const other =
+      'stateDiagram-v2\n  %% mermaid-lint-disable-next-line state-self-transition: meant\n  note left of A:hi';
+    expect(fixBlockBody(other)).toBe(other.replace('A:hi', 'A: hi'));
+    // A Markdown file-scope directive, read by fixText.
+    const md = `<!-- mermaid-lint-disable-file state-truncated-text: meant -->\n\n\`\`\`mermaid\n${NOTE}\n\`\`\`\n`;
+    expect(fixText(md)).toBe(md);
+  });
+
+  it('applies only error-severity rules with errorsOnly', () => {
+    expect(fixBlockBody(INIT, { errorsOnly: true })).toBe(
+      '%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n  A --> B',
+    );
+    expect(fixBlockBody(NOTE, { errorsOnly: true })).toBe(
+      'stateDiagram-v2\n  A --> B\n  note left of A: hi',
+    );
+  });
+
+  it('applies the rule-backed fixes alone with syntax off', () => {
+    expect(fixBlockBody(INIT, { syntax: false })).toBe(
+      '%%{init: {"theme":"forest"}}%%\nflowchart LR\n  A -> B',
+    );
+  });
+});
+
+describe('rule-backed fixes read the type and the lines their rule reads', () => {
+  it('reads a keyword without its -beta as the rules do', () => {
+    // `venn` is `venn-beta` to the rules, and to their fixes.
+    expect(fixBlockBody('venn\n  set A\n  style A Fill:red\n')).toBe(
+      'venn\n  set A\n  style A fill:red\n',
+    );
+  });
+
+  it('leaves a state note with a second colon to the syntax error', () => {
+    const body = 'stateDiagram-v2\n  A --> B\n  note right of A:12:30';
+    expect(fixBlockBody(body)).toBe(body);
+  });
+
+  const host = (inner: string) =>
+    `flowchart LR\n  A --> chart\n  mermaid chart {\n${inner}\n  }\n  B -> C\n`;
+
+  it("fixes an embedded diagram with its own type's fixes, at the host's lines", () => {
+    expect(
+      fixBlockBody(
+        host('    stateDiagram-v2\n      X --> Y\n      note left of X:hi'),
+      ),
+    ).toBe(
+      host(
+        '    stateDiagram-v2\n      X --> Y\n      note left of X: hi',
+      ).replace('B -> C', 'B --> C'),
+    );
+    // A flowchart inside a state diagram gets the arrow fix.
+    expect(
+      fixBlockBody(
+        'stateDiagram-v2\n  A --> chart\n  mermaid chart {\n    flowchart LR\n      M -> N\n  }\n',
+      ),
+    ).toBe(
+      'stateDiagram-v2\n  A --> chart\n  mermaid chart {\n    flowchart LR\n      M --> N\n  }\n',
+    );
+  });
+
+  it("never gives an embedded diagram its host's fixes", () => {
+    // `P->Q` is a sequence arrow, not a flowchart one.
+    const body = host('    sequenceDiagram\n      P->Q: hi');
+    expect(fixBlockBody(body)).toBe(body.replace('B -> C', 'B --> C'));
+  });
+
+  it('honors a directive inside an embedded diagram, and leaves a folded one alone', () => {
+    const suppressed = host(
+      '    stateDiagram-v2\n      %% mermaid-lint-disable-next-line state-truncated-text: meant\n      note left of X:hi',
+    );
+    expect(fixBlockBody(suppressed)).toBe(
+      suppressed.replace('B -> C', 'B --> C'),
+    );
+    const folded = `${host('    stateDiagram-v2\n      note left of X:hi')}  chart@{ view: collapsed }\n`;
+    expect(fixBlockBody(folded)).toBe(folded.replace('B -> C', 'B --> C'));
+  });
+
+  it('reads no embedded diagram on mermaid 12', () => {
+    const body = host('    sequenceDiagram\n      P->Q: hi');
+    expect(fixBlockBody(body, { major: 12 })).toContain('P-->Q');
   });
 });

@@ -119,9 +119,10 @@ Applies mermaid-lint's autofixer and returns the corrected text. It makes exactl
 
 - flowchart `->` arrows become `-->`;
 - a sequence message missing its colon gets one (`Alice->>Bob hello` becomes `Alice->>Bob: hello`);
-- a `mermaid` fence left open is closed at the end of the document.
+- a `mermaid` fence left open is closed at the end of the document;
+- the fixes of four semantic rules (`state-truncated-text`, `gantt-ignored-exclude`, `keyword-case-ignored`, `sequence-link-label-cut`), each only where its rule would report: not where the config sets the rule `off`, and not on a line a suppression directive covers for it.
 
-`%%` comments and frontmatter are left alone. These are the errors `validate_mermaid` marks `fixable: true`.
+`%%` comments and frontmatter are left alone. The first three are the errors `validate_mermaid` marks `fixable: true`; a rule-backed fix is reported with its rule's warning.
 
 | Input | Type | Description |
 | --- | --- | --- |

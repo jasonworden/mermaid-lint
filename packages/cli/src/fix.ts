@@ -4,6 +4,7 @@ import chalk from 'chalk';
 import { parseArgs } from './args.js';
 import { DIFF_STYLE, unifiedDiff } from './diff.js';
 import { lintContent } from './lint-file.js';
+import { mermaidMajor } from './machine-report.js';
 import { prepareRun } from './setup.js';
 import {
   createFindingCounts,
@@ -110,7 +111,14 @@ export async function runFix(argv: string[]): Promise<number> {
     text: string,
     write: ((result: string) => void) | undefined,
   ) => {
-    const report = fixAndFormat(text, { path, fences, indent });
+    // A rule-backed fix follows its rule, as the lint after it reads it.
+    const report = fixAndFormat(text, {
+      path,
+      fences,
+      indent,
+      rules,
+      major: mermaidMajor({ mermaid, render }),
+    });
     unformatted += report.skipped.length;
     if (!quiet) {
       for (const { line, reason } of report.skipped) {

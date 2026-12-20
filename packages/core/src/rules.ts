@@ -69,6 +69,7 @@ export type RuleId =
   | 'no-activate-without-deactivate'
   | 'prefer-explicit-participants'
   | 'sequence-duplicate-participant'
+  | 'sequence-link-label-cut'
   | 'class-duplicate-class'
   | 'no-duplicate-methods'
   | 'pie-duplicate-label'
@@ -78,12 +79,14 @@ export type RuleId =
   | 'state-duplicate-transition'
   | 'state-empty-composite'
   | 'state-self-transition'
+  | 'state-truncated-text'
   | 'er-duplicate-attribute'
   | 'er-duplicate-entity'
   | 'er-standalone-entity'
   | 'gantt-duplicate-task-id'
   | 'gantt-undefined-dependency'
   | 'gantt-empty-section'
+  | 'gantt-ignored-exclude'
   | 'requirement-duplicate-name'
   | 'requirement-duplicate-id'
   | 'requirement-undefined-reference'
@@ -137,6 +140,9 @@ export type RuleId =
   | 'suppression-unused'
   | 'suppression-malformed'
   | 'click-target-not-found'
+  | 'direction-text-drops-line'
+  | 'trailing-comment-drawn'
+  | 'keyword-case-ignored'
   | 'railroad-duplicate-rule'
   | 'zenuml-late-alias'
   | 'zenuml-empty-group'
@@ -146,6 +152,7 @@ export type RuleId =
   | 'embedded-config-ignored'
   | 'require-acc-title'
   | 'low-contrast-style'
+  | 'unclosed-acc-descr'
   | 'mermaid-warnings';
 
 /**
@@ -230,6 +237,10 @@ export type RuleDocsScope =
   | 'flowchart / graph'
   | 'flowchart / graph / gantt'
   | 'flowchart / graph / swimlane-beta / agentflow'
+  | 'all (`%%{init}%%`) / xychart-beta / C4Context / venn-beta'
+  | 'sequenceDiagram / classDiagram / stateDiagram / mindmap / kanban / journey / timeline / ishikawa-beta / block-beta / gantt / quadrantChart / C4Context / requirementDiagram / zenuml'
+  | 'flowchart / graph / swimlane-beta / agentflow / sequenceDiagram / stateDiagram / requirementDiagram / radar-beta / xychart-beta'
+  | 'flowchart / graph / swimlane-beta / agentflow / classDiagram / stateDiagram / erDiagram'
   | 'gantt'
   | 'gitGraph'
   | 'graph'
@@ -930,6 +941,12 @@ export const RULE_METADATA = {
       'The same participant or actor id declared more than once; ordering and labels become ambiguous',
     docsScope: 'sequenceDiagram',
   },
+  'sequence-link-label-cut': {
+    defaultSeverity: 'warn',
+    description:
+      'A `link` with no `@` (mermaid 12 and 13 open the whole text and cut the label), no blank before its `@` (the label loses a character) or no label before it. `--fix` adds the `@` or the blank where the address is plain',
+    docsScope: 'sequenceDiagram',
+  },
   'class-duplicate-class': {
     defaultSeverity: 'warn',
     description:
@@ -983,6 +1000,12 @@ export const RULE_METADATA = {
       'A state with a transition to itself (`A --> A`). Off by default because self-transitions are valid and common in state machines',
     docsScope: 'stateDiagram',
   },
+  'state-truncated-text': {
+    defaultSeverity: 'error',
+    description:
+      'Text mermaid 12 and 13 cut from a state diagram: the first character of `note left of A:text` (no blank after the `:`; `--fix` adds one), or what follows a second `:` in `state "d" as A : x : y`',
+    docsScope: 'stateDiagram',
+  },
   'er-duplicate-attribute': {
     defaultSeverity: 'warn',
     description:
@@ -1017,6 +1040,12 @@ export const RULE_METADATA = {
     defaultSeverity: 'warn',
     description:
       'A `section` with no tasks; renders as an empty section header',
+    docsScope: 'gantt',
+  },
+  'gantt-ignored-exclude': {
+    defaultSeverity: 'warn',
+    description:
+      'A word in `excludes` that mermaid 12 and 13 ignore (`weekend`, `sat`, `sundays`, a misspelling): they read only `weekends`, full day names and dates. `--fix` rewrites the words that can mean one day only',
     docsScope: 'gantt',
   },
   'requirement-duplicate-name': {
@@ -1349,6 +1378,26 @@ export const RULE_METADATA = {
       'A `click` statement whose target is a local relative file path that does not exist relative to the containing file',
     docsScope: 'flowchart / graph / gantt',
   },
+  'direction-text-drops-line': {
+    defaultSeverity: 'error',
+    description:
+      'A line with `direction LR` (or TB, BT, RL, TD) in its text: a label, a note or a trailing comment. mermaid 12 and 13 read the whole line as a direction statement, so nothing on it is drawn, and it sets the direction of its subgraph, or of a class, state or ER diagram',
+    docsScope:
+      'flowchart / graph / swimlane-beta / agentflow / classDiagram / stateDiagram / erDiagram',
+  },
+  'trailing-comment-drawn': {
+    defaultSeverity: 'warn',
+    description:
+      'A `%%` comment, after a blank, following a statement whose text runs to the end of the line (a sequence message, a class member, a state label, a mindmap node, a journey or timeline line, ...); mermaid 12 and 13 draw the comment as part of the text, or after a class relation join it to the next line',
+    docsScope:
+      'sequenceDiagram / classDiagram / stateDiagram / mindmap / kanban / journey / timeline / ishikawa-beta / block-beta / gantt / quadrantChart / C4Context / requirementDiagram / zenuml',
+  },
+  'keyword-case-ignored': {
+    defaultSeverity: 'warn',
+    description:
+      'A word mermaid 12 and 13 read in one case only, written in another, which they ignore without a word: `%%{INIT: ...}%%`, `xychart Horizontal`, a C4 `$BgColor=` argument, a venn `style A Fill:` key. `--fix` rewrites the case',
+    docsScope: 'all (`%%{init}%%`) / xychart-beta / C4Context / venn-beta',
+  },
   'railroad-duplicate-rule': {
     defaultSeverity: 'warn',
     description:
@@ -1415,6 +1464,13 @@ export const RULE_METADATA = {
       'A `classDef` or `style` setting both `fill` and `color` with a contrast below 4.5:1 (WCAG AA); the label is hard to read',
     docsScope:
       'flowchart / graph / classDiagram / stateDiagram / erDiagram / requirementDiagram / block-beta / treemap-beta / swimlane-beta / usecase-beta / agentflow',
+  },
+  'unclosed-acc-descr': {
+    defaultSeverity: 'error',
+    description:
+      "An `accDescr {` that a later block's `}` closes, or (flowchart, sequence, state, xychart) that is never closed; mermaid 12 and 13 read the lines up to that `}` as description text, or draw nothing after the block. On mermaid 13 an xychart reports the unclosed block itself (`XYCHART_UNCLOSED_DESCRIPTION`), so it is checked there on 12 only",
+    docsScope:
+      'flowchart / graph / swimlane-beta / agentflow / sequenceDiagram / stateDiagram / requirementDiagram / radar-beta / xychart-beta',
   },
   // Raised by `validate13.ts` from what mermaid 13 itself returns, not by a
   // rule under `semantic/rules/`, so it reports nothing on mermaid 12.
