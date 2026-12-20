@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { AstroIntegration } from 'astro';
 import { groupPages } from './group-pages.js';
 import { PAGES } from './manifest.js';
-import { legacyRedirects } from './redirects.js';
+import { legacyRedirects, removedRuleRedirects } from './redirects.js';
 import { rulePages } from './rule-pages.js';
 import { syncContent } from './sync.js';
 
@@ -11,7 +11,8 @@ import { syncContent } from './sync.js';
  * Generates the docs pages from the repo's Markdown, one page per rule from
  * core's rule data, one page per rule group (core's `RULE_GROUPS`, with each
  * type's row of `docs/diagram-types.md`), and writes the `_redirects` file that sends the
- * Docs topic's old URLs to `/docs/` (see redirects.ts). Paths come from Astro's
+ * Docs topic's old URLs to `/docs/` and each removed rule's page to the
+ * Removed rules section (see redirects.ts). Paths come from Astro's
  * resolved project root rather than `import.meta.url`, which Vite changes when
  * it bundles `astro.config.ts`.
  */
@@ -37,7 +38,7 @@ export function contentSync(): AstroIntegration {
       'astro:build:done': ({ dir }) => {
         writeFileSync(
           fileURLToPath(new URL('_redirects', dir)),
-          legacyRedirects(),
+          legacyRedirects() + removedRuleRedirects(),
         );
       },
       'astro:server:setup': ({ server, logger }) => {

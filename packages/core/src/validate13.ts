@@ -11,12 +11,11 @@ import { locateHeader } from './header.js';
 import type { Mermaid13Handle, MermaidLike } from './mermaid-types.js';
 import {
   type MermaidWarningId,
+  RULE_DEFAULTS,
   type ResolvedRules,
   type RuleId,
-  defaultSeverityOn,
   mermaidWarningSeverity,
   resolveRules,
-  severityOn,
 } from './rules.js';
 import {
   EMBED_AFTER_SEMICOLON,
@@ -369,30 +368,24 @@ function assignContext(
 
 /**
  * Where a warning mermaid 13 returns names a defect one of mermaid-lint's own
- * rules reports. The key is mermaid's code, or the code, a space and the word
- * at the start of the occurrence where one code covers two rules
- * (`VENN_DUPLICATE` starts on a repeated `set` or a repeated `union`
- * statement, the word in lower case); the value is the rule.
+ * rules reports. The key is mermaid's code; the value is the rule.
  *
  * Each occurrence of a mapped warning (the warning itself and each later
  * `related` entry; see `positionedWarnings`) is dropped when that rule
  * reported a finding on the occurrence's body line of the same block, so one
  * defect is reported once. Anywhere else it is reported: the rule is `off`,
- * does not run on the major, did not report that line, or its finding there
+ * did not report that line, or its finding there
  * was suppressed by a directive (a directive naming the code,
  * `mermaid-warnings`, or `all` still suppresses the occurrence). So a
- * code can be listed though it covers inputs the rule does not flag: a
- * wardley link from a component to itself is `WARDLEY_LINK_DROPPED` and no
- * finding of `wardley-undefined-component`, so the warning reports it.
+ * code can be listed though it covers inputs the rule does not flag.
  *
- * A rule whose every finding mermaid 13 reports too is `off` by default on 13
- * (`offByDefaultOn` in `rules.ts`), so by default the warning is the report.
- * Its entry stays: a user who turns the rule on gets the rule's finding, and
- * the warning is still dropped on its line.
+ * A rule whose every finding mermaid reports too is no rule any more: seven
+ * were removed for that (`REMOVED_RULES` in `rules.ts`), and the warning is
+ * the report.
  *
  * `SANKEY_INVALID_VALUE` and `VENN_INVALID_SIZE` are not listed, though they
- * name what `sankey-non-positive-value` and `venn-non-positive-size` report on
- * mermaid 12: on 13 those rules report a zero alone, which mermaid accepts
+ * name what `sankey-non-positive-value` and `venn-non-positive-size` once
+ * reported: those rules report a zero alone, which mermaid accepts
  * without a warning, so the two never report the same defect. An entry would
  * only drop a warning about another statement on the rule's line
  * (`set A: 0 set B: -1` is two defects on one line).
@@ -408,21 +401,25 @@ function assignContext(
  */
 export const MERMAID_WARNING_OVERLAPS: Readonly<Record<string, RuleId>> = {
   EVENTMODELING_INVALID_SOURCE: 'eventmodeling-invalid-flow',
-  EVENTMODELING_UNKNOWN_SOURCE: 'eventmodeling-undefined-frame',
   GIT_DUPLICATE_ID: 'gitgraph-duplicate-commit-id',
   PIE_DUPLICATE_SLICE: 'pie-duplicate-label',
   RADAR_CURVE_SKIPPED: 'radar-curve-length-mismatch',
-  RAILROAD_DUPLICATE_RULE: 'railroad-duplicate-rule',
   REQUIREMENT_DUPLICATE: 'requirement-duplicate-name',
-  REQUIREMENT_UNKNOWN_NODE: 'requirement-undefined-reference',
-  'VENN_DUPLICATE set': 'venn-duplicate-set',
-  'VENN_DUPLICATE union': 'venn-duplicate-union',
   REQUIREMENT_SHARED_NAME: 'requirement-duplicate-name',
-  VENN_EMPTY: 'venn-no-sets',
-  WARDLEY_EVOLVE_PIPELINE_COMPONENT: 'wardley-undefined-component',
-  WARDLEY_LINK_DROPPED: 'wardley-undefined-component',
-  WARDLEY_UNKNOWN_TARGET: 'wardley-undefined-component',
 };
+
+/**
+ * The mermaid warning codes reported as errors by default: each names a
+ * defect that leaves out what the author wrote and can only be a mistake,
+ * and was an `error` rule of mermaid-lint's own before mermaid reported it
+ * (see `REMOVED_RULES`). A `rules` entry for the
+ * code itself sets another severity; `mermaid-warnings: 'off'` turns it off
+ * with the rest.
+ */
+const ERROR_CODES: ReadonlySet<string> = new Set([
+  'EVENTMODELING_UNKNOWN_SOURCE',
+  'VENN_EMPTY',
+]);
 
 /**
  * {@link MERMAID_WARNING_OVERLAPS} for a warning a render returns with no
@@ -440,7 +437,7 @@ export const MERMAID_WARNING_OVERLAPS: Readonly<Record<string, RuleId>> = {
  *   (`gantt-undefined-dependency`).
  * - `JOURNEY_SCORE`: a score outside 0 to 5 (`journey-score-out-of-range`).
  * - `VENN_ZERO_SET`: a set of size 0 (`venn-non-positive-size`, which
- *   reports a zero alone on 13).
+ *   reports a zero alone).
  * - `XYCHART_MISSING_VALUE`: a series shorter than the axis
  *   (`xychart-series-length-mismatch`).
  *
@@ -453,27 +450,6 @@ const RANGELESS_OVERLAPS: Readonly<Record<string, RuleId>> = {
   VENN_ZERO_SET: 'venn-non-positive-size',
   XYCHART_MISSING_VALUE: 'xychart-series-length-mismatch',
 };
-
-/**
- * The mermaid 13 warning ids that report what `ruleId` reports, one per code
- * {@link MERMAID_WARNING_OVERLAPS} maps to the rule, in that table's order;
- * empty for a rule no code overlaps. A rule that is `off` by default on
- * mermaid 13 and has one is a rule mermaid 13 reports in its place
- * (`venn-no-sets` is `mermaid/VENN_EMPTY` there); the integrations whose
- * shared pass runs every rule leave such a rule at its default, so the
- * warning is what reports the defect.
- *
- * @param ruleId - A semantic rule id.
- * @public
- */
-export function overlappingMermaidWarnings(
-  ruleId: RuleId,
-): readonly MermaidWarningId[] {
-  const ids = Object.entries(MERMAID_WARNING_OVERLAPS)
-    .filter(([, rule]) => rule === ruleId)
-    .map(([key]): MermaidWarningId => `mermaid/${key.split(' ')[0]}`);
-  return [...new Set(ids)];
-}
 
 /**
  * Whether a finding of `ruleId` can stand in for a mermaid 13 warning, so that
@@ -494,20 +470,10 @@ export function coversMermaidWarnings(ruleId: RuleId): boolean {
 }
 
 /** The rule of mermaid-lint's own that reports what `warning` names, if any. */
-function overlappingRule(
-  warning: Mermaid13Warning,
-  lines: readonly string[],
-): RuleId | undefined {
-  if (warning.rangeless) return RANGELESS_OVERLAPS[warning.code];
-  // mermaid reads a keyword in any case (`SET A`), so the word is lowered.
-  const word = (lines[warning.line - 1] ?? '')
-    .slice(warning.col - 1)
-    .match(/^\S+/)?.[0]
-    .toLowerCase();
-  return (
-    MERMAID_WARNING_OVERLAPS[`${warning.code} ${word}`] ??
-    MERMAID_WARNING_OVERLAPS[warning.code]
-  );
+function overlappingRule(warning: Mermaid13Warning): RuleId | undefined {
+  return warning.rangeless
+    ? RANGELESS_OVERLAPS[warning.code]
+    : MERMAID_WARNING_OVERLAPS[warning.code];
 }
 
 /**
@@ -564,30 +530,28 @@ function namesAllOf(
  */
 export function mermaidWarningFindings(
   warnings: readonly Mermaid13Warning[],
-  body: string,
   rules: ResolvedRules,
   index: SuppressionIndex,
   reported: readonly SemanticWarning[],
 ): SemanticWarning[] {
   if (warnings.length === 0) return [];
-  const lines = body.split('\n');
   const out: SemanticWarning[] = [];
   const seen = new Set<string>();
   for (const w of warnings) {
     const id: MermaidWarningId = `mermaid/${w.code}`;
-    const own = overlappingRule(w, lines);
+    const own = overlappingRule(w);
     let severity = mermaidWarningSeverity(rules, id);
     if (severity === 'off') continue;
-    // A code that stands in for a rule whose default is `error` keeps that
-    // severity, so the defect still fails a run without `strict` (and the
-    // adapters that show errors only still show it). A setting for the code
-    // itself wins.
+    // A code in `ERROR_CODES`, and one that stands in for a rule whose
+    // default is `error` and that is turned off, is an error, so the defect
+    // still fails a run without `strict` (and the adapters that show errors
+    // only still show it). A setting for the code itself wins.
     if (
       rules[id] === undefined &&
-      own !== undefined &&
-      severityOn(rules, own, 13) === 'off' &&
-      // The rule's default where it is on: mermaid 12's.
-      defaultSeverityOn(own, 12) === 'error'
+      (ERROR_CODES.has(w.code) ||
+        (own !== undefined &&
+          rules[own] === 'off' &&
+          RULE_DEFAULTS[own] === 'error'))
     ) {
       severity = 'error';
     }
@@ -973,7 +937,7 @@ function placeInHost(
   if (error.structural || !mayEmbed(body)) return error;
   const lines = body.split('\n');
   const afterSemicolon = EMBED_AFTER_SEMICOLON.has(
-    ruleDiagramType(detectDiagramType(body), 13),
+    ruleDiagramType(detectDiagramType(body)),
   );
   for (const embed of findEmbeddedDiagrams(lines, afterSemicolon)) {
     let thrown: unknown;

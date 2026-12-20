@@ -20,13 +20,4 @@ Salary,Rent,1200`,
 Salary,Rent,1200
 Salary,Savings,600`,
   },
-  'sankey-self-loop': {
-    incorrect: `sankey-beta
-Salary,Savings,600
-Savings,Savings,50
-Savings,Vacation,300`,
-    correct: `sankey-beta
-Salary,Savings,600
-Savings,Vacation,300`,
-  },
 } satisfies Partial<Record<RuleId, RuleExample>>;

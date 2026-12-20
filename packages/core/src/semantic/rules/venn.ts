@@ -62,7 +62,7 @@ function isVenn(block: Block): boolean {
  * list of `line`s and `line` is `statement | NEWLINE` — a newline is a line of
  * its own, not a statement terminator — so several statements may share one
  * physical line. `set A set B` really does declare two sets, and `set A set A`
- * really is the duplicate `venn-duplicate-set` exists for. Hence the inner
+ * really is a duplicate (`mermaid/VENN_DUPLICATE`). Hence the inner
  * loop, which keeps reading statements until the line stops yielding them.
  *
  * A line that does not *open* with `set` or `union` is skipped whole rather
@@ -135,56 +135,22 @@ function parseVennStatements(
   return statements;
 }
 
-export const vennDuplicateSet: Rule = {
-  id: 'venn-duplicate-set',
-  appliesTo: isVenn,
-  evaluate: ({ lines, headerLine, fileLine }) => {
-    const seen = new Map<string, number>();
-    const findings: RuleFinding[] = [];
-
-    for (const statement of parseVennStatements(lines, headerLine)) {
-      if (statement.kind !== 'set') continue;
-      const id = statement.identifiers[0];
-      const first = seen.get(id);
-      if (first === undefined) {
-        seen.set(id, statement.line);
-        continue;
-      }
-      findings.push({
-        message: `venn set \`${id}\` is declared more than once (first on line ${fileLine(first)}); Mermaid adds a second circle coincident with the first rather than replacing it, and both draw the last label, so an earlier one never renders.`,
-        line: statement.line,
-      });
-    }
-
-    return findings;
-  },
-};
-
 export const vennNonPositiveSize: Rule = {
   id: 'venn-non-positive-size',
   appliesTo: isVenn,
-  evaluate: ({ lines, headerLine, major }) =>
+  evaluate: ({ lines, headerLine }) =>
     parseVennStatements(lines, headerLine)
-      // mermaid 13 warns about a negative size itself (`VENN_INVALID_SIZE`)
-      // and draws a 0 silently, so there a size of exactly 0 (`-0`, `+0` and
-      // `0.0` included, each probed on mermaid 13.0.0) is the one reported.
-      .filter(
-        (statement) =>
-          statement.size !== null &&
-          (major >= 13 ? statement.size === 0 : statement.size <= 0),
-      )
+      // mermaid warns about a negative size itself (`VENN_INVALID_SIZE`) and
+      // draws a 0 silently, so a size of exactly 0 (`-0`, `+0` and `0.0`
+      // included, each probed on mermaid 13.0.0) is the one reported.
+      .filter((statement) => statement.size === 0)
       .map((statement) => {
         // Only the consequence differs between the two kinds; the subject
         // reads the same, since a `set` always carries exactly one identifier.
-        // On mermaid 13 the size is 0; mermaid 12 uses a negative one as is.
         const consequence =
           statement.kind === 'set'
-            ? major >= 13
-              ? 'a size of 0 removes the set and every intersection over it from the diagram.'
-              : 'a size of 0 removes the set and every intersection over it from the diagram, and a negative one distorts the layout.'
-            : major >= 13
-              ? 'venn areas should be greater than 0, and mermaid 13 draws the sets without this overlap.'
-              : 'venn areas should be greater than 0, and a negative one throws out of the layout so nothing renders.';
+            ? 'a size of 0 removes the set and every intersection over it from the diagram.'
+            : 'venn areas should be greater than 0, and mermaid 13 draws the sets without this overlap.';
         return {
           message: `venn ${statement.kind} \`${statement.identifiers.join(', ')}\` has a non-positive size (${statement.size}); ${consequence}`,
           line: statement.line,
@@ -239,69 +205,6 @@ export const vennSelfUnion: Rule = {
       if (repeated === undefined) continue;
       findings.push({
         message: `venn union names \`${repeated}\` more than once; Mermaid does not deduplicate the list, so the set is intersected with itself and draws a spurious extra region.`,
-        line: statement.line,
-      });
-    }
-
-    return findings;
-  },
-};
-
-export const vennNoSets: Rule = {
-  id: 'venn-no-sets',
-  appliesTo: isVenn,
-  evaluate: ({ lines, headerLine, major }) => {
-    const declaresSet = parseVennStatements(lines, headerLine).some(
-      (statement) => statement.kind === 'set',
-    );
-    if (declaresSet) return [];
-    // A `union` without a declared set never reaches here — mermaid's
-    // `validateUnionIdentifiers` throws in the syntax pass — so an empty `set`
-    // list means the body carries no venn data at all.
-    return [
-      {
-        message:
-          major >= 13
-            ? 'venn-beta declares no set, so mermaid 13 draws its title alone. Add at least one `set` statement.'
-            : 'venn-beta declares no set, so nothing renders: Mermaid throws `Cannot read properties of undefined` on an empty diagram rather than drawing an empty frame. Add at least one `set` statement.',
-        line: headerLine,
-      },
-    ];
-  },
-};
-
-export const vennDuplicateUnion: Rule = {
-  id: 'venn-duplicate-union',
-  appliesTo: isVenn,
-  evaluate: ({ lines, headerLine, fileLine }) => {
-    const seen = new Map<string, number>();
-    const findings: RuleFinding[] = [];
-
-    for (const statement of parseVennStatements(lines, headerLine)) {
-      if (statement.kind !== 'union') continue;
-      // Sorted before keying because `addSubsetData` sorts too, which is what
-      // makes `union B, A` the same subset as `union A, B`. A plain sort, on a
-      // copy: identifiers are compared by code unit and case-sensitively, the
-      // way mermaid compares them, and `identifiers` stays in source order for
-      // the message. Keyed on `"` rather than the NUL `sankey-duplicate-link`
-      // uses: a venn identifier is `[A-Za-z0-9\-_]+` or a `"[^"]*"` whose
-      // quotes `vennNormalize` strips, so `"` is the one character no
-      // identifier can hold — NUL is not, since `[^"]*` admits it. Without a
-      // separator the list cannot hold, `union "A,B", C` would key the same
-      // as the genuinely different `union A, B, C`.
-      const key = [...statement.identifiers].sort().join('"');
-      const first = seen.get(key);
-      if (first === undefined) {
-        seen.set(key, statement.line);
-        continue;
-      }
-      // One physical line may carry several statements, so the first sighting
-      // is sometimes the line being reported — naming it back would be noise.
-      // `radar-duplicate-axis` drops the clause the same way.
-      const origin =
-        first === statement.line ? '' : ` (first on line ${fileLine(first)})`;
-      findings.push({
-        message: `venn union \`${statement.identifiers.join(', ')}\` declares an intersection already declared${origin}; Mermaid sorts each list but never deduplicates across statements, so a second region is drawn over the first and both take the last label.`,
         line: statement.line,
       });
     }

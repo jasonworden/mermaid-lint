@@ -115,7 +115,7 @@ export const radarNoCurves: Rule = {
 export const radarCurveLengthMismatch: Rule = {
   id: 'radar-curve-length-mismatch',
   appliesTo: isRadar,
-  evaluate: ({ lines, major }) => {
+  evaluate: ({ lines }) => {
     const radar = parseRadar(lines);
     if (radar.axes.length === 0) return [];
 
@@ -123,7 +123,7 @@ export const radarCurveLengthMismatch: Rule = {
     for (const curve of radar.curves) {
       if (curve.keyed || curve.valueCount === radar.axes.length) continue;
       findings.push({
-        message: `radar-beta curve has ${curve.valueCount} values but ${radar.axes.length} axes are declared, so the curve is not drawn; ${major >= 13 ? 'mermaid 13 only warns about it' : 'Mermaid reports nothing'}.`,
+        message: `radar-beta curve has ${curve.valueCount} values but ${radar.axes.length} axes are declared, so the curve is not drawn; mermaid 13 only warns about it.`,
         line: curve.line,
       });
     }
@@ -178,16 +178,15 @@ export const radarDuplicateAxis: Rule = {
 
 /**
  * A `min` above the scale's top: the explicit `max`, else the largest value
- * of any curve, which mermaid uses when `max` is unset. mermaid 12 and 13
- * then draw every value on the rim. A `min` equal to the top is mermaid
- * 13's own `RADAR_EMPTY_RANGE` (every curve at the centre), so it is
- * reported here on mermaid 12 alone, which draws no curve for it (its
- * points are NaN).
+ * of any curve, which mermaid uses when `max` is unset. mermaid
+ * then draws every value on the rim. A `min` equal to the top is mermaid's
+ * own `RADAR_EMPTY_RANGE` (every curve at the centre), so it is not
+ * reported here.
  */
 export const radarMinAboveMax: Rule = {
   id: 'radar-min-above-max',
   appliesTo: isRadar,
-  evaluate: ({ lines, fileLine, major }) => {
+  evaluate: ({ lines, fileLine }) => {
     const { min, max, curves } = parseRadar(lines);
     if (min === undefined) return [];
     const values = curves.flatMap((c) => c.values);
@@ -196,19 +195,14 @@ export const radarMinAboveMax: Rule = {
       (values.length > 0
         ? values.reduce((a, b) => (b > a ? b : a))
         : undefined);
-    if (top === undefined || min.value < top) return [];
-    if (min.value === top && major >= 13) return [];
+    if (top === undefined || min.value <= top) return [];
     const what =
       max === undefined
         ? `the largest value, ${top}, which sets the scale's top when \`max\` is unset`
         : `\`max ${max.value}\` (line ${fileLine(max.line)})`;
-    const drawn =
-      min.value > top
-        ? 'mermaid draws every value on the rim, so the curves show nothing'
-        : 'mermaid 12 draws no curve';
     return [
       {
-        message: `radar-beta \`min ${min.value}\` is not below ${what}, so ${drawn}. Make \`min\` smaller than \`max\`.`,
+        message: `radar-beta \`min ${min.value}\` is not below ${what}, so mermaid draws every value on the rim, so the curves show nothing. Make \`min\` smaller than \`max\`.`,
         line: max !== undefined && max.line > min.line ? max.line : min.line,
       },
     ];

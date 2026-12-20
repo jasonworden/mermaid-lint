@@ -10,39 +10,21 @@ Each rule has a severity:
 - `warn` reports the rule without failing the run unless `--strict` is enabled.
 - `error` fails the run outright.
 
-Tune rules through the `rules` config key. Most rules default to `warn`. Four
-default to `error`, because none leaves a judgment call to the reader:
-`duplicate-ids` (Mermaid renders the wrong result),
-`eventmodeling-undefined-frame` (Mermaid drops the arrow, which never renders),
-`venn-no-sets` (no set is drawn: mermaid 12's renderer throws, and mermaid 13
-draws the title alone), and `frontmatter-must-be-first` (mermaid 12 does not
-render the diagram at all). All but `duplicate-ids` are `off` by default on
-mermaid 13, below.
+Tune rules through the `rules` config key. Most rules default to `warn`. A
+few default to `error`, because none leaves a judgment call to the reader:
+`duplicate-ids`, for one, where Mermaid renders the wrong result. The
+[Rule Reference](#rule-reference) marks each default that is not `warn`.
 
-The rules were written against mermaid 12 and checked again on mermaid 13,
-which mermaid-lint bundles. Three run only when a project's mermaid 12 lints:
-`c4-undefined-relationship-endpoint`, `sankey-self-loop` and
-`xychart-no-series`, because mermaid 13 rejects those diagrams itself.
-`frontmatter-must-be-first` runs on both but is `off` by default on mermaid
-13, which reads frontmatter below a comment or blank line and draws the
-diagram: turn it on with `"frontmatter-must-be-first": "warn"` (or `"error"`)
-to keep diagrams portable to a renderer that still runs mermaid 12 or older.
-Seven rules are `off` by default on mermaid 13 because mermaid 13 reports the
-same defects itself, as warnings mermaid-lint reports as `mermaid/<CODE>`:
-`venn-no-sets`, `venn-duplicate-set`, `venn-duplicate-union`,
-`wardley-undefined-component`, `eventmodeling-undefined-frame`,
-`requirement-undefined-reference` and `railroad-duplicate-rule`. Set one to
-`"warn"` to have it report on 13 again; [mermaid 13](mermaid-13.md#rules-mermaid-13-reports-in-their-place)
-lists the code that replaces each. `venn-non-positive-size` and
-`sankey-non-positive-value` report a zero alone on mermaid 13, which warns
-about the rest.
-A few others say something different on each, where the two draw the defect
-differently; [mermaid 13](mermaid-13.md#semantic-rules) lists them. The
-ZenUML rules run on mermaid 13 alone, since mermaid 12 does not bundle
-ZenUML, and so does `embedded-config-ignored`, since mermaid 12 has no
-embedded diagrams.
+mermaid-lint validates with mermaid 13, and every rule reports what mermaid 13
+accepts and draws wrong. Where mermaid 13 rejects a defect, or warns about it
+itself, no rule repeats it: the syntax error or
+[mermaid's own warning](#mermaids-own-warnings) is the report. The rules that
+did repeat one were removed, and are listed under
+[Removed rules](#removed-rules). `venn-non-positive-size` and
+`sankey-non-positive-value` report a zero alone, since mermaid warns about
+every other value they once reported.
 
-On mermaid 13 a flowchart or state diagram can embed whole diagrams of any
+A flowchart or state diagram can embed whole diagrams of any
 type (`mermaid <id> { ... }`). Each embedded diagram is checked with its own
 type's rules, and its findings are reported at their lines in the file; the
 host's rules read the block as the node `<id>` it is drawn as. A folded
@@ -71,7 +53,7 @@ when this table and it differ. A group named as a type in
 
 | Diagram type | Rules |
 |---|---|
-| [General](https://mermaidlint.com/rules/general/) | [`prefer-flowchart`](https://mermaidlint.com/rules/prefer-flowchart/), [`require-direction`](https://mermaidlint.com/rules/require-direction/), [`no-experimental`](https://mermaidlint.com/rules/no-experimental/), [`frontmatter-must-be-first`](https://mermaidlint.com/rules/frontmatter-must-be-first/) (`error`; `off` on mermaid 13), [`click-target-not-found`](https://mermaidlint.com/rules/click-target-not-found/) (`off`), [`direction-text-drops-line`](https://mermaidlint.com/rules/direction-text-drops-line/) (`error`), [`trailing-comment-drawn`](https://mermaidlint.com/rules/trailing-comment-drawn/), [`keyword-case-ignored`](https://mermaidlint.com/rules/keyword-case-ignored/), [`undefined-target`](https://mermaidlint.com/rules/undefined-target/), [`setting-replaced`](https://mermaidlint.com/rules/setting-replaced/) |
+| [General](https://mermaidlint.com/rules/general/) | [`prefer-flowchart`](https://mermaidlint.com/rules/prefer-flowchart/), [`require-direction`](https://mermaidlint.com/rules/require-direction/), [`no-experimental`](https://mermaidlint.com/rules/no-experimental/), [`click-target-not-found`](https://mermaidlint.com/rules/click-target-not-found/) (`off`), [`direction-text-drops-line`](https://mermaidlint.com/rules/direction-text-drops-line/) (`error`), [`trailing-comment-drawn`](https://mermaidlint.com/rules/trailing-comment-drawn/), [`keyword-case-ignored`](https://mermaidlint.com/rules/keyword-case-ignored/), [`undefined-target`](https://mermaidlint.com/rules/undefined-target/), [`setting-replaced`](https://mermaidlint.com/rules/setting-replaced/) |
 | [Flowchart](https://mermaidlint.com/rules/flowchart/) | [`duplicate-ids`](https://mermaidlint.com/rules/duplicate-ids/) (`error`), [`no-duplicate-edges`](https://mermaidlint.com/rules/no-duplicate-edges/), [`no-self-loop`](https://mermaidlint.com/rules/no-self-loop/), [`no-empty-labels`](https://mermaidlint.com/rules/no-empty-labels/), [`no-orphan-nodes`](https://mermaidlint.com/rules/no-orphan-nodes/) (`off`), [`no-duplicate-node-declarations`](https://mermaidlint.com/rules/no-duplicate-node-declarations/), [`agentflow-node-shares-flow-id`](https://mermaidlint.com/rules/agentflow-node-shares-flow-id/) (`error`), [`node-in-two-containers`](https://mermaidlint.com/rules/node-in-two-containers/) |
 | [Sequence diagram](https://mermaidlint.com/rules/sequence/) | [`no-activate-without-deactivate`](https://mermaidlint.com/rules/no-activate-without-deactivate/), [`prefer-explicit-participants`](https://mermaidlint.com/rules/prefer-explicit-participants/) (`off`), [`sequence-duplicate-participant`](https://mermaidlint.com/rules/sequence-duplicate-participant/), [`sequence-link-label-cut`](https://mermaidlint.com/rules/sequence-link-label-cut/) |
 | [Class diagram](https://mermaidlint.com/rules/class/) | [`class-duplicate-class`](https://mermaidlint.com/rules/class-duplicate-class/), [`no-duplicate-methods`](https://mermaidlint.com/rules/no-duplicate-methods/) |
@@ -83,11 +65,11 @@ when this table and it differ. A group named as a type in
 | [Mindmap](https://mermaidlint.com/rules/mindmap/) | [`mindmap-duplicate-sibling`](https://mermaidlint.com/rules/mindmap-duplicate-sibling/), [`mindmap-no-nodes`](https://mermaidlint.com/rules/mindmap-no-nodes/), [`mindmap-deep-nesting`](https://mermaidlint.com/rules/mindmap-deep-nesting/) (`off`) |
 | [Timeline](https://mermaidlint.com/rules/timeline/) | [`timeline-empty-section`](https://mermaidlint.com/rules/timeline-empty-section/), [`timeline-empty-event`](https://mermaidlint.com/rules/timeline-empty-event/), [`timeline-no-entries`](https://mermaidlint.com/rules/timeline-no-entries/) |
 | [Git graph](https://mermaidlint.com/rules/gitgraph/) | [`gitgraph-duplicate-commit-id`](https://mermaidlint.com/rules/gitgraph-duplicate-commit-id/), [`gitgraph-duplicate-tag`](https://mermaidlint.com/rules/gitgraph-duplicate-tag/), [`gitgraph-no-commits`](https://mermaidlint.com/rules/gitgraph-no-commits/) |
-| [Quadrant chart](https://mermaidlint.com/rules/quadrant/) | [`quadrant-duplicate-point`](https://mermaidlint.com/rules/quadrant-duplicate-point/), [`quadrant-no-points`](https://mermaidlint.com/rules/quadrant-no-points/), [`quadrant-missing-x-axis`](https://mermaidlint.com/rules/quadrant-missing-x-axis/), [`quadrant-missing-y-axis`](https://mermaidlint.com/rules/quadrant-missing-y-axis/), [`quadrant-duplicate-quadrant`](https://mermaidlint.com/rules/quadrant-duplicate-quadrant/), [`quadrant-color-without-hash`](https://mermaidlint.com/rules/quadrant-color-without-hash/) |
-| [Requirement diagram](https://mermaidlint.com/rules/requirement/) | [`requirement-duplicate-name`](https://mermaidlint.com/rules/requirement-duplicate-name/), [`requirement-duplicate-id`](https://mermaidlint.com/rules/requirement-duplicate-id/), [`requirement-undefined-reference`](https://mermaidlint.com/rules/requirement-undefined-reference/) (`off` on mermaid 13) |
-| [C4 diagram](https://mermaidlint.com/rules/c4/) | [`c4-duplicate-id`](https://mermaidlint.com/rules/c4-duplicate-id/), [`c4-undefined-relationship-endpoint`](https://mermaidlint.com/rules/c4-undefined-relationship-endpoint/), [`c4-undefined-element-style`](https://mermaidlint.com/rules/c4-undefined-element-style/), [`c4-undefined-relationship-style-endpoint`](https://mermaidlint.com/rules/c4-undefined-relationship-style-endpoint/) |
-| [Sankey diagram](https://mermaidlint.com/rules/sankey/) | [`sankey-non-positive-value`](https://mermaidlint.com/rules/sankey-non-positive-value/), [`sankey-duplicate-link`](https://mermaidlint.com/rules/sankey-duplicate-link/), [`sankey-self-loop`](https://mermaidlint.com/rules/sankey-self-loop/) |
-| [XY chart](https://mermaidlint.com/rules/xychart/) | [`xychart-missing-x-axis`](https://mermaidlint.com/rules/xychart-missing-x-axis/), [`xychart-missing-y-axis`](https://mermaidlint.com/rules/xychart-missing-y-axis/), [`xychart-no-series`](https://mermaidlint.com/rules/xychart-no-series/), [`xychart-series-length-mismatch`](https://mermaidlint.com/rules/xychart-series-length-mismatch/) |
+| [Quadrant chart](https://mermaidlint.com/rules/quadrant/) | [`quadrant-duplicate-point`](https://mermaidlint.com/rules/quadrant-duplicate-point/), [`quadrant-no-points`](https://mermaidlint.com/rules/quadrant-no-points/), [`quadrant-missing-x-axis`](https://mermaidlint.com/rules/quadrant-missing-x-axis/), [`quadrant-missing-y-axis`](https://mermaidlint.com/rules/quadrant-missing-y-axis/), [`quadrant-duplicate-quadrant`](https://mermaidlint.com/rules/quadrant-duplicate-quadrant/) |
+| [Requirement diagram](https://mermaidlint.com/rules/requirement/) | [`requirement-duplicate-name`](https://mermaidlint.com/rules/requirement-duplicate-name/), [`requirement-duplicate-id`](https://mermaidlint.com/rules/requirement-duplicate-id/) |
+| [C4 diagram](https://mermaidlint.com/rules/c4/) | [`c4-duplicate-id`](https://mermaidlint.com/rules/c4-duplicate-id/), [`c4-undefined-element-style`](https://mermaidlint.com/rules/c4-undefined-element-style/), [`c4-undefined-relationship-style-endpoint`](https://mermaidlint.com/rules/c4-undefined-relationship-style-endpoint/) |
+| [Sankey diagram](https://mermaidlint.com/rules/sankey/) | [`sankey-non-positive-value`](https://mermaidlint.com/rules/sankey-non-positive-value/), [`sankey-duplicate-link`](https://mermaidlint.com/rules/sankey-duplicate-link/) |
+| [XY chart](https://mermaidlint.com/rules/xychart/) | [`xychart-missing-x-axis`](https://mermaidlint.com/rules/xychart-missing-x-axis/), [`xychart-missing-y-axis`](https://mermaidlint.com/rules/xychart-missing-y-axis/), [`xychart-series-length-mismatch`](https://mermaidlint.com/rules/xychart-series-length-mismatch/) |
 | [Block diagram](https://mermaidlint.com/rules/block/) | [`block-no-blocks`](https://mermaidlint.com/rules/block-no-blocks/), [`block-labelled-edge-start`](https://mermaidlint.com/rules/block-labelled-edge-start/) |
 | [Packet diagram](https://mermaidlint.com/rules/packet/) | [`packet-no-fields`](https://mermaidlint.com/rules/packet-no-fields/), [`packet-empty-labels`](https://mermaidlint.com/rules/packet-empty-labels/) |
 | [Architecture diagram](https://mermaidlint.com/rules/architecture/) | [`architecture-no-elements`](https://mermaidlint.com/rules/architecture-no-elements/), [`architecture-no-edges`](https://mermaidlint.com/rules/architecture-no-edges/), [`architecture-duplicate-edge`](https://mermaidlint.com/rules/architecture-duplicate-edge/) |
@@ -95,17 +77,49 @@ when this table and it differ. A group named as a type in
 | [Radar chart](https://mermaidlint.com/rules/radar/) | [`radar-no-curves`](https://mermaidlint.com/rules/radar-no-curves/), [`radar-curve-length-mismatch`](https://mermaidlint.com/rules/radar-curve-length-mismatch/), [`radar-duplicate-axis`](https://mermaidlint.com/rules/radar-duplicate-axis/), [`radar-min-above-max`](https://mermaidlint.com/rules/radar-min-above-max/) |
 | [Treemap](https://mermaidlint.com/rules/treemap/) | [`treemap-zero-value`](https://mermaidlint.com/rules/treemap-zero-value/), [`treemap-no-leaves`](https://mermaidlint.com/rules/treemap-no-leaves/), [`treemap-duplicate-sibling`](https://mermaidlint.com/rules/treemap-duplicate-sibling/), [`treemap-branch-with-value`](https://mermaidlint.com/rules/treemap-branch-with-value/) |
 | [Tree view](https://mermaidlint.com/rules/treeview/) | [`treeview-no-nodes`](https://mermaidlint.com/rules/treeview-no-nodes/), [`treeview-duplicate-sibling`](https://mermaidlint.com/rules/treeview-duplicate-sibling/) |
-| [Venn diagram](https://mermaidlint.com/rules/venn/) | [`venn-duplicate-set`](https://mermaidlint.com/rules/venn-duplicate-set/) (`off` on mermaid 13), [`venn-non-positive-size`](https://mermaidlint.com/rules/venn-non-positive-size/), [`venn-single-set`](https://mermaidlint.com/rules/venn-single-set/), [`venn-self-union`](https://mermaidlint.com/rules/venn-self-union/), [`venn-no-sets`](https://mermaidlint.com/rules/venn-no-sets/) (`error`; `off` on mermaid 13), [`venn-duplicate-union`](https://mermaidlint.com/rules/venn-duplicate-union/) (`off` on mermaid 13) |
+| [Venn diagram](https://mermaidlint.com/rules/venn/) | [`venn-non-positive-size`](https://mermaidlint.com/rules/venn-non-positive-size/), [`venn-single-set`](https://mermaidlint.com/rules/venn-single-set/), [`venn-self-union`](https://mermaidlint.com/rules/venn-self-union/) |
 | [Ishikawa diagram](https://mermaidlint.com/rules/ishikawa/) | [`ishikawa-no-causes`](https://mermaidlint.com/rules/ishikawa-no-causes/), [`ishikawa-empty-category`](https://mermaidlint.com/rules/ishikawa-empty-category/), [`ishikawa-deep-nesting`](https://mermaidlint.com/rules/ishikawa-deep-nesting/) (`off`), [`ishikawa-duplicate-sibling`](https://mermaidlint.com/rules/ishikawa-duplicate-sibling/) |
-| [Wardley map](https://mermaidlint.com/rules/wardley/) | [`wardley-undefined-component`](https://mermaidlint.com/rules/wardley-undefined-component/) (`off` on mermaid 13), [`wardley-orphan-component`](https://mermaidlint.com/rules/wardley-orphan-component/) (`off`), [`wardley-no-components`](https://mermaidlint.com/rules/wardley-no-components/), [`wardley-mixed-coordinate-scale`](https://mermaidlint.com/rules/wardley-mixed-coordinate-scale/), [`wardley-duplicate-component`](https://mermaidlint.com/rules/wardley-duplicate-component/) |
-| [Event modeling](https://mermaidlint.com/rules/eventmodeling/) | [`eventmodeling-undefined-frame`](https://mermaidlint.com/rules/eventmodeling-undefined-frame/) (`error`; `off` on mermaid 13), [`eventmodeling-invalid-flow`](https://mermaidlint.com/rules/eventmodeling-invalid-flow/) |
-| [Railroad diagram](https://mermaidlint.com/rules/railroad/) | [`railroad-duplicate-rule`](https://mermaidlint.com/rules/railroad-duplicate-rule/) (`off` on mermaid 13) |
+| [Wardley map](https://mermaidlint.com/rules/wardley/) | [`wardley-orphan-component`](https://mermaidlint.com/rules/wardley-orphan-component/) (`off`), [`wardley-no-components`](https://mermaidlint.com/rules/wardley-no-components/), [`wardley-mixed-coordinate-scale`](https://mermaidlint.com/rules/wardley-mixed-coordinate-scale/), [`wardley-duplicate-component`](https://mermaidlint.com/rules/wardley-duplicate-component/) |
+| [Event modeling](https://mermaidlint.com/rules/eventmodeling/) | [`eventmodeling-invalid-flow`](https://mermaidlint.com/rules/eventmodeling-invalid-flow/) |
 | [ZenUML](https://mermaidlint.com/rules/zenuml/) | [`zenuml-late-alias`](https://mermaidlint.com/rules/zenuml-late-alias/), [`zenuml-empty-group`](https://mermaidlint.com/rules/zenuml-empty-group/), [`zenuml-redeclared-participant`](https://mermaidlint.com/rules/zenuml-redeclared-participant/), [`zenuml-participant-in-two-groups`](https://mermaidlint.com/rules/zenuml-participant-in-two-groups/) |
 | [YAML](https://mermaidlint.com/rules/yaml/) | [`yaml-folded-line-break`](https://mermaidlint.com/rules/yaml-folded-line-break/) |
 | [Embedded diagrams](https://mermaidlint.com/rules/embedded/) | [`embedded-config-ignored`](https://mermaidlint.com/rules/embedded-config-ignored/) |
 | [Accessibility](https://mermaidlint.com/rules/accessibility/) | [`require-acc-title`](https://mermaidlint.com/rules/require-acc-title/) (`off`), [`low-contrast-style`](https://mermaidlint.com/rules/low-contrast-style/), [`unclosed-acc-descr`](https://mermaidlint.com/rules/unclosed-acc-descr/) (`error`) |
 | [Mermaid's own warnings](https://mermaidlint.com/rules/mermaid/) | [`mermaid-warnings`](https://mermaidlint.com/rules/mermaid-warnings/) |
 | [Suppression directives](https://mermaidlint.com/rules/suppressions/) | [`suppression-unknown-rule`](https://mermaidlint.com/rules/suppression-unknown-rule/), [`suppression-unused`](https://mermaidlint.com/rules/suppression-unused/), [`suppression-malformed`](https://mermaidlint.com/rules/suppression-malformed/) |
+
+## Removed rules
+
+A rule is removed when mermaid itself reports its defect, or stops treating it
+as one. Its id stays known: a config that still names it loads, with a
+warning, and a suppression directive that names it keeps suppressing the
+other rules it names, with the removed id reported by
+`suppression-unknown-rule`. `mermaid-lint explain <id>` says when the rule
+was removed and why. Delete the id wherever it is still written; to change
+how the defect is reported now, name what reports it now.
+
+| Rule | Removed in | Why | What reports it now |
+| --- | --- | --- | --- |
+| `xychart-no-series` | 0.84.0 | Mermaid rejects a chart with no series itself. | The syntax error |
+| `sankey-self-loop` | 0.84.0 | Mermaid rejects a link from a node to itself. | The syntax error |
+| `requirement-undefined-reference` | 0.84.0 | Mermaid warns about a relation that names an undefined node itself. | `mermaid/REQUIREMENT_UNKNOWN_NODE` |
+| `quadrant-color-without-hash` | 0.84.0 | Mermaid reads a hex colour written without `#`. | Nothing: it is no defect |
+| `c4-undefined-relationship-endpoint` | 0.84.0 | Mermaid rejects a relationship that names an undeclared element. | The syntax error |
+| `wardley-undefined-component` | 0.84.0 | Mermaid warns about a link or `evolve` that names an undeclared component itself. | `mermaid-warnings` |
+| `eventmodeling-undefined-frame` | 0.84.0 | Mermaid warns about a source frame that no frame declares itself. | `mermaid/EVENTMODELING_UNKNOWN_SOURCE` |
+| `venn-duplicate-set` | 0.84.0 | Mermaid warns about a set declared twice itself. | `mermaid/VENN_DUPLICATE` |
+| `venn-no-sets` | 0.84.0 | Mermaid warns about a diagram with no sets itself. | `mermaid/VENN_EMPTY` |
+| `venn-duplicate-union` | 0.84.0 | Mermaid warns about an overlap declared twice itself. | `mermaid/VENN_DUPLICATE` |
+| `frontmatter-must-be-first` | 0.84.0 | Mermaid reads frontmatter that only comments or blank lines precede. | Nothing: it is no defect |
+| `railroad-duplicate-rule` | 0.84.0 | Mermaid warns about a rule defined twice itself. | `mermaid/RAILROAD_DUPLICATE_RULE` |
+
+`mermaid-warnings` is the rule for every warning mermaid returns; a
+`mermaid/<CODE>` id is one of them, and both go in `rules` and in directives.
+`wardley-undefined-component` is replaced by three codes
+(`mermaid/WARDLEY_LINK_DROPPED`, `mermaid/WARDLEY_UNKNOWN_TARGET` and
+`mermaid/WARDLEY_EVOLVE_PIPELINE_COMPONENT`). Two of the codes are errors by
+default, as the rules they replace were: `mermaid/EVENTMODELING_UNKNOWN_SOURCE`
+and `mermaid/VENN_EMPTY`.
 
 ## Accessibility rules
 
@@ -173,8 +187,7 @@ not registered (markdownlint) or is off (ESLint). Their rules are a fixed
 list, so their `mermaid-warnings` rule
 reports every code, the code leading the message. The other places mermaid
 lists with a warning, such as where a repeated name was first declared, come
-with the finding as related locations (a `note` line in the text output). mermaid 12
-returns no warnings, so on the legacy pipeline the rule reports nothing. See
+with the finding as related locations (a `note` line in the text output). See
 [mermaid 13](mermaid-13.md#warnings) for which warnings are left out.
 
 ## Example Output
@@ -218,31 +231,18 @@ from laying out one diagram, put `%% mermaid-lint-fmt: off` on a line of its
 own anywhere in it. It turns off formatting, not linting, for the whole
 diagram.
 
-**Directives must sit below any YAML frontmatter.** mermaid 12 only
-recognizes frontmatter at the very start of a diagram, so a comment above it
-breaks rendering there (mermaid 13 reads frontmatter below comments and blank
-lines, and draws the diagram; turn `frontmatter-must-be-first` on to be told
-about one anyway):
+**A directive may sit above or below YAML frontmatter.** mermaid reads
+frontmatter that only comments and blank lines precede, so a `%%` directive
+above the `---` block does not stop the diagram from rendering:
 
 ```
+%% mermaid-lint-disable-diagram duplicate-ids: ids collide upstream
 ---
 title: My Diagram
 ---
-%% mermaid-lint-disable-next-line duplicate-ids: ids collide upstream
 flowchart LR
   A[Start] --> B[End]
 ```
-
-On mermaid 12, mermaid-lint reports this placement mistake either way, but how
-depends on the diagram type. For most types — flowcharts, sequence, class, state and ER
-diagrams among them — mermaid's own parser rejects the misplaced block, so it
-is a syntax error. A few types (`pie`, `gitGraph`, `packet-beta`,
-`architecture-beta`, `radar-beta`, `eventmodeling`, `wardley-beta`) still parse
-and then fail to render; there the `frontmatter-must-be-first` rule is what
-catches it. Neither can be suppressed with a `%%` directive above the
-frontmatter — that comment is itself the thing that breaks rendering. Use a
-file-scope `<!-- mermaid-lint-disable-file frontmatter-must-be-first: reason -->`
-(or `mermaid`, for the syntax error), which sits outside the diagram body.
 
 `all` covers semantic rules only, and never the three suppression meta-rules
 below — `suppression-unknown-rule`, `suppression-unused`, and

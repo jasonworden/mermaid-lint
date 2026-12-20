@@ -1,6 +1,12 @@
+import { ALL_RULE_IDS, REMOVED_RULES, RULE_GROUPS } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import { PAGES } from '../src/content-sync/manifest';
-import { legacyRedirects } from '../src/content-sync/redirects';
+import {
+  REMOVED_GROUPS,
+  REMOVED_RULES_URL,
+  legacyRedirects,
+  removedRuleRedirects,
+} from '../src/content-sync/redirects';
 
 describe('legacyRedirects', () => {
   const rules = legacyRedirects()
@@ -37,5 +43,55 @@ describe('legacyRedirects', () => {
       100,
     );
     expect(rules.length).toBeLessThan(2000);
+  });
+});
+
+describe('removedRuleRedirects', () => {
+  const rules = removedRuleRedirects()
+    .trimEnd()
+    .split('\n')
+    .map((line) => line.split(' '));
+
+  it('sends every removed rule page to the Removed rules section', () => {
+    const ids = Object.keys(REMOVED_RULES);
+    expect(ids.length).toBeGreaterThan(0);
+    for (const id of ids) {
+      expect(rules, id).toContainEqual([
+        `/rules/${id}/`,
+        REMOVED_RULES_URL,
+        '301',
+      ]);
+      expect(rules, id).toContainEqual([
+        `/rules/${id}`,
+        REMOVED_RULES_URL,
+        '301',
+      ]);
+    }
+  });
+
+  it('redirects no page the site still builds', () => {
+    const live = new Set<string>([
+      ...ALL_RULE_IDS,
+      ...RULE_GROUPS.map((g) => g.id),
+    ]);
+    for (const [from] of rules) {
+      expect(live.has(from.split('/')[2]), from).toBe(false);
+    }
+  });
+
+  it('sends a group page that went with its last rule there too', () => {
+    for (const group of REMOVED_GROUPS) {
+      expect(rules).toContainEqual([
+        `/rules/${group}/`,
+        REMOVED_RULES_URL,
+        '301',
+      ]);
+    }
+  });
+
+  it('uses no splat, and ends in a line break after the legacy rules', () => {
+    expect(rules.some(([from]) => from.includes('*'))).toBe(false);
+    expect(removedRuleRedirects().endsWith('\n')).toBe(true);
+    expect(legacyRedirects().endsWith('\n')).toBe(true);
   });
 });

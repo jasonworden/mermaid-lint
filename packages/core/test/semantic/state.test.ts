@@ -181,8 +181,8 @@ describe('state-self-transition rule', () => {
 
 describe('state-truncated-text rule', () => {
   const rule = 'state-truncated-text';
-  const lines = (body: string, type = 'stateDiagram-v2', major = 13) =>
-    only(block(body, type), rule, undefined, major);
+  const lines = (body: string, type = 'stateDiagram-v2') =>
+    only(block(body, type), rule);
 
   it('reports a note whose first character mermaid drops (error)', () => {
     const w = lines('stateDiagram-v2\n  A --> B\n  note left of A:hello');
@@ -227,8 +227,5 @@ describe('state-truncated-text rule', () => {
         '---\ntitle: note left of A:x\n---\nstateDiagram-v2\n  note left of A:hi',
       ).map((x) => x.line),
     ).toEqual([5]);
-    expect(
-      lines('stateDiagram-v2\n  note left of A:hi', undefined, 12),
-    ).toHaveLength(1);
   });
 });

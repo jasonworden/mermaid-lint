@@ -36,22 +36,22 @@ function parseSankeyLinks(lines: string[]): SankeyLink[] {
 }
 
 /**
- * Whether `link`'s value is a defect this rule reports on mermaid `major`.
- * mermaid 13 warns about a negative value and a blank one itself
- * (`SANKEY_INVALID_VALUE`) and draws a `0` silently, so there the rule
+ * Whether `link`'s value is a defect this rule reports. mermaid warns about
+ * a negative value and a blank one itself (`SANKEY_INVALID_VALUE`) and draws
+ * a `0` silently, so the rule
  * reports a value `Number` reads as zero alone (`-0`, `0.0`, `0e0`, a quoted
  * `"0"`, or a decimal too small to hold), each probed on mermaid 13.0.0.
  */
-function reportedValue(link: SankeyLink, major: number): boolean {
-  return major >= 13 ? link.value === 0 && !link.blank : link.value <= 0;
+function reportedValue(link: SankeyLink): boolean {
+  return link.value === 0 && !link.blank;
 }
 
 export const sankeyNonPositiveValue: Rule = {
   id: 'sankey-non-positive-value',
   appliesTo: isSankey,
-  evaluate: ({ lines, major }) =>
+  evaluate: ({ lines }) =>
     parseSankeyLinks(lines)
-      .filter((link) => reportedValue(link, major))
+      .filter((link) => reportedValue(link))
       .map((link) => ({
         message: `sankey link \`${link.source}\` → \`${link.target}\` has a non-positive value (${link.value}); sankey flows should be greater than 0.`,
         line: link.line,
@@ -80,16 +80,4 @@ export const sankeyDuplicateLink: Rule = {
 
     return findings;
   },
-};
-
-export const sankeySelfLoop: Rule = {
-  id: 'sankey-self-loop',
-  appliesTo: isSankey,
-  evaluate: ({ lines }) =>
-    parseSankeyLinks(lines)
-      .filter((link) => link.source === link.target)
-      .map((link) => ({
-        message: `sankey link \`${link.source}\` → \`${link.target}\` is a self-loop, which is usually unintentional.`,
-        line: link.line,
-      })),
 };

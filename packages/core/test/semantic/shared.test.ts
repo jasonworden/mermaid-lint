@@ -143,7 +143,7 @@ describe('accDescr block scanning', () => {
     () => {
       const b = block(['eventmodeling', ...BARE].join('\n'), 'eventmodeling');
       const start = performance.now();
-      expect(only(b, 'eventmodeling-undefined-frame')).toEqual([]);
+      expect(only(b, 'eventmodeling-invalid-flow')).toEqual([]);
       expect(performance.now() - start).toBeLessThan(500);
     },
   );

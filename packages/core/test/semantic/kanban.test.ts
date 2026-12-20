@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { block } from './helpers.js';
-import { only, only12 } from './helpers.js';
+import { only } from './helpers.js';
 
 function kb(...body: string[]): Block {
   return block(['kanban', ...body].join('\n'), 'kanban');
@@ -31,15 +31,6 @@ describe('kanban-duplicate-column rule', () => {
     }
   });
 
-  it('describes the card fan-out mermaid 12 draws for two columns sharing an id', () => {
-    // The severe consequence, which only column-on-column has, and only on
-    // mermaid 12: `getData` hands each column every card of both.
-    const b = kb('  Todo', '    t1[A]', '  Todo', '    t2[B]');
-    const findings = only12(b, 'kanban-duplicate-column');
-    expect(findings).toHaveLength(1);
-    expect(findings[0].message).toContain('renders several times over');
-  });
-
   it('keys on the id, not the label, so distinct ids never collide', () => {
     // `c1[Todo]` and `c2[Todo]` read alike but are two nodes to mermaid, and
     // its cards stay in their own column. Flagging the label here would fire
@@ -65,15 +56,13 @@ describe('kanban-duplicate-column rule', () => {
 });
 
 describe('kanban-duplicate-task-id rule', () => {
-  it('says why the repeat matters on each major', () => {
+  it('says why the repeat matters', () => {
     const b = kb('  Todo', '    t1[A]', '    t1[B]');
-    // mermaid 13 tells the two apart in the SVG; only 12 emits one DOM id
-    // twice.
-    const [on13] = only(b, 'kanban-duplicate-task-id');
-    expect(on13.message).toContain('likely a copy-paste mistake');
-    expect(on13.message).not.toContain('DOM id');
-    const [on12] = only12(b, 'kanban-duplicate-task-id');
-    expect(on12.message).toContain('the document carries that id twice');
+    // mermaid 13 tells the two apart in the SVG, so the message claims no
+    // DOM id collision.
+    const [finding] = only(b, 'kanban-duplicate-task-id');
+    expect(finding.message).toContain('likely a copy-paste mistake');
+    expect(finding.message).not.toContain('DOM id');
   });
 
   it('flags two cards sharing an id in one column', () => {

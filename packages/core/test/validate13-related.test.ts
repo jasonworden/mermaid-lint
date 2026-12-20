@@ -153,13 +153,16 @@ describe('a code that does not list its occurrences', () => {
 
 describe('an occurrence that is not reported', () => {
   it('takes its context with it when its own rule reports the line', async () => {
-    // venn-duplicate-set reports line 6, so the warning's occurrence there,
-    // and the first declaration paired with it, are dropped.
+    // gitgraph-duplicate-commit-id reports line 4, so the warning there,
+    // and the first use paired with it, are dropped.
+    const body =
+      'gitGraph\n  commit id: "a"\n  commit id: "b"\n  commit id: "a"\n';
+    expect((await found('a.mmd', body)).map(at)).toEqual([]);
     expect(
-      (await found('a.mmd', VENN, { 'venn-duplicate-set': 'warn' })).map(at),
-    ).toEqual([
-      { line: 5, related: [[4, 3, 'First declared here: `union A,B`.']] },
-    ]);
+      (
+        await found('a.mmd', body, { 'gitgraph-duplicate-commit-id': 'off' })
+      ).map(at),
+    ).toEqual([{ line: 4, related: [[2, 14, '`a` is first used here.']] }]);
   });
 
   it('takes its context with it when a directive suppresses it', async () => {

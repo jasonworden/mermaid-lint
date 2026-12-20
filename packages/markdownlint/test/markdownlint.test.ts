@@ -173,10 +173,10 @@ describe('@mermaid-lint/markdownlint — mermaid-warnings', () => {
   });
 });
 
-describe('@mermaid-lint/markdownlint — rules mermaid 13 reports itself', () => {
-  // `off` by default on mermaid 13 (core's offByDefaultOn), since mermaid 13
-  // reports every line each reports, as a warning: here `mermaid-warnings`.
-  const GIVE_WAY = [
+describe('@mermaid-lint/markdownlint — rules removed because mermaid reports the defect', () => {
+  // Removed in 0.84.0 (core's REMOVED_RULES): mermaid 13 reports every line
+  // each reported, as a warning: here `mermaid-warnings`.
+  const REMOVED = [
     'venn-no-sets',
     'venn-duplicate-set',
     'venn-duplicate-union',
@@ -184,27 +184,23 @@ describe('@mermaid-lint/markdownlint — rules mermaid 13 reports itself', () =>
     'eventmodeling-undefined-frame',
     'requirement-undefined-reference',
     'railroad-duplicate-rule',
-  ] as const;
+    'xychart-no-series',
+    'sankey-self-loop',
+    'c4-undefined-relationship-endpoint',
+    'quadrant-color-without-hash',
+    'frontmatter-must-be-first',
+  ];
   const REPEATED_SET =
     '```mermaid\nvenn-beta\n  set A\n  set B\n  set A\n```\n';
 
-  // On mermaid 12 nothing else reports these defects, so the rules stay
-  // registered; on 13 they report nothing (see the tests below).
-  it('keeps them in recommended and in all', () => {
-    for (const id of GIVE_WAY) {
-      expect(recommended, id).toContain(rules[id]);
-      expect(all, id).toContain(rules[id]);
+  it('has no rule for any of them, in the map or in a bundle', () => {
+    const names = all.flatMap((rule) => rule.names);
+    for (const id of REMOVED) {
+      expect(Object.keys(rules), id).not.toContain(id);
+      expect(names, id).not.toContain(`mermaid-${id}`);
     }
-  });
-
-  // The major is read when a rule runs, not at registration, so a rule that
-  // runs on one major only is in recommended either way.
-  it('keeps the rules that run on one major only in recommended', () => {
-    for (const id of [
-      'xychart-no-series',
-      'zenuml-late-alias',
-      'zenuml-empty-group',
-    ] as const) {
+    // The rules for the types mermaid 13 added are in recommended.
+    for (const id of ['zenuml-late-alias', 'zenuml-empty-group'] as const) {
       expect(recommended, id).toContain(rules[id]);
     }
   });
@@ -212,10 +208,8 @@ describe('@mermaid-lint/markdownlint — rules mermaid 13 reports itself', () =>
   it('reports the defect once, as mermaid-warnings, under recommended and under all', async () => {
     for (const bundle of [recommended, all]) {
       const result = await lintWith(REPEATED_SET, bundle);
-      const found = result['test.md'].filter(
-        (e) =>
-          e.ruleNames.includes('mermaid-warnings') ||
-          e.ruleNames.includes('mermaid-venn-duplicate-set'),
+      const found = result['test.md'].filter((e) =>
+        e.ruleNames.some((name) => name !== 'mermaid-no-experimental'),
       );
       expect(found.map((e) => [e.lineNumber, e.ruleNames[0]])).toEqual([
         [5, 'mermaid-warnings'],
@@ -224,41 +218,14 @@ describe('@mermaid-lint/markdownlint — rules mermaid 13 reports itself', () =>
     }
   });
 
-  // The shared pass cannot tell which rules are registered, so it leaves
-  // these at core's defaults: on mermaid 13 the rule reports nothing, and
-  // registering it alone shows nothing. Documented in the README.
-  it('reports nothing through the rule alone on mermaid 13', async () => {
-    const result = await lintWith(REPEATED_SET, [rules['venn-duplicate-set']]);
-    expect(result['test.md']).toEqual([]);
-  });
-});
-
-describe('@mermaid-lint/markdownlint — frontmatter-must-be-first', () => {
-  // A comment above the frontmatter: mermaid 13 (bundled) reads it, so the
-  // portability rule is off by default there, and registering it turns it on.
-  const MISPLACED =
-    '```mermaid\n%% note\n---\ntitle: T\n---\nflowchart LR\n  A --> B\n```\n';
-
-  it('reports on mermaid 13 when registered', async () => {
-    const result = await lintWith(MISPLACED, [
-      rules['frontmatter-must-be-first'],
+  it('reports nothing for frontmatter below a comment, which mermaid reads', async () => {
+    const below =
+      '```mermaid\n%% note\n---\ntitle: T\n---\nflowchart LR\n  A --> B\n```\n';
+    expect((await lintWith(below, recommended))['test.md']).toEqual([]);
+    // `all` adds the opt-in rules, and nothing about the placement.
+    expect([...firedNames(await lintWith(below, all))]).toEqual([
+      'mermaid-require-acc-title',
     ]);
-    expect(result['test.md']).toHaveLength(1);
-    expect(result['test.md'][0].ruleNames).toContain(
-      'mermaid-frontmatter-must-be-first',
-    );
-    expect(result['test.md'][0].lineNumber).toBe(3);
-  });
-
-  it('reports through the all bundle', async () => {
-    expect(firedNames(await lintWith(MISPLACED, all))).toContain(
-      'mermaid-frontmatter-must-be-first',
-    );
-  });
-
-  it('is not in recommended, matching the CLI default on mermaid 13', async () => {
-    expect(recommended).not.toContain(rules['frontmatter-must-be-first']);
-    expect((await lintWith(MISPLACED, recommended))['test.md']).toHaveLength(0);
   });
 });
 

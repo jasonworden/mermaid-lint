@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { block } from './helpers.js';
-import { only, only12 } from './helpers.js';
+import { only } from './helpers.js';
 
 describe('gantt-duplicate-task-id rule', () => {
   function ganttBlock(body: string): Block {
@@ -63,11 +63,7 @@ describe('gantt-undefined-dependency rule', () => {
     expect(warnings[0].severity).toBe('warn');
     expect(warnings[0].message).toContain('`zzz`');
     expect(warnings[0].line).toBe(4);
-    // Where the task lands differs by major.
     expect(warnings[0].message).toContain('midnight today');
-    expect(only12(b, 'gantt-undefined-dependency')[0].message).toContain(
-      'at the chart start',
-    );
   });
 
   it('does not flag a forward reference to a later task', () => {
@@ -144,15 +140,13 @@ describe('gantt-empty-section rule', () => {
 
 describe('gantt-ignored-exclude rule', () => {
   const rule = 'gantt-ignored-exclude';
-  const g = (list: string, major = 13) =>
+  const g = (list: string) =>
     only(
       block(
         `gantt\n  dateFormat YYYY-MM-DD\n  ${list}\n  section S\n  T : 2024-01-04, 4d`,
         'gantt',
       ),
       rule,
-      undefined,
-      major,
     );
 
   it('reports words mermaid ignores, with the fix where there is one (warn)', () => {
@@ -198,14 +192,12 @@ describe('gantt-ignored-exclude rule', () => {
         rule,
       ).map((x) => x.line),
     ).toEqual([5]);
-    expect(g('excludes weekend', 12)).toHaveLength(1);
   });
 });
 
 describe('gantt-date-format-replaced rule', () => {
   const rule = 'gantt-date-format-replaced';
-  const find = (body: string, major = 13) =>
-    only(block(body, 'gantt'), rule, undefined, major);
+  const find = (body: string) => only(block(body, 'gantt'), rule);
   const twice =
     'gantt\n  dateFormat DD-MM-YYYY\n  Design : 01-02-2024, 3d\n  dateFormat YYYY-MM-DD\n  Build : 2024-02-05, 5d';
 
@@ -248,6 +240,5 @@ describe('gantt-date-format-replaced rule', () => {
     expect(find(`---\ntitle: x\n---\n${twice}`).map((x) => x.line)).toEqual([
       7,
     ]);
-    expect(find(twice, 12)).toHaveLength(1);
   });
 });

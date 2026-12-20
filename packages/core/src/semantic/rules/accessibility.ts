@@ -483,8 +483,8 @@ const NAMED_COLORS = new Map<string, number>(
  * block is never closed, the flowchart family, sequence and state diagrams
  * draw nothing after it (`unclosed: true`), and the description is lost too;
  * requirement and radar diagrams, like every other type with `accDescr`,
- * reject it. So does xychart on mermaid 13, as a warning
- * (`XYCHART_UNCLOSED_DESCRIPTION`), so it is checked on mermaid 12 alone.
+ * reject it. So does xychart, as a warning
+ * (`XYCHART_UNCLOSED_DESCRIPTION`), so it is not checked.
  */
 const ACC_DESCR_TYPES = new Map<string, { unclosed: boolean }>([
   ...[
@@ -497,8 +497,6 @@ const ACC_DESCR_TYPES = new Map<string, { unclosed: boolean }>([
     'sequenceDiagram',
     'stateDiagram',
     'stateDiagram-v2',
-    'xychart',
-    'xychart-beta',
   ].map((t): [string, { unclosed: boolean }] => [t, { unclosed: true }]),
   ...['requirementDiagram', 'radar-beta', 'radar'].map(
     (t): [string, { unclosed: boolean }] => [t, { unclosed: false }],
@@ -519,9 +517,8 @@ const ACC_DESCR_ALONE_RE = /^\s*accDescr\s*\r?$/;
 export const unclosedAccDescr: Rule = {
   id: 'unclosed-acc-descr',
   appliesTo: (block) => ACC_DESCR_TYPES.has(stripHeaderColon(block.type)),
-  evaluate: ({ block, lines, fileLine, major }) => {
+  evaluate: ({ block, lines, fileLine }) => {
     const type = stripHeaderColon(block.type);
-    if (major >= 13 && type.startsWith('xychart')) return [];
     const findings: RuleFinding[] = [];
     for (let i = 0; i < lines.length; i++) {
       const raw = lines[i];

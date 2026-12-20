@@ -80,26 +80,45 @@ describe('mermaid-lint CLI', () => {
     expect(r.stdout).toContain('prefer-flowchart');
   });
 
-  it('config rules turn frontmatter-must-be-first on for mermaid 13, at its 12 default too', () => {
-    // A comment above the frontmatter: the bundled mermaid 13 reads it, so the
-    // rule is off by default and only config turns it on.
-    const diagram =
-      '```mermaid\n%% note\n---\ntitle: T\n---\nflowchart LR\n  A-->B\n```\n';
-    const off = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
-    writeFileSync(join(off, 'a.md'), diagram);
-    const byDefault = run([join(off, 'a.md')], off);
-    expect(byDefault.status).toBe(0);
-    expect(byDefault.stdout).not.toContain('frontmatter-must-be-first');
+  describe('a removed rule in rules', () => {
+    // A repeated venn set: `venn-duplicate-set` reported it until 0.84.0,
+    // and mermaid's own warning does now.
+    const VENN = '```mermaid\nvenn-beta\n  set A\n  set B\n  set A\n```\n';
+    const project = (rules: Record<string, string>) => {
+      const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      writeFileSync(
+        join(tmp, '.mermaidlintrc.json'),
+        JSON.stringify({ rules: { 'no-experimental': 'off', ...rules } }),
+      );
+      writeFileSync(join(tmp, 'a.md'), VENN);
+      return run([join(tmp, 'a.md')], tmp);
+    };
 
-    const on = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
-    writeFileSync(
-      join(on, '.mermaidlintrc.json'),
-      JSON.stringify({ rules: { 'frontmatter-must-be-first': 'error' } }),
-    );
-    writeFileSync(join(on, 'a.md'), diagram);
-    const r = run([join(on, 'a.md')], on);
-    expect(r.status).toBe(1);
-    expect(r.stdout).toContain('a.md:3:1: error: frontmatter-must-be-first:');
+    it('loads, with a warning that says why it was removed and what reports it now', () => {
+      const r = project({ 'venn-duplicate-set': 'error' });
+      expect(r.stderr).toContain(
+        'config warning: rules names "venn-duplicate-set": rule "venn-duplicate-set" was removed in 0.84.0 because mermaid warns about a set declared twice itself; `mermaid/VENN_DUPLICATE` reports it now; delete the entry\n',
+      );
+      expect(r.stderr).not.toContain('config error');
+      // The entry does nothing: the result is the one with no entry.
+      const plain = project({});
+      expect(plain.stderr).not.toContain('config warning');
+      expect(r.status).toBe(plain.status);
+      expect(r.stdout).toContain('a.md:5:3: warning: mermaid/VENN_DUPLICATE:');
+    });
+
+    it('says so for a rule with nothing in its place', () => {
+      const r = project({ 'frontmatter-must-be-first': 'error' });
+      expect(r.stderr).toContain(
+        'config warning: rules names "frontmatter-must-be-first": rule "frontmatter-must-be-first" was removed in 0.84.0 because mermaid reads frontmatter that only comments or blank lines precede; delete the entry\n',
+      );
+      expect(r.stderr).not.toContain('reports it now');
+    });
+
+    it('gives no such warning for an id that was never a rule', () => {
+      const r = project({ 'venn-duplicate-sets': 'error' });
+      expect(r.stderr).not.toContain('was removed in');
+    });
   });
 
   it('exits 2 with a clear message on an invalid rule severity', () => {

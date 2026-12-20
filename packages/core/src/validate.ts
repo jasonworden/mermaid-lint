@@ -197,10 +197,10 @@ export async function validateBlock(
   if (settled) return settled;
 
   // Loaded before the semantic pass, so an unusable source fails every
-  // block, and the pass knows the major that will parse it.
+  // block.
   const source = options.mermaid ?? BUNDLED;
-  const { major } = await host().loadMermaid(source);
-  const prepared = beforeParse(block, rules, index, major);
+  await host().loadMermaid(source);
+  const prepared = beforeParse(block, rules, index);
   return afterParse(
     prepared,
     await runMermaidValidation(prepared.parsed, source, options.render),
@@ -229,7 +229,7 @@ export function validateBlockSync(
 ): ValidationResult {
   const settled = structuralDefect(block);
   if (settled) return settled;
-  const prepared = beforeParse(block, rules, index, 13);
+  const prepared = beforeParse(block, rules, index);
   return afterParse(
     prepared,
     validateWithMermaid13Sync(handle, prepared.parsed),
@@ -290,14 +290,13 @@ function structuralDefect(block: Block): ValidationResult | undefined {
 
 /**
  * What {@link validateBlock} and {@link validateBlockSync} do before a parser
- * runs on a block with no structural defect: run the semantic pass for the
- * major of the mermaid that will parse it, and return the text it is handed.
+ * runs on a block with no structural defect: run the semantic pass, and
+ * return the text it is handed.
  */
 function beforeParse(
   block: Block,
   rules: ResolvedRules,
   index: SuppressionIndex | undefined,
-  major: number,
 ): Prepared {
   const { body } = block;
 
@@ -309,7 +308,7 @@ function beforeParse(
     block,
     rules,
     index: suppression,
-    warnings: checkSemantics(block, rules, suppression, major),
+    warnings: checkSemantics(block, rules, suppression),
     // A `.mmd` file is parsed as written, final line breaks included: to some
     // grammars they are syntax (see `Block.trailingNewlines`). They add lines
     // only below the body, so every line the parsers report still indexes it.
@@ -332,7 +331,6 @@ function afterParse(prepared: Prepared, verdict: Verdict): ValidationResult {
         ...warnings,
         ...mermaidWarningFindings(
           verdict.warnings ?? [],
-          body,
           rules,
           index,
           warnings,

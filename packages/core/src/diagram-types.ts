@@ -147,44 +147,16 @@ export function getDiagramTypeInfo(
 }
 
 /**
- * Keywords only mermaid 13 recognizes: mermaid 12 bundles neither the JSON
- * and YAML diagrams nor ZenUML, and of the spellings without `-beta` it takes
- * only `ishikawa`, `packet`, `sankey`, `treemap` and `xychart`. It rejects
- * the rest.
- */
-const MERMAID_13_ONLY: ReadonlySet<string> = new Set([
-  'architecture',
-  'cynefin',
-  'json',
-  'json-beta',
-  'radar',
-  'railroad',
-  'railroad-abnf',
-  'railroad-ebnf',
-  'railroad-peg',
-  'swimlane',
-  'treeView',
-  'usecase',
-  'venn',
-  'wardley',
-  'yaml',
-  'yaml-beta',
-  'zenuml',
-]);
-
-/**
- * The diagram-type keywords mermaid 12 recognizes at the top of a diagram
- * (`flowchart`, `sequenceDiagram`, ...), used to suggest a correction when
- * mermaid 12's parser rejects an unrecognized header keyword with
- * `No diagram type detected matching given configuration for text: ...`.
- * Derived from {@link DIAGRAM_TYPE_INFO}, so every keyword has an entry; the
- * keywords mermaid 13 added are left out, since 12 rejects them.
+ * The diagram-type keywords mermaid recognizes at the top of a diagram
+ * (`flowchart`, `sequenceDiagram`, ...), used to suggest a correction for an
+ * unrecognized header keyword. Derived from {@link DIAGRAM_TYPE_INFO}, so
+ * every keyword has an entry.
  *
  * @internal
  */
 export const KNOWN_DIAGRAM_TYPES: readonly string[] = DIAGRAM_TYPE_INFO.map(
   (info) => info.keyword,
-).filter((keyword) => !MERMAID_13_ONLY.has(keyword));
+);
 
 /**
  * Whether `word` is exactly one of the diagram-type keywords above, compared
@@ -205,22 +177,19 @@ export function isKnownDiagramType(word: string): boolean {
  * The type the semantic rules key on for a header keyword: the `-beta`
  * keyword for a spelling mermaid accepts without it (`treemap` →
  * `treemap-beta`), the keyword itself otherwise. The rules were written
- * against the `-beta` spellings, and mermaid 13 documents the plain ones as
- * the same diagram, so both get the same rules. On mermaid 12 only the plain
- * spellings 12 accepts map; the rest are its parse errors and stay as
- * written. A trailing `:` (`radar:`, which radar's grammar allows) is kept.
+ * against the `-beta` spellings, and mermaid documents the plain ones as
+ * the same diagram, so both get the same rules. A trailing `:` (`radar:`, which radar's grammar allows) is kept.
  *
  * @internal
  */
-export function ruleDiagramType(keyword: string, major: number): string {
+export function ruleDiagramType(keyword: string): string {
   const colon = keyword.endsWith(':') ? ':' : '';
   const word = colon ? keyword.slice(0, -1) : keyword;
   const info = INFO_BY_KEYWORD.get(word);
   if (
     info === undefined ||
     word.endsWith('-beta') ||
-    !info.type.endsWith('-beta') ||
-    (major < 13 && MERMAID_13_ONLY.has(word))
+    !info.type.endsWith('-beta')
   ) {
     return keyword;
   }

@@ -59,8 +59,6 @@ which already starts with `mermaid-`, keeps its name rather than become
 | `mermaid-quadrant-missing-y-axis` | A quadrantChart has no y-axis label | ✅ |
 | `mermaid-no-orphan-nodes` | A node is declared but never connected | — (`all` only) |
 | `mermaid-prefer-explicit-participants` | Sequence participant used before being declared | — (`all` only) |
-| `mermaid-frontmatter-must-be-first` | Frontmatter below a comment or blank line, which mermaid 12 does not read | — (`all` only; see below) |
-| `mermaid-venn-no-sets` and the six others mermaid 13 reports itself | A defect mermaid 13 reports itself: the rule reports on mermaid 12, `mermaid-warnings` on 13 (see below) | ✅ |
 | `mermaid-warnings` | A warning mermaid 13 returns for a diagram it parses (see [below](#mermaid-warnings-and-the-shared-pass)) | ✅ |
 | `mermaid-format` | Diagram `mermaid-lint fmt` would change (report-only; see [below](#reporting-unformatted-diagrams-mermaid-format)) | — (`all` only) |
 
@@ -68,22 +66,14 @@ which already starts with `mermaid-`, keeps its name rather than become
 markdownlint has no severity levels, so a rule simply reports (as an error) when
 it's registered and enabled.
 
-`recommended` follows core's defaults on mermaid 13, the version the CLI
-bundles. So it leaves out `mermaid-frontmatter-must-be-first`, a portability
-check that is `off` by default on mermaid 13, which reads frontmatter wherever
-it sits. A project on mermaid 12, or one whose diagrams must still render
-there, registers `mermaid.rules['frontmatter-must-be-first']` itself (or uses
-`all`); registered, it reports on mermaid 13 too. The seven rules mermaid 13
-reports itself are the other exception: they are `off` by default on 13 and
-still in `recommended`, because on mermaid 12 nothing else reports their
-defects (see [below](#mermaid-warnings-and-the-shared-pass)).
+`recommended` follows core's defaults: every rule the CLI runs with no config.
 
-Which mermaid validates is known only when a rule runs (its `mermaid`
-setting and the project's installed `mermaid` are read then), not when the
-rules are registered, so `recommended` is one fixed list for both majors.
-Each rule that runs on one major only (the ZenUML rules on 13, three rules
-whose defect mermaid 13 rejects itself on 12) is in it and reports nothing on
-the other major.
+A rule that a release removed is no longer in `rules`, `recommended` or
+`all`: `rules['venn-no-sets']` is `undefined`, so delete it from a
+`customRules` list. Twelve were removed in 0.84.0, each because mermaid
+reports the defect itself or no longer treats it as one;
+[Removed rules](https://github.com/jasonworden/mermaid-lint/blob/main/docs/semantic-rules.md#removed-rules)
+lists them, and what reports each defect now (`mermaid-warnings`, for most).
 
 ### `mermaid-warnings` and the shared pass
 
@@ -97,14 +87,6 @@ registered and enabled: register `mermaid-warnings` but not
 `PIE_DUPLICATE_SLICE`, as the CLI does with `pie-duplicate-label` `off`;
 register both, and `mermaid-pie-duplicate-label` reports it. The pairs are
 `MERMAID_WARNING_OVERLAPS` in `packages/core/src/validate13.ts`.
-
-The seven rules mermaid 13 reports in their place are the exception: the
-shared pass leaves them at core's default, `off` on mermaid 13 and on with
-mermaid 12, so on mermaid 13 `mermaid-warnings` reports each of their defects
-once, under `recommended` and `all` alike, and the rule itself reports
-nothing, even when registered. markdownlint does not tell a rule which others
-are registered. Keep `mermaid-warnings` registered to see those defects. See
-[Rules mermaid 13 reports in their place](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#rules-mermaid-13-reports-in-their-place).
 
 ### One rule for every mermaid warning code
 
@@ -289,9 +271,6 @@ directive covers for it:
   one case only (`%%{INIT:` → `%%{init:`, `xychart Horizontal` → `xychart horizontal`)
 - `mermaid-sequence-link-label-cut`: put the `@` into a sequence `link`
   (`link A: Docs https://x.io` → `link A: Docs @ https://x.io`)
-- `mermaid-quadrant-color-without-hash`: put the `#` into a quadrant colour
-  (`color: f00` → `color: #f00`), which mermaid 12 does not draw; it runs only
-  on a project on mermaid 12, as the rule does
 
 Other semantic checks (self-loops, duplicate ids, …) are reported but never
 auto-changed, and closing an unclosed fence stays CLI-only (use
@@ -316,7 +295,7 @@ You must **trust the workspace** — the extension blocks custom-rule JavaScript
 | ` ```mermaid ` blocks in Markdown (`.md`, `.markdown`, …) | ✅ | CLI, CI, and in-editor squiggles |
 | Standalone `.mmd` files | ❌ | markdownlint only processes Markdown; it never invokes the rules on `.mmd`. Use the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=mermaid-lint.mermaid-lint-vscode) for `.mmd` coverage in the editor. |
 | Zero-config editor setup | ❌ | Requires the [VS Code steps above](#vs-code-inline-squiggles-no-separate-extension) (npm install + setting + workspace trust). |
-| Autofix via `markdownlint-cli2 --fix` | ✅ | `mermaid-syntax` corrects arrows and missing colons; five semantic rules fix their own findings (a state note's colon, gantt `excludes` words, keyword case, a sequence `link`'s `@`, a quadrant colour's `#` on mermaid 12) when registered; other semantic rules never autofix. |
+| Autofix via `markdownlint-cli2 --fix` | ✅ | `mermaid-syntax` corrects arrows and missing colons; four semantic rules fix their own findings (a state note's colon, gantt `excludes` words, keyword case, a sequence `link`'s `@`) when registered; other semantic rules never autofix. |
 | Unformatted diagrams | ✅ (opt-in) | `mermaid-format` reports each diagram `mermaid-lint fmt` would change. It is in `all`, not `recommended`, and never fixes; see [Reporting unformatted diagrams](#reporting-unformatted-diagrams-mermaid-format). |
 
 Requires `markdownlint >= 0.37.0` for async custom rule support. Validation is delegated to [`@mermaid-lint/core`](https://www.npmjs.com/package/@mermaid-lint/core).

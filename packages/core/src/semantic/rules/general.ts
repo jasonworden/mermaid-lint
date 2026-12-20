@@ -1,5 +1,4 @@
 import { caseSlips } from '../../fix.js';
-import { describeMisplacedFrontmatter } from '../../header.js';
 import { host } from '../../host.js';
 import {
   type AccDescrState,
@@ -12,74 +11,6 @@ import {
 } from '../helpers.js';
 import { stripHeaderColon } from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
-
-/**
- * Mermaid only honors frontmatter that opens the body, so anything before it —
- * a `%%` comment or even a blank line — disables the block.
- *
- * Whether the parser notices depends on the grammar. Through mermaid 11 none
- * did: `mermaid.parse` preprocessed twice and recovered, so only the render
- * failed. mermaid 12 parses once, and every jison grammar now rejects the
- * stray `---`; the Langium ones (pie, gitGraph, packet, architecture, radar,
- * eventmodeling, wardley) still accept it and still fail to render. So this
- * rule remains the only report for those, and `validateBlock` drops its
- * finding where the parser has already reported the same defect.
- *
- * `appliesTo` is a type check rather than a scan. Since #132 taught
- * `locateHeader` to skip a leading, terminated frontmatter block, a well-formed
- * frontmatter diagram types as its real keyword; `'---'` is left meaning
- * "frontmatter present but misplaced or unterminated" and nothing else.
- *
- * `headerLine === 1` is the unterminated case — nothing precedes the `---`, and
- * the parser already rejects it with "Diagrams beginning with --- are not
- * valid", so staying silent here avoids double-reporting the same body.
- *
- * Note that a `%% mermaid-lint-disable-next-line` above the frontmatter would
- * suppress this finding while itself being the content that breaks the render.
- * The escape hatch that actually works is a file-scope
- * `<!-- mermaid-lint-disable-file -->` directive, which lives outside the body.
- *
- * mermaid 13 reads frontmatter that only comments or blank lines precede, and
- * draws the diagram with its title and config, so there the rule is a
- * portability check and off by default (`offByDefaultOn` in `rules.ts`). The
- * semantic pass has already blanked the block and retyped the diagram below
- * it on 13, so the rule reads the `---` line from `misplacedFrontmatterLine`
- * there, and says what goes wrong on an older mermaid instead. An unterminated
- * block is not blanked, and 13 rejects it itself.
- *
- * @see https://github.com/jasonworden/mermaid-lint/issues/123
- */
-export const frontmatterMustBeFirst: Rule = {
-  id: 'frontmatter-must-be-first',
-  // On mermaid 13 the block has the type below the frontmatter, so the check
-  // is `misplacedFrontmatterLine` in `evaluate`.
-  appliesTo: () => true,
-  evaluate: ({ block, lines, headerLine, major, misplacedFrontmatterLine }) => {
-    if (major >= 13) {
-      if (misplacedFrontmatterLine === undefined) return [];
-      return [
-        {
-          message:
-            'frontmatter is not the first thing in the diagram; mermaid 13 reads it, but mermaid 12 and older do not. Move the `---` block to the top if the diagram must render on an older mermaid.',
-          line: misplacedFrontmatterLine,
-        },
-      ];
-    }
-    if (block.type !== '---') return [];
-    // Nothing precedes the `---`: unterminated frontmatter, already a syntax
-    // error. Reporting it here would say the same thing twice.
-    if (headerLine === 1) return [];
-
-    const { cause, remedy } = describeMisplacedFrontmatter(lines, headerLine);
-
-    return [
-      {
-        message: `YAML frontmatter must open the diagram, but ${cause}. Mermaid only strips frontmatter at the very start of a body, so the diagram fails to render — ${remedy}.`,
-        line: headerLine,
-      },
-    ];
-  },
-};
 
 export const preferFlowchart: Rule = {
   id: 'prefer-flowchart',

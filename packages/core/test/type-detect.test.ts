@@ -89,9 +89,9 @@ describe('detectDiagramType', () => {
 
   it('returns --- for frontmatter preceded by a %% comment', () => {
     // The sibling of the blank-line case above, and issue #123's primary
-    // repro. Pinned for the same reason: `frontmatter-must-be-first` gates on
-    // `type === '---'`, so widening the skip to scan past a misplaced block
-    // would silently disable that rule rather than fail a test.
+    // repro. Pinned for the same reason: the semantic pass reads
+    // `type === '---'` as frontmatter below a comment, and finds the type
+    // under it itself (`typeBelowMisplacedFrontmatter`).
     expect(
       detectDiagramType('%% a note\n---\ntitle: T\n---\nflowchart LR'),
     ).toBe('---');

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { RULE_DEFAULTS } from '../../src/rules.js';
-import type { ResolvedRules } from '../../src/rules.js';
 import { block } from './helpers.js';
-import { only, onlyOn } from './helpers.js';
+import { only } from './helpers.js';
 
 describe('requirement diagram rules', () => {
   function requirementBlock(body: string): Block {
@@ -16,7 +14,6 @@ describe('requirement diagram rules', () => {
 
     expect(only(b, 'requirement-duplicate-name')).toEqual([]);
     expect(only(b, 'requirement-duplicate-id')).toEqual([]);
-    expect(onlyOn(b, 'requirement-undefined-reference')).toEqual([]);
   });
 
   it('flags duplicate requirement and element names, including cross-kind duplicates', () => {
@@ -51,34 +48,11 @@ describe('requirement diagram rules', () => {
     expect(warnings[0].line).toBe(9);
   });
 
-  it('flags undefined relationship endpoints after collecting all names first', () => {
-    const b = requirementBlock(
-      'requirementDiagram\n  known_element - traces -> missing_requirement\n  missing_source <- satisfies - known_requirement\n  requirement known_requirement {\n    id: REQ-1\n    text: first\n    risk: medium\n    verifymethod: test\n  }\n  element known_element {\n    type: system\n  }',
-    );
-
-    const warnings = onlyOn(b, 'requirement-undefined-reference');
-    expect(warnings).toHaveLength(2);
-    expect(warnings[0].severity).toBe('warn');
-    expect(warnings[0].message).toContain('missing_requirement');
-    expect(warnings[0].line).toBe(2);
-    expect(warnings[1].message).toContain('missing_source');
-    expect(warnings[1].line).toBe(3);
-  });
-
-  it('respects suppression directives and rule-off configuration', () => {
+  it('respects suppression directives', () => {
     const suppressed = requirementBlock(
       'requirementDiagram\n  %% mermaid-lint-disable-diagram requirement-duplicate-name: legacy suppression test\n  requirement duplicate_name {\n    id: REQ-1\n    text: first\n    risk: medium\n    verifymethod: test\n  }\n  element duplicate_name {\n    type: system\n  }',
     );
     expect(only(suppressed, 'requirement-duplicate-name')).toEqual([]);
-
-    const b = requirementBlock(
-      'requirementDiagram\n  missing_source - traces -> missing_target',
-    );
-    const rules: ResolvedRules = {
-      ...RULE_DEFAULTS,
-      'requirement-undefined-reference': 'off',
-    };
-    expect(only(b, 'requirement-undefined-reference', rules)).toEqual([]);
   });
 
   // #216: mermaid declares requirements with five typed keywords besides
@@ -92,16 +66,6 @@ describe('requirement diagram rules', () => {
     'FunctionalRequirement',
     'REQUIREMENT',
   ];
-
-  it.each(TYPED_KEYWORDS)(
-    'treats a `%s` block as a declaration for relationship endpoints',
-    (keyword) => {
-      const b = requirementBlock(
-        `requirementDiagram\n  requirement a {\n    id: 1\n    text: t\n    risk: high\n    verifymethod: test\n  }\n  ${keyword} b {\n    id: 2\n    text: t\n    risk: high\n    verifymethod: test\n  }\n  a - contains -> b`,
-      );
-      expect(onlyOn(b, 'requirement-undefined-reference')).toEqual([]);
-    },
-  );
 
   it.each(TYPED_KEYWORDS)(
     'catches duplicate names and ids declared with `%s`',
@@ -123,6 +87,5 @@ describe('requirement diagram rules', () => {
       'requirementDiagram\n  Element e1 {\n    type: system\n  }\n  element e2 {\n    type: system\n  }\n  e1 - traces -> e2',
     );
     expect(only(b, 'requirement-duplicate-id')).toEqual([]);
-    expect(onlyOn(b, 'requirement-undefined-reference')).toEqual([]);
   });
 });

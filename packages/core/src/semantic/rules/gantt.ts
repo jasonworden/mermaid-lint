@@ -119,7 +119,7 @@ export const ganttDuplicateTaskId: Rule = {
 export const ganttUndefinedDependency: Rule = {
   id: 'gantt-undefined-dependency',
   appliesTo: isGantt,
-  evaluate: ({ lines, major }) => {
+  evaluate: ({ lines }) => {
     const tasks = parseGanttTasks(lines);
     const defined = new Set<string>();
     for (const t of tasks) {
@@ -130,7 +130,7 @@ export const ganttUndefinedDependency: Rule = {
       for (const dep of t.deps) {
         if (defined.has(dep)) continue;
         findings.push({
-          message: `task references undefined dependency \`${dep}\`; no task declares the id \`${dep}\`, so ${major >= 13 ? 'mermaid 13 starts this task at midnight today' : 'Mermaid places this task at the chart start'}.`,
+          message: `task references undefined dependency \`${dep}\`; no task declares the id \`${dep}\`, so mermaid 13 starts this task at midnight today.`,
           line: t.line,
         });
       }

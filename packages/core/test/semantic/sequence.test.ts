@@ -178,15 +178,13 @@ describe('sequence-duplicate-participant rule', () => {
 
 describe('sequence-link-label-cut rule', () => {
   const rule = 'sequence-link-label-cut';
-  const find = (link: string, major = 13) =>
+  const find = (link: string) =>
     only(
       block(
         `sequenceDiagram\n  participant A\n  ${link}\n  A->>A: x`,
         'sequenceDiagram',
       ),
       rule,
-      undefined,
-      major,
     );
 
   it('reports a link with no @ (warn)', () => {
@@ -273,6 +271,5 @@ describe('sequence-link-label-cut rule', () => {
         rule,
       ).map((x) => x.line),
     ).toEqual([5]);
-    expect(find('link A: Docs https://x.io', 12)).toHaveLength(1);
   });
 });

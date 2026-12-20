@@ -1,6 +1,5 @@
 import {
   ALL_RULE_IDS,
-  type MermaidMajor,
   type MermaidWarningId,
   REMOVED_RULES,
   type RemovedRule,
@@ -42,17 +41,6 @@ export interface RuleExplanation {
   examples?: RuleExample;
   /** The rule's page on mermaidlint.com. */
   docsUrl: string;
-  /**
-   * The mermaid majors the rule runs on, when not every one: a rule that
-   * holds on mermaid 12 alone reports nothing on mermaid 13.
-   */
-  majors?: readonly MermaidMajor[];
-  /**
-   * The mermaid majors the rule is `off` by default on, though it runs there
-   * when the config turns it on; `defaultSeverity` is its default on the
-   * others.
-   */
-  offByDefaultOn?: readonly MermaidMajor[];
 }
 
 /**

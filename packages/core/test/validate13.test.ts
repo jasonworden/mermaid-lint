@@ -474,10 +474,6 @@ describe("mermaid 13's warnings", () => {
 const OVERLAP_DIAGRAMS: Readonly<Record<string, string>> = {
   REQUIREMENT_SHARED_NAME:
     'requirementDiagram\n  requirement checkout {\n    id: 1\n    text: t\n  }\n  element checkout {\n    type: simulation\n  }',
-  WARDLEY_EVOLVE_PIPELINE_COMPONENT:
-    'wardley-beta\n  component Kettle [0.5, 0.6]\n  pipeline Kettle {\n    component Electric [0.63]\n  }\n  evolve Electric 0.8',
-  WARDLEY_UNKNOWN_TARGET:
-    'wardley-beta\n  component User [0.9, 0.5]\n  evolve Ghost 0.8',
 };
 
 const withRule = (ruleId: RuleId, severity: 'off' | 'warn') =>
@@ -517,7 +513,7 @@ describe('MERMAID_WARNING_OVERLAPS', () => {
   }
 });
 
-describe('a code that stands in for a rule whose default is error', () => {
+describe('a code reported as an error by default', () => {
   const EMPTY_VENN = 'venn-beta\n  title T\n';
   const found = async (rules?: Record<string, string>) =>
     (
@@ -531,7 +527,7 @@ describe('a code that stands in for a rule whose default is error', () => {
       .filter((d) => d.ruleId !== 'require-acc-title')
       .map((d) => [d.ruleId, d.severity]);
 
-  it('is an error by default, as the rule was', async () => {
+  it('is an error by default, as the rule it replaced was', async () => {
     expect(await found()).toEqual([['mermaid/VENN_EMPTY', 'error']]);
   });
 
@@ -545,7 +541,7 @@ describe('a code that stands in for a rule whose default is error', () => {
     expect(await found({ 'mermaid-warnings': 'off' })).toEqual([]);
   });
 
-  it('leaves a code for a warn rule a warning', async () => {
+  it('leaves any other code a warning', async () => {
     const d = await lintMarkdown(
       'a.mmd',
       'venn-beta\n  set A\n  set B\n  set A\n',
@@ -677,33 +673,6 @@ describe("a warning's related entries", () => {
         'radar-beta\n  axis A, B, C\n  curve one{1, 2, 3}\n  max 2\n  min 2\n',
       ),
     ).toEqual([[4, 'mermaid/RADAR_EMPTY_RANGE']]);
-  });
-});
-
-describe('a mapped warning whose key names a keyword', () => {
-  it('matches the keyword in any case, so a repeat is reported once', async () => {
-    for (const [body, ruleId] of [
-      ['venn-beta\n  SET A\n  SET B\n  SET A\n', 'venn-duplicate-set'],
-      [
-        'venn-beta\n  set A\n  set B\n  UNION A,B\n  Union A,B\n',
-        'venn-duplicate-union',
-      ],
-    ]) {
-      // Both rules are off by default on mermaid 13, which reports the
-      // repeat itself; turned on, each wins its line.
-      const found = (
-        await lintMarkdown(
-          'a.mmd',
-          body,
-          {},
-          resolveRules({ rules: { [ruleId]: 'warn' } }),
-        )
-      ).filter((d) => d.ruleId.startsWith('mermaid/') || d.ruleId === ruleId);
-      expect(
-        found.map((d) => d.ruleId),
-        body,
-      ).toEqual([ruleId]);
-    }
   });
 });
 

@@ -124,21 +124,16 @@ rule id:
 Two configs:
 
 - **`configs.recommended`**: `mermaid-lint/syntax` as `error`, and each
-  semantic rule at core's default severity on mermaid 13 (`warn`, `error`,
-  or `off`). On mermaid 13 that leaves `mermaid-lint/frontmatter-must-be-first`
-  `off`, since mermaid 13 draws a diagram whose frontmatter is not first; a
-  config that wants the check (for diagrams that must also render on
-  mermaid 12) turns it on itself. It also leaves `off` the seven rules
-  mermaid 13 reports in their place (`venn-no-sets`, `venn-duplicate-set`, `venn-duplicate-union`, `wardley-undefined-component`, `eventmodeling-undefined-frame`, `requirement-undefined-reference` and `railroad-duplicate-rule`), whose defects
-  `mermaid-lint/mermaid-warnings` reports (see
-  [below](#mermaid-warnings-and-the-shared-pass)).
-- **`configs.all`**: every rule as `error`, as `strict` does in the CLI. It
-  also turns on the three rules that run on mermaid 12 only
-  (`c4-undefined-relationship-endpoint`, `sankey-self-loop` and
-  `xychart-no-series`), which never report here, since mermaid 13 rejects
-  those diagrams itself; the
-  [semantic rules table](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#semantic-rules)
-  in mermaid 13 lists them.
+  semantic rule at core's default severity (`warn`, `error` or `off`).
+- **`configs.all`**: every rule as `error`, as `strict` does in the CLI.
+
+A rule that a release removed has no ESLint rule any more, so a config that
+still names `mermaid-lint/venn-no-sets`, say, fails with ESLint's "Could not
+find" error: delete the entry. Twelve were removed in 0.84.0, each because
+mermaid reports the defect itself or no longer treats it as one;
+[Removed rules](https://github.com/jasonworden/mermaid-lint/blob/main/docs/semantic-rules.md#removed-rules)
+lists them, and what reports each defect now
+(`mermaid-lint/mermaid-warnings`, for most).
 
 Set any rule's severity in your config the usual way:
 
@@ -266,14 +261,6 @@ turn `mermaid-lint/pie-duplicate-label` `off`, and
 `mermaid-lint/mermaid-warnings` reports the defect as `PIE_DUPLICATE_SLICE`,
 as the CLI does with that rule `off`. The pairs are
 `MERMAID_WARNING_OVERLAPS` in `packages/core/src/validate13.ts`.
-
-The seven rules mermaid 13 reports in their place (`venn-no-sets`, `venn-duplicate-set`, `venn-duplicate-union`, `wardley-undefined-component`, `eventmodeling-undefined-frame`, `requirement-undefined-reference` and `railroad-duplicate-rule`)
-are the exception: the shared pass leaves them at core's default, `off` on
-mermaid 13, so `mermaid-lint/mermaid-warnings` reports each of their defects
-once under `configs.recommended` and `configs.all` alike. A rule cannot read
-another rule's ESLint severity, so turning one of the seven on reports
-nothing more; keep `mermaid-lint/mermaid-warnings` on to see those defects.
-See [Rules mermaid 13 reports in their place](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#rules-mermaid-13-reports-in-their-place).
 
 ### One rule for every mermaid warning code
 

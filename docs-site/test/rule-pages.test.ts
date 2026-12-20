@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ALL_RULE_IDS, explainRule } from '@mermaid-lint/core';
+import { ALL_RULE_IDS, REMOVED_RULES, explainRule } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import {
   exampleOutput,
@@ -91,55 +91,33 @@ describe('rule pages', () => {
     expect(body).toMatch(/example\.mmd:\d+:\d+: warning: require-acc-title: /);
   });
 
-  // The examples are linted with the bundled mermaid 13. A rule for mermaid 12
-  // alone reports nothing of its own there, and the page says what 13 does
-  // instead.
-  it('says when a rule runs on mermaid 12 alone, and what 13 reports', async () => {
-    const rejected = (await rulePage('sankey-self-loop')).body;
-    expect(rejected).toContain('reports the syntax error alone:');
-    expect(rejected).toMatch(/```text\nexample\.mmd:\d+:\d+: error: mermaid: /);
-    expect(rejected).not.toContain('warning: sankey-self-loop');
+  // A rule that is off by default is run turned on, and the page says so.
+  it('says when a rule is off by default, and runs it turned on', async () => {
+    const { body } = await rulePage('no-orphan-nodes');
+    expect(body).toContain('| `off` |');
+    expect(body).toContain('reports, with the rule set to `warn`:');
+    expect(body).toMatch(/example\.mmd:\d+:\d+: warning: no-orphan-nodes: /);
+    expect(body).toContain('This rule is off by default.');
+    expect(body).toContain('"no-orphan-nodes": "warn"');
 
-    expect((await rulePage('no-self-loop')).body).not.toContain(
-      'runs only when',
-    );
+    const on = (await rulePage('no-self-loop')).body;
+    expect(on).not.toContain('off by default');
+    expect(on).not.toContain('with the rule set to');
   });
 
-  // frontmatter-must-be-first is off by default on the bundled mermaid 13
-  // alone: the page runs it turned on, and says both defaults.
-  it('says when a rule is off by default on mermaid 13 alone, and runs it turned on', async () => {
-    const { body } = await rulePage('frontmatter-must-be-first');
-    expect(body).toContain('| `off` (`error` on mermaid 12) |');
-    expect(body).toContain('reports, with the rule set to `warn`:');
-    expect(body).toMatch(
-      /example\.mmd:2:1: warning: frontmatter-must-be-first: frontmatter is not the first thing in the diagram; mermaid 13 reads it/,
-    );
-    expect(body).toContain(
-      'This rule is off by default with the bundled mermaid 13, and `error` by default',
-    );
-    expect(body).toContain('"frontmatter-must-be-first": "warn"');
-    expect(body).not.toContain('runs only when');
+  it('names no mermaid major on any page', async () => {
+    for (const page of await rulePages()) {
+      expect(page.body, page.slug).not.toMatch(
+        /on mermaid 1[23]\)|runs only when|bundled mermaid 13/,
+      );
+    }
   });
 
-  // venn-no-sets is off by default on mermaid 13, which reports a venn with
-  // no set itself (VENN_EMPTY): the page shows mermaid's finding first, then
-  // the rule's, and names the code.
-  it('shows what mermaid 13 reports for a rule it reports in its place', async () => {
-    const { body } = await rulePage('venn-no-sets');
-    expect(body).toContain('| `off` (`error` on mermaid 12) |');
-    expect(body).toMatch(
-      /this rule is off by default: mermaid reports the defect itself[\s\S]*```text\nexample\.mmd:\d+:\d+: error: mermaid\/VENN_EMPTY: /,
-    );
-    expect(body).toContain('reports, with the rule set to `warn`:');
-    expect(body).toMatch(/warning: venn-no-sets: /);
-    expect(body).toContain(
-      'where mermaid reports the defect itself as `mermaid/VENN_EMPTY`',
-    );
-    expect(body).toContain('"venn-no-sets": "warn"');
-    // frontmatter-must-be-first is no defect on 13, so no code is named.
-    expect((await rulePage('frontmatter-must-be-first')).body).not.toContain(
-      'mermaid reports the defect itself',
-    );
+  it('writes no page for a removed rule', async () => {
+    const slugs = (await rulePages()).map((page) => page.slug);
+    for (const ruleId of Object.keys(REMOVED_RULES)) {
+      expect(slugs, ruleId).not.toContain(`rules/${ruleId}`);
+    }
   });
 
   it('offers no suppression directive for the rules about directives', async () => {

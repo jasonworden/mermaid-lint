@@ -214,18 +214,18 @@ describe('validateMermaid with a project config', () => {
     expect(result.warnings).toEqual([]);
   });
 
-  it('turns frontmatter-must-be-first on for mermaid 13 when the config names it', async () => {
-    // mermaid 13 (bundled) reads frontmatter below a comment, so the
-    // portability rule is off by default there, even at its 12 default.
+  it('accepts a config that names a removed rule, which then does nothing', async () => {
+    // mermaid reads frontmatter below a comment, so the rule that reported
+    // it was removed (core's REMOVED_RULES); the entry is inert.
     const diagram = '%% note\n---\ntitle: T\n---\nflowchart LR\n  A --> B\n';
-    expect((await validateMermaid({ diagram })).ok).toBe(true);
-    const result = await validateMermaid(
-      { diagram },
-      { rules: { 'frontmatter-must-be-first': 'error' } },
-    );
-    expect(result.errors.map((e) => e.ruleId)).toEqual([
-      'frontmatter-must-be-first',
-    ]);
+    const plain = await validateMermaid({ diagram });
+    expect(plain.ok).toBe(true);
+    expect(
+      await validateMermaid(
+        { diagram },
+        { rules: { 'frontmatter-must-be-first': 'error' } as never },
+      ),
+    ).toEqual(plain);
   });
 
   it('drops a rule the config turns off', async () => {
@@ -768,6 +768,29 @@ describe('explain_rule', () => {
     for (const ruleId of ALL_RULE_IDS) expect(text).toContain(ruleId);
   });
 
+  it('fails the call on a removed rule, saying when and why, and what reports it now', async () => {
+    const text = async (ruleId: string) => {
+      const response = await explain({ ruleId });
+      expect(response.isError, ruleId).toBe(true);
+      return (response.content as Array<{ text: string }>)[0].text;
+    };
+    expect(await text('venn-duplicate-set')).toContain(
+      'rule "venn-duplicate-set" was removed in 0.84.0 because mermaid warns about a set declared twice itself; `mermaid/VENN_DUPLICATE` reports it now.',
+    );
+    const gone = await text('sankey-self-loop');
+    expect(gone).toContain(
+      'rule "sankey-self-loop" was removed in 0.84.0 because mermaid rejects a link from a node to itself.',
+    );
+    expect(gone).not.toContain('reports it now');
+    // Not the list of valid ids an unknown id gets.
+    expect(gone).not.toContain('Valid rule ids');
+    // The list of every rule has none of them.
+    const all = JSON.stringify((await explain({})).structuredContent);
+    expect(all).not.toContain('sankey-self-loop');
+    expect(all).not.toContain('"majors"');
+    expect(all).not.toContain('"offByDefaultOn"');
+  });
+
   it('explains a mermaid warning code by mermaid-warnings, naming the code', async () => {
     const code = 'mermaid/SANKEY_INVALID_VALUE';
     const response = await explain({ ruleId: code });
@@ -849,6 +872,16 @@ describe('explain_rule', () => {
     });
     expect(cli.status).toBe(2);
     expect(() => explainRules('nope')).toThrow(/unknown rule id "nope"/);
+    // A removed rule: the CLI and the tool say the same thing.
+    const removed = spawnSync(
+      process.execPath,
+      [CLI_BIN, 'explain', 'xychart-no-series'],
+      { encoding: 'utf8' },
+    );
+    expect(removed.status).toBe(2);
+    expect(() => explainRules('xychart-no-series')).toThrow(
+      `${removed.stderr.trim().replace(/^error: /, '')}.`,
+    );
   });
 });
 
@@ -2664,21 +2697,32 @@ describe('MCP server rule resources', () => {
     );
   });
 
-  it('names the majors a rule is off by default on, in its resource and the index', async () => {
+  it('gives one default severity, with no mermaid major', async () => {
     const client = await connect();
-    const ruleId = 'frontmatter-must-be-first';
     const read = async (uri: string) =>
       String((await client.readResource({ uri })).contents[0].text);
 
-    expect(await read(`mermaid-lint://rules/${ruleId}`)).toContain(
-      '- Default severity: `error`; `off` by default on mermaid 13\n',
-    );
-    expect(await read('mermaid-lint://rules')).toContain(
-      `- [${ruleId}](mermaid-lint://rules/${ruleId}) (\`error\`; \`off\` by default on mermaid 13; all):`,
-    );
     expect(await read('mermaid-lint://rules/duplicate-ids')).toContain(
       '- Default severity: `error`\n',
     );
+    expect(await read('mermaid-lint://rules/no-orphan-nodes')).toContain(
+      '- Default severity: `off`\n',
+    );
+    expect(await read('mermaid-lint://rules')).not.toContain('by default on');
+  });
+
+  it('fails to read a removed rule, saying when and why it was removed', async () => {
+    const client = await connect();
+    await expect(
+      client.readResource({ uri: 'mermaid-lint://rules/venn-no-sets' }),
+    ).rejects.toThrow(
+      /rule "venn-no-sets" was removed in 0\.84\.0 because mermaid warns about a diagram with no sets itself; `mermaid\/VENN_EMPTY` reports it now\./,
+    );
+    const index = String(
+      (await client.readResource({ uri: 'mermaid-lint://rules' })).contents[0]
+        .text,
+    );
+    expect(index).not.toContain('venn-no-sets');
   });
 
   it('reads the index, linking every rule', async () => {

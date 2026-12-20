@@ -8,6 +8,7 @@ import {
 } from '../src/diagram-types.js';
 import {
   ALL_RULE_IDS,
+  REMOVED_RULES,
   RULE_GROUPS,
   RULE_METADATA,
   type RuleGroup,
@@ -117,17 +118,12 @@ describe('semantic rule documentation coverage', () => {
     rows.forEach((row, index) => {
       const group = RULE_GROUPS[index];
       // Each rule is a code span linking to its own page, followed by its
-      // default severity when that is not `warn`, and by the majors it is
-      // `off` by default on.
+      // default severity when that is not `warn`.
       const expected = group.ruleIds
         .map((ruleId) => {
-          const { defaultSeverity, offByDefaultOn }: RuleMetadata =
-            RULE_METADATA[ruleId];
-          const marks = [
-            ...(defaultSeverity === 'warn' ? [] : [`\`${defaultSeverity}\``]),
-            ...(offByDefaultOn ?? []).map((m) => `\`off\` on mermaid ${m}`),
-          ];
-          const mark = marks.length === 0 ? '' : ` (${marks.join('; ')})`;
+          const { defaultSeverity }: RuleMetadata = RULE_METADATA[ruleId];
+          const mark =
+            defaultSeverity === 'warn' ? '' : ` (\`${defaultSeverity}\`)`;
           return `[\`${ruleId}\`](${ruleDocsUrl(ruleId)})${mark}`;
         })
         .join(', ');
@@ -173,6 +169,38 @@ describe('semantic rule documentation coverage', () => {
     const types = [...new Set(DIAGRAM_TYPE_INFO.map((info) => info.type))];
     expect([...documented].sort()).toEqual(types.sort());
   });
+  it('lists every removed rule under Removed rules, and only those', () => {
+    const docs = readRepoFile('docs/semantic-rules.md');
+    const rows = parseFirstTable(
+      extractSection(docs, '## Removed rules'),
+      'docs/semantic-rules.md Removed rules',
+    );
+    // One row per REMOVED_RULES entry, in its order, and no row without one.
+    expect(rows.map((row) => row.Rule)).toEqual(
+      Object.keys(REMOVED_RULES).map((id) => `\`${id}\``),
+    );
+    for (const row of rows) {
+      const id = row.Rule.slice(1, -1);
+      const removed = REMOVED_RULES[id];
+      expect(row['Removed in'], id).toBe(removed.since);
+      // The registry's reason, as a sentence.
+      expect(row.Why, id).toBe(
+        `${removed.reason[0].toUpperCase()}${removed.reason.slice(1)}.`,
+      );
+      if (removed.replacedBy === undefined) {
+        expect(row['What reports it now'], id).not.toContain('`');
+      } else {
+        expect(row['What reports it now'], id).toBe(
+          `\`${removed.replacedBy}\``,
+        );
+      }
+      // A removed rule has no row in the Rule Reference.
+      expect(extractSection(docs, '## Rule Reference'), id).not.toContain(
+        `\`${id}\``,
+      );
+    }
+  });
+
   it('names each type as its rule group does, and links each row to its rules', () => {
     const rows = parseFirstTable(
       readRepoFile('docs/diagram-types.md'),

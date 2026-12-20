@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   ALL_RULE_IDS,
+  RULE_DEFAULTS,
   type ResolvedRules,
-  defaultSeverityOn,
   lintDocumentSync,
   mermaidSource,
   preloadMermaid13,
@@ -90,20 +90,23 @@ describe('the mermaid language on .mmd files', () => {
     );
   });
 
-  // Off by default on mermaid 13, and reported once the ESLint config turns
-  // it on, at its own default severity or another.
-  it('reports frontmatter-must-be-first only when the config turns it on', async () => {
+  // mermaid reads frontmatter below a comment, so nothing reports it; the
+  // rule that did was removed (core's REMOVED_RULES).
+  it('reports nothing for frontmatter below a comment', async () => {
     const text = '%% a note\n---\ntitle: T\n---\nflowchart TD\n  A --> B\n';
     expect(await lint(text)).toEqual([]);
-    for (const severity of ['error', 'warn'] as const) {
-      const messages = await lint(text, 'a.mmd', [
+  });
+
+  it('has no rule for a removed rule, so a config that names one fails', async () => {
+    expect(Object.keys(plugin.rules)).not.toContain(
+      'frontmatter-must-be-first',
+    );
+    await expect(
+      lint('flowchart TD\n  A --> B\n', 'a.mmd', [
         ...plugin.configs.recommended,
-        { rules: { 'mermaid-lint/frontmatter-must-be-first': severity } },
-      ]);
-      expect(messages).toMatchObject([
-        { ruleId: 'mermaid-lint/frontmatter-must-be-first', line: 2 },
-      ]);
-    }
+        { rules: { 'mermaid-lint/frontmatter-must-be-first': 'error' } },
+      ]),
+    ).rejects.toThrow(/frontmatter-must-be-first/);
   });
 
   it("honors core's suppression directives", async () => {
@@ -197,41 +200,24 @@ describe('the mermaid language on .mmd files', () => {
     ]);
   });
 
-  // The rules mermaid 13 reports itself (core's offByDefaultOn, e.g.
-  // venn-duplicate-set and VENN_DUPLICATE) are off under recommended, and the
-  // shared pass leaves them at core's defaults, so mermaid-warnings reports
-  // the defect once under either config, and the rule never does.
-  it('reports a defect mermaid 13 covers once, as mermaid-warnings, under recommended and all', async () => {
+  // A defect no rule of ours reports (a repeated venn set; the rule that did
+  // was removed) is mermaid-warnings' under either config.
+  it('reports a defect only mermaid reports once, as mermaid-warnings, under recommended and all', async () => {
     const text = 'venn-beta\n  set A\n  set B\n  set A\n';
     const noExperimental = {
-      rules: { 'mermaid-lint/no-experimental': 'off' as const },
+      rules: {
+        'mermaid-lint/no-experimental': 'off' as const,
+        'mermaid-lint/require-acc-title': 'off' as const,
+      },
     };
     for (const config of [plugin.configs.recommended, plugin.configs.all]) {
-      const found = (await lint(text, 'a.mmd', [...config, noExperimental]))
-        .filter((m) =>
-          [
-            'mermaid-lint/mermaid-warnings',
-            'mermaid-lint/venn-duplicate-set',
-          ].includes(m.ruleId ?? ''),
-        )
-        .map((m) => [m.ruleId, m.line, m.message.split(':')[0]]);
+      const found = (
+        await lint(text, 'a.mmd', [...config, noExperimental])
+      ).map((m) => [m.ruleId, m.line, m.message.split(':')[0]]);
       expect(found).toEqual([
         ['mermaid-lint/mermaid-warnings', 4, 'VENN_DUPLICATE'],
       ]);
     }
-    // Turned on alone, the rule reports nothing: a rule cannot read another
-    // rule's ESLint severity. Documented in the README.
-    const ruleOnly = [
-      ...plugin.configs.recommended,
-      noExperimental,
-      {
-        rules: {
-          'mermaid-lint/mermaid-warnings': 'off' as const,
-          'mermaid-lint/venn-duplicate-set': 'warn' as const,
-        },
-      },
-    ];
-    expect(await lint(text, 'a.mmd', ruleOnly)).toEqual([]);
   });
 
   // The shared pass turns `pie-duplicate-label` off when its ESLint rule is
@@ -368,32 +354,19 @@ describe('the plugin object', () => {
     });
   });
 
-  it("sets recommended to core's default severities on mermaid 13 and all to error", () => {
+  it("sets recommended to core's default severities and all to error", () => {
     const rules = (configs: Linter.Config[]) =>
       Object.assign({}, ...configs.map((c) => c.rules ?? {}));
     expect(rules(plugin.configs.recommended)).toEqual({
       'mermaid-lint/syntax': 'error',
       ...Object.fromEntries(
-        ALL_RULE_IDS.map((id) => [
-          `mermaid-lint/${id}`,
-          defaultSeverityOn(id, 13),
-        ]),
+        ALL_RULE_IDS.map((id) => [`mermaid-lint/${id}`, RULE_DEFAULTS[id]]),
       ),
     });
-    for (const id of [
-      'frontmatter-must-be-first',
-      'venn-no-sets',
-      'venn-duplicate-set',
-      'venn-duplicate-union',
-      'wardley-undefined-component',
-      'eventmodeling-undefined-frame',
-      'requirement-undefined-reference',
-      'railroad-duplicate-rule',
-    ]) {
-      expect(rules(plugin.configs.recommended)[`mermaid-lint/${id}`], id).toBe(
-        'off',
-      );
-    }
+    // One ESLint rule per rule of core's, and none for a removed one.
+    expect(Object.keys(plugin.rules).sort()).toEqual(
+      ['syntax', ...ALL_RULE_IDS].sort(),
+    );
     expect(rules(plugin.configs.all)).toEqual(
       Object.fromEntries(
         ['syntax', ...ALL_RULE_IDS].map((id) => [

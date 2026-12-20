@@ -6,20 +6,18 @@ import {
   type FenceMarker,
   type FormatOptions,
   type MermaidSetting,
+  RULE_DEFAULTS,
   type ResolvedRules,
   type RuleId,
   bodyLineToFileLine,
   coversMermaidWarnings,
-  defaultSeverityOn,
   extractMermaidBlocks,
   fixBlockBody,
   formatText,
   isFenceMarker,
   isMermaidSetting,
   lintMarkdown,
-  mermaidMajorOf,
   mermaidSource,
-  overlappingMermaidWarnings,
   resolveRules,
   validateConfig,
   withRelated,
@@ -40,38 +38,13 @@ import type { Rule, RuleOnError, RuleParams } from 'markdownlint';
 // which rules you register — not by a config map.
 
 /**
- * Whether mermaid 13 reports a rule's defect itself, as a warning, and the
- * rule is `off` by default there for that reason (`venn-no-sets`, which
- * mermaid 13 reports as `mermaid/VENN_EMPTY`).
- */
-function mermaid13ReportsIt(id: RuleId): boolean {
-  return (
-    defaultSeverityOn(id, 13) === 'off' &&
-    defaultSeverityOn(id, 12) !== 'off' &&
-    overlappingMermaidWarnings(id).length > 0
-  );
-}
-
-/**
  * Turn every core semantic rule to a surfacing severity for the shared pass
  * (its `rules` configuration, adjusted per document by `rulesFor`).
  * Severity is irrelevant downstream — each rule filters by `ruleId` and reports
- * whatever it owns — so registration, not severity, is the real gate. A rule
- * `off` by default on mermaid 13 for being no defect there
- * (`frontmatter-must-be-first`) runs there too, and registering it is what
- * turns it on.
- *
- * The rules mermaid 13 reports itself are left at their defaults: off on 13,
- * where `mermaid-warnings` reports the defect, and on with mermaid 12. Which
- * rules are registered is unknown here, and with the rule on, core would drop
- * mermaid's warning for it, so `recommended`, which leaves the rule out, would
- * report the defect nowhere.
+ * whatever it owns — so registration, not severity, is the real gate.
  */
 const ALL_ON: Readonly<Record<string, 'error'>> = Object.fromEntries(
-  ALL_RULE_IDS.filter((id) => !mermaid13ReportsIt(id)).map((id) => [
-    id,
-    'error',
-  ]),
+  ALL_RULE_IDS.map((id) => [id, 'error']),
 );
 
 /**
@@ -142,11 +115,9 @@ function markActive(lines: readonly string[], ruleId: string): void {
  * leaves the warning out and the rule reports the defect once.
  */
 function rulesFor(ids: ReadonlySet<string> | undefined): ResolvedRules {
-  // Through `resolveRules`, so a rule left out stays at its default for the
-  // major that parses the block (see `ResolvedRules`).
   const rules: Record<string, 'error' | 'off'> = { ...ALL_ON };
   for (const id of ALL_RULE_IDS) {
-    if (coversMermaidWarnings(id) && !mermaid13ReportsIt(id) && !ids?.has(id)) {
+    if (coversMermaidWarnings(id) && !ids?.has(id)) {
       rules[id] = 'off';
     }
   }
@@ -360,10 +331,6 @@ function makeRule(name: string, ruleId: string, description: string): Rule {
       const fixes = FIXABLE.has(ruleId)
         ? computeBlockFixes(params.name, params.lines, fences, {
             rules: onlyRule(ruleId as RuleId),
-            // The rule runs on the major that validates, and so does its fix.
-            major: mermaidMajorOf(
-              mermaidSource(readMermaid(name, params.config), process.cwd()),
-            ),
             syntax: false,
           })
         : undefined;
@@ -399,7 +366,6 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'no-experimental': 'Mermaid: experimental diagram type with unstable syntax',
   'xychart-missing-x-axis': 'Mermaid: an XY chart has no x-axis',
   'xychart-missing-y-axis': 'Mermaid: an XY chart has no y-axis',
-  'xychart-no-series': 'Mermaid: an XY chart has no data series',
   'xychart-series-length-mismatch':
     'Mermaid: XY chart series lengths do not agree',
   'radar-no-curves': 'Mermaid: a radar chart has no curves',
@@ -418,7 +384,6 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'sankey-non-positive-value':
     'Mermaid: a sankey link has a non-positive value',
   'sankey-duplicate-link': 'Mermaid: a sankey link is defined more than once',
-  'sankey-self-loop': 'Mermaid: a sankey link points to itself',
   'block-no-blocks': 'Mermaid: a block diagram has no block declarations',
   'block-labelled-edge-start':
     'Mermaid: a block edge with a start arrowhead before its label draws only the end arrowhead',
@@ -478,8 +443,6 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
     'Mermaid: a requirement or element name is defined more than once',
   'requirement-duplicate-id':
     'Mermaid: a requirement id is defined more than once',
-  'requirement-undefined-reference':
-    'Mermaid: a requirement relationship endpoint is undefined',
   'journey-empty-section': 'Mermaid: a journey section has no tasks',
   'journey-score-out-of-range':
     'Mermaid: a journey task score is outside the 1-5 range',
@@ -501,19 +464,13 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'quadrant-no-points': 'Mermaid: a quadrantChart has no data points',
   'quadrant-missing-x-axis': 'Mermaid: a quadrantChart has no x-axis label',
   'quadrant-missing-y-axis': 'Mermaid: a quadrantChart has no y-axis label',
-  'quadrant-color-without-hash':
-    'Mermaid: a quadrant colour has no #, so mermaid 12 does not draw it',
   'quadrant-duplicate-quadrant':
     'Mermaid: a quadrantChart region is labeled more than once',
   'c4-duplicate-id': 'Mermaid: a C4 element or boundary id is reused',
-  'c4-undefined-relationship-endpoint':
-    'Mermaid: a C4 relationship references an undefined endpoint',
   'c4-undefined-element-style':
     'Mermaid: a C4 element style references an undefined id',
   'c4-undefined-relationship-style-endpoint':
     'Mermaid: a C4 relationship style references an undefined endpoint',
-  'wardley-undefined-component':
-    'Mermaid: a Wardley link or evolve names an undeclared component',
   'wardley-orphan-component':
     'Mermaid: a Wardley component is never referenced',
   'wardley-no-components': 'Mermaid: a Wardley map has no components',
@@ -521,8 +478,6 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
     'Mermaid: a Wardley map mixes decimal and percentage coordinates',
   'wardley-duplicate-component':
     'Mermaid: a Wardley component or anchor name is declared twice',
-  'eventmodeling-undefined-frame':
-    'Mermaid: an event modeling frame is sourced from an undeclared frame id',
   'eventmodeling-invalid-flow':
     'Mermaid: an event modeling frame is sourced from a type it may not receive from',
   'kanban-duplicate-column':
@@ -531,14 +486,10 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
     'Mermaid: a Kanban card id is already used by another card or a column',
   'kanban-empty-column': 'Mermaid: a Kanban column has no cards',
   'kanban-no-columns': 'Mermaid: a Kanban board has no columns',
-  'venn-duplicate-set': 'Mermaid: a Venn set is declared more than once',
   'venn-non-positive-size':
     'Mermaid: a Venn set or union has a size of zero or less',
   'venn-single-set': 'Mermaid: a Venn diagram declares only one set',
   'venn-self-union': 'Mermaid: a Venn union names the same set more than once',
-  'venn-no-sets': 'Mermaid: a Venn diagram declares no set and does not render',
-  'venn-duplicate-union':
-    'Mermaid: a Venn intersection is declared more than once',
   'treeview-no-nodes': 'Mermaid: a tree view has no nodes',
   'treeview-duplicate-sibling':
     'Mermaid: a tree view node repeats a sibling label under the same parent',
@@ -547,8 +498,6 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'ishikawa-deep-nesting': 'Mermaid: an Ishikawa node is nested too deeply',
   'ishikawa-duplicate-sibling':
     'Mermaid: an Ishikawa node duplicates a sibling under the same parent',
-  'frontmatter-must-be-first':
-    'Mermaid: something precedes the YAML frontmatter, so the diagram will not render',
   'suppression-unknown-rule':
     'Mermaid: a suppression directive names a rule id that does not exist',
   'suppression-unused':
@@ -567,8 +516,6 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
     'Mermaid: a trailing %% comment is drawn as part of the statement',
   'keyword-case-ignored':
     'Mermaid: mermaid ignores a word it reads in one case only',
-  'railroad-duplicate-rule':
-    'Mermaid: a railroad grammar rule is defined more than once',
   'zenuml-late-alias':
     'Mermaid: a ZenUML alias is declared below the first message',
   'zenuml-empty-group': 'Mermaid: a ZenUML group has no participants',
@@ -755,30 +702,17 @@ export const all: Rule[] = [
 ];
 
 /**
- * Syntax + every core rule whose default severity on mermaid 13 isn't `off`
- * (i.e. core's default-on set, as the CLI lints with its bundled mermaid 13).
- * Which mermaid validates is read when a rule runs, not when this list is
- * registered, so the list cannot follow the major: a rule that runs on one
- * major only (`majors`) is in it and reports nothing on the other.
- * Excludes the higher-false-positive `off`-by-default rules
- * (`no-orphan-nodes`, `prefer-explicit-participants`), the portability check
- * `frontmatter-must-be-first` (`off` by default on mermaid 13; a project on
- * mermaid 12 registers it itself) and the report-only `mermaid-format` — opt
- * into those via `all` or by registering them individually. The rules mermaid
- * 13 reports itself (`venn-no-sets` and six more) are included for mermaid
- * 12; on 13 they report nothing and `mermaid-warnings` reports each defect.
+ * Syntax + every core rule whose default severity isn't `off` (i.e. core's
+ * default-on set, as the CLI lints). Excludes the higher-false-positive
+ * `off`-by-default rules (`no-orphan-nodes`, `prefer-explicit-participants`)
+ * and the report-only `mermaid-format` — opt into those via `all` or by
+ * registering them individually.
  */
 export const recommended: Rule[] = [
   syntaxRule,
-  ...ALL_RULE_IDS.filter(
-    (id) =>
-      defaultSeverityOn(id, 13) !== 'off' ||
-      // Off on 13 only because mermaid reports the defect there: on mermaid
-      // 12 nothing else does, so the rule stays registered. On 13 it reports
-      // nothing and `mermaid-warnings` reports the defect.
-      (overlappingMermaidWarnings(id).length > 0 &&
-        defaultSeverityOn(id, 12) !== 'off'),
-  ).map((id) => semanticRules[id]),
+  ...ALL_RULE_IDS.filter((id) => RULE_DEFAULTS[id] !== 'off').map(
+    (id) => semanticRules[id],
+  ),
 ];
 
 // Default export is the `recommended` array. A markdownlint custom-rule module

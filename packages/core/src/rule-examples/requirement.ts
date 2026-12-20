@@ -57,28 +57,4 @@ export const requirementExamples = {
         verifymethod: demonstration
     }`,
   },
-  'requirement-undefined-reference': {
-    incorrect: `requirementDiagram
-    requirement login_speed {
-        id: 1
-        text: Login completes within 2 seconds.
-        risk: medium
-        verifymethod: test
-    }
-    element login_test {
-        type: simulation
-    }
-    login_tests - verifies -> login_speed`,
-    correct: `requirementDiagram
-    requirement login_speed {
-        id: 1
-        text: Login completes within 2 seconds.
-        risk: medium
-        verifymethod: test
-    }
-    element login_test {
-        type: simulation
-    }
-    login_test - verifies -> login_speed`,
-  },
 } satisfies Partial<Record<RuleId, RuleExample>>;

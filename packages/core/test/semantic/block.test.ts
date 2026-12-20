@@ -71,8 +71,8 @@ describe('experimental diagram-specific rules', () => {
 
 describe('block-labelled-edge-start rule', () => {
   const rule = 'block-labelled-edge-start';
-  const find = (body: string, major = 13, type = 'block-beta') =>
-    only(block(body, type), rule, undefined, major);
+  const find = (body: string, type = 'block-beta') =>
+    only(block(body, type), rule);
 
   it('reports a start arrowhead before a quoted label (warn)', () => {
     const w = find('block-beta\n  A B\n  A <-- "x" --> B');
@@ -87,9 +87,7 @@ describe('block-labelled-edge-start rule', () => {
     ]) {
       expect(find(`block-beta\n  A B\n  ${edge}`), edge).toHaveLength(1);
     }
-    expect(find('block\n  A B\n  A <-- "x" --> B', 13, 'block')).toHaveLength(
-      1,
-    );
+    expect(find('block\n  A B\n  A <-- "x" --> B', 'block')).toHaveLength(1);
   });
 
   it('reads an opening with no blank before it', () => {
@@ -123,10 +121,9 @@ describe('block-labelled-edge-start rule', () => {
     }
   });
 
-  it('reads CRLF, frontmatter and mermaid 12', () => {
+  it('reads CRLF and frontmatter', () => {
     const body = 'block-beta\n  A B\n  A <-- "x" --> B';
     expect(find(body.replaceAll('\n', '\r\n'))).toHaveLength(1);
     expect(find(`---\ntitle: x\n---\n${body}`).map((x) => x.line)).toEqual([6]);
-    expect(find(body, 12)).toHaveLength(1);
   });
 });

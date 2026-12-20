@@ -13,16 +13,12 @@ export type {
   SemanticWarning,
 } from './src/validate.js';
 export { checkSemantics } from './src/semantic/index.js';
-export {
-  coversMermaidWarnings,
-  overlappingMermaidWarnings,
-} from './src/validate13.js';
+export { coversMermaidWarnings } from './src/validate13.js';
 export {
   ALL_RULE_IDS,
   REMOVED_RULES,
   RULE_DEFAULTS,
   RULE_GROUPS,
-  defaultSeverityOn,
   effectiveRules,
   explainRule,
   isMermaidWarningId,
@@ -36,7 +32,6 @@ export {
 export type {
   EmittedSeverity,
   ResolvedRules,
-  MermaidMajor,
   MermaidWarningId,
   RemovedRule,
   RuleDocsScope,
@@ -93,7 +88,7 @@ export type {
   MermaidSetting,
   MermaidSource,
 } from './src/mermaid-source.js';
-export { getEngineVersions, mermaidMajorOf } from './src/engine-versions.js';
+export { getEngineVersions } from './src/engine-versions.js';
 export type { EngineVersions } from './src/engine-versions.js';
 export {
   JavaScriptConfigError,

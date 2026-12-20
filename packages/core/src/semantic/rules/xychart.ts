@@ -1,5 +1,4 @@
 import type { Block } from '../../extract.js';
-import { parseCsvCells } from '../helpers.js';
 import { commaItemCount } from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
 
@@ -89,21 +88,6 @@ export const xychartMissingYAxis: Rule = {
       {
         message:
           'xychart-beta has data series but no `y-axis`; add an explicit axis so the vertical scale and units are clear.',
-        line: headerLine,
-      },
-    ];
-  },
-};
-
-export const xychartNoSeries: Rule = {
-  id: 'xychart-no-series',
-  appliesTo: isXychart,
-  evaluate: ({ lines, headerLine }) => {
-    if (parseXychart(lines).series.length > 0) return [];
-    return [
-      {
-        message:
-          'xychart-beta has no data series and renders no data; add at least one `line [...]` or `bar [...]` series.',
         line: headerLine,
       },
     ];

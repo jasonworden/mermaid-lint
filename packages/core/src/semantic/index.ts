@@ -7,7 +7,6 @@ import {
   RULE_DEFAULTS,
   type ResolvedRules,
   type RuleId,
-  severityOn,
 } from '../rules.js';
 import { type SuppressionIndex, buildSuppressionIndex } from '../suppress.js';
 import { detectDiagramType } from '../type-detect.js';
@@ -92,8 +91,7 @@ export interface SemanticRelated {
  * finds the same header line.
  *
  * Only a block {@link locateFrontmatter} accepts is blanked. A misplaced or
- * unterminated one is not frontmatter to mermaid either, and
- * `frontmatter-must-be-first` needs to see it.
+ * unterminated one is not frontmatter to mermaid either.
  */
 function blankFrontmatter(lines: string[]): string[] {
   const frontmatter = locateFrontmatter(lines);
@@ -103,21 +101,17 @@ function blankFrontmatter(lines: string[]): string[] {
 
 /**
  * Blank a frontmatter block that only `%%` comments or blank lines precede,
- * as mermaid 13 reads it, and return the lines and the block with the type
+ * as mermaid reads it, and return the lines and the block with the type
  * named by the header below it.
  *
- * mermaid 12 strips frontmatter only at the very start of a body, so there a
- * `---` after a comment is the header, the block's type is `---`, and
- * `frontmatter-must-be-first` reports it. mermaid 13 reads the frontmatter
- * there too and draws the diagram, so without this every rule for the
- * diagram's own type would skip it. The comments above stay: a suppression
- * directive among them still applies. The `---` line is returned too, for
- * `frontmatter-must-be-first`, which on 13 is a portability check.
+ * mermaid reads the frontmatter there too and draws the diagram, so without
+ * this every rule for the diagram's own type would skip it. The comments
+ * above stay: a suppression directive among them still applies.
  */
 function blankMisplacedFrontmatter(
   block: Block,
   lines: string[],
-): { block: Block; lines: string[]; misplacedFrontmatterLine?: number } {
+): { block: Block; lines: string[] } {
   const header = locateHeader(lines);
   if (header.text !== '---') return { block, lines };
   const open = header.line - 1;
@@ -125,18 +119,14 @@ function blankMisplacedFrontmatter(
   if (close === -1) return { block, lines };
   const blanked = lines.map((line, i) => (i >= open && i <= close ? '' : line));
   const type = locateHeader(blanked).text.split(/\s+/)[0] || 'unknown';
-  return {
-    block: { ...block, type },
-    lines: blanked,
-    misplacedFrontmatterLine: header.line,
-  };
+  return { block: { ...block, type }, lines: blanked };
 }
 
 /**
  * Run every semantic rule over a parsed {@link Block} and return all findings.
  * Each rule decides its own applicability (by diagram type), reads its severity
  * from `rules` (skipping when `off`), and honors suppression directives via the
- * supplied (or freshly built) {@link SuppressionIndex}. On mermaid 13, each
+ * supplied (or freshly built) {@link SuppressionIndex}. Each
  * diagram a flowchart or state diagram embeds is checked as a diagram of its
  * own type, and its findings are given the host's lines.
  *
@@ -145,10 +135,6 @@ function blankMisplacedFrontmatter(
  * @param index - Suppression index to consult. Callers that already built one
  *   (`blockToDiagnostics`) pass it in so directives are parsed once; direct
  *   callers get one built here.
- * @param major - The major version of the mermaid that validates the block
- *   (13, bundled, by default). A rule that holds on one major only is skipped
- *   on the other, and one that is off by default on it runs only where
- *   `rules` turns it on.
  * @returns Any {@link SemanticWarning}s found (empty when none apply).
  * @public
  */
@@ -156,13 +142,12 @@ export function checkSemantics(
   block: Block,
   rules: ResolvedRules = RULE_DEFAULTS,
   index?: SuppressionIndex,
-  major = 13,
 ): SemanticWarning[] {
   const suppression =
     index ??
     buildSuppressionIndex(block.body.split('\n'), block.fileDirectives);
   return inLineOrder(
-    checkBlock(block, rules, major, 0, (id, line) =>
+    checkBlock(block, rules, 0, (id, line) =>
       suppression.isSuppressed(id, line),
     ),
   );
@@ -189,7 +174,7 @@ export function inLineOrder<T extends { line?: number; col?: number }>(
 type IsSuppressed = (ruleId: RuleId, line: number | undefined) => boolean;
 
 /**
- * The semantic pass over one block. On mermaid 13 a flowchart or state
+ * The semantic pass over one block. A flowchart or state
  * diagram may embed whole diagrams (see `embedded.ts`): the host's rules read
  * each block as the node it is drawn as, and each inner diagram is checked as
  * a diagram of its own type, its findings moved to the host's lines.
@@ -197,20 +182,18 @@ type IsSuppressed = (ruleId: RuleId, line: number | undefined) => boolean;
 function checkBlock(
   block: Block,
   rules: ResolvedRules,
-  major: number,
   depth: number,
   isSuppressed: IsSuppressed,
 ): SemanticWarning[] {
   const embedded = depth > 0;
   const lines = block.body.split('\n');
   // A `swimlane` hosts embedded diagrams as `swimlane-beta` does.
-  const hostType = ruleDiagramType(block.type, major);
-  const embeds =
-    major >= 13 && EMBED_HOSTS.has(hostType)
-      ? findEmbeddedDiagrams(lines, EMBED_AFTER_SEMICOLON.has(hostType))
-      : [];
+  const hostType = ruleDiagramType(block.type);
+  const embeds = EMBED_HOSTS.has(hostType)
+    ? findEmbeddedDiagrams(lines, EMBED_AFTER_SEMICOLON.has(hostType))
+    : [];
   if (embeds.length === 0) {
-    return runRules(block, rules, major, embedded, isSuppressed);
+    return runRules(block, rules, embedded, isSuppressed);
   }
   for (const e of embeds) {
     lines[e.opener - 1] = e.hostLine;
@@ -219,7 +202,6 @@ function checkBlock(
   const out = runRules(
     { ...block, body: lines.join('\n') },
     rules,
-    major,
     embedded,
     isSuppressed,
   );
@@ -242,7 +224,7 @@ function checkBlock(
       type: detectDiagramType(e.body),
       ...(block.fileDirectives ? { fileDirectives: block.fileDirectives } : {}),
     };
-    for (const w of checkBlock(inner, rules, major, depth + 1, (id, line) =>
+    for (const w of checkBlock(inner, rules, depth + 1, (id, line) =>
       isSuppressed(id, at(line)),
     )) {
       out.push({ ...w, line: at(w.line) });
@@ -255,15 +237,11 @@ function checkBlock(
 function runRules(
   block: Block,
   rules: ResolvedRules,
-  major: number,
   embedded: boolean,
   isSuppressed: IsSuppressed,
 ): SemanticWarning[] {
   const rawLines = block.body.split('\n');
-  const read: ReturnType<typeof blankMisplacedFrontmatter> =
-    major >= 13
-      ? blankMisplacedFrontmatter(block, blankFrontmatter(rawLines))
-      : { block, lines: blankFrontmatter(rawLines) };
+  const read = blankMisplacedFrontmatter(block, blankFrontmatter(rawLines));
   const { lines } = read;
   const header = locateHeader(lines);
   // Rules key on one spelling per type (see `ruleDiagramType`): a `treemap`
@@ -271,7 +249,7 @@ function runRules(
   // resolved for them, embedded diagrams included.
   const ruleBlock: Block = {
     ...read.block,
-    type: ruleDiagramType(read.block.type, major),
+    type: ruleDiagramType(read.block.type),
   };
   const ctx: RuleContext = {
     block: ruleBlock,
@@ -279,18 +257,12 @@ function runRules(
     headerLine: header.line,
     headerText: header.text,
     fileLine: (bodyLine) => bodyLineToFileLine(block, bodyLine),
-    major,
     ...(embedded ? { embedded: true as const } : {}),
-    ...(read.misplacedFrontmatterLine === undefined
-      ? {}
-      : { misplacedFrontmatterLine: read.misplacedFrontmatterLine }),
   };
   const out: SemanticWarning[] = [];
 
   for (const rule of RULES) {
-    // `off` too where the rule does not run on this major, or is off by
-    // default on it and `rules` leaves it at that (see `severityOn`).
-    const severity = severityOn(rules, rule.id, major);
+    const severity = rules[rule.id];
     if (severity === 'off') continue;
     // An embedded diagram is part of its host's drawing, which carries the
     // accessible title.

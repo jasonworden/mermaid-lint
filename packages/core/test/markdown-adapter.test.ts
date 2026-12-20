@@ -147,38 +147,13 @@ describe('blockToDiagnostics', () => {
     ]);
   });
 
-  // On mermaid 13 the rule is off by default, a portability check a config
-  // turns on; it reports the `---` at its file line, fenced or not.
-  it('reports misplaced frontmatter on mermaid 13 once rules turn the rule on', async () => {
+  // mermaid reads frontmatter below a comment and draws the diagram, so
+  // nothing reports the placement, fenced or not.
+  it('reports nothing for frontmatter below a comment', async () => {
     const body = ['%% a note', '---', 'title: T', '---', 'pie', '  "A" : 40'];
-    const rules = resolveRules({
-      rules: { 'frontmatter-must-be-first': 'warn' },
-    });
-    const message =
-      'frontmatter is not the first thing in the diagram; mermaid 13 reads it, but mermaid 12 and older do not. Move the `---` block to the top if the diagram must render on an older mermaid.';
     const fencedText = ['# Doc', '', '```mermaid', ...body, '```'].join('\n');
-    expect(await lintMarkdown('doc.md', fencedText, {}, rules)).toEqual([
-      {
-        line: 5,
-        column: 1,
-        message,
-        ruleId: 'frontmatter-must-be-first',
-        severity: 'warning',
-      },
-    ]);
-    expect(
-      await lintMarkdown('a.mmd', `${body.join('\n')}\n`, {}, rules),
-    ).toEqual([
-      {
-        line: 2,
-        column: 1,
-        message,
-        ruleId: 'frontmatter-must-be-first',
-        severity: 'warning',
-      },
-    ]);
-    // Off by default: the same file with no config is clean.
     expect(await lintMarkdown('doc.md', fencedText)).toEqual([]);
+    expect(await lintMarkdown('a.mmd', `${body.join('\n')}\n`)).toEqual([]);
   });
 
   it('reports nothing when the frontmatter opens the diagram', async () => {
@@ -195,42 +170,6 @@ describe('blockToDiagnostics', () => {
     ].join('\n');
     const diags = await lintMarkdown('doc.md', text);
     expect(diags).toEqual([]);
-  });
-
-  it('is suppressible only from file scope, as docs/semantic-rules.md documents', async () => {
-    // A `%%` directive above the frontmatter would be the content that breaks
-    // the render, so the file-scope directive is the only escape hatch that
-    // works. docs/semantic-rules.md's "Directives must sit below any YAML
-    // frontmatter" paragraph tells readers to use exactly this — keep them in step.
-    const block = [
-      '```mermaid',
-      '%% a note',
-      '---',
-      'title: T',
-      '---',
-      'pie',
-      '  "A" : 40',
-      '```',
-    ];
-    const text = [
-      '<!-- mermaid-lint-disable-file frontmatter-must-be-first: vendored -->',
-      '',
-      ...block,
-    ].join('\n');
-    // The rule is off by default on mermaid 13, which draws the diagram.
-    const on = resolveRules({
-      rules: { 'frontmatter-must-be-first': 'error' },
-    });
-    const diags = await lintMarkdown('doc.md', text, {}, on);
-    expect(diags.some((d) => d.ruleId === 'frontmatter-must-be-first')).toBe(
-      false,
-    );
-
-    // Non-vacuous: the same document without the directive still reports.
-    const without = await lintMarkdown('doc.md', block.join('\n'), {}, on);
-    expect(without.some((d) => d.ruleId === 'frontmatter-must-be-first')).toBe(
-      true,
-    );
   });
 });
 
@@ -429,31 +368,6 @@ describe('line citations in messages', () => {
     expect(found[0].message).toContain('first on line 9');
   });
 
-  it('cites the file line for a railroad duplicate rule', async () => {
-    const text = [
-      '# Grammar',
-      '',
-      '```mermaid',
-      'railroad-ebnf-beta',
-      '  a = "x" ;',
-      '  b = "y" ;',
-      '  a = "z" ;',
-      '```',
-    ].join('\n');
-    // Off by default on mermaid 13, which reports the defect itself.
-    const diags = await lintMarkdown(
-      'grammar.md',
-      text,
-      {},
-      resolveRules({ rules: { 'railroad-duplicate-rule': 'warn' } }),
-    );
-    const found = diags.filter((d) => d.ruleId === 'railroad-duplicate-rule');
-    expect(found).toHaveLength(1);
-    // The repeat is on file line 7; the first `a` on file line 5.
-    expect(found[0].line).toBe(7);
-    expect(found[0].message).toContain('first on line 5');
-  });
-
   it('cites the same line as a standalone `.mmd`, where body is file', async () => {
     const text = ['pie', '  "A" : 40', '  "B" : 20', '  "A" : 10'].join('\n');
     const [block] = extractMermaidBlocks('lines.mmd', text);
@@ -514,66 +428,6 @@ describe('line citations in messages', () => {
     expect(task).toHaveLength(1);
     expect(task[0].line).toBe(10);
     expect(task[0].message).toContain('line 8');
-  });
-
-  it('cites a file line from venn-duplicate-set', async () => {
-    // Same reason as the kanban case above: `venn-duplicate-set` is the one
-    // venn rule that names a line, and only a fence separates body lines from
-    // file lines.
-    const text = [
-      '# Sets',
-      '',
-      'Prose.',
-      '',
-      '```mermaid',
-      'venn-beta',
-      '  set A',
-      '  set B',
-      '  set A',
-      '```',
-    ].join('\n');
-    // Off by default on mermaid 13, which reports the defect itself.
-    const diags = await lintMarkdown(
-      'sets.md',
-      text,
-      {},
-      resolveRules({ rules: { 'venn-duplicate-set': 'warn' } }),
-    );
-
-    const found = diags.filter((d) => d.ruleId === 'venn-duplicate-set');
-    expect(found).toHaveLength(1);
-    expect(found[0].line).toBe(9);
-    expect(found[0].message).toContain('line 7');
-  });
-
-  it('cites a file line from venn-duplicate-union', async () => {
-    // The second venn rule that names a line, and the same trap: `fileLine`
-    // maps the citation while `Diagnostic.line` is mapped for it.
-    const text = [
-      '# Sets',
-      '',
-      'Prose.',
-      '',
-      '```mermaid',
-      'venn-beta',
-      '  set A',
-      '  set B',
-      '  union A, B',
-      '  union B, A',
-      '```',
-    ].join('\n');
-    // Off by default on mermaid 13, which reports the defect itself.
-    const diags = await lintMarkdown(
-      'sets.md',
-      text,
-      {},
-      resolveRules({ rules: { 'venn-duplicate-union': 'warn' } }),
-    );
-
-    const found = diags.filter((d) => d.ruleId === 'venn-duplicate-union');
-    expect(found).toHaveLength(1);
-    expect(found[0].line).toBe(10);
-    expect(found[0].message).toContain('line 9');
   });
 
   it('cites a file line from treeview-duplicate-sibling', async () => {

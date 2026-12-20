@@ -24,12 +24,7 @@ import { runDoctor } from './doctor.js';
 import { runFix } from './fix.js';
 import { runFmt } from './fmt.js';
 import { type Engine, lintContent } from './lint-file.js';
-import {
-  mermaidMajor,
-  runJsonMode,
-  runSarifMode,
-  version,
-} from './machine-report.js';
+import { runJsonMode, runSarifMode, version } from './machine-report.js';
 import { type StdinEntry, prepareRun } from './setup.js';
 import {
   addFile,
@@ -292,17 +287,12 @@ function runExplain(args: string[]): number {
     return 2;
   }
   const {
-    defaultSeverity,
+    defaultSeverity: severity,
     docsScope,
     description,
     examples,
     docsUrl,
-    offByDefaultOn,
   } = explainRule(ruleArg);
-  const severity =
-    offByDefaultOn === undefined
-      ? defaultSeverity
-      : `${defaultSeverity}; off by default on mermaid ${offByDefaultOn.join(', ')}`;
   const indent = (source: string) => source.replace(/^(?=.)/gm, '    ');
   const about =
     code === undefined
@@ -380,7 +370,7 @@ async function main(argv: string[]): Promise<number> {
 
   if (args.fix) {
     // A rule-backed fix follows its rule, as the lint below reads it.
-    const fixRules = { rules, major: mermaidMajor(engine) };
+    const fixRules = { rules };
     if (stdinEntry) {
       const fixed = fixText(stdinEntry.content, {
         path: stdinEntry.lintPath,

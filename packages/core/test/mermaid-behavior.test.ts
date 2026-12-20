@@ -442,10 +442,10 @@ describe('mermaid behavior contracts', () => {
     expect(detectDiagramType('flowchart LR\n  A --> B')).toBe('flowchart');
   });
 
-  it('still rejects unterminated frontmatter, which frontmatter-must-be-first defers to', async () => {
-    // The rule stays silent when nothing precedes the `---` because this
-    // syntax error already covers it. If a mermaid bump starts accepting an
-    // unterminated block, that silence becomes a real gap and this fails.
+  it('still rejects unterminated frontmatter', async () => {
+    // No rule reports an unterminated block because this syntax error
+    // already covers it. If a mermaid bump starts accepting one, that
+    // silence becomes a real gap and this fails.
     const result = await validateWithMermaidJS(
       '---\ntitle: T\nflowchart LR\n  A --> B',
     );
@@ -513,7 +513,8 @@ describe('mermaid behavior contracts', () => {
   }, 20_000);
 
   it('accepts wardley-beta links and evolves naming an undeclared component', async () => {
-    // The premise of `wardley-undefined-component`. Mermaid parses both, then
+    // Why `mermaid/WARDLEY_LINK_DROPPED` and its siblings matter (they replaced
+    // the rule `wardley-undefined-component`). Mermaid parses both, then
     // drops them without a diagnostic: the renderer filters links whose
     // endpoints have no position, and populateDb skips an `evolve` whose
     // component it cannot find. If either starts rejecting, the parser covers
@@ -530,11 +531,11 @@ describe('mermaid behavior contracts', () => {
     );
   }, 20_000);
 
-  it('rejects a wardley-beta pipeline whose parent is undeclared, which is why the rule skips pipeline parents', async () => {
-    // `wardley-undefined-component` deliberately ignores the `pipeline <parent>`
-    // reference because mermaid validates it itself ("must reference an
-    // existing component with coordinates"). If this starts passing, the rule
-    // should widen to cover pipeline parents too.
+  it('rejects a wardley-beta pipeline whose parent is undeclared', async () => {
+    // No rule or warning is needed for the `pipeline <parent>` reference
+    // because mermaid validates it itself ("must reference an
+    // existing component with coordinates"). If this starts passing, an
+    // undeclared parent goes unreported.
     const result = await validateWithMermaidJS(
       'wardley-beta\n  component Kettle [0.5, 0.6]\n  pipeline Ghost {\n    component Electric [0.63]\n  }',
     );
@@ -579,8 +580,9 @@ describe('mermaid behavior contracts', () => {
     // cross-reference linking at parse time, so both of these are accepted
     // rather than reported. The renderer omits the arrow for the first and
     // leaves the disallowed flow of the second unchecked. If a mermaid bump
-    // starts rejecting either, the matching rule (eventmodeling-undefined-frame
-    // / -invalid-flow) becomes redundant and this is where that surfaces.
+    // starts rejecting either, `mermaid/EVENTMODELING_UNKNOWN_SOURCE` or the
+    // rule eventmodeling-invalid-flow becomes redundant, and this is where
+    // that surfaces.
     expect(
       (
         await validateWithMermaidJS(
@@ -869,7 +871,7 @@ describe('mermaid behavior contracts', () => {
       await vennSubsets('venn-beta\n  set A["Label"]: 0\n  set B:0'),
     ).toEqual(['A=0', 'B=0']);
     // `normalizeText` strips a surrounding pair of quotes, so `set "A"` and
-    // `set A` are one set — the normalization `venn-duplicate-set` reproduces.
+    // `set A` are one set, which mermaid reports as `VENN_DUPLICATE`.
     expect(await vennSubsets('venn-beta\n  set "A"\n  set A')).toEqual([
       'A=10',
       'A=10',
@@ -918,7 +920,7 @@ describe('mermaid behavior contracts', () => {
   }, 20_000);
 
   it('derives no venn subset from a body that declares no set', async () => {
-    // What `venn-no-sets` is about. The body parses — `title` and `style` are
+    // What `mermaid/VENN_EMPTY` is about. The body parses — `title` and `style` are
     // legal on their own — and leaves `subsets` empty, which is the state the
     // renderer then indexes into. Render probe, mermaid 11.15.0: each of
     // these throws `Cannot read properties of undefined (reading 'set')`
@@ -933,7 +935,7 @@ describe('mermaid behavior contracts', () => {
   }, 20_000);
 
   it('keeps two identical venn unions, and tells case apart', async () => {
-    // `venn-duplicate-union`. `addSubsetData` sorts each list but pushes
+    // What `mermaid/VENN_DUPLICATE` reports for a union. `addSubsetData` sorts each list but pushes
     // unconditionally, so the same intersection written twice — verbatim, or
     // reordered, or with a different size — reaches the layout twice.
     expect(
@@ -959,8 +961,8 @@ describe('mermaid behavior contracts', () => {
       ),
     ).toEqual(['A=10', 'a=10', 'B=10', 'A,B=2.5', 'B,a=2.5']);
     // A within-list repeat is not the same subset as the deduplicated list —
-    // `A,A,B` and `A,B` are stored apart, which is why `venn-duplicate-union`
-    // stays silent on the pair and leaves the repeat to `venn-self-union`.
+    // `A,A,B` and `A,B` are stored apart, so the pair is no duplicate,
+    // and the repeat is `venn-self-union`'s.
     expect(
       await vennSubsets(
         'venn-beta\n  set A\n  set B\n  union A, A, B\n  union A, B',
@@ -1565,11 +1567,11 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
     }
   }, 30_000);
 
-  it('reads frontmatter below a comment or blank line, which is why frontmatter-must-be-first is off by default on mermaid 13', async () => {
+  it('reads frontmatter below a comment or blank line', async () => {
     // mermaid 12 stripped frontmatter only at the start of a body. mermaid
     // 13 strips it there too, jison and Langium types alike, and draws the
-    // title it sets. If this changes, the rule's `offByDefaultOn` must drop
-    // 13, and its message on 13 is wrong.
+    // title it sets, which is why the rule `frontmatter-must-be-first` was
+    // removed (`REMOVED_RULES`). If this changes, the rule is needed again.
     for (const type of [
       'flowchart',
       'sequenceDiagram',
@@ -1584,9 +1586,9 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
     }
   }, 30_000);
 
-  it('rejects the three defects mermaid 12 drew and three rules exist for', async () => {
+  it('rejects the three defects mermaid 12 drew and three rules were removed for', async () => {
     // `c4-undefined-relationship-endpoint`, `sankey-self-loop` and
-    // `xychart-no-series` are marked for mermaid 12 alone for this reason.
+    // `xychart-no-series` (`REMOVED_RULES`): the syntax error reports each.
     for (const body of [
       'C4Context\n  Person(a, "A")\n  Rel(a, ghost, "Uses")',
       'sankey-beta\nA,A,10',
@@ -1853,7 +1855,7 @@ describe('mermaid behavior behind four rule messages', () => {
     expect(await codes13(body)).toEqual(['RADAR_CURVE_SKIPPED']);
   }, 30_000);
 
-  it('draws no eventmodeling relation from a frame no frame declares (eventmodeling-undefined-frame)', async () => {
+  it('draws no eventmodeling relation from a frame no frame declares (mermaid/EVENTMODELING_UNKNOWN_SOURCE)', async () => {
     // "the arrow never renders; mermaid 13 drops the relation and only warns
     // about it".
     const body =
@@ -1863,7 +1865,7 @@ describe('mermaid behavior behind four rule messages', () => {
     expect(await codes13(body)).toEqual(['EVENTMODELING_UNKNOWN_SOURCE']);
   }, 30_000);
 
-  it('draws no wardley-beta link or evolve naming an undeclared component (wardley-undefined-component)', async () => {
+  it('draws no wardley-beta link or evolve naming an undeclared component (mermaid/WARDLEY_LINK_DROPPED)', async () => {
     // "mermaid 13 drops the link/evolve and only warns about it". The model
     // keeps the link, which the renderer leaves out for an endpoint with no
     // node, and has no trend for the evolve.
@@ -2571,11 +2573,11 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
     expect((await first(edge('A <--> B'))).arrowTypeStart).toBe('arrow_point');
   }, 60_000);
 
-  it('draws a quadrant colour without # (quadrant-color-without-hash)', async () => {
+  it('draws a quadrant colour without #', async () => {
     const body =
       'quadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.3, 0.5] color: f00, stroke-color: 0f0';
     // mermaid 12 handed the value to the SVG as written (fill="f00"), which
-    // is what the rule, marked for mermaid 12 alone, was for. mermaid 13 adds
+    // is what the removed rule `quadrant-color-without-hash` was for. mermaid 13 adds
     // the #, and draws the point as `color: #f00` does.
     const circle = async (b: string) =>
       /<circle[^>]*fill="[^"]*"[^>]*>/.exec(await svg13(b))?.[0];

@@ -39,12 +39,10 @@ describe('nearestDiagramType', () => {
   it('declines when nothing is close', () => {
     expect(nearestDiagramType('xyzchart_nonexistent')).toBeUndefined();
   });
-  // It serves mermaid 12's "No diagram type detected", and 12 has none of
-  // the types 13 added, so it never suggests one.
-  it('never suggests a keyword only mermaid 13 recognizes', () => {
-    expect(nearestDiagramType('jsn')).toBeUndefined();
-    expect(nearestDiagramType('yml')).toBeUndefined();
-    expect(nearestDiagramType('ZenUML')).toBeUndefined();
+  it('suggests the keywords mermaid 13 added too', () => {
+    expect(nearestDiagramType('jsn')).toBe('json');
+    expect(nearestDiagramType('yml')).toBe('yaml');
+    expect(nearestDiagramType('ZenUML')).toBe('zenuml');
   });
   it('breaks a real tie deterministically', () => {
     // 'ganh' is distance 2 from both 'gantt' and 'graph'; same length, so
@@ -104,28 +102,10 @@ const MERMAID_SYNTAX_PAGES: { version: string; slugs: readonly string[] } = {
 };
 
 describe('DIAGRAM_TYPE_INFO', () => {
-  it('has exactly one entry per keyword, and names those mermaid 12 lacks', () => {
+  it('has exactly one entry per keyword, each a known type', () => {
     const keywords = DIAGRAM_TYPE_INFO.map((i) => i.keyword);
     expect(new Set(keywords).size).toBe(keywords.length);
-    expect(keywords.filter((k) => !KNOWN_DIAGRAM_TYPES.includes(k))).toEqual([
-      'architecture',
-      'cynefin',
-      'json',
-      'json-beta',
-      'radar',
-      'railroad',
-      'railroad-abnf',
-      'railroad-ebnf',
-      'railroad-peg',
-      'swimlane',
-      'treeView',
-      'usecase',
-      'venn',
-      'wardley',
-      'yaml',
-      'yaml-beta',
-      'zenuml',
-    ]);
+    expect([...KNOWN_DIAGRAM_TYPES]).toEqual(keywords);
   });
 
   it('lists each keyword mermaid 13 takes without -beta as an alias', () => {

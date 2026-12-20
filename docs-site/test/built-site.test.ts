@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ALL_RULE_IDS, RULE_GROUPS, explainRule } from '@mermaid-lint/core';
+import { ALL_RULE_IDS, RULE_GROUPS } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import { isExternal } from '../src/rehype-external-links';
 import { SIDEBAR_CURRENT_SCRIPT } from '../src/sidebar-current';
@@ -60,18 +60,13 @@ describe('rule pages', () => {
         const file = join(dist, 'rules', ruleId, 'index.html');
         expect(existsSync(file), ruleId).toBe(true);
         const html = readFileSync(file, 'utf8');
-        // The linter's own output for the incorrect example, linted with the
-        // bundled mermaid 13. A rule for mermaid 12 alone does not run there,
-        // so its page says that instead.
+        // The linter's own output for the incorrect example.
         // `includes`, not `toContain`: a failure must not print the page.
-        const { majors } = explainRule(ruleId);
         // `mermaid-warnings` reports under the code's own id.
         const shown =
           ruleId === 'mermaid-warnings'
             ? ': mermaid/STYLE_UNKNOWN_NODE: '
-            : majors === undefined || majors.includes(13)
-              ? `: ${ruleId}: `
-              : 'This rule runs only when';
+            : `: ${ruleId}: `;
         expect(html.includes(shown), `${ruleId} output`).toBe(true);
         expect(
           index.includes(`href="/rules/${ruleId}/"`),
@@ -345,6 +340,17 @@ describe('docs under /docs/', () => {
       expect(existsSync(join(dist, 'getting-started'))).toBe(false);
       const redirects = readFileSync(join(dist, '_redirects'), 'utf8');
       expect(redirects).toContain('/cli/* /docs/cli/:splat 301\n');
+      // A removed rule's page goes to the Removed rules section, which the
+      // rules index must still have.
+      expect(redirects).toContain(
+        '/rules/venn-no-sets/ /rules/#removed-rules 301\n',
+      );
+      expect(existsSync(join(dist, 'rules', 'venn-no-sets'))).toBe(false);
+      expect(
+        readFileSync(join(dist, 'rules', 'index.html'), 'utf8').includes(
+          'id="removed-rules"',
+        ),
+      ).toBe(true);
     },
   );
 });

@@ -2,8 +2,7 @@ import type { Block } from '../../extract.js';
 import { indentWidth } from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
 
-// The YAML diagram is bundled by mermaid 13 only (`majors: [13]` in
-// `rules.ts`). It draws a string on one line, with each line break in it
+// The YAML diagram came with mermaid 13. It draws a string on one line, with each line break in it
 // escaped as a visible `\n`, unless the string is a literal block (`|`), whose
 // lines it draws one under another (`cell` in mermaid 13.0.0's
 // `diagram-json/src/layout/boxes.ts`).
