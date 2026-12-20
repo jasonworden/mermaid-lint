@@ -11,12 +11,12 @@ import {
   loadMermaid,
   mermaidSource,
   mermaidVersion,
-  preloadMermaid13,
+  preloadMermaid,
 } from '../src/mermaid-source.js';
 import {
-  makeMermaid12Project,
-  makeMermaid13Project,
   makeMermaidProject,
+  makeRealMermaidProject,
+  makeUnsupportedMermaidProject,
 } from './helpers/mermaid-project.js';
 
 const project = (baseDir: string) => ({ from: 'project', baseDir }) as const;
@@ -70,7 +70,7 @@ describe('loadMermaid', () => {
   // The refusal reads the version from package.json and never imports the
   // package, so a project is told what to do before anything else fails.
   it('refuses a project on mermaid 12, naming the last release that took it', async () => {
-    const dir = await makeMermaid12Project();
+    const dir = await makeUnsupportedMermaidProject();
     await writeFile(
       join(dir, 'node_modules', 'mermaid', 'index.mjs'),
       "throw new Error('imported');\n",
@@ -81,7 +81,7 @@ describe('loadMermaid', () => {
       "project mermaid 12.4.1 is not supported: mermaid-lint 0.83.0 is the last release that lints with mermaid 12. Upgrade the project's mermaid to 13, or pin mermaid-lint to 0.83.0",
     );
     expect(() => mermaidVersion(project(dir))).toThrow(err.message);
-    await expect(preloadMermaid13(project(dir))).rejects.toThrow(err.message);
+    await expect(preloadMermaid(project(dir))).rejects.toThrow(err.message);
     expect(installedMermaid(dir)).toEqual({
       version: '12.4.1',
       supported: false,
@@ -124,7 +124,7 @@ describe('loadMermaid', () => {
   });
 
   it('loads a project mermaid 13 as its own instance', async () => {
-    const dir = await makeMermaid13Project();
+    const dir = await makeRealMermaidProject();
     const loaded = await loadMermaid(project(dir));
     expect(loaded.major).toBe(13);
     expect(loaded.version).toMatch(/^13\./);
@@ -218,7 +218,7 @@ describe('mermaidVersion', () => {
 
   it('refuses a mermaid 13 prerelease for the synchronous validator too', async () => {
     const dir = await makeMermaidProject({ version: '13.0.0-beta.6' });
-    await expect(preloadMermaid13(project(dir))).rejects.toThrow(
+    await expect(preloadMermaid(project(dir))).rejects.toThrow(
       /^project mermaid 13\.0\.0-beta\.6 is a prerelease and is not supported;/,
     );
   });

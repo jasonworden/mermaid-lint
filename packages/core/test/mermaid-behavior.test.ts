@@ -11,16 +11,16 @@ import { validateWithMermaidJS } from '../src/validate.js';
 //
 // Which mermaid: the one core bundles, mermaid 13. A verdict comes from
 // `validateWithMermaidJS`; the shape mermaid derived from a body comes from
-// its model (what `prepare` returns), through `model13` and the readers built
+// its model (what `prepare` returns), through `modelOf` and the readers built
 // on it (`treemapRoot`, `kanbanNodes`, `vennSubsets`, `treeViewEdges`,
 // `ishikawaTree`, and `flowFacts` and `railroadRules` further down); what it
-// draws comes from `svg13` and `drawn13`.
+// draws comes from `svgOf` and `drawnOf`.
 //
-// Error messages and positions are not pinned here: `validate13.test.ts`
+// Error messages and positions are not pinned here: `mermaid-backend.test.ts`
 // holds them.
 
 // Types mermaid 12 did not bundle.
-const DIAGRAMS_13: Record<string, string> = {
+const MODEL_DIAGRAMS: Record<string, string> = {
   json: 'json\n{"a": [1, 2]}',
   'json-beta': 'json-beta\n{"a": 1}',
   yaml: 'yaml\na:\n  - 1',
@@ -75,7 +75,7 @@ const DIAGRAMS: Record<string, string> = {
 
 const DIRECTIVE = '%% mermaid-lint-disable-next-line duplicate-ids: probe';
 
-interface Mermaid13 {
+interface BundledMermaid {
   parse(text: string, options: object): Promise<{ warnings: unknown[] }>;
   prepare(text: string): Promise<{ parse: { model: unknown } }>;
   renderSync(
@@ -84,25 +84,25 @@ interface Mermaid13 {
   ): { svg: string; warnings: { code: string; range?: unknown }[] };
 }
 
-let mermaid13: Promise<Mermaid13> | undefined;
+let mermaidInstance: Promise<BundledMermaid> | undefined;
 
 /** The bundled mermaid 13, created once. */
-function bundled13(): Promise<Mermaid13> {
-  mermaid13 ??= import('mermaid').then((mod) =>
-    (mod as unknown as { createMermaid(): Mermaid13 }).createMermaid(),
+function bundledMermaid(): Promise<BundledMermaid> {
+  mermaidInstance ??= import('mermaid').then((mod) =>
+    (mod as unknown as { createMermaid(): BundledMermaid }).createMermaid(),
   );
-  return mermaid13;
+  return mermaidInstance;
 }
 
 /** The model mermaid derives from a body. */
-async function model13<T>(body: string): Promise<T> {
+async function modelOf<T>(body: string): Promise<T> {
   expect((await validateWithMermaidJS(body)).ok, body).toBe(true);
-  return (await (await bundled13()).prepare(body)).parse.model as T;
+  return (await (await bundledMermaid()).prepare(body)).parse.model as T;
 }
 
 /** The SVG mermaid 13 draws for a body. */
-async function svg13(body: string): Promise<string> {
-  const mermaid = await bundled13();
+async function svgOf(body: string): Promise<string> {
+  const mermaid = await bundledMermaid();
   await mermaid.prepare(body);
   return mermaid.renderSync(body, { id: 'probe' }).svg;
 }
@@ -126,16 +126,16 @@ function withoutStyleElements(svg: string): string {
 }
 
 /** The texts mermaid 13 draws for a body, its stylesheet left out. */
-async function drawn13(body: string): Promise<string[]> {
-  const svg = withoutStyleElements(await svg13(body));
+async function drawnOf(body: string): Promise<string[]> {
+  const svg = withoutStyleElements(await svgOf(body));
   return [...svg.matchAll(/>([^<>]+)</g)]
     .map((m) => m[1].trim())
     .filter((text) => text !== '');
 }
 
 /** The warnings mermaid 13's `parse` returns for a body it accepts. */
-async function parseWarnings13(body: string): Promise<unknown[]> {
-  return (await (await bundled13()).parse(body, {})).warnings;
+async function parseWarnings(body: string): Promise<unknown[]> {
+  return (await (await bundledMermaid()).parse(body, {})).warnings;
 }
 
 interface ProbeNode {
@@ -144,11 +144,11 @@ interface ProbeNode {
   children?: ProbeNode[];
 }
 
-interface Model13TreemapNode {
+interface ModelTreemapNode {
   type: string;
   name: string;
   value?: number;
-  children: Model13TreemapNode[];
+  children: ModelTreemapNode[];
 }
 
 /**
@@ -157,12 +157,12 @@ interface Model13TreemapNode {
  * empty list of children rather than none.
  */
 async function treemapRoot(body: string): Promise<ProbeNode> {
-  const toNode = (n: Model13TreemapNode): ProbeNode => ({
+  const toNode = (n: ModelTreemapNode): ProbeNode => ({
     name: n.name,
     ...(n.value === undefined ? {} : { value: n.value }),
     ...(n.type === 'Leaf' ? {} : { children: n.children.map(toNode) }),
   });
-  const { roots } = await model13<{ roots: Model13TreemapNode[] }>(body);
+  const { roots } = await modelOf<{ roots: ModelTreemapNode[] }>(body);
   return { name: '', children: roots.map(toNode) };
 }
 
@@ -174,7 +174,7 @@ async function treemapRoot(body: string): Promise<ProbeNode> {
  */
 async function kanbanNodes(body: string): Promise<string[]> {
   return (
-    await model13<{
+    await modelOf<{
       items: { id: string; label: string; isColumn: boolean }[];
     }>(body)
   ).items.map((n) => `${n.isColumn ? 'column' : 'card'} ${n.id}=${n.label}`);
@@ -190,7 +190,7 @@ async function vennSubsets(body: string): Promise<string[]> {
   type Subset = { sets: string[]; size: number };
   const show = (list: Subset[]) =>
     list.map((s) => `${s.sets.join(',')}=${s.size}`);
-  return show((await model13<{ subsets: Subset[] }>(body)).subsets);
+  return show((await modelOf<{ subsets: Subset[] }>(body)).subsets);
 }
 
 interface ProbeTreeViewNode {
@@ -219,7 +219,7 @@ async function treeViewEdges(body: string): Promise<string[]> {
   };
   return edges({
     name: '/',
-    children: (await model13<{ roots: ProbeTreeViewNode[] }>(body)).roots,
+    children: (await modelOf<{ roots: ProbeTreeViewNode[] }>(body)).roots,
   });
 }
 
@@ -228,9 +228,9 @@ interface ProbeIshikawaNode {
   children: ProbeIshikawaNode[];
 }
 
-interface Model13IshikawaCause {
+interface ModelIshikawaCause {
   text: string;
-  causes: Model13IshikawaCause[];
+  causes: ModelIshikawaCause[];
 }
 
 /**
@@ -246,13 +246,13 @@ async function ishikawaTree(body: string): Promise<string[]> {
     `${depth}:${node.text}`,
     ...node.children.flatMap((child) => walk(child, depth + 1)),
   ];
-  const fromCause = (c: Model13IshikawaCause): ProbeIshikawaNode => ({
+  const fromCause = (c: ModelIshikawaCause): ProbeIshikawaNode => ({
     text: c.text,
     children: c.causes.map(fromCause),
   });
-  const model = await model13<{
+  const model = await modelOf<{
     effect?: { text: string };
-    causes: Model13IshikawaCause[];
+    causes: ModelIshikawaCause[];
   }>(body);
   if (model.effect === undefined) return [];
   return walk(
@@ -779,7 +779,7 @@ describe('mermaid behavior contracts', () => {
     type Period = { period: string; events: string[] };
     const periods = async (body: string) =>
       (
-        await model13<{
+        await modelOf<{
           periods: { text: string; events: { text: string }[] }[];
         }>(body)
       ).periods.map((p) => ({
@@ -1407,7 +1407,7 @@ describe('mermaid behavior behind the #216–#219 scanners', () => {
   // The vertices (`id=label`) and groups (`id:nodes`) of a flowchart-family
   // body, from mermaid's model (`subgraphs`, or `flows` in agentflow).
   async function flowFacts(body: string): Promise<FlowFacts> {
-    const model = await model13<{
+    const model = await modelOf<{
       vertices: Vertex[];
       subgraphs?: Group[];
       flows?: Group[];
@@ -1442,12 +1442,12 @@ describe('mermaid behavior behind the #216–#219 scanners', () => {
     const db = await flowFacts(body);
     expect(db.vertices).toEqual(['a=A']);
     expect(db.subgraphs).toEqual(['x:a']);
-    const { edges } = await model13<{
+    const { edges } = await modelOf<{
       edges: { start: string; end: string }[];
     }>(body);
     expect(edges.map((e) => `${e.start}->${e.end}`)).toEqual(['x->a']);
-    expect(await drawn13(body)).toEqual(['Team', 'A']);
-    expect(await parseWarnings13(body)).toEqual([]);
+    expect(await drawnOf(body)).toEqual(['Team', 'A']);
+    expect(await parseWarnings(body)).toEqual([]);
     // Declared before the flow, or under an untitled one, the same.
     for (const other of [
       'agentflow\n  x["Node"]\n  flow x["Team"]\n    a["A"]\n  end',
@@ -1458,7 +1458,7 @@ describe('mermaid behavior behind the #216–#219 scanners', () => {
       'agentflow\n  flow x["Team"]\n    a["A"]\n  end\n  x@{ shape: rect, label: "Node" } --> a',
       'agentflow\n  flow x["Team"]\n    a["A"]\n  end\n  flow y["U"]; x["Node"]\n  end',
     ]) {
-      expect(await drawn13(other), other).not.toContain('Node');
+      expect(await drawnOf(other), other).not.toContain('Node');
     }
   }, 30_000);
 
@@ -1480,7 +1480,7 @@ describe('mermaid behavior behind the #216–#219 scanners', () => {
 
   // The rule names, in order, from the model's `rules`.
   const railroadRules = async (body: string) =>
-    (await model13<{ rules: { name: string }[] }>(body)).rules.map(
+    (await modelOf<{ rules: { name: string }[] }>(body)).rules.map(
       (r) => r.name,
     );
 
@@ -1562,7 +1562,7 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
   }, 30_000);
 
   it('parses every type only mermaid 13 bundles', async () => {
-    for (const [type, body] of Object.entries(DIAGRAMS_13)) {
+    for (const [type, body] of Object.entries(MODEL_DIAGRAMS)) {
       expect((await validateWithMermaidJS(body)).ok, type).toBe(true);
     }
   }, 30_000);
@@ -1581,7 +1581,7 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
       for (const before of ['%% note\n', '\n']) {
         const body = `${before}---\ntitle: Probe title\n---\n${DIAGRAMS[type]}`;
         expect((await validateWithMermaidJS(body)).ok, type).toBe(true);
-        expect(await svg13(body), type).toContain('Probe title');
+        expect(await svgOf(body), type).toContain('Probe title');
       }
     }
   }, 30_000);
@@ -1600,7 +1600,7 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
 
   it('folds kanban columns that share an id into one, under the last label', async () => {
     // What `kanban-duplicate-column` says.
-    const model = await model13<{
+    const model = await modelOf<{
       items: { id: string; label: string; isColumn: boolean }[];
       columns: { item: number; cards: number[] }[];
     }>('kanban\n  c[One]\n    a[A]\n  d[Mid]\n    m[M]\n  c[Two]\n    b[B]');
@@ -1617,7 +1617,7 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
 
   it('draws both kanban cards that share an id, under ids it tells apart', async () => {
     // Why `kanban-duplicate-task-id` claims no duplicate DOM id.
-    const svg = await svg13('kanban\n  todo[To Do]\n    t1[A]\n    t1[B]');
+    const svg = await svgOf('kanban\n  todo[To Do]\n    t1[A]\n    t1[B]');
     expect(svg).toContain('data-id="n:t1"');
     expect(svg).toContain('data-id="n:t1@2"');
   }, 30_000);
@@ -1636,24 +1636,24 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
     // alias are drawn as messages 2 and 3. mermaid warns about neither.
     const early = 'zenuml\n  B as Bob\n  A->B: hi';
     const late = 'zenuml\n  A->B: hi\n  B as Bob';
-    expect(await drawn13(early)).not.toContain('B');
-    expect(await drawn13(late)).toEqual(
+    expect(await drawnOf(early)).not.toContain('B');
+    expect(await drawnOf(late)).toEqual(
       expect.arrayContaining(['B', '2', 'Bob', '3']),
     );
-    expect(await parseWarnings13(late)).toEqual([]);
+    expect(await parseWarnings(late)).toEqual([]);
     // A colour or width on the late declaration, or a declaration below a
     // comment or title, is applied.
     for (const body of [
       'zenuml\n  A->B: hi\n  B as Bob #f00',
       'zenuml\n  title T\n  // c\n  B as Bob\n  A->B: hi',
     ]) {
-      expect(await drawn13(body), body).not.toContain('B');
+      expect(await drawnOf(body), body).not.toContain('B');
     }
     // Several declarations on one line are part of the head, so an alias
     // below them is applied.
     // A bare name below `@Starter(...)` is a message, so an alias below it
     // is not applied; a name with `as`, a colour or a prefix still declares.
-    const afterStarter = await drawn13(
+    const afterStarter = await drawnOf(
       'zenuml\n  @Starter(A)\n  B\n  C as Carol\n  A->C: hi',
     );
     expect(afterStarter).toContain('Carol');
@@ -1661,10 +1661,10 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
     for (const body of [
       'zenuml\n  D\n  @Starter(A)\n  @Actor E\n  F #f00\n  C as Carol\n  A->C: hi',
     ]) {
-      expect(await drawn13(body), body).not.toContain('C');
+      expect(await drawnOf(body), body).not.toContain('C');
     }
     for (const head of ['A B', '@Actor A @Database B', 'A as X Y']) {
-      const drawn = await drawn13(
+      const drawn = await drawnOf(
         `zenuml\n  ${head}\n  C as Carol\n  A->C: hi`,
       );
       expect(drawn, head).toContain('Carol');
@@ -1675,20 +1675,20 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
   it('does not draw a ZenUML group with no participants', async () => {
     // What `zenuml-empty-group` says; mermaid warns about it neither.
     const empty = 'zenuml\n  group Backend { }\n  A->B: hi';
-    expect(await drawn13(empty)).not.toContain('Backend');
-    expect(await parseWarnings13(empty)).toEqual([]);
+    expect(await drawnOf(empty)).not.toContain('Backend');
+    expect(await parseWarnings(empty)).toEqual([]);
     expect(
-      await drawn13('zenuml\n  group Backend { A }\n  A->B: hi'),
+      await drawnOf('zenuml\n  group Backend { A }\n  A->B: hi'),
     ).toContain('Backend');
   }, 30_000);
 
   it('draws a ZenUML participant declared twice with the later of each attribute', async () => {
     // What `zenuml-redeclared-participant` says; mermaid warns about it neither.
     const alias = 'zenuml\n  A as Alice\n  A as Alicia\n  A->B: hi';
-    const drawn = await drawn13(alias);
+    const drawn = await drawnOf(alias);
     expect(drawn).toContain('Alicia');
     expect(drawn).not.toContain('Alice');
-    expect(await parseWarnings13(alias)).toEqual([]);
+    expect(await parseWarnings(alias)).toEqual([]);
     type Participant = {
       id: string;
       label: string;
@@ -1698,7 +1698,7 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
       width?: number;
     };
     const a = async (body: string) =>
-      (await model13<{ participants: Participant[] }>(body)).participants.find(
+      (await modelOf<{ participants: Participant[] }>(body)).participants.find(
         (p) => p.id === 'A',
       );
     expect(
@@ -1734,8 +1734,8 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
     // What `zenuml-participant-in-two-groups` says; mermaid warns about it
     // neither.
     const body = 'zenuml\n  group G1 { A B }\n  group G2 { B C }\n  A->B: hi';
-    expect(await parseWarnings13(body)).toEqual([]);
-    const model = await model13<{
+    expect(await parseWarnings(body)).toEqual([]);
+    const model = await modelOf<{
       groups: { label?: string; participants: string[] }[];
     }>(body);
     expect(model.groups.map((g) => g.participants)).toEqual([
@@ -1743,7 +1743,7 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
       ['B', 'C'],
     ]);
     const spans = [
-      ...(await svg13(body)).matchAll(
+      ...(await svgOf(body)).matchAll(
         /<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)"[^>]*zenuml-group-rect/g,
       ),
     ].map((m) => [Number(m[1]), Number(m[1]) + Number(m[2])]);
@@ -1753,18 +1753,18 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
   it('draws a line break in a YAML folded block as a visible `\\n`, and a literal block line by line', async () => {
     // What `yaml-folded-line-break` says; mermaid warns about it neither.
     const clip = 'yaml\na: >\n  b\n  c';
-    expect(await drawn13(clip)).toContain('b c\\n');
-    expect(await parseWarnings13(clip)).toEqual([]);
-    expect(await drawn13('yaml\na: >-\n  b\n\n  c')).toContain('b\\nc');
-    expect(await drawn13('yaml\na: >-\n  b\n  c')).toContain('b c');
-    const literal = await drawn13('yaml\na: |\n  b\n  c');
+    expect(await drawnOf(clip)).toContain('b c\\n');
+    expect(await parseWarnings(clip)).toEqual([]);
+    expect(await drawnOf('yaml\na: >-\n  b\n\n  c')).toContain('b\\nc');
+    expect(await drawnOf('yaml\na: >-\n  b\n  c')).toContain('b c');
+    const literal = await drawnOf('yaml\na: |\n  b\n  c');
     expect(literal).toEqual(expect.arrayContaining(['b', 'c']));
     expect(literal.join(' ')).not.toContain('\\n');
   }, 30_000);
 
   /** What mermaid 13 draws for a pie embedded in a flowchart. */
   async function renderEmbedded(before: string, rows = '') {
-    const mermaid = await bundled13();
+    const mermaid = await bundledMermaid();
     const pie = `${before}pie\n  "x" : 1${rows}`;
     await mermaid.prepare(pie); // loads the inner type
     const body = `flowchart LR\n  A --> chart\n  mermaid chart {\n${pie
@@ -1774,13 +1774,13 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
     await mermaid.prepare(body);
     return {
       body,
-      parsed: await parseWarnings13(body),
+      parsed: await parseWarnings(body),
       rendered: mermaid.renderSync(body, { id: 'probe' }).warnings,
     };
   }
 
   it("returns an embedded diagram's warnings from renderSync only, at their place in the host", async () => {
-    // Why validate13.ts parses each inner diagram on the async path.
+    // Why mermaid-backend.ts parses each inner diagram on the async path.
     const { body, parsed, rendered } = await renderEmbedded('', '\n  "x" : 2');
     expect(parsed).toEqual([]);
     expect(rendered).toMatchObject([{ code: 'PIE_DUPLICATE_SLICE' }]);
@@ -1809,7 +1809,7 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
 
   it("draws an embedded diagram's nodes apart from the host's that share their ids", async () => {
     // Why the host's rules no longer read an inner diagram's lines.
-    const drawn = await drawn13(
+    const drawn = await drawnOf(
       'flowchart LR\n  A[Host] --> blk\n  mermaid blk {\n    flowchart LR\n      A[Inner] --> B\n  }',
     );
     expect(drawn).toEqual(expect.arrayContaining(['Host', 'Inner', 'B']));
@@ -1822,22 +1822,22 @@ describe('mermaid behavior behind four rule messages', () => {
   // returns.
   const count = (svg: string, cls: string) =>
     svg.split(`class="${cls}"`).length - 1;
-  const codes13 = async (body: string) =>
-    ((await parseWarnings13(body)) as { code: string }[]).map((w) => w.code);
+  const warningCodes = async (body: string) =>
+    ((await parseWarnings(body)) as { code: string }[]).map((w) => w.code);
 
   it('keeps the first value of a repeated pie slice (pie-duplicate-label)', async () => {
     // "mermaid keeps the first value and ignores this one, so the slice is
     // drawn once, at the first value."
     const body = 'pie\n  "x" : 1\n  "x" : 2\n  "y" : 3';
     const sections = (
-      await model13<{ sections: { label: string; value: number }[] }>(body)
+      await modelOf<{ sections: { label: string; value: number }[] }>(body)
     ).sections.map((s): [string, number] => [s.label, s.value]);
     expect(sections).toEqual([
       ['x', 1],
       ['y', 3],
     ]);
-    expect(count(await svg13(body), 'slice')).toBe(2);
-    expect(await codes13(body)).toEqual(['PIE_DUPLICATE_SLICE']);
+    expect(count(await svgOf(body), 'slice')).toBe(2);
+    expect(await warningCodes(body)).toEqual(['PIE_DUPLICATE_SLICE']);
   }, 30_000);
 
   it('draws no radar-beta curve whose length differs from the axes (radar-curve-length-mismatch)', async () => {
@@ -1846,13 +1846,13 @@ describe('mermaid behavior behind four rule messages', () => {
     const body =
       'radar-beta\n  axis a, b, c\n  curve short{1, 2}\n  curve full{1, 2, 3}';
     const lengths = (
-      await model13<{ curves: { entries: unknown[] }[] }>(body)
+      await modelOf<{ curves: { entries: unknown[] }[] }>(body)
     ).curves.map((c) => c.entries.length);
     expect(lengths).toEqual([2, 3]);
-    const svg = await svg13(body);
+    const svg = await svgOf(body);
     expect(count(svg, 'radarCurve-0')).toBe(0);
     expect(count(svg, 'radarCurve-1')).toBe(1);
-    expect(await codes13(body)).toEqual(['RADAR_CURVE_SKIPPED']);
+    expect(await warningCodes(body)).toEqual(['RADAR_CURVE_SKIPPED']);
   }, 30_000);
 
   it('draws no eventmodeling relation from a frame no frame declares (mermaid/EVENTMODELING_UNKNOWN_SOURCE)', async () => {
@@ -1861,8 +1861,8 @@ describe('mermaid behavior behind four rule messages', () => {
     const body =
       'eventmodeling\n  tf 01 ui Screen\n  tf 02 cmd Do ->> 99\n  tf 03 evt Done ->> 02';
     expect((await validateWithMermaidJS(body)).ok).toBe(true);
-    expect(count(await svg13(body), 'em-relation')).toBe(1);
-    expect(await codes13(body)).toEqual(['EVENTMODELING_UNKNOWN_SOURCE']);
+    expect(count(await svgOf(body), 'em-relation')).toBe(1);
+    expect(await warningCodes(body)).toEqual(['EVENTMODELING_UNKNOWN_SOURCE']);
   }, 30_000);
 
   it('draws no wardley-beta link or evolve naming an undeclared component (mermaid/WARDLEY_LINK_DROPPED)', async () => {
@@ -1871,7 +1871,7 @@ describe('mermaid behavior behind four rule messages', () => {
     // node, and has no trend for the evolve.
     const body =
       'wardley-beta\n  component A [0.5, 0.5]\n  component B [0.4, 0.6]\n  A -> B\n  A -> Ghost\n  evolve Ghost 0.8\n  evolve B 0.8';
-    const data = await model13<{
+    const data = await modelOf<{
       nodes: { id: string }[];
       links: { source: string; target: string }[];
       trends: { nodeId: string }[];
@@ -1882,10 +1882,10 @@ describe('mermaid behavior behind four rule messages', () => {
       'A->Ghost',
     ]);
     expect(data.trends.map((t) => t.nodeId)).toEqual(['B']);
-    const svg = await svg13(body);
+    const svg = await svgOf(body);
     expect(count(svg, 'wardley-link')).toBe(1);
     expect(count(svg, 'wardley-trend')).toBe(1);
-    expect(await codes13(body)).toEqual([
+    expect(await warningCodes(body)).toEqual([
       'WARDLEY_LINK_DROPPED',
       'WARDLEY_UNKNOWN_TARGET',
     ]);
@@ -1898,13 +1898,13 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
     // and drops the whole line ... and lays out the diagram/the enclosing
     // subgraph LR". The flowchart, class, state and ER lexers try
     // `.*direction\s+XX[^\n]*` at every token start.
-    type Flow13 = {
+    type FlowModel = {
       direction: string;
       vertices: { id: string }[];
       subgraphs: { id: string; dir?: string }[];
     };
     const flow = async (body: string) => {
-      const m = await model13<Flow13>(body);
+      const m = await modelOf<FlowModel>(body);
       return {
         dir: m.direction,
         ids: m.vertices.map((v) => v.id),
@@ -1942,33 +1942,33 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
     }
 
     // Class, state and ER: the line is dropped and the diagram turns.
-    const cls = await model13<{ direction: string; relations: unknown[] }>(
+    const cls = await modelOf<{ direction: string; relations: unknown[] }>(
       'classDiagram\n  A --> B : set direction LR now',
     );
     expect([cls.direction, cls.relations.length]).toEqual(['LR', 0]);
-    const er = await model13<{ direction: string; relationships: unknown[] }>(
+    const er = await modelOf<{ direction: string; relationships: unknown[] }>(
       'erDiagram\n  A ||--o{ B : "direction LR"',
     );
     expect([er.direction, er.relationships.length]).toEqual(['LR', 0]);
     const state = 'stateDiagram-v2\n  A --> B : set direction LR';
-    const st = await model13<{ direction: string; transitions: unknown[] }>(
+    const st = await modelOf<{ direction: string; transitions: unknown[] }>(
       state,
     );
     expect([st.direction, st.transitions.length]).toEqual(['LR', 0]);
     // A class body and a namespace are read in another state.
     expect(
-      await drawn13(
+      await drawnOf(
         'classDiagram\n  namespace N {\n    class A["direction LR"]\n  }',
       ),
     ).toContain('direction LR');
     // Not in C4 diagrams.
-    expect(await drawn13('C4Context\n  Person(a, "direction LR")')).toContain(
+    expect(await drawnOf('C4Context\n  Person(a, "direction LR")')).toContain(
       'direction LR',
     );
     // The state and ER lexers are case-insensitive, so any case is read
     // there; flowchart and class read the rule as written.
     const relationships = async (b: string) =>
-      (await model13<{ relationships: unknown[] }>(b)).relationships.length;
+      (await modelOf<{ relationships: unknown[] }>(b)).relationships.length;
     for (const label of ['Direction LR here', 'direction lr', 'DIRECTION Lr']) {
       expect(
         await relationships(`erDiagram\n  C ||--o{ D : "${label}"`),
@@ -1981,15 +1981,15 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
       'Direction LR text',
     ]) {
       const body = `stateDiagram-v2\n  ${line}\n  Y : ok`;
-      expect((await model13<{ direction: string }>(body)).direction, line).toBe(
+      expect((await modelOf<{ direction: string }>(body)).direction, line).toBe(
         'LR',
       );
-      expect(await drawn13(body), line).not.toContain(
+      expect(await drawnOf(body), line).not.toContain(
         line.replace(/^X : /, ''),
       );
     }
     expect(
-      await drawn13('classDiagram\n  class A["go Direction LR"]'),
+      await drawnOf('classDiagram\n  class A["go Direction LR"]'),
     ).toContain('go Direction LR');
     // A crow's foot opens no entity block: a line below it is read the same.
     expect(
@@ -2004,7 +2004,7 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
     // mermaid reads everything up to it as description text".
     const flowchart =
       'flowchart LR\n  A --> B\n  accDescr { Order flow\n  B --> C';
-    const cut = await model13<{
+    const cut = await modelOf<{
       vertices: { id: string }[];
       accDescr: string;
     }>(flowchart);
@@ -2016,22 +2016,22 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
       'sequenceDiagram\n  A->>B: hi\n  accDescr { x\n  B->>C: yo';
     expect(
       (
-        await model13<{ statements: { kind: string }[] }>(sequence)
+        await modelOf<{ statements: { kind: string }[] }>(sequence)
       ).statements.filter((m) => m.kind === 'message'),
     ).toHaveLength(1);
-    expect(await drawn13(sequence)).not.toContain('yo');
+    expect(await drawnOf(sequence)).not.toContain('yo');
     const state = 'stateDiagram-v2\n  A --> B\n  accDescr { x\n  B --> C';
-    expect(await drawn13(state)).not.toContain('C');
+    expect(await drawnOf(state)).not.toContain('C');
     expect((await validateWithMermaidJS(state)).ok).toBe(true);
     // A later block's `}` closes it: the lines up to it are the description.
     const closedLate =
       'stateDiagram-v2\n  accDescr { Order flow\n  state X {\n    A --> B\n  }\n  X --> Y';
-    expect((await model13<{ accDescr: string }>(closedLate)).accDescr).toBe(
+    expect((await modelOf<{ accDescr: string }>(closedLate)).accDescr).toBe(
       'Order flow\nstate X {\nA --> B',
     );
     const radar =
       'radar-beta\n  axis x, y\n  accDescr { Scores\n  curve a{1, 2}';
-    expect((await model13<{ curves: unknown[] }>(radar)).curves.length).toBe(0);
+    expect((await modelOf<{ curves: unknown[] }>(radar)).curves.length).toBe(0);
     // Never closed: requirement and radar diagrams reject it.
     for (const body of [
       'radar-beta\n  axis x, y\n  curve a{1, 2}\n  accDescr { x\n  max 10',
@@ -2042,7 +2042,7 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
     // xychart: mermaid warns.
     const xy =
       'xychart\n  x-axis [a, b]\n  bar [1, 2]\n  accDescr { x\n  line [2, 3]';
-    expect(await parseWarnings13(xy)).toMatchObject([
+    expect(await parseWarnings(xy)).toMatchObject([
       { code: 'XYCHART_UNCLOSED_DESCRIPTION' },
     ]);
   }, 60_000);
@@ -2057,10 +2057,10 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
       ],
       ['stateDiagram-v2\n  A : 50%% done', '50%% done'],
     ]) {
-      expect((await drawn13(body)).join('|'), body).toContain(text);
+      expect((await drawnOf(body)).join('|'), body).toContain(text);
     }
     expect(
-      await drawn13(
+      await drawnOf(
         'gantt\n  dateFormat YYYY-MM-DD\n  axisFormat %d%%\n  section S\n  T :a, 2024-01-01, 3d',
       ),
     ).toContain('01%');
@@ -2070,7 +2070,7 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
     // the next line into this relation, and draws a class "DuckCat"".
     expect(
       await (
-        await model13<{ statements: { kind: string; text: string }[] }>(
+        await modelOf<{ statements: { kind: string; text: string }[] }>(
           'sequenceDiagram\n  A->>B: hi %% c',
         )
       ).statements
@@ -2079,7 +2079,7 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
     ).toEqual(['hi %% c']);
     expect(
       await (
-        await model13<{ title: string }>(
+        await modelOf<{ title: string }>(
           'journey\n  title Day %% c\n  section S\n    Wake: 5: Me',
         )
       ).title,
@@ -2087,7 +2087,7 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
     const merged =
       'classDiagram\n  Animal <|-- Duck %% ducks\n  Cat : +int age';
     expect(
-      await (await model13<{ classes: { id: string }[] }>(merged)).classes.map(
+      await (await modelOf<{ classes: { id: string }[] }>(merged)).classes.map(
         (c) => c.id,
       ),
     ).toEqual(['Animal', 'DuckCat']);
@@ -2110,11 +2110,11 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
       'zenuml\n  A->B: hi %% c',
     ]) {
       expect(
-        (await drawn13(body)).some((t) => t.includes('%% c')),
+        (await drawnOf(body)).some((t) => t.includes('%% c')),
         body,
       ).toBe(true);
     }
-    expect(await drawn13('block-beta\n  a["A"] %% c\n  b')).toEqual(
+    expect(await drawnOf('block-beta\n  a["A"] %% c\n  b')).toEqual(
       expect.arrayContaining(['%%', 'c']),
     );
     // A real comment where the statement's text has ended.
@@ -2128,7 +2128,7 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
       'sequenceDiagram\n  A->>B: hi\n  rect rgb(0,0,255) %% c\n  A->>B: x\n  end',
     ]) {
       expect(
-        (await drawn13(body)).some((t) => t.includes('%%')),
+        (await drawnOf(body)).some((t) => t.includes('%%')),
         body,
       ).toBe(false);
     }
@@ -2143,7 +2143,7 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
       ['stateDiagram-v2\n  state "d" as A : x #58; y\n  A --> B', 'x : y', '%'],
     ];
     for (const [body, has, lacks] of cases) {
-      const drawn = await drawn13(body);
+      const drawn = await drawnOf(body);
       expect(drawn, body).toContain(has);
       expect(
         drawn.some((t) => t === lacks),
@@ -2152,7 +2152,7 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
     }
     expect(
       await (
-        await model13<{ notes: { text: string }[] }>(
+        await modelOf<{ notes: { text: string }[] }>(
           'stateDiagram-v2\n  A --> B\n  note left of A:hello',
         )
       ).notes.map((n) => n.text.trim()),
@@ -2173,7 +2173,7 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
       `gantt\n  dateFormat YYYY-MM-DD\n  excludes ${list}\n  section S\n  R : 2024-01-02, 2024-01-20\n  T : 2024-01-04, 4d`;
     const width = async (list: string) =>
       [
-        ...(await svg13(chart(list))).matchAll(
+        ...(await svgOf(chart(list))).matchAll(
           /<rect[^>]*class="task[^"]*"[^>]*>/g,
         ),
       ].map((m) => Number(/width="([^"]*)"/.exec(m[0])?.[1]))[1];
@@ -2198,24 +2198,24 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
     const xy = (word: string) =>
       `xychart-beta ${word}\n  x-axis [a, b]\n  bar [1, 2]`;
     const orientation = async (body: string) =>
-      (await model13<{ orientation: string }>(body)).orientation;
+      (await modelOf<{ orientation: string }>(body)).orientation;
     expect(await orientation(xy('Horizontal'))).toBe('vertical');
     expect(await orientation(xy('horizontal'))).toBe('horizontal');
     // A vertical chart's value axis is drawn from the top down.
-    expect((await drawn13(xy('Horizontal'))).slice(2, 4)).toEqual(['2', '1.9']);
-    expect((await drawn13(xy('horizontal'))).slice(2, 4)).toEqual(['1', '1.1']);
+    expect((await drawnOf(xy('Horizontal'))).slice(2, 4)).toEqual(['2', '1.9']);
+    expect((await drawnOf(xy('horizontal'))).slice(2, 4)).toEqual(['1', '1.1']);
 
     const c4 = (name: string) =>
       `C4Context\n  Person(a, "A", \$${name}="#ff0000")`;
-    expect(await svg13(c4('BgColor'))).not.toContain('#ff0000');
-    expect(await svg13(c4('bgColor'))).toContain('#ff0000');
+    expect(await svgOf(c4('BgColor'))).not.toContain('#ff0000');
+    expect(await svgOf(c4('bgColor'))).toContain('#ff0000');
 
     const venn = (key: string) =>
       `venn-beta\n  set A\n  set B\n  style A ${key}: #ff0000`;
-    expect(withoutStyleElements(await svg13(venn('Fill')))).not.toContain(
+    expect(withoutStyleElements(await svgOf(venn('Fill')))).not.toContain(
       '#ff0000',
     );
-    expect(withoutStyleElements(await svg13(venn('fill')))).toContain(
+    expect(withoutStyleElements(await svgOf(venn('fill')))).toContain(
       '#ff0000',
     );
 
@@ -2223,17 +2223,17 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
     const forest = (key: string) =>
       `%%{${key}: {"theme": "forest"}}%%\nflowchart LR\n  A --> B`;
     for (const key of ['INIT', 'Init', 'INITIALIZE']) {
-      expect(await svg13(forest(key)), key).not.toMatch(/cde498/i);
+      expect(await svgOf(forest(key)), key).not.toMatch(/cde498/i);
     }
-    expect(await svg13(forest('init'))).toMatch(/cde498/i);
-    expect(await svg13(forest('initialize'))).toMatch(/cde498/i);
+    expect(await svgOf(forest('init'))).toMatch(/cde498/i);
+    expect(await svgOf(forest('initialize'))).toMatch(/cde498/i);
     for (const body of [
       xy('Horizontal'),
       c4('BgColor'),
       venn('Fill'),
       forest('INIT'),
     ]) {
-      expect(await parseWarnings13(body), body).toEqual([]);
+      expect(await parseWarnings(body), body).toEqual([]);
     }
   }, 60_000);
   it('splits a sequence link at its first @ (sequence-link-label-cut)', async () => {
@@ -2241,7 +2241,7 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
     // character before the `@`", and the fixed forms read as meant.
     const links = async (link: string) =>
       (
-        await model13<{
+        await modelOf<{
           participants: { id: string; links?: Record<string, string> }[];
         }>(`sequenceDiagram\n  participant A\n  ${link}\n  A->>A: x`)
       ).participants.find((p) => p.id === 'A')?.links;
@@ -2271,8 +2271,8 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
       ['-)', 'Visit@https://x.io'],
     ]) {
       const body = `sequenceDiagram\n  participant link\n  link ${arrow} B: ${text}`;
-      expect(await drawn13(body), body).toContain(text);
-      const { statements } = await model13<{
+      expect(await drawnOf(body), body).toContain(text);
+      const { statements } = await modelOf<{
         statements: { kind: string; from: string; text: string }[];
       }>(body);
       expect(
@@ -2292,7 +2292,7 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
     // edge; a container nested in the first still holds it.
     type Sub = { id: string; nodes: string[] };
     const subgraphs = async (b: string) =>
-      (await model13<{ subgraphs: Sub[] }>(b)).subgraphs.map((s) => [
+      (await modelOf<{ subgraphs: Sub[] }>(b)).subgraphs.map((s) => [
         s.id,
         s.nodes,
       ]);
@@ -2317,7 +2317,7 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
       await subgraphs('flowchart TD\n  A\n  subgraph b\n    A\n  end'),
     ).toEqual([['b', ['A']]]);
     // agentflow: the later flow is empty.
-    const flows = await model13<{ flows: { id: string; nodes: string[] }[] }>(
+    const flows = await modelOf<{ flows: { id: string; nodes: string[] }[] }>(
       'agentflow\n  flow f1\n    A --> B\n  end\n  flow f2\n    A\n  end',
     );
     expect(flows.flows.map((s) => [s.id, s.nodes])).toEqual([
@@ -2326,7 +2326,7 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
     ]);
     // mermaid itself says nothing.
     expect(
-      await parseWarnings13(
+      await parseWarnings(
         'flowchart TD\n  subgraph a\n    A\n  end\n  subgraph b\n    A\n  end',
       ),
     ).toEqual([]);
@@ -2337,23 +2337,23 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
     // rest are "applied to nothing" / "attached to nothing": no target, and
     // no warning from mermaid 13.
     const states = (
-      await model13<{ states: { id: string }[] }>(
+      await modelOf<{ states: { id: string }[] }>(
         'stateDiagram-v2\n  A --> B\n  note left of Bb : typo',
       )
     ).states.map((x) => x.id);
     expect(states).toEqual(['A', 'B', 'Bb']);
     expect(
-      await drawn13('stateDiagram-v2\n  A --> B\n  NOTE LEFT OF Bb : typo'),
+      await drawnOf('stateDiagram-v2\n  A --> B\n  NOTE LEFT OF Bb : typo'),
     ).toContain('Bb');
     const vertices = (
-      await model13<{ vertices: { id: string }[] }>(
+      await modelOf<{ vertices: { id: string }[] }>(
         'agentflow\n  A["a"] --> B["b"]\n  style C fill:#f00',
       )
     ).vertices.map((x) => x.id);
     expect(vertices).toEqual(['A', 'B', 'C']);
     // Nothing created, nothing applied.
     const flow = async (b: string) =>
-      (await model13<{ vertices: { id: string }[] }>(b)).vertices.map(
+      (await modelOf<{ vertices: { id: string }[] }>(b)).vertices.map(
         (v) => v.id,
       );
     expect(
@@ -2370,7 +2370,7 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
       ),
     ).toEqual(['A', 'B']);
     const classes = async (b: string) =>
-      (await model13<{ classes: { id: string }[] }>(b)).classes.map(
+      (await modelOf<{ classes: { id: string }[] }>(b)).classes.map(
         (c) => c.id,
       );
     for (const line of [
@@ -2385,14 +2385,14 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
     }
     expect(
       await (
-        await model13<{ entities: { name: string }[] }>(
+        await modelOf<{ entities: { name: string }[] }>(
           'erDiagram\n  A ||--o{ B : has\n  style Z fill:#f00\n  class Y hot',
         )
       ).entities.map((e) => e.name),
     ).toEqual(['A', 'B']);
     expect(
       await (
-        await model13<{ blocks: { id: string }[] }>(
+        await modelOf<{ blocks: { id: string }[] }>(
           'block-beta\n  A B\n  class Typo hot\n  classDef hot fill:#f00',
         )
       ).blocks.map((b) => b.id),
@@ -2400,14 +2400,14 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
     // A quadrant point whose class is not defined keeps the default fill.
     const quadrant =
       'quadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  classDef hot color: #ff0000\n  P:::hot: [0.3, 0.5]\n  Q:::cold: [0.6, 0.5]';
-    const fills = [...(await svg13(quadrant)).matchAll(/<circle[^>]*>/g)].map(
+    const fills = [...(await svgOf(quadrant)).matchAll(/<circle[^>]*>/g)].map(
       (c) => /fill="([^"]*)"/.exec(c[0])?.[1],
     );
     expect(fills.filter((fill) => fill === '#ff0000')).toHaveLength(1);
     expect(fills).toHaveLength(2);
     expect([
       ...(
-        await model13<{ classes: Map<string, unknown> }>(quadrant)
+        await modelOf<{ classes: Map<string, unknown> }>(quadrant)
       ).classes.keys(),
     ]).toEqual(['hot']);
     for (const body of [
@@ -2419,7 +2419,7 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
       'block-beta\n  A B\n  class Typo hot\n  classDef hot fill:#f00',
       quadrant,
     ]) {
-      expect(await parseWarnings13(body), body).toEqual([]);
+      expect(await parseWarnings(body), body).toEqual([]);
     }
   }, 60_000);
 
@@ -2429,12 +2429,12 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
     // a later line sets YYYY-MM-DD, in any case.
     const body =
       'gantt\n  dateFormat DD-MM-YYYY\n  Design : 01-02-2024, 3d\n  dateFormat YYYY-MM-DD\n  Build : 2024-02-05, 5d';
-    expect((await model13<{ dateFormat: string }>(body)).dateFormat).toBe(
+    expect((await modelOf<{ dateFormat: string }>(body)).dateFormat).toBe(
       'YYYY-MM-DD',
     );
     // The chart is drawn exactly as if the task were written 2024-01-02.
     const bars = async (b: string) =>
-      [...(await svg13(b)).matchAll(/<rect[^>]*class="task[^"]*"[^>]*>/g)].map(
+      [...(await svgOf(b)).matchAll(/<rect[^>]*class="task[^"]*"[^>]*>/g)].map(
         (r) => [
           / x="([\d.]+)"/.exec(r[0])?.[1],
           /width="([\d.]+)"/.exec(r[0])?.[1],
@@ -2452,52 +2452,52 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
     );
     expect(
       (
-        await model13<{ dateFormat: string }>(
+        await modelOf<{ dateFormat: string }>(
           'gantt\n  DATEFORMAT DD-MM-YYYY\n  A : 01-02-2024, 3d',
         )
       ).dateFormat,
     ).toBe('DD-MM-YYYY');
-    expect(await parseWarnings13(body)).toEqual([]);
+    expect(await parseWarnings(body)).toEqual([]);
   }, 60_000);
 
   it('keeps the last of a repeated setting (setting-replaced)', async () => {
     // "mermaid keeps only the last one", with no warning.
     const title = 'pie\n  title T1\n  "a" : 1\n  title T2';
-    expect((await model13<{ title: string }>(title)).title).toBe('T2');
-    expect(await parseWarnings13(title)).toEqual([]);
+    expect((await modelOf<{ title: string }>(title)).title).toBe('T2');
+    expect(await parseWarnings(title)).toEqual([]);
     // The other title forms: a sequence `title: One` titles "One", a
     // quadrant `title:One` ":One".
     const seqTitle = 'sequenceDiagram\n  title: One\n  A->>B: hi';
-    expect(await drawn13(seqTitle)).toContain('One');
-    expect(await drawn13(seqTitle)).not.toContain(': One');
+    expect(await drawnOf(seqTitle)).toContain('One');
+    expect(await drawnOf(seqTitle)).not.toContain(': One');
     const quadTitle =
       'quadrantChart\n  title:One\n  x-axis L --> H\n  y-axis L --> H\n  P: [0.3, 0.5]';
-    expect(await drawn13(quadTitle)).toContain(':One');
+    expect(await drawnOf(quadTitle)).toContain(':One');
     const acc = 'flowchart TD\n  accTitle: One\n  A --> B\n  accTitle: Two';
-    expect(await svg13(acc)).toContain('>Two<');
-    expect(await svg13(acc)).not.toContain('>One<');
+    expect(await svgOf(acc)).toContain('>Two<');
+    expect(await svgOf(acc)).not.toContain('>One<');
     const descr =
       'sequenceDiagram\n  accDescr {\n    one\n  }\n  A->>B: hi\n  accDescr {\n    two\n  }';
-    expect((await model13<{ accDescr: string }>(descr)).accDescr).toBe('two');
-    expect(await svg13(descr)).not.toContain('>one<');
+    expect((await modelOf<{ accDescr: string }>(descr)).accDescr).toBe('two');
+    expect(await svgOf(descr)).not.toContain('>one<');
     const direction =
       'flowchart TD\n  subgraph S\n    direction LR\n    A --> B\n    direction BT\n  end';
     expect(
-      (await model13<{ subgraphs: { dir?: string }[] }>(direction)).subgraphs[0]
+      (await modelOf<{ subgraphs: { dir?: string }[] }>(direction)).subgraphs[0]
         .dir,
     ).toBe('BT');
-    expect(await parseWarnings13(direction)).toEqual([]);
+    expect(await parseWarnings(direction)).toEqual([]);
     const columns = 'block-beta\n  columns 2\n  A B C\n  columns 3';
-    expect((await model13<{ columns: number }>(columns)).columns).toBe(3);
+    expect((await modelOf<{ columns: number }>(columns)).columns).toBe(3);
     const axis =
       'quadrantChart\n  x-axis Low --> High\n  x-axis Cold --> Hot\n  y-axis Low --> High\n  P: [0.3, 0.5]';
-    const drawn = await drawn13(axis);
+    const drawn = await drawnOf(axis);
     expect(drawn).toContain('Cold');
     expect(drawn).not.toContain('Low --> High');
     // JSON keeps the last of a key written twice: the init directive with
     // "forest" then "dark" draws exactly as "dark" alone.
     const init = (json: string) =>
-      svg13(`%%{init: ${json}}%%\nflowchart TD\n  A --> B`);
+      svgOf(`%%{init: ${json}}%%\nflowchart TD\n  A --> B`);
     expect(await init('{"theme": "forest", "theme": "dark"}')).toBe(
       await init('{"theme": "dark"}'),
     );
@@ -2508,7 +2508,7 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
 
   it('draws a radar curve at one radius when min is not below max (radar-min-above-max, radar-duplicate-axis)', async () => {
     const curve = async (b: string) =>
-      /<path[^>]*radarCurve[^>]*\bd="([^"]*)"/.exec(await svg13(b))?.[1];
+      /<path[^>]*radarCurve[^>]*\bd="([^"]*)"/.exec(await svgOf(b))?.[1];
     const base = 'radar-beta\n  axis a, b, c\n  curve c1{1, 2, 3}';
     // "on the rim": with min above max every point sits at the outer radius,
     // as it does for values all equal to max.
@@ -2522,13 +2522,13 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
     // A min equal to max is 13's own warning, so the rule leaves it to 13.
     expect(
       (
-        (await parseWarnings13(`${base}\n  max 3\n  min 3`)) as {
+        (await parseWarnings(`${base}\n  max 3\n  min 3`)) as {
           code: string;
         }[]
       ).map((w) => w.code),
     ).toEqual(['RADAR_EMPTY_RANGE']);
-    expect(await parseWarnings13(`${base}\n  max 1\n  min 5`)).toEqual([]);
-    const { options } = await model13<{
+    expect(await parseWarnings(`${base}\n  max 1\n  min 5`)).toEqual([]);
+    const { options } = await modelOf<{
       options: { min: number; max: number };
     }>(`${base}\n  max 1\n  min 5`);
     expect([options.min, options.max]).toEqual([5, 1]);
@@ -2538,17 +2538,17 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
     expect(await curve(keyed)).toBe(
       await curve('radar-beta\n  axis a, b, c\n  curve c1{a: 1, b: 3, c: 4}'),
     );
-    expect(await parseWarnings13(keyed)).toEqual([]);
+    expect(await parseWarnings(keyed)).toEqual([]);
     expect(
       (
-        await model13<{ curves: { entries: { value: number }[] }[] }>(keyed)
+        await modelOf<{ curves: { entries: { value: number }[] }[] }>(keyed)
       ).curves[0].entries.map((e) => e.value),
     ).toEqual([1, 3, 4]);
   }, 60_000);
 
   it('draws a labelled block edge with its end arrowhead only (block-labelled-edge-start)', async () => {
     const heads = async (b: string) =>
-      (await svg13(b)).match(/class="[^"]*marker"[^>]*\bd="[^"]*"/g)?.length ??
+      (await svgOf(b)).match(/class="[^"]*marker"[^>]*\bd="[^"]*"/g)?.length ??
       0;
     const edge = (e: string) => `block-beta\n  A B\n  ${e}`;
     expect(await heads(edge('A <--> B'))).toBe(2);
@@ -2558,10 +2558,10 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
     expect(await heads(edge('A<--"x"-->B'))).toBe(1);
     expect(await heads(edge('A <-- "x" --- B'))).toBe(0);
     expect(await heads(edge('A <-. "x" .- B'))).toBe(0);
-    expect(await parseWarnings13(edge('A <-- "x" --> B'))).toEqual([]);
+    expect(await parseWarnings(edge('A <-- "x" --> B'))).toEqual([]);
     type Edge = { arrowTypeStart: string; arrowTypeEnd: string };
     const first = async (b: string) =>
-      (await model13<{ edges: Edge[] }>(b)).edges[0];
+      (await modelOf<{ edges: Edge[] }>(b)).edges[0];
     // The model keeps the start arrow; it is the renderer that leaves it out.
     expect((await first(edge('A <-- "x" --> B'))).arrowTypeStart).toBe(
       'arrow_open',
@@ -2580,11 +2580,11 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
     // is what the removed rule `quadrant-color-without-hash` was for. mermaid 13 adds
     // the #, and draws the point as `color: #f00` does.
     const circle = async (b: string) =>
-      /<circle[^>]*fill="[^"]*"[^>]*>/.exec(await svg13(b))?.[0];
+      /<circle[^>]*fill="[^"]*"[^>]*>/.exec(await svgOf(b))?.[0];
     expect(await circle(body)).toContain('fill="#f00" stroke="#0f0"');
     expect(await circle(body)).toBe(
       await circle(body.replace('f00', '#f00').replace('0f0', '#0f0')),
     );
-    expect(await parseWarnings13(body)).toEqual([]);
+    expect(await parseWarnings(body)).toEqual([]);
   }, 60_000);
 });

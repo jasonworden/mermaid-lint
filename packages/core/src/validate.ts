@@ -1,8 +1,14 @@
 import type { Block } from './extract.js';
 import { host } from './host.js';
 import {
+  type MermaidWarning,
+  mermaidWarningFindings,
+  runMermaid,
+  runMermaidSync,
+} from './mermaid-backend.js';
+import {
   BUNDLED,
-  type Mermaid13Handle,
+  type MermaidHandle,
   type MermaidSource,
 } from './mermaid-types.js';
 import { RULE_DEFAULTS, type ResolvedRules } from './rules.js';
@@ -13,12 +19,6 @@ import {
   inLineOrder,
 } from './semantic/index.js';
 import { type SuppressionIndex, buildSuppressionIndex } from './suppress.js';
-import {
-  type Mermaid13Warning,
-  mermaidWarningFindings,
-  validateWithMermaid13,
-  validateWithMermaid13Sync,
-} from './validate13.js';
 
 export type { SemanticRelated, SemanticWarning };
 
@@ -114,7 +114,7 @@ export interface ValidateOptions {
  * diagram that parses.
  */
 type Verdict =
-  | { ok: true; warnings?: readonly Mermaid13Warning[] }
+  | { ok: true; warnings?: readonly MermaidWarning[] }
   | { ok: false; error: ValidationError };
 
 async function runMermaidValidation(
@@ -125,7 +125,7 @@ async function runMermaidValidation(
   // A source that cannot load is the caller's problem to report, not a
   // verdict on this diagram, so the rejection passes through.
   const { mermaid } = await host().loadMermaid(source);
-  return validateWithMermaid13(mermaid, body, { render });
+  return runMermaid(mermaid, body, { render });
 }
 
 /**
@@ -218,22 +218,19 @@ export async function validateBlock(
  * @param block - The block to validate.
  * @param rules - Resolved per-rule severities for the semantic pass.
  * @param index - Suppression index to consult for semantic findings.
- * @param handle - A mermaid 13 from `preloadMermaid13`.
+ * @param handle - A mermaid 13 from `preloadMermaid`.
  * @internal
  */
 export function validateBlockSync(
   block: Block,
   rules: ResolvedRules,
   index: SuppressionIndex | undefined,
-  handle: Mermaid13Handle,
+  handle: MermaidHandle,
 ): ValidationResult {
   const settled = structuralDefect(block);
   if (settled) return settled;
   const prepared = beforeParse(block, rules, index);
-  return afterParse(
-    prepared,
-    validateWithMermaid13Sync(handle, prepared.parsed),
-  );
+  return afterParse(prepared, runMermaidSync(handle, prepared.parsed));
 }
 
 /** A block with no structural defect, ready for a parser. */

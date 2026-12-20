@@ -86,7 +86,7 @@ registered and enabled: register `mermaid-warnings` but not
 `mermaid-pie-duplicate-label`, and `mermaid-warnings` reports the defect as
 `PIE_DUPLICATE_SLICE`, as the CLI does with `pie-duplicate-label` `off`;
 register both, and `mermaid-pie-duplicate-label` reports it. The pairs are
-`MERMAID_WARNING_OVERLAPS` in `packages/core/src/validate13.ts`.
+`MERMAID_WARNING_OVERLAPS` in `packages/core/src/mermaid-backend.ts`.
 
 ### One rule for every mermaid warning code
 

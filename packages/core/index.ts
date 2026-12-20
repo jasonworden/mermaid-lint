@@ -13,7 +13,7 @@ export type {
   SemanticWarning,
 } from './src/validate.js';
 export { checkSemantics } from './src/semantic/index.js';
-export { coversMermaidWarnings } from './src/validate13.js';
+export { coversMermaidWarnings } from './src/mermaid-backend.js';
 export {
   ALL_RULE_IDS,
   REMOVED_RULES,
@@ -79,11 +79,11 @@ export {
   isMermaidSetting,
   loadMermaid,
   mermaidSource,
-  preloadMermaid13,
+  preloadMermaid,
 } from './src/mermaid-source.js';
 export type {
   LoadedMermaid,
-  Mermaid13Handle,
+  MermaidHandle,
   MermaidLike,
   MermaidSetting,
   MermaidSource,

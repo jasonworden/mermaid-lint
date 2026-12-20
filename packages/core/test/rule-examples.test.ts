@@ -77,7 +77,7 @@ describe('rule groups', () => {
     for (const group of RULE_GROUPS) {
       const file = resolve(rulesDir, `${group.id}.ts`);
       // Two groups have no module: suppress.ts raises the three
-      // `suppressions` rules, and validate13.ts raises `mermaid-warnings` from
+      // `suppressions` rules, and mermaid-backend.ts raises `mermaid-warnings` from
       // what mermaid 13 returns.
       if (!existsSync(file)) {
         expect(['suppressions', 'mermaid']).toContain(group.id);

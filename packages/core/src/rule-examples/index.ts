@@ -39,7 +39,7 @@ import { zenumlExamples } from './zenuml.js';
  * name of its file here, which is also the name of the module under
  * `semantic/rules/` that holds its rules (`suppressions` has none: those
  * three are raised by `suppress.ts`; nor has `mermaid`, whose one rule is
- * raised by `validate13.ts` from mermaid 13's own warnings).
+ * raised by `mermaid-backend.ts` from mermaid 13's own warnings).
  * rule-examples.test.ts holds the two to each other, so a rule's example
  * lives beside the examples of the rules it shares a diagram type with.
  */

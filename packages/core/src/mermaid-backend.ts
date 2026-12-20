@@ -8,7 +8,8 @@ import { ruleDiagramType } from './diagram-types.js';
 // points that call this.
 import { fixBlockBody } from './fix.js';
 import { locateHeader } from './header.js';
-import type { Mermaid13Handle, MermaidLike } from './mermaid-types.js';
+import { withHint } from './hints.js';
+import type { MermaidHandle, MermaidLike } from './mermaid-types.js';
 import {
   type MermaidWarningId,
   RULE_DEFAULTS,
@@ -27,7 +28,6 @@ import type { SemanticRelated, SemanticWarning } from './semantic/index.js';
 import type { SuppressionIndex } from './suppress.js';
 import { detectDiagramType } from './type-detect.js';
 import type { ValidationError } from './validate.js';
-import { withHint } from './validate13-hints.js';
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null;
@@ -44,7 +44,7 @@ const oneLine = (text: string): string => text.replace(/\r?\n/g, ' ');
  *
  * @internal
  */
-export interface Mermaid13Warning {
+export interface MermaidWarning {
   /** mermaid's code, e.g. `STYLE_UNKNOWN_NODE`. */
   code: string;
   message: string;
@@ -66,11 +66,11 @@ export interface Mermaid13Warning {
 }
 
 /**
- * Options for {@link validateWithMermaid13}.
+ * Options for {@link runMermaid}.
  *
  * @internal
  */
-export interface Mermaid13Options {
+export interface MermaidRunOptions {
   /**
    * Render a diagram `parse` accepts, as a renderer would (the render check):
    * a throw is the diagram's syntax error, and the warnings rendering returns
@@ -80,8 +80,8 @@ export interface Mermaid13Options {
 }
 
 /** What the mermaid 13 backend says about a diagram. */
-type Mermaid13Verdict =
-  | { ok: true; warnings: Mermaid13Warning[] }
+type MermaidVerdict =
+  | { ok: true; warnings: MermaidWarning[] }
   | { ok: false; error: ValidationError };
 
 /**
@@ -143,7 +143,7 @@ function rangeOf(v: unknown): { start: number; end: unknown } | undefined {
  * The codes whose `related` entries open with the defect's other occurrences
  * (see {@link positionedWarnings}), each checked on mermaid 13.0.0 by the
  * cases in `test/fixtures/mermaid-warning-coverage.json` or, for a code no
- * rule of ours reports, in `test/validate13.test.ts`.
+ * rule of ours reports, in `test/mermaid-backend.test.ts`.
  *
  * A code is listed only once it is checked, because other codes put context
  * after the warning, where the order alone would read it as an occurrence:
@@ -220,10 +220,10 @@ const LISTS_OCCURRENCES: ReadonlySet<string> = new Set([
  * position, and `parse` never sees those: {@link rangelessWarnings} reads
  * them, from a render only.
  */
-function positionedWarnings(result: unknown, text: string): Mermaid13Warning[] {
+function positionedWarnings(result: unknown, text: string): MermaidWarning[] {
   const warnings = isRecord(result) ? result.warnings : undefined;
   if (!Array.isArray(warnings)) return [];
-  const out: Mermaid13Warning[] = [];
+  const out: MermaidWarning[] = [];
   let starts: number[] | undefined;
   for (const w of warnings) {
     const range = rangeOf(w);
@@ -232,7 +232,7 @@ function positionedWarnings(result: unknown, text: string): Mermaid13Warning[] {
     const code = String(w.code);
     const related = Array.isArray(w.related) ? w.related : [];
     let message = oneLine(String(w.message));
-    const later: Mermaid13Warning[] = [];
+    const later: MermaidWarning[] = [];
     const context: SemanticRelated[] = [];
     // Where the last occurrence starts; an entry before it opens the context.
     let last = range.start;
@@ -319,11 +319,11 @@ function isRendererCode(code: string): boolean {
 function rangelessWarnings(
   result: unknown,
   text: string,
-  known: readonly Mermaid13Warning[],
-): Mermaid13Warning[] {
+  known: readonly MermaidWarning[],
+): MermaidWarning[] {
   const warnings = isRecord(result) ? result.warnings : undefined;
   if (!Array.isArray(warnings)) return [];
-  const out: Mermaid13Warning[] = [];
+  const out: MermaidWarning[] = [];
   let line: number | undefined;
   for (const w of warnings) {
     if (!isRecord(w) || rangeOf(w) !== undefined) continue;
@@ -354,9 +354,9 @@ function rangelessWarnings(
  * says nothing the finding does not.
  */
 function assignContext(
-  findings: Mermaid13Warning[],
+  findings: MermaidWarning[],
   context: readonly SemanticRelated[],
-): Mermaid13Warning[] {
+): MermaidWarning[] {
   if (context.length === 0) return findings;
   const paired = context.length === findings.length;
   return findings.map((f, i) => {
@@ -392,7 +392,7 @@ function assignContext(
  *
  * Found by running every rule example's `incorrect` diagram, every rule test's
  * fixtures and every parity fixture through mermaid 13.0.0 and listing the
- * codes. On every entry's test input in `validate13.test.ts` (and on repeats,
+ * codes. On every entry's test input in `mermaid-backend.test.ts` (and on repeats,
  * reversed declarations and multi-statement lines probed alongside), mermaid
  * puts the warning on the line the rule reports, so no entry needs a second
  * line to match.
@@ -470,7 +470,7 @@ export function coversMermaidWarnings(ruleId: RuleId): boolean {
 }
 
 /** The rule of mermaid-lint's own that reports what `warning` names, if any. */
-function overlappingRule(warning: Mermaid13Warning): RuleId | undefined {
+function overlappingRule(warning: MermaidWarning): RuleId | undefined {
   return warning.rangeless
     ? RANGELESS_OVERLAPS[warning.code]
     : MERMAID_WARNING_OVERLAPS[warning.code];
@@ -497,7 +497,7 @@ const RANGELESS_NAMES: Readonly<Record<string, RegExp>> = {
  * rule's findings, since it is the only report of the other defect.
  */
 function namesAllOf(
-  warning: Mermaid13Warning,
+  warning: MermaidWarning,
   reported: readonly SemanticWarning[],
   rule: RuleId,
 ): boolean {
@@ -529,7 +529,7 @@ function namesAllOf(
  * @internal
  */
 export function mermaidWarningFindings(
-  warnings: readonly Mermaid13Warning[],
+  warnings: readonly MermaidWarning[],
   rules: ResolvedRules,
   index: SuppressionIndex,
   reported: readonly SemanticWarning[],
@@ -653,25 +653,25 @@ const RENDER_ID = 'mermaid-lint-render-check';
  *
  * With `options.render` (the render check), a diagram that parses is also
  * drawn with mermaid's async `render`, which needs no DOM. What it throws is
- * the diagram's error, placed as {@link validateWithMermaid13Sync} places
+ * the diagram's error, placed as {@link runMermaidSync} places
  * what `renderSync` throws, and the warnings it returns with no range are
  * added (see {@link rangelessWarnings}). `render` and not `renderSync`:
  * `renderSync` needs every diagram type and theme preloaded, which this
  * instance (from `loadMermaid`) is not, and `render` loads what one text
  * needs. The two return the same errors and warnings (checked on 13.0.0 with
- * the gantt task defects and every rangeless code `validate13.test.ts`
+ * the gantt task defects and every rangeless code `mermaid-backend.test.ts`
  * names).
  *
  * @param mermaid - An instance from mermaid 13's `createMermaid()`.
  * @param body - Raw Mermaid diagram source, front matter and comments included.
- * @param options - Whether to render too (see {@link Mermaid13Options}).
+ * @param options - Whether to render too (see {@link MermaidRunOptions}).
  * @internal
  */
-export async function validateWithMermaid13(
+export async function runMermaid(
   mermaid: MermaidLike,
   body: string,
-  options: Mermaid13Options = {},
-): Promise<Mermaid13Verdict> {
+  options: MermaidRunOptions = {},
+): Promise<MermaidVerdict> {
   let result: unknown;
   try {
     result = await mermaid.parse(body, {});
@@ -680,7 +680,7 @@ export async function validateWithMermaid13(
   }
   // Collecting the embedded diagrams' warnings is extra: a failure there
   // leaves a valid diagram valid, with mermaid's own warnings.
-  let embedded: Mermaid13Warning[] = [];
+  let embedded: MermaidWarning[] = [];
   try {
     embedded = await embeddedWarnings(mermaid, body);
   } catch {
@@ -758,7 +758,7 @@ export function mayEmbed(text: string): boolean {
 async function embeddedWarnings(
   mermaid: MermaidLike,
   text: string,
-): Promise<Mermaid13Warning[]> {
+): Promise<MermaidWarning[]> {
   const { prepare } = mermaid as {
     prepare?: (text: string) => Promise<unknown>;
   };
@@ -771,7 +771,7 @@ async function embeddedWarnings(
   // Where each line starts, to turn an embed's offset into its first line.
   const starts = lineStarts(text);
   const lineOf = (offset: number): number => positionAt(starts, offset).line;
-  const out: Mermaid13Warning[] = [];
+  const out: MermaidWarning[] = [];
   for (const embed of embeds) {
     if (!isRecord(embed) || embed.folded === true) continue;
     const { text: raw, offset } = embed;
@@ -791,7 +791,7 @@ async function embeddedWarnings(
     ) {
       if (verbatim || !isDroppedComment(hostLines[k])) hostLine.push(k + 1);
     }
-    const verdict = await validateWithMermaid13(mermaid, inner);
+    const verdict = await runMermaid(mermaid, inner);
     if (!verdict.ok) continue;
     for (const w of verdict.warnings) {
       const line = hostLine[w.line - 1];
@@ -815,7 +815,7 @@ async function embeddedWarnings(
 }
 
 /**
- * The synchronous twin of {@link validateWithMermaid13} with the render check
+ * The synchronous twin of {@link runMermaid} with the render check
  * on, for hosts that cannot await (an ESLint rule). It runs mermaid's
  * `renderSync`, which throws the same errors `parse` rejects with, and those
  * only a render finds (the gantt task defects), and returns the same
@@ -827,10 +827,10 @@ async function embeddedWarnings(
  *
  * @internal
  */
-export function validateWithMermaid13Sync(
-  handle: Mermaid13Handle,
+export function runMermaidSync(
+  handle: MermaidHandle,
   body: string,
-): Mermaid13Verdict {
+): MermaidVerdict {
   let result: unknown;
   const renderSync: RenderSync = (text) => handle.mermaid.renderSync(text);
   try {

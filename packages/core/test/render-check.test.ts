@@ -8,13 +8,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   type Diagnostic,
   type LintOptions,
-  type Mermaid13Handle,
+  type MermaidHandle,
   type RulesConfig,
   lintDocument,
   lintDocumentSync,
   lintMarkdown,
   lintMermaidFiles,
-  preloadMermaid13,
+  preloadMermaid,
   resolveRules,
   validateConfig,
 } from '../index.js';
@@ -315,7 +315,7 @@ describe('render check on', () => {
 
 // Every rule's example pair reports the same with the render check on: a
 // rangeless warning that names what the rule reports is left to the rule
-// (`RANGELESS_OVERLAPS` in validate13.ts), and no `correct` diagram gains a
+// (`RANGELESS_OVERLAPS` in mermaid-backend.ts), and no `correct` diagram gains a
 // finding or an error.
 describe('render check on the rule examples', () => {
   for (const [rule, pair] of Object.entries(RULE_EXAMPLES)) {
@@ -337,9 +337,9 @@ describe('render check on the rule examples', () => {
 // is the render check always on, and reports what the async path does with
 // the check on.
 describe('the synchronous path', () => {
-  let handle: Mermaid13Handle;
+  let handle: MermaidHandle;
   beforeAll(async () => {
-    handle = await preloadMermaid13({ from: 'bundled' });
+    handle = await preloadMermaid({ from: 'bundled' });
   }, 60_000);
 
   const bodies = [

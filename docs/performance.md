@@ -230,7 +230,7 @@ startup cost was replaced by WASM initialization for valid diagrams.
 ## Accuracy Checks
 
 On mermaid 13 there is one parser, so there is nothing to hold in parity: its
-verdict is mermaid's. `parity13.test.ts` pins its verdicts on the fixtures
+verdict is mermaid's. `parity.test.ts` pins its verdicts on the fixtures
 below, so a mermaid bump that changes one fails CI.
 
 The rest of this section is about the legacy mermaid 12 pipeline, where a fast
@@ -267,7 +267,7 @@ repo, and `--json <file>` for per-body verdicts; see the header of
 `scripts/parity-probe.mjs`.
 
 The mermaid 13 synchronous path has a probe of its own,
-`pnpm probe:sync13`; see [mermaid 13](mermaid-13.md#the-synchronous-path).
+`pnpm probe:sync`; see [mermaid 13](mermaid-13.md#the-synchronous-path).
 
 On the merman 0.12.2 pin with mermaid 12.4.1, the corpus is 5,656 bodies, 4,052
 of them broken. The pipeline reports none of them as clean, and merman rejects

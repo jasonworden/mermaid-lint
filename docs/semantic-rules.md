@@ -179,7 +179,7 @@ suppression directives apply to it. A code's own id sets that code apart, in
 Where one of mermaid-lint's own rules reports the same defect
 (`GIT_DUPLICATE_ID` and `gitgraph-duplicate-commit-id`, say) on the same line,
 the warning is left out, so the defect is reported once; the map is
-`MERMAID_WARNING_OVERLAPS` in `packages/core/src/validate13.ts`. Where that
+`MERMAID_WARNING_OVERLAPS` in `packages/core/src/mermaid-backend.ts`. Where that
 rule is off, did not report the line, or a directive suppressed its finding
 there, the warning is reported. That holds for every adapter: in
 markdownlint and the ESLint plugin the specific rule counts as off when it is

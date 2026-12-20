@@ -5,22 +5,22 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   type Diagnostic,
-  type Mermaid13Handle,
+  type MermaidHandle,
   lintDocumentSync,
   lintMarkdown,
-  preloadMermaid13,
+  preloadMermaid,
   resolveRules,
   withRelated,
 } from '../index.js';
+import { runMermaid } from '../src/mermaid-backend.js';
 import type { MermaidLike } from '../src/mermaid-types.js';
-import { validateWithMermaid13 } from '../src/validate13.js';
-import { makeMermaid13Project } from './helpers/mermaid-project.js';
+import { makeRealMermaidProject } from './helpers/mermaid-project.js';
 
-let handle: Mermaid13Handle;
+let handle: MermaidHandle;
 beforeAll(async () => {
-  handle = await preloadMermaid13({
+  handle = await preloadMermaid({
     from: 'project',
-    baseDir: await makeMermaid13Project(),
+    baseDir: await makeRealMermaidProject(),
   });
 }, 60_000);
 
@@ -223,7 +223,7 @@ describe('related entries from a stub mermaid', () => {
   it('leaves out an entry at the finding’s own line and column', async () => {
     // Same start as the warning but another end: not a restatement, and it
     // says nothing the finding does not.
-    const verdict = await validateWithMermaid13(
+    const verdict = await runMermaid(
       stub([
         {
           code: 'ANY_CODE',
@@ -252,7 +252,7 @@ describe('related entries from a stub mermaid', () => {
   });
 
   it('makes each entry one sentence on one line', async () => {
-    const verdict = await validateWithMermaid13(
+    const verdict = await runMermaid(
       stub([
         {
           code: 'ANY_CODE',
@@ -269,7 +269,7 @@ describe('related entries from a stub mermaid', () => {
   });
 
   it('pairs in order for a listed code and keeps an entry after the occurrences as context', async () => {
-    const verdict = await validateWithMermaid13(
+    const verdict = await runMermaid(
       stub([
         {
           code: 'VENN_DUPLICATE',

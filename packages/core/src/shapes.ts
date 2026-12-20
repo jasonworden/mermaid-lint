@@ -1,6 +1,6 @@
 /**
  * Node-shape delimiter analysis, for the corrected lines a syntax error
- * suggests (`validate13-hints.ts`).
+ * suggests (`hints.ts`).
  *
  * It is the one piece of those with real
  * state and invariants of its own — a delimiter stack, index arithmetic that

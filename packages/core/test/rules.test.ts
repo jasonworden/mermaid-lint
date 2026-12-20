@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { coversMermaidWarnings } from '../src/mermaid-backend.js';
 import {
   ALL_RULE_IDS,
   RULE_DEFAULTS,
@@ -12,7 +13,6 @@ import {
   resolveRules,
   ruleDocsUrl,
 } from '../src/rules.js';
-import { coversMermaidWarnings } from '../src/validate13.js';
 
 describe('isRuleSeverity', () => {
   it('accepts the three valid severities', () => {

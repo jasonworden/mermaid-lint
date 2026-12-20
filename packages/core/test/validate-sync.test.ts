@@ -6,25 +6,22 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { host } from '../src/host.js';
-import { preloadMermaid13 } from '../src/mermaid-source.js';
+import { runMermaid, runMermaidSync } from '../src/mermaid-backend.js';
+import { preloadMermaid } from '../src/mermaid-source.js';
 import {
   BUNDLED,
-  type Mermaid13Handle,
+  type MermaidHandle,
   type MermaidSource,
   MermaidSourceError,
 } from '../src/mermaid-types.js';
 import {
-  validateWithMermaid13,
-  validateWithMermaid13Sync,
-} from '../src/validate13.js';
-import {
-  makeMermaid13Project,
   makeMermaidProject,
-  makeStubMermaid13Project,
+  makeRealMermaidProject,
+  makeStubMermaidProject,
 } from './helpers/mermaid-project.js';
 
 let source: MermaidSource;
-let handle: Mermaid13Handle;
+let handle: MermaidHandle;
 let asyncInstance: Awaited<
   ReturnType<ReturnType<typeof host>['loadMermaid']>
 >['mermaid'];
@@ -32,19 +29,19 @@ let asyncInstance: Awaited<
 // Loading every mermaid 13 diagram type is slow on a Windows runner;
 // vitest's 10 s default for a hook leaves too little room.
 beforeAll(async () => {
-  source = { from: 'project', baseDir: await makeMermaid13Project() };
-  handle = await preloadMermaid13(source);
+  source = { from: 'project', baseDir: await makeRealMermaidProject() };
+  handle = await preloadMermaid(source);
   asyncInstance = (await host().loadMermaid(source)).mermaid;
 }, 60_000);
 
-describe('preloadMermaid13', () => {
+describe('preloadMermaid', () => {
   it('resolves with a handle on mermaid 13', () => {
     expect(handle.version).toMatch(/^13\./);
   });
 
   it('rejects a project mermaid 12', async () => {
     const baseDir = await makeMermaidProject({ version: '12.4.1' });
-    const err = await preloadMermaid13({ from: 'project', baseDir }).catch(
+    const err = await preloadMermaid({ from: 'project', baseDir }).catch(
       (e: unknown) => e,
     );
     expect(err).toBeInstanceOf(MermaidSourceError);
@@ -54,7 +51,7 @@ describe('preloadMermaid13', () => {
   });
 
   it('preloads the bundled mermaid too', async () => {
-    const bundled = await preloadMermaid13(BUNDLED);
+    const bundled = await preloadMermaid(BUNDLED);
     expect(bundled.version).toBe('13.0.0');
     expect(typeof bundled.mermaid.renderSync).toBe('function');
   });
@@ -63,7 +60,7 @@ describe('preloadMermaid13', () => {
     const baseDir = await realpath(
       await mkdtemp(join(tmpdir(), 'no-mermaid-')),
     );
-    const err = await preloadMermaid13({ from: 'project', baseDir }).catch(
+    const err = await preloadMermaid({ from: 'project', baseDir }).catch(
       (e: unknown) => e,
     );
     expect(err).toBeInstanceOf(MermaidSourceError);
@@ -72,7 +69,7 @@ describe('preloadMermaid13', () => {
 
   it('rejects a mermaid 13 whose diagram types fail to preload', async () => {
     const baseDir =
-      await makeStubMermaid13Project(`export function createMermaid() {
+      await makeStubMermaidProject(`export function createMermaid() {
   return {
     renderSync() {},
     getRegisteredDiagramsMetadata: () => [{ id: 'flowchart' }],
@@ -80,7 +77,7 @@ describe('preloadMermaid13', () => {
   };
 }
 `);
-    const err = await preloadMermaid13({ from: 'project', baseDir }).catch(
+    const err = await preloadMermaid({ from: 'project', baseDir }).catch(
       (e: unknown) => e,
     );
     expect(err).toBeInstanceOf(MermaidSourceError);
@@ -91,11 +88,11 @@ describe('preloadMermaid13', () => {
 
   it('rejects a mermaid 13 with no renderSync or preload', async () => {
     const baseDir =
-      await makeStubMermaid13Project(`export function createMermaid() {
+      await makeStubMermaidProject(`export function createMermaid() {
   return { getRegisteredDiagramsMetadata: () => [] };
 }
 `);
-    const err = await preloadMermaid13({ from: 'project', baseDir }).catch(
+    const err = await preloadMermaid({ from: 'project', baseDir }).catch(
       (e: unknown) => e,
     );
     expect(err).toBeInstanceOf(MermaidSourceError);
@@ -105,17 +102,18 @@ describe('preloadMermaid13', () => {
   });
 });
 
-describe('validateWithMermaid13Sync', () => {
+describe('runMermaidSync', () => {
   it('accepts a valid diagram', () => {
-    expect(
-      validateWithMermaid13Sync(handle, 'flowchart TD\n  A --> B\n'),
-    ).toEqual({ ok: true, warnings: [] });
+    expect(runMermaidSync(handle, 'flowchart TD\n  A --> B\n')).toEqual({
+      ok: true,
+      warnings: [],
+    });
   });
 
   it('reports what the async path reports', async () => {
     const body = 'flowchart TD\n  A[open --> B\n';
-    const sync = validateWithMermaid13Sync(handle, body);
-    expect(sync).toEqual(await validateWithMermaid13(asyncInstance, body));
+    const sync = runMermaidSync(handle, body);
+    expect(sync).toEqual(await runMermaid(asyncInstance, body));
     expect(sync).toMatchObject({
       ok: false,
       error: { line: 2, col: 4 },
@@ -127,13 +125,13 @@ describe('validateWithMermaid13Sync', () => {
 
   it('accepts themes from an init directive and from front matter', () => {
     expect(
-      validateWithMermaid13Sync(
+      runMermaidSync(
         handle,
         '%%{init: {"theme":"dark"}}%%\nflowchart TD\n  A --> B\n',
       ),
     ).toEqual({ ok: true, warnings: [] });
     expect(
-      validateWithMermaid13Sync(
+      runMermaidSync(
         handle,
         '---\nconfig: { theme: forest }\n---\nflowchart TD\n  A --> B\n',
       ),
@@ -145,14 +143,14 @@ describe('validateWithMermaid13Sync', () => {
   it('validates an embedded diagram as the async path does', async () => {
     const valid =
       'flowchart LR\n  mermaid auth["Auth"] {\n    sequenceDiagram\n      A->>B: hi\n  }\n  auth --> B\n';
-    expect(validateWithMermaid13Sync(handle, valid)).toEqual({
+    expect(runMermaidSync(handle, valid)).toEqual({
       ok: true,
       warnings: [],
     });
     const broken =
       'flowchart LR\n  mermaid auth["Auth"] {\n    sequenceDiagram\n      A->>: hi\n  }\n';
-    const sync = validateWithMermaid13Sync(handle, broken);
-    expect(sync).toEqual(await validateWithMermaid13(asyncInstance, broken));
+    const sync = runMermaidSync(handle, broken);
+    expect(sync).toEqual(await runMermaid(asyncInstance, broken));
     expect(sync).toMatchObject({ ok: false, error: { line: 4 } });
   });
 
@@ -167,8 +165,8 @@ describe('validateWithMermaid13Sync', () => {
           );
         },
       },
-    } as Mermaid13Handle;
-    const r = validateWithMermaid13Sync(stub, 'flowchart TD\n  A --> B\n');
+    } as MermaidHandle;
+    const r = runMermaidSync(stub, 'flowchart TD\n  A --> B\n');
     expect(r).toMatchObject({ ok: false, error: { structural: true } });
     const { error } = r as { error: { message: string; line?: number } };
     expect(error.line).toBeUndefined();
@@ -191,12 +189,12 @@ describe('validateWithMermaid13Sync', () => {
           throw notLoaded;
         },
       },
-    } as Mermaid13Handle;
+    } as MermaidHandle;
     const asyncStub = {
       parse: () => Promise.reject(notLoaded),
-    } as unknown as Parameters<typeof validateWithMermaid13>[0];
+    } as unknown as Parameters<typeof runMermaid>[0];
     const body = 'flowchart TD\n  A --> B\n';
-    const r = await validateWithMermaid13(asyncStub, body);
+    const r = await runMermaid(asyncStub, body);
     expect(r).toEqual({
       ok: false,
       error: {
@@ -205,14 +203,14 @@ describe('validateWithMermaid13Sync', () => {
         structural: true,
       },
     });
-    expect(r).toEqual(validateWithMermaid13Sync(stub, body));
+    expect(r).toEqual(runMermaidSync(stub, body));
   });
 
   it('returns the warnings the async path returns', async () => {
     const body =
       'flowchart LR\n  cart[Cart] --> checkout[Checkout]\n  style pay fill:#cfc\n';
-    const sync = validateWithMermaid13Sync(handle, body);
-    expect(sync).toEqual(await validateWithMermaid13(asyncInstance, body));
+    const sync = runMermaidSync(handle, body);
+    expect(sync).toEqual(await runMermaid(asyncInstance, body));
     expect(sync).toEqual({
       ok: true,
       warnings: [
@@ -239,7 +237,7 @@ describe('validateWithMermaid13Sync', () => {
     };
     expect(rendered.warnings).toMatchObject([{ code: 'GANTT_UNKNOWN_TASK' }]);
     expect(rendered.warnings[0].range).toBeUndefined();
-    const verdict = validateWithMermaid13Sync(handle, body);
+    const verdict = runMermaidSync(handle, body);
     expect(verdict).toEqual({
       ok: true,
       warnings: [
@@ -253,12 +251,12 @@ describe('validateWithMermaid13Sync', () => {
         },
       ],
     });
-    expect(
-      await validateWithMermaid13(asyncInstance, body, { render: true }),
-    ).toEqual(verdict);
+    expect(await runMermaid(asyncInstance, body, { render: true })).toEqual(
+      verdict,
+    );
   });
 
-  // `scripts/sync13-probe.mjs` found these on mermaid's own syntax docs and
+  // `scripts/sync-probe.mjs` found these on mermaid's own syntax docs and
   // the parity corpus. mermaid compiles gantt tasks when it renders, not when
   // it parses, so `renderSync` reports a task defect that `parse` accepts,
   // and so does the async path's render check. They are not parity fixtures:
@@ -308,17 +306,17 @@ describe('validateWithMermaid13Sync', () => {
     ];
     for (const [what, body, error] of cases) {
       it(`renderSync rejects ${what}; parse accepts it`, async () => {
-        expect(await validateWithMermaid13(asyncInstance, body)).toEqual({
+        expect(await runMermaid(asyncInstance, body)).toEqual({
           ok: true,
           warnings: [],
         });
-        expect(validateWithMermaid13Sync(handle, body)).toEqual({
+        expect(runMermaidSync(handle, body)).toEqual({
           ok: false,
           error,
         });
-        expect(
-          await validateWithMermaid13(asyncInstance, body, { render: true }),
-        ).toEqual({ ok: false, error });
+        expect(await runMermaid(asyncInstance, body, { render: true })).toEqual(
+          { ok: false, error },
+        );
       });
     }
   });
@@ -326,10 +324,10 @@ describe('validateWithMermaid13Sync', () => {
   // Pins mermaid's behaviour, not ours: on 13.0.0, `preload` with every
   // diagram type does not load the pass embedded diagrams (`mermaid id
   // { ... }` blocks) need, so `renderSync` rejects one as NOT_LOADED until a
-  // text with a block has been parsed. `preloadMermaid13` parses one to load
+  // text with a block has been parsed. `preloadMermaid` parses one to load
   // it ('validates an embedded diagram as the async path does', under
-  // validateWithMermaid13Sync). When this starts failing, a mermaid release
-  // loads the pass on `preload`: drop the warm-up parse in `preloadMermaid13`
+  // runMermaidSync). When this starts failing, a mermaid release
+  // loads the pass on `preload`: drop the warm-up parse in `preloadMermaid`
   // and the subsection in docs/mermaid-13.md#embedded-diagrams-after-preload.
   describe('known upstream behaviour: preload leaves out embedded diagrams', () => {
     it('renderSync rejects an embedded diagram after preload alone', async () => {
@@ -371,8 +369,8 @@ describe('validateWithMermaid13Sync', () => {
       for (const file of readdirSync(root)) {
         it(`${dir}/${file}`, async () => {
           const body = readFileSync(join(root, file), 'utf8');
-          expect(validateWithMermaid13Sync(handle, body)).toEqual(
-            await validateWithMermaid13(asyncInstance, body, { render: true }),
+          expect(runMermaidSync(handle, body)).toEqual(
+            await runMermaid(asyncInstance, body, { render: true }),
           );
         });
       }

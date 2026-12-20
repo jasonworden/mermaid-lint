@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import type { RuleContext } from '@eslint/core';
 import markdown from '@eslint/markdown';
-import { lintDocumentSync, preloadMermaid13 } from '@mermaid-lint/core';
+import { lintDocumentSync, preloadMermaid } from '@mermaid-lint/core';
 import { ESLint, type Linter } from 'eslint';
 import {
   afterEach,
@@ -13,7 +13,7 @@ import {
   onTestFinished,
   vi,
 } from 'vitest';
-import { makeMermaid13Project } from '../../core/test/helpers/mermaid-project.js';
+import { makeRealMermaidProject } from '../../core/test/helpers/mermaid-project.js';
 import plugin from '../index.js';
 import { DiagramSourceCode } from '../src/language.js';
 import { getHandle } from '../src/state.js';
@@ -29,7 +29,7 @@ vi.mock('@mermaid-lint/core', async (importOriginal) => {
   return {
     ...real,
     lintDocumentSync: vi.fn(real.lintDocumentSync),
-    preloadMermaid13: vi.fn(real.preloadMermaid13),
+    preloadMermaid: vi.fn(real.preloadMermaid),
   };
 });
 
@@ -40,9 +40,9 @@ let loadsAtStart: number;
 // Loading every mermaid 13 diagram type is slow on a Windows runner;
 // vitest's 10 s default for a hook leaves too little room.
 beforeAll(async () => {
-  cwd = await makeMermaid13Project();
+  cwd = await makeRealMermaidProject();
   await plugin.preload({ mermaid: 'project', cwd });
-  loadsAtStart = vi.mocked(preloadMermaid13).mock.calls.length;
+  loadsAtStart = vi.mocked(preloadMermaid).mock.calls.length;
 }, 60_000);
 
 afterEach(() => {
@@ -236,7 +236,7 @@ describe('preload', () => {
     // `beforeAll`'s one load: vitest gives this file its own module graph,
     // so the plugin's memo started empty.
     expect(loadsAtStart).toBe(1);
-    const before = vi.mocked(preloadMermaid13).mock.calls.length;
+    const before = vi.mocked(preloadMermaid).mock.calls.length;
     const names: string[] = [];
     for (let i = 0; i < 10; i++) {
       await writeFile(join(cwd, `d${i}.mmd`), i % 2 ? LOOP : BROKEN);
@@ -251,11 +251,11 @@ describe('preload', () => {
     const results = await eslint.lintFiles(names);
     expect(results).toHaveLength(20);
     expect(results.every((r) => r.messages.length > 0)).toBe(true);
-    expect(preloadMermaid13).toHaveBeenCalledTimes(before);
+    expect(preloadMermaid).toHaveBeenCalledTimes(before);
   });
 
   it('reuses the load for every spelling of the same directory', async () => {
-    const before = vi.mocked(preloadMermaid13).mock.calls.length;
+    const before = vi.mocked(preloadMermaid).mock.calls.length;
     await plugin.preload({ mermaid: 'project', cwd });
     await plugin.preload({ mermaid: 'project', cwd: `${cwd}/` });
     await plugin.preload({ mermaid: 'project', cwd: join(cwd, 'sub', '..') });
@@ -263,29 +263,29 @@ describe('preload', () => {
       mermaid: 'project',
       cwd: relative(process.cwd(), cwd) || '.',
     });
-    expect(preloadMermaid13).toHaveBeenCalledTimes(before);
+    expect(preloadMermaid).toHaveBeenCalledTimes(before);
   });
 
   it('loads the bundled copy once, whatever the directory', async () => {
-    const before = vi.mocked(preloadMermaid13).mock.calls.length;
+    const before = vi.mocked(preloadMermaid).mock.calls.length;
     await plugin.preload();
     await plugin.preload({ cwd });
     await plugin.preload({ mermaid: 'bundled', cwd: join(cwd, 'sub') });
-    expect(preloadMermaid13).toHaveBeenCalledTimes(before + 1);
+    expect(preloadMermaid).toHaveBeenCalledTimes(before + 1);
     // Still once after a project load in between.
     await plugin.preload({ mermaid: 'project', cwd });
     await plugin.preload();
-    expect(preloadMermaid13).toHaveBeenCalledTimes(before + 1);
+    expect(preloadMermaid).toHaveBeenCalledTimes(before + 1);
   });
 
   it('shares one load between concurrent calls', async () => {
-    const dir = await makeMermaid13Project();
-    const before = vi.mocked(preloadMermaid13).mock.calls.length;
+    const dir = await makeRealMermaidProject();
+    const before = vi.mocked(preloadMermaid).mock.calls.length;
     await Promise.all([
       plugin.preload({ mermaid: 'project', cwd: dir }),
       plugin.preload({ mermaid: 'project', cwd: dir }),
       plugin.preload({ mermaid: 'project', cwd: dir }),
     ]);
-    expect(preloadMermaid13).toHaveBeenCalledTimes(before + 1);
+    expect(preloadMermaid).toHaveBeenCalledTimes(before + 1);
   });
 });

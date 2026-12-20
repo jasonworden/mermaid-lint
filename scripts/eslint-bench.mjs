@@ -115,7 +115,7 @@ const importMs = performance.now() - importStart;
 
 const preloadMs = await timeAsync(() => plugin.preload());
 // A handle of the bench's own, for core and mermaid alone.
-const handle = await core.preloadMermaid13(core.mermaidSource('bundled', cwd));
+const handle = await core.preloadMermaid(core.mermaidSource('bundled', cwd));
 
 const mdLanguage = {
   files: ['**/*.md'],

@@ -1,4 +1,4 @@
-// The corpus `sync13-probe.mjs` runs on: the parity
+// The corpus `sync-probe.mjs` runs on: the parity
 // fixtures and every Mermaid block in tracked Markdown, each with mutations
 // that usually break it.
 import { execFileSync } from 'node:child_process';

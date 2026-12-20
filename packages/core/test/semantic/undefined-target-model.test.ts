@@ -39,18 +39,18 @@ function kindOf(type: string): Kind | null {
 // biome-ignore lint/suspicious/noExplicitAny: mermaid's models are untyped here.
 type Model = any;
 
-interface Mermaid13 {
+interface BundledMermaid {
   prepare(text: string): Promise<{ parse: { model: Model } }>;
 }
-let mermaid13: Promise<Mermaid13> | undefined;
+let mermaidInstance: Promise<BundledMermaid> | undefined;
 
 /** mermaid 13's model of `text`, or null when it rejects it. */
 async function model(text: string): Promise<Model | null> {
-  mermaid13 ??= import('mermaid').then((mod) =>
-    (mod as unknown as { createMermaid(): Mermaid13 }).createMermaid(),
+  mermaidInstance ??= import('mermaid').then((mod) =>
+    (mod as unknown as { createMermaid(): BundledMermaid }).createMermaid(),
   );
   try {
-    return (await (await mermaid13).prepare(text)).parse.model;
+    return (await (await mermaidInstance).prepare(text)).parse.model;
   } catch {
     return null;
   }

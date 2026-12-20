@@ -119,8 +119,8 @@ const GROUP_SOURCES: Readonly<Record<string, { rule: string; tests: string }>> =
     // `mermaid-warnings` reports what mermaid 13 returns; its logic lives in
     // the mermaid 13 backend, not in a semantic rule module.
     mermaid: {
-      rule: 'packages/core/src/validate13.ts',
-      tests: 'packages/core/test/validate13.test.ts',
+      rule: 'packages/core/src/mermaid-backend.ts',
+      tests: 'packages/core/test/mermaid-backend.test.ts',
     },
   };
 

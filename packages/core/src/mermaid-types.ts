@@ -67,7 +67,7 @@ export interface LoadedMermaid {
  *
  * @public
  */
-export interface Mermaid13Handle {
+export interface MermaidHandle {
   readonly version: string;
   /** @internal */
   readonly mermaid: { renderSync(text: string, options?: object): unknown };

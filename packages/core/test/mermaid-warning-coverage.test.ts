@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { lintMarkdown } from '../src/markdown-adapter.js';
+import { MERMAID_WARNING_OVERLAPS } from '../src/mermaid-backend.js';
 import {
   ALL_RULE_IDS,
   REMOVED_RULES,
@@ -23,7 +24,6 @@ import {
   isRuleId,
   resolveRules,
 } from '../src/rules.js';
-import { MERMAID_WARNING_OVERLAPS } from '../src/validate13.js';
 
 interface Case {
   /** A rule, or one removed because mermaid reports its defect. */

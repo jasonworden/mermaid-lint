@@ -52,7 +52,7 @@ questions. The pipeline lives in
 diagram body
    │
    ├── 1. PARSE (well-formed?) ────────────────────────────────
-   │      mermaid.js  (the real parser, authoritative)   validate13.ts
+   │      mermaid.js  (the real parser, authoritative)   mermaid-backend.ts
    │        parse(body) throws ──▶ syntax error  { message, line, col }
    │
    └── 2. LINT (any smells?) ──────────────────────────────────
@@ -66,7 +66,7 @@ Two layers, two meanings:
    is authoritative (it's the same parser the renderer uses). By default that
    is the bundled mermaid 13, whose `parse` needs no DOM and starts fast, so
    every diagram goes straight to it
-   ([`validate13.ts`](../packages/core/src/validate13.ts)). A failure here is a
+   ([`mermaid-backend.ts`](../packages/core/src/mermaid-backend.ts)). A failure here is a
    **syntax error** (`severity: 'error'`) — the diagram is malformed and would
    not render.
 
