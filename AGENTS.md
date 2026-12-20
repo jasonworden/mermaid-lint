@@ -29,7 +29,7 @@ and what it reports.
 | `@mermaid-lint/markdownlint` | markdownlint async custom rules — one per check (`mermaid-syntax` + `mermaid-<rule-id>`); `recommended`/`all` bundles. `mermaid-syntax` also emits `fixInfo`, so `markdownlint-cli2 --fix` mechanically corrects blocks (arrows, missing colons) via core's `fixBlockBody`; a rule with a fix (`FIXABLE_RULE_IDS`) attaches its own to its own finding, and only when registered. |
 | `@mermaid-lint/remark` | remark-lint plugin (`strict` + per-rule `rules` options). remark has no lint-fixer API, so autofix ships as a **separate transformer** `remarkMermaidFix` (mutates `Code` node values via core's `fixBlockBody`); takes effect on `remark --output`. |
 | `@mermaid-lint/textlint` | textlint rule (`strict` + per-rule `rules` options); also a **fixer** (`{ linter, fixer }`), so `textlint --fix` mechanically corrects blocks via core's `fixBlockBody` (whole-node `replaceText`). |
-| `@mermaid-lint/eslint-plugin` | ESLint plugin (`packages/eslint`), **a beta**: one ESLint rule per check (`mermaid-lint/syntax` + `mermaid-lint/<rule-id>`), `configs.recommended`/`all`, a `mermaid` language for `.mmd`/`.mermaid`, and rules that read `@eslint/markdown`'s language for Markdown. The user's config awaits `preload()`, which loads core's bundled mermaid (or the project's, with `mermaid: 'project'`); every rule after it validates synchronously with core's `lintDocumentSync`. Published as `<lockstep version>-beta.N` under the npm dist-tag `beta`. No autofix. |
+| `@mermaid-lint/eslint-plugin` | ESLint plugin (`packages/eslint`), **a beta**: one ESLint rule per check (`mermaid-lint/syntax` + `mermaid-lint/<rule-id>`), `configs.recommended`/`all`, a `mermaid` language for `.mmd`/`.mermaid`, and rules that read `@eslint/markdown`'s language for Markdown. The user's config awaits `preload()`, which loads core's bundled mermaid (or the project's, with `mermaid: 'project'`); every rule after it validates synchronously with core's `lintDocumentSync`. Published as `<lockstep version>-beta.N` under the npm dist-tag `beta`. `eslint --fix` writes core's one-line fixes (a syntax error's own corrected line; a rule's through core's `lineFixes`), and a corrected line the fixer would not write is an ESLint suggestion. |
 | `@mermaid-lint/jest` / `@mermaid-lint/vitest` | Test-runner adapters: `defineMermaidTests` (with `strict`/`rules`) + `lintMermaidFiles`. |
 | `@mermaid-lint/prettier-plugin` | Prettier 3 plugin (`packages/prettier`): declares a `mermaid` language (alias `mermaid`), so Prettier's Markdown printer hands it every `mermaid` fence, and a `mermaid-file` language for `.mmd` files. A thin transport over core's `formatBlockBody` / `formatText`, like `fmt` and `format_mermaid`; reads the config as the MCP server does (JavaScript configs off unless `mermaidLintAllowJsConfig`). Tests hold it to the built CLI's `fmt`. |
 | `@mermaid-lint/mcp` | MCP server (`mermaid-lint-mcp` bin, stdio) with `validate_mermaid`, `fix_mermaid`, `format_mermaid`, `tidy_mermaid` and `explain_rule` tools, rule-doc resources and a `tidy_diagram` prompt. A thin transport over core; see [MCP server](#mcp-server-packagesmcp) below. |
@@ -233,6 +233,15 @@ core's formatter, never the lint adapter.
   source code object, whatever number of rules is on; each rule reports the
   diagnostics carrying its own rule id. No validation, extraction or rule
   logic lives in the package: a behavior change goes in core.
+- **Fixes are core's, per finding.** A syntax error is reported over
+  mermaid's range (`endLine`, `endColumn`). Its corrected line
+  (`Diagnostic.suggestion`) is an ESLint fix when core marks it `fixable`,
+  and an ESLint suggestion otherwise, never a fix: it is one reading of what
+  was meant. A rule in `FIXABLE_RULE_IDS` takes its fix from core's
+  `lineFixes` with that rule alone on, so the fix follows the rule and its
+  directives. `test/fix.test.ts` holds `eslint --fix` to core's `fixText` in
+  both modes. `mermaid-warnings` takes `{ ignore: [<CODE>] }`, the one rule
+  option, since ESLint's rule list is fixed.
 - **Never a silent pass.** `preload()` loads core's bundled
   mermaid by default, so a project needs no `mermaid` (an optional peer
   dependency). With `mermaid: 'project'` it loads the project's, and rejects
@@ -539,8 +548,10 @@ Workflow rules:
   `rules` the caller passes, the default rule set when none,
   and never on a line a suppression directive covers for that rule. Every
   caller threads what its linter reads: the CLI and MCP their config's rules, remark and textlint their `rules` and `strict` (`errorsOnly` when
-  not strict), markdownlint one rule per registered rule, attaching the fix
-  to that rule's finding, never to `mermaid-syntax`. `mermaid-lint fix` runs it
+  not strict), markdownlint and ESLint one rule per registered (or enabled)
+  rule, attaching the fix to that rule's finding, never to the syntax rule
+  (both through core's `lineFixes`, which maps `fixBlockBody`'s changed
+  lines to document lines). `mermaid-lint fix` runs it
   (through `fixText`) and then `fmt`, in that order, so the layout is applied
   to fixed text; both steps live in core's `fixAndFormat`
   (`fix-and-format.ts`), which the MCP `tidy_mermaid` tool calls too. Since

@@ -342,8 +342,9 @@ docs/flow.mmd:3:9: warning: mermaid/STYLE_UNKNOWN_NODE: Style applied to unknown
   message there.
 - **markdownlint and the ESLint plugin** have a fixed list of rules, so their
   `mermaid-warnings` rule reports every code, with the code leading the
-  message (`STYLE_UNKNOWN_NODE: Style applied ...`), and a single code cannot
-  be turned off there (a directive naming it still works). They also run one
+  message (`STYLE_UNKNOWN_NODE: Style applied ...`). In markdownlint a single
+  code cannot be turned off (a directive naming it still works); the ESLint
+  rule takes the codes to leave out as its `ignore` option. They also run one
   shared pass per file, and each of their rules reports its own findings. A
   rule that overlaps a warning runs in that pass only when it is registered
   (markdownlint) or on (ESLint), so with it left out or off the warning is

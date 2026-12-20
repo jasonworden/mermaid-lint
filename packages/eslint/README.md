@@ -153,6 +153,33 @@ export default [
 The plugin lints each file once, however many of its rules are on; each rule
 reports its own findings from that pass.
 
+A syntax error is reported over the text mermaid names, from its first
+character to its last, so an editor underlines the offending token and not
+one character.
+
+## Fixes and suggestions
+
+`eslint --fix` writes the corrections `mermaid-lint --fix` writes, one line at
+a time, and nothing else:
+
+- **`mermaid-lint/syntax`** fixes the mechanical syntax mistakes (a short
+  arrow `A->B`, a sequence message with no colon).
+- **A rule with a fix of its own** corrects its own finding, and only when
+  that rule is on: `mermaid-lint/sequence-link-label-cut`,
+  `mermaid-lint/state-truncated-text`, `mermaid-lint/gantt-ignored-exclude`
+  and `mermaid-lint/keyword-case-ignored`. A suppression directive holds the
+  fix back where it holds the finding back.
+
+Where mermaid-lint has a corrected line that is one reading of what you meant
+(a lowercase direction `flowchart lr`, a label closed with the wrong
+bracket), `--fix` leaves the file alone and the finding carries an ESLint
+**suggestion**, which an editor offers as a quick fix.
+
+Fixes work in both modes, the language and the
+[processor](#processor-mode-and-its-limits). ESLint never closes an unclosed
+fence or lays a diagram out; those are `mermaid-lint --fix` and
+`mermaid-lint fmt`.
+
 ## Settings: `fences`
 
 By default both backtick and tilde fences are linted in Markdown. To lint
@@ -284,15 +311,30 @@ declared, say) has each such place written after the message, as
 `(line N: ...)`, `N` a line of the file: ESLint shows one message per
 finding, with no related locations.
 
-Turning a single code off is a CLI and core config feature that is not
-available here. A suppression directive naming the code
+To turn single codes off, name them in the rule's `ignore` option, as mermaid
+writes them:
+
+```js
+export default [
+  // ...
+  ...mermaidLint.configs.recommended,
+  {
+    rules: {
+      "mermaid-lint/mermaid-warnings": ["warn", { ignore: ["STYLE_UNKNOWN_NODE"] }],
+    },
+  },
+];
+```
+
+It is what `"mermaid/STYLE_UNKNOWN_NODE": "off"` is in the CLI's `rules`. A
+code is either reported at the rule's severity or left out; one code cannot
+have a severity of its own. A suppression directive naming the code
 (`%% mermaid-lint-disable-next-line mermaid/STYLE_UNKNOWN_NODE: reason`)
 still works, as does one naming `mermaid-warnings`.
 
 ## Not supported
 
 - **MDX.**
-- **Autofix.** ESLint's `--fix` changes nothing; use `mermaid-lint --fix`.
 - **Formatting.** Use `mermaid-lint fmt` or
   [`@mermaid-lint/prettier-plugin`](https://www.npmjs.com/package/@mermaid-lint/prettier-plugin).
 - **`.mermaidlintrc`.** Settings come from the ESLint config only.

@@ -4,6 +4,7 @@ import {
   bodyLineToFileLine,
   extractMermaidBlocks,
 } from './extract.js';
+import { type BlockFixOptions, fixBlockBody } from './fix.js';
 import { typeBelowMisplacedFrontmatter } from './header.js';
 import type { MermaidHandle, MermaidSource } from './mermaid-types.js';
 import {
@@ -737,4 +738,69 @@ export async function lintMarkdown(
 ): Promise<Diagnostic[]> {
   const { blocks, document } = await lintDocument(path, text, options, rules);
   return [...blocks.flatMap((b) => b.diagnostics), ...document];
+}
+
+/**
+ * One line `fixBlockBody` would rewrite, as {@link lineFixes} returns it.
+ *
+ * @public
+ */
+export interface LineFix {
+  /** The document line as it reads now. */
+  original: string;
+  /** The corrected line to put in its place. */
+  fixed: string;
+}
+
+/**
+ * The mechanical fixes for every Mermaid block in a document, keyed by
+ * 1-indexed document line: what `fixBlockBody` changes, mapped to the file as
+ * diagnostics are, so a host with a per-finding fix (markdownlint's
+ * `fixInfo`, an ESLint fix) can attach each to the finding on that line.
+ *
+ * `fixBlockBody` keeps the line count, so each changed body line is one
+ * document line. Closing an unclosed fence is `fixText`'s work and is not
+ * included.
+ *
+ * @param path - The document's path: `.mmd` is one diagram, anything else
+ *   Markdown, as {@link extractMermaidBlocks} reads it.
+ * @param text - The document's text.
+ * @param options - Which fences to read, and which fixes apply (see
+ *   {@link BlockFixOptions}); each block's own file-scope directives are
+ *   used, whatever `fileDirectives` holds.
+ * @returns The fixes, empty when nothing would change.
+ * @public
+ */
+export function lineFixes(
+  path: string,
+  text: string,
+  options: ExtractOptions & BlockFixOptions = {},
+): Map<number, LineFix> {
+  const fixes = new Map<number, LineFix>();
+  const { fences, ...fixOptions } = options;
+  for (const block of extractMermaidBlocks(
+    path,
+    text,
+    fences ? { fences } : {},
+  )) {
+    const fixedBody = fixBlockBody(block.body, {
+      ...fixOptions,
+      fileDirectives: block.fileDirectives,
+    });
+    if (fixedBody === block.body) continue;
+    const original = block.body.split('\n');
+    const fixed = fixedBody.split('\n');
+    // Only when the rewrite kept the line count, so a changed line lines up
+    // with one document line.
+    if (original.length !== fixed.length) continue;
+    for (let k = 0; k < original.length; k++) {
+      if (original[k] !== fixed[k]) {
+        fixes.set(bodyLineToFileLine(block, k + 1), {
+          original: original[k],
+          fixed: fixed[k],
+        });
+      }
+    }
+  }
+  return fixes;
 }

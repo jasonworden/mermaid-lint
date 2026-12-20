@@ -217,6 +217,11 @@ install lines.
 
 ## Not in scope
 
-MDX, autofix and formatting. `mermaid-lint fmt` and the
-[Prettier plugin](../packages/prettier/README.md) format; the CLI's `--fix`
-and the markdownlint, remark and textlint adapters fix.
+MDX and formatting. `mermaid-lint fmt` and the
+[Prettier plugin](../packages/prettier/README.md) format.
+
+Fixes are in scope and are core's: `eslint --fix` writes the lines core's
+fixer would write (the corrected line a syntax error carries, and
+`lineFixes` for a rule with a fix of its own), so it agrees with
+`mermaid-lint --fix`, which a test holds it to. A corrected line the fixer
+would not write is an ESLint suggestion.
