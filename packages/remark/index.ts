@@ -53,8 +53,8 @@ export interface Options {
    * The render check: also render every diagram mermaid 13 parses, as a
    * renderer would, so a defect only a render finds (a gantt task with no
    * start) is an error, and render warnings with no position are reported at
-   * the diagram's first line. Off by default; does nothing on mermaid 12. It
-   * is not read from `.mermaidlintrc`.
+   * the diagram's first line. Off by default. It is not read from
+   * `.mermaidlintrc`.
    */
   render?: boolean;
 }

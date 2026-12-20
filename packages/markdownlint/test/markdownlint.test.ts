@@ -14,10 +14,7 @@ vi.mock('@mermaid-lint/core', async (importActual) => {
 });
 
 import { lintMarkdown } from '@mermaid-lint/core';
-import {
-  makeMermaid12Project,
-  makeMermaidProject,
-} from '../../core/test/helpers/mermaid-project.js';
+import { makeMermaidProject } from '../../core/test/helpers/mermaid-project.js';
 import mermaidRules, { all, recommended, rules } from '../index.js';
 
 /** Build a markdownlint config that enables exactly the given rules by name. */
@@ -234,23 +231,6 @@ describe('@mermaid-lint/markdownlint — rules mermaid 13 reports itself', () =>
     const result = await lintWith(REPEATED_SET, [rules['venn-duplicate-set']]);
     expect(result['test.md']).toEqual([]);
   });
-
-  it('reports through the rule on mermaid 12, where mermaid returns no warnings', async () => {
-    const dir = await makeMermaid12Project();
-    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir);
-    try {
-      const result = await lintWith(
-        REPEATED_SET,
-        [rules['venn-duplicate-set']],
-        { 'mermaid-venn-duplicate-set': { mermaid: 'project' } },
-      );
-      expect(firedNames(result)).toEqual(
-        new Set(['mermaid-venn-duplicate-set']),
-      );
-    } finally {
-      cwd.mockRestore();
-    }
-  });
 });
 
 describe('@mermaid-lint/markdownlint — frontmatter-must-be-first', () => {
@@ -375,7 +355,7 @@ describe('@mermaid-lint/markdownlint — fences config', () => {
 describe('@mermaid-lint/markdownlint — mermaid config', () => {
   async function withRejectingProject<T>(run: () => Promise<T>): Promise<T> {
     const dir = await makeMermaidProject({
-      version: '12.9.0',
+      version: '13.9.0',
       accept: 'NEVER',
     });
     const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir);
@@ -558,33 +538,6 @@ describe('@mermaid-lint/markdownlint — autofix (--fix)', () => {
     ];
     expect((await lintWith(input, ruleList))['test.md']).toEqual([]);
     expect(await fixWith(input, ruleList)).toBe(input);
-  });
-
-  it("puts the # into a quadrant colour on mermaid 12 only, on the rule's own finding", async () => {
-    const input =
-      '```mermaid\nquadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.3, 0.5] color: f00\n```\n';
-    const rule = rules['quadrant-color-without-hash'];
-    // mermaid 13 draws the colour: no finding, no fix.
-    expect(await fixWith(input, [rules.syntax, rule])).toBe(input);
-    const dir = await makeMermaidProject({
-      version: '12.9.0',
-      accept: 'quadrantChart',
-    });
-    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir);
-    try {
-      const config = {
-        'mermaid-quadrant-color-without-hash': { mermaid: 'project' },
-      };
-      const result = await lintWith(input, [rules.syntax, rule], config);
-      expect(
-        result['test.md'].map((e) => [e.ruleNames[0], e.fixInfo !== null]),
-      ).toEqual([['mermaid-quadrant-color-without-hash', true]]);
-      expect(applyFixes(input, result['test.md'])).toBe(
-        input.replace('f00', '#f00'),
-      );
-    } finally {
-      cwd.mockRestore();
-    }
   });
 
   it('fixes every bad line in one pass (multiple arrows)', async () => {

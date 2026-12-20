@@ -11,12 +11,6 @@ import {
   resolveRules,
   selectFailures,
 } from '../index.js';
-// The legacy mermaid 12 pipeline, for the tests of what only it reports
-// (mermaid 12's own text in `raw`, its end-of-input positions).
-import {
-  MERMAID_12,
-  lintMarkdown as lintMarkdown12,
-} from './helpers/legacy.js';
 import { makeMermaidProject } from './helpers/mermaid-project.js';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
@@ -125,57 +119,6 @@ describe('blockToDiagnostics', () => {
     expect(errors[0].line).toBe(12);
   });
 
-  // https://github.com/jasonworden/mermaid-lint/issues/123 — the diagram
-  // parses, so before this rule the whole document came back clean. Still true
-  // under mermaid 12 for the Langium grammars, pie among them. On 13, which
-  // draws the diagram, the rule is off by default (tested below).
-  it('reports frontmatter-must-be-first as an error diagnostic on mermaid 12', async () => {
-    const text = [
-      '# Doc',
-      '',
-      '```mermaid',
-      '%% a note',
-      '---',
-      'title: T',
-      '---',
-      'pie',
-      '  "A" : 40',
-      '```',
-    ].join('\n');
-    const diags = await lintMarkdown12('doc.md', text);
-    expect(diags).toHaveLength(1);
-    expect(diags[0].ruleId).toBe('frontmatter-must-be-first');
-    expect(diags[0].severity).toBe('error');
-    // Body line 2 (the `---`) → opener(3) + 2 = 5.
-    expect(diags[0].line).toBe(5);
-  });
-
-  // mermaid 12 parses a body once, so every jison grammar rejects the stray
-  // `---` itself. The rule's finding would restate that syntax error at the
-  // same position, so only the syntax error is reported — in the rule's words.
-  it('reports misplaced frontmatter once when mermaid 12 rejects it too', async () => {
-    const text = [
-      '# Doc',
-      '',
-      '```mermaid',
-      '%% a note',
-      '---',
-      'title: T',
-      '---',
-      'flowchart LR',
-      '  A --> B',
-      '```',
-    ].join('\n');
-    const diags = await lintMarkdown12('doc.md', text);
-    expect(diags).toHaveLength(1);
-    expect(diags[0].ruleId).toBe('mermaid');
-    expect(diags[0].severity).toBe('error');
-    expect(diags[0].line).toBe(5);
-    expect(diags[0].message).toBe(
-      'YAML frontmatter must open the diagram, but a `%%` comment precedes it — move the comment below the closing `---`',
-    );
-  });
-
   // mermaid 13 reads frontmatter below a comment and draws the diagram with
   // its title, so by default there is nothing to report; the diagram's own
   // rules still run, at file lines.
@@ -274,13 +217,17 @@ describe('blockToDiagnostics', () => {
       '',
       ...block,
     ].join('\n');
-    const diags = await lintMarkdown12('doc.md', text);
+    // The rule is off by default on mermaid 13, which draws the diagram.
+    const on = resolveRules({
+      rules: { 'frontmatter-must-be-first': 'error' },
+    });
+    const diags = await lintMarkdown('doc.md', text, {}, on);
     expect(diags.some((d) => d.ruleId === 'frontmatter-must-be-first')).toBe(
       false,
     );
 
     // Non-vacuous: the same document without the directive still reports.
-    const without = await lintMarkdown12('doc.md', block.join('\n'));
+    const without = await lintMarkdown('doc.md', block.join('\n'), {}, on);
     expect(without.some((d) => d.ruleId === 'frontmatter-must-be-first')).toBe(
       true,
     );
@@ -870,279 +817,10 @@ describe('line citations shift with the fence offset', () => {
   });
 });
 
-describe('parser prose cites file lines, not body lines (mermaid 12)', () => {
-  // mermaid 12 only: mermaid 13 errors carry no `raw`, and the one kind of
-  // citation its messages hold is handled in validate13.ts.
-  // Covers the fence offset reaching the parser's own prose, across every
-  // message shape mermaid emits. Why the mapping lives on the finished string
-  // rather than at an interpolation site: see `mapParserMessageLines`.
-  //
-  // The prose under test is `raw`, not `message`: `message` is the translated
-  // text, which cites no line at all and so has nothing to map. `raw` is the
-  // one field still carrying mermaid's own citations, so it is the one that
-  // has to cross the body→file hop.
-  const OFFSET = 3; // fence opener on file line 3, so body N is file N + 3
-  const fence = (body: string) =>
-    ['# Doc', '', '```mermaid', body, '```'].join('\n');
-
-  const syntaxDiag = async (
-    path: string,
-    text: string,
-  ): Promise<Diagnostic> => {
-    const errors = (await lintMarkdown12(path, text)).filter(
-      (d) => d.ruleId === 'mermaid',
-    );
-    expect(errors).toHaveLength(1);
-    return errors[0];
-  };
-
-  const syntaxRaw = async (path: string, text: string): Promise<string> => {
-    const { raw } = await syntaxDiag(path, text);
-    // Non-vacuity: every fixture here is a parser failure, so a missing `raw`
-    // is a regression, not a shape to skip past with `?? ''`.
-    expect(raw).toBeDefined();
-    return raw as string;
-  };
-
-  const linesIn = (message: string): number[] =>
-    [...message.matchAll(/on line (\d+)/g)].map((m) => Number(m[1]));
-
-  it('cites the file line, not the body line', async () => {
-    // Body line 3 holds the bad arrow; the fence opener is file line 3, so the
-    // defect is on file line 6. A fixed number, not a shift — a shift alone
-    // cannot tell a mapped citation from a double-mapped one.
-    const raw = await syntaxRaw(
-      'doc.md',
-      fence('flowchart TD\n  A --> B\n  B -> C'),
-    );
-    expect(raw).toContain('Parse error on line 6:');
-    expect(raw).not.toContain('on line 3:');
-  });
-
-  it('maps raw citations to file lines but leaves the suggestion alone', async () => {
-    // The load-bearing pairing: one diagnostic, one field mapped and one not.
-    // Body line 2 is file line 5, so a `raw` still reading 2 means the mapping
-    // was dropped — and a `suggestion` reading anything but the author's own
-    // corrected line means the citation regex was let loose on quoted source.
-    const d = await syntaxDiag(
-      'x.md',
-      fence('sequenceDiagram\n  Alice->>Bob hello'),
-    );
-    expect(d.line).toBe(5);
-    expect(d.message).toBe('sequence message is missing a colon');
-    expect(d.raw).toContain('Parse error on line 5:');
-    expect(d.raw).not.toContain('on line 2:');
-    expect(d.suggestion).toBe('  Alice->>Bob: hello');
-    expect(d.fixable).toBe(true);
-  });
-
-  it('leaves a suggestion that reads exactly like a citation untouched', async () => {
-    // The hazard `ValidationError.suggestion` documents, made real: a
-    // participant named `Parse error on line 2` puts a perfect jison citation —
-    // line-leading, whitespace-prefixed, digits and all — at the head of the
-    // author's own line. `mapParserMessageLines` would rewrite that 2 to a 5
-    // and hand back source the author never wrote, so the only defense is
-    // never running it over this field at all.
-    //
-    // The same diagnostic's `raw` opens with a real citation of the same shape
-    // and *does* get mapped, which is what makes this a test of the
-    // field-by-field rule rather than of the regex's anchoring.
-    const d = await syntaxDiag(
-      'x.md',
-      fence('sequenceDiagram\n  Parse error on line 2->>Bob hello'),
-    );
-    expect(d.suggestion).toBe('  Parse error on line 2->>Bob: hello');
-    expect(d.raw).toContain('Parse error on line 5:');
-  });
-
-  // One body per message shape mermaid emits with a line number in it. The
-  // shapes come from two parser families (jison and Langium) that word their
-  // errors differently, so a mapping keyed to only one of them silently misses
-  // the rest.
-  const SHAPES: ReadonlyArray<readonly [string, string]> = [
-    ['jison parse error', 'flowchart TD\n  A --> B\n  B -> C'],
-    ['jison lexical error', 'quadrantChart\n  title Q\n  bogus ^^^ here'],
-    ['langium lexer error', 'pie\n  "A" : 40\n  bogus line here'],
-    ['langium parse error', 'gitGraph\n  commit\n  brunch foo'],
-  ];
-
-  it.each(SHAPES)('shifts every number in a %s', async (_shape, body) => {
-    const bare = await syntaxRaw('x.mmd', body);
-    // Non-vacuity: a fixture that stopped producing a numbered message would
-    // otherwise pass by comparing two empty lists.
-    expect(linesIn(bare).length).toBeGreaterThan(0);
-
-    const fenced = await syntaxRaw('x.md', fence(body));
-    expect(linesIn(fenced)).toEqual(linesIn(bare).map((n) => n + OFFSET));
-  });
-
-  it('maps every citation when one message carries several', async () => {
-    // Langium joins its lexer-error and parser-error groups with a space, so
-    // the second citation lands mid-line rather than at the start of one.
-    // Mapping only the line-leading citation would leave a single message
-    // quoting two different coordinate systems with nothing to tell them apart.
-    const raw = await syntaxRaw('x.md', fence('gitGraph\nX\n@@@@'));
-    const cited = linesIn(raw);
-    expect(cited.length).toBeGreaterThan(1);
-    // Body lines 1..3 are file lines 4..6; nothing may still read as 1..3.
-    for (const n of cited) expect(n).toBeGreaterThan(OFFSET);
-  });
-
-  it('leaves a standalone .mmd message untouched', async () => {
-    // The offset is zero for a whole-file block, so mapping must be an
-    // identity here rather than shifting by the block's own line.
-    const raw = await syntaxRaw('x.mmd', 'flowchart TD\n  A --> B\n  B -> C');
-    expect(raw).toContain('Parse error on line 3:');
-  });
-
-  it('leaves a non-numeric line reference alone', async () => {
-    // radar-beta reports `on line ?, column ?` when it cannot locate the error.
-    const raw = await syntaxRaw(
-      'x.md',
-      fence('radar-beta\n  axis a, b\n  curve x{1, 2'),
-    );
-    expect(raw).toContain('on line ?');
-  });
-
-  it('does not rewrite a line number inside the echoed diagram source', async () => {
-    // jison echoes a snippet of the user's own source into the message. A
-    // number that appears there is the user's text, not a parser citation, and
-    // shifting it would corrupt the echo.
-    const raw = await syntaxRaw(
-      'x.md',
-      fence('flowchart TD\n  X["Lexical error on line 7"]\n  B -> C'),
-    );
-    // jison truncates the echo, so match only the tail it is guaranteed to keep.
-    expect(raw).toContain('on line 7"');
-  });
-
-  it('does not rewrite line numbers in a body echoed verbatim', async () => {
-    // An unrecognized diagram type makes mermaid quote the whole body back and
-    // cite no line at all, so there is nothing to map and everything to break.
-    const body = 'notADiagram\n  Parse error on line 9: whatever';
-    const raw = await syntaxRaw('x.md', fence(body));
-    expect(raw).toContain('No diagram type detected');
-    expect(raw).toContain('Parse error on line 9:');
-  });
-
-  it('maps treeView module citations to file lines and agrees with diagnostic line', async () => {
-    const md = [
-      '# Title',
-      '',
-      'Some prose here.',
-      '',
-      'More prose.',
-      '',
-      '```mermaid',
-      'treeView-beta',
-      '  root',
-      '  ├── a',
-      '  └── b',
-      '```',
-    ].join('\n');
-    const d = await syntaxDiag('tree.md', md);
-    // Fence opener is on file line 7; defect is on body line 2 ("  root") -> file line 9.
-    expect(d.line).toBe(9);
-    expect(d.raw).toContain('Line 9: Unexpected indentation');
-    expect(d.raw).not.toContain('Line 2:');
-    expect(d.message).toContain('Line 9: Unexpected indentation');
-    expect(d.message).not.toContain('Line 2:');
-  });
-
-  it('maps treeView empty node citations to file lines', async () => {
-    const md = [
-      '# Title',
-      '',
-      '```mermaid',
-      'treeView-beta',
-      'root',
-      '├── a',
-      '└── ',
-      '```',
-    ].join('\n');
-    const d = await syntaxDiag('tree-empty.md', md);
-    // Fence opener is on file line 3; defect is on body line 4 -> file line 7.
-    expect(d.line).toBe(7);
-    expect(d.raw).toContain('Line 7: Empty node');
-    expect(d.raw).not.toContain('Line 4:');
-    expect(d.message).toContain('Line 7: Empty node');
-    expect(d.message).not.toContain('Line 4:');
-  });
-
-  it('maps usecase-beta trailing citations to file lines', async () => {
-    const md = [
-      '# Title',
-      '',
-      '```mermaid',
-      'usecase-beta',
-      '  actor A',
-      '  @@@@',
-      '```',
-    ].join('\n');
-    const d = await syntaxDiag('usecase.md', md);
-    // Fence opener is on file line 3; defect is on body line 3 -> file line 6.
-    expect(d.line).toBe(6);
-    expect(d.column).toBe(3);
-    expect(d.raw).toContain(' at line 6, column 3 [');
-    // The parser's wording is translated, and the translation cites no line.
-    expect(d.message).toBe('expected the end of the diagram, found `@`');
-  });
-
-  it('maps both citations in a usecase-beta declaration conflict', async () => {
-    const md = [
-      '# Title',
-      '',
-      '```mermaid',
-      'usecase-beta',
-      '  actor User("A")',
-      '  actor User("B")',
-      '```',
-    ].join('\n');
-    const d = await syntaxDiag('usecase.md', md);
-    // The repeat (body line 3) is the defect, not the first declaration.
-    expect(d.line).toBe(6);
-    expect(d.column).toBe(9);
-    // A post-parse check's own prose passes through, both citations mapped.
-    expect(d.message).toBe(
-      "ID 'User' has conflicting labels at line 6, column 9 [39,43); previous declaration at line 5, column 9 [21,25)",
-    );
-  });
-
-  it('maps the eventmodeling duplicate-frame citation to a file line', async () => {
-    const md = [
-      '# Title',
-      '',
-      '```mermaid',
-      'eventmodeling',
-      '  %% the first screen',
-      '  tf 1 ui A',
-      '  tf 1 ui B',
-      '```',
-    ].join('\n');
-    const d = await syntaxDiag('em.md', md);
-    // Fence opener is on file line 3; the repeat is on body line 4 -> file line 7.
-    expect(d.line).toBe(7);
-    expect(d.message).toBe('Duplicate event modeling frame ID "1" on line 7');
-    expect(d.raw).toBe(d.message);
-  });
-
-  it('carries no raw or suggestion on a structural defect', async () => {
-    // An unclosed fence never reaches a parser, so there is no mermaid prose to
-    // map and no corrected line to offer. Both fields must stay absent rather
-    // than surfacing a stale or empty string.
-    const d = await syntaxDiag('x.md', '# Doc\n\n```mermaid\nflowchart TD\n');
-    expect(d.raw).toBeUndefined();
-    expect(d.suggestion).toBeUndefined();
-    expect(d.fixable).toBeUndefined();
-  });
-});
-
 describe('diagram-level errors land inside the diagram', () => {
   // mindmap's "only one root" is not a parse error: the diagram parses, and the
-  // module's own check rejects what it built. mermaid attaches no position, so
-  // the diagnostic used to collapse onto the fence. Core recovers the line by
-  // re-parsing prefixes of the body — see `bisectedLine`. Both surfaces are
-  // covered because the body→file hop differs between them.
+  // module's own check rejects what it built, at the second root's position.
+  // Both surfaces are covered because the body→file hop differs between them.
   const BODY = 'mindmap\n  root((A))\n  root((B))\n  root((C))';
 
   const syntaxErrors = async (path: string, text: string) =>
@@ -1755,34 +1433,14 @@ describe('a .mmd file is parsed as written, final line breaks included', () => {
     expect(errors[0].line).toBe(2);
   });
 
-  // The final line break puts mermaid 12's end of input on the empty line
-  // below the diagram, which is not a line of the file. mermaid 13 blames the
-  // unclosed opener instead, so the question does not come up there.
+  // mermaid blames the unclosed opener, never the end of input, so the
+  // position is a line of the file whatever follows the diagram.
   const END_OF_INPUT = [
     ['LF', 'flowchart TD\nsubgraph x\nA\n'],
     ['CRLF', 'flowchart TD\r\nsubgraph x\r\nA\r\n'],
     ['blank lines at the end', 'flowchart TD\nsubgraph x\nA\n\n\n'],
     ['no final line break', 'flowchart TD\nsubgraph x\nA'],
   ] as const;
-
-  it.each(END_OF_INPUT)(
-    'keeps an end-of-input error on the last line on mermaid 12 (%s)',
-    async (_n, text) => {
-      const syntaxErrors12 = async (path: string, source: string) =>
-        (await lintMarkdown12(path, source, { semantic: false })).filter(
-          (d) => d.ruleId === SYNTAX_RULE_ID,
-        );
-      const errors = await syntaxErrors12('a.mmd', text);
-      expect(errors).toHaveLength(1);
-      expect(errors[0].line).toBe(3);
-      expect(errors[0].raw).toContain('Parse error on line 3:');
-      const fenced = await syntaxErrors12(
-        'a.md',
-        `\`\`\`mermaid\n${text.trimEnd()}\n\`\`\`\n`,
-      );
-      expect(fenced.map((d) => d.line)).toEqual([4]);
-    },
-  );
 
   it.each(END_OF_INPUT)(
     'reports an unclosed block at its opener, in a file and in a fence (%s)',
@@ -1802,7 +1460,7 @@ describe('a .mmd file is parsed as written, final line breaks included', () => {
 describe('lintMarkdown with a project mermaid', () => {
   it("reports the project mermaid's rejection at the body line, in file coordinates", async () => {
     const baseDir = await makeMermaidProject({
-      version: '12.9.0',
+      version: '13.9.0',
       accept: 'NEVER',
     });
     const md = '# Title\n\n```mermaid\ngraph TD\n  A-->B\n```\n';
@@ -1862,15 +1520,8 @@ describe("mermaid 13's warnings (mermaid/<CODE>)", () => {
 describe('the type of a block whose frontmatter is not first', () => {
   const text = '%% note\n---\ntitle: T\n---\nflowchart LR\n  A --> B\n';
 
-  it('is the type below the frontmatter on mermaid 13, which draws it', async () => {
+  it('is the type below the frontmatter, which mermaid draws', async () => {
     const { blocks } = await lintDocument('a.mmd', text);
     expect(blocks.map((b) => b.block.type)).toEqual(['flowchart']);
-  });
-
-  it('stays `---` on mermaid 12, which does not draw it', async () => {
-    const { blocks } = await lintDocument('a.mmd', text, {
-      mermaid: MERMAID_12,
-    });
-    expect(blocks.map((b) => b.block.type)).toEqual(['---']);
   });
 });

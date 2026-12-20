@@ -25,11 +25,11 @@ import type { StdinEntry } from './setup.js';
  */
 
 /**
- * The major of the mermaid `engine` validates with: 12 for a project's legacy
- * mermaid 12, else 13.
+ * The major of the mermaid `engine` validates with: always 13, the only one
+ * a run can load.
  */
-export function mermaidMajor(engine: Engine): MermaidMajor {
-  return getEngineVersions(engine.mermaid).mermaid.startsWith('12.') ? 12 : 13;
+export function mermaidMajor(_engine: Engine): MermaidMajor {
+  return 13;
 }
 
 /**
@@ -78,7 +78,6 @@ interface DiagramResult {
     endLine?: number;
     endColumn?: number;
     code?: string;
-    raw?: string;
     suggestion?: string;
     fixable?: boolean;
   };
@@ -184,7 +183,6 @@ export async function runJsonMode(
           endLine: syntaxDiag.endLine,
           endColumn: syntaxDiag.endColumn,
           code: syntaxDiag.code,
-          raw: syntaxDiag.raw,
           suggestion: syntaxDiag.suggestion,
           fixable: syntaxDiag.fixable,
         };

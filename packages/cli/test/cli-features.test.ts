@@ -10,7 +10,6 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { makeMermaidProject } from '../../core/test/helpers/mermaid-project.js';
 import { run, runWithStdin } from './cli-helpers.js';
 
 // The CLI suite is split across cli*.test.ts files by topic so vitest can run
@@ -54,29 +53,6 @@ describe('mermaid-lint CLI', () => {
       expect(readFileSync(file, 'utf8')).toBe(
         '```mermaid\nstateDiagram-v2\n  A --> B\n  note left of A: hello\n```\n',
       );
-      expect(run(['--strict', file], dir).status).toBe(0);
-    });
-
-    it('puts the # into a quadrant colour on mermaid 12, and lints it clean', async () => {
-      const dir = await makeMermaidProject({
-        version: '12.9.0',
-        accept: 'quadrantChart',
-      });
-      writeFileSync(
-        join(dir, '.mermaidlintrc.json'),
-        JSON.stringify({ mermaid: 'project' }),
-      );
-      const file = join(dir, 'test.md');
-      const before =
-        '```mermaid\nquadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.3, 0.5] color: f00, stroke-color: 0f0\n```\n';
-      writeFileSync(file, before);
-      const r = run(['--fix', file], dir);
-      expect(r.status).toBe(0);
-      const after = readFileSync(file, 'utf8');
-      expect(after).toBe(
-        '```mermaid\nquadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.3, 0.5] color: #f00, stroke-color: #0f0\n```\n',
-      );
-      expect(after.split('\n')).toHaveLength(before.split('\n').length);
       expect(run(['--strict', file], dir).status).toBe(0);
     });
 

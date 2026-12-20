@@ -21,7 +21,6 @@ import {
   positionAt,
   validateWithMermaid13,
 } from '../src/validate13.js';
-import { lintMarkdown as lintMarkdown12 } from './helpers/legacy.js';
 import { makeMermaid13Project } from './helpers/mermaid-project.js';
 
 let mermaid: { from: 'project'; baseDir: string };
@@ -353,14 +352,6 @@ describe("mermaid 13's warnings", () => {
         severity: 'warning',
       },
     ]);
-  });
-
-  it('reports nothing on the legacy mermaid 12 pipeline', async () => {
-    expect(
-      (await lintMarkdown12('a.mmd', styleTypo)).filter((d) =>
-        d.ruleId.startsWith('mermaid/'),
-      ),
-    ).toEqual([]);
   });
 
   // mermaid 13.0.0's `parse` returns no warning of an embedded diagram,

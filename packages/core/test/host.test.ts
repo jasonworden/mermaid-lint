@@ -15,7 +15,6 @@ describe('host', () => {
     vi.resetModules();
     const { setHost } = await import('../src/host.js');
     setHost({
-      validateWithMerman: async () => ({ valid: true, code_name: 'OK' }),
       loadMermaid: async () => {
         throw new Error('not needed');
       },

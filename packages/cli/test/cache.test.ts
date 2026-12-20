@@ -75,8 +75,7 @@ describe('cacheKey', () => {
     versions: {
       cli: '1.0.0',
       core: '1.0.0',
-      mermaid: '12.4.1',
-      merman: '0.12.2',
+      mermaid: '13.0.0',
     },
     rules: { 'duplicate-ids': 'error' },
     fences: ['backtick', 'tilde'],
@@ -87,7 +86,7 @@ describe('cacheKey', () => {
   });
 
   it('changes when any version changes', () => {
-    for (const name of ['cli', 'core', 'mermaid', 'merman'] as const) {
+    for (const name of ['cli', 'core', 'mermaid'] as const) {
       const changed = structuredClone(base);
       changed.versions[name] = '9.9.9';
       expect(cacheKey(changed)).not.toBe(cacheKey(base));

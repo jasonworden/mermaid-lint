@@ -5,7 +5,7 @@
 // fixtures `validate13-sync.test.ts` covers.
 //
 // The corpus is every Mermaid fence in a directory of upstream syntax docs
-// (Markdown), plus the one `parity-probe.mjs` builds (the parity fixtures,
+// (Markdown), plus the one `lib/parity-corpus.mjs` builds (the parity fixtures,
 // every Mermaid block in tracked Markdown, and mutations of each). Both paths
 // run on one mermaid 13, the one core depends on, linked into a temporary
 // project as `node_modules/mermaid`. A body both paths

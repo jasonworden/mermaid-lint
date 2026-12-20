@@ -340,7 +340,7 @@ describe('mermaid-lint CLI', () => {
       expect(r.stdout).toContain('--cache-location <path>');
     });
     it('does not replay results across a project mermaid version change', async () => {
-      const dir = await makeMermaidProject({ version: '12.9.0' });
+      const dir = await makeMermaidProject({ version: '13.9.0' });
       writeFileSync(join(dir, 'a.mmd'), 'graph TD\n  A-->\n');
       writeFileSync(
         join(dir, '.mermaidlintrc.json'),
@@ -356,20 +356,20 @@ describe('mermaid-lint CLI', () => {
         join(pkg, 'package.json'),
         JSON.stringify({
           name: 'mermaid',
-          version: '12.9.1',
+          version: '13.9.1',
           type: 'module',
           exports: { '.': { default: './index.mjs' } },
         }),
       );
       writeFileSync(
         join(pkg, 'index.mjs'),
-        "export default { initialize() {}, async parse() { throw Object.assign(new Error('Parse error on line 1:\\nstub'), { hash: { loc: { first_line: 1, first_column: 0 } } }); } };\n",
+        "export function createMermaid() { return { async parse() { throw Object.assign(new Error('stub'), { shortMessage: 'stub', line: 1, column: 1 }); } }; }\n",
       );
       const after = run(['--cache', 'a.mmd'], dir);
       expect(after.status).toBe(1);
     });
     it('check --cache does not replay results across a project mermaid version change', async () => {
-      const dir = await makeMermaidProject({ version: '12.9.0' });
+      const dir = await makeMermaidProject({ version: '13.9.0' });
       writeFileSync(join(dir, 'a.mmd'), 'graph TD\n  A-->\n');
       writeFileSync(
         join(dir, '.mermaidlintrc.json'),
@@ -388,14 +388,14 @@ describe('mermaid-lint CLI', () => {
         join(pkg, 'package.json'),
         JSON.stringify({
           name: 'mermaid',
-          version: '12.9.1',
+          version: '13.9.1',
           type: 'module',
           exports: { '.': { default: './index.mjs' } },
         }),
       );
       writeFileSync(
         join(pkg, 'index.mjs'),
-        "export default { initialize() {}, async parse() { throw Object.assign(new Error('Parse error on line 1:\\nstub'), { hash: { loc: { first_line: 1, first_column: 0 } } }); } };\n",
+        "export function createMermaid() { return { async parse() { throw Object.assign(new Error('stub'), { shortMessage: 'stub', line: 1, column: 1 }); } }; }\n",
       );
       expect(ok(check())).toBe(false);
     });

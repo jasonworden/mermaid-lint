@@ -19,7 +19,6 @@ import {
   validateConfig,
 } from '../index.js';
 import { RULE_EXAMPLES } from '../src/rule-examples/index.js';
-import { MERMAID_12 } from './helpers/legacy.js';
 
 const lint = (
   path: string,
@@ -370,16 +369,6 @@ describe('the synchronous path', () => {
       });
     }
   }
-});
-
-describe('render check on mermaid 12', () => {
-  it('is ignored', async () => {
-    for (const body of [GANTT_DEFECTS[0][1], STYLE_DROPPED]) {
-      expect(
-        await lint('g.mmd', body, { mermaid: MERMAID_12, render: true }),
-      ).toEqual(await lint('g.mmd', body, { mermaid: MERMAID_12 }));
-    }
-  });
 });
 
 describe('validateConfig: render', () => {

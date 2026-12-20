@@ -7,14 +7,15 @@ export interface MermaidProjectOptions {
   version: string;
   /** `parse` resolves when the text includes this; otherwise it throws. */
   accept?: string;
-  throwOnInit?: boolean;
+  /** `createMermaid()` returns an object with no `parse`. */
   noParse?: boolean;
 }
 
 /**
- * Write a throwaway project whose `node_modules/mermaid` is a stub, and return
- * its directory. A real temp dir rather than a committed fixture, because the
- * root `.gitignore` ignores `node_modules`.
+ * Write a throwaway project whose `node_modules/mermaid` is a stub shaped as
+ * mermaid 13 is (`createMermaid()` giving an instance with `parse`), and
+ * return its directory. A real temp dir rather than a committed fixture,
+ * because the root `.gitignore` ignores `node_modules`.
  */
 export async function makeMermaidProject(
   opts: MermaidProjectOptions,
@@ -37,19 +38,21 @@ export async function makeMermaidProject(
   );
   const parse = opts.noParse
     ? ''
-    : `  async parse(text) {
-    if (text.includes(${JSON.stringify(opts.accept ?? '')})) return {};
-    throw Object.assign(new Error('Parse error on line 1:\\nstub'), {
-      hash: { loc: { first_line: 1, first_column: 0 } },
-    });
-  },
+    : `    async parse(text) {
+      if (text.includes(${JSON.stringify(opts.accept ?? '')})) return {};
+      throw Object.assign(new Error('stub rejects this'), {
+        shortMessage: 'stub rejects this',
+        line: 1,
+        column: 1,
+      });
+    },
 `;
   await writeFile(
     join(pkgDir, 'index.mjs'),
-    `export default {
-  initialize() {
-${opts.throwOnInit ? "    throw new Error('boom');\n" : ''}  },
-${parse}};
+    `export function createMermaid() {
+  return {
+${parse}  };
+}
 `,
   );
   return dir;
@@ -60,7 +63,7 @@ ${parse}};
  * that core installs, and return its directory. A junction, so Windows needs
  * no privilege for it.
  */
-async function linkRealMermaid(pkg: 'mermaid' | 'mermaid-12'): Promise<string> {
+async function linkRealMermaid(): Promise<string> {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'mermaid-lint-')));
   await mkdir(join(dir, 'node_modules'));
   await writeFile(
@@ -68,7 +71,7 @@ async function linkRealMermaid(pkg: 'mermaid' | 'mermaid-12'): Promise<string> {
     JSON.stringify({ name: 'fixture', dependencies: { mermaid: '*' } }),
   );
   const real = dirname(
-    createRequire(import.meta.url).resolve(`${pkg}/package.json`),
+    createRequire(import.meta.url).resolve('mermaid/package.json'),
   );
   await symlink(real, join(dir, 'node_modules', 'mermaid'), 'junction');
   return dir;
@@ -79,15 +82,15 @@ async function linkRealMermaid(pkg: 'mermaid' | 'mermaid-12'): Promise<string> {
  * bundles, reached as a project's own.
  */
 export function makeMermaid13Project(): Promise<string> {
-  return linkRealMermaid('mermaid');
+  return linkRealMermaid();
 }
 
 /**
- * A throwaway project that installs the real mermaid 12 the legacy pipeline
- * is tested against (core's `mermaid-12` dev dependency).
+ * A throwaway project on mermaid 12, which core refuses: a stub with the
+ * version of the last mermaid 12 core linted with. It is never imported.
  */
 export function makeMermaid12Project(): Promise<string> {
-  return linkRealMermaid('mermaid-12');
+  return makeMermaidProject({ version: '12.4.1' });
 }
 
 /**

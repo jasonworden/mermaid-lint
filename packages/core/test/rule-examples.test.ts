@@ -21,10 +21,6 @@ import {
 import { SYNTAX_RULE_ID } from '../src/suppress.js';
 import { validateWithMermaidJS } from '../src/validate.js';
 import { overlappingMermaidWarnings } from '../src/validate13.js';
-import {
-  MERMAID_12,
-  validateWithMermaidJS as validateWithMermaid12,
-} from './helpers/legacy.js';
 
 const rulesDir = resolve(import.meta.dirname, '../src/semantic/rules');
 
@@ -55,14 +51,13 @@ let files = 0;
 async function lint(
   source: string,
   rules?: ResolvedRules,
-  major: 12 | 13 = 13,
 ): Promise<Diagnostic[]> {
   const path = join(dir, `example-${files++}.mmd`);
   writeFileSync(path, `${source}\n`);
   const { blocks, document } = await lintDocument(
     path,
     `${source}\n`,
-    major === 12 ? { mermaid: MERMAID_12 } : {},
+    {},
     rules,
   );
   return [...blocks.flatMap((b) => b.diagnostics), ...document];
@@ -73,10 +68,10 @@ async function lint(
  * names is one mermaid 13 refuses to parse, so there is no diagram it accepts
  * that shows it.
  *
- * These three were written for mermaid 12, which draws each of them. They
- * run on mermaid 12 only (`majors` in `rules.ts`), so on the default pipeline
- * the syntax error is the one report, and for a project that lints with
- * mermaid 12 the rule is.
+ * These three were written for mermaid 12, which drew each of them, and are
+ * marked for mermaid 12 only (`majors` in `rules.ts`). mermaid 12 is no
+ * longer a backend, so they never run: the syntax error is the one report.
+ * They, and this list, go when the rules for mermaid 12 alone are removed.
  */
 const INCORRECT_DOES_NOT_PARSE: readonly RuleId[] = [
   'c4-undefined-relationship-endpoint',
@@ -86,7 +81,8 @@ const INCORRECT_DOES_NOT_PARSE: readonly RuleId[] = [
 
 /**
  * Rules for mermaid 12 alone because mermaid 13 draws their `incorrect`
- * correctly: 13 accepts the diagram and the rule stays quiet there.
+ * correctly: 13 accepts the diagram and the rule stays quiet. Like the three
+ * above, it never runs now, and goes with them.
  */
 const DRAWN_RIGHT_BY_13: readonly RuleId[] = ['quadrant-color-without-hash'];
 
@@ -177,24 +173,6 @@ describe.each(RULE_GROUPS.map((group) => [group.title, group] as const))(
           for (const id of ids) expect(codes).toContain(id);
         });
       }
-
-      const on12 = majors === undefined || majors.includes(12);
-
-      it('incorrect: mermaid 12 accepts it unless the rule is for 13 alone, and there it reports only a rule that runs on 12', async () => {
-        const accepted = (await validateWithMermaid12(examples.incorrect)).ok;
-        // A rule for mermaid 13 alone need only be reported on 13 (above):
-        // its example may use what only 13 draws (ZenUML, an embedded
-        // diagram), which mermaid 12 rejects, or what 12 draws another way.
-        if (on12) expect(accepted).toBe(true);
-        if (!accepted) return;
-        const ids = new Set(
-          (await lint(examples.incorrect, onlyRule(ruleId), 12)).map(
-            (d) => d.ruleId,
-          ),
-        );
-        if (!on13) expect([...ids]).toEqual([ruleId]);
-        if (!on12) expect(ids.has(ruleId)).toBe(false);
-      });
 
       it('runs on mermaid 13 unless it is one of the rules 13 made moot', () => {
         expect(on13).toBe(

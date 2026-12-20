@@ -1,9 +1,5 @@
-import { spawnSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
-import * as nodeModule from 'node:module';
-import { join, relative, resolve, sep } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { join, relative } from 'node:path';
 import type { RuleContext } from '@eslint/core';
 import markdown from '@eslint/markdown';
 import { lintDocumentSync, preloadMermaid13 } from '@mermaid-lint/core';
@@ -17,10 +13,7 @@ import {
   onTestFinished,
   vi,
 } from 'vitest';
-import {
-  makeMermaid12Project,
-  makeMermaid13Project,
-} from '../../core/test/helpers/mermaid-project.js';
+import { makeMermaid13Project } from '../../core/test/helpers/mermaid-project.js';
 import plugin from '../index.js';
 import { DiagramSourceCode } from '../src/language.js';
 import { getHandle } from '../src/state.js';
@@ -294,124 +287,5 @@ describe('preload', () => {
       plugin.preload({ mermaid: 'project', cwd: dir }),
     ]);
     expect(preloadMermaid13).toHaveBeenCalledTimes(before + 1);
-  });
-});
-
-// Needs `pnpm -r build`: the child process runs the built plugin and core.
-// The hook below is `module.registerHooks`, new in Node 22.15, so these skip
-// on Node 22.12-22.14 (the repo's floor). CI's Node 22 leg installs the latest
-// 22.x, so they run there and on every newer Node.
-const hasRegisterHooks =
-  typeof (nodeModule as unknown as Record<string, unknown>).registerHooks ===
-  'function';
-
-describe.skipIf(!hasRegisterHooks)('what linting loads', () => {
-  const root = resolve(import.meta.dirname, '../../..');
-  const fromPlugin = nodeModule.createRequire(
-    join(root, 'packages/eslint/package.json'),
-  );
-  /** The real directory of core's dependency `name`. */
-  const packageDir = (name: string) =>
-    realpathSync(join(root, 'packages/core/node_modules', name));
-  // The legacy mermaid 12 pipeline: mermaid 12 (core's `mermaid-12` dev
-  // dependency) and what only it needs. (The project's mermaid 13 in these
-  // tests is a link to the copy core bundles, so the bundled mermaid 13 and
-  // the project's are one directory.)
-  const FORBIDDEN = {
-    jsdom: packageDir('jsdom'),
-    merman: packageDir('@mermanjs/web-analysis'),
-    'mermaid 12': packageDir('mermaid-12'),
-  };
-
-  /**
-   * Run `body` in a fresh Node process, after a hook that records the URL of
-   * every module loaded from then on, and return the files.
-   */
-  async function loadedBy(body: string): Promise<string[]> {
-    const url = (path: string) => JSON.stringify(pathToFileURL(path).href);
-    const script = join(cwd, 'loads.mjs');
-    await writeFile(
-      script,
-      `import { registerHooks } from 'node:module';
-import { fileURLToPath } from 'node:url';
-const loaded = [];
-registerHooks({
-  load(url, context, nextLoad) {
-    if (url.startsWith('file:')) loaded.push(fileURLToPath(url));
-    return nextLoad(url, context);
-  },
-});
-const { ESLint } = await import(${url(fromPlugin.resolve('eslint'))});
-const { default: markdown } = await import(${url(fromPlugin.resolve('@eslint/markdown'))});
-const { default: plugin } = await import(${url(join(root, 'packages/eslint/dist/index.js'))});
-const core = await import(${url(join(root, 'packages/core/dist/index.js'))});
-${body}
-process.stdout.write(JSON.stringify(loaded));
-`,
-    );
-    const run = spawnSync(process.execPath, [script], {
-      cwd,
-      encoding: 'utf8',
-    });
-    expect(run.stderr).toBe('');
-    expect(run.status).toBe(0);
-    return JSON.parse(run.stdout) as string[];
-  }
-
-  const inside = (files: string[], dir: string) =>
-    files.filter((f) => f.startsWith(`${dir}${sep}`));
-
-  it.each([
-    ['preload()', '{}'],
-    ['preload({ mermaid: "project" })', "{ mermaid: 'project' }"],
-  ])('loads no jsdom or merman after %s', async (_, options) => {
-    const files = await loadedBy(`
-await plugin.preload(${options});
-const eslint = new ESLint({
-  overrideConfigFile: true,
-  overrideConfig: [
-    { files: ['**/*.md'], plugins: { markdown }, language: 'markdown/gfm' },
-    ...plugin.configs.all,
-  ],
-});
-const results = [
-  ...(await eslint.lintText(${JSON.stringify(BROKEN)}, { filePath: 'broken.mmd' })),
-  ...(await eslint.lintText(${JSON.stringify(`# Doc\n\n${fence(BROKEN)}`)}, { filePath: 'doc.md' })),
-];
-if (!results.every((r) => r.messages.some((m) => m.ruleId === 'mermaid-lint/syntax'))) {
-  throw new Error('not linted');
-}
-`);
-    // The run did load mermaid 13, so the hook saw the loads that matter.
-    expect(
-      inside(files, realpathSync(join(cwd, 'node_modules', 'mermaid'))),
-    ).not.toEqual([]);
-    for (const [name, dir] of Object.entries(FORBIDDEN)) {
-      expect(inside(files, dir), name).toEqual([]);
-    }
-  });
-
-  it("loads none of them on core's default async path", async () => {
-    const files = await loadedBy(`
-const result = await core.lintDocument('a.mmd', ${JSON.stringify(BROKEN)});
-if (result.blocks[0].diagnostics.length !== 1) throw new Error('not linted');
-`);
-    for (const [name, dir] of Object.entries(FORBIDDEN)) {
-      expect(inside(files, dir), name).toEqual([]);
-    }
-  });
-
-  it('sees each of them load on the legacy mermaid 12 pipeline', async () => {
-    // The control: the same harness does see what the two above must not load.
-    const legacy = await makeMermaid12Project();
-    const files = await loadedBy(`
-const result = await core.lintDocument('a.mmd', ${JSON.stringify(BROKEN)}, {
-  mermaid: { from: 'project', baseDir: ${JSON.stringify(legacy)} },
-});
-if (result.blocks[0].diagnostics.length !== 1) throw new Error('not linted');
-`);
-    for (const [name, dir] of Object.entries(FORBIDDEN)) {
-      expect(inside(files, dir), name).not.toEqual([]);
-    }
   });
 });

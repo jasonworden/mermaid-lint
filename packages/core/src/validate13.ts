@@ -2,13 +2,10 @@ import { ruleDiagramType } from './diagram-types.js';
 // The mermaid 13 backend (#229), and the default: core bundles a mermaid 13,
 // and a project's own 13 comes here too.
 //
-// It is a module of its own because 13 needs none of what `validate.ts` does
-// for the legacy mermaid 12 pipeline: no merman fast path, no jsdom, no
-// `preprocess.ts` line mapping (13 reports lines in the text it was handed),
-// no position fallback chain (every error carries `line` and `column`) and no
-// `explain/` translation (13 writes its own readable messages). Keep 13-only
-// logic here, so removing the 12 pipeline later is deleting code from
-// `validate.ts` and leaving this file alone.
+// mermaid reports lines in the text it was handed, every error carries
+// `line` and `column`, and it writes its own readable messages, so nothing
+// here maps a line or translates a message. `validate.ts` holds the entry
+// points that call this.
 import { fixBlockBody } from './fix.js';
 import { locateHeader } from './header.js';
 import type { Mermaid13Handle, MermaidLike } from './mermaid-types.js';

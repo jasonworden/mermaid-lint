@@ -74,7 +74,7 @@ Two layers, two meanings:
    mermaid 12 and sets `"mermaid": "project"` runs it (see
    [mermaid 13](mermaid-13.md#linting-with-mermaid-12)). mermaid 12 is slow to
    start in Node (it needs jsdom), so **merman**
-   ([`merman.ts`](../packages/core/src/merman.ts)), a fast Rust/WASM parser,
+   (`merman.ts`), a fast Rust/WASM parser,
    runs first; when it can't give a confident *valid* verdict, `mermaid-lint`
    falls back to mermaid 12. The rest of this item is about that pipeline.
 

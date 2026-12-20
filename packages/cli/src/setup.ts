@@ -123,11 +123,6 @@ export function projectMermaidNote(loaded: {
   testedVersion: string;
 }): string | undefined {
   const { version, testedVersion } = loaded;
-  if (loaded.major === 12) {
-    return version === testedVersion
-      ? `note: using project mermaid ${version} on the legacy mermaid 12 pipeline; its verdicts can differ from mermaid 13's, the default`
-      : `note: using project mermaid ${version} on the legacy mermaid 12 pipeline (tested with ${testedVersion}); line numbers may be off where mermaid changed its preprocessing`;
-  }
   return loaded.matchesBundled
     ? undefined
     : `note: using project mermaid ${version} (tested with ${testedVersion})`;
@@ -164,7 +159,7 @@ export interface PreparedRun {
   mermaid: MermaidSource;
   /**
    * The render check: `--render`, or the config's `render`. Also render
-   * every diagram mermaid 13 parses; ignored on mermaid 12.
+   * every diagram mermaid 13 parses.
    */
   render: boolean;
   /**

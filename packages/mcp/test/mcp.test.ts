@@ -635,7 +635,6 @@ describe('MCP server', () => {
     expect(engine).toEqual({
       core: manifest('.'),
       mermaid: manifest('node_modules/mermaid'),
-      merman: manifest('node_modules/@mermanjs/web-analysis'),
     });
   });
 
@@ -1438,24 +1437,6 @@ describe('fixMermaid', () => {
     );
   });
 
-  it("applies a mermaid-12-only rule's fix on the project's mermaid 12 alone", async () => {
-    const diagram =
-      'quadrantChart\n    x-axis Low --> High\n    y-axis Low --> High\n    A: [0.3, 0.5] color: f00\n';
-    const input = { diagram, path: 'a.mmd' };
-    expect((await fixMermaid(input)).changed).toBe(false);
-    expect((await tidyMermaid(input)).changed).toBe(false);
-    const v12 = {
-      from: 'project' as const,
-      baseDir: await makeMermaidProject({
-        version: '12.9.0',
-        accept: 'quadrantChart',
-      }),
-    };
-    const fixed = diagram.replace('f00', '#f00');
-    expect((await fixMermaid(input, {}, v12)).fixed).toBe(fixed);
-    expect((await tidyMermaid(input, {}, v12)).text).toBe(fixed);
-  });
-
   it('fixes no block in a fence the config does not recognize', async () => {
     const result = await fixMermaid(
       { diagram: TILDE },
@@ -1687,7 +1668,7 @@ describe('MCP server fix_mermaid', () => {
     }
 
     it('refuses without --allow-js-config', async () => {
-      const { dir, file } = await stubProject('12.2.0', GRAPH);
+      const { dir, file } = await stubProject('13.2.0', GRAPH);
       const response = await call(await connect(dir), 'validate_mermaid', {
         diagram: GRAPH,
       });
@@ -1697,7 +1678,7 @@ describe('MCP server fix_mermaid', () => {
     });
 
     it('refuses a path outside the server directory, even with the flag', async () => {
-      const { file } = await stubProject('12.2.0', GRAPH);
+      const { file } = await stubProject('13.2.0', GRAPH);
       const response = await call(
         await connect(project(), true),
         'validate_mermaid',
@@ -1709,26 +1690,26 @@ describe('MCP server fix_mermaid', () => {
     });
 
     it('validates with the project mermaid and reports its version', async () => {
-      const { dir } = await stubProject('12.2.0', 'ACCEPT');
+      const { dir } = await stubProject('13.2.0', 'ACCEPT');
       const client = await connect(dir, true);
       const rejected = await call(client, 'validate_mermaid', {
         diagram: BROKEN,
       });
       expect(rejected.structuredContent).toMatchObject({
         ok: false,
-        engine: { mermaid: '12.2.0' },
+        engine: { mermaid: '13.2.0' },
       });
       const accepted = await call(client, 'validate_mermaid', {
         diagram: `${BROKEN}%% ACCEPT\n`,
       });
       expect(accepted.structuredContent).toMatchObject({
         ok: true,
-        engine: { mermaid: '12.2.0' },
+        engine: { mermaid: '13.2.0' },
       });
     });
 
     it('fix_mermaid reports the project mermaid verdict', async () => {
-      const { dir } = await stubProject('12.2.0', 'ACCEPT');
+      const { dir } = await stubProject('13.2.0', 'ACCEPT');
       const client = await connect(dir, true);
       const accepted = await call(client, 'fix_mermaid', {
         diagram: `${BROKEN}%% ACCEPT\n`,
@@ -1743,7 +1724,7 @@ describe('MCP server fix_mermaid', () => {
     });
 
     it('tidy_mermaid reports the project mermaid verdict', async () => {
-      const { dir } = await stubProject('12.2.0', 'ACCEPT');
+      const { dir } = await stubProject('13.2.0', 'ACCEPT');
       const client = await connect(dir, true);
       const accepted = await call(client, 'tidy_mermaid', {
         diagram: `${BROKEN}%% ACCEPT\n`,
@@ -1758,7 +1739,7 @@ describe('MCP server fix_mermaid', () => {
     });
 
     it('tidy_mermaid refuses without --allow-js-config, as it validates', async () => {
-      const { dir, file } = await stubProject('12.2.0', GRAPH);
+      const { dir, file } = await stubProject('13.2.0', GRAPH);
       const response = await call(await connect(dir), 'tidy_mermaid', {
         diagram: GRAPH,
       });
@@ -1769,8 +1750,8 @@ describe('MCP server fix_mermaid', () => {
 
     it('gives each call its own project mermaid', async () => {
       const root = project();
-      const yes = await stubProject('12.2.0', '');
-      const no = await stubProject('12.2.1', 'NEVER-PRESENT');
+      const yes = await stubProject('13.2.0', '');
+      const no = await stubProject('13.2.1', 'NEVER-PRESENT');
       cpSync(yes.dir, join(root, 'yes'), { recursive: true });
       cpSync(no.dir, join(root, 'no'), { recursive: true });
       const client = await connect(root, true);
@@ -1785,18 +1766,18 @@ describe('MCP server fix_mermaid', () => {
       for (const _ of [1, 2]) {
         expect(await verdict('yes')).toMatchObject({
           ok: true,
-          engine: { mermaid: '12.2.0' },
+          engine: { mermaid: '13.2.0' },
         });
         expect(await verdict('no')).toMatchObject({
           ok: false,
-          engine: { mermaid: '12.2.1' },
+          engine: { mermaid: '13.2.1' },
         });
       }
     });
 
     describe('format_mermaid never loads the project mermaid', () => {
       it('works without --allow-js-config', async () => {
-        const { dir } = await stubProject('12.2.0', '');
+        const { dir } = await stubProject('13.2.0', '');
         const response = await call(await connect(dir), 'format_mermaid', {
           diagram: VALID,
         });
@@ -1804,7 +1785,7 @@ describe('MCP server fix_mermaid', () => {
       });
 
       it('works through a path outside the server directory', async () => {
-        const { dir } = await stubProject('12.2.0', '');
+        const { dir } = await stubProject('13.2.0', '');
         const response = await call(
           await connect(project(), true),
           'format_mermaid',

@@ -34,7 +34,7 @@ underlines in the *echoed* snippet routinely does not correspond to the real
 column in the diagram source the author is looking at.
 
 `mermaid-lint` runs a translation layer,
-[`packages/core/src/explain/`](../packages/core/src/explain/), over every
+`packages/core/src/explain/`, over every
 parser failure before it reaches a caller. The translation replaces
 `ValidationError.message` (and the equivalent `Diagnostic.message` in
 Markdown adapters); mermaid's own text is never discarded, only demoted — see
@@ -116,7 +116,7 @@ line.
 ## The rule table
 
 These are the Tier 1 rules shipped today, in the order they run
-([`packages/core/src/explain/rules.ts`](../packages/core/src/explain/rules.ts)):
+(`packages/core/src/explain/rules.ts`):
 
 | Rule | Confirms | Example message |
 |---|---|---|

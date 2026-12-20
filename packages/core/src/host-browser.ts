@@ -1,8 +1,7 @@
 // Registers the browser host. Imported for its side effect by `browser.ts`.
 //
-// mermaid 13 is browser code first and needs nothing from the page, so this
-// is simpler than the Node host. merman is not loaded at all: it is the fast
-// path of the legacy mermaid 12 pipeline, which a browser cannot reach.
+// mermaid is browser code first and needs nothing from the page, so this is
+// simpler than the Node host.
 import { setHost } from './host.js';
 import {
   type MermaidLike,
@@ -37,15 +36,10 @@ function loadMermaid(source: MermaidSource) {
       throw err;
     });
   // Core depends on one exact mermaid 13, so that is the copy a bundler
-  // resolves for this import. `fastPath: false` keeps merman out of it.
-  return _mermaid.then((mermaid) => ({ mermaid, major: 13, fastPath: false }));
+  // resolves for this import.
+  return _mermaid.then((mermaid) => ({ mermaid, major: 13 }));
 }
 
 setHost({
-  // Never called: `fastPath` is false above. It throws rather than answer, so
-  // a caller that reaches it cannot read a missing parser as a valid diagram.
-  validateWithMerman: async () => {
-    throw new Error('mermaid-lint: merman is not available in the browser');
-  },
   loadMermaid: async (source) => loadMermaid(source),
 });

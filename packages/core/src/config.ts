@@ -43,16 +43,14 @@ export interface MermaidLintConfig {
   /**
    * Which `mermaid` gives the verdict: `"bundled"` (the default), the
    * mermaid 13 mermaid-lint ships, or `"project"`, the one the linted project
-   * installs. A project copy must be mermaid 13 or mermaid 12 (12 runs the
-   * legacy pipeline).
+   * installs. A project copy must be a mermaid 13.
    */
   mermaid?: MermaidSetting;
   /**
    * The render check: also render every diagram mermaid 13 parses, as a
    * renderer would, so a defect only a render finds (a gantt task with no
    * start) is an error, and the warnings a render returns with no position
-   * are reported. Off by default; the CLI's `--render` turns it on too. It
-   * does nothing on mermaid 12.
+   * are reported. Off by default; the CLI's `--render` turns it on too.
    */
   render?: boolean;
   /**

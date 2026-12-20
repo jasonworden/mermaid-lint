@@ -325,7 +325,7 @@ describe('computeMermaidDiagnostics — project mermaid', () => {
     // The stub rejects everything, so a diagram the bundled mermaid accepts
     // is an error here: the verdict came from the project's copy.
     const baseDir = await makeMermaidProject({
-      version: '12.9.0',
+      version: '13.9.0',
       accept: 'NEVER-PRESENT',
     });
     const diags = await computeMermaidDiagnostics('test.md', VALID_MD, {

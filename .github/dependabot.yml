@@ -17,25 +17,18 @@ updates:
       # supports (see packages/vscode/AGENTS.md). Move it with engines.vscode.
       - dependency-name: '@types/vscode'
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
-      # A new mermaid major is a change to plan, not a bump. And one copy
-      # must stay on 12: core's `mermaid-12` (the legacy pipeline's tests).
+      # A new mermaid major is a change to plan, not a bump.
       - dependency-name: mermaid
-        update-types: ['version-update:semver-major']
-      - dependency-name: mermaid-12
         update-types: ['version-update:semver-major']
       # Tracks the engines.node floor (Node 22), not the latest Node.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
     groups:
-      # mermaid and merman decide every verdict, and merman is pinned exactly:
-      # review a bump against mermaid.js (AGENTS.md), not as a refresh.
+      # mermaid decides every verdict: review a bump (AGENTS.md), not as a
+      # refresh.
       mermaid:
         patterns:
           - mermaid
-          - '@mermanjs/*'
-          - dompurify
-          - jsdom
-          - '@types/jsdom'
       biome:
         patterns:
           - '@biomejs/*'
