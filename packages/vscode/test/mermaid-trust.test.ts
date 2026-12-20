@@ -32,14 +32,14 @@ describe('resolveWorkspaceMermaid', () => {
     configPath: '/repo/.mermaidlintrc',
     folder: '/repo',
     trusted: true,
-    bundledVersion: '12.4.1',
+    bundledVersion: '13.0.0',
   };
 
   it('ignores "project" in an untrusted workspace, with a warning', () => {
     expect(resolveWorkspaceMermaid({ ...base, trusted: false })).toEqual({
       ...BUNDLED,
       warning:
-        'mermaid-lint: this workspace isn\'t trusted, so "mermaid": "project" is ignored and the bundled mermaid 12.4.1 is used.',
+        'mermaid-lint: this workspace isn\'t trusted, so "mermaid": "project" is ignored and the bundled mermaid 13.0.0 is used.',
     });
   });
 
@@ -62,7 +62,7 @@ describe('resolveWorkspaceMermaid', () => {
     ).toEqual({
       ...BUNDLED,
       warning:
-        'mermaid-lint: the config /.mermaidlintrc is outside the workspace folder, so its "mermaid": "project" is ignored and the bundled mermaid 12.4.1 is used.',
+        'mermaid-lint: the config /.mermaidlintrc is outside the workspace folder, so its "mermaid": "project" is ignored and the bundled mermaid 13.0.0 is used.',
     });
   });
 
@@ -76,7 +76,7 @@ describe('resolveWorkspaceMermaid', () => {
     expect(resolveWorkspaceMermaid({ ...base, mermaidOwner: '/' })).toEqual({
       ...BUNDLED,
       warning:
-        'mermaid-lint: the mermaid for /repo/.mermaidlintrc resolves from /, outside the workspace folder, so "mermaid": "project" is ignored and the bundled mermaid 12.4.1 is used.',
+        'mermaid-lint: the mermaid for /repo/.mermaidlintrc resolves from /, outside the workspace folder, so "mermaid": "project" is ignored and the bundled mermaid 13.0.0 is used.',
     });
   });
 
