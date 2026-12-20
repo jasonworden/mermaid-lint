@@ -78,6 +78,17 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   writes them beside the manifest pages. They are listed in the Rules
   topic's sidebar under their diagram type, each page opens with a link back
   to the rules index, and the index (`docs/semantic-rules.md`) links to each.
+- **So has the page per rule group (`/rules/<group-id>/`).**
+  `src/content-sync/group-pages.ts` builds one for each of core's
+  `RULE_GROUPS`: its rules with their defaults and scopes, and the rules from
+  other groups whose `docsScope` names the type. A group that is a diagram
+  type takes its keyword, status and note from the row of
+  `docs/diagram-types.md` whose Type is the group's title, so the two tables
+  keep one name per type; the cross-cutting groups (`CROSS_CUTTING_GROUPS`)
+  have no row. The page opens the group's sidebar entry (Overview), and the
+  rules index, each rule page and the types table's Rules column link to it.
+  A group id must never be a rule id; the sync throws if one is.
+  `packages/core/test/rule-docs.test.ts` holds both tables to `RULE_GROUPS`.
 - **A prerelease page gets a badge, not a title suffix**: a manifest entry's
   `badge` (e.g. `'Beta'`) shows beside its sidebar link (Starlight's
   `caution` variant). The ESLint plugin has one.

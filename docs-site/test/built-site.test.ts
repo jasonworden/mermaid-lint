@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ALL_RULE_IDS, explainRule } from '@mermaid-lint/core';
+import { ALL_RULE_IDS, RULE_GROUPS, explainRule } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import { isExternal } from '../src/rehype-external-links';
 import { SIDEBAR_CURRENT_SCRIPT } from '../src/sidebar-current';
@@ -77,6 +77,33 @@ describe('rule pages', () => {
           index.includes(`href="/rules/${ruleId}/"`),
           `${ruleId} index link`,
         ).toBe(true);
+      }
+    },
+  );
+
+  it.skipIf(!built)(
+    'publishes a page per rule group, linked from the index, its rule pages and Diagram types',
+    () => {
+      const read = (...path: string[]) =>
+        readFileSync(join(dist, ...path, 'index.html'), 'utf8');
+      const index = read('rules');
+      const types = read('docs', 'diagram-types');
+      for (const group of RULE_GROUPS) {
+        const href = `href="/rules/${group.id}/"`;
+        expect(existsSync(join(dist, 'rules', group.id, 'index.html'))).toBe(
+          true,
+        );
+        const page = read('rules', group.id);
+        for (const ruleId of group.ruleIds) {
+          expect(page.includes(`href="/rules/${ruleId}/"`), ruleId).toBe(true);
+          expect(read('rules', ruleId).includes(href), ruleId).toBe(true);
+        }
+        expect(index.includes(href), `${group.id} index link`).toBe(true);
+        // A diagram type's page opens with its keyword table; that type's
+        // row in Diagram types links back.
+        if (page.includes('>Keyword</th>')) {
+          expect(types.includes(href), `${group.id} types link`).toBe(true);
+        }
       }
     },
   );
