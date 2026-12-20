@@ -7,12 +7,7 @@ import {
   skipFencedBlock,
 } from './fences.js';
 import { locateFrontmatter } from './header.js';
-import {
-  RULE_DEFAULTS,
-  type ResolvedRules,
-  type RuleId,
-  severityOn,
-} from './rules.js';
+import { RULE_DEFAULTS, type ResolvedRules, type RuleId } from './rules.js';
 import {
   EMBED_AFTER_SEMICOLON,
   EMBED_HOSTS,
@@ -388,47 +383,6 @@ function fixSequenceLink(line: string): string {
   return sequenceLinkSlip(line)?.fixed ?? line;
 }
 
-/** A quadrant `classDef name` head, before its styles. */
-const QUADRANT_CLASSDEF_HEAD_RE = /^\s*classDef[ \t]+[\w-]+[ \t]+/;
-/** A quadrant point, `label: [x, y]`, through its `]`. */
-const QUADRANT_POINT_HEAD_RE = /^[^\r[\]]*:[ \t]*\[[^\]\r]*\]/;
-/** One style, `color: f00`, whose colour is hex digits with no `#`. */
-const QUADRANT_BARE_HEX_RE =
-  /^([ \t]*(color|stroke-color)[ \t]*:[ \t]*)([\dA-Fa-f]{6}|[\dA-Fa-f]{3})([ \t]*\r?)$/;
-
-/**
- * The styles of a quadrant point or `classDef` line whose colour is hex with
- * no `#` (`color: f00`), as the style text, and the line with the `#` added.
- * mermaid 12 writes such a colour into the SVG as is (`fill="f00"`), which
- * no browser reads as a colour; mermaid 13 adds the `#` itself.
- *
- * @internal — shared with the `quadrant-color-without-hash` rule, so the
- * rule's report and this fix agree on which styles they mean.
- */
-export function quadrantBareHexColors(line: string): {
-  styles: string[];
-  fixed: string;
-} {
-  const head =
-    QUADRANT_CLASSDEF_HEAD_RE.exec(line) ?? QUADRANT_POINT_HEAD_RE.exec(line);
-  if (head === null || line.trimStart().startsWith('%%')) {
-    return { styles: [], fixed: line };
-  }
-  const styles: string[] = [];
-  const parts = line.slice(head[0].length).split(',');
-  const fixedParts = parts.map((part) => {
-    const m = QUADRANT_BARE_HEX_RE.exec(part);
-    if (m === null) return part;
-    styles.push(`${m[2]}: ${m[3]}`);
-    return `${m[1]}#${m[3]}${m[4]}`;
-  });
-  return { styles, fixed: head[0] + fixedParts.join(',') };
-}
-
-function fixQuadrantColor(line: string): string {
-  return quadrantBareHexColors(line).fixed;
-}
-
 function fixStateNoteColon(line: string): string {
   return line.replace(STATE_NOTE_TIGHT_COLON_RE, '$1 $2$3');
 }
@@ -452,7 +406,7 @@ interface RuleFix {
 /**
  * Each rule-backed fix, with the very recogniser its rule reports with
  * (`sequenceLinkSlip`, `STATE_NOTE_TIGHT_COLON_RE`, `GANTT_EXCLUDES_RE`,
- * `quadrantBareHexColors`, `caseSlips`), so a fix never touches a line its rule does not report.
+ * `caseSlips`), so a fix never touches a line its rule does not report.
  */
 const RULE_FIXES: readonly RuleFix[] = [
   {
@@ -469,11 +423,6 @@ const RULE_FIXES: readonly RuleFix[] = [
     rule: 'gantt-ignored-exclude',
     appliesTo: (type) => type === 'gantt',
     fixLine: fixGanttExcludes,
-  },
-  {
-    rule: 'quadrant-color-without-hash',
-    appliesTo: (type) => type === 'quadrantChart',
-    fixLine: fixQuadrantColor,
   },
   {
     rule: 'keyword-case-ignored',
@@ -507,8 +456,6 @@ export interface BlockFixOptions {
    * Defaults to the default rule set.
    */
   rules?: ResolvedRules;
-  /** The major of the mermaid that validates the diagram. Defaults to 13. */
-  major?: number;
   /**
    * Apply a rule-backed fix only for a rule at `error`, for a host that
    * reports warnings only when asked (remark's and textlint's `strict:
@@ -531,7 +478,6 @@ export interface BlockFixOptions {
 /** {@link BlockFixOptions} with every default filled in. */
 interface FixContext {
   rules: ResolvedRules;
-  major: number;
   errorsOnly: boolean;
   fileDirectives: readonly Directive[];
   syntax: boolean;
@@ -540,7 +486,6 @@ interface FixContext {
 function fixContext(opts: BlockFixOptions | undefined): FixContext {
   return {
     rules: opts?.rules ?? RULE_DEFAULTS,
-    major: opts?.major ?? 13,
     errorsOnly: opts?.errorsOnly ?? false,
     fileDirectives: opts?.fileDirectives ?? [],
     syntax: opts?.syntax ?? true,
@@ -549,7 +494,7 @@ function fixContext(opts: BlockFixOptions | undefined): FixContext {
 
 /** Whether `rule` reports at all for a caller with these options. */
 function ruleReports(ctx: FixContext, rule: RuleId): boolean {
-  const severity = severityOn(ctx.rules, rule, ctx.major);
+  const severity = ctx.rules[rule];
   return severity !== 'off' && (!ctx.errorsOnly || severity === 'error');
 }
 
@@ -600,8 +545,8 @@ function fixBody(body: string, type: string, ctx: FixContext): string {
 }
 
 /**
- * The fixes for one diagram's lines, of type `type` as written. On mermaid
- * 13 a flowchart or state diagram may embed whole diagrams (see
+ * The fixes for one diagram's lines, of type `type` as written. A
+ * flowchart or state diagram may embed whole diagrams (see
  * `semantic/embedded.ts`), read as the semantic pass reads them: the host's
  * fixes never touch a block's lines, and each inner diagram gets its own
  * type's fixes, at the host's lines and indentation. A folded block, or one
@@ -617,11 +562,10 @@ function fixLines(
 ): string[] {
   // The rules key on one spelling per type (`venn` is `venn-beta`), so the
   // fixes that share their recognisers do too.
-  const ruleType = ruleDiagramType(type, ctx.major);
-  const embeds =
-    ctx.major >= 13 && EMBED_HOSTS.has(ruleType)
-      ? findEmbeddedDiagrams([...lines], EMBED_AFTER_SEMICOLON.has(ruleType))
-      : [];
+  const ruleType = ruleDiagramType(type);
+  const embeds = EMBED_HOSTS.has(ruleType)
+    ? findEmbeddedDiagrams([...lines], EMBED_AFTER_SEMICOLON.has(ruleType))
+    : [];
   // The host's own lines, each block's (opener to close) blanked.
   const own = [...lines];
   for (const e of embeds) {
@@ -757,10 +701,10 @@ function fixMmd(src: string, ctx: FixContext): string {
  * apply (unless `opts.syntax` is false). The rule-backed fixes — a blank
  * after a state note's `:`, a gantt `excludes` word mermaid ignores that can
  * mean one day only, a word mermaid reads in one case only, a sequence
- * `link`'s missing `@`, a quadrant colour's missing `#` ({@link
+ * `link`'s missing `@` ({@link
  * FIXABLE_RULE_IDS}) — apply only where their
  * rule would report the line: the rule is not `off` in `opts.rules` (the
- * default rule set when omitted) for `opts.major`, and no directive
+ * default rule set when omitted), and no directive
  * suppresses it there. `%%` comments and a leading YAML frontmatter block are
  * left byte-identical (a `%%{init}%%` directive's key aside). Unlike {@link
  * fixText} it does no fence-level work (closing unclosed fences is a
@@ -803,7 +747,7 @@ function applyOnce(
  * @public
  */
 export interface FixOptions
-  extends Pick<BlockFixOptions, 'rules' | 'major' | 'errorsOnly'> {
+  extends Pick<BlockFixOptions, 'rules' | 'errorsOnly'> {
   /** Source path; a `.mmd` extension fixes the whole file as one diagram. */
   path?: string;
   /**

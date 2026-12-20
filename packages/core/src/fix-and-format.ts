@@ -28,14 +28,14 @@ import { changedRuns, diffLines } from './line-diff.js';
  *
  * @param src - Original document contents.
  * @param opts - Path, fence markers and indentation, as for both steps, and
- *   the resolved rules (and mermaid major) the rule-backed fixes follow.
+ *   the resolved rules the rule-backed fixes follow.
  * @returns The fixed and formatted text, with the formatter's report.
  * @public
  */
 export function fixAndFormat(
   src: string,
   opts?: FormatOptions &
-    Pick<FixOptions, 'rules' | 'major'> & {
+    Pick<FixOptions, 'rules'> & {
       path?: string;
       fences?: readonly FenceMarker[];
     },
@@ -44,7 +44,6 @@ export function fixAndFormat(
     path: opts?.path,
     fences: opts?.fences,
     rules: opts?.rules,
-    major: opts?.major,
   });
   const report = formatTextWithReport(fixed, opts);
   if (fixed === src) return report;

@@ -137,9 +137,9 @@ describe('@mermaid-lint/remark', () => {
     expect(fileEnabled.messages.length).toBeGreaterThan(0);
   });
 
-  it('rules: turns frontmatter-must-be-first on for mermaid 13, at its 12 default too', async () => {
-    // mermaid 13 (bundled) reads frontmatter below a comment, so the
-    // portability rule is off by default there.
+  it('rules: accepts a removed rule, which reports nothing', async () => {
+    // mermaid reads frontmatter below a comment, so the rule that reported
+    // it was removed (core's REMOVED_RULES).
     const md =
       '```mermaid\n%% note\n---\ntitle: T\n---\nflowchart LR\n  A --> B\n```\n';
     const byDefault = await remark()
@@ -148,16 +148,13 @@ describe('@mermaid-lint/remark', () => {
       .process(md);
     expect(byDefault.messages).toHaveLength(0);
 
-    const enabled = await remark()
+    const named = await remark()
       .use(remarkLint)
       .use(remarkLintMermaid, {
-        rules: { 'frontmatter-must-be-first': 'error' },
+        rules: { 'frontmatter-must-be-first': 'error' } as never,
       })
       .process(md);
-    expect(enabled.messages).toHaveLength(1);
-    expect(enabled.messages[0].reason).toContain(
-      'frontmatter is not the first thing in the diagram',
-    );
+    expect(named.messages).toHaveLength(0);
   });
 
   it('rules: silences a rule even under strict', async () => {

@@ -9,7 +9,7 @@ import { RULE_DEFAULTS, RULE_METADATA, resolveRules } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
 import { checkSemantics } from '../../src/semantic/index.js';
 import { block } from './helpers.js';
-import { only, only12 } from './helpers.js';
+import { only } from './helpers.js';
 
 describe('prefer-flowchart rule', () => {
   it('flags the legacy `graph` keyword (warn)', () => {
@@ -111,7 +111,10 @@ describe('no-experimental rule', () => {
   });
 });
 
-describe('frontmatter-must-be-first rule', () => {
+// mermaid reads frontmatter that only comments or blank lines precede, and
+// draws the diagram with its title and config. (A rule reported it while
+// mermaid 12, which did not, was supported: `frontmatter-must-be-first`.)
+describe('frontmatter below a comment or blank line', () => {
   function fenced(...body: string[]): Block {
     const [b] = extractMermaidBlocks(
       'test.md',
@@ -120,234 +123,32 @@ describe('frontmatter-must-be-first rule', () => {
     return b;
   }
 
-  it('returns [] when frontmatter opens the diagram', () => {
-    const b = fenced('---', 'title: T', '---', 'flowchart LR', '  A --> B');
-    expect(b.type).toBe('flowchart');
-    expect(only12(b, 'frontmatter-must-be-first')).toEqual([]);
-  });
-
-  it('returns [] when the diagram has no frontmatter at all', () => {
-    const b = fenced('%% a note', 'flowchart LR', '  A --> B');
-    expect(only12(b, 'frontmatter-must-be-first')).toEqual([]);
-  });
-
-  it('reports a %% comment before the frontmatter', () => {
-    const b = fenced(
-      '%% a note',
-      '---',
-      'title: T',
-      '---',
-      'flowchart LR',
-      '  A --> B',
-    );
-    expect(b.type).toBe('---');
-    const findings = only12(b, 'frontmatter-must-be-first');
-    expect(findings).toHaveLength(1);
-    expect(findings[0].severity).toBe('error');
-    expect(findings[0].line).toBe(2);
-    expect(findings[0].message).toContain('`%%` comment');
-    expect(findings[0].message).toContain('move the comment');
-  });
-
-  it('reports a single blank line before the frontmatter', () => {
-    // The issue text says "a non-empty line precedes", but its own repro shows
-    // a bare blank line breaks rendering too — so the rule fires on anything.
-    const b = fenced('', '---', 'title: T', '---', 'flowchart LR', '  A --> B');
-    expect(b.type).toBe('---');
-    const findings = only12(b, 'frontmatter-must-be-first');
-    expect(findings).toHaveLength(1);
-    expect(findings[0].line).toBe(2);
-    expect(findings[0].message).toContain('a blank line precedes');
-  });
-
-  it('anchors to the frontmatter line, not body line 1', () => {
-    const b = fenced(
-      '',
-      '',
-      '---',
-      'title: T',
-      '---',
-      'flowchart LR',
-      '  A --> B',
-    );
-    const findings = only12(b, 'frontmatter-must-be-first');
-    expect(findings).toHaveLength(1);
-    expect(findings[0].line).toBe(3);
-  });
-
-  it('converges in two passes when a comment and a blank line both precede', () => {
-    // The comment remedy wins when both are present, so following it leaves
-    // the blank line and the rule fires again with the other remedy. That is
-    // deliberate: each message names one concrete edit. Do not collapse this
-    // into a single message that claims to fix both — it would be wrong for
-    // the far more common single-cause cases.
-    const first = fenced(
-      '%% a note',
-      '',
-      '---',
-      'title: T',
-      '---',
-      'flowchart LR',
-    );
-    const a = only12(first, 'frontmatter-must-be-first');
-    expect(a).toHaveLength(1);
-    expect(a[0].message).toContain('`%%` comment');
-
-    // What the reader is left with after applying that remedy.
-    const second = fenced(
-      '',
-      '---',
-      'title: T',
-      '---',
-      '%% a note',
-      'flowchart LR',
-    );
-    const b = only12(second, 'frontmatter-must-be-first');
-    expect(b).toHaveLength(1);
-    expect(b[0].message).toContain('a blank line precedes');
-  });
-
-  it('stays silent on unterminated frontmatter, which the parser already rejects', () => {
-    // `locateHeader` leaves an unterminated block alone, so the type is still
-    // '---' and `appliesTo` passes — but nothing precedes the `---`, and
-    // mermaid already errors with "Diagrams beginning with --- are not valid".
-    // Reporting here would say the same thing twice.
-    const b = fenced('---', 'title: T', 'flowchart LR', '  A --> B');
-    expect(b.type).toBe('---');
-    expect(only12(b, 'frontmatter-must-be-first')).toEqual([]);
-  });
-
-  it('honors an off override', () => {
-    const b = fenced('%% a note', '---', 'title: T', '---', 'flowchart LR');
-    const rules: ResolvedRules = {
-      ...RULE_DEFAULTS,
-      'frontmatter-must-be-first': 'off',
-    };
-    expect(only12(b, 'frontmatter-must-be-first', rules)).toEqual([]);
-  });
-
-  it('fires the same way on a standalone .mmd file', () => {
-    const [b] = extractMermaidBlocks(
-      'test.mmd',
-      ['%% a note', '---', 'title: T', '---', 'flowchart LR', '  A --> B'].join(
-        '\n',
-      ),
-    );
-    expect(b.type).toBe('---');
-    const findings = only12(b, 'frontmatter-must-be-first');
-    expect(findings).toHaveLength(1);
-    expect(findings[0].line).toBe(2);
-  });
-
-  // mermaid 13 reads frontmatter that only comments or blank lines precede,
-  // and draws the diagram with its title and config, so on 13 the rule is a
-  // portability check: off by default, and on only where `rules` turns it on.
-  const MESSAGE_13 =
-    'frontmatter is not the first thing in the diagram; mermaid 13 reads it, but mermaid 12 and older do not. Move the `---` block to the top if the diagram must render on an older mermaid.';
-
-  it('is off by default on mermaid 13, which reads the frontmatter there', () => {
+  it('reports nothing for the placement itself', () => {
     const comment = fenced(
       '%% a note',
       '---',
       'title: T',
       '---',
       'flowchart LR',
+      '  A --> B',
     );
-    const blank = fenced('', '---', 'title: T', '---', 'flowchart LR');
+    const blank = fenced(
+      '',
+      '---',
+      'title: T',
+      '---',
+      'flowchart LR',
+      '  A --> B',
+    );
     for (const b of [comment, blank]) {
-      expect(only(b, 'frontmatter-must-be-first')).toEqual([]);
-      expect(only(b, 'frontmatter-must-be-first', resolveRules())).toEqual([]);
-      // Non-vacuous: the same block on mermaid 12, at its default `error`.
-      expect(only12(b, 'frontmatter-must-be-first')).toMatchObject([
-        { severity: 'error' },
-      ]);
+      expect(b.type).toBe('---');
+      expect(checkSemantics(b, resolveRules())).toEqual([]);
     }
   });
 
-  it('reports on mermaid 13 when rules turn it on, with a message for 13', () => {
-    const b = fenced('%% a note', '---', 'title: T', '---', 'flowchart LR');
-    for (const severity of ['warn', 'error'] as const) {
-      const rules = resolveRules({
-        rules: { 'frontmatter-must-be-first': severity },
-      });
-      expect(only(b, 'frontmatter-must-be-first', rules)).toEqual([
-        {
-          rule: 'frontmatter-must-be-first',
-          severity,
-          message: MESSAGE_13,
-          line: 2,
-        },
-      ]);
-    }
-    // A map built by hand is read literally, so it turns it on at any
-    // severity, its mermaid 12 default `error` included.
-    for (const severity of ['warn', 'error'] as const) {
-      expect(
-        only(b, 'frontmatter-must-be-first', {
-          ...RULE_DEFAULTS,
-          'frontmatter-must-be-first': severity,
-        }),
-      ).toMatchObject([{ severity }]);
-    }
-    // `off` keeps it off, as on mermaid 12.
-    const off = resolveRules({ rules: { 'frontmatter-must-be-first': 'off' } });
-    expect(only(b, 'frontmatter-must-be-first', off)).toEqual([]);
-  });
-
-  it('anchors to the `---` on mermaid 13 too, below blank lines', () => {
-    const b = fenced('', '', '---', 'title: T', '---', 'flowchart LR');
-    const rules = resolveRules({
-      rules: { 'frontmatter-must-be-first': 'warn' },
-    });
-    expect(only(b, 'frontmatter-must-be-first', rules)).toMatchObject([
-      { line: 3, message: MESSAGE_13 },
-    ]);
-  });
-
-  it('stays silent on mermaid 13 for unterminated frontmatter, which 13 rejects', () => {
-    const b = fenced('%% a note', '---', 'title: T', 'flowchart LR');
-    const rules = resolveRules({
-      rules: { 'frontmatter-must-be-first': 'warn' },
-    });
-    expect(only(b, 'frontmatter-must-be-first', rules)).toEqual([]);
-  });
-
-  it('honors a suppression directive naming it on mermaid 13', () => {
-    const b = fenced(
-      '%% mermaid-lint-disable frontmatter-must-be-first: a portable copy exists',
-      '---',
-      'title: T',
-      '---',
-      'flowchart LR',
-    );
-    const rules = resolveRules({
-      rules: { 'frontmatter-must-be-first': 'warn' },
-    });
-    expect(only(b, 'frontmatter-must-be-first', rules)).toEqual([]);
-  });
-
-  it("runs the diagram type's rules below misplaced frontmatter on 13 with the rule on", () => {
-    const b = fenced(
-      '%% a note',
-      '---',
-      'title: T',
-      '---',
-      'flowchart LR',
-      '  A[Start] --> B',
-      '  A[Begin] --> C',
-    );
-    const rules = resolveRules({
-      rules: { 'frontmatter-must-be-first': 'warn' },
-    });
-    expect(checkSemantics(b, rules).map((w) => [w.line, w.rule])).toEqual([
-      [2, 'frontmatter-must-be-first'],
-      [7, 'duplicate-ids'],
-    ]);
-  });
-
-  // On mermaid 13 the diagram below a misplaced block is an ordinary one, so
-  // its own type's rules check it, at their usual lines.
-  it("runs the diagram type's rules below misplaced frontmatter on mermaid 13", () => {
+  // The diagram below such a block is an ordinary one, so its own type's
+  // rules check it, at their usual lines.
+  it("runs the diagram type's rules below it", () => {
     const b = fenced(
       '%% a note',
       '---',
@@ -361,11 +162,9 @@ describe('frontmatter-must-be-first rule', () => {
     const findings = only(b, 'duplicate-ids');
     expect(findings).toHaveLength(1);
     expect(findings[0].line).toBe(7);
-    // mermaid 12 does not strip that block, so no flowchart rule runs there.
-    expect(only12(b, 'duplicate-ids')).toEqual([]);
   });
 
-  it('keeps a suppression directive above misplaced frontmatter on mermaid 13', () => {
+  it('keeps a suppression directive above it', () => {
     const b = fenced(
       '%% mermaid-lint-disable duplicate-ids: legacy labels',
       '---',
@@ -598,8 +397,8 @@ describe('direction-text-drops-line rule', () => {
   // A block typed by its header, as `detectDiagramType` types it.
   const typed = (body: string, type?: string) =>
     block(body, type ?? body.split(/\s/)[0]);
-  const lines = (body: string, type?: string, major = 13) =>
-    only(typed(body, type), rule, undefined, major).map((w) => w.line);
+  const lines = (body: string, type?: string) =>
+    only(typed(body, type), rule).map((w) => w.line);
 
   it('reports a flowchart label, edge label or trailing comment holding `direction LR` (error)', () => {
     const b = block(
@@ -767,20 +566,14 @@ describe('direction-text-drops-line rule', () => {
   it('accepts the fixed form', () => {
     expect(lines('flowchart TB\n  A["Set direction: LR"] --> B')).toEqual([]);
   });
-
-  it('runs on mermaid 12 too, which drops the line the same way', () => {
-    expect(
-      lines('flowchart TB\n  A -->|set direction LR| B', 'flowchart', 12),
-    ).toEqual([2]);
-  });
 });
 
 describe('trailing-comment-drawn rule', () => {
   const rule = 'trailing-comment-drawn';
   const typed = (body: string, type?: string) =>
     block(body, type ?? body.split(/\s/)[0]);
-  const lines = (body: string, type?: string, major = 13) =>
-    only(typed(body, type), rule, undefined, major).map((w) => w.line);
+  const lines = (body: string, type?: string) =>
+    only(typed(body, type), rule).map((w) => w.line);
 
   it('reports a comment mermaid draws as part of the statement (warn)', () => {
     const w = only(
@@ -914,8 +707,7 @@ describe('trailing-comment-drawn rule', () => {
 
 describe('keyword-case-ignored rule', () => {
   const rule = 'keyword-case-ignored';
-  const find = (body: string, type: string, major = 13) =>
-    only(block(body, type), rule, undefined, major);
+  const find = (body: string, type: string) => only(block(body, type), rule);
 
   it('reports each word mermaid reads in one case only (warn)', () => {
     const cases: [string, string, [number, string][]][] = [
@@ -998,9 +790,6 @@ describe('keyword-case-ignored rule', () => {
         'flowchart',
       ).map((x) => x.line),
     ).toEqual([4]);
-    expect(
-      find('xychart-beta Horizontal\n  bar [1]', 'xychart-beta', 12),
-    ).toHaveLength(1);
   });
 });
 
@@ -1093,7 +882,6 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
         'radar-min-above-max',
         'radar-duplicate-axis',
         'block-labelled-edge-start',
-        'quadrant-color-without-hash',
       ].includes(id)
         ? 'warn'
         : 'off',
@@ -1119,12 +907,10 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
 
 describe('undefined-target rule', () => {
   const rule = 'undefined-target';
-  const find = (body: string, major = 13) =>
+  const find = (body: string) =>
     only(
       block(body, locateHeader(body.split('\n')).text.split(/\s+/)[0]),
       rule,
-      undefined,
-      major,
     );
 
   it('reports a state note on no state, which mermaid creates (warn)', () => {
@@ -1326,20 +1112,15 @@ describe('undefined-target rule', () => {
         '---\ntitle: Bb\n---\nstateDiagram-v2\n  A --> B\n  note left of Bb : t',
       ).map((x) => x.line),
     ).toEqual([6]);
-    expect(
-      find('stateDiagram-v2\n  A --> B\n  note left of Bb : t', 12),
-    ).toHaveLength(1);
   });
 });
 
 describe('setting-replaced rule', () => {
   const rule = 'setting-replaced';
-  const find = (body: string, major = 13) =>
+  const find = (body: string) =>
     only(
       block(body, locateHeader(body.split('\n')).text.split(/\s+/)[0]),
       rule,
-      undefined,
-      major,
     );
 
   it('reports a second accTitle, accDescr or title (warn)', () => {
@@ -1497,6 +1278,5 @@ describe('setting-replaced rule', () => {
         (x) => x.line,
       ),
     ).toEqual([7]);
-    expect(find('pie\n  title T1\n  "a" : 1\n  title T2', 12)).toHaveLength(1);
   });
 });

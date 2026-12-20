@@ -19,22 +19,7 @@ export interface RuleContext {
    */
   fileLine(bodyLine: number): number;
   /**
-   * The major version of the mermaid that validates the block: 13 for the
-   * bundled one, 12 for a project's legacy mermaid. A rule that holds on one
-   * major only says so in its metadata (`majors` in `rules.ts`) and never
-   * runs on the other; this is for a rule whose *message* differs, because
-   * the two draw the defect differently.
-   */
-  major: number;
-  /**
-   * On mermaid 13, the body line of the `---` that opens a frontmatter block
-   * only `%%` comments or blank lines precede. mermaid 13 reads such a block,
-   * so `lines` has it blanked and `block` carries the type below it; mermaid
-   * 12 does not, and there this is never set (the block types as `---`).
-   */
-  misplacedFrontmatterLine?: number;
-  /**
-   * Set for a diagram embedded in another: on mermaid 13, a flowchart or
+   * Set for a diagram embedded in another: a flowchart or
    * state diagram's `mermaid <id> {` block (see `semantic/embedded.ts`).
    * `block`, `lines` and `fileLine` are then the inner diagram's own.
    */

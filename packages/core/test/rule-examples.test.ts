@@ -11,27 +11,25 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { type Diagnostic, lintDocument } from '../src/markdown-adapter.js';
 import {
   ALL_RULE_IDS,
+  RULE_DEFAULTS,
   RULE_GROUPS,
   type ResolvedRules,
   type RuleId,
-  defaultSeverityOn,
   explainRule,
   resolveRules,
 } from '../src/rules.js';
-import { SYNTAX_RULE_ID } from '../src/suppress.js';
 import { validateWithMermaidJS } from '../src/validate.js';
-import { overlappingMermaidWarnings } from '../src/validate13.js';
 
 const rulesDir = resolve(import.meta.dirname, '../src/semantic/rules');
 
 /**
- * Every rule off but one, at its default severity on mermaid 13, which lints
- * the examples (`warn` when that is `off`): what an example is run under, here
- * and on the docs site's rule pages. Configured through `resolveRules`, as a
- * user's `rules` would turn the rule on.
+ * Every rule off but one, at its default severity (`warn` when that is
+ * `off`): what an example is run under, here and on the docs site's rule
+ * pages. Configured through `resolveRules`, as a user's `rules` would turn
+ * the rule on.
  */
 function onlyRule(ruleId: RuleId): ResolvedRules {
-  const severity = defaultSeverityOn(ruleId, 13);
+  const severity = RULE_DEFAULTS[ruleId];
   return resolveRules({
     rules: Object.fromEntries(
       ALL_RULE_IDS.map((id) => [
@@ -62,29 +60,6 @@ async function lint(
   );
   return [...blocks.flatMap((b) => b.diagnostics), ...document];
 }
-
-/**
- * Rules whose incorrect example mermaid 13 itself rejects: the defect the rule
- * names is one mermaid 13 refuses to parse, so there is no diagram it accepts
- * that shows it.
- *
- * These three were written for mermaid 12, which drew each of them, and are
- * marked for mermaid 12 only (`majors` in `rules.ts`). mermaid 12 is no
- * longer a backend, so they never run: the syntax error is the one report.
- * They, and this list, go when the rules for mermaid 12 alone are removed.
- */
-const INCORRECT_DOES_NOT_PARSE: readonly RuleId[] = [
-  'c4-undefined-relationship-endpoint',
-  'sankey-self-loop',
-  'xychart-no-series',
-];
-
-/**
- * Rules for mermaid 12 alone because mermaid 13 draws their `incorrect`
- * correctly: 13 accepts the diagram and the rule stays quiet. Like the three
- * above, it never runs now, and goes with them.
- */
-const DRAWN_RIGHT_BY_13: readonly RuleId[] = ['quadrant-color-without-hash'];
 
 describe('rule groups', () => {
   it('put every rule in exactly one group', () => {
@@ -133,12 +108,8 @@ describe.each(RULE_GROUPS.map((group) => [group.title, group] as const))(
         expect(examples.incorrect).not.toBe(examples.correct);
       });
 
-      const { majors } = explainRule(ruleId);
-      const on13 = majors === undefined || majors.includes(13);
-
-      it('incorrect: the rule reports it, and nothing else does', async () => {
+      it('incorrect: mermaid accepts it, the rule reports it, and nothing else does', async () => {
         const diagnostics = await lint(examples.incorrect, onlyRule(ruleId));
-        const rejected = INCORRECT_DOES_NOT_PARSE.includes(ruleId);
         // A mermaid 13 warning's id (`mermaid/<CODE>`) is mermaid-warnings'.
         const ids = [
           ...new Set(
@@ -147,38 +118,8 @@ describe.each(RULE_GROUPS.map((group) => [group.title, group] as const))(
             ),
           ),
         ];
-        // A rule for mermaid 12 alone has nothing to report on 13: the
-        // diagram is a syntax error there, or 13 draws it correctly.
-        if (on13) expect(ids).toEqual([ruleId]);
-        else expect(ids).toEqual(rejected ? [SYNTAX_RULE_ID] : []);
-        const parses = (await validateWithMermaidJS(examples.incorrect)).ok;
-        expect(parses).toBe(!rejected);
-      });
-
-      // A rule `off` by default on mermaid 13 because mermaid 13 reports the
-      // defect itself: there the default rules report the example as
-      // mermaid's code alone, never as the rule.
-      const codes = overlappingMermaidWarnings(ruleId);
-      const givesWay =
-        on13 && defaultSeverityOn(ruleId, 13) === 'off' && codes.length > 0;
-
-      if (givesWay) {
-        it("incorrect: the default rules report it as mermaid's code alone", async () => {
-          const ids = new Set(
-            (await lint(examples.incorrect))
-              .map((d) => d.ruleId)
-              .filter((id) => id === ruleId || id.startsWith('mermaid/')),
-          );
-          expect(ids.size).toBeGreaterThan(0);
-          for (const id of ids) expect(codes).toContain(id);
-        });
-      }
-
-      it('runs on mermaid 13 unless it is one of the rules 13 made moot', () => {
-        expect(on13).toBe(
-          !INCORRECT_DOES_NOT_PARSE.includes(ruleId) &&
-            !DRAWN_RIGHT_BY_13.includes(ruleId),
-        );
+        expect(ids).toEqual([ruleId]);
+        expect((await validateWithMermaidJS(examples.incorrect)).ok).toBe(true);
       });
 
       it('correct: parses and the rule stays quiet', async () => {

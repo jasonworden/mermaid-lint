@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RULE_DEFAULTS } from '../../src/rules.js';
 import { checkSemantics } from '../../src/semantic/index.js';
-import { block, only, only12 } from './helpers.js';
+import { block, only } from './helpers.js';
 
 const zen = (body: string) => block(body, 'zenuml');
 
@@ -167,12 +167,6 @@ describe('zenuml-late-alias rule', () => {
     const warnings = only(zen(body), 'zenuml-late-alias');
     expect(warnings.map((w) => w.line)).toEqual([5]);
   });
-
-  it('does not run on mermaid 12, which does not bundle zenuml', () => {
-    expect(
-      only12(zen('zenuml\n  A->B: hi\n  B as Bob'), 'zenuml-late-alias'),
-    ).toEqual([]);
-  });
 });
 
 describe('zenuml-empty-group rule', () => {
@@ -225,12 +219,6 @@ describe('zenuml-empty-group rule', () => {
     ]) {
       expect(only(zen(body), 'zenuml-empty-group'), body).toEqual([]);
     }
-  });
-
-  it('does not run on mermaid 12', () => {
-    expect(
-      only12(zen('zenuml\n  group G { }\n  A->B: hi'), 'zenuml-empty-group'),
-    ).toEqual([]);
   });
 });
 
@@ -368,12 +356,6 @@ describe('zenuml-redeclared-participant rule', () => {
       expect(lines(body), body).toEqual([]);
     }
   });
-
-  it('does not run on mermaid 12', () => {
-    expect(only12(zen('zenuml\n  A as Alice\n  A as Alicia'), RULE)).toEqual(
-      [],
-    );
-  });
 });
 
 describe('zenuml-participant-in-two-groups rule', () => {
@@ -436,11 +418,5 @@ describe('zenuml-participant-in-two-groups rule', () => {
     ]) {
       expect(lines(body), body).toEqual([]);
     }
-  });
-
-  it('does not run on mermaid 12', () => {
-    expect(
-      only12(zen('zenuml\n  group G1 { A }\n  group G2 { A }'), RULE),
-    ).toEqual([]);
   });
 });

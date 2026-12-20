@@ -5,9 +5,7 @@ import {
   type ResolvedRules,
   type RuleId,
   coversMermaidWarnings,
-  defaultSeverityOn,
   lintDocumentSync,
-  overlappingMermaidWarnings,
   resolveRules,
 } from '@mermaid-lint/core';
 import { injectedComments } from './injected.js';
@@ -15,37 +13,13 @@ import { NOT_READY } from './language.js';
 import { getHandle } from './state.js';
 
 /**
- * Whether mermaid 13 reports a rule's defect itself, as a warning, and the
- * rule is `off` by default there for that reason (`venn-no-sets`, which
- * mermaid 13 reports as `mermaid/VENN_EMPTY`).
- */
-function mermaid13ReportsIt(id: RuleId): boolean {
-  return (
-    defaultSeverityOn(id, 13) === 'off' &&
-    defaultSeverityOn(id, 12) !== 'off' &&
-    overlappingMermaidWarnings(id).length > 0
-  );
-}
-
-/**
  * Every core rule at a reporting severity for the one shared pass. Each ESLint
  * rule then reports only its own findings, so ESLint's severity, not this
  * one, decides what the user sees. It is the shared pass's `rules`
- * configuration, adjusted per file by {@link rulesFor}, so a rule that is off
- * by default on mermaid 13 for being no defect there
- * (`frontmatter-must-be-first`) runs too.
- *
- * The rules mermaid 13 reports itself stay at their defaults, `off` on 13, so
- * `mermaid-lint/mermaid-warnings` reports each defect: a rule cannot read
- * another rule's ESLint severity, and with the rule on, core would drop
- * mermaid's warning for it, so `configs.recommended`, which turns the rule
- * off, would report the defect nowhere.
+ * configuration, adjusted per file by {@link rulesFor}.
  */
 const ALL_ON: Readonly<Record<string, 'error'>> = Object.fromEntries(
-  ALL_RULE_IDS.filter((id) => !mermaid13ReportsIt(id)).map((id) => [
-    id,
-    'error',
-  ]),
+  ALL_RULE_IDS.map((id) => [id, 'error']),
 );
 
 /**
@@ -76,11 +50,9 @@ export function markActive(sourceCode: object, id: string): void {
  * the rule reports the defect once.
  */
 function rulesFor(ids: ReadonlySet<string> | undefined): ResolvedRules {
-  // Through `resolveRules`, so a rule left out stays at its default for the
-  // major that parses the block (see `ResolvedRules`).
   const rules: Record<string, 'error' | 'off'> = { ...ALL_ON };
   for (const id of ALL_RULE_IDS) {
-    if (coversMermaidWarnings(id) && !mermaid13ReportsIt(id) && !ids?.has(id)) {
+    if (coversMermaidWarnings(id) && !ids?.has(id)) {
       rules[id] = 'off';
     }
   }

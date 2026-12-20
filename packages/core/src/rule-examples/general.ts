@@ -29,22 +29,6 @@ export const generalExamples = {
     y-axis "Orders" 0 --> 100
     bar [40, 65, 80]`,
   },
-  'frontmatter-must-be-first': {
-    incorrect: `%% Pet adoption figures
----
-title: Pets adopted
----
-pie
-    "Dogs" : 65
-    "Cats" : 35`,
-    correct: `---
-title: Pets adopted
----
-%% Pet adoption figures
-pie
-    "Dogs" : 65
-    "Cats" : 35`,
-  },
   'click-target-not-found': {
     incorrect: `flowchart LR
     cart[Cart] --> pay[Payment]

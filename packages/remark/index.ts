@@ -10,7 +10,6 @@ import {
   fixBlockBody,
   formatText,
   isMermaidSetting,
-  mermaidMajorOf,
   mermaidSource,
   parseFileDirectives,
   resolveRules,
@@ -234,15 +233,12 @@ export function remarkMermaidFix(options: FixOptions = {}) {
   const errorsOnly = !(options.strict ?? false);
   return (tree: Root, file: { value?: unknown }): void => {
     const fileDirectives = parseFileDirectives(String(file.value ?? ''));
-    // Read at run time, as the lint rule reads it.
-    const major = mermaidMajorOf(
-      mermaidSource(readMermaid(options.mermaid), process.cwd()),
-    );
+    // Checked at run time, as the lint rule checks it: a bad value throws.
+    readMermaid(options.mermaid);
     visit(tree, 'code', (node: Code) => {
       if (node.lang !== 'mermaid') return;
       node.value = fixBlockBody(node.value, {
         rules,
-        major,
         errorsOnly,
         fileDirectives,
       });

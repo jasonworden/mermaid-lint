@@ -287,8 +287,8 @@ describe('color helpers', () => {
 describe('unclosed-acc-descr rule', () => {
   const rule = 'unclosed-acc-descr';
   const typed = (body: string) => block(body, body.split(/\s/)[0]);
-  const found = (body: string, major = 13) =>
-    only(typed(body), rule, undefined, major).map((w) => [w.line, w.message]);
+  const found = (body: string) =>
+    only(typed(body), rule).map((w) => [w.line, w.message]);
 
   it('reports an accDescr block that is never closed (error)', () => {
     const w = only(
@@ -352,11 +352,10 @@ describe('unclosed-acc-descr rule', () => {
     }
   });
 
-  it('checks xychart on mermaid 12 only: mermaid 13 warns itself', () => {
+  it('leaves xychart to mermaid, which warns itself', () => {
     const body =
       'xychart\n  x-axis [a, b]\n  bar [1, 2]\n  accDescr { Sales\n  line [2, 3]';
     expect(found(body)).toEqual([]);
-    expect(found(body, 12).map(([l]) => l)).toEqual([4]);
   });
 
   it('reads CRLF and frontmatter', () => {

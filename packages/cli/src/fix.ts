@@ -4,7 +4,6 @@ import chalk from 'chalk';
 import { parseArgs } from './args.js';
 import { DIFF_STYLE, unifiedDiff } from './diff.js';
 import { lintContent } from './lint-file.js';
-import { mermaidMajor } from './machine-report.js';
 import { prepareRun } from './setup.js';
 import {
   createFindingCounts,
@@ -117,7 +116,6 @@ export async function runFix(argv: string[]): Promise<number> {
       fences,
       indent,
       rules,
-      major: mermaidMajor({ mermaid, render }),
     });
     unformatted += report.skipped.length;
     if (!quiet) {

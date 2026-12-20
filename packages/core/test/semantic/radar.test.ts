@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { block } from './helpers.js';
-import { only, only12 } from './helpers.js';
+import { only } from './helpers.js';
 
 describe('experimental diagram-specific rules', () => {
   it('flags radar-beta with axes but no curves', () => {
@@ -21,21 +21,16 @@ describe('experimental diagram-specific rules', () => {
 
   // Render probe, mermaid 12.4.1 and 13.0.0 alike: a positional curve with
   // too few or too many values is left out of the drawing (no curve path),
-  // not drawn misaligned. mermaid 13 warns (RADAR_CURVE_SKIPPED); 12 says
-  // nothing.
-  it('says a mismatched curve is not drawn, and what each major reports', () => {
+  // not drawn misaligned. mermaid 13 warns (RADAR_CURVE_SKIPPED).
+  it('says a mismatched curve is not drawn, and that mermaid warns', () => {
     const b = block(
       'radar-beta\n  axis a, b, c\n  curve x{1, 2}',
       'radar-beta',
     );
-    const [on13] = only(b, 'radar-curve-length-mismatch');
-    const [on12] = only12(b, 'radar-curve-length-mismatch');
-    for (const w of [on13, on12]) {
-      expect(w.message).toContain('the curve is not drawn');
-      expect(w.message).not.toContain('misaligned');
-    }
-    expect(on13.message).toContain('mermaid 13 only warns about it');
-    expect(on12.message).toContain('Mermaid reports nothing');
+    const [w] = only(b, 'radar-curve-length-mismatch');
+    expect(w.message).toContain('the curve is not drawn');
+    expect(w.message).not.toContain('misaligned');
+    expect(w.message).toContain('mermaid 13 only warns about it');
   });
 
   it('flags a radar-beta curve with too few values', () => {
@@ -152,8 +147,7 @@ describe('experimental diagram-specific rules', () => {
 
 describe('radar-min-above-max rule', () => {
   const rule = 'radar-min-above-max';
-  const find = (body: string, major = 13) =>
-    only(block(body, 'radar-beta'), rule, undefined, major);
+  const find = (body: string) => only(block(body, 'radar-beta'), rule);
   const base = 'radar-beta\n  axis a, b, c\n  curve c1{1, 2, 3}';
 
   it('reports a min above max, at the later of the two lines (warn)', () => {
@@ -174,12 +168,9 @@ describe('radar-min-above-max rule', () => {
     ).toHaveLength(1);
   });
 
-  it('leaves a min equal to max to mermaid 13, and reports it on mermaid 12', () => {
+  it('leaves a min equal to max to mermaid, which rejects it', () => {
     expect(find(`${base}\n  max 3\n  min 3`)).toEqual([]);
     expect(find(`${base}\n  min 3`)).toEqual([]);
-    expect(find(`${base}\n  max 3\n  min 3`, 12)[0].message).toBe(
-      'radar-beta `min 3` is not below `max 3` (line 4), so mermaid 12 draws no curve. Make `min` smaller than `max`.',
-    );
   });
 
   it('leaves a min below max, no min, comments and similar lines alone', () => {
@@ -199,13 +190,12 @@ describe('radar-min-above-max rule', () => {
     const body = `${base}\n  max 1\n  min 5`;
     expect(find(body.replaceAll('\n', '\r\n'))).toHaveLength(1);
     expect(find(`---\ntitle: x\n---\n${body}`).map((x) => x.line)).toEqual([8]);
-    expect(find(body, 12)).toHaveLength(1);
   });
 });
 
 describe('radar-duplicate-axis on a keyed curve', () => {
-  const find = (body: string, major = 13) =>
-    only(block(body, 'radar-beta'), 'radar-duplicate-axis', undefined, major);
+  const find = (body: string) =>
+    only(block(body, 'radar-beta'), 'radar-duplicate-axis');
 
   it('reports a keyed curve naming one axis twice', () => {
     const w = find('radar-beta\n  axis a, b\n  curve c{a: 1, a: 2, b: 3}');

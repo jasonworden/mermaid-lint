@@ -6,7 +6,6 @@ import {
   type MermaidSource,
   mermaidVersion,
 } from './mermaid-source.js';
-import type { MermaidMajor } from './rules.js';
 
 /**
  * Versions of the code that decides what a diagram's diagnostics are: this
@@ -88,16 +87,4 @@ export function getEngineVersions(
     _versions.set(key, versions);
   }
   return versions;
-}
-
-/**
- * The major of the `mermaid` `source` validates with, for the rule-backed
- * fixes (`fixText`'s `major`). Always 13: a project on any other major is
- * refused when it is loaded, and the lint reports that error itself.
- *
- * @param _source - Which `mermaid`. Defaults to the bundled copy.
- * @public
- */
-export function mermaidMajorOf(_source: MermaidSource = BUNDLED): MermaidMajor {
-  return 13;
 }

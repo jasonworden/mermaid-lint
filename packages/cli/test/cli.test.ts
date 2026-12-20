@@ -81,18 +81,30 @@ describe('mermaid-lint CLI', () => {
       );
     });
 
-    it('prints the default with the majors a rule is off by default on', () => {
-      const r = run(['explain', 'frontmatter-must-be-first'], '.', {
+    it('prints one default, with no mermaid major', () => {
+      const r = run(['explain', 'no-orphan-nodes'], '.', {
         NO_COLOR: '1',
         FORCE_COLOR: '0',
       });
       expect(r.status).toBe(0);
-      expect(r.stdout).toMatch(
-        /^frontmatter-must-be-first \(error; off by default on mermaid 13, all\)\n/,
+      expect(r.stdout).toMatch(/^no-orphan-nodes \(off, /);
+      expect(r.stdout).not.toContain('off by default on');
+    });
+
+    it('says when and why a removed rule was removed, and exits 2', () => {
+      const replaced = run(['explain', 'venn-no-sets'], '.');
+      expect(replaced.status).toBe(2);
+      expect(replaced.stdout).toBe('');
+      expect(replaced.stderr).toBe(
+        'error: rule "venn-no-sets" was removed in 0.84.0 because mermaid warns about a diagram with no sets itself; `mermaid/VENN_EMPTY` reports it now\n',
       );
-      expect(run(['explain', 'duplicate-ids'], '.').stdout).not.toContain(
-        'off by default',
+      const gone = run(['explain', 'xychart-no-series'], '.');
+      expect(gone.status).toBe(2);
+      expect(gone.stderr).toBe(
+        'error: rule "xychart-no-series" was removed in 0.84.0 because mermaid rejects a chart with no series itself\n',
       );
+      // What replaced it can be explained.
+      expect(run(['explain', 'mermaid/VENN_EMPTY'], '.').status).toBe(0);
     });
 
     it('explains a mermaid warning code by mermaid-warnings, naming the code', () => {

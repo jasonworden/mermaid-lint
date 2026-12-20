@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RULE_DEFAULTS } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
 import { block } from './helpers.js';
-import { only, only12 } from './helpers.js';
+import { only } from './helpers.js';
 
 describe('pie-duplicate-label rule', () => {
   function pieBlock(body: string): Block {
@@ -12,16 +12,12 @@ describe('pie-duplicate-label rule', () => {
   // Render probe, mermaid 12.4.1 and 13.0.0 alike: `"Dogs" : 10`, `"Cats" :
   // 10`, `"Dogs" : 90` draws two slices at 50% each, so the repeat's value is
   // dropped and the first kept (13 also warns, PIE_DUPLICATE_SLICE). The
-  // message must not claim a separate slice on either major.
-  it('says mermaid keeps the first value, on mermaid 13 and on mermaid 12', () => {
+  // message must not claim a separate slice.
+  it('says mermaid keeps the first value', () => {
     const b = pieBlock('pie\n  "Dogs" : 10\n  "Cats" : 5\n  "Dogs" : 3');
-    for (const [warning] of [
-      only(b, 'pie-duplicate-label'),
-      only12(b, 'pie-duplicate-label'),
-    ]) {
-      expect(warning.message).toContain('mermaid keeps the first value');
-      expect(warning.message).not.toContain('separate slices');
-    }
+    const [warning] = only(b, 'pie-duplicate-label');
+    expect(warning.message).toContain('mermaid keeps the first value');
+    expect(warning.message).not.toContain('separate slices');
   });
 
   it('returns [] when every slice label is unique', () => {

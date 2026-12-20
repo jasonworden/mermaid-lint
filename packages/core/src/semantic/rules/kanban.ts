@@ -203,52 +203,45 @@ function kanbanCollisions(
 /**
  * The consequence every kanban id collision has *except* column-on-column:
  * both nodes render — nothing in a kanban references a node id, so no relation
- * is lost. mermaid 12's renderer derives each node's DOM id from it
- * (`<svg-id>-<node-id>`), leaving two elements in the document under one id.
- * mermaid 13 tells the two apart (`data-id="n:t1"` and `"n:t1@2"`), so there
+ * is lost. mermaid tells the two apart (`data-id="n:t1"` and `"n:t1@2"`), so
  * the repeat is only a likely copy-paste mistake.
  */
 function kanbanCollidingIdsClause(
   holder: KanbanDeclaration,
   fileLine: (bodyLine: number) => number,
-  major: number,
 ): string {
   const noun = holder.kind === 'column' ? 'a column' : 'a card';
   const used = `is already used by ${noun} on line ${fileLine(holder.line)}`;
-  return major >= 13
-    ? `${used}; both nodes render, but an id names one node, so the repeat is likely a copy-paste mistake.`
-    : `${used}; both nodes render, but Mermaid emits each node's id as a DOM id, so the document carries that id twice and \`getElementById\`, an \`#id\` selector, a fragment link, or a click handler reaches only one of them.`;
+  return `${used}; both nodes render, but an id names one node, so the repeat is likely a copy-paste mistake.`;
 }
 
 export const kanbanDuplicateColumn: Rule = {
   id: 'kanban-duplicate-column',
   appliesTo: isKanban,
-  evaluate: ({ lines, headerLine, fileLine, major }) =>
+  evaluate: ({ lines, headerLine, fileLine }) =>
     kanbanCollisions(lines, headerLine, 'column', (column, holder) => {
       if (holder.kind === 'card') {
-        return `kanban column id \`${column.id}\` ${kanbanCollidingIdsClause(holder, fileLine, major)}`;
+        return `kanban column id \`${column.id}\` ${kanbanCollidingIdsClause(holder, fileLine)}`;
       }
       // Two *columns* is the severe case and gets its own sentence. mermaid
       // 12's `getData` hands each of them every card whose `parentId`
       // matches, and the renderer re-filters that already-duplicated list per
       // column. mermaid 13 folds the two into one column instead.
       const declared = `kanban column id \`${column.id}\` is already declared on line ${fileLine(holder.line)}`;
-      return major >= 13
-        ? `${declared}; mermaid 13 draws every column with that id as one, in the first one's place and under the last one's label, holding all their cards.`
-        : `${declared}; Mermaid hands every card declared under either column to both of them, so each card renders several times over, in a column its author did not put it in.`;
+      return `${declared}; mermaid 13 draws every column with that id as one, in the first one's place and under the last one's label, holding all their cards.`;
     }),
 };
 
 export const kanbanDuplicateTaskId: Rule = {
   id: 'kanban-duplicate-task-id',
   appliesTo: isKanban,
-  evaluate: ({ lines, headerLine, fileLine, major }) =>
+  evaluate: ({ lines, headerLine, fileLine }) =>
     kanbanCollisions(
       lines,
       headerLine,
       'card',
       (card, holder) =>
-        `kanban task id \`${card.id}\` ${kanbanCollidingIdsClause(holder, fileLine, major)}`,
+        `kanban task id \`${card.id}\` ${kanbanCollidingIdsClause(holder, fileLine)}`,
     ),
 };
 

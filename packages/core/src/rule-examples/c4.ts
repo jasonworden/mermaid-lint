@@ -15,21 +15,6 @@ export const c4Examples = {
     System_Ext(payments, "Payment gateway")
     Rel(customer, shop, "Buys from")`,
   },
-  'c4-undefined-relationship-endpoint': {
-    incorrect: `C4Context
-    title Online store
-    Person(customer, "Customer")
-    System(shop, "Web shop")
-    Rel(customer, shop, "Buys from")
-    Rel(shop, payments, "Charges cards via")`,
-    correct: `C4Context
-    title Online store
-    Person(customer, "Customer")
-    System(shop, "Web shop")
-    System_Ext(payments, "Payment gateway")
-    Rel(customer, shop, "Buys from")
-    Rel(shop, payments, "Charges cards via")`,
-  },
   'c4-undefined-element-style': {
     incorrect: `C4Context
     title Online store

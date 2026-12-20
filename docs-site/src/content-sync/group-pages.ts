@@ -167,11 +167,7 @@ export function alsoChecking(
 
 /** A rule's default severity, as its own page's table shows it. */
 function defaultCell(ruleId: RuleId): string {
-  const { defaultSeverity, offByDefaultOn } = explainRule(ruleId);
-  const offOn13 = defaultSeverity !== 'off' && offByDefaultOn?.includes(13);
-  return offOn13
-    ? `\`off\` (\`${defaultSeverity}\` on mermaid 12)`
-    : `\`${defaultSeverity}\``;
+  return `\`${explainRule(ruleId).defaultSeverity}\``;
 }
 
 /** A table cell's text: no line breaks or bare pipes. */

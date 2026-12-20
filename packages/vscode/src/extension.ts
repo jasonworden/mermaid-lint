@@ -274,7 +274,6 @@ export function activate(context: vscode.ExtensionContext): void {
             fences: cfg.fences,
             rules: cfg.rules,
             semantic: cfg.semantic,
-            mermaid: await mermaidFor(doc, cfg),
           });
           if (fixed === null) return [];
           const action = new vscode.CodeAction(

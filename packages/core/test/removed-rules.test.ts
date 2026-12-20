@@ -1,61 +1,106 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { lintMarkdown } from '../src/markdown-adapter.js';
 import {
   ALL_RULE_IDS,
   REMOVED_RULES,
-  type RemovedRule,
+  isMermaidWarningId,
+  isRuleId,
   removedRuleMessage,
   removedRulesIn,
   resolveRules,
 } from '../src/rules.js';
 import { parseBodyDirectives } from '../src/suppress.js';
 
-// The registry is empty until a rule is removed, so these tests add two
-// entries of their own for the run.
-const registry = REMOVED_RULES as Record<string, RemovedRule>;
-const GONE = 'test-removed-rule';
-const MOVED = 'test-replaced-rule';
-
-beforeAll(() => {
-  registry[GONE] = { since: '9.0.0', reason: 'mermaid rejects it itself' };
-  registry[MOVED] = {
-    since: '9.0.0',
-    reason: 'mermaid reports it',
-    replacedBy: 'mermaid-warnings',
-  };
-});
-afterAll(() => {
-  delete registry[GONE];
-  delete registry[MOVED];
-});
+/** Removed with nothing in its place: mermaid rejects the diagram itself. */
+const GONE = 'sankey-self-loop';
+/** Removed because one mermaid warning reports the defect. */
+const MOVED = 'venn-duplicate-set';
+/** Removed because several mermaid warnings report it. */
+const MOVED_TO_GROUP = 'wardley-undefined-component';
 
 const lint = (text: string) =>
   lintMarkdown('a.mmd', text, {}, resolveRules({}));
 
 describe('the registry', () => {
+  it('lists the twelve rules 0.84.0 removed', () => {
+    expect(Object.keys(REMOVED_RULES).sort()).toEqual([
+      'c4-undefined-relationship-endpoint',
+      'eventmodeling-undefined-frame',
+      'frontmatter-must-be-first',
+      'quadrant-color-without-hash',
+      'railroad-duplicate-rule',
+      'requirement-undefined-reference',
+      'sankey-self-loop',
+      'venn-duplicate-set',
+      'venn-duplicate-union',
+      'venn-no-sets',
+      'wardley-undefined-component',
+      'xychart-no-series',
+    ]);
+  });
+
   it('never lists a rule that still exists', () => {
     for (const id of Object.keys(REMOVED_RULES)) {
-      if (id === GONE || id === MOVED) continue;
-      expect(ALL_RULE_IDS as readonly string[]).not.toContain(id);
+      expect(ALL_RULE_IDS as readonly string[], id).not.toContain(id);
+      expect(isRuleId(id), id).toBe(false);
     }
   });
 
+  it('gives each a release and a reason that completes the sentence', () => {
+    for (const [id, removed] of Object.entries(REMOVED_RULES)) {
+      expect(removed.since, id).toMatch(/^\d+\.\d+\.\d+$/);
+      // "rule "x" was removed in 0.84.0 because <reason>": no capital, no
+      // full stop, and not the word it follows.
+      expect(removed.reason, id).toMatch(/^[a-z]/);
+      expect(removed.reason, id).not.toMatch(/\.$|^because\b/);
+    }
+  });
+
+  it('names a replacement that exists: a rule, or a mermaid warning id', () => {
+    for (const [id, { replacedBy }] of Object.entries(REMOVED_RULES)) {
+      if (replacedBy === undefined) continue;
+      expect(isRuleId(replacedBy) || isMermaidWarningId(replacedBy), id).toBe(
+        true,
+      );
+    }
+    expect(REMOVED_RULES[GONE]).not.toHaveProperty('replacedBy');
+    expect(REMOVED_RULES[MOVED].replacedBy).toBe('mermaid/VENN_DUPLICATE');
+    expect(REMOVED_RULES[MOVED_TO_GROUP].replacedBy).toBe('mermaid-warnings');
+  });
+
   it('says when and why, and what reports the defect now', () => {
-    expect(removedRuleMessage(GONE, registry[GONE])).toBe(
-      `rule "${GONE}" was removed in 9.0.0 because mermaid rejects it itself`,
+    expect(removedRuleMessage(GONE, REMOVED_RULES[GONE])).toBe(
+      'rule "sankey-self-loop" was removed in 0.84.0 because mermaid rejects a link from a node to itself',
     );
-    expect(removedRuleMessage(MOVED, registry[MOVED])).toBe(
-      `rule "${MOVED}" was removed in 9.0.0 because mermaid reports it; \`mermaid-warnings\` reports it now`,
+    expect(removedRuleMessage(MOVED, REMOVED_RULES[MOVED])).toBe(
+      'rule "venn-duplicate-set" was removed in 0.84.0 because mermaid warns about a set declared twice itself; `mermaid/VENN_DUPLICATE` reports it now',
     );
+    expect(
+      removedRuleMessage(MOVED_TO_GROUP, REMOVED_RULES[MOVED_TO_GROUP]),
+    ).toContain('; `mermaid-warnings` reports it now');
   });
 });
 
 describe('a removed rule in a config', () => {
   it('is listed, with what to do', () => {
-    expect(removedRulesIn({ 'duplicate-ids': 'off', [GONE]: 'error' })).toEqual(
-      [
-        `rules names "${GONE}": rule "${GONE}" was removed in 9.0.0 because mermaid rejects it itself; delete the entry`,
-      ],
+    expect(
+      removedRulesIn({
+        'duplicate-ids': 'off',
+        [GONE]: 'error',
+        [MOVED]: 'off',
+      }),
+    ).toEqual([
+      `rules names "${GONE}": ${removedRuleMessage(GONE, REMOVED_RULES[GONE])}; delete the entry`,
+      `rules names "${MOVED}": ${removedRuleMessage(MOVED, REMOVED_RULES[MOVED])}; delete the entry`,
+    ]);
+  });
+
+  it('is listed for every removed rule', () => {
+    const rules = Object.fromEntries(
+      Object.keys(REMOVED_RULES).map((id) => [id, 'warn']),
+    );
+    expect(removedRulesIn(rules)).toHaveLength(
+      Object.keys(REMOVED_RULES).length,
     );
   });
 
@@ -65,6 +110,20 @@ describe('a removed rule in a config', () => {
     expect(removedRulesIn('x')).toEqual([]);
     // An inherited name is not an entry.
     expect(removedRulesIn({ toString: 'off' })).toEqual([]);
+  });
+
+  it('changes nothing about what is linted', async () => {
+    // The entry is inert: the defect it named is reported as it is with no
+    // entry at all, by mermaid's warning.
+    const body = 'venn-beta\n  set A\n  set B\n  set A\n';
+    const withEntry = await lintMarkdown(
+      'a.mmd',
+      body,
+      {},
+      resolveRules({ rules: { [MOVED]: 'off' } as never }),
+    );
+    expect(withEntry).toEqual(await lint(body));
+    expect(withEntry.map((d) => d.ruleId)).toContain('mermaid/VENN_DUPLICATE');
   });
 });
 
@@ -97,7 +156,8 @@ describe('a removed rule in a suppression directive', () => {
         column: 1,
         ruleId: 'suppression-unknown-rule',
         severity: 'warning',
-        message: `rule "${GONE}" was removed in 9.0.0 because mermaid rejects it itself; delete it from this directive`,
+        message:
+          'rule "sankey-self-loop" was removed in 0.84.0 because mermaid rejects a link from a node to itself; delete it from this directive',
       },
     ]);
   });
@@ -115,7 +175,24 @@ describe('a removed rule in a suppression directive', () => {
     expect(found.map((d) => [d.ruleId, d.line])).toEqual([
       ['suppression-unknown-rule', 1],
     ]);
-    expect(found[0].message).toContain('`mermaid-warnings` reports it now');
+    expect(found[0].message).toBe(
+      'rule "venn-duplicate-set" was removed in 0.84.0 because mermaid warns about a set declared twice itself; `mermaid/VENN_DUPLICATE` reports it now; delete it from this directive',
+    );
+  });
+
+  it('no longer suppresses the defect, which the directive for the new id does', async () => {
+    const venn = (id: string) =>
+      `venn-beta\n  set A\n  set B\n  %% mermaid-lint-disable-next-line ${id}: on purpose\n  set A\n`;
+    const ids = async (text: string) =>
+      (await lint(text))
+        .map((d) => d.ruleId)
+        .filter((id) => id !== 'no-experimental')
+        .sort();
+    expect(await ids(venn(MOVED))).toEqual([
+      'mermaid/VENN_DUPLICATE',
+      'suppression-unknown-rule',
+    ]);
+    expect(await ids(venn('mermaid/VENN_DUPLICATE'))).toEqual([]);
   });
 
   it('keeps a mistyped id inert, as before', async () => {

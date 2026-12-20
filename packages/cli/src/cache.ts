@@ -23,9 +23,9 @@ import type { SuppressionCounts } from './stats.js';
  *
  * 2: entries carry document-level findings and the counts the run summary
  * reads (block line counts, suppression directives).
- * 3: the key holds each rule's severity per mermaid major
- * (`effectiveRules`), not the resolved rules map, so a schema-2 cache that
- * hashed the map is never reused.
+ * 3: the key holds each rule's severity (`effectiveRules`), not the
+ * resolved rules map, so a schema-2 cache that hashed the map is never
+ * reused.
  * 4: the key also holds each mermaid warning code the config sets
  * (`mermaid/<CODE>`), and entries carry findings under those ids.
  * 5: a finding may carry `related` locations, which a schema-4 entry never
@@ -133,9 +133,8 @@ export function openLintCache(options: {
       mermaidSource: options.mermaid.from,
       render: options.render,
       node: process.versions.node,
-      // Not the map itself: which rules the config named is recorded off its
-      // entries, and it decides whether a rule off by default on one mermaid
-      // major runs there.
+      // Not the map itself: a stable key order, so two configs that lint
+      // alike share a cache.
       rules: effectiveRules(options.rules),
       fences: options.fences,
     }),

@@ -121,7 +121,7 @@ Applies mermaid-lint's autofixer and returns the corrected text. It makes exactl
 - flowchart `->` arrows become `-->`;
 - a sequence message missing its colon gets one (`Alice->>Bob hello` becomes `Alice->>Bob: hello`);
 - a `mermaid` fence left open is closed at the end of the document;
-- the fixes of five semantic rules (`state-truncated-text`, `gantt-ignored-exclude`, `keyword-case-ignored`, `sequence-link-label-cut`, `quadrant-color-without-hash`), each only where its rule would report: not where the config sets the rule `off` or the rule does not run on the project's mermaid major (`quadrant-color-without-hash` runs on mermaid 12 only), and not on a line a suppression directive covers for it.
+- the fixes of four semantic rules (`state-truncated-text`, `gantt-ignored-exclude`, `keyword-case-ignored`, `sequence-link-label-cut`), each only where its rule would report: not where the config sets the rule `off`, and not on a line a suppression directive covers for it.
 
 `%%` comments and frontmatter are left alone. The first three are the errors `validate_mermaid` marks `fixable: true`; a rule-backed fix is reported with its rule's warning.
 
@@ -306,10 +306,7 @@ It returns `{ rules }`, one entry for the rule asked for, or one for every [sema
 - **`description`**: what the rule catches, and why, in one line.
 - **`examples`**: a diagram the rule reports (`incorrect`) and the same diagram fixed (`correct`), each a whole diagram. Present when a `ruleId` was given; the list of every rule leaves it out.
 - **`docsUrl`**: the rule's page on mermaidlint.com, where both examples are rendered.
-- **`majors`**: the mermaid majors the rule runs on, present only for a rule that does not run on every one (`[12]` for the three that mermaid 13 makes moot).
-- **`offByDefaultOn`**: the mermaid majors the rule is `off` by default on, though it runs there when the config turns it on, present only for such a rule (`[13]` for `frontmatter-must-be-first`, which only an older mermaid fails on, and for the seven rules whose defects mermaid 13 reports itself, as `mermaid/<CODE>`). `defaultSeverity` is its default on the other majors.
-
-An unknown `ruleId` fails the call with a tool error that lists the valid ids, as the CLI exits 2. `mermaid`, the `ruleId` of a syntax error, is not a rule and fails the same way.
+An unknown `ruleId` fails the call with a tool error that lists the valid ids, as the CLI exits 2. The id of a rule a release removed fails too, with the release, the reason and what reports the defect now (`rule "venn-no-sets" was removed in 0.84.0 because ...`). `mermaid`, the `ruleId` of a syntax error, is not a rule and fails the same way.
 
 `ruleId` is optional so that one call can show an agent every rule, for instance before it writes a config, without knowing an id first. The list stays short because it leaves each rule's `examples` out; ask for one rule to get them.
 

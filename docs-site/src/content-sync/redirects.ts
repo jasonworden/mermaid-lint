@@ -1,3 +1,4 @@
+import { REMOVED_RULES } from '@mermaid-lint/core';
 import { PAGES, type PageEntry } from './manifest.js';
 
 /** The Docs topic's pages live under this folder; Rules and Core API do not. */
@@ -33,3 +34,31 @@ export function legacyRedirects(pages: PageEntry[] = PAGES): string {
   }
   return `${lines.join('\n')}\n`;
 }
+
+/** Where a removed rule's old page sends its readers. */
+export const REMOVED_RULES_URL = '/rules/#removed-rules';
+
+/**
+ * `_redirects` rules for the pages of rules that no longer exist (core's
+ * `REMOVED_RULES`): `/rules/<rule-id>/` goes to the Removed rules section of
+ * the rules index, which says why the rule went and what reports its defect
+ * now. From core's registry, so a rule removed later is covered too. Each
+ * rule gets its path with and without the trailing slash.
+ *
+ * @param groups - Rule group pages that went with their last rule.
+ */
+export function removedRuleRedirects(
+  groups: readonly string[] = REMOVED_GROUPS,
+): string {
+  const lines = [...Object.keys(REMOVED_RULES), ...groups].flatMap((id) => [
+    `/rules/${id} ${REMOVED_RULES_URL} 301`,
+    `/rules/${id}/ ${REMOVED_RULES_URL} 301`,
+  ]);
+  return lines.length === 0 ? '' : `${lines.join('\n')}\n`;
+}
+
+/**
+ * Rule group pages (`/rules/<group>/`) whose every rule was removed, so the
+ * group went too: `railroad` held `railroad-duplicate-rule` alone.
+ */
+export const REMOVED_GROUPS: readonly string[] = ['railroad'];

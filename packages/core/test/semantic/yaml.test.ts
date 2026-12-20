@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { block, only, only12 } from './helpers.js';
+import { block, only } from './helpers.js';
 
 const RULE = 'yaml-folded-line-break';
 const yaml = (body: string, type = 'yaml') => block(body, type);
@@ -87,10 +87,6 @@ describe('yaml-folded-line-break rule', () => {
     ]) {
       expect(lines(body), body).toEqual([]);
     }
-  });
-
-  it('does not run on mermaid 12, which has no YAML diagram', () => {
-    expect(only12(yaml('yaml\na: >\n  b'), RULE)).toEqual([]);
   });
 });
 

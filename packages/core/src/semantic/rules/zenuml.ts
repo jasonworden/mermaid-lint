@@ -1,7 +1,7 @@
 import type { Block } from '../../extract.js';
 import type { Rule, RuleFinding } from '../types.js';
 
-// ZenUML is bundled by mermaid 13 only (`majors: [13]` in `rules.ts`). The
+// ZenUML is bundled by mermaid as of 13. The
 // rules read the source line by line, the way mermaid's ZenUML lexer splits
 // it: `//`, `%%` and `/* */` comments drop out, a `"…"` string ends at its
 // closing quote or the end of its line, and braces outside strings open and

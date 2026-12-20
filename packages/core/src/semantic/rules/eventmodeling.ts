@@ -153,8 +153,7 @@ function eventModelingDataEnd(
  * Both failure directions were measured against mermaid 11.15.0, which accepts
  * each of them: a `/` `*` inside a payload silenced every frame below it, and a
  * payload pair opening and closing a phantom block comment across two rows made
- * the frame between them vanish and `eventmodeling-undefined-frame` fire at
- * severity `error` on a diagram mermaid draws correctly.
+ * the frame between them vanish, on a diagram mermaid draws correctly.
  *
  * This is the eventmodeling counterpart of `execOutsideWardleyString`, which
  * exists for the same class of bug: a `%%` inside a quoted name is syntax, not a
@@ -184,12 +183,10 @@ function execOutsideEventModelingData(raw: string): RegExpExecArray | null {
  *
  * Payload text is free text, so a frame statement written inside one is text:
  * `tf 1 ui A "tf 2 cmd B"` declares one frame and not two. Left tokenized, the
- * phantom `2` breaks both eventmodeling rules that read ids, in the same two
- * directions as an unmasked comment opener. It satisfies a `->> 2` that mermaid
- * itself drops, so `eventmodeling-undefined-frame` says nothing about a missing
- * arrow (a false negative on an `error` rule); and it stands in for a real
- * frame `2` of another type, so `eventmodeling-invalid-flow` judges a `->> 2`
- * against a frame that does not exist (a false positive).
+ * phantom `2` breaks the eventmodeling rules that read ids, as an unmasked
+ * comment opener does: it stands in for a real frame `2` of another type, so
+ * `eventmodeling-invalid-flow` judges a `->> 2` against a frame that does not
+ * exist (a false positive).
  *
  * Spaces rather than a slice because cutting the span out would join the text
  * on either side of it into one token: mermaid lexes `Screen"a"Login` as two
@@ -456,22 +453,6 @@ const EVENTMODELING_TYPE_LABELS: Record<EventModelingEntityType, string> = {
   pcr: 'pcr/processor',
 };
 
-export const eventmodelingUndefinedFrame: Rule = {
-  id: 'eventmodeling-undefined-frame',
-  appliesTo: isEventModeling,
-  evaluate: ({ lines, headerLine, major }) => {
-    const { frames, references } = parseEventModeling(lines, headerLine);
-    const declared = new Set(frames.map((frame) => frame.id));
-
-    return references
-      .filter((ref) => !declared.has(ref.sourceId))
-      .map((ref) => ({
-        message: `eventmodeling frame \`${ref.frameId}\` names \`${ref.sourceId}\` as a source but no frame declares that id, so the arrow never renders; ${major >= 13 ? 'mermaid 13 drops the relation and only warns about it' : 'Mermaid drops the relation silently rather than reporting an error'}.`,
-        line: ref.line,
-      }));
-  },
-};
-
 // A `->>` is checked against every frame carrying the id rather than against
 // the first one. Two frames sharing an id is a parse error as of mermaid 12.1
 // (`Duplicate event modeling frame ID`), so on a diagram that parses there is
@@ -491,7 +472,7 @@ export const eventmodelingUndefinedFrame: Rule = {
 export const eventmodelingInvalidFlow: Rule = {
   id: 'eventmodeling-invalid-flow',
   appliesTo: isEventModeling,
-  evaluate: ({ lines, headerLine, major }) => {
+  evaluate: ({ lines, headerLine }) => {
     const { frames, references } = parseEventModeling(lines, headerLine);
 
     const framesById = new Map<string, EventModelingFrame[]>();
@@ -505,8 +486,9 @@ export const eventmodelingInvalidFlow: Rule = {
 
     for (const ref of references) {
       const matches = framesById.get(ref.sourceId);
-      // An undeclared source is `eventmodeling-undefined-frame`'s finding, and
-      // there is no type to judge the flow against anyway.
+      // An undeclared source is mermaid's own warning
+      // (`EVENTMODELING_UNKNOWN_SOURCE`), and there is no type to judge the
+      // flow against anyway.
       if (matches === undefined) continue;
 
       const allowed = EVENTMODELING_ALLOWED_SOURCES[ref.frameType];
@@ -529,7 +511,7 @@ export const eventmodelingInvalidFlow: Rule = {
         .map((type) => EVENTMODELING_TYPE_LABELS[type])
         .join(' or ');
       findings.push({
-        message: `eventmodeling frame \`${ref.frameId}\` (${target}) is sourced from frame \`${ref.sourceId}\` (${sources}), but ${target} may only be sourced from ${legal}; ${major >= 13 ? 'mermaid 13 draws the flow and only warns about it' : 'Mermaid ships a validator that forbids this flow, but never runs it, so nothing reports it'}.`,
+        message: `eventmodeling frame \`${ref.frameId}\` (${target}) is sourced from frame \`${ref.sourceId}\` (${sources}), but ${target} may only be sourced from ${legal}; mermaid 13 draws the flow and only warns about it.`,
         line: ref.line,
       });
     }

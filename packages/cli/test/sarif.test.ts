@@ -110,25 +110,17 @@ describe('--format sarif', () => {
     for (const rule of driver.rules) {
       expect(rule.shortDescription.text).not.toBe('');
     }
-    // Each default is the one on mermaid 13, which the CLI bundles: a rule
-    // off by default there is disabled, though its 12 default is `error`.
     const config = (id: string) =>
       driver.rules.find((rule: { id: string }) => rule.id === id)
         .defaultConfiguration;
-    expect(config('frontmatter-must-be-first')).toEqual({
-      level: 'warning',
-      enabled: false,
-    });
     expect(config('duplicate-ids')).toEqual({ level: 'error' });
     expect(config('no-orphan-nodes')).toEqual({
       level: 'warning',
       enabled: false,
     });
-    // A rule that runs on mermaid 12 only is disabled on 13.
-    expect(config('xychart-no-series')).toEqual({
-      level: 'warning',
-      enabled: false,
-    });
+    // A removed rule is not listed.
+    expect(ids).not.toContain('xychart-no-series');
+    expect(ids).not.toContain('frontmatter-must-be-first');
     expect(config('zenuml-late-alias')).toEqual({ level: 'warning' });
     expect(sarif.runs[0].results).toEqual([]);
   });

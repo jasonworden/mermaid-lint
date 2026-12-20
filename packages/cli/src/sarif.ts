@@ -4,12 +4,11 @@ import { pathToFileURL } from 'node:url';
 import {
   ALL_RULE_IDS,
   type Diagnostic,
-  type MermaidMajor,
   type MermaidWarningId,
+  RULE_DEFAULTS,
   type RuleId,
   type RuleSeverity,
   SYNTAX_RULE_ID,
-  defaultSeverityOn,
   explainRule,
   ruleDocsUrl,
 } from '@mermaid-lint/core';
@@ -72,18 +71,6 @@ function defaultConfiguration(
   return { level: severity === 'error' ? 'error' : 'warning' };
 }
 
-/**
- * A rule's default severity on the mermaid major the run validated with:
- * `off` where the rule does not run on that major (`majors`: the three
- * mermaid 12 rules whose defect mermaid 13 rejects, the ZenUML rules on 12),
- * else its default there (`defaultSeverityOn`).
- */
-function defaultOn(id: RuleId, major: MermaidMajor): RuleSeverity {
-  const { majors } = explainRule(id);
-  if (majors !== undefined && !majors.includes(major)) return 'off';
-  return defaultSeverityOn(id, major);
-}
-
 const FMT_RULE: SarifRule = {
   id: SARIF_FMT_RULE_ID,
   shortDescription: {
@@ -99,7 +86,7 @@ const FMT_RULE: SarifRule = {
  * only when they occur; each is documented by the rule `mermaid-warnings`,
  * whose default it takes.
  */
-function codeRule(id: string, major: MermaidMajor): SarifRule {
+function codeRule(id: string): SarifRule {
   return {
     id,
     shortDescription: {
@@ -107,7 +94,7 @@ function codeRule(id: string, major: MermaidMajor): SarifRule {
     },
     helpUri: ruleDocsUrl(id as MermaidWarningId),
     defaultConfiguration: defaultConfiguration(
-      defaultOn('mermaid-warnings', major),
+      RULE_DEFAULTS['mermaid-warnings'],
     ),
   };
 }
@@ -115,7 +102,6 @@ function codeRule(id: string, major: MermaidMajor): SarifRule {
 function sarifRules(
   layoutChecked: boolean,
   codes: readonly string[],
-  major: MermaidMajor,
 ): SarifRule[] {
   return [
     {
@@ -127,18 +113,15 @@ function sarifRules(
       defaultConfiguration: { level: 'error' },
     },
     ...ALL_RULE_IDS.map((id): SarifRule => {
-      const { description, docsUrl } = explainRule(id);
+      const { description, docsUrl, defaultSeverity } = explainRule(id);
       return {
         id,
         shortDescription: { text: description },
         helpUri: docsUrl,
-        // The default on the major the run validated with: a rule that is
-        // `off` by default there (`frontmatter-must-be-first` on 13), or
-        // does not run there (`xychart-no-series` on 13), is disabled.
-        defaultConfiguration: defaultConfiguration(defaultOn(id, major)),
+        defaultConfiguration: defaultConfiguration(defaultSeverity),
       };
     }),
-    ...codes.map((id) => codeRule(id, major)),
+    ...codes.map(codeRule),
     ...(layoutChecked ? [FMT_RULE] : []),
   ];
 }
@@ -174,11 +157,6 @@ export function buildSarif(opts: {
   readErrors: SarifReadError[];
   /** `check`: list the fmt rule, and report files fmt would reformat. */
   layoutChecked?: boolean;
-  /**
-   * The major of the mermaid the run validated with, which decides each
-   * rule's default configuration. Defaults to 13, the bundled copy's.
-   */
-  major?: MermaidMajor;
 }): object {
   const codes = [
     ...new Set(
@@ -189,11 +167,7 @@ export function buildSarif(opts: {
       ),
     ),
   ].sort();
-  const rules = sarifRules(
-    opts.layoutChecked ?? false,
-    codes,
-    opts.major ?? 13,
-  );
+  const rules = sarifRules(opts.layoutChecked ?? false, codes);
   const ruleIndex = new Map(rules.map((r, i) => [r.id, i]));
 
   const results = opts.files.flatMap(({ path, diagnostics, reformatLine }) => {

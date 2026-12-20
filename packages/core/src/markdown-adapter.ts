@@ -5,12 +5,7 @@ import {
   extractMermaidBlocks,
 } from './extract.js';
 import { typeBelowMisplacedFrontmatter } from './header.js';
-import { host } from './host.js';
-import {
-  BUNDLED,
-  type Mermaid13Handle,
-  type MermaidSource,
-} from './mermaid-types.js';
+import type { Mermaid13Handle, MermaidSource } from './mermaid-types.js';
 import {
   REMOVED_RULES,
   RULE_DEFAULTS,
@@ -587,11 +582,7 @@ export async function lintDocument(
   const perBlock = await Promise.all(
     blocks.map((block) => blockDiagnostics(block, rules, { mermaid, render })),
   );
-  // Asked only where it matters; validation has already loaded this mermaid.
-  const major = blocks.some((b) => b.type === '---')
-    ? (await host().loadMermaid(mermaid ?? BUNDLED)).major
-    : 13;
-  return documentResult(path, text, rules, blocks, perBlock, major);
+  return documentResult(path, text, rules, blocks, perBlock);
 }
 
 /**
@@ -625,18 +616,17 @@ export function lintDocumentSync(
   const perBlock = blocks.map((block) =>
     blockDiagnosticsSync(block, rules, handle),
   );
-  return documentResult(path, text, rules, blocks, perBlock, 13);
+  return documentResult(path, text, rules, blocks, perBlock);
 }
 
 /**
- * `block` with the type the mermaid `major` draws it as. A frontmatter block
- * below a `%%` comment or blank line makes `---` the header, and so the
- * extracted type; mermaid 13 reads the frontmatter there and draws the type
- * below it, which is the block's type on 13. mermaid 12 does not draw it, so
- * there it stays `---`.
+ * `block` with the type mermaid draws it as. A frontmatter block below a
+ * `%%` comment or blank line makes `---` the header, and so the extracted
+ * type; mermaid reads the frontmatter there and draws the type below it,
+ * which is the block's type.
  */
-function asDrawn(block: Block, major: number): Block {
-  if (major < 13 || block.type !== '---') return block;
+function asDrawn(block: Block): Block {
+  if (block.type !== '---') return block;
   const type = typeBelowMisplacedFrontmatter(block.body.split('\n'));
   return type === undefined ? block : { ...block, type };
 }
@@ -651,7 +641,6 @@ function documentResult(
   rules: ResolvedRules,
   blocks: Block[],
   perBlock: BlockDiagnostics[],
-  major: number,
 ): DocumentLintResult {
   const document: Diagnostic[] = [];
   // Mirrors extract.ts: a `.mmd` file is a whole-file diagram, not Markdown,
@@ -716,7 +705,7 @@ function documentResult(
   for (const r of perBlock) r.diagnostics.forEach(clamp);
   return {
     blocks: blocks.map((block, i) => ({
-      block: asDrawn(block, major),
+      block: asDrawn(block),
       diagnostics: perBlock[i].diagnostics,
     })),
     document,

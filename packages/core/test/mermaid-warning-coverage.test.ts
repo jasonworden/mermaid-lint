@@ -3,28 +3,31 @@
 // the fixture is a diagram mermaid accepts; it records every occurrence of
 // the mapped warnings mermaid-lint reports (`mermaid/<CODE>`, one per defect,
 // the `related` ones included) with every rule of ours off, and the lines the
-// rule reports on mermaid 13 with every rule turned on and `mermaid-warnings`
-// off. The table below is derived from the cases, so a mermaid bump or a rule
-// change that moves a rule from one column to another fails here.
+// rule reports with every rule turned on and `mermaid-warnings` off. The
+// table below is derived from the cases, so a mermaid bump or a rule change
+// that moves a rule from one column to another fails here.
 //
-// The last block checks what a user sees under the default rules, where the
-// rules mermaid 13 fully covers are off (`offByDefaultOn` in rules.ts).
+// Seven rules were removed in 0.84.0 because mermaid's warning covers every
+// line they reported (`REMOVED_RULES` in rules.ts). Their cases stay in the
+// fixture, with `ours` as the lines the rule reported before it went: the
+// last block holds mermaid's warnings to them, so the reason each rule was
+// removed for stays true on every mermaid bump.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { extractMermaidBlocks } from '../src/extract.js';
 import { lintMarkdown } from '../src/markdown-adapter.js';
 import {
   ALL_RULE_IDS,
+  REMOVED_RULES,
   type RuleId,
-  defaultSeverityOn,
+  isRuleId,
   resolveRules,
 } from '../src/rules.js';
-import { checkSemantics } from '../src/semantic/index.js';
 import { MERMAID_WARNING_OVERLAPS } from '../src/validate13.js';
 
 interface Case {
-  rule: RuleId;
+  /** A rule, or one removed because mermaid reports its defect. */
+  rule: string;
   name: string;
   body: string;
   /** Each occurrence of a mapped warning reported: code and body line. */
@@ -33,12 +36,34 @@ interface Case {
   ours: number[];
 }
 
-const CASES: Case[] = JSON.parse(
+const ALL_CASES: Case[] = JSON.parse(
   readFileSync(
     join(import.meta.dirname, 'fixtures', 'mermaid-warning-coverage.json'),
     'utf8',
   ),
 );
+
+type LiveCase = Case & { rule: RuleId };
+const CASES = ALL_CASES.filter((c): c is LiveCase => isRuleId(c.rule));
+const REMOVED_CASES = ALL_CASES.filter((c) => !isRuleId(c.rule));
+
+/**
+ * The codes that report what each removed rule reported: the entries
+ * MERMAID_WARNING_OVERLAPS held for it.
+ */
+const REMOVED_CODES: Readonly<Record<string, readonly string[]>> = {
+  'eventmodeling-undefined-frame': ['EVENTMODELING_UNKNOWN_SOURCE'],
+  'railroad-duplicate-rule': ['RAILROAD_DUPLICATE_RULE'],
+  'requirement-undefined-reference': ['REQUIREMENT_UNKNOWN_NODE'],
+  'venn-duplicate-set': ['VENN_DUPLICATE'],
+  'venn-duplicate-union': ['VENN_DUPLICATE'],
+  'venn-no-sets': ['VENN_EMPTY'],
+  'wardley-undefined-component': [
+    'WARDLEY_EVOLVE_PIPELINE_COMPONENT',
+    'WARDLEY_LINK_DROPPED',
+    'WARDLEY_UNKNOWN_TARGET',
+  ],
+};
 
 const only = (keep: (id: RuleId) => boolean) =>
   resolveRules({
@@ -51,10 +76,10 @@ const ONLY_OURS = only((id) => id !== 'mermaid-warnings');
 const ALL_ON = only(() => true);
 
 /**
- * Rules that report a defect mermaid 13 warns about on mermaid 12, and on 13
- * report only what mermaid accepts silently (a zero), with the code that
- * covers the rest. Neither code is in MERMAID_WARNING_OVERLAPS, since on 13
- * the rule and the code never report the same defect.
+ * Rules that report only what mermaid accepts silently (a zero), with the
+ * code that covers the rest of what they once reported. Neither code is in
+ * MERMAID_WARNING_OVERLAPS, since the rule and the code never report the
+ * same defect.
  */
 const NARROWED: Readonly<Partial<Record<RuleId, string>>> = {
   'sankey-non-positive-value': 'SANKEY_INVALID_VALUE',
@@ -69,24 +94,17 @@ const RULES = [
   ]),
 ].sort();
 
-/** The mermaid codes mapped to `rule`. */
-const codesOf = (rule: RuleId) =>
+/** The mermaid codes mapped to `rule`, live or removed. */
+const codesOf = (rule: string) =>
   new Set([
     ...Object.entries(MERMAID_WARNING_OVERLAPS)
       .filter(([, mapped]) => mapped === rule)
-      .map(([key]) => key.split(' ')[0]),
-    ...(NARROWED[rule] === undefined ? [] : [NARROWED[rule]]),
+      .map(([code]) => code),
+    ...(REMOVED_CODES[rule] ?? []),
+    ...(isRuleId(rule) && NARROWED[rule] !== undefined ? [NARROWED[rule]] : []),
   ]);
 
-/** The body lines `rule` reports on mermaid 12, where no rule is narrowed. */
-function oursOn12(c: Case): number[] {
-  const [block] = extractMermaidBlocks('a.mmd', c.body);
-  return checkSemantics(block, ONLY_OURS, undefined, 12)
-    .filter((w) => w.rule === c.rule)
-    .map((w) => w.line ?? 0);
-}
-
-async function probe(c: Case): Promise<Pick<Case, 'mermaid' | 'ours'>> {
+async function probe(c: LiveCase): Promise<Pick<Case, 'mermaid' | 'ours'>> {
   const codes = codesOf(c.rule);
   const fromMermaid = await lintMarkdown('a.mmd', c.body, {}, ONLY_MERMAID);
   const fromOurs = await lintMarkdown('a.mmd', c.body, {}, ONLY_OURS);
@@ -133,14 +151,12 @@ function outcome(c: Pick<Case, 'mermaid' | 'ours'>): Outcome {
  * - `oursOnMoreLines`: both report, and the rule also flags a line mermaid
  *   accepts (a sankey value of 0, which mermaid draws).
  * - `mermaidOnMoreLines`: both report, and mermaid also warns about a line
- *   the rule does not flag: a sankey value that is not a number, a wardley
- *   link from a component to itself, or a repeated `set` counted under the
- *   union rule because `VENN_DUPLICATE` maps to both venn rules.
+ *   the rule does not flag: a sankey value that is not a number.
  * - `differentLines`: both report, each on a line the other does not: two
  *   defects, each reported once (sankey `0` and `abc` in one diagram).
  *
- * The NARROWED rules report a zero alone on mermaid 13 and mermaid reports
- * every other value they reported, so they fall in `oursOnly` (a zero),
+ * The NARROWED rules report a zero alone and mermaid reports
+ * every other value they once reported, so they fall in `oursOnly` (a zero),
  * `mermaidOnly` (anything else) and `differentLines` (both in one diagram).
  *
  * Since each occurrence is its own finding, a defect the rule reports is
@@ -149,23 +165,16 @@ function outcome(c: Pick<Case, 'mermaid' | 'ours'>): Outcome {
  */
 const EXPECTED: Record<string, Partial<Record<Outcome, number>>> = {
   'eventmodeling-invalid-flow': { oursOnly: 1 },
-  'eventmodeling-undefined-frame': { mermaidOnly: 3 },
   'gitgraph-duplicate-commit-id': { mermaidOnly: 1, oursOnly: 1 },
   'pie-duplicate-label': { mermaidOnly: 3, oursOnly: 1 },
   'radar-curve-length-mismatch': { mermaidOnly: 5, oursOnMoreLines: 2 },
-  'railroad-duplicate-rule': { mermaidOnly: 1 },
   'requirement-duplicate-name': { oursOnly: 1 },
-  'requirement-undefined-reference': { mermaidOnly: 1 },
   'sankey-non-positive-value': {
     mermaidOnly: 14,
     oursOnly: 4,
     differentLines: 2,
   },
-  'venn-duplicate-set': {},
-  'venn-duplicate-union': { mermaidOnMoreLines: 2 },
-  'venn-no-sets': {},
   'venn-non-positive-size': { mermaidOnly: 9, oursOnly: 6 },
-  'wardley-undefined-component': { mermaidOnly: 2, mermaidOnMoreLines: 2 },
 };
 
 describe('mermaid 13 warnings against the rules they overlap', () => {
@@ -210,17 +219,9 @@ describe('mermaid 13 warnings against the rules they overlap', () => {
   }
 });
 
-/**
- * The rules `off` by default on mermaid 13: those whose every reported line
- * mermaid also reports, by the table above (no `oursOnly`, `oursOnMoreLines`
- * or `differentLines`), and `frontmatter-must-be-first`, which no code
- * overlaps.
- */
-const OFF_ON_13 = RULES.filter((rule) => defaultSeverityOn(rule, 13) === 'off');
-
 describe('mermaid 13 warnings under the default rules', () => {
   const DEFAULTS = resolveRules();
-  /** The lines `rule` or one of its codes reports, in report order. */
+  /** What `rule` or one of its codes reports, in report order. */
   async function reported(c: Case) {
     const codes = codesOf(c.rule);
     return (await lintMarkdown('a.mmd', c.body, {}, DEFAULTS)).filter(
@@ -237,79 +238,14 @@ describe('mermaid 13 warnings under the default rules', () => {
   /** Every line, once per finding, in order. */
   const each = (lines: number[]) => [...lines].sort((a, b) => a - b);
 
-  it('turns off exactly the rules mermaid reports on every line of', () => {
-    expect(OFF_ON_13).toEqual([
-      'eventmodeling-undefined-frame',
-      'railroad-duplicate-rule',
-      'requirement-undefined-reference',
-      'venn-duplicate-set',
-      'venn-duplicate-union',
-      'venn-no-sets',
-      'wardley-undefined-component',
-    ]);
-    for (const rule of RULES) {
-      const covered = !['oursOnly', 'oursOnMoreLines', 'differentLines'].some(
-        (o) => o in EXPECTED[rule],
-      );
-      // A narrowed rule is covered on the lines it no longer reports only.
-      if (NARROWED[rule] !== undefined) continue;
-      expect(OFF_ON_13.includes(rule), rule).toBe(
-        covered && rule !== 'radar-curve-length-mismatch',
-      );
-    }
-  });
-
-  for (const rule of OFF_ON_13) {
-    it(`${rule}: mermaid reports each defect's lines, and no defect twice`, async () => {
-      for (const c of CASES.filter((x) => x.rule === rule)) {
-        const found = await reported(c);
-        // Only mermaid's ids, so the rule never doubles one of them.
-        expect(
-          found.filter((d) => !d.ruleId.startsWith('mermaid/')),
-          c.name,
-        ).toEqual([]);
-        const lines = found.map((d) => d.line);
-        // Every line the rule reports when turned on is reported...
-        expect(distinct(lines), c.name).toEqual(
-          distinct([...c.ours, ...linesOf(c.mermaid)]),
-        );
-        // ...once per occurrence mermaid lists: a line twice only where it
-        // holds two defects (`->> 08 ->> 09`).
-        expect(each(lines), c.name).toEqual(each(linesOf(c.mermaid)));
-      }
-    });
-  }
-
-  it('reports none of those defects with mermaid-warnings off and the rule left at its default', async () => {
-    // Documented in docs/mermaid-13.md: turn the rule on to see them.
-    const quiet = resolveRules({ rules: { 'mermaid-warnings': 'off' } });
-    for (const c of CASES.filter((x) => OFF_ON_13.includes(x.rule))) {
-      const codes = codesOf(c.rule);
-      const found = (await lintMarkdown('a.mmd', c.body, {}, quiet)).filter(
-        (d) =>
-          d.ruleId === c.rule || codes.has(d.ruleId.slice('mermaid/'.length)),
-      );
-      expect(found, c.name).toEqual([]);
-    }
-  });
-
   for (const rule of Object.keys(NARROWED) as RuleId[]) {
-    it(`${rule}: reports what it and mermaid reported before, and no line twice`, async () => {
+    it(`${rule}: it and mermaid report each defect once, and no line twice`, async () => {
       for (const c of CASES.filter((x) => x.rule === rule)) {
-        const before = oursOn12(c);
-        // Narrowing only takes lines away from the rule.
-        expect(
-          c.ours.every((line) => before.includes(line)),
-          c.name,
-        ).toBe(true);
         const found = await reported(c);
         const ours = found.filter((d) => d.ruleId === rule).map((d) => d.line);
         const theirs = found
           .filter((d) => d.ruleId !== rule)
           .map((d) => d.line);
-        expect(distinct([...ours, ...theirs]), c.name).toEqual(
-          distinct([...before, ...linesOf(c.mermaid)]),
-        );
         // No line is reported by both: each finding is its own defect.
         expect(
           ours.filter((line) => theirs.includes(line)),
@@ -320,4 +256,107 @@ describe('mermaid 13 warnings under the default rules', () => {
       }
     });
   }
+
+  describe('the rules removed because mermaid reports their defect', () => {
+    const WITH_A_CODE = Object.keys(REMOVED_RULES).filter(
+      (id) => REMOVED_RULES[id].replacedBy !== undefined,
+    );
+
+    it('has cases for each, and names the code that replaced it', () => {
+      expect(Object.keys(REMOVED_CODES).sort()).toEqual(WITH_A_CODE.sort());
+      expect([...new Set(REMOVED_CASES.map((c) => c.rule))].sort()).toEqual(
+        WITH_A_CODE.sort(),
+      );
+      for (const id of WITH_A_CODE) {
+        const codes = REMOVED_CODES[id].map((code) => `mermaid/${code}`);
+        // One code: the registry names it. Several: the rule for all codes.
+        expect(REMOVED_RULES[id].replacedBy, id).toBe(
+          codes.length === 1 ? codes[0] : 'mermaid-warnings',
+        );
+      }
+    });
+
+    for (const rule of Object.keys(REMOVED_CODES)) {
+      it(`${rule}: mermaid reports every line it reported, each defect once`, async () => {
+        for (const c of REMOVED_CASES.filter((x) => x.rule === rule)) {
+          const found = await reported(c);
+          expect(
+            found.filter((d) => d.ruleId === 'mermaid'),
+            `${c.name}: mermaid accepts the diagram`,
+          ).toEqual([]);
+          const lines = found.map((d) => d.line);
+          // Every line the rule reported is reported...
+          expect(
+            c.ours.filter((line) => !lines.includes(line)),
+            c.name,
+          ).toEqual([]);
+          // ...once per occurrence mermaid lists: a line twice only where it
+          // holds two defects (`->> 08 ->> 09`).
+          expect(each(lines), c.name).toEqual(each(linesOf(c.mermaid)));
+          expect(
+            found.map((d) => d.ruleId.slice('mermaid/'.length)),
+            c.name,
+          ).toEqual(c.mermaid.map(([code]) => code));
+        }
+      });
+    }
+
+    it('keeps the severity of the two that were errors', async () => {
+      // `eventmodeling-undefined-frame` and `venn-no-sets` were `error`, so
+      // their codes fail a run without `strict`, as the rules did.
+      for (const [rule, code] of [
+        ['eventmodeling-undefined-frame', 'EVENTMODELING_UNKNOWN_SOURCE'],
+        ['venn-no-sets', 'VENN_EMPTY'],
+      ]) {
+        const cases = REMOVED_CASES.filter(
+          (c) => c.rule === rule && c.mermaid.length > 0,
+        );
+        expect(cases.length, rule).toBeGreaterThan(0);
+        for (const c of cases) {
+          const found = (await reported(c)).filter(
+            (d) => d.ruleId === `mermaid/${code}`,
+          );
+          expect(found.length, c.name).toBeGreaterThan(0);
+          expect(
+            found.map((d) => d.severity),
+            c.name,
+          ).toEqual(found.map(() => 'error'));
+          // A setting for the code wins, and the group switch turns it off.
+          const asWarn = await lintMarkdown(
+            'a.mmd',
+            c.body,
+            {},
+            resolveRules({ rules: { [`mermaid/${code}`]: 'warn' } }),
+          );
+          expect(
+            asWarn
+              .filter((d) => d.ruleId === `mermaid/${code}`)
+              .map((d) => d.severity),
+            c.name,
+          ).toEqual(found.map(() => 'warning'));
+          const off = await lintMarkdown(
+            'a.mmd',
+            c.body,
+            {},
+            resolveRules({ rules: { 'mermaid-warnings': 'off' } }),
+          );
+          expect(
+            off.filter((d) => d.ruleId.startsWith('mermaid/')),
+            c.name,
+          ).toEqual([]);
+        }
+      }
+      // Every other code a removed rule's cases draw is a warning.
+      for (const c of REMOVED_CASES) {
+        for (const d of await reported(c)) {
+          const isError = ['EVENTMODELING_UNKNOWN_SOURCE', 'VENN_EMPTY'].some(
+            (code) => d.ruleId === `mermaid/${code}`,
+          );
+          expect(d.severity, `${c.name}: ${d.ruleId}`).toBe(
+            isError ? 'error' : 'warning',
+          );
+        }
+      }
+    });
+  });
 });

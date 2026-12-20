@@ -4,9 +4,8 @@ import { lintDocument } from '../../src/markdown-adapter.js';
 import { RULE_EXAMPLES } from '../../src/rule-examples/index.js';
 import {
   ALL_RULE_IDS,
-  RULE_METADATA,
+  RULE_DEFAULTS,
   type RuleId,
-  defaultSeverityOn,
   resolveRules,
 } from '../../src/rules.js';
 import { detectDiagramType } from '../../src/type-detect.js';
@@ -23,7 +22,7 @@ const PLAIN = new Map(
 );
 
 function onlyRule(ruleId: RuleId) {
-  const severity = defaultSeverityOn(ruleId, 13);
+  const severity = RULE_DEFAULTS[ruleId];
   return resolveRules({
     rules: Object.fromEntries(
       ALL_RULE_IDS.map((id) => [
@@ -69,7 +68,6 @@ describe('rules on a keyword written without -beta', () => {
         "ishikawa",
         "packet",
         "radar",
-        "railroad-ebnf",
         "sankey",
         "treeView",
         "treemap",
@@ -80,12 +78,7 @@ describe('rules on a keyword written without -beta', () => {
     `);
   });
 
-  // A rule marked for mermaid 12 alone (`majors` in `rules.ts`) never runs
-  // now that mermaid 13 is the only backend; it is skipped here until it is
-  // removed.
-  it.each(
-    CASES.filter((c) => RULE_METADATA[c.id].majors?.includes(13) !== false),
-  )('$id fires on `$plain`', async (c) => {
+  it.each(CASES)('$id fires on `$plain`', async (c) => {
     expect(await fired(c.id, c.source)).toBe(true);
     expect(await fired(c.id, example(c.id))).toBe(true);
   });

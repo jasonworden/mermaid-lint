@@ -239,9 +239,8 @@ export function parseWardley(lines: string[]): ParsedWardley {
     const pipeline = WARDLEY_PIPELINE_RE.exec(trimmed);
     if (pipeline !== null) {
       pipelineParent = wardleyName(pipeline[1]);
-      // Recorded as a reference for the orphan rule only. It is not pushed to
-      // `references`: mermaid already rejects a pipeline whose parent does not
-      // exist, so `wardley-undefined-component` would only double-report.
+      // Recorded as a reference for the orphan rule. mermaid rejects a
+      // pipeline whose parent does not exist.
       parsed.referenced.add(pipelineParent);
       continue;
     }
@@ -316,28 +315,6 @@ export function parseWardley(lines: string[]): ParsedWardley {
 
   return parsed;
 }
-
-export const wardleyUndefinedComponent: Rule = {
-  id: 'wardley-undefined-component',
-  appliesTo: isWardley,
-  evaluate: ({ lines, major }) => {
-    const parsed = parseWardley(lines);
-    const findings: RuleFinding[] = [];
-
-    for (const ref of parsed.references) {
-      const resolvable =
-        ref.kind === 'evolve target' ? parsed.nodeIds : parsed.resolvableNames;
-      if (resolvable.has(ref.name)) continue;
-      const dropped = ref.kind === 'evolve target' ? 'evolution arrow' : 'link';
-      findings.push({
-        message: `wardley-beta ${ref.kind} \`${ref.name}\` is not a declared component or anchor; ${major >= 13 ? `mermaid 13 drops the ${dropped} and only warns about it` : `Mermaid drops the ${dropped} silently rather than reporting an error`}.`,
-        line: ref.line,
-      });
-    }
-
-    return findings;
-  },
-};
 
 // Anchors are not candidates: a user-need marker with no dependency drawn from
 // it is normal, so including them would fire on correct maps. Pipeline members

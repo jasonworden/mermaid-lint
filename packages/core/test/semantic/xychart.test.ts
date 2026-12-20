@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RULE_DEFAULTS } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
 import { block } from './helpers.js';
-import { only, only12 } from './helpers.js';
+import { only } from './helpers.js';
 
 describe('experimental diagram-specific rules', () => {
   it('flags xychart-beta with series but no x-axis', () => {
@@ -43,25 +43,6 @@ describe('experimental diagram-specific rules', () => {
     expect(only(b, 'xychart-missing-y-axis')).toEqual([]);
   });
 
-  it('flags xychart-beta with axes but no series', () => {
-    const b = block(
-      'xychart-beta\n  x-axis [Jan, Feb, Mar]\n  y-axis "Revenue" 0 --> 10',
-      'xychart-beta',
-    );
-    const warnings = only12(b, 'xychart-no-series');
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0].severity).toBe('warn');
-    expect(warnings[0].message).toContain('no data series');
-  });
-
-  it('does not flag xychart-beta when it has a series', () => {
-    const b = block(
-      'xychart-beta\n  x-axis [Jan, Feb, Mar]\n  y-axis "Revenue" 0 --> 10\n  line [1, 2, 3]',
-      'xychart-beta',
-    );
-    expect(only12(b, 'xychart-no-series')).toEqual([]);
-  });
-
   it('flags xychart-beta when a series length does not match the categorical x-axis', () => {
     const b = block(
       'xychart-beta\n  x-axis [Jan, Feb, Mar]\n  y-axis "Revenue" 0 --> 10\n  line [1, 2]',
@@ -97,19 +78,7 @@ describe('xychart-beta rules', () => {
     const b = xychartBlock(
       'xychart-beta\n  x-axis [Jan, Feb]\n  bar [10, 20]\n  line [12, 18]',
     );
-    expect(only12(b, 'xychart-no-series')).toEqual([]);
     expect(only(b, 'xychart-series-length-mismatch')).toEqual([]);
-  });
-
-  it('flags an xychart-beta with no bar or line series rows', () => {
-    const b = xychartBlock(
-      'xychart-beta\n  title "Quarterly Revenue"\n  x-axis [Q1, Q2]',
-    );
-    const warnings = only12(b, 'xychart-no-series');
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0].severity).toBe('warn');
-    expect(warnings[0].message).toContain('renders no data');
-    expect(warnings[0].line).toBe(1);
   });
 
   it('flags a categorical series whose item count does not match the x-axis labels', () => {
@@ -130,9 +99,9 @@ describe('xychart-beta rules', () => {
 
   it('respects suppression directives and rule-off configuration', () => {
     const suppressed = xychartBlock(
-      'xychart-beta\n  %% mermaid-lint-disable-diagram xychart-no-series: legacy suppression test\n  x-axis [Jan, Feb]',
+      'xychart-beta\n  %% mermaid-lint-disable-diagram xychart-series-length-mismatch: legacy suppression test\n  x-axis [Jan, Feb]\n  line [1]',
     );
-    expect(only12(suppressed, 'xychart-no-series')).toEqual([]);
+    expect(only(suppressed, 'xychart-series-length-mismatch')).toEqual([]);
 
     const b = xychartBlock('xychart-beta\n  x-axis [Jan, Feb]\n  line [1]');
     const rules: ResolvedRules = {
@@ -140,16 +109,5 @@ describe('xychart-beta rules', () => {
       'xychart-series-length-mismatch': 'off',
     };
     expect(only(b, 'xychart-series-length-mismatch', rules)).toEqual([]);
-  });
-
-  // mermaid 13 rejects this diagram itself ("No Plot to render"), so the
-  // syntax error is the report there; the rule holds on mermaid 12 alone.
-  it('leaves a chart with no series to mermaid 13', () => {
-    const b = block(
-      'xychart-beta\n  x-axis [Jan, Feb, Mar]\n  y-axis "Revenue" 0 --> 10',
-      'xychart-beta',
-    );
-    expect(only(b, 'xychart-no-series')).toEqual([]);
-    expect(only12(b, 'xychart-no-series')).toHaveLength(1);
   });
 });

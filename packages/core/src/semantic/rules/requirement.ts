@@ -169,28 +169,3 @@ export const requirementDuplicateId: Rule = {
     return findings;
   },
 };
-
-export const requirementUndefinedReference: Rule = {
-  id: 'requirement-undefined-reference',
-  appliesTo: (block) => block.type === 'requirementDiagram',
-  evaluate: ({ lines }) => {
-    const parsed = parseRequirementDiagram(lines);
-    const definedNames = new Set(
-      parsed.definitions.map((definition) => definition.name),
-    );
-    const findings: RuleFinding[] = [];
-
-    for (const relationship of parsed.relationships) {
-      for (const endpoint of relationship.endpoints) {
-        if (!definedNames.has(endpoint)) {
-          findings.push({
-            message: `relationship endpoint \`${endpoint}\` does not match any defined requirement or element name.`,
-            line: relationship.line,
-          });
-        }
-      }
-    }
-
-    return findings;
-  },
-};

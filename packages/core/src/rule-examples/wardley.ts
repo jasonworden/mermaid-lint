@@ -1,25 +1,6 @@
 import type { RuleExample, RuleId } from '../rules.js';
 
 export const wardleyExamples = {
-  'wardley-undefined-component': {
-    incorrect: `wardley-beta
-    title Tea shop
-    anchor Customer [0.95, 0.63]
-    component Cup of tea [0.79, 0.61]
-    component Kettle [0.43, 0.35]
-    Customer -> Cup of tea
-    Cup of tea -> Kettle
-    Kettle -> Power`,
-    correct: `wardley-beta
-    title Tea shop
-    anchor Customer [0.95, 0.63]
-    component Cup of tea [0.79, 0.61]
-    component Kettle [0.43, 0.35]
-    component Power [0.10, 0.90]
-    Customer -> Cup of tea
-    Cup of tea -> Kettle
-    Kettle -> Power`,
-  },
   'wardley-orphan-component': {
     incorrect: `wardley-beta
     title Tea shop

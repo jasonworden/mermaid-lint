@@ -12,9 +12,8 @@ import { locateHeader } from './header.js';
  * whose frontmatter is preceded by anything — or whose frontmatter is never
  * closed — leaves `---` as the header and returns it verbatim. That makes
  * `'---'` mean exactly "frontmatter present but misplaced or unterminated",
- * which is what the `frontmatter-must-be-first` rule gates on. Widening the
- * skip to scan past a misplaced block would disable that rule, so this is a
- * contract, not an accident — `type-detect.test.ts` pins it.
+ * and `type-detect.test.ts` pins it. (mermaid itself reads frontmatter that
+ * only comments or blank lines precede.)
  *
  * @param body - Raw diagram source.
  * @returns The diagram-type keyword, `'---'` for misplaced or unterminated

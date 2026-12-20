@@ -12,7 +12,6 @@ import { blockLabelledEdgeStart, blockNoBlocks } from './rules/block.js';
 import {
   c4DuplicateId,
   c4UndefinedElementStyle,
-  c4UndefinedRelationshipEndpoint,
   c4UndefinedRelationshipStyleEndpoint,
 } from './rules/c4.js';
 import { classDuplicateClass, noDuplicateMethods } from './rules/class.js';
@@ -22,10 +21,7 @@ import {
   erDuplicateEntity,
   erStandaloneEntity,
 } from './rules/er.js';
-import {
-  eventmodelingInvalidFlow,
-  eventmodelingUndefinedFrame,
-} from './rules/eventmodeling.js';
+import { eventmodelingInvalidFlow } from './rules/eventmodeling.js';
 import {
   agentflowNodeSharesFlowId,
   duplicateIds,
@@ -46,7 +42,6 @@ import {
 import {
   clickTargetNotFound,
   directionTextDropsLine,
-  frontmatterMustBeFirst,
   keywordCaseIgnored,
   noExperimental,
   preferFlowchart,
@@ -86,7 +81,6 @@ import {
 import { packetEmptyLabels, packetNoFields } from './rules/packet.js';
 import { pieDuplicateLabel, pieNoData, pieZeroValue } from './rules/pie.js';
 import {
-  quadrantColorWithoutHash,
   quadrantDuplicatePoint,
   quadrantDuplicateQuadrant,
   quadrantMissingXAxis,
@@ -99,17 +93,11 @@ import {
   radarMinAboveMax,
   radarNoCurves,
 } from './rules/radar.js';
-import { railroadDuplicateRule } from './rules/railroad.js';
 import {
   requirementDuplicateId,
   requirementDuplicateName,
-  requirementUndefinedReference,
 } from './rules/requirement.js';
-import {
-  sankeyDuplicateLink,
-  sankeyNonPositiveValue,
-  sankeySelfLoop,
-} from './rules/sankey.js';
+import { sankeyDuplicateLink, sankeyNonPositiveValue } from './rules/sankey.js';
 import {
   noActivateWithoutDeactivate,
   preferExplicitParticipants,
@@ -136,9 +124,6 @@ import {
 } from './rules/treemap.js';
 import { treeviewDuplicateSibling, treeviewNoNodes } from './rules/treeview.js';
 import {
-  vennDuplicateSet,
-  vennDuplicateUnion,
-  vennNoSets,
   vennNonPositiveSize,
   vennSelfUnion,
   vennSingleSet,
@@ -148,12 +133,10 @@ import {
   wardleyMixedCoordinateScale,
   wardleyNoComponents,
   wardleyOrphanComponent,
-  wardleyUndefinedComponent,
 } from './rules/wardley.js';
 import {
   xychartMissingXAxis,
   xychartMissingYAxis,
-  xychartNoSeries,
   xychartSeriesLengthMismatch,
 } from './rules/xychart.js';
 import { yamlFoldedLineBreak } from './rules/yaml.js';
@@ -168,13 +151,11 @@ import type { Rule } from './types.js';
 export const RULES: Rule[] = [
   // First: "this will not render at all" outranks any finding about the
   // diagram's contents.
-  frontmatterMustBeFirst,
   preferFlowchart,
   requireDirection,
   noExperimental,
   xychartMissingXAxis,
   xychartMissingYAxis,
-  xychartNoSeries,
   xychartSeriesLengthMismatch,
   radarNoCurves,
   radarCurveLengthMismatch,
@@ -185,7 +166,6 @@ export const RULES: Rule[] = [
   treemapBranchWithValue,
   sankeyNonPositiveValue,
   sankeyDuplicateLink,
-  sankeySelfLoop,
   blockNoBlocks,
   packetNoFields,
   packetEmptyLabels,
@@ -215,7 +195,6 @@ export const RULES: Rule[] = [
   erStandaloneEntity,
   requirementDuplicateName,
   requirementDuplicateId,
-  requirementUndefinedReference,
   ganttDuplicateTaskId,
   ganttUndefinedDependency,
   ganttEmptySection,
@@ -238,26 +217,20 @@ export const RULES: Rule[] = [
   quadrantMissingYAxis,
   quadrantDuplicateQuadrant,
   c4DuplicateId,
-  c4UndefinedRelationshipEndpoint,
   c4UndefinedElementStyle,
   c4UndefinedRelationshipStyleEndpoint,
-  wardleyUndefinedComponent,
   wardleyOrphanComponent,
   wardleyNoComponents,
   wardleyMixedCoordinateScale,
   wardleyDuplicateComponent,
-  eventmodelingUndefinedFrame,
   eventmodelingInvalidFlow,
   kanbanDuplicateColumn,
   kanbanDuplicateTaskId,
   kanbanEmptyColumn,
   kanbanNoColumns,
-  vennDuplicateSet,
   vennNonPositiveSize,
   vennSingleSet,
   vennSelfUnion,
-  vennNoSets,
-  vennDuplicateUnion,
   treeviewNoNodes,
   treeviewDuplicateSibling,
   ishikawaNoCauses,
@@ -265,7 +238,6 @@ export const RULES: Rule[] = [
   ishikawaDeepNesting,
   ishikawaDuplicateSibling,
   clickTargetNotFound,
-  railroadDuplicateRule,
   zenumlLateAlias,
   zenumlEmptyGroup,
   zenumlRedeclaredParticipant,
@@ -288,5 +260,4 @@ export const RULES: Rule[] = [
   settingReplaced,
   radarMinAboveMax,
   blockLabelledEdgeStart,
-  quadrantColorWithoutHash,
 ];

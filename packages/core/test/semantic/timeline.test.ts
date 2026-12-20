@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { block } from './helpers.js';
-import { only, only12 } from './helpers.js';
+import { only } from './helpers.js';
 
 describe('timeline-empty-section rule', () => {
   function timelineBlock(body: string): Block {
@@ -52,14 +52,11 @@ describe('timeline-empty-event rule', () => {
 
   // mermaid 12 and 13 read a line ending in `:` as going on: the next line
   // becomes more events of this period, and its own period is lost.
-  it('says a trailing colon swallows the next line, on both majors', () => {
+  it('says a trailing colon swallows the next line', () => {
     const b = timelineBlock(
       'timeline\n  2019 : Prototype built :\n  2021 : Public launch',
     );
-    for (const [finding] of [
-      only(b, 'timeline-empty-event'),
-      only12(b, 'timeline-empty-event'),
-    ]) {
+    for (const [finding] of [only(b, 'timeline-empty-event')]) {
       expect(finding.line).toBe(2);
       expect(finding.message).toContain(
         'mermaid reads line 3 as more events of this period',
@@ -127,7 +124,6 @@ describe('timeline-empty-event rule', () => {
     ]) {
       const b = timelineBlock(body);
       expect(only(b, 'timeline-empty-event'), body).toEqual([]);
-      expect(only12(b, 'timeline-empty-event'), body).toEqual([]);
     }
   });
 

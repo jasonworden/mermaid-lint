@@ -25,10 +25,8 @@ export default {
   semantic: true,
 
   // Per-rule severity ('off' | 'warn' | 'error'), layered over the defaults.
-  // Most rules default to 'warn'; 'duplicate-ids' and
-  // 'frontmatter-must-be-first' default to 'error' (the latter is 'off' on
-  // mermaid 13, the default, and on only where set here; so are seven rules
-  // whose defects mermaid 13 reports itself, as `mermaid/<CODE>`).
+  // Most rules default to 'warn'; 'duplicate-ids' defaults to 'error', and a
+  // few to 'off'.
   rules: {
     'prefer-flowchart': 'warn',  // legacy `graph` keyword → prefer `flowchart`
     'require-direction': 'warn', // `flowchart`/`graph` with no direction (defaults to TD)
@@ -92,7 +90,13 @@ accepted, since a newer mermaid 13 may add codes; a malformed one
 
 A key that names a rule a release removed is not an error. The CLI prints a
 `config warning:` line on stderr that says when the rule was removed and why,
-and the entry does nothing.
+and the entry does nothing. With `"venn-no-sets": "error"`, say:
+
+```text
+config warning: rules names "venn-no-sets": rule "venn-no-sets" was removed in 0.84.0 because mermaid warns about a diagram with no sets itself; `mermaid/VENN_EMPTY` reports it now; delete the entry
+```
+
+[Removed rules](semantic-rules.md#removed-rules) lists them all.
 
 `fmt.indent` (1 to 8 spaces, or `"tab"`; default `4`) is one indentation
 level for `mermaid-lint fmt`, and for everything that formats through it: the

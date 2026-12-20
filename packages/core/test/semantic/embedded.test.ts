@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RULE_DEFAULTS, type ResolvedRules } from '../../src/rules.js';
 import { findEmbeddedDiagrams } from '../../src/semantic/embedded.js';
 import { checkSemantics } from '../../src/semantic/index.js';
-import { block, only, only12 } from './helpers.js';
+import { block, only } from './helpers.js';
 
 /**
  * A flowchart with `depth` blocks nested one in another and a pie with a
@@ -405,16 +405,10 @@ describe('embedded-config-ignored rule', () => {
     }
   });
 
-  it('does not run outside an embedded diagram, nor on mermaid 12', () => {
+  it('does not run outside an embedded diagram', () => {
     expect(
       only(
         block('%%{init: {"theme": "dark"}}%%\npie\n  "x" : 1', 'pie'),
-        'embedded-config-ignored',
-      ),
-    ).toEqual([]);
-    expect(
-      only12(
-        host('%%{init: {"theme": "dark"}}%%\npie\n  "x" : 1'),
         'embedded-config-ignored',
       ),
     ).toEqual([]);

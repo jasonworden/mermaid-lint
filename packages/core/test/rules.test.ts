@@ -3,7 +3,6 @@ import {
   ALL_RULE_IDS,
   RULE_DEFAULTS,
   type ResolvedRules,
-  defaultSeverityOn,
   effectiveRules,
   explainRule,
   isMermaidWarningId,
@@ -12,26 +11,8 @@ import {
   mermaidWarningSeverity,
   resolveRules,
   ruleDocsUrl,
-  severityOn,
 } from '../src/rules.js';
-import {
-  coversMermaidWarnings,
-  overlappingMermaidWarnings,
-} from '../src/validate13.js';
-
-/**
- * The rules `off` by default on mermaid 13 because mermaid 13 reports every
- * line each reports itself (`test/mermaid-warning-coverage.test.ts`).
- */
-const REPORTED_BY_MERMAID_13 = [
-  'venn-no-sets',
-  'venn-duplicate-set',
-  'venn-duplicate-union',
-  'wardley-undefined-component',
-  'eventmodeling-undefined-frame',
-  'requirement-undefined-reference',
-  'railroad-duplicate-rule',
-] as const;
+import { coversMermaidWarnings } from '../src/validate13.js';
 
 describe('isRuleSeverity', () => {
   it('accepts the three valid severities', () => {
@@ -169,7 +150,6 @@ describe('resolveRules', () => {
     expect(RULE_DEFAULTS['gantt-empty-section']).toBe('warn');
     expect(RULE_DEFAULTS['requirement-duplicate-name']).toBe('warn');
     expect(RULE_DEFAULTS['requirement-duplicate-id']).toBe('warn');
-    expect(RULE_DEFAULTS['requirement-undefined-reference']).toBe('warn');
     expect(RULE_DEFAULTS['journey-empty-section']).toBe('warn');
     expect(RULE_DEFAULTS['journey-score-out-of-range']).toBe('warn');
     expect(RULE_DEFAULTS['journey-task-without-actor']).toBe('warn');
@@ -190,15 +170,12 @@ describe('resolveRules', () => {
     expect(RULE_DEFAULTS['quadrant-duplicate-quadrant']).toBe('warn');
     expect(RULE_DEFAULTS['xychart-missing-x-axis']).toBe('warn');
     expect(RULE_DEFAULTS['xychart-missing-y-axis']).toBe('warn');
-    expect(RULE_DEFAULTS['xychart-no-series']).toBe('warn');
     expect(RULE_DEFAULTS['xychart-series-length-mismatch']).toBe('warn');
     expect(RULE_DEFAULTS['sankey-non-positive-value']).toBe('warn');
-    expect(RULE_DEFAULTS['sankey-self-loop']).toBe('warn');
     expect(RULE_DEFAULTS['block-no-blocks']).toBe('warn');
     expect(RULE_DEFAULTS['packet-no-fields']).toBe('warn');
     expect(RULE_DEFAULTS['architecture-no-elements']).toBe('warn');
     expect(RULE_DEFAULTS['c4-duplicate-id']).toBe('warn');
-    expect(RULE_DEFAULTS['c4-undefined-relationship-endpoint']).toBe('warn');
     expect(RULE_DEFAULTS['c4-undefined-element-style']).toBe('warn');
     expect(RULE_DEFAULTS['c4-undefined-relationship-style-endpoint']).toBe(
       'warn',
@@ -224,130 +201,46 @@ describe('resolveRules', () => {
   });
 });
 
-describe('a rule that is off by default on one major', () => {
-  it('is frontmatter-must-be-first, and the rules mermaid 13 reports itself, off by default on mermaid 13', () => {
-    expect(
-      ALL_RULE_IDS.filter(
-        (id) => defaultSeverityOn(id, 13) !== RULE_DEFAULTS[id],
-      ).sort(),
-    ).toEqual(['frontmatter-must-be-first', ...REPORTED_BY_MERMAID_13].sort());
-    expect(defaultSeverityOn('frontmatter-must-be-first', 13)).toBe('off');
-    expect(defaultSeverityOn('frontmatter-must-be-first', 12)).toBe('error');
-    expect(defaultSeverityOn('duplicate-ids', 13)).toBe('error');
-    for (const id of REPORTED_BY_MERMAID_13) {
-      expect(defaultSeverityOn(id, 13), id).toBe('off');
-      expect(defaultSeverityOn(id, 12), id).toBe(RULE_DEFAULTS[id]);
-    }
-  });
-
-  it('names, for a rule mermaid 13 reports itself, every code that does', () => {
-    // frontmatter-must-be-first is no defect on 13, so no code reports it.
-    expect(overlappingMermaidWarnings('frontmatter-must-be-first')).toEqual([]);
-    for (const id of REPORTED_BY_MERMAID_13) {
-      const codes = overlappingMermaidWarnings(id);
-      expect(codes.length, id).toBeGreaterThan(0);
-      const named = [
-        ...explainRule(id).description.matchAll(/`(mermaid\/[A-Z0-9_]+)`/g),
-      ].map((m) => m[1]);
-      expect([...named].sort(), id).toEqual([...codes].sort());
-      expect(explainRule(id).description, id).toContain(
-        'so the rule is off by default there',
-      );
-    }
-  });
-
-  it('says which rules stand in for a mermaid warning, positioned or rangeless', () => {
+describe('a rule that stands in for a mermaid warning', () => {
+  it('is named as such, positioned or rangeless', () => {
     expect(coversMermaidWarnings('pie-duplicate-label')).toBe(true);
     // RANGELESS_OVERLAPS only: the render check's warning with no position.
     expect(coversMermaidWarnings('journey-score-out-of-range')).toBe(true);
-    expect(overlappingMermaidWarnings('journey-score-out-of-range')).toEqual(
-      [],
-    );
     expect(coversMermaidWarnings('no-self-loop')).toBe(false);
   });
+});
 
-  it('is explained as such', () => {
-    const explained = explainRule('frontmatter-must-be-first');
-    expect(explained).toMatchObject({
-      defaultSeverity: 'error',
-      offByDefaultOn: [13],
-    });
-    expect(explained).not.toHaveProperty('majors');
-    expect(explained.description).toContain('off by default on mermaid 13');
-    // Every other rule leaves the field out.
-    expect(explainRule('duplicate-ids')).not.toHaveProperty('offByDefaultOn');
+describe('one default per rule', () => {
+  it('explains a rule with no per-major field', () => {
+    for (const id of ALL_RULE_IDS) {
+      const explained = explainRule(id);
+      expect(explained, id).not.toHaveProperty('majors');
+      expect(explained, id).not.toHaveProperty('offByDefaultOn');
+      expect(explained.defaultSeverity, id).toBe(RULE_DEFAULTS[id]);
+    }
   });
 
-  describe('runs when the rules map asks for it, however it was built', () => {
-    const FM = 'frontmatter-must-be-first';
-    const on13 = (rules: ResolvedRules) => severityOn(rules, FM, 13);
-
-    it('stays off on 13 under the defaults', () => {
-      expect(on13(RULE_DEFAULTS)).toBe('off');
-      expect(on13(resolveRules())).toBe('off');
-      expect(on13(resolveRules({ rules: { 'duplicate-ids': 'warn' } }))).toBe(
-        'off',
-      );
-      expect(severityOn(resolveRules(), FM, 12)).toBe('error');
-    });
-
-    it('turns on at any severity through resolveRules, the 12 default included', () => {
-      expect(on13(resolveRules({ rules: { [FM]: 'error' } }))).toBe('error');
-      expect(on13(resolveRules({ rules: { [FM]: 'warn' } }))).toBe('warn');
-      expect(on13(resolveRules({ rules: { [FM]: 'off' } }))).toBe('off');
-    });
-
-    it('reads a hand-built map literally', () => {
-      const allError = Object.fromEntries(
-        ALL_RULE_IDS.map((id) => [id, 'error']),
-      ) as ResolvedRules;
-      expect(on13(allError)).toBe('error');
-      expect(on13({ ...RULE_DEFAULTS, [FM]: 'error' })).toBe('error');
-      expect(on13({ ...RULE_DEFAULTS, [FM]: 'warn' })).toBe('warn');
-      expect(on13({ ...RULE_DEFAULTS, [FM]: 'off' })).toBe('off');
-      // A spread copy loses the record, so it holds the 12 default literally.
-      expect(on13({ ...RULE_DEFAULTS })).toBe('error');
-    });
-
-    it('turns on when a resolved map is changed afterwards', () => {
-      const rules = resolveRules();
-      rules[FM] = 'warn';
-      expect(on13(rules)).toBe('warn');
-    });
-
-    it('keeps the record out of equality and JSON', () => {
-      expect(resolveRules()).toEqual({ ...RULE_DEFAULTS });
-      expect(JSON.stringify(RULE_DEFAULTS)).toBe(
-        JSON.stringify({ ...RULE_DEFAULTS }),
-      );
-    });
+  it('reads any rules map literally, however it was built', () => {
+    const viaResolve = resolveRules({ rules: { 'no-orphan-nodes': 'warn' } });
+    const byHand: ResolvedRules = {
+      ...RULE_DEFAULTS,
+      'no-orphan-nodes': 'warn',
+    };
+    expect(viaResolve).toEqual(byHand);
+    expect(effectiveRules(viaResolve)).toEqual(effectiveRules(byHand));
+    expect(resolveRules()).toEqual({ ...RULE_DEFAULTS });
   });
 });
 
 describe('effectiveRules', () => {
-  const FM = 'frontmatter-must-be-first';
-
-  it('tells apart maps whose entries are equal but lint differently', () => {
-    const plain = resolveRules();
-    const named = resolveRules({ rules: { [FM]: 'error' } });
-    // The entries match; only the hidden record of named rules differs.
-    expect(JSON.stringify(named)).toBe(JSON.stringify(plain));
-    expect(JSON.stringify(effectiveRules(named))).not.toBe(
-      JSON.stringify(effectiveRules(plain)),
-    );
-    expect(effectiveRules(plain)[13][FM]).toBe('off');
-    expect(effectiveRules(named)[13][FM]).toBe('error');
-    expect(effectiveRules(plain)[12][FM]).toBe('error');
-  });
-
   it("holds each code's own setting, so changing one changes the result", () => {
     const id = 'mermaid/STYLE_UNKNOWN_NODE';
     const off = effectiveRules(resolveRules({ rules: { [id]: 'off' } }));
     const error = effectiveRules(resolveRules({ rules: { [id]: 'error' } }));
-    expect(off[13][id]).toBe('off');
-    expect(error[13][id]).toBe('error');
+    expect(off[id]).toBe('off');
+    expect(error[id]).toBe('error');
     expect(JSON.stringify(off)).not.toBe(JSON.stringify(error));
-    expect(effectiveRules(resolveRules())[13]).not.toHaveProperty([id]);
+    expect(effectiveRules(resolveRules())).not.toHaveProperty([id]);
     // Sorted, so two configs naming the same codes agree.
     const a = resolveRules({
       rules: { 'mermaid/B': 'off', 'mermaid/A': 'off' },
@@ -360,15 +253,18 @@ describe('effectiveRules', () => {
     );
   });
 
-  it('gives each major a severity for every rule, as severityOn does', () => {
+  it('gives a severity for every rule, in rule order', () => {
     const rules = resolveRules({ rules: { 'duplicate-ids': 'warn' } });
     const effective = effectiveRules(rules);
-    expect(Object.keys(effective)).toEqual(['12', '13']);
-    for (const major of [12, 13] as const) {
-      expect(Object.keys(effective[major])).toEqual(ALL_RULE_IDS);
-      for (const id of ALL_RULE_IDS) {
-        expect(effective[major][id]).toBe(severityOn(rules, id, major));
-      }
-    }
+    expect(Object.keys(effective)).toEqual(ALL_RULE_IDS);
+    for (const id of ALL_RULE_IDS) expect(effective[id]).toBe(rules[id]);
+    // Key order is the rules', not the map's, so two maps that lint alike
+    // serialize alike.
+    const reversed = Object.fromEntries(
+      Object.entries(rules).reverse(),
+    ) as ResolvedRules;
+    expect(JSON.stringify(effectiveRules(reversed))).toBe(
+      JSON.stringify(effective),
+    );
   });
 });

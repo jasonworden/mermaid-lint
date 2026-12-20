@@ -638,8 +638,8 @@ describe('agentflow-node-shares-flow-id rule', () => {
 
 describe('node-in-two-containers rule', () => {
   const rule = 'node-in-two-containers';
-  const find = (body: string, type = 'flowchart', major = 13) =>
-    only(block(body, type), rule, undefined, major);
+  const find = (body: string, type = 'flowchart') =>
+    only(block(body, type), rule);
   const twice =
     'flowchart TD\n  subgraph a\n    A\n  end\n  subgraph b\n    A\n  end';
 
@@ -728,6 +728,5 @@ describe('node-in-two-containers rule', () => {
     expect(
       find(`---\ntitle: subgraph a\n---\n${twice}`).map((x) => x.line),
     ).toEqual([9]);
-    expect(find(twice, 'flowchart', 12)).toHaveLength(1);
   });
 });

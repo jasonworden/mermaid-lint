@@ -133,7 +133,8 @@ describe('lintDocumentSync', () => {
       [1, 'no-experimental'],
       [2, 'mermaid/VENN_INVALID_SIZE'],
     ]);
-    // Off by default on mermaid 13, which reports the repeat itself.
+    // mermaid reports a repeated set itself; a directive for the code
+    // suppresses it.
     const repeated = 'venn-beta\n  set A\n  set B\n  set A\n';
     expect(
       all(await both('a.mmd', repeated)).map((d) => [d.line, d.ruleId]),
@@ -141,27 +142,11 @@ describe('lintDocumentSync', () => {
       [1, 'no-experimental'],
       [4, 'mermaid/VENN_DUPLICATE'],
     ]);
-    const turnedOn = resolveRules({ rules: { 'venn-duplicate-set': 'warn' } });
-    expect(
-      all(await both('a.mmd', repeated, undefined, turnedOn)).map((d) => [
-        d.line,
-        d.ruleId,
-      ]),
-    ).toEqual([
-      [1, 'no-experimental'],
-      [4, 'venn-duplicate-set'],
-    ]);
     const suppressed =
-      'venn-beta\n  set A\n  set B\n  %% mermaid-lint-disable-next-line venn-duplicate-set: on purpose\n  set A\n';
+      'venn-beta\n  set A\n  set B\n  %% mermaid-lint-disable-next-line mermaid/VENN_DUPLICATE: on purpose\n  set A\n';
     expect(
-      all(await both('a.mmd', suppressed, undefined, turnedOn)).map((d) => [
-        d.line,
-        d.ruleId,
-      ]),
-    ).toEqual([
-      [1, 'no-experimental'],
-      [5, 'mermaid/VENN_DUPLICATE'],
-    ]);
+      all(await both('a.mmd', suppressed)).map((d) => [d.line, d.ruleId]),
+    ).toEqual([[1, 'no-experimental']]);
   });
 
   it('honors a diagram directive on a syntax error', async () => {
@@ -284,10 +269,9 @@ describe('lintDocumentSync', () => {
     expect(all(r).some((d) => d.message.includes('not checked'))).toBe(false);
   });
 
-  // `frontmatter-must-be-first` is off by default on mermaid 13 (13 reads the
-  // frontmatter and draws the diagram), so on 13 neither path reports it. A
-  // stub 13 that rejects the `---` line, as 12 does, holds both paths to the
-  // syntax error alone.
+  // mermaid 13 reads frontmatter below a comment and draws the diagram, so
+  // neither path reports it. A stub 13 that rejects the `---` line, as 12
+  // did, holds both paths to the syntax error alone.
   it('reports only the syntax error for misplaced frontmatter a mermaid 13 rejects', async () => {
     const stub = await makeStubMermaid13Project(`function check(text) {
   if (text.includes('%% a note'))
@@ -325,7 +309,7 @@ export function createMermaid() {
     const r = await both('doc.md', text, undefined, undefined, via);
     expect(all(r).map((d) => [d.line, d.ruleId])).toEqual([[5, 'mermaid']]);
 
-    // The real mermaid 13 accepts it, and the rule is off by default there.
+    // The real mermaid 13 accepts it, and no rule reports the placement.
     const real = await both('doc.md', text);
     expect(all(real)).toEqual([]);
   });
@@ -379,38 +363,18 @@ describe('mermaid 13 warnings, one finding per occurrence', () => {
     ]);
   });
 
-  it('drops both venn repeats where the venn rules report them, and reports the set repeat with its rule off', async () => {
+  it('reports both venn repeats, the union and the set', async () => {
     const body =
       'venn-beta\n  set A\n  set B\n  union A,B\n  union A,B\n  set A\n';
-    // Both rules are off by default on mermaid 13: mermaid reports each.
     expect(
-      (await inBoth(body, ours())).map(([line, , id]) => [line, id]),
+      (await inBoth(body, ours())).map(([line, col, id, message]) => [
+        line,
+        col,
+        id,
+        message,
+      ]),
     ).toEqual([
-      [5, 'mermaid/VENN_DUPLICATE'],
-      [6, 'mermaid/VENN_DUPLICATE'],
-    ]);
-    const on = (...ids: string[]) =>
-      resolveRules({
-        rules: {
-          'require-acc-title': 'off',
-          'no-experimental': 'off',
-          ...Object.fromEntries(ids.map((id) => [id, 'warn'])),
-        },
-      });
-    expect(
-      (
-        await inBoth(body, on('venn-duplicate-set', 'venn-duplicate-union'))
-      ).map(([line, , id]) => [line, id]),
-    ).toEqual([
-      [5, 'venn-duplicate-union'],
-      [6, 'venn-duplicate-set'],
-    ]);
-    expect(
-      (await inBoth(body, on('venn-duplicate-union'))).map(
-        ([line, col, id, message]) => [line, col, id, message],
-      ),
-    ).toEqual([
-      [5, 1, 'venn-duplicate-union', expect.any(String)],
+      [5, 3, 'mermaid/VENN_DUPLICATE', expect.any(String)],
       [6, 3, 'mermaid/VENN_DUPLICATE', 'Also repeated: `set A`.'],
     ]);
   });
@@ -418,7 +382,7 @@ describe('mermaid 13 warnings, one finding per occurrence', () => {
   it('reports every dropped wardley link, each on its line', async () => {
     const body =
       'wardley-beta\ntitle T\ncomponent A [0.5, 0.5]\nA -> Ghost\nA -> Phantom\n';
-    expect(await inBoth(body, ours('wardley-undefined-component'))).toEqual([
+    expect(await inBoth(body, ours())).toEqual([
       [
         4,
         1,
@@ -439,9 +403,11 @@ describe('mermaid 13 warnings, one finding per occurrence', () => {
     // the first declarations at lines 2 and 3.
     const body = 'venn-beta\n  set A\n  set B\n  set A\n  set B\n';
     expect(
-      (await inBoth(body, ours('venn-duplicate-set'))).map(
-        ([line, , id, message]) => [line, id, message],
-      ),
+      (await inBoth(body, ours())).map(([line, , id, message]) => [
+        line,
+        id,
+        message,
+      ]),
     ).toEqual([
       [4, 'mermaid/VENN_DUPLICATE', expect.stringContaining('more than once')],
       [5, 'mermaid/VENN_DUPLICATE', 'Also repeated: `set B`.'],
@@ -491,9 +457,11 @@ describe('mermaid 13 warnings, one finding per occurrence', () => {
     const wardley =
       'wardley-beta\ntitle T\ncomponent A [0.5, 0.5]\nA -> Ghost\nA -> Phantom\n';
     expect(
-      (await inBoth(wardley, ours('wardley-undefined-component'))).map(
-        ([line, , id, message]) => [line, id, message],
-      ),
+      (await inBoth(wardley, ours())).map(([line, , id, message]) => [
+        line,
+        id,
+        message,
+      ]),
     ).toEqual([
       [
         4,

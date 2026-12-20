@@ -12,7 +12,6 @@ import {
   fixBlockBody,
   formatText,
   isMermaidSetting,
-  mermaidMajorOf,
   mermaidSource,
   parseFileDirectives,
   resolveRules,
@@ -214,7 +213,6 @@ const reporter: TextlintRuleReporter<Options> = (context, options = {}) => {
           // on in `rules`, at `error` unless `strict`, and not suppressed.
           const fixedBody = fixBlockBody(body, {
             rules: resolved,
-            major: mermaidMajorOf(mermaid),
             errorsOnly: !strict,
             fileDirectives,
           });

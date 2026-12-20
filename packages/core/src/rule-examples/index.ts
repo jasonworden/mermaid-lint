@@ -20,7 +20,6 @@ import { packetExamples } from './packet.js';
 import { pieExamples } from './pie.js';
 import { quadrantExamples } from './quadrant.js';
 import { radarExamples } from './radar.js';
-import { railroadExamples } from './railroad.js';
 import { requirementExamples } from './requirement.js';
 import { sankeyExamples } from './sankey.js';
 import { sequenceExamples } from './sequence.js';
@@ -77,7 +76,6 @@ const GROUPS: readonly [
   ['ishikawa', 'Ishikawa diagram', ishikawaExamples],
   ['wardley', 'Wardley map', wardleyExamples],
   ['eventmodeling', 'Event modeling', eventmodelingExamples],
-  ['railroad', 'Railroad diagram', railroadExamples],
   ['zenuml', 'ZenUML', zenumlExamples],
   ['yaml', 'YAML', yamlExamples],
   ['embedded', 'Embedded diagrams', embeddedExamples],
@@ -120,7 +118,6 @@ export const RULE_EXAMPLES = {
   ...ishikawaExamples,
   ...wardleyExamples,
   ...eventmodelingExamples,
-  ...railroadExamples,
   ...zenumlExamples,
   ...yamlExamples,
   ...embeddedExamples,
