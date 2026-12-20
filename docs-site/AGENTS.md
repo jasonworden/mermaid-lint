@@ -108,7 +108,10 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `packages/core/src/rules.ts`), so the Rules folder never moves. The Docs
   pages were at the root until they moved under `/docs/`; the
   `_redirects` file `src/content-sync/redirects.ts` writes at build sends the
-  old URLs on, from the manifest, so it needs no edit for a new page.
+  old URLs on, from the manifest, so it needs no edit for a new page. A
+  removed rule's page redirects from core's `REMOVED_RULES`. A Docs page
+  that is deleted or folded into another needs an entry in `MOVED_PAGES`
+  there, so its old URL goes to the page that holds its content now.
 - **The topics are pinned at the top of the sidebar** (`position: sticky` in
   `src/styles/site.css`), so the list scrolls under them. `sidebar-current.ts`
   allows for the pinned block when it decides whether a link is in view.
@@ -308,9 +311,7 @@ must set both attributes; `test/built-site.test.ts` checks every built link.
   drawn by astro-mermaid-kit with that same `mermaid`, so what core accepts
   is what gets drawn. `astro.config.ts` keeps `@mermaid-lint/core` external
   in the prerender build, so core resolves the `mermaid` beside its own file
-  and not this site's. No merman WASM is loaded:
-  it belongs to core's legacy mermaid 12 pipeline, which a browser never
-  reaches.
+  and not this site's.
 
 ## Tests and CI
 

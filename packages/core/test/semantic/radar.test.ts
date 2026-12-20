@@ -186,7 +186,7 @@ describe('radar-min-above-max rule', () => {
     }
   });
 
-  it('reads CRLF, frontmatter and mermaid 12', () => {
+  it('reads CRLF and frontmatter', () => {
     const body = `${base}\n  max 1\n  min 5`;
     expect(find(body.replaceAll('\n', '\r\n'))).toHaveLength(1);
     expect(find(`---\ntitle: x\n---\n${body}`).map((x) => x.line)).toEqual([8]);
@@ -204,10 +204,7 @@ describe('radar-duplicate-axis on a keyed curve', () => {
       'radar-beta curve gives axis "a" more than one value; mermaid draws the first and ignores the rest. Keep one.',
     );
     expect(
-      find(
-        'radar-beta\r\n  axis a, b\r\n  curve c{ a: 1, b: 2, a: 3 }\r\n',
-        12,
-      ),
+      find('radar-beta\r\n  axis a, b\r\n  curve c{ a: 1, b: 2, a: 3 }\r\n'),
     ).toHaveLength(1);
   });
 

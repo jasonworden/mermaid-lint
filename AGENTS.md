@@ -9,16 +9,16 @@ CI runs, and follow the existing patterns in the package you're editing.
 Markdown (and standalone `.mmd` files). It's a **pnpm workspace** monorepo: one
 core engine plus thin adapters that plug it into different linters and editors.
 
-Validation is **mermaid.js itself** (the authoritative parser): by default the
-bundled **mermaid 13**, whose `parse` needs no DOM and gives the verdict and
-the line/col. A project that installs mermaid 12 and sets `"mermaid":
-"project"` runs the **legacy pipeline** instead, which is two-tier: a fast
-Rust/WASM parser ([merman](https://github.com/Latias94/merman)) first, and on
-any error mermaid 12 on jsdom. Separately, semantic checks flag diagrams that
-parse but render wrong (e.g. duplicate node IDs) — these are *warnings*, opt-in
-via `strict`. See [docs/parsing-vs-linting.md](docs/parsing-vs-linting.md) for
-the why, and [docs/mermaid-13.md](docs/mermaid-13.md) for what differs between
-the two.
+Validation is **mermaid.js itself** (the authoritative parser): the bundled
+**mermaid 13**, whose `parse` needs no DOM and gives the verdict and the
+line/col. A project may set `"mermaid": "project"` to lint with its own
+mermaid 13.x instead; nothing else gives a verdict, and a project on mermaid
+12 is refused (0.83.0 is the last release that lints with it). Separately,
+semantic checks flag diagrams that parse but render wrong (e.g. duplicate
+node IDs) — these are *warnings*, opt-in via `strict`. See
+[docs/parsing-vs-linting.md](docs/parsing-vs-linting.md) for the why, and
+[docs/mermaid-version.md](docs/mermaid-version.md) for which mermaid decides
+and what it reports.
 
 ## Packages
 
@@ -29,7 +29,7 @@ the two.
 | `@mermaid-lint/markdownlint` | markdownlint async custom rules — one per check (`mermaid-syntax` + `mermaid-<rule-id>`); `recommended`/`all` bundles. `mermaid-syntax` also emits `fixInfo`, so `markdownlint-cli2 --fix` mechanically corrects blocks (arrows, missing colons) via core's `fixBlockBody`; a rule with a fix (`FIXABLE_RULE_IDS`) attaches its own to its own finding, and only when registered. |
 | `@mermaid-lint/remark` | remark-lint plugin (`strict` + per-rule `rules` options). remark has no lint-fixer API, so autofix ships as a **separate transformer** `remarkMermaidFix` (mutates `Code` node values via core's `fixBlockBody`); takes effect on `remark --output`. |
 | `@mermaid-lint/textlint` | textlint rule (`strict` + per-rule `rules` options); also a **fixer** (`{ linter, fixer }`), so `textlint --fix` mechanically corrects blocks via core's `fixBlockBody` (whole-node `replaceText`). |
-| `@mermaid-lint/eslint-plugin` | ESLint plugin (`packages/eslint`), **a beta and mermaid 13 only**: one ESLint rule per check (`mermaid-lint/syntax` + `mermaid-lint/<rule-id>`), `configs.recommended`/`all`, a `mermaid` language for `.mmd`/`.mermaid`, and rules that read `@eslint/markdown`'s language for Markdown. The user's config awaits `preload()`, which loads core's bundled mermaid 13 (or the project's, with `mermaid: 'project'`); every rule after it validates synchronously with core's `lintDocumentSync`. Published as `<lockstep version>-beta.N` under the npm dist-tag `beta`. No autofix. |
+| `@mermaid-lint/eslint-plugin` | ESLint plugin (`packages/eslint`), **a beta**: one ESLint rule per check (`mermaid-lint/syntax` + `mermaid-lint/<rule-id>`), `configs.recommended`/`all`, a `mermaid` language for `.mmd`/`.mermaid`, and rules that read `@eslint/markdown`'s language for Markdown. The user's config awaits `preload()`, which loads core's bundled mermaid (or the project's, with `mermaid: 'project'`); every rule after it validates synchronously with core's `lintDocumentSync`. Published as `<lockstep version>-beta.N` under the npm dist-tag `beta`. No autofix. |
 | `@mermaid-lint/jest` / `@mermaid-lint/vitest` | Test-runner adapters: `defineMermaidTests` (with `strict`/`rules`) + `lintMermaidFiles`. |
 | `@mermaid-lint/prettier-plugin` | Prettier 3 plugin (`packages/prettier`): declares a `mermaid` language (`.mmd`, alias `mermaid`), so Prettier's Markdown printer hands it every `mermaid` fence. A thin transport over core's `formatBlockBody` / `formatText`, like `fmt` and `format_mermaid`; reads the config as the MCP server does (JavaScript configs off unless `mermaidLintAllowJsConfig`). Tests hold it to the built CLI's `fmt`. |
 | `@mermaid-lint/mcp` | MCP server (`mermaid-lint-mcp` bin, stdio) with `validate_mermaid`, `fix_mermaid`, `format_mermaid`, `tidy_mermaid` and `explain_rule` tools, rule-doc resources and a `tidy_diagram` prompt. A thin transport over core; see [MCP server](#mcp-server-packagesmcp) below. |
@@ -58,7 +58,7 @@ objects. When changing validation behavior, change it in core; the adapters
 should stay lockstep. Note that `remark`/`textlint` rely on the host's own
 CommonMark parser, while `cli`/`markdownlint`/`jest`/`vitest`/`vscode` use
 core's `extractMermaidBlocks`. The ESLint plugin is the one synchronous
-adapter: it calls core's `lintDocumentSync` on a preloaded mermaid 13 (see
+adapter: it calls core's `lintDocumentSync` on a preloaded mermaid (see
 [ESLint plugin](#eslint-plugin-packageseslint) below), with core's extractor
 for Markdown. The Prettier plugin formats rather than lints:
 it is handed each fence's body by Prettier's own Markdown printer and calls
@@ -67,11 +67,11 @@ core's formatter, never the lint adapter.
 ### Core source map (`packages/core/src/`)
 
 - `extract.ts` / `fences.ts` — find Mermaid fenced blocks (CommonMark fences).
-- `mermaid-backend.ts` — the mermaid 13 backend, the only one (#229, #441): core
-  bundles mermaid 13, and `mermaid-source.ts` loads it (or a project's own 13
-  under `"mermaid": "project"`). 13 needs no merman, jsdom, `preprocess.ts` or
-  `explain/`, so **13-only logic stays in that file**; `validate.ts` holds one
-  dispatch line to it. Its error message is mermaid's own `shortMessage`, on
+- `mermaid-backend.ts` — the one backend (#229, #441): core bundles
+  mermaid 13, and `mermaid-source.ts` loads it (or a project's own 13.x under
+  `"mermaid": "project"`). **Everything that reads mermaid's results stays in
+  that file**; `validate.ts` holds the entry points and hands each body to
+  it. Its error message is mermaid's own `shortMessage`, on
   one line; `suggestion` and `fixable` come from `fixBlockBody` for the
   error's line. `hints.ts` adds what mermaid's error lacks and the
   diagram's text shows (`withHint`): the type a mistyped keyword was meant
@@ -79,9 +79,7 @@ core's formatter, never the lint adapter.
   where a missing `end` belongs. It keys on mermaid's error `code`, which
   the error also carries with the end of mermaid's range (`code`, `endLine`,
   `endCol`). Its text helpers are in `suggest.ts`, `shapes.ts` and
-  `diagram-types.ts`, which read source text only and are shared with the
-  legacy `explain/`: a hint for 13 goes in `hints.ts`, never in
-  `explain/`. The warnings mermaid returns for a diagram that parses become
+  `diagram-types.ts`, which read source text only. The warnings mermaid returns for a diagram that parses become
   findings there too (`mermaidWarningFindings`), one per defect, each with
   the id `mermaid/<CODE>` (`isMermaidWarningId` in `rules.ts`), an open set
   that `rules` and directives accept by pattern; `MERMAID_WARNING_OVERLAPS`
@@ -96,10 +94,9 @@ core's formatter, never the lint adapter.
   always on for the synchronous path) also renders a diagram that parses,
   turning a render throw into the syntax error and placing warnings with no
   range at the diagram's first line (`rangelessWarnings`). User-facing notes are in
-  [docs/mermaid-13.md](docs/mermaid-13.md).
+  [docs/mermaid-version.md](docs/mermaid-version.md).
 - `validate.ts` — the entry points every caller uses; each hands the body
-  to `mermaid-backend.ts`. The mermaid 12 pipeline (merman, mermaid 12 on jsdom,
-  `preprocess.ts`, `explain/`) is gone: a project on mermaid 12 under
+  to `mermaid-backend.ts`. A project on mermaid 12 under
   `"mermaid": "project"` is refused by `mermaid-source.ts`, which names
   0.83.0 as the last release that lints with it.
 - `host.ts` — the platform's pieces of the validator (load
@@ -232,20 +229,18 @@ core's formatter, never the lint adapter.
   process and source), and each file then gets one `lintDocumentSync` pass, cached per
   source code object, whatever number of rules is on; each rule reports the
   diagnostics carrying its own rule id. No validation, extraction or rule
-  logic lives in the package: a behavior change goes in core, and 13-only
-  logic in `mermaid-backend.ts`.
-- **mermaid 13 only, never a silent pass.** `preload()` loads core's bundled
-  mermaid 13 by default, so a project needs no `mermaid` (an optional peer
+  logic lives in the package: a behavior change goes in core.
+- **Never a silent pass.** `preload()` loads core's bundled
+  mermaid by default, so a project needs no `mermaid` (an optional peer
   dependency). With `mermaid: 'project'` it loads the project's, and rejects
   mermaid 12, a 13 prerelease, or none; any other `mermaid` value throws, as
   in the other adapters. Without it, a `.mmd` file and a processor's fence get a fatal parse
   error and a Markdown file in language mode throws, failing the run. In
   processor mode, `@eslint/markdown` drops any message on the `/* */` lines
   it injects for an `<!-- eslint... -->` comment above a fence, so the plugin
-  strips those lines and reports below them (`src/injected.ts`). An ESLint
-  run never loads jsdom, merman or mermaid 12;
-  `test/performance.test.ts` counts the calls that hold that, and the cost
-  per file.
+  strips those lines and reports below them (`src/injected.ts`).
+  `test/performance.test.ts` counts the mermaid loads and calls, and so the
+  cost per file.
 - **Two entry points.** Its own `mermaid` language for `.mmd`/`.mermaid`
   (and a processor's virtual files), and a `root` visitor on
   `@eslint/markdown`'s language, which hands core the whole document so the
@@ -255,11 +250,11 @@ core's formatter, never the lint adapter.
   [packages/eslint/README.md](packages/eslint/README.md#processor-mode-and-its-limits);
   update that list whenever a test there changes.
 - **Tests hold it to the built CLI** (`test/cli-parity.test.ts`, `"mermaid":
-  "project"` on mermaid 13), once as is and once with the CLI's render
+  "project"`), once as is and once with the CLI's render
   check on. Without the check they differ on what only a render finds (gantt
   task defects that `renderSync` rejects and `parse` accepts, and warnings
   with no range); with it they agree. See
-  [docs/mermaid-13.md](docs/mermaid-13.md#the-synchronous-path).
+  [docs/mermaid-version.md](docs/mermaid-version.md#the-synchronous-path).
 - **A prerelease of the lockstep version.** Its `version` is
   `<lockstep version>-beta.N`: N is 0 on every lockstep bump, and may be
   raised for a fix to the plugin alone between lockstep releases (a bump
@@ -269,8 +264,8 @@ core's formatter, never the lint adapter.
   back the other packages, the tag or the GitHub Release; a rerun publishes
   just the plugin. It stays a beta while its synchronous path is newer than
   the CLI's: it differs from the CLI in the known ways in
-  [docs/mermaid-13.md](docs/mermaid-13.md#the-synchronous-path), and the
-  [embedded-diagram finding](docs/mermaid-13.md#embedded-diagrams-after-preload)
+  [docs/mermaid-version.md](docs/mermaid-version.md#the-synchronous-path), and the
+  [embedded-diagram finding](docs/mermaid-version.md#embedded-diagrams-after-preload)
   there was found only on mermaid 13.0.0.
 
 ## Build, test, lint
@@ -364,8 +359,7 @@ Workflow rules:
   zizmor flags interpolation as template injection.
 - **Ignores need a reason.** typos ignores go in `_typos.toml`, zizmor ones in
   `.github/zizmor.yml` or an inline `# zizmor: ignore[...]` comment, knip ones
-  in `knip.json`. Current knip ignores: `dompurify` (declared by
-  core but loaded only by mermaid, never imported by our code), `unified` in remark
+  in `knip.json`. Current knip ignores: `unified` in remark
   (a dev dependency satisfying its own peer dependency), `@vscode/vsce` and
   `ovsx` (run by `scripts/package-vsix.sh` and `publish-vscode.yml`, not
   imported), `mermaid-lint.config.example.js` (documentation), and the
@@ -385,13 +379,12 @@ Workflow rules:
   little per package; follow the file you're in.
 - **Commits and PR titles:** Conventional Commits (`feat:`, `fix(cli):`, `chore:`, `docs:`…); the `pr-title` check enforces it on PR titles.
 - **A mermaid bump is a change to review.** Core pins `mermaid` exactly, and
-  two other copies must agree with it or stay put: the docs site's `mermaid`
-  (its figures and the playground's preview; `docs-site/test/scaffold.test.ts`
-  holds it to core's pin) and core's dev-only `mermaid-12` (the legacy pipeline's tests;
-  stays on 12). After a bump, run `pnpm test` (`parity.test.ts`,
+  the docs site's `mermaid` must agree with it (its figures and the
+  playground's preview; `docs-site/test/scaffold.test.ts` holds it to core's
+  pin). After a bump, run `pnpm test` (`parity.test.ts`,
   `mermaid-backend.test.ts`, `validate-*.test.ts` and `mermaid-behavior.test.ts` pin verdicts and
   wording), `pnpm probe:sync`, and update the versions quoted in
-  [docs/mermaid-13.md](docs/mermaid-13.md), [docs/mermaid-version.md](docs/mermaid-version.md),
+  [docs/mermaid-version.md](docs/mermaid-version.md),
   [docs/json-output.md](docs/json-output.md) and the MCP README.
 - **Versioning:** the `@mermaid-lint/*` packages move in **lockstep**; bump them
   together (minor for features, patch for fixes). `mermaid-lint-vscode` versions
@@ -463,8 +456,9 @@ Workflow rules:
   is especially important for extension work, and `docs-site/AGENTS.md` for
   the docs site.
 - **Keep published packages on the declared runtime floor.** Code in published
-  packages must stay compatible with `package.json` `engines.node` (`>=22.12.0`,
-  the floor mermaid 12 declares, which the legacy pipeline still loads); CI's
+  packages must stay compatible with `package.json` `engines.node` (`>=22.12.0`:
+  mermaid 13 itself asks for Node 20 or later, Node 20 is past end of life,
+  and 22.12 is the oldest line CI proves); CI's
   `test` matrix (Node 22/24/26) fails the lower legs if you use a newer API.
   Single-version jobs (`quality`, the Windows test job, `e2e`,
   `pm-integration`, and the `docs`, `release`, `publish-vscode` and
@@ -472,23 +466,6 @@ Workflow rules:
   the next LTS lands, change `.nvmrc` and add the new line to the matrix. The
   consumer-facing support statement lives in
   [docs/node-support.md](docs/node-support.md) — keep it in sync.
-- **merman is pinned to an exact version, and loaded around its public entry.**
-  It is the fast path of the legacy mermaid 12 pipeline only; the default
-  (mermaid 13) never loads it, and neither does the browser entry.
-  Every `@mermanjs/web*` release after 0.7 refuses to initialize outside a
-  browser, and upstream's Node packages (`@mermanjs/node`, `@mermanjs/node-wasm`)
-  only render — neither exposes `validate`. So `merman.ts` resolves the exported
-  `@mermanjs/web-analysis/wasm` file and imports the wasm-bindgen glue sitting
-  beside it, which is a file layout rather than an API. Treat a version bump as
-  a change to review, not a refresh: keep the pin exact, and before trusting a
-  new version diff its verdicts against mermaid.js on broken input
-  (`pnpm probe:parity --merman <dir>`, see [docs/performance.md](docs/performance.md)), because a
-  new parser can accept things the old one rejected (0.12 did, across class
-  diagrams — see `MERMAN_UNTRUSTED_TYPES` in `validate.ts`). The same goes for
-  a mermaid bump: merman tracks upstream syntax on its own schedule, so it can
-  already accept a type or construct the pinned mermaid rejects, and the other
-  way round. If
-  upstream adds analysis to a Node package, switch to it and drop this.
 - **Every published package needs a `README.md`.** npm shows "no README data"
   for any package without one, and a README only reaches npm on the *next*
   publish — so a README added after a version shipped won't appear until the
@@ -504,11 +481,9 @@ Workflow rules:
   (`RULE_FIXES` in `fix.ts`, listed as `FIXABLE_RULE_IDS`) corrects a
   semantic rule's finding, so it shares that rule's recogniser and follows
   the rule: it applies only where the rule would report the line, under the
-  `rules` (and `major`) the caller passes, the default rule set when none,
+  `rules` the caller passes, the default rule set when none,
   and never on a line a suppression directive covers for that rule. Every
-  caller threads what its linter reads, the major included (`mermaidMajorOf`
-  of the `mermaid` it validates with, so `quadrant-color-without-hash`'s fix
-  runs on mermaid 12 only): the CLI and MCP their config's rules, remark and textlint their `rules` and `strict` (`errorsOnly` when
+  caller threads what its linter reads: the CLI and MCP their config's rules, remark and textlint their `rules` and `strict` (`errorsOnly` when
   not strict), markdownlint one rule per registered rule, attaching the fix
   to that rule's finding, never to `mermaid-syntax`. `mermaid-lint fix` runs it
   (through `fixText`) and then `fmt`, in that order, so the layout is applied
@@ -547,30 +522,18 @@ Workflow rules:
   is the same diagram fixed, clean under the default rules (bar
   `no-experimental`). `packages/core/test/rule-examples.test.ts` checks all of
   that for every rule, so an example cannot drift from what the rule does.
-  A rule that mermaid 13 makes moot runs on mermaid 12 only (`majors` in
-  `rules.ts`; `checkSemantics` skips it for a block 13 validates): three flag
-  what 13 rejects itself (`INCORRECT_DOES_NOT_PARSE` in that test), and
-  one what 13 draws right (`DRAWN_RIGHT_BY_13`). On 13
-  their `incorrect` gets the syntax error alone, and the test holds that on
-  mermaid 12 the rule is its only report. `frontmatter-must-be-first` flags
-  what 13 draws and 12 does not, so it runs on both and is `off` by default
-  on 13 (`offByDefaultOn`; `defaultSeverityOn` gives a rule's default on a
-  major). There it runs only where a `rules` map from `resolveRules` names
-  it, or gives it a severity other than its default (`severityOn`); a map
-  built any other way is read literally, so build every map in the repo with
-  `resolveRules`. Its example runs turned on. Seven more are `off` by
-  default on 13 because mermaid 13 reports every line each reports itself
-  (`overlappingMermaidWarnings` names the codes; the coverage is pinned in
-  `packages/core/test/mermaid-warning-coverage.test.ts`), and their examples
-  run turned on too. markdownlint's and ESLint's shared pass leaves those
-  seven at core's defaults, so `mermaid-warnings` reports their defects
-  there. A rule whose message depends on how the major
-  draws the defect reads `ctx.major`. The rules were checked again on 13.0.0
-  (the table in [docs/mermaid-13.md](docs/mermaid-13.md#semantic-rules)), and
-  `mermaid-behavior.test.ts` reads each fact they stand on from both majors
-  (mermaid 12's db and 13's model, which must agree unless a test names
-  13's value); its header lists the few facts pinned on 12 alone, and why.
-  Probe a rule on 13 before changing it. The
+  A rule that is `off` by default has its example run turned on, through a
+  `rules` map from `resolveRules`; build every `rules` map in the repo with
+  `resolveRules`. A rule whose defect mermaid comes to reject or report
+  itself is removed, not switched off: delete it and add its id to
+  `REMOVED_RULES` in `rules.ts` with the release and the reason, so a config
+  or directive that still names it gets a message and its docs page a
+  redirect ([docs/semantic-rules.md](docs/semantic-rules.md#removed-rules)).
+  `MERMAID_WARNING_OVERLAPS` covers the narrower case, a mermaid warning on
+  the same line as a rule's finding
+  (`packages/core/test/mermaid-warning-coverage.test.ts` pins the coverage).
+  `mermaid-behavior.test.ts` reads each fact the rules stand on from the
+  bundled mermaid's model; probe a rule there before changing it. The
   rule's page at mermaidlint.com/rules/`<rule-id>`/ is generated from the
   pair at site build (`docs-site/src/content-sync/rule-pages.ts`), with the
   linter's real output for `incorrect`; there is no Markdown file to edit for
@@ -584,82 +547,14 @@ Workflow rules:
   coincide, so also add a fenced-Markdown case in `markdown-adapter.test.ts`;
   a source-scanning guard in `test/semantic/conventions.test.ts` catches the
   common phrasing but cannot catch a wrong argument.
-- **The next three bullets are about the legacy mermaid 12 pipeline.** On
-  mermaid 13 the position comes from the error's own `line`/`column` (already
-  counted in the body mermaid was handed, front matter and comments included),
-  its message cites no line (13.0.0; `mermaid-backend.test.ts` fails if a release
-  starts citing one), and nothing is preprocessed or translated.
-- **Parser prose is body-relative too, and is mapped on the way out.** Every
-  "on line N" mermaid prints counts from the diagram body, because the body is
-  all it was handed. There is no interpolation site to wrap as there is for
-  rules, so `mapParserMessageLines` (in `validate.ts`, applied by
-  `markdown-adapter.ts`) maps the finished string. It matches only mermaid's own
-  error *headers*, anchored to the start of a message line — jison echoes the
-  user's diagram into the message, and a diagram may legitimately contain the
-  text "Parse error on line 9". Keep any new pattern anchored.
-
-  `ValidationError` now splits mermaid's failure across three fields, and the
-  mapping duty above moved with the citations rather than staying on
-  `message`. `message` is the *translated* text from `packages/core/src/explain/`
-  (see `docs/error-messages.md`) — it names the defect and cites no line of its
-  own, because the position is already carried structurally in
-  `ValidationError.line`. The one exception is mermaid's, not ours: a
-  diagram-*module* failure (raised after parsing already succeeded) passes
-  mermaid's own prose through byte for byte, so for that family `message` is
-  `raw` and is mapped exactly as `raw` is. Three modules are known to cite a
-  line, each in its own wording, and `mapParserMessageLines` recognizes each
-  only where that module puts it: treeView-beta opens with `Line 2: Unexpected
-  indentation...` (matched at the very start of the message, since a treeView
-  body is a list of filenames and `Line 12:` is plausible content);
-  usecase-beta closes every failure with `at line 3, column 3 [25,26)` (matched
-  at the very end, since the text before it echoes the author's tokens; its
-  declaration-conflict checks cite twice, `...; previous declaration at line 2,
-  ...`, and both are mapped, with the first taken as the position). Only its
-  post-parse checks reach `message` that way — its Chevrotain parser and lexer
-  failures (`Error parsing usecase diagram: ...`) are translated like any other
-  token-carrying family; and
-  eventmodeling's `Duplicate event modeling frame ID "1" on line 3` is matched
-  whole. A module citing a line in any other wording is still neither mapped
-  nor guaranteed to agree with `ValidationError.line`. `raw` is
-  what inherited `message`'s old mapping duty: it is mermaid's original text
-  with every citation `mapParserMessageLines` recognizes rewritten into body
-  coordinates (and, one hop further out, `markdown-adapter.ts` maps those into
-  file coordinates alongside everything else in a `Diagnostic`). `suggestion`
-  must never be mapped — it quotes the author's own corrected source line, and
-  running the citation regex over it risks rewriting a number the author
-  actually typed rather than one mermaid cited.
-- **Syntax-error positions come from `loc.first_line`, not `hash.line`.**
-  mermaid offers several signals and none is reliable alone, so `validate.ts`
-  falls back in this order: the offending token's own start line
-  (`hash.loc.first_line`), then Langium's structured `err.result`, then the
-  number cited in the error prose. `hash.line` is deliberately *not* in the
-  chain — for most jison grammars it is a 0-indexed cursor one line above the
-  defect, and no error was found that publishes it and nothing better.
-  `err.result` is what rescues the Langium-based types (pie, packet, gitGraph,
-  architecture, treemap,
-  eventmodeling), which throw with no `hash` at all. Some cases still
-  resolve to nothing — radar-beta prints a literal `on line ?`, its
-  end-of-input token carrying `-1` for a position (`NaN` before Chevrotain 13)
-  — and those fall back to the last consumed token, then to the block opener. When touching this, check both a bad-token defect
-  and an unclosed-delimiter one: the signals disagree in opposite directions
-  between the two.
-- **mermaid counts lines in a *preprocessed* copy, so map through
-  `parsedLineToBodyLine` before anything else.** `preprocessDiagram` deletes
-  whole lines before the parser runs — a leading frontmatter block, `%%{...}%%`
-  directives, `%%` comments, and (via `cleanupComments`' trailing `trimStart`)
-  whatever blank lines are left at the top. Every line mermaid then reports,
-  in both the position and the message prose, indexes the survivors. `preprocess.ts`
-  replicates those deletions to map back; `validate.ts` applies it so
-  `ValidationError` stays wholly body-relative and the adapters' body→file step
-  remains the only other hop. Since mermaid 12 the deletions depend on the
-  diagram type: a diagram that sets `preserveCommentsWhenParsing` (eventmodeling
-  and agentflow, as of 12.4.1) is parsed with its `%%` comments and leading
-  blank lines still in place, so only frontmatter and directives shift its
-  numbers. `PRESERVES_COMMENTS` in `preprocess.ts` lists them. This matters here more than most projects because
-  our own suppression directives are `%%` comments. `validate.test.ts` carries a
-  drift guard that asks mermaid for the shift rather than hardcoding it — if
-  upstream changes what it strips, that test fails rather than the numbers
-  quietly rotting.
+- **A syntax error's position and message are mermaid's.** The position
+  comes from the error's own `line`/`column`, already counted in the body
+  mermaid was handed (front matter and comments included), so
+  `ValidationError` is body-relative and `markdown-adapter.ts`'s body→file
+  step is the only mapping. The message cites no line (13.0.0;
+  `mermaid-backend.test.ts` fails if a release starts citing one), so there
+  is no prose to map. `suggestion` must never be mapped or reworded: it
+  quotes the author's own corrected source line.
 - **We dogfood the CLI.** The pre-commit hook (`lint-staged.config.mjs`) runs
   this checkout's built CLI, `fmt` then lint, on changed Markdown and
   `.mmd` files, and CI's `quality` job runs `pnpm lint:mermaid` on all of them.
@@ -683,7 +578,6 @@ Workflow rules:
 - [docs/package-manager.md](docs/package-manager.md) — pinned toolchain versions and the "use the repo's binary, not `npx`" rule.
 - [docs/node-support.md](docs/node-support.md) — supported Node versions and how the CI matrix proves compatibility.
 - [docs/configuration.md](docs/configuration.md) — the configuration reference (config files, keys, `fmt`).
-- [docs/mermaid-version.md](docs/mermaid-version.md) — the `"mermaid": "project"` setting and how it picks the project's mermaid.
+- [docs/mermaid-version.md](docs/mermaid-version.md) — which mermaid decides, the `"mermaid": "project"` setting, a project on mermaid 12, mermaid's warnings, the render check and the synchronous path.
 - [docs/eslint-plugin-design.md](docs/eslint-plugin-design.md) — why the ESLint plugin is built the way it is: each decision and the alternative turned down.
-- [docs/mermaid-13.md](docs/mermaid-13.md) — mermaid 13, the default: which parser decides, what differs from 12, and linting a project that is still on mermaid 12.
 - [README.md](README.md) — overview, quick start, CLI, and short pointers to the docs and package READMEs.

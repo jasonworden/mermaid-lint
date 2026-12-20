@@ -1,6 +1,6 @@
 import { ruleDiagramType } from './diagram-types.js';
-// The mermaid 13 backend (#229), and the default: core bundles a mermaid 13,
-// and a project's own 13 comes here too.
+// The one backend (#229, #441): core bundles a mermaid 13, and a project's
+// own 13.x comes here too.
 //
 // mermaid reports lines in the text it was handed, every error carries
 // `line` and `column`, and it writes its own readable messages, so nothing

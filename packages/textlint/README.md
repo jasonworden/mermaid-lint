@@ -53,7 +53,7 @@ rules: {
 | `rules` | `Record<string, 'off' \| 'warn' \| 'error'>` | `{}` | Per-rule severity overrides, layered over the built-in defaults. |
 | `fmt` | `boolean \| { indent?: number \| 'tab' }` | `false` | Also report each diagram `mermaid-lint fmt` would change. Report-only. |
 | `mermaid` | `'bundled' \| 'project'` | `'bundled'` | Which `mermaid` gives the verdict when the fast parser rejects a diagram. `'project'` uses the `mermaid` installed in the directory the linter runs from, the current working directory. Not read from `.mermaidlintrc`. Any other value throws. |
-| `render` | `boolean` | `false` | The render check: also render each diagram mermaid 13 parses, so what only a render rejects (a gantt task with no start) is an error and mermaid's warnings with no position are reported at the diagram's first line. No effect on mermaid 12. Not read from `.mermaidlintrc`. Any value but a boolean throws. See [Render check](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#render-check). |
+| `render` | `boolean` | `false` | The render check: also render each diagram mermaid parses, so what only a render rejects (a gantt task with no start) is an error and mermaid's warnings with no position are reported at the diagram's first line. Not read from `.mermaidlintrc`. Any value but a boolean throws. See [Render check](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-version.md#render-check). |
 
 ### Reporting unformatted diagrams (`fmt`)
 

@@ -24,6 +24,6 @@ Markdown and Mermaid it is pointed at and its config file; the MCP server and
 the Prettier plugin run a JavaScript config only when you opt in. A way to make
 it run code or read files beyond that is a vulnerability.
 
-Vulnerabilities in mermaid, merman or another dependency belong in that
+Vulnerabilities in mermaid or another dependency belong in that
 project; report them there. If a vulnerable dependency version affects
 mermaid-lint, Dependabot updates it.

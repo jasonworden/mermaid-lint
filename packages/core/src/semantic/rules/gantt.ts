@@ -180,7 +180,7 @@ export const ganttEmptySection: Rule = {
 };
 
 /**
- * A word in a gantt `excludes` list that mermaid 12 and 13 ignore. They act
+ * A word in a gantt `excludes` list that mermaid ignores. It acts
  * on `weekends`, a full day name and a date, in any case, and drop anything
  * else without a word, so `excludes weekend` or `excludes sat, sun` leaves
  * the weekend in the schedule. A word holding a digit is taken for a date
@@ -225,7 +225,7 @@ export const ganttIgnoredExclude: Rule = {
 const GANTT_DATE_FORMAT_RE = /^\s*dateFormat[ \t]+([^\r]*)/i;
 
 /**
- * A second gantt `dateFormat` with another format. mermaid 12 and 13 keep
+ * A second gantt `dateFormat` with another format. mermaid keeps
  * the last one and read every task's dates with it, the tasks above it too:
  * after `dateFormat DD-MM-YYYY`, `01-02-2024`, then `dateFormat YYYY-MM-DD`,
  * the task starts on 2 January rather than 1 February. Neither says a word.

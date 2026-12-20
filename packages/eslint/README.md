@@ -8,31 +8,32 @@ errors, plus mermaid-lint's semantic rules, one ESLint rule per check.
 
 **[Full docs and examples →](https://mermaidlint.com)**
 
-## Beta: mermaid 13 only
+## Beta
 
 This plugin is a **beta**, published as an npm prerelease under the `beta`
 dist-tag. It is a beta because its synchronous path is newer than the CLI's:
 it differs from the CLI in the [known ways](#known-difference-from-the-cli)
 below, and one finding on that path, diagrams that embed another diagram,
 turned up only on mermaid 13.0.0 (see
-[Embedded diagrams after `preload`](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#embedded-diagrams-after-preload)).
+[Embedded diagrams after `preload`](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-version.md#embedded-diagrams-after-preload)).
 If mermaid's embedded-diagram pass fails to load, such a diagram reports
 mermaid's "not loaded" error; it never passes unchecked.
-It works only with **mermaid 13**:
+
+Which mermaid it lints with:
 
 - By default it validates with the mermaid 13 that mermaid-lint bundles, as
   the CLI and the other integrations do, so your project needs no `mermaid`
   of its own. With `preload({ mermaid: "project" })` it uses the mermaid your
-  project installs instead; that must be 13.0.0 or later, and a project with
-  no mermaid, with mermaid 12, or with a mermaid 13 prerelease
-  (`13.0.0-beta.6`, say) gets an error from `preload()` and ESLint does not
-  start.
-- ESLint rules are synchronous, and loading mermaid is not. mermaid 13 can
-  validate synchronously once it is loaded; mermaid 12 cannot. That is why
-  your config awaits `preload()` once, and why mermaid 12 is not supported
+  project installs instead, under the rules every mermaid-lint integration
+  shares: 13.x from 13.0.0. A project with no mermaid, with another major, or
+  with a mermaid 13 prerelease (`13.0.0-beta.6`, say) gets an error from
+  `preload()` and ESLint does not start.
+- ESLint rules are synchronous, and loading mermaid is not. mermaid can
+  validate synchronously once it is loaded, which is why your config awaits
+  `preload()` once
   (see [Parsing vs. linting](https://github.com/jasonworden/mermaid-lint/blob/main/docs/parsing-vs-linting.md#why-this-distinction-drives-the-integration-design)).
-- Its verdicts are mermaid 13's, and can differ from mermaid 12's. See
-  [mermaid 13](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md).
+- See [Matching your mermaid version](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-version.md) for the
+  version rules and what mermaid itself reports.
 
 How it is built, and why each choice was made:
 [ESLint plugin design](../../docs/eslint-plugin-design.md).
@@ -246,9 +247,9 @@ validates with `parse` alone, and two things differ:
   at the diagram's first line, as `mermaid-warnings`; the CLI does not.
 
 See
-[The synchronous path](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#the-synchronous-path)
+[The synchronous path](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-version.md#the-synchronous-path)
 and
-[Render check](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-13.md#render-check).
+[Render check](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-version.md#render-check).
 
 ### `mermaid-warnings` and the shared pass
 
@@ -286,8 +287,6 @@ still works, as does one naming `mermaid-warnings`.
 
 ## Not supported
 
-- **mermaid 12.** `preload({ mermaid: "project" })` rejects it. Covering it
-  would take ESLint async rules or a worker thread.
 - **MDX.**
 - **Autofix.** ESLint's `--fix` changes nothing; use `mermaid-lint --fix`.
 - **Formatting.** Use `mermaid-lint fmt` or

@@ -92,7 +92,7 @@ function separators(raw: string): number[] {
 // leading-colon continuation line has an empty field 0 by design, not an
 // empty event.
 //
-// mermaid 12 and 13 read an event as a separator, one whitespace character,
+// mermaid reads an event as a separator, one whitespace character,
 // then the text up to the next separator or line break, and reject an event
 // with no text at all (`: : b`, a `:` and a tab at the end of a line). A line
 // that ends in `:` takes the line break for that whitespace and reads the

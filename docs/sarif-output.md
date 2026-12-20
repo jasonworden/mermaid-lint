@@ -50,14 +50,14 @@ npx mermaid-lint --format sarif --all > mermaid-lint.sarif
 
 - **One run**, whose `tool.driver.rules[]` lists `mermaid-syntax` followed by
   every semantic rule (including ones that are `off`, which carry
-  `"enabled": false`; each `defaultConfiguration` is the default on the
-  mermaid major the run validated with: on mermaid 13, the CLI's bundled
-  copy, `frontmatter-must-be-first`, the rules mermaid 13 reports in their
-  place and the rules that run on mermaid 12 only are disabled), each with its one-line description and a `helpUri` (a semantic rule's is
-  its own page on mermaidlint.com). After them comes one rule per mermaid 13
+  `"enabled": false`; each `defaultConfiguration` is the rule's default),
+  each with its one-line description and a `helpUri` (a semantic rule's is
+  its own page on mermaidlint.com). After them comes one rule per mermaid
   warning code the results name (`mermaid/STYLE_UNKNOWN_NODE`), sorted, whose
   `helpUri` is the page of `mermaid-warnings`, the rule that reports every
-  code. A result's `ruleIndex` points into that list.
+  code, and whose `defaultConfiguration` is that code's own default level:
+  `warning`, or `error` for `mermaid/VENN_EMPTY` and
+  `mermaid/EVENTMODELING_UNKNOWN_SOURCE`. A result's `ruleIndex` points into that list.
 - **One result per finding**, from the same diagnostics the JSON report is
   built from. That includes the document-level findings JSON reports in
   `files[].warnings[]` (file-scope directive problems and unused file

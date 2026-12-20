@@ -53,7 +53,6 @@ export const PAGES: PageEntry[] = [
     'Matching your mermaid version',
     'Start',
   ),
-  doc('mermaid-13.md', 'docs/configuration/mermaid-13', 'mermaid 13', 'Start'),
   doc('diagram-types.md', 'docs/diagram-types', 'Diagram types', 'Start'),
   doc('ai-tools.md', 'docs/ai-tools', 'Use with AI tools', 'Start'),
   doc('cli.md', 'docs/cli', 'CLI', 'CLI'),

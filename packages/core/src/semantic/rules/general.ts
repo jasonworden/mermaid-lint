@@ -466,7 +466,7 @@ const CLASS_MEMBER_LINE_RE = /^\s*([A-Za-z_][\w-]*)\s*:/;
  * node, a journey or timeline line, a gantt title or section, and so on
  * (`TRAILING_COMMENT_READERS`). After a class relation with no label it
  * joins the next line too: `Animal <|-- Duck %% c` above `Cat : +int age`
- * draws a class "DuckCat". mermaid 12 and 13 do the same.
+ * draws a class "DuckCat". mermaid does the same.
  *
  * Only a `%%` after a blank is taken for a comment: one run straight on
  * from text (`50%% done`, a URL's `%%20`) is text the author meant, though
@@ -527,7 +527,7 @@ export const trailingCommentDrawn: Rule = {
 };
 
 /**
- * A word mermaid 12 and 13 read in one case only, written in another:
+ * A word mermaid reads in one case only, written in another:
  * `%%{INIT: ...}%%` (the whole directive is ignored), `xychart Horizontal`
  * (drawn vertical), a C4 `$BgColor=` argument and a venn `style A Fill:`
  * key (neither sets anything). Neither major says a word about it. `--fix`
@@ -901,7 +901,7 @@ const ACC_TITLE_RE = /^\s*accTitle[ \t]*:([^\r]*)/;
 const ACC_DESCR_RE = /^\s*accDescr(?=[ \t]*[:{]|[ \t]*\r?$)([^\r]*)/;
 const TITLE_RE = /^\s*title(?=[ \t]|\r?$)([^\r]*)/;
 /**
- * The title forms other than `title Text`, by type, as mermaid 12 and 13 read
+ * The title forms other than `title Text`, by type, as mermaid reads
  * them: a sequence diagram's `title: Text` draws "Text", and a quadrant
  * chart's `title: Text` or `title:Text` draws the colon too. Elsewhere a
  * `title:` is something else (a journey task, a timeline period) or rejected.
@@ -971,7 +971,7 @@ function duplicateJsonKeys(text: string): { key: string; at: number }[] {
 }
 
 /**
- * A statement written twice where mermaid 12 and 13 keep only the last one,
+ * A statement written twice where mermaid keeps only the last one,
  * silently: `accTitle`, `accDescr` and a drawn `title`; a second `direction`
  * in one subgraph or agentflow flow, or at the top of a class or ER
  * diagram; a second `columns` in one block; a second xychart or quadrant

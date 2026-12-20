@@ -17,13 +17,12 @@ before changing the build, the core integration, or the tests.
      be `0`; `grep -c 'import("@mermaid-lint/core")'` must be `1`.
 
 2. **Keep `@mermaid-lint/core` in esbuild's `external` list; never bundle it.**
-   - Why: core transitively pulls in **jsdom** (whose synchronous-XHR support
-     shells out to a separate `xhr-sync-worker.js` child-process script that
-     can't see bundled modules) and **merman** (wasm resolved via
-     `createRequire(import.meta.url)`), and core finds its own mermaid the same
-     way, by resolving from its file. Bundling either breaks validation at
-     runtime even though the build "succeeds". The bundle must contain only the
-     thin extension glue (~8kb); core + jsdom/mermaid/merman load from
+   - Why: core finds the mermaid it bundles by resolving it from its own
+     file (`createRequire(import.meta.url)`), and loads it with a dynamic
+     import. Bundled into the extension, that lookup would start from
+     `dist/extension.cjs` and find no mermaid, so validation would break at
+     runtime even though the build "succeeds". The bundle must contain only
+     the thin extension glue (~8kb); core and mermaid load from
      `node_modules` at runtime, exactly as the CLI and unit tests do.
 
 3. **`package.json` must stay `"private": true`.** The monorepo publish job runs
@@ -75,7 +74,7 @@ off-by-one; there is a test guarding it.
 `pnpm --filter mermaid-lint-vscode package` → `scripts/package-vsix.sh`. It
 stages a clean dir and `npm install`s `@mermaid-lint/core` from **npm** (not the
 workspace) because the `.vsix` must ship a flat, symlink-free `node_modules`
-(pnpm's symlinks can't be packaged by vsce, and core/jsdom/merman can't be
+(pnpm's symlinks can't be packaged by vsce, and core can't be
 bundled). **Prerequisite:** the matching `@mermaid-lint/core` version must be on
 npm first (merge a version bump to `main` → the release workflow publishes npm,
 creates `v<version>`, and opens a GitHub Release). Test the mechanics against an

@@ -398,7 +398,7 @@ export interface RuleMetadata {
  * The radar-beta rules are all advisory `warn`: `radar-no-curves` (axes but no
  * `curve` rows — renders an empty grid),
  * `radar-curve-length-mismatch` (a positional curve whose value count does not
- * match the declared axis count, which mermaid 12 and 13 both leave undrawn), and
+ * match the declared axis count, which mermaid leaves undrawn), and
  * `radar-duplicate-axis` (two spokes rendering the same label). The length rule
  * deliberately skips the keyed `{axis: value}` curve form: Mermaid rejects an
  * incomplete keyed curve as a parse error, so there is nothing left to warn
@@ -831,7 +831,7 @@ export const RULE_METADATA = {
   'node-in-two-containers': {
     defaultSeverity: 'warn',
     description:
-      'A node written again, alone on its line, in a later subgraph (or agentflow flow) than the one that first lists it; mermaid 12 and 13 keep it in the first, so the later one does not contain it',
+      'A node written again, alone on its line, in a later subgraph (or agentflow flow) than the one that first lists it; mermaid keeps it in the first, so the later one does not contain it',
     docsScope: 'flowchart / graph / swimlane-beta / agentflow',
   },
   'no-activate-without-deactivate': {
@@ -855,7 +855,7 @@ export const RULE_METADATA = {
   'sequence-link-label-cut': {
     defaultSeverity: 'warn',
     description:
-      'A `link` with no `@` (mermaid 12 and 13 open the whole text and cut the label), no blank before its `@` (the label loses a character) or no label before it. `--fix` adds the `@` or the blank where the address is plain',
+      'A `link` with no `@` (mermaid opens the whole text and cuts the label), no blank before its `@` (the label loses a character) or no label before it. `--fix` adds the `@` or the blank where the address is plain',
     docsScope: 'sequenceDiagram',
   },
   'class-duplicate-class': {
@@ -914,7 +914,7 @@ export const RULE_METADATA = {
   'state-truncated-text': {
     defaultSeverity: 'error',
     description:
-      'Text mermaid 12 and 13 cut from a state diagram: the first character of `note left of A:text` (no blank after the `:`; `--fix` adds one), or what follows a second `:` in `state "d" as A : x : y`',
+      'Text mermaid cuts from a state diagram: the first character of `note left of A:text` (no blank after the `:`; `--fix` adds one), or what follows a second `:` in `state "d" as A : x : y`',
     docsScope: 'stateDiagram',
   },
   'er-duplicate-attribute': {
@@ -944,7 +944,7 @@ export const RULE_METADATA = {
   'gantt-undefined-dependency': {
     defaultSeverity: 'warn',
     description:
-      'A task whose `after`/`until` references an id no task defines; mermaid 12 places it at the chart start, and mermaid 13 at midnight today',
+      'A task whose `after`/`until` references an id no task defines; mermaid places it at midnight today',
     docsScope: 'gantt',
   },
   'gantt-empty-section': {
@@ -956,13 +956,13 @@ export const RULE_METADATA = {
   'gantt-ignored-exclude': {
     defaultSeverity: 'warn',
     description:
-      'A word in `excludes` that mermaid 12 and 13 ignore (`weekend`, `sat`, `sundays`, a misspelling): they read only `weekends`, full day names and dates. `--fix` rewrites the words that can mean one day only',
+      'A word in `excludes` that mermaid ignores (`weekend`, `sat`, `sundays`, a misspelling): it reads only `weekends`, full day names and dates. `--fix` rewrites the words that can mean one day only',
     docsScope: 'gantt',
   },
   'gantt-date-format-replaced': {
     defaultSeverity: 'warn',
     description:
-      'A second gantt `dateFormat` with another format: mermaid 12 and 13 read every task with the last one, the tasks above it too (`01-02-2024` written under `DD-MM-YYYY` is drawn as 2 January after a later `dateFormat YYYY-MM-DD`)',
+      'A second gantt `dateFormat` with another format: mermaid reads every task with the last one, the tasks above it too (`01-02-2024` written under `DD-MM-YYYY` is drawn as 2 January after a later `dateFormat YYYY-MM-DD`)',
     docsScope: 'gantt',
   },
   'requirement-duplicate-name': {
@@ -1130,7 +1130,7 @@ export const RULE_METADATA = {
   'eventmodeling-invalid-flow': {
     defaultSeverity: 'warn',
     description:
-      "An `eventmodeling` frame sourced from a type Mermaid's own validator forbids; mermaid 12 ships that validator but never runs it, and mermaid 13 only warns",
+      "An `eventmodeling` frame sourced from a type Mermaid's own validator forbids; mermaid only warns",
     docsScope: 'eventmodeling',
   },
   'kanban-duplicate-column': {
@@ -1142,7 +1142,7 @@ export const RULE_METADATA = {
   'kanban-duplicate-task-id': {
     defaultSeverity: 'warn',
     description:
-      'A `kanban` card whose id is already taken by another card or a column; both render, and on mermaid 12 the document ends up with two elements carrying one DOM id',
+      'A `kanban` card whose id is already taken by another card or a column; both render, but an id names one node, so the repeat is likely a copy-paste mistake',
     docsScope: 'kanban',
   },
   'kanban-empty-column': {
@@ -1254,7 +1254,7 @@ export const RULE_METADATA = {
   'keyword-case-ignored': {
     defaultSeverity: 'warn',
     description:
-      'A word mermaid 12 and 13 read in one case only, written in another, which they ignore without a word: `%%{INIT: ...}%%`, `xychart Horizontal`, a C4 `$BgColor=` argument, a venn `style A Fill:` key. `--fix` rewrites the case',
+      'A word mermaid reads in one case only, written in another, which it ignores without a word: `%%{INIT: ...}%%`, `xychart Horizontal`, a C4 `$BgColor=` argument, a venn `style A Fill:` key. `--fix` rewrites the case',
     docsScope: 'all (`%%{init}%%`) / xychart-beta / C4Context / venn-beta',
   },
   'undefined-target': {
@@ -1267,10 +1267,10 @@ export const RULE_METADATA = {
   'setting-replaced': {
     defaultSeverity: 'warn',
     description:
-      'A statement written again with another value where mermaid 12 and 13 keep only the last one, silently: `accTitle`, `accDescr`, a drawn `title`, a `direction` in one subgraph or flow (or at the top of a class or ER diagram), a block `columns`, an xychart or quadrant `x-axis`/`y-axis`, a gantt `axisFormat`, or a key written twice in an `%%{init: ...}%%` directive',
+      'A statement written again with another value where mermaid keeps only the last one, silently: `accTitle`, `accDescr`, a drawn `title`, a `direction` in one subgraph or flow (or at the top of a class or ER diagram), a block `columns`, an xychart or quadrant `x-axis`/`y-axis`, a gantt `axisFormat`, or a key written twice in an `%%{init: ...}%%` directive',
     docsScope: 'all',
   },
-  // ZenUML is bundled by mermaid 13 only, so these run on 13 alone.
+  // ZenUML, which mermaid bundles since 13.
   'zenuml-late-alias': {
     defaultSeverity: 'warn',
     description:
@@ -1295,7 +1295,7 @@ export const RULE_METADATA = {
       'A ZenUML participant listed in two `group`s; mermaid 13 draws both groups around it, so they overlap',
     docsScope: 'zenuml',
   },
-  // The YAML diagram is bundled by mermaid 13 only.
+  // The YAML diagram, new in mermaid 13.
   'yaml-folded-line-break': {
     defaultSeverity: 'warn',
     description:
@@ -1331,8 +1331,8 @@ export const RULE_METADATA = {
     docsScope:
       'flowchart / graph / swimlane-beta / agentflow / sequenceDiagram / stateDiagram / requirementDiagram / radar-beta / xychart-beta',
   },
-  // Raised by `mermaid-backend.ts` from what mermaid 13 itself returns, not by a
-  // rule under `semantic/rules/`, so it reports nothing on mermaid 12.
+  // Raised by `mermaid-backend.ts` from what mermaid itself returns, not by a
+  // rule under `semantic/rules/`.
   'mermaid-warnings': {
     defaultSeverity: 'warn',
     description:

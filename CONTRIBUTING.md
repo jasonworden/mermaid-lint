@@ -4,7 +4,7 @@ Thanks for helping improve mermaid-lint. This project follows the
 [Code of Conduct](CODE_OF_CONDUCT.md).
 
 Bug fixes, new semantic rules, better error messages, docs fixes and keeping
-mermaid and merman current are all welcome. For a new package, a new
+mermaid current are all welcome. For a new package, a new
 integration or a change to a public API, open an issue first.
 [AGENTS.md](AGENTS.md) describes the layout, the packages and the conventions;
 read it (and the closest `AGENTS.md` to the code you're changing) before a

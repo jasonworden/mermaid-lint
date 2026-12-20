@@ -358,7 +358,7 @@ function bareIds(names: string): string[] {
 
 /**
  * A node written again, alone on its line, in a later subgraph (or agentflow
- * flow) than the one that first lists it. mermaid 12 and 13 keep a node in
+ * flow) than the one that first lists it. mermaid keeps a node in
  * the first container that lists it (13's model shows the later one with the
  * node in `listed` but not in `nodes`), so the later container does not
  * contain it. A container nested in the first, or around it, is left alone:

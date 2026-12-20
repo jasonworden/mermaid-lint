@@ -138,7 +138,7 @@ export const radarDuplicateAxis: Rule = {
     const seen = new Map<string, number>(); // label -> first line
     const findings: RuleFinding[] = [];
     const radar = parseRadar(lines);
-    // A keyed curve that names one axis twice: mermaid 12 and 13 draw the
+    // A keyed curve that names one axis twice: mermaid draws the
     // first value and drop the second, silently.
     for (const curve of radar.curves) {
       if (!curve.keyed) continue;

@@ -214,7 +214,7 @@ describe('state-truncated-text rule', () => {
     }
   });
 
-  it('reads stateDiagram, CRLF, frontmatter and mermaid 12', () => {
+  it('reads stateDiagram, CRLF and frontmatter', () => {
     expect(
       lines('stateDiagram\n  A --> B\n  note left of A:hi', 'stateDiagram'),
     ).toHaveLength(1);

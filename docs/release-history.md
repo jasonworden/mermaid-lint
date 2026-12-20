@@ -31,6 +31,7 @@ timeline TD
     v0.71 : "mermaid": "project" validates with the project's own installed mermaid, in the CLI, MCP server, adapters and VS Code extension
     v0.77 : "mermaid": "project" accepts a project's mermaid 13 beta (experimental), validated by mermaid 13 alone
     v0.79 : mermaid 13 is the bundled, default parser; mermaid 12 becomes a legacy pipeline behind "mermaid": "project"
+    v0.84 : mermaid 12 support removed (0.83 is the last release that lints with it); mermaid 13 is the only parser, and twelve rules it makes moot are gone
 ```
 
 The `v0.9` milestone refers to the `remark` plugin surface in the

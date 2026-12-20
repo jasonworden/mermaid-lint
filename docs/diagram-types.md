@@ -47,7 +47,7 @@ none yet. Agentflow and Swimlane are flowchart syntax, so the
 | [Swimlane](https://mermaid.js.org/syntax/swimlanes.html) | `swimlane-beta` | Experimental, [note](#swimlane) | [Flowchart](https://mermaidlint.com/rules/flowchart/) |
 | [Railroad diagram](https://mermaid.js.org/syntax/railroad.html) | `railroad-beta` | Experimental, [note](#railroad) | — |
 | [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin-beta` | Experimental | — |
-| [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase-beta` | Experimental, [note](#use-case) | — |
+| [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase-beta` | Experimental | — |
 | [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | Stable, [note](#zenuml) | [4 rules](https://mermaidlint.com/rules/zenuml/) |
 | [JSON](https://mermaid.js.org/syntax/json.html) | `json` / `json-beta` | Syntax only, [note](#json-and-yaml) | — |
 | [YAML](https://mermaid.js.org/syntax/json.html) | `yaml` / `yaml-beta` | Stable, [note](#json-and-yaml) | [1 rule](https://mermaidlint.com/rules/yaml/) |
@@ -60,10 +60,9 @@ on all of them, without any per-type wiring. *Syntax only* is a type mermaid
 mermaid 13 also takes each Experimental type's keyword without `-beta`
 (`treemap`, `venn`, `railroad-ebnf`, ...), and its syntax pages give that
 plain keyword as the type's own, with the `-beta` one kept as an alias for
-earlier versions. The table lists the `-beta` spellings, which both majors
-accept. A plain keyword gets the same rules as its `-beta` spelling, and
-`no-experimental` does not flag it. mermaid 12 accepts only `ishikawa`,
-`packet`, `sankey`, `treemap` and `xychart` that way.
+earlier versions. The table lists the `-beta` spellings. A plain keyword gets
+the same rules as its `-beta` spelling, and `no-experimental` does not flag
+it.
 
 ## Notes
 
@@ -73,15 +72,13 @@ Columns and cards share one id namespace.
 
 ### Agentflow
 
-Needs mermaid 12.0 or later (the bare `agentflow` keyword, 12.4 or later).
 Agentflow declares nodes and edges in flowchart syntax, so the flowchart node
 and edge rules apply, and its `flow` container shares the node id namespace:
 a node declared under a flow's id is drawn as the flow alone, its label and
 shape nowhere, which
 [`agentflow-node-shares-flow-id`](https://mermaidlint.com/rules/agentflow-node-shares-flow-id/)
 reports.
-`no-experimental` flags only the `agentflow-beta` spelling. The Rust fast path
-is not trusted for this type, so mermaid.js always checks it.
+`no-experimental` flags only the `agentflow-beta` spelling.
 
 ### Sankey
 
@@ -112,14 +109,10 @@ EBNF, ABNF and PEG notations each have a keyword of their own:
 `railroad-ebnf-beta`, `railroad-abnf-beta` and `railroad-peg-beta`. The bare
 `railroad-beta` takes mermaid's own constructor form.
 
-### Use case
-
-Needs mermaid 12.0 or later.
-
 ### ZenUML
 
-mermaid 13 bundles ZenUML, so a `zenuml` block gets mermaid's own verdict,
-and four rules check it on mermaid 13:
+mermaid bundles ZenUML, so a `zenuml` block gets mermaid's own verdict,
+and four rules check it:
 [`zenuml-late-alias`](https://mermaidlint.com/rules/zenuml-late-alias/),
 [`zenuml-empty-group`](https://mermaidlint.com/rules/zenuml-empty-group/),
 [`zenuml-redeclared-participant`](https://mermaidlint.com/rules/zenuml-redeclared-participant/)
@@ -127,21 +120,12 @@ and
 [`zenuml-participant-in-two-groups`](https://mermaidlint.com/rules/zenuml-participant-in-two-groups/).
 `fmt` leaves it as written.
 
-mermaid 12 does not bundle it (it needs the separate
-[`@mermaid-js/mermaid-zenuml`](https://www.npmjs.com/package/@mermaid-js/mermaid-zenuml)
-package), so on the legacy mermaid 12 pipeline verdicts are unreliable: a
-block the Rust fast path accepts passes without mermaid.js checking it, and a
-broken one is reported as ``unknown diagram type `zenuml` `` rather than at
-its defect. See
-[#212](https://github.com/jasonworden/mermaid-lint/issues/212).
-
 ### JSON and YAML
 
 New in mermaid 13, which draws a JSON or YAML document as a tree, and in beta
 there. A block gets mermaid's own verdict, and `fmt` leaves them as written.
 JSON has no semantic rules, and YAML has one. `no-experimental` flags the
-`json-beta` and `yaml-beta` spellings. mermaid 12 has neither, and reports
-each as an unknown diagram type.
+`json-beta` and `yaml-beta` spellings.
 
 mermaid 13.0.0 draws a string on one line, with each line break in it shown
 as a visible `\n`, unless the string is a literal block (`|`), whose lines it
