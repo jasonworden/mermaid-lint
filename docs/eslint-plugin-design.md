@@ -168,11 +168,14 @@ it ESLint's own work.
 `renderSync` is not `parse`, so the plugin could disagree with the CLI. A
 probe compares the two on every diagram in mermaid's own syntax docs and on a
 generated corpus of valid and broken diagrams: 8,808 bodies at the last run,
-on mermaid 13.0.0. They agreed on verdict, line, column and message for all but seven, all gantt
-diagrams with task defects that mermaid only detects when it renders. On
-those the plugin reports an error the CLI does not, and the diagram would not
-render. [The synchronous path](mermaid-version.md#the-synchronous-path) has the
-table and the command to rerun it.
+on mermaid 13.0.0. `renderSync` always renders, so the probe holds it to the
+CLI's path with the render check on, and the two agreed on verdict, line,
+column, message and warnings for every body. Against `parse` alone, the
+CLI's default, 69 bodies differ: seven gantt diagrams with task defects that
+mermaid only detects when it renders, which the plugin reports as errors, and
+62 with a warning only a render returns.
+[The synchronous path](mermaid-version.md#the-synchronous-path) has the
+tables and the command to rerun it.
 
 ## What would change the design
 
@@ -183,13 +186,34 @@ table and the command to rerun it.
 - **ESLint async rules.** If the RFC ships, `preload()` can go, and the
   plugin can use the same validator as every
   other adapter. The rules, the config and the two entry points stay.
-- **Leaving the beta.** The plugin is published as a prerelease (`@beta`)
-  while its synchronous path is newer than the CLI's. It lints with core's
-  bundled mermaid 13 by default, as the CLI does, but `renderSync` still
-  differs from `parse` on the gantt task defects above, and the embedded
-  diagram finding ([Embedded diagrams after `preload`](mermaid-version.md#embedded-diagrams-after-preload))
-  turned up only on mermaid 13.0.0. A stable release follows once the path
-  has held on more mermaid 13 releases.
+
+## Leaving the beta
+
+The plugin is published as a prerelease (`@beta`). It was one because its
+synchronous path was newer than the CLI's and had been checked on one mermaid
+release. "Held on more mermaid 13 releases" is not a test anyone can run, so
+these are the conditions, each one a check in the repo:
+
+| Condition | Check | Now |
+| --- | --- | --- |
+| The synchronous path equals the CLI's path with the render check on, with no exception | `pnpm probe:sync`, which exits 1 on any disagreement | 0 of 8,808 bodies on 13.0.0 |
+| The plugin's own output equals the built CLI's | `packages/eslint/test/cli-parity.test.ts`, in `pnpm test` | Passes |
+| A new mermaid 13.x that breaks `preload` or `renderSync` is caught without anyone looking | The weekly `mermaid-drift` workflow, which runs both paths on the latest 13.x | Passes on 13.0.0 when run by hand; no scheduled run with the synchronous path yet |
+| What differs from a CLI run without `--render` is written down, with counts | [What differs from the CLI without the render check](mermaid-version.md#what-differs-from-the-cli-without-the-render-check) | Two kinds, 69 bodies |
+
+Two things upstream were once reasons to wait, and are settled: mermaid's
+maintainers confirm that gantt tasks are compiled at render and that
+`preload` does not load the embedded-diagram pass, and that the warm-up parse
+is the way to load it
+([#435](https://github.com/jasonworden/mermaid-lint/issues/435),
+[#436](https://github.com/jasonworden/mermaid-lint/issues/436)). Neither is
+expected to change, and each is pinned by a test that fails if it does.
+
+Leaving the beta is then a release change, made on its own: move the package
+from the `prereleases` list to the `stable` one in `release.yml` and
+`scripts/bump-version.mjs`, publish it with the other packages so npm's
+`latest` stops pointing at the placeholder, and take `@beta` out of the
+install lines.
 
 ## Not in scope
 

@@ -11,13 +11,17 @@ errors, plus mermaid-lint's semantic rules, one ESLint rule per check.
 ## Beta
 
 This plugin is a **beta**, published as an npm prerelease under the `beta`
-dist-tag. It is a beta because its synchronous path is newer than the CLI's:
-it differs from the CLI in the [known ways](#known-difference-from-the-cli)
-below, and one finding on that path, diagrams that embed another diagram,
-turned up only on mermaid 13.0.0 (see
-[Embedded diagrams after `preload`](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-version.md#embedded-diagrams-after-preload)).
-If mermaid's embedded-diagram pass fails to load, such a diagram reports
-mermaid's "not loaded" error; it never passes unchecked.
+dist-tag. It validates on a synchronous path the CLI does not use, and that
+path is held to the CLI's on every diagram in mermaid's own docs and a
+generated corpus: with the CLI's render check on, the two agree on all of
+them. Without it they differ in the [two ways](#known-difference-from-the-cli)
+below. What is left before a stable release is listed in
+[Leaving the beta](https://github.com/jasonworden/mermaid-lint/blob/main/docs/eslint-plugin-design.md#leaving-the-beta).
+
+If mermaid's embedded-diagram pass fails to load (see
+[Embedded diagrams after `preload`](https://github.com/jasonworden/mermaid-lint/blob/main/docs/mermaid-version.md#embedded-diagrams-after-preload)),
+a diagram that embeds another reports mermaid's "not loaded" error; it never
+passes unchecked.
 
 Which mermaid it lints with:
 
