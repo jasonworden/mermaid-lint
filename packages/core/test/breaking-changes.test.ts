@@ -318,14 +318,14 @@ describe('where the script runs', () => {
   });
 
   it('offers the section in the pull request template', () => {
-    expect(read('.github/pull_request_template.md')).toContain(
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain(
       '## Breaking changes',
     );
   });
 
   it("finds nothing in the template's own section", () => {
     expect(
-      extractBreaking(read('.github/pull_request_template.md')),
+      extractBreaking(read('.github/PULL_REQUEST_TEMPLATE.md')),
     ).toBeNull();
   });
 });
