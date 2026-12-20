@@ -218,8 +218,8 @@ export const DOCS_GROUPS = [
  * sees all of it and nothing else:
  *
  * - **Docs**: one group per `DOCS_GROUPS` entry that has pages.
- * - **Rules**: the rules index, then every rule page under its diagram type
- *   (core's `RULE_GROUPS`).
+ * - **Rules**: the rules index, then each group of core's `RULE_GROUPS`:
+ *   its own page, then every rule page in it.
  * - **Core API**: the `@mermaid-lint/core` overview, then `apiItems` (the
  *   starlight-typedoc group). The label is short; the first sidebar entry and
  *   every reference page's header name the package in full.
@@ -242,10 +242,13 @@ export function sidebarTopics(apiItems: SidebarItem[] = []): SidebarTopic[] {
         ...pageLinks('Rules'),
         ...RULE_GROUPS.map((group) => ({
           label: group.title,
-          items: group.ruleIds.map((ruleId) => ({
-            label: ruleId,
-            slug: `rules/${ruleId}`,
-          })),
+          items: [
+            { label: 'Overview', slug: `rules/${group.id}` },
+            ...group.ruleIds.map((ruleId) => ({
+              label: ruleId,
+              slug: `rules/${ruleId}`,
+            })),
+          ],
         })),
       ],
     },

@@ -9,45 +9,48 @@ and gitGraph.
 Syntax validation comes from the bundled parser, so a new diagram type works
 as soon as the pinned mermaid carries it. Semantic rules are written by hand
 for each type; the [Semantic rules](semantic-rules.md) page lists them by
-diagram type, and each rule's page names the types it checks.
+diagram type, and each rule's page names the types it checks. The Rules column
+below links to the page for each type's rules, or says `—` where there are
+none yet. Agentflow and Swimlane are flowchart syntax, so the
+[Flowchart](https://mermaidlint.com/rules/flowchart/) rules check them.
 
-| Type | Keyword | Status |
-|---|---|---|
-| [Flowchart](https://mermaid.js.org/syntax/flowchart.html) | `flowchart` / `graph` | Stable |
-| [Sequence](https://mermaid.js.org/syntax/sequenceDiagram.html) | `sequenceDiagram` | Stable |
-| [Class](https://mermaid.js.org/syntax/classDiagram.html) | `classDiagram` | Stable |
-| [State](https://mermaid.js.org/syntax/stateDiagram.html) | `stateDiagram-v2` | Stable |
-| [Entity-Relationship](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) | `erDiagram` | Stable |
-| [Pie chart](https://mermaid.js.org/syntax/pie.html) | `pie` | Stable |
-| [Gantt](https://mermaid.js.org/syntax/gantt.html) | `gantt` | Stable |
-| [Git graph](https://mermaid.js.org/syntax/gitgraph.html) | `gitGraph` | Stable |
-| [User journey](https://mermaid.js.org/syntax/userJourney.html) | `journey` | Stable |
-| [Mindmap](https://mermaid.js.org/syntax/mindmap.html) | `mindmap` | Stable |
-| [Quadrant chart](https://mermaid.js.org/syntax/quadrantChart.html) | `quadrantChart` | Stable |
-| [Requirement](https://mermaid.js.org/syntax/requirementDiagram.html) | `requirementDiagram` | Stable |
-| [C4 Context](https://mermaid.js.org/syntax/c4.html) | `C4Context` | Stable |
-| [Timeline](https://mermaid.js.org/syntax/timeline.html) | `timeline` | Stable |
-| [Kanban](https://mermaid.js.org/syntax/kanban.html) | `kanban` | Stable, [note](#kanban) |
-| [Event modeling](https://mermaid.js.org/syntax/eventmodeling.html) | `eventmodeling` | Stable |
-| [Agentflow](https://mermaid.js.org/syntax/agentflow.html) | `agentflow` / `agentflow-beta` | Stable, [note](#agentflow) |
-| [XY chart](https://mermaid.js.org/syntax/xyChart.html) | `xychart-beta` | Experimental |
-| [Sankey](https://mermaid.js.org/syntax/sankey.html) | `sankey-beta` | Experimental, [note](#sankey) |
-| [Block](https://mermaid.js.org/syntax/block.html) | `block-beta` | Experimental |
-| [Packet](https://mermaid.js.org/syntax/packet.html) | `packet-beta` | Experimental |
-| [Architecture](https://mermaid.js.org/syntax/architecture.html) | `architecture-beta` | Experimental |
-| [Radar](https://mermaid.js.org/syntax/radar.html) | `radar-beta` | Experimental |
-| [Treemap](https://mermaid.js.org/syntax/treemap.html) | `treemap-beta` | Experimental |
-| [Venn](https://mermaid.js.org/syntax/venn.html) | `venn-beta` | Experimental, [note](#venn) |
-| [Ishikawa](https://mermaid.js.org/syntax/ishikawa.html) | `ishikawa-beta` | Experimental, [note](#ishikawa) |
-| [Wardley map](https://mermaid.js.org/syntax/wardley.html) | `wardley-beta` | Experimental |
-| [Tree view](https://mermaid.js.org/syntax/treeView.html) | `treeView-beta` | Experimental, [note](#tree-view) |
-| [Swimlane](https://mermaid.js.org/syntax/swimlanes.html) | `swimlane-beta` | Experimental, [note](#swimlane) |
-| [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad-beta` | Experimental, [note](#railroad) |
-| [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin-beta` | Experimental |
-| [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase-beta` | Experimental, [note](#use-case) |
-| [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | Stable, [note](#zenuml) |
-| [JSON](https://mermaid.js.org/syntax/json.html) | `json` / `json-beta` | Syntax only, [note](#json-and-yaml) |
-| [YAML](https://mermaid.js.org/syntax/json.html) | `yaml` / `yaml-beta` | Stable, [note](#json-and-yaml) |
+| Type | Keyword | Status | Rules |
+|---|---|---|---|
+| [Flowchart](https://mermaid.js.org/syntax/flowchart.html) | `flowchart` / `graph` | Stable | [8 rules](https://mermaidlint.com/rules/flowchart/) |
+| [Sequence diagram](https://mermaid.js.org/syntax/sequenceDiagram.html) | `sequenceDiagram` | Stable | [4 rules](https://mermaidlint.com/rules/sequence/) |
+| [Class diagram](https://mermaid.js.org/syntax/classDiagram.html) | `classDiagram` | Stable | [2 rules](https://mermaidlint.com/rules/class/) |
+| [State diagram](https://mermaid.js.org/syntax/stateDiagram.html) | `stateDiagram-v2` | Stable | [5 rules](https://mermaidlint.com/rules/state/) |
+| [Entity relationship diagram](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) | `erDiagram` | Stable | [3 rules](https://mermaidlint.com/rules/er/) |
+| [Pie chart](https://mermaid.js.org/syntax/pie.html) | `pie` | Stable | [3 rules](https://mermaidlint.com/rules/pie/) |
+| [Gantt chart](https://mermaid.js.org/syntax/gantt.html) | `gantt` | Stable | [5 rules](https://mermaidlint.com/rules/gantt/) |
+| [Git graph](https://mermaid.js.org/syntax/gitgraph.html) | `gitGraph` | Stable | [3 rules](https://mermaidlint.com/rules/gitgraph/) |
+| [User journey](https://mermaid.js.org/syntax/userJourney.html) | `journey` | Stable | [4 rules](https://mermaidlint.com/rules/journey/) |
+| [Mindmap](https://mermaid.js.org/syntax/mindmap.html) | `mindmap` | Stable | [3 rules](https://mermaidlint.com/rules/mindmap/) |
+| [Quadrant chart](https://mermaid.js.org/syntax/quadrantChart.html) | `quadrantChart` | Stable | [6 rules](https://mermaidlint.com/rules/quadrant/) |
+| [Requirement diagram](https://mermaid.js.org/syntax/requirementDiagram.html) | `requirementDiagram` | Stable | [3 rules](https://mermaidlint.com/rules/requirement/) |
+| [C4 diagram](https://mermaid.js.org/syntax/c4.html) | `C4Context` | Stable | [4 rules](https://mermaidlint.com/rules/c4/) |
+| [Timeline](https://mermaid.js.org/syntax/timeline.html) | `timeline` | Stable | [3 rules](https://mermaidlint.com/rules/timeline/) |
+| [Kanban board](https://mermaid.js.org/syntax/kanban.html) | `kanban` | Stable, [note](#kanban) | [4 rules](https://mermaidlint.com/rules/kanban/) |
+| [Event modeling](https://mermaid.js.org/syntax/eventmodeling.html) | `eventmodeling` | Stable | [2 rules](https://mermaidlint.com/rules/eventmodeling/) |
+| [Agentflow](https://mermaid.js.org/syntax/agentflow.html) | `agentflow` / `agentflow-beta` | Stable, [note](#agentflow) | [Flowchart](https://mermaidlint.com/rules/flowchart/) |
+| [XY chart](https://mermaid.js.org/syntax/xyChart.html) | `xychart-beta` | Experimental | [4 rules](https://mermaidlint.com/rules/xychart/) |
+| [Sankey diagram](https://mermaid.js.org/syntax/sankey.html) | `sankey-beta` | Experimental, [note](#sankey) | [3 rules](https://mermaidlint.com/rules/sankey/) |
+| [Block diagram](https://mermaid.js.org/syntax/block.html) | `block-beta` | Experimental | [2 rules](https://mermaidlint.com/rules/block/) |
+| [Packet diagram](https://mermaid.js.org/syntax/packet.html) | `packet-beta` | Experimental | [2 rules](https://mermaidlint.com/rules/packet/) |
+| [Architecture diagram](https://mermaid.js.org/syntax/architecture.html) | `architecture-beta` | Experimental | [3 rules](https://mermaidlint.com/rules/architecture/) |
+| [Radar chart](https://mermaid.js.org/syntax/radar.html) | `radar-beta` | Experimental | [4 rules](https://mermaidlint.com/rules/radar/) |
+| [Treemap](https://mermaid.js.org/syntax/treemap.html) | `treemap-beta` | Experimental | [4 rules](https://mermaidlint.com/rules/treemap/) |
+| [Venn diagram](https://mermaid.js.org/syntax/venn.html) | `venn-beta` | Experimental, [note](#venn) | [6 rules](https://mermaidlint.com/rules/venn/) |
+| [Ishikawa diagram](https://mermaid.js.org/syntax/ishikawa.html) | `ishikawa-beta` | Experimental, [note](#ishikawa) | [4 rules](https://mermaidlint.com/rules/ishikawa/) |
+| [Wardley map](https://mermaid.js.org/syntax/wardley.html) | `wardley-beta` | Experimental | [5 rules](https://mermaidlint.com/rules/wardley/) |
+| [Tree view](https://mermaid.js.org/syntax/treeView.html) | `treeView-beta` | Experimental, [note](#tree-view) | [2 rules](https://mermaidlint.com/rules/treeview/) |
+| [Swimlane](https://mermaid.js.org/syntax/swimlanes.html) | `swimlane-beta` | Experimental, [note](#swimlane) | [Flowchart](https://mermaidlint.com/rules/flowchart/) |
+| [Railroad diagram](https://mermaid.js.org/syntax/railroad.html) | `railroad-beta` | Experimental, [note](#railroad) | [1 rule](https://mermaidlint.com/rules/railroad/) |
+| [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin-beta` | Experimental | — |
+| [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase-beta` | Experimental, [note](#use-case) | — |
+| [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | Stable, [note](#zenuml) | [4 rules](https://mermaidlint.com/rules/zenuml/) |
+| [JSON](https://mermaid.js.org/syntax/json.html) | `json` / `json-beta` | Syntax only, [note](#json-and-yaml) | — |
+| [YAML](https://mermaid.js.org/syntax/json.html) | `yaml` / `yaml-beta` | Stable, [note](#json-and-yaml) | [1 rule](https://mermaidlint.com/rules/yaml/) |
 
 *Experimental* is every `*-beta` keyword. The
 [`no-experimental`](https://mermaidlint.com/rules/no-experimental/) rule warns
