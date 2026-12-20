@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { noteParts } from '../src/suggest.js';
 import { validateWithMermaidJS } from '../src/validate.js';
 
 // What `validate13-hints.ts` adds to mermaid 13's errors from the diagram's
@@ -231,5 +232,52 @@ describe("mermaid's code and range on a syntax error", () => {
     const error = await errorOf('stateDiagram-v2\n  [*] -->\n\n');
     expect(error.line).toBe(2);
     expect(error.endLine).toBeUndefined();
+  });
+});
+
+describe('splitting a Note with no colon', () => {
+  const split = (source: string) => {
+    const parts = noteParts(source);
+    return parts && [parts.head, parts.actors, parts.text];
+  };
+
+  it('takes the longest actor list that leaves text after it', () => {
+    expect(split('Note over A,B hello there')).toEqual([
+      'Note over ',
+      'A,B',
+      'hello there',
+    ]);
+    expect(split('  note over A , B hi')).toEqual([
+      '  note over ',
+      'A , B',
+      'hi',
+    ]);
+    // The comma belongs to the text when nothing follows the name after it.
+    expect(split('Note over A ,hello')).toEqual(['Note over ', 'A', ',hello']);
+    expect(split('Note left of A hello')).toEqual([
+      'Note left of ',
+      'A',
+      'hello',
+    ]);
+    // Only `over` takes a list.
+    expect(split('Note right of A , B')).toEqual([
+      'Note right of ',
+      'A',
+      ', B',
+    ]);
+  });
+
+  it('is nothing without actors, or without text', () => {
+    expect(split('Note over A,B')).toBeUndefined();
+    expect(split('Note over ')).toBeUndefined();
+    expect(split('Note over , x')).toBeUndefined();
+    expect(split('A->>B: Note over A')).toBeUndefined();
+  });
+
+  it('stays fast on a long line of commas', () => {
+    const line = `Note over ! !${' ,!'.repeat(50_000)}`;
+    const start = performance.now();
+    noteParts(line);
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 });

@@ -16,14 +16,13 @@ import {
 } from './shapes.js';
 import {
   ARROW_TO_BARE_END_RE,
-  NOTE_OVER_RE,
   NOTE_PREFIX_RE,
-  NOTE_SIDE_RE,
   SPACE_IN_ID_RE,
   TRAILING_END_RE,
   UNQUOTED_PAREN_LABEL_RE,
   headerOf,
   nearestDirection,
+  noteParts,
   replaceWord,
   unclosedBlock,
 } from './suggest.js';
@@ -184,8 +183,8 @@ function headerWithDirection(
 function noteWithColon(source: string): string | undefined {
   if (!NOTE_PREFIX_RE.test(source)) return undefined;
   if (source.replace(NOTE_PREFIX_RE, '').includes(':')) return undefined;
-  const parts = NOTE_OVER_RE.exec(source) ?? NOTE_SIDE_RE.exec(source);
-  return parts === null ? undefined : `${parts[1]}${parts[2]}: ${parts[3]}`;
+  const parts = noteParts(source);
+  return parts && `${parts.head}${parts.actors}: ${parts.text}`;
 }
 
 /** A label holding an unquoted `(`, in quotes. */

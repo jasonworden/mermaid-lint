@@ -10,14 +10,13 @@ import {
 } from '../shapes.js';
 import {
   ARROW_TO_BARE_END_RE,
-  NOTE_OVER_RE,
   NOTE_PREFIX_RE,
-  NOTE_SIDE_RE,
   SPACE_IN_ID_RE,
   TRAILING_END_RE,
   UNQUOTED_PAREN_LABEL_RE,
   headerOf,
   nearestDirection,
+  noteParts,
   replaceWord,
   unclosedBlock,
 } from '../suggest.js';
@@ -264,10 +263,12 @@ export const EXPLAIN_RULES: readonly ExplainRule[] = [
         return undefined;
 
       const message = '`Note` is missing a colon before its text';
-      const parts =
-        NOTE_OVER_RE.exec(sourceLine) ?? NOTE_SIDE_RE.exec(sourceLine);
-      if (parts === null) return { message };
-      return { message, suggestion: `${parts[1]}${parts[2]}: ${parts[3]}` };
+      const parts = noteParts(sourceLine);
+      if (parts === undefined) return { message };
+      return {
+        message,
+        suggestion: `${parts.head}${parts.actors}: ${parts.text}`,
+      };
     },
   },
 

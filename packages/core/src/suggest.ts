@@ -27,9 +27,54 @@ export function replaceWord(
 }
 
 export const NOTE_PREFIX_RE = /^\s*Note\s+(over|left of|right of)\s+/i;
-export const NOTE_OVER_RE =
-  /^(\s*Note\s+over\s+)([^\s,]+(?:\s*,\s*[^\s,]+)*)\s+(\S.*)$/i;
-export const NOTE_SIDE_RE = /^(\s*Note\s+(?:left|right) of\s+)(\S+)\s+(\S.*)$/i;
+
+/**
+ * A `Note` line split into its opening (`Note over `), its actors and its
+ * text, for a note written with no colon between the last two: `Note over
+ * A, B hello` is `A, B` and `hello`. `undefined` when the line is no note,
+ * or has no text after its actors.
+ *
+ * Scanned by hand, not with one pattern: a pattern for a comma-separated
+ * list followed by free text backtracks polynomially on a long line of
+ * commas.
+ */
+export function noteParts(
+  source: string,
+): { head: string; actors: string; text: string } | undefined {
+  const prefix = NOTE_PREFIX_RE.exec(source);
+  if (prefix === null) return undefined;
+  const head = prefix[0];
+  const rest = source.slice(head.length);
+  const isSpace = (i: number) => /\s/.test(rest.charAt(i));
+  const isName = (i: number) =>
+    i < rest.length && !isSpace(i) && rest.charAt(i) !== ',';
+  // Where each prefix of the actor list ends: after the first actor, after
+  // the second, and so on. Only `over` takes a list.
+  const ends: number[] = [];
+  let at = 0;
+  for (;;) {
+    const start = at;
+    while (isName(at)) at++;
+    if (at === start) break;
+    ends.push(at);
+    if (prefix[1].toLowerCase() !== 'over') break;
+    let next = at;
+    while (isSpace(next)) next++;
+    if (rest.charAt(next) !== ',') break;
+    next++;
+    while (isSpace(next)) next++;
+    at = next;
+  }
+  // The longest list that leaves a space and some text after it.
+  for (let i = ends.length - 1; i >= 0; i--) {
+    const tail = rest.slice(ends[i]);
+    const text = tail.trimStart();
+    if (text.length > 0 && text.length < tail.length) {
+      return { head, actors: rest.slice(0, ends[i]), text };
+    }
+  }
+  return undefined;
+}
 
 /**
  * An arrow whose target is a bare `end` and nothing else. Built from
