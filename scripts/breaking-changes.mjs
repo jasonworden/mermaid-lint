@@ -16,6 +16,9 @@
 //
 // `notes` never fails a release over its notes: a `!` pull request with no
 // text gets a line saying so, with its number.
+// It also copies each `## Upgrade notes` section, below the breaking
+// changes: what a passing run may newly report, by design. Nothing checks
+// for that section; it is there when the author wrote one.
 // It copies a section only when its author can push to the repository; any
 // other author's stays on the pull request, and the notes point to it.
 
@@ -24,6 +27,13 @@ import { pathToFileURL } from 'node:url';
 
 /** The heading a pull request body puts its breaking changes under. */
 export const HEADING = 'Breaking changes';
+
+/**
+ * The heading for what is not a break but an upgrade can still show: a run
+ * that passed and now reports something, by design (a new rule on by
+ * default, a mermaid bump, a false accept closed). Never checked.
+ */
+export const UPGRADE_HEADING = 'Upgrade notes';
 
 /** Text that fills the section without describing anything. */
 const EMPTY = new Set(['none', 'none.', 'n/a', 'na', 'nothing', 'nothing.']);
@@ -145,31 +155,44 @@ export function checkPullRequest(title, body) {
 const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
 
 /**
- * The release notes' breaking-changes block for a list of merged pull
- * requests (`{ number, title, body, association }`), oldest first: the
- * section of each that has one, and a line for a `!` title that has none.
- * `association` is GitHub's `author_association`; a section whose author is
- * not in `TRUSTED` is pointed to by number: neither it nor the title is
- * copied. Empty when no pull request
- * breaks anything.
+ * One block of the release notes: under `## <heading>`, that section of
+ * each pull request that has one, oldest first. With `marked`, a `!` title
+ * with no section gets a line saying so. `association` is GitHub's
+ * `author_association`; a section whose author is not in `TRUSTED` is
+ * pointed to by number: neither it nor the title is copied. Empty when no
+ * pull request has anything to say.
  */
-export function renderNotes(pullRequests) {
+function renderSection(pullRequests, heading, marked) {
   const parts = [];
   for (const pr of pullRequests) {
-    const text = extractBreaking(pr.body);
-    if (text === null && !isBreakingTitle(pr.title)) continue;
+    const text = extractBreaking(pr.body, heading);
+    if (text === null && !(marked && isBreakingTitle(pr.title))) continue;
     const trusted = TRUSTED.has(pr.association);
     let shown = 'Not described. See the pull request.';
     if (text !== null) {
       shown = trusted ? text : 'Described in the pull request.';
     }
     // The title is the author's text too: a number alone for anyone else.
-    const heading = trusted
+    const title = trusted
       ? `${String(pr.title).trim()} (#${pr.number})`
       : `Pull request #${pr.number}`;
-    parts.push(`### ${heading}\n\n${shown}`);
+    parts.push(`### ${title}\n\n${shown}`);
   }
-  return parts.length === 0 ? '' : `## ${HEADING}\n\n${parts.join('\n\n')}\n`;
+  return parts.length === 0 ? '' : `## ${heading}\n\n${parts.join('\n\n')}\n`;
+}
+
+/**
+ * What goes above the generated release notes for a list of merged pull
+ * requests (`{ number, title, body, association }`): their breaking
+ * changes, then their upgrade notes. Empty when there are neither.
+ */
+export function renderNotes(pullRequests) {
+  return [
+    renderSection(pullRequests, HEADING, true),
+    renderSection(pullRequests, UPGRADE_HEADING, false),
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 function gh(args) {

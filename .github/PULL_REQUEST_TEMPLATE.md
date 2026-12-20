@@ -15,6 +15,10 @@ Delete this section if nothing breaks. If something does, put `!` in the title
 (`feat(core)!: ...`) and say here what breaks for someone upgrading and what to
 do instead: the release notes take this text as written, and the pr-title
 check fails a `!` title without it.
+
+A run that passed and now reports something by design (a new rule on by
+default, a mermaid bump, a false accept closed) is not a break: no `!`. Say it
+under `## Upgrade notes` instead, and the release notes take that too.
 -->
 
 ## Test plan
