@@ -160,6 +160,37 @@ describe('--format sarif', () => {
     }
   });
 
+  // Two codes are errors by default (core's `mermaidWarningDefault`), as
+  // the rules they replaced were; their rule entries must say so.
+  it("gives a code's rule entry that code's own default level", () => {
+    const tmp = tmpDir();
+    writeFileSync(
+      join(tmp, 'venn.md'),
+      '```mermaid\nvenn-beta\n  title Empty\n```\n\n```mermaid\nvenn-beta\n  set A\n  set B\n  set A\n```\n',
+    );
+    writeFileSync(
+      join(tmp, '.mermaidlintrc.json'),
+      '{"rules":{"no-experimental":"off","require-acc-title":"off"}}',
+    );
+    const r = run(['--format', 'sarif', join(tmp, 'venn.md')], tmp);
+    const sarif = expectValidSarif(r.stdout);
+    const { results } = sarif.runs[0];
+    const { rules } = sarif.runs[0].tool.driver;
+    const level = (id: string) =>
+      rules.find((rule: { id: string }) => rule.id === id)
+        ?.defaultConfiguration;
+    expect(level('mermaid/VENN_EMPTY')).toEqual({ level: 'error' });
+    expect(level('mermaid/VENN_DUPLICATE')).toEqual({ level: 'warning' });
+    // Each result's own level agrees with its rule's default here, since
+    // the config sets neither code.
+    for (const id of ['mermaid/VENN_EMPTY', 'mermaid/VENN_DUPLICATE']) {
+      const result = results.find(
+        (res: { ruleId: string }) => res.ruleId === id,
+      );
+      expect(result?.level, id).toBe(level(id)?.level);
+    }
+  });
+
   it('gives a result with related locations schema-valid relatedLocations', () => {
     const tmp = tmpDir();
     // A repeated venn set: the finding at body line 4 (file line 5), first

@@ -15,6 +15,7 @@ import {
   RULE_DEFAULTS,
   type ResolvedRules,
   type RuleId,
+  type RuleSeverity,
   mermaidWarningSeverity,
   resolveRules,
 } from './rules.js';
@@ -422,6 +423,20 @@ const ERROR_CODES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The severity a mermaid warning code is reported at when no `rules` entry
+ * names it: `error` for the few codes that can only be a mistake, and for
+ * every other code the default of `mermaid-warnings`, the rule that reports
+ * them all.
+ *
+ * @param id - A warning id (`mermaid/<CODE>`), or the bare code.
+ * @public
+ */
+export function mermaidWarningDefault(id: string): RuleSeverity {
+  const code = id.startsWith('mermaid/') ? id.slice('mermaid/'.length) : id;
+  return ERROR_CODES.has(code) ? 'error' : RULE_DEFAULTS['mermaid-warnings'];
+}
+
+/**
  * {@link MERMAID_WARNING_OVERLAPS} for a warning a render returns with no
  * range (see {@link rangelessWarnings}): such a warning has no line to
  * compare, so it is dropped when its rule reported any finding in the block.
@@ -548,7 +563,7 @@ export function mermaidWarningFindings(
     // only still show it). A setting for the code itself wins.
     if (
       rules[id] === undefined &&
-      (ERROR_CODES.has(w.code) ||
+      (mermaidWarningDefault(w.code) === 'error' ||
         (own !== undefined &&
           rules[own] === 'off' &&
           RULE_DEFAULTS[own] === 'error'))
