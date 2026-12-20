@@ -219,11 +219,7 @@ describe("Markdown through @eslint/markdown's processor", () => {
       const text =
         '<!-- eslint-disable no-undef -->\n```mermaid\nnotadiagram\n  A --> B\n```\n';
       expect(pick(await lint(text))).toEqual(
-        syntaxAt(
-          3,
-          1,
-          'No diagram type detected matching given configuration for text: notadiagram',
-        ),
+        syntaxAt(3, 1, 'unknown diagram type `notadiagram`'),
       );
     });
 
@@ -312,14 +308,10 @@ describe("Markdown through @eslint/markdown's processor", () => {
     });
 
     it("reports an undetected type on the diagram's first line", async () => {
-      // The CLI and the language mode report it on the fence's opening line.
+      // The CLI and the language mode report it there too.
       const text = '# Doc\n\n```mermaid\nnotadiagram\n  A --> B\n```\n';
       expect(pick(await lint(text))).toEqual(
-        syntaxAt(
-          4,
-          1,
-          'No diagram type detected matching given configuration for text: notadiagram',
-        ),
+        syntaxAt(4, 1, 'unknown diagram type `notadiagram`'),
       );
     });
   });
@@ -366,11 +358,7 @@ describe("Markdown through @eslint/markdown's processor", () => {
         'a.mmd',
       );
       expect(pick(messages)).toEqual(
-        syntaxAt(
-          1,
-          1,
-          'No diagram type detected matching given configuration for text: /* eslint-disable mermaid-lint/syntax */',
-        ),
+        syntaxAt(1, 1, 'unknown diagram type `/*`'),
       );
     });
   });
@@ -398,13 +386,9 @@ describe("Markdown through @eslint/markdown's processor", () => {
         const text = `# Doc\n\n\`\`\`mermaid\n${comment}${VALID}\`\`\`\n`;
         expect(await lint(text)).toEqual([]);
         // mermaid itself rejects the comment; the CLI and the language mode
-        // report that on the fence's opening line.
+        // report that on the comment, the diagram's first line.
         expect(pick(await lint(text, languageConfig))).toEqual(
-          syntaxAt(
-            3,
-            1,
-            'No diagram type detected matching given configuration for text: /* eslint-disable */',
-          ),
+          syntaxAt(4, 1, 'unknown diagram type `/*`'),
         );
       });
 

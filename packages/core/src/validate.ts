@@ -90,6 +90,23 @@ export interface ValidationError {
   /** 1-indexed column within the diagram body, when known. */
   col?: number;
   /**
+   * mermaid's own code for the defect, on mermaid 13: its first diagnostic's
+   * (`UNCLOSED`, `UNEXPECTED`, `UNKNOWN_DIRECTION`), or the error's when it
+   * carries no diagnostics (`UNSUPPORTED_DIAGRAM`). The codes are mermaid's,
+   * an open set; a tool can key on one where the message may be reworded.
+   * Absent on the legacy mermaid 12 pipeline and for a structural error.
+   */
+  code?: string;
+  /**
+   * Where the offending text ends, on mermaid 13: the 1-indexed line and the
+   * column just past its last character, in the diagram body. Present only
+   * with {@link ValidationError.line} and {@link ValidationError.col}, and
+   * only where mermaid named a range that starts there and is not empty.
+   */
+  endLine?: number;
+  /** See {@link ValidationError.endLine}. */
+  endCol?: number;
+  /**
    * True when the error is a defect in the *document* rather than the diagram
    * — an unclosed fence or an empty block — so no diagram was ever parsed.
    *

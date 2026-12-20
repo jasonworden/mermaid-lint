@@ -11,7 +11,14 @@ import {
   type Mermaid13Handle,
   type MermaidSource,
 } from './mermaid-types.js';
-import { RULE_DEFAULTS, type ResolvedRules, type RuleId } from './rules.js';
+import {
+  REMOVED_RULES,
+  RULE_DEFAULTS,
+  type RemovedRule,
+  type ResolvedRules,
+  type RuleId,
+  removedRuleMessage,
+} from './rules.js';
 import {
   type Directive,
   SYNTAX_RULE_ID,
@@ -98,6 +105,20 @@ export interface Diagnostic {
   suggestion?: string;
   /** True when `--fix` writes exactly {@link Diagnostic.suggestion}. */
   fixable?: boolean;
+  /**
+   * mermaid 13's own code for a syntax error's defect (`UNCLOSED`,
+   * `UNKNOWN_DIRECTION`, `UNSUPPORTED_DIAGRAM`): an open set, mermaid's. See
+   * `ValidationError.code`.
+   */
+  code?: string;
+  /**
+   * Where a syntax error's offending text ends, when mermaid 13 named a
+   * range: the 1-indexed file line, and the column just past its last
+   * character, counted as {@link Diagnostic.column} is.
+   */
+  endLine?: number;
+  /** See {@link Diagnostic.endLine}. */
+  endColumn?: number;
   /** Stable id: `'mermaid'` for syntax errors, else the semantic rule name. */
   ruleId: string;
   severity: Severity;
@@ -231,6 +252,14 @@ function directiveDiagnostics(
   };
 
   for (const d of directives) {
+    // A removed rule is not a problem: the directive's other ids still work.
+    for (const id of d.removed ?? []) {
+      push(
+        'suppression-unknown-rule',
+        d.line,
+        `${removedRuleMessage(id, REMOVED_RULES[id] as RemovedRule)}; delete it from this directive`,
+      );
+    }
     for (const p of d.problems) {
       switch (p.kind) {
         case 'unknown-rule':
@@ -466,6 +495,13 @@ function resultDiagnostics(
       // they typed rather than a citation — see `ValidationError.suggestion`.
       suggestion: error.suggestion,
       fixable: error.fixable,
+      ...(error.code !== undefined ? { code: error.code } : {}),
+      ...(error.endLine !== undefined && error.endCol !== undefined
+        ? {
+            endLine: toAbsLine(block, error.endLine),
+            endColumn: error.endCol,
+          }
+        : {}),
       ruleId: SYNTAX_RULE_ID,
       severity: 'error',
     });

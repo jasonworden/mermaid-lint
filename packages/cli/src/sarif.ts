@@ -203,6 +203,7 @@ export function buildSarif(opts: {
       const ruleId = syntax ? SARIF_SYNTAX_RULE_ID : d.ruleId;
       const index = ruleIndex.get(ruleId);
       const properties: Record<string, unknown> = {};
+      if (d.code !== undefined) properties.code = d.code;
       if (d.raw !== undefined) properties.raw = d.raw;
       if (d.suggestion !== undefined) properties.suggestion = d.suggestion;
       if (d.fixable !== undefined) properties.fixable = d.fixable;
@@ -218,6 +219,9 @@ export function buildSarif(opts: {
               region: {
                 startLine: Math.max(1, d.line),
                 startColumn: Math.max(1, d.column),
+                ...(d.endLine !== undefined && d.endColumn !== undefined
+                  ? { endLine: d.endLine, endColumn: d.endColumn }
+                  : {}),
               },
             },
           },

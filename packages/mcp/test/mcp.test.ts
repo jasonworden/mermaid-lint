@@ -568,6 +568,29 @@ describe('MCP server', () => {
     expect(JSON.parse(content[0].text)).toEqual(expected);
   });
 
+  it("returns a syntax error's code and range through the output schema", async () => {
+    const client = await connect();
+    // The client checks the result against the tool's output schema, which
+    // allows no field it does not list.
+    const response = await client.callTool({
+      name: 'validate_mermaid',
+      arguments: { diagram: 'flowchart LR\n  A[open --> B\n' },
+    });
+
+    expect(response.isError).toBeFalsy();
+    const { errors } = response.structuredContent as {
+      errors: Array<Record<string, unknown>>;
+    };
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({
+      line: 2,
+      column: 4,
+      endLine: 2,
+      endColumn: 5,
+      code: 'UNCLOSED',
+    });
+  });
+
   it('sends instructions on when to call validate_mermaid', async () => {
     const client = await connect();
     const instructions = client.getInstructions();

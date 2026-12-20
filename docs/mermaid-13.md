@@ -53,10 +53,27 @@ If you are upgrading from a mermaid-lint that bundled mermaid 12:
   (13.0.0 keeps line numbers out of its messages, and a test over the invalid
   parity fixtures holds that), and it is one line: where mermaid quotes a line
   break of the source, it becomes a space.
-- **Unknown diagram types.** A block whose type mermaid 13 does not detect is
-  reported at the block with mermaid's "No diagram type detected" message.
-- **JSON and SARIF.** `raw` is absent from a syntax error; `suggestion` and
-  `fixable` are present when `--fix` would correct the line.
+- **Unknown diagram types.** A block whose first word is not a diagram type
+  is reported on that word, as ``unknown diagram type `flowchrat`; did you
+  mean `flowchart`?`` when a known type is close, with the corrected header
+  as the suggestion. mermaid's own message for it echoes the whole diagram
+  and has no position.
+- **Suggestions.** Where `--fix` would correct the error's line, the error
+  carries that line as `suggestion`, marked `fixable`. A few more mistakes
+  get a suggestion read off the line and mermaid's error code, which `--fix`
+  does not write, since each is one reading of what was meant: a lowercase
+  flowchart direction, a `Note` with no colon, a space in a node id, a label
+  closed with the wrong delimiter or never closed, an unquoted `(` in a
+  label, and `end` as a node id.
+- **A missing `end`.** mermaid reports an unclosed `subgraph`, `loop`, `alt`
+  and the like at the line that opens it. Where the indentation shows which
+  statement the block was meant to stop before, the message ends with that:
+  ``It probably belongs before `C --> D`.``
+- **JSON and SARIF.** `raw` is absent from a syntax error. `code` is
+  mermaid's own code for the defect (`UNCLOSED`, `UNKNOWN_DIRECTION`,
+  `UNSUPPORTED_DIAGRAM`), to key on where the wording may change, and
+  `endLine` / `endColumn` mark where the offending text ends, when mermaid
+  names a range.
 
 ### Warnings
 

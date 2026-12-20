@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DIAGRAM_TYPE_INFO } from '../../src/explain/diagram-types.js';
+import { DIAGRAM_TYPE_INFO } from '../../src/diagram-types.js';
 import { lintDocument } from '../../src/markdown-adapter.js';
 import { RULE_EXAMPLES } from '../../src/rule-examples/index.js';
 import {

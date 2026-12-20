@@ -5,6 +5,8 @@ import {
   type Diagnostic,
   type EngineVersions,
   type FenceMarker,
+  REMOVED_RULES,
+  type RemovedRule,
   type ResolvedRules,
   SYNTAX_RULE_ID,
   explainRule,
@@ -12,6 +14,7 @@ import {
   getEngineVersions,
   isMermaidWarningId,
   isRuleId,
+  removedRuleMessage,
 } from '@mermaid-lint/core';
 import chalk from 'chalk';
 import { parseArgs } from './args.js';
@@ -276,6 +279,12 @@ function runExplain(args: string[]): number {
   // A mermaid warning code is explained by its group, `mermaid-warnings`.
   const code = isMermaidWarningId(asked) ? asked : undefined;
   const ruleArg = code === undefined ? asked : 'mermaid-warnings';
+  if (Object.hasOwn(REMOVED_RULES, ruleArg)) {
+    process.stderr.write(
+      `error: ${removedRuleMessage(ruleArg, REMOVED_RULES[ruleArg] as RemovedRule)}\n`,
+    );
+    return 2;
+  }
   if (!isRuleId(ruleArg)) {
     process.stderr.write(
       `error: unknown rule id "${ruleArg}"\nSee https://mermaidlint.com/rules/ for the full rule list.\n`,

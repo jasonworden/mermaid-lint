@@ -1,7 +1,9 @@
 /**
- * Node-shape delimiter analysis for the Tier 1 explain rules.
+ * Node-shape delimiter analysis, for the corrected lines a syntax error
+ * suggests: `validate13-hints.ts` on mermaid 13, and the Tier 1 explain rules
+ * (`explain/rules.ts`) on the legacy mermaid 12 pipeline.
  *
- * `rules.ts` is a declarative catalogue; this is the one piece of it with real
+ * It is the one piece of those with real
  * state and invariants of its own — a delimiter stack, index arithmetic that
  * has to survive quoting, and two rewrites that must produce source mermaid
  * still parses. It lives here so it can be tested directly rather than only

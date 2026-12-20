@@ -21,6 +21,8 @@ exports[`--format sarif > emits schema-valid SARIF 2.1.0 for a syntax error and 
                   "uri": "docs/bad.md",
                 },
                 "region": {
+                  "endColumn": 9,
+                  "endLine": 3,
                   "startColumn": 8,
                   "startLine": 3,
                 },
@@ -29,6 +31,9 @@ exports[`--format sarif > emits schema-valid SARIF 2.1.0 for a syntax error and 
           ],
           "message": {
             "text": "Unclosed edge label: the \`|\` has no closing \`|\`. Add \`|\` to close it.",
+          },
+          "properties": {
+            "code": "UNCLOSED",
           },
           "ruleId": "mermaid-syntax",
           "ruleIndex": 0,

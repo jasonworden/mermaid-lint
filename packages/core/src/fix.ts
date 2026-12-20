@@ -1,4 +1,4 @@
-import { ruleDiagramType } from './explain/diagram-types.js';
+import { ruleDiagramType } from './diagram-types.js';
 import {
   ALL_FENCE_MARKERS,
   type FenceMarker,

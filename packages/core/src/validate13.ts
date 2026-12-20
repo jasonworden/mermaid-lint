@@ -1,4 +1,4 @@
-import { ruleDiagramType } from './explain/diagram-types.js';
+import { ruleDiagramType } from './diagram-types.js';
 // The mermaid 13 backend (#229), and the default: core bundles a mermaid 13,
 // and a project's own 13 comes here too.
 //
@@ -31,6 +31,7 @@ import type { SemanticRelated, SemanticWarning } from './semantic/index.js';
 import type { SuppressionIndex } from './suppress.js';
 import { detectDiagramType } from './type-detect.js';
 import type { ValidationError } from './validate.js';
+import { withHint } from './validate13-hints.js';
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null;
@@ -887,7 +888,9 @@ export function validateWithMermaid13Sync(
 type RenderSync = (text: string) => unknown;
 
 /**
- * The error for what mermaid 13 threw on `body`, placed and with its fix.
+ * The error for what mermaid 13 threw on `body`, placed, with what the text
+ * adds to it (see `withHint`) and its fix. The fix comes last: where `--fix`
+ * rewrites the line, its line is the suggestion.
  * `renderSync` is given for what a render threw (see {@link placeInHost}).
  */
 function located(
@@ -895,10 +898,60 @@ function located(
   body: string,
   renderSync?: RenderSync,
 ): ValidationError {
-  const error = toValidationError(err);
+  const code = defectCode(err);
+  const error = withEnd(toValidationError(err), err, body);
   const placed =
     renderSync === undefined ? error : placeInHost(error, body, renderSync);
-  return withFix(onContentLine(placed, body), body);
+  const moved = onContentLine(placed, body);
+  // The range is mermaid's, counted from where it put the error: an error
+  // moved to another place has none.
+  const { endLine: _endLine, endCol: _endCol, ...unranged } = moved;
+  const kept =
+    moved.line === error.line && moved.col === error.col ? moved : unranged;
+  const coded =
+    code === undefined || kept.structural ? kept : { ...kept, code };
+  return withFix(withHint(coded, body, code), body);
+}
+
+/**
+ * Add where the offending text ends: the end of the range mermaid 13 gave
+ * the defect (its first diagnostic's, or the error's own offset and length),
+ * when that range starts at the error's position and is not empty.
+ */
+function withEnd(
+  error: ValidationError,
+  err: unknown,
+  body: string,
+): ValidationError {
+  if (error.line === undefined || error.col === undefined) return error;
+  if (!isRecord(err)) return error;
+  const first = Array.isArray(err.diagnostics) ? err.diagnostics[0] : undefined;
+  const range =
+    rangeOf(first) ??
+    (typeof err.offset === 'number' && typeof err.length === 'number'
+      ? { start: err.offset, end: err.offset + err.length }
+      : undefined);
+  const last = range?.end;
+  if (range === undefined || typeof last !== 'number' || last <= range.start) {
+    return error;
+  }
+  const starts = lineStarts(body);
+  const start = positionAt(starts, range.start);
+  if (start.line !== error.line || start.col !== error.col) return error;
+  const end = positionAt(starts, last);
+  return { ...error, endLine: end.line, endCol: end.col };
+}
+
+/**
+ * mermaid 13's code for the defect it threw: its first diagnostic's
+ * (`UNCLOSED`, `UNKNOWN_DIRECTION`), or the error's own when it carries no
+ * diagnostics (`UNSUPPORTED_DIAGRAM`).
+ */
+function defectCode(err: unknown): string | undefined {
+  if (!isRecord(err)) return undefined;
+  const first = Array.isArray(err.diagnostics) ? err.diagnostics[0] : undefined;
+  const code = isRecord(first) ? first.code : err.code;
+  return typeof code === 'string' ? code : undefined;
 }
 
 /**

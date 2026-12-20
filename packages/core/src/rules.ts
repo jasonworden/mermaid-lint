@@ -1574,6 +1574,70 @@ export function isRuleId(value: unknown): value is RuleId {
 }
 
 /**
+ * A rule that no longer exists, kept by id so a config or a suppression
+ * directive that still names it is told why, instead of being read as a typo.
+ *
+ * @public
+ */
+export interface RemovedRule {
+  /** The release that removed it, e.g. `1.0.0`. */
+  since: string;
+  /** Why, as the rest of a sentence that starts "it was removed because". */
+  reason: string;
+  /** The rule or mermaid warning id that reports the defect now, if any. */
+  replacedBy?: string;
+}
+
+/**
+ * Every rule id that was removed, with the release and the reason. An id
+ * here is never a {@link RuleId}: add the entry in the change that deletes
+ * the rule. A suppression directive naming one keeps working for its other
+ * ids (see `Directive.removed`), and a config's `rules` naming one is
+ * accepted (see {@link removedRulesIn}).
+ *
+ * @public
+ */
+export const REMOVED_RULES: Readonly<Record<string, RemovedRule>> = {};
+
+/**
+ * What to tell someone who still names a removed rule.
+ *
+ * @param ruleId - An id in {@link REMOVED_RULES}.
+ * @param removed - Its entry.
+ * @returns One sentence on one line, with no trailing period.
+ * @public
+ */
+export function removedRuleMessage(
+  ruleId: string,
+  removed: RemovedRule,
+): string {
+  const now =
+    removed.replacedBy === undefined
+      ? ''
+      : `; \`${removed.replacedBy}\` reports it now`;
+  return `rule "${ruleId}" was removed in ${removed.since} because ${removed.reason}${now}`;
+}
+
+/**
+ * The removed rules a `rules` config still names, each with what to say
+ * about it. Naming one is not an error: the entry does nothing, and can be
+ * deleted.
+ *
+ * @param rules - A config's `rules`, as loaded (untyped input).
+ * @returns One message per removed id, in the config's order.
+ * @public
+ */
+export function removedRulesIn(rules: unknown): string[] {
+  if (typeof rules !== 'object' || rules === null) return [];
+  return Object.keys(rules)
+    .filter((id) => Object.hasOwn(REMOVED_RULES, id))
+    .map(
+      (id) =>
+        `rules names "${id}": ${removedRuleMessage(id, REMOVED_RULES[id] as RemovedRule)}; delete the entry`,
+    );
+}
+
+/**
  * Where {@link resolveRules} and {@link RULE_DEFAULTS} record the rules the
  * user's `rules` named, so a rule `off` by default on one major
  * (`offByDefaultOn`) runs there when the user set it to the severity it

@@ -8,8 +8,8 @@ import {
   getDiagramTypeInfo,
   isKnownDiagramType,
   nearestDiagramType,
-} from '../../src/explain/diagram-types.js';
-import { detectDiagramType } from '../../src/type-detect.js';
+} from '../src/diagram-types.js';
+import { detectDiagramType } from '../src/type-detect.js';
 
 describe('isKnownDiagramType', () => {
   it('accepts exact keywords, aliases included', () => {
@@ -149,7 +149,7 @@ describe('DIAGRAM_TYPE_INFO', () => {
   it('is pinned against the syntax pages of the pinned mermaid release', async () => {
     const pkg = JSON.parse(
       await readFile(
-        join(fileURLToPath(import.meta.url), '..', '..', '..', 'package.json'),
+        join(fileURLToPath(import.meta.url), '..', '..', 'package.json'),
         'utf8',
       ),
     ) as { dependencies: Record<string, string> };

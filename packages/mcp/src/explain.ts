@@ -2,6 +2,8 @@ import {
   ALL_RULE_IDS,
   type MermaidMajor,
   type MermaidWarningId,
+  REMOVED_RULES,
+  type RemovedRule,
   type RuleDocsScope,
   type RuleExample,
   type RuleId,
@@ -10,6 +12,7 @@ import {
   explainRule,
   isMermaidWarningId,
   isRuleId,
+  removedRuleMessage,
 } from '@mermaid-lint/core';
 
 /**
@@ -97,6 +100,11 @@ export function explainRules(ruleId?: string): ExplainResult {
       ruleId === SYNTAX_RULE_ID
         ? ` "${SYNTAX_RULE_ID}" marks a syntax error reported by mermaid.js, not a semantic rule.`
         : '';
+    if (Object.hasOwn(REMOVED_RULES, ruleId)) {
+      throw new Error(
+        `${removedRuleMessage(ruleId, REMOVED_RULES[ruleId] as RemovedRule)}.`,
+      );
+    }
     throw new Error(
       `unknown rule id "${ruleId}".${syntax} Valid rule ids: ${ALL_RULE_IDS.join(', ')}.`,
     );
