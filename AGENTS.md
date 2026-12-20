@@ -397,6 +397,15 @@ Workflow rules:
   can edit their PR's description, after the merge too, so an outside
   contributor's section and title stay on the PR and the notes point to it
   by number. Don't widen that list.
+- **A run that newly fails by design is not a breaking change.** A break is
+  something a user has to change: a rule, option, export, flag or output
+  field removed or renamed, a default changed, a higher Node or peer floor.
+  A new rule on by default, a mermaid bump, a false accept closed, or
+  `fmt --check` covering another diagram type gets no `!`. When a reader
+  would want to know before upgrading, describe it under `## Upgrade notes`
+  in the description: `release.yml` copies that section too, below the
+  breaking changes, under the same author rule. Nothing checks for it; keep
+  it that way.
 - **A mermaid bump is a change to review.** Core pins `mermaid` exactly, and
   the docs site's `mermaid` must agree with it (its figures and the
   playground's preview; `docs-site/test/scaffold.test.ts` holds it to core's

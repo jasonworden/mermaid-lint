@@ -159,6 +159,15 @@ saying what breaks and what to do instead. The same workflow fails a `!` title
 without that text, and the release copies it, as written, to the top of the
 GitHub Release notes.
 
+A break is something a user has to change: a rule, option, export, flag or
+output field removed or renamed, a default changed, a higher Node or peer
+floor. A run that passed and now reports something by design is not one: a new
+rule on by default, a mermaid bump, a false accept closed, `fmt --check`
+covering another diagram type. That needs no `!`. Describe it under
+`## Upgrade notes` when a reader would want to know before upgrading; the
+release copies that section too, below the breaking changes, and no check asks
+for it.
+
 ## Reporting problems
 
 - Bugs and feature ideas: open an issue with the version, the Mermaid that

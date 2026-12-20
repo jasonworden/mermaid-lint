@@ -275,6 +275,55 @@ describe('renderNotes', () => {
   );
 });
 
+describe('upgrade notes', () => {
+  const upgrade = {
+    number: 12,
+    title: 'feat(core): flag an empty venn',
+    body: '## Upgrade notes\n\n`venn-no-sets` is new and an error by default.\n\n## Test plan\n',
+    association: 'OWNER',
+  };
+
+  it('prints the section under its own heading, with no `!` needed', () => {
+    expect(renderNotes([upgrade])).toBe(
+      [
+        '## Upgrade notes',
+        '',
+        '### feat(core): flag an empty venn (#12)',
+        '',
+        '`venn-no-sets` is new and an error by default.',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('goes below the breaking changes', () => {
+    const notes = renderNotes([
+      upgrade,
+      {
+        number: 13,
+        title: 'feat!: drop the flag',
+        body: '## Breaking changes\n\n`--old` is gone.',
+        association: 'OWNER',
+      },
+    ]);
+    expect(notes.indexOf('## Breaking changes')).toBe(0);
+    expect(notes).toContain('\n\n## Upgrade notes\n\n');
+    // A `!` title asks for a breaking section only.
+    expect(notes).not.toContain('Not described');
+  });
+
+  it('never fails the check, written or not', () => {
+    expect(check(upgrade.title, upgrade.body).status).toBe(0);
+    expect(check(upgrade.title, '').status).toBe(0);
+  });
+
+  it("copies nothing from an author who can't push", () => {
+    expect(renderNotes([{ ...upgrade, association: 'CONTRIBUTOR' }])).toBe(
+      '## Upgrade notes\n\n### Pull request #12\n\nDescribed in the pull request.\n',
+    );
+  });
+});
+
 describe('mergedPullRequests', () => {
   it('lists each merged pull request once, oldest first', () => {
     const calls: string[][] = [];
