@@ -31,7 +31,7 @@ and what it reports.
 | `@mermaid-lint/textlint` | textlint rule (`strict` + per-rule `rules` options); also a **fixer** (`{ linter, fixer }`), so `textlint --fix` mechanically corrects blocks via core's `fixBlockBody` (whole-node `replaceText`). |
 | `@mermaid-lint/eslint-plugin` | ESLint plugin (`packages/eslint`), **a beta**: one ESLint rule per check (`mermaid-lint/syntax` + `mermaid-lint/<rule-id>`), `configs.recommended`/`all`, a `mermaid` language for `.mmd`/`.mermaid`, and rules that read `@eslint/markdown`'s language for Markdown. The user's config awaits `preload()`, which loads core's bundled mermaid (or the project's, with `mermaid: 'project'`); every rule after it validates synchronously with core's `lintDocumentSync`. Published as `<lockstep version>-beta.N` under the npm dist-tag `beta`. No autofix. |
 | `@mermaid-lint/jest` / `@mermaid-lint/vitest` | Test-runner adapters: `defineMermaidTests` (with `strict`/`rules`) + `lintMermaidFiles`. |
-| `@mermaid-lint/prettier-plugin` | Prettier 3 plugin (`packages/prettier`): declares a `mermaid` language (`.mmd`, alias `mermaid`), so Prettier's Markdown printer hands it every `mermaid` fence. A thin transport over core's `formatBlockBody` / `formatText`, like `fmt` and `format_mermaid`; reads the config as the MCP server does (JavaScript configs off unless `mermaidLintAllowJsConfig`). Tests hold it to the built CLI's `fmt`. |
+| `@mermaid-lint/prettier-plugin` | Prettier 3 plugin (`packages/prettier`): declares a `mermaid` language (alias `mermaid`), so Prettier's Markdown printer hands it every `mermaid` fence, and a `mermaid-file` language for `.mmd` files. A thin transport over core's `formatBlockBody` / `formatText`, like `fmt` and `format_mermaid`; reads the config as the MCP server does (JavaScript configs off unless `mermaidLintAllowJsConfig`). Tests hold it to the built CLI's `fmt`. |
 | `@mermaid-lint/mcp` | MCP server (`mermaid-lint-mcp` bin, stdio) with `validate_mermaid`, `fix_mermaid`, `format_mermaid`, `tidy_mermaid` and `explain_rule` tools, rule-doc resources and a `tidy_diagram` prompt. A thin transport over core; see [MCP server](#mcp-server-packagesmcp) below. |
 | `mermaid-lint-vscode` | VS Code extension — inline squiggles, hover, quick-fix; honors config `strict`/`semantic`/`rules`/`fences`. |
 
@@ -194,15 +194,18 @@ core's formatter, never the lint adapter.
   for a fence's body and `formatText` (with a `.mmd` path) for a whole file,
   as `mermaid-lint fmt` does; it has no layout logic of its own. A layout
   change goes in core's `format.ts`, never here.
-- **A language, not a Markdown override.** The plugin declares a `mermaid`
-  language (extension `.mmd`, alias `mermaid`), which is what makes Prettier's
-  Markdown printer route `mermaid` fences to it. Don't add a Markdown parser or
-  printer, or an `embed`, to see more of the fence: that would take over
-  every Markdown file in a user's project. Keep the `.mmd` extension too:
-  Prettier finds files by extension when it expands a directory. Both choices
-  cost some parity with `fmt` (` ```mmd ` and blockquoted fences, `fences`
-  naming one marker, mixed CRLF/LF); those cases are tested and listed, with
-  the reasons, in [packages/prettier/README.md](packages/prettier/README.md#where-it-cant-match-fmt).
+- **Two languages, not a Markdown override.** `mermaid` (name and alias, no
+  extension) is what makes Prettier's Markdown printer route `mermaid` fences
+  to the plugin; `mermaid-file` owns the `.mmd` extension, which Prettier needs
+  to find files when it expands a directory. Keep them apart: Prettier matches
+  a fence's tag against extensions too, so one language with both formats a
+  ` ```mmd ` fence, which `fmt` leaves alone (it did, up to 0.84.1). The
+  `mermaid-file` parser leaves a fence's body as Prettier prints it without
+  the plugin. Don't add a Markdown parser or printer, or an `embed`, to see
+  more of the fence: that would take over every Markdown file in a user's
+  project. That choice costs some parity with `fmt` (blockquoted fences,
+  `fences` naming one marker, mixed CRLF/LF); those cases are tested and
+  listed, with the reasons, in [packages/prettier/README.md](packages/prettier/README.md#where-it-cant-match-fmt).
   Update that list whenever a test there changes.
 - **Indentation comes from `fmt.indent` only**, never Prettier's `tabWidth` or
   `useTabs`, so `prettier --check` and `fmt --check` agree.

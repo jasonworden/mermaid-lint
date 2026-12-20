@@ -39,6 +39,12 @@ interface MermaidRoot {
   fenced: boolean;
   /** Whether the text is a code fence's body inside a Markdown file. */
   embedded: boolean;
+  /**
+   * Whether to print the text as Prettier prints a fence it has no formatter
+   * for: the body of a fence that is not tagged `mermaid` (see
+   * {@link parseFile}).
+   */
+  verbatim: boolean;
 }
 
 /** The plugin's own options, as Prettier passes them to the parser. */
@@ -108,6 +114,31 @@ async function parse(
     // Prettier's Markdown printer names itself as the parent parser when it
     // formats a fence's body with this plugin.
     embedded: options.parentParser !== undefined,
+    verbatim: false,
+  };
+}
+
+/**
+ * Parse a `.mmd` file, or leave a fence's body alone.
+ *
+ * Prettier's Markdown printer matches a fence's info string against a
+ * language's extensions as well as its name, so a ```` ```mmd ```` fence
+ * reaches the language that owns `.mmd`. `mermaid-lint fmt` reads only
+ * `mermaid` fences, and `mmd` is the tag for source shown as code, so that
+ * fence's body is kept as written. It reads no config: nothing is laid out.
+ */
+async function parseFile(
+  text: string,
+  options: ParserOptions<MermaidRoot> & PluginOptions,
+): Promise<MermaidRoot> {
+  if (options.parentParser === undefined) return parse(text, options);
+  return {
+    type: 'mermaid-root',
+    text,
+    indent: undefined,
+    fenced: false,
+    embedded: true,
+    verbatim: true,
   };
 }
 
@@ -121,9 +152,13 @@ async function parse(
  * fence stays empty, as `fmt` leaves it. A line `fmt` kept trailing
  * whitespace on (a flowchart subgraph header's, which mermaid reads) is
  * followed by a `literalline` instead, which keeps it.
+ *
+ * A `verbatim` body takes a `hardline` at every break, which is how
+ * Prettier's Markdown printer prints a fence with no formatter, so the fence
+ * comes out as it does without this plugin.
  */
 function print(path: AstPath<MermaidRoot>): Doc {
-  const { text, indent, fenced, embedded } = path.node;
+  const { text, indent, fenced, embedded, verbatim } = path.node;
   let out: string;
   if (embedded) {
     // A fence's body, without its fence or the fence's indentation: what
@@ -138,18 +173,26 @@ function print(path: AstPath<MermaidRoot>): Doc {
   const lines = out.split('\n');
   const parts: Doc[] = [lines[0]];
   for (let i = 1; i < lines.length; i++) {
-    const keepsTail = /[ \t]$/.test(lines[i - 1]);
+    const keepsTail = !verbatim && /[ \t]$/.test(lines[i - 1]);
     parts.push(keepsTail ? literalline : hardline, lines[i]);
   }
   return parts;
 }
 
 /**
- * The `mermaid` language. Prettier's Markdown printer picks a fence's
- * formatter by matching its info string against every plugin language's
- * name, aliases and extensions, so declaring this language is what routes a
- * ```` ```mermaid ```` fence here; the Markdown parser and printer stay
- * Prettier's own.
+ * Two languages, so the plugin can tell a fence's tag from a file's
+ * extension. Prettier's Markdown printer picks a fence's formatter by
+ * matching its info string against every plugin language's name, aliases
+ * and extensions, and tells the parser nothing about which matched:
+ *
+ * - `mermaid` has the name and alias, and no extension: it is what routes a
+ *   ```` ```mermaid ```` fence here, and its parser is the one to name in a
+ *   Prettier `overrides` entry.
+ * - `mermaid-file` has the `.mmd` extension, which is how Prettier finds
+ *   `.mmd` files when it expands a directory. A ```` ```mmd ```` fence
+ *   matches it too, and {@link parseFile} leaves that fence alone.
+ *
+ * The Markdown parser and printer stay Prettier's own.
  *
  * @public
  */
@@ -157,25 +200,32 @@ export const languages: SupportLanguage[] = [
   {
     name: 'mermaid',
     parsers: ['mermaid'],
-    extensions: ['.mmd'],
     aliases: ['mermaid'],
     vscodeLanguageIds: ['mermaid'],
   },
+  {
+    name: 'mermaid-file',
+    parsers: ['mermaid-file'],
+    extensions: ['.mmd'],
+  },
 ];
 
+const locations = {
+  astFormat: 'mermaid',
+  locStart: () => 0,
+  locEnd: (node: MermaidRoot) => node.text.length,
+};
+
 /**
- * The `mermaid` parser: keeps the text whole and reads the project's
- * mermaid-lint config.
+ * The parsers: both keep the text whole. `mermaid` reads the project's
+ * mermaid-lint config; `mermaid-file` does too for a file, and leaves a
+ * fence's body alone.
  *
  * @public
  */
 export const parsers: Record<string, Parser<MermaidRoot>> = {
-  mermaid: {
-    parse,
-    astFormat: 'mermaid',
-    locStart: () => 0,
-    locEnd: (node: MermaidRoot) => node.text.length,
-  },
+  mermaid: { parse, ...locations },
+  'mermaid-file': { parse: parseFile, ...locations },
 };
 
 /**

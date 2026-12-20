@@ -28,11 +28,21 @@ change. Requires Node.js 22.12 or newer and Prettier 3.
 
 ## What it does
 
-The plugin declares a `mermaid` language (extension `.mmd`, alias `mermaid`)
-with its own parser and printer. Prettier's Markdown printer picks the
-formatter for a code fence by matching the fence's info string against the
-plugin languages, so every ` ```mermaid ` fence is handed to this plugin;
-Prettier's own Markdown parser and printer are left as they are.
+The plugin declares two languages, each with its own parser, and one printer:
+`mermaid` for a ` ```mermaid ` fence, and `mermaid-file` for a `.mmd` file.
+Prettier's Markdown printer picks the formatter for a code fence by matching
+the fence's info string against the plugin languages, so every ` ```mermaid `
+fence is handed to this plugin; Prettier's own Markdown parser and printer are
+left as they are.
+
+A fence tagged ` ```mmd ` is left as Prettier leaves it without the plugin, as
+`mermaid-lint fmt` leaves it: use it for Mermaid source you show as code and
+want kept as written, such as a "before" example. (Up to 0.84.1 the plugin
+formatted it.) To keep one ` ```mermaid ` fence as written, put
+`<!-- prettier-ignore -->` on the line above it.
+
+To format a file with another extension, name the parser in your Prettier
+config: `{ "overrides": [{ "files": "*.mermaid", "options": { "parser": "mermaid" } }] }`.
 
 The printer is a thin transport over `@mermaid-lint/core`'s formatter, the
 same one behind `mermaid-lint fmt` and the MCP server's `format_mermaid` tool,
@@ -41,12 +51,12 @@ so the layout is `fmt`'s:
 - **Only whitespace changes**: indentation by block nesting, trailing
   whitespace, and runs of blank lines. A formatted diagram renders as the
   original did.
-- **Only the diagram types `fmt` lays out**: flowchart, sequence, state,
-  class, block, ER, C4 and requirement diagrams are indented by nesting;
-  gantt, journey, pie, gitGraph, quadrantChart, xychart, sankey, packet,
-  architecture and radar diagrams, which have no nesting, only have trailing
-  whitespace and blank lines cleaned up. Every other type is left byte for
-  byte.
+- **Only the diagram types `fmt` lays out**: blocks are indented by nesting
+  (flowchart, sequence, state, class, block, ER, C4, requirement and more),
+  and statements one level under the header in the types with no blocks
+  (gantt, journey, pie, gitGraph and more). The types whose indentation is
+  structure (mindmap, kanban and others) are left byte for byte. The full
+  list is in [Formatting](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#formatting).
 - A diagram **`fmt` declines** (blocks that do not balance, a string left
   open, an inline block-beta `block`) is left as it is, and so is one with a
   **`%% mermaid-lint-fmt: off`** line.
@@ -120,15 +130,13 @@ and `prettier --check` can disagree on a file:
   keeps. Why not fixed: the trim happens after the plugin returns, in a
   printer the plugin deliberately leaves alone. A `.mmd` file is not
   affected.
-- **` ```mmd ` fences and fences in a blockquote.** Prettier matches a fence's
-  info string against the language's extensions too, so a ` ```mmd ` fence is
-  formatted, and so is a `mermaid` fence inside a `>` blockquote. `fmt` looks
-  for neither. Why not fixed: the change is still whitespace only, so those
-  diagrams render as before, and `fmt` never touches those fences, so the two
-  tools never undo each other; at worst `prettier --check` asks for a change
-  `fmt --check` does not. Dropping `.mmd` from the language's extensions would
-  stop ` ```mmd ` matching, but Prettier finds files by extension when it
-  expands a directory, so `prettier .` would stop formatting `.mmd` files.
+- **A `mermaid` fence in a blockquote.** Prettier hands the plugin a
+  `mermaid` fence inside a `>` blockquote, and nothing tells the plugin where
+  the fence sits, so it is formatted. `fmt` does not look for it. Why not
+  fixed: the change is still whitespace only, so the diagram renders as
+  before, and `fmt` never touches that fence, so the two tools never undo
+  each other; at worst `prettier --check` asks for a change `fmt --check`
+  does not. `<!-- prettier-ignore -->` above the fence keeps it as written.
 
 Everything else (fence indentation inside lists, `fmt.indent: 2` and `"tab"`,
 declined diagrams, the fmt-off directive, other diagram types, `.mmd` files
@@ -136,7 +144,15 @@ with or without a final newline) gives the same result as `fmt`.
 
 ## Design notes
 
-- **A language, not a Markdown override.** Declaring a `mermaid` language is
+- **Two languages, so a fence's tag and a file's extension stay apart.**
+  Prettier matches a fence's info string against a language's extensions as
+  well as its name and aliases, and does not tell the parser which matched.
+  With one language owning both `mermaid` and `.mmd`, a ` ```mmd ` fence was
+  formatted like a `mermaid` one. So `mermaid` has the name and alias, and
+  `mermaid-file` has the extension: a ` ```mmd ` fence reaches the second
+  one's parser as a fence, which leaves it alone, and `prettier .` still
+  finds `.mmd` files by extension.
+- **Languages, not a Markdown override.** Declaring a `mermaid` language is
   enough for Prettier's Markdown printer to hand over each `mermaid` fence's
   body, with the fence and any list-item or blockquote indentation handled by
   Prettier. Overriding Prettier's Markdown parser or printer would let the
