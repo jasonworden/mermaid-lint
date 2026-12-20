@@ -411,8 +411,6 @@ async function describeMermaid(
     version: loaded.version,
     source: 'project',
     from: dirname(loaded.entry),
-    // Per major: a project on mermaid 12 is held to the 12 the legacy
-    // pipeline was tested with, not to the bundled 13.
     tested: loaded.testedVersion,
   };
 }

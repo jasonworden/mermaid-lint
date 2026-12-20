@@ -53,7 +53,7 @@ export interface ComputeOptions {
   mermaid?: MermaidSource;
   /**
    * The render check: also render every diagram mermaid 13 parses (the
-   * config's `render`). Off by default; ignored on mermaid 12.
+   * config's `render`). Off by default.
    */
   render?: boolean;
 }

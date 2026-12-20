@@ -1,17 +1,9 @@
-// The platform's pieces of the validator: how to load mermaid, how to run
-// merman (the legacy mermaid 12 pipeline's fast path), and whether there is a
-// filesystem. This module imports nothing from
-// Node, so everything on the lint path can call it; each entry point registers
+// The platform's pieces of the validator: how to load mermaid, and whether
+// there is a filesystem. This module imports nothing from Node, so everything
+// on the lint path can call it; each entry point registers
 // its own implementation (`host-node.ts` from `index.ts`, `host-browser.ts`
 // from `browser.ts`).
 import type { LoadedMermaid, MermaidSource } from './mermaid-types.js';
-
-/** What merman said about one diagram body. @internal */
-export interface MermanResult {
-  valid: boolean;
-  code_name: string;
-  error?: string;
-}
 
 /** The slice of a filesystem `click-target-not-found` needs. @internal */
 export interface HostFiles {
@@ -22,10 +14,9 @@ export interface HostFiles {
 
 /** @internal */
 export interface Host {
-  validateWithMerman(body: string): Promise<MermanResult>;
   loadMermaid(
     source: MermaidSource,
-  ): Promise<Pick<LoadedMermaid, 'mermaid' | 'major' | 'fastPath'>>;
+  ): Promise<Pick<LoadedMermaid, 'mermaid' | 'major'>>;
   /** Absent where there is no filesystem (the browser). */
   files?: HostFiles;
 }

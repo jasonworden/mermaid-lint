@@ -45,6 +45,6 @@ export default {
   // ships) or 'project' (the one your project installs; same major only).
   // mermaid: 'bundled',
   // Also render each diagram mermaid 13 parses (like --render), so what only a
-  // render rejects is an error. Off by default; ignored on mermaid 12.
+  // render rejects is an error. Off by default.
   // render: true,
 };

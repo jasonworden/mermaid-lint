@@ -30,8 +30,10 @@ import type { SuppressionCounts } from './stats.js';
  * (`mermaid/<CODE>`), and entries carry findings under those ids.
  * 5: a finding may carry `related` locations, which a schema-4 entry never
  * holds, so its findings would replay without them.
+ * 6: a finding no longer carries `raw`, and a syntax error may carry `code`,
+ * `endLine` and `endColumn`, which a schema-5 entry may lack.
  */
-const SCHEMA = 5;
+const SCHEMA = 6;
 
 /**
  * One diagram's lint result, as the formatters need it. Stored before any
@@ -157,7 +159,6 @@ function isDiagnostic(v: unknown): v is Diagnostic {
     typeof v.message === 'string' &&
     typeof v.ruleId === 'string' &&
     typeof v.severity === 'string' &&
-    isOptionalString(v.raw) &&
     isOptionalString(v.code) &&
     isOptionalNumber(v.endLine) &&
     isOptionalNumber(v.endColumn) &&

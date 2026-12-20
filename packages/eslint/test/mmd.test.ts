@@ -477,7 +477,9 @@ describe('preload', () => {
       const dir = await makeMermaid12Project();
       await expect(
         plugin.preload({ mermaid: 'project', cwd: dir }),
-      ).rejects.toThrow('mermaid 13');
+      ).rejects.toThrow(
+        'project mermaid 12.4.1 is not supported: mermaid-lint 0.83.0 is the last release that lints with mermaid 12',
+      );
     });
 
     it('rejects a mermaid 13 prerelease', async () => {

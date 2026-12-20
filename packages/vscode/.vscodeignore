@@ -12,8 +12,8 @@ docs/**
 
 # media/ is intentionally NOT ignored — README screenshots ship in the listing.
 
-# NOTE: @mermaid-lint/core is intentionally NOT bundled (it pulls in jsdom and
-# merman, which cannot be esbuild-bundled). The extension loads it from
+# NOTE: @mermaid-lint/core is intentionally NOT bundled (see esbuild.mjs).
+# The extension loads it from
 # node_modules at runtime. A publishable .vsix must therefore SHIP the runtime
 # dependency tree (core + its transitive deps), which pnpm's symlinked
 # node_modules does not lay out in a way `vsce package` can consume directly.

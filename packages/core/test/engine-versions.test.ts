@@ -14,16 +14,17 @@ describe('getEngineVersions', () => {
     expect(getEngineVersions().core).toBe(corePkg.version);
   });
 
-  // Both are pinned to an exact version, so the installed copy must match the
-  // pin — anything else means the lookup found some other package.json.
+  // mermaid is pinned to an exact version, so the installed copy must match
+  // the pin — anything else means the lookup found some other package.json.
   it('reports the installed mermaid version', () => {
     expect(getEngineVersions().mermaid).toBe(corePkg.dependencies.mermaid);
   });
 
-  it('reports the installed merman version', () => {
-    expect(getEngineVersions().merman).toBe(
-      corePkg.dependencies['@mermanjs/web-analysis'],
-    );
+  it('reports core and mermaid, and nothing else', () => {
+    expect(Object.keys(getEngineVersions()).sort()).toEqual([
+      'core',
+      'mermaid',
+    ]);
   });
 
   it('returns the same object on repeated calls', () => {
@@ -31,9 +32,9 @@ describe('getEngineVersions', () => {
   });
 
   it("reports a project source's mermaid version, keyed per source", async () => {
-    const baseDir = await makeMermaidProject({ version: '12.9.0' });
+    const baseDir = await makeMermaidProject({ version: '13.9.0' });
     const src = { from: 'project', baseDir } as const;
-    expect(getEngineVersions(src).mermaid).toBe('12.9.0');
+    expect(getEngineVersions(src).mermaid).toBe('13.9.0');
     expect(getEngineVersions(src)).toBe(getEngineVersions(src));
     expect(getEngineVersions().mermaid).toBe('13.0.0');
     expect(getEngineVersions({ from: 'bundled' })).toBe(getEngineVersions());

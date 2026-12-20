@@ -67,7 +67,7 @@ core's formatter, never the lint adapter.
 ### Core source map (`packages/core/src/`)
 
 - `extract.ts` / `fences.ts` — find Mermaid fenced blocks (CommonMark fences).
-- `validate13.ts` — the mermaid 13 backend, **the default** (#229): core
+- `validate13.ts` — the mermaid 13 backend, the only one (#229, #441): core
   bundles mermaid 13, and `mermaid-source.ts` loads it (or a project's own 13
   under `"mermaid": "project"`). 13 needs no merman, jsdom, `preprocess.ts` or
   `explain/`, so **13-only logic stays in that file**; `validate.ts` holds one
@@ -97,15 +97,12 @@ core's formatter, never the lint adapter.
   turning a render throw into the syntax error and placing warnings with no
   range at the diagram's first line (`rangelessWarnings`). User-facing notes are in
   [docs/mermaid-13.md](docs/mermaid-13.md).
-- `validate.ts` + `merman.ts` — the entry points every caller uses, and the
-  **legacy mermaid 12 pipeline** (WASM → mermaid 12 on jsdom, with
-  `preprocess.ts` and `explain/`). It runs only for a project on mermaid 12
-  (`"mermaid": "project"`), and merman only when that mermaid is exactly
-  `LEGACY_TESTED_VERSION` (12.4.1). Core tests it against the dev-only alias
-  `mermaid-12`; a test of that pipeline imports from `test/helpers/legacy.ts`,
-  which defaults `mermaid` to a project on the real mermaid 12. It gets fixes,
-  not features: don't grow it, and don't make the 13 path depend on it.
-- `host.ts` — the platform's pieces of the validator (run merman, load
+- `validate.ts` — the entry points every caller uses; each hands the body
+  to `validate13.ts`. The mermaid 12 pipeline (merman, mermaid 12 on jsdom,
+  `preprocess.ts`, `explain/`) is gone: a project on mermaid 12 under
+  `"mermaid": "project"` is refused by `mermaid-source.ts`, which names
+  0.83.0 as the last release that lints with it.
+- `host.ts` — the platform's pieces of the validator (load
   mermaid, the filesystem), which `validate.ts` and the rules call instead of
   importing Node modules. Each entry registers one: `index.ts` imports
   `host-node.ts`, and `browser.ts` (`@mermaid-lint/core/browser`, used by the
@@ -115,9 +112,6 @@ core's formatter, never the lint adapter.
   module only `index.ts` reaches. `test/browser-bundle.test.ts` fails
   otherwise. Core's tests import its internals directly, so `vitest.config.ts`
   registers the Node host as a setup file.
-- `preprocess.ts` — legacy pipeline only: maps a line mermaid 12 reports back
-  to its body line, undoing the whole-line deletions mermaid makes before
-  parsing.
 - `semantic/` — opt-in semantic warnings. `index.ts` is the entry point
   (`checkSemantics`); `registry.ts` holds the rule list, whose **order is the
   output order among findings at one position** (a block's findings are in

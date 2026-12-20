@@ -13,7 +13,7 @@ npx mermaid-lint --format json --all
 ```json
 {
   "version": "0.83.0",
-  "versions": { "core": "0.83.0", "mermaid": "13.0.0", "merman": "0.12.4" },
+  "versions": { "core": "0.83.0", "mermaid": "13.0.0" },
   "files": [
     {
       "path": "docs/api.md",
@@ -45,9 +45,7 @@ see [Changed in 0.62.0](#changed-in-0620).
 ## Fields
 
 - **`version`** — the mermaid-lint version that produced the report.
-- **`versions`** — the parsers behind the verdicts: `core`, `mermaid` and `merman`
-  (the fast parser of the legacy mermaid 12 pipeline; the default, mermaid 13,
-  does not run it). `mermaid` is the copy the run used, so with `"mermaid": "project"` in the
+- **`versions`** — what is behind the verdicts: `core` and `mermaid`. `mermaid` is the copy the run used, so with `"mermaid": "project"` in the
   config it is the project's own version rather than the bundled one.
   `mermaid-lint check --format json` reports it too.
 - **`files[]`** — one entry per scanned file, including files with no diagrams and files that could not be read.
@@ -57,38 +55,25 @@ see [Changed in 0.62.0](#changed-in-0620).
       A file that could not be read is reported as one diagram at `0` / `0`.
     - **`type`** — detected diagram type (e.g. `flowchart`, `sequenceDiagram`).
       A diagram whose frontmatter a `%%` comment or blank line precedes has
-      the type below it on mermaid 13, which draws it, and `---` on mermaid
-      12, which does not.
+      the type below it: mermaid draws the diagram.
     - **`ok`** — `true` if the diagram parses.
     - **`error`** — present when `ok` is `false`: `{ message, line, column }` with the
       precise location of the syntax error, plus optional fields:
-      - **`message`** — human-readable. For a parser failure on mermaid 13,
-        the default, it is mermaid's own message, which names the defect. On
-        the legacy mermaid 12 pipeline it is *translated* (see
-        [error-messages.md](error-messages.md)) rather than echoing mermaid
-        12's grammar-level wording. Either way the position is carried
+      - **`message`** — human-readable. For a parser failure it is mermaid's
+        own message, which names the defect. The position is carried
         structurally in `line`/`column`.
-      - **`raw`** — mermaid 12's own original message, present only for parser
-        failures on the legacy mermaid 12 pipeline (mermaid 13's message is
-        already `message`, and structural defects like an unclosed fence never
-        reach a parser). Any line number mermaid cites inside it is mapped
-        into file coordinates exactly like every other `line` in this report —
-        see the callout below.
       - **`suggestion`** — the corrected version of the offending source line,
-        when there is one: on mermaid 13, what `--fix` would write there, or
-        the correction for one of a few common mistakes; on the legacy
-        pipeline, the one the translation is confident about. This
-        is quoted source, not prose, so unlike `raw` it is never line-mapped:
-        rewriting a number inside it could corrupt a number the author
-        actually typed.
+        when there is one: what `--fix` would write there, or the correction
+        for one of a few common mistakes. This is quoted source, not prose, so
+        it is never line-mapped: rewriting a number inside it could corrupt a
+        number the author actually typed.
       - **`fixable`** — `true` when `--fix` would write `suggestion` verbatim.
         A suggestion without it is one reading of what was meant (see
         [mermaid-13.md](mermaid-13.md#what-changed-from-mermaid-12)).
       - **`code`** — mermaid 13's own code for the defect, such as
         `UNCLOSED`, `UNEXPECTED`, `UNKNOWN_DIRECTION` or
         `UNSUPPORTED_DIAGRAM`. The codes are mermaid's, an open set; key on
-        one where `message` may be reworded. Absent on the legacy mermaid 12
-        pipeline and for a structural defect.
+        one where `message` may be reworded. Absent for a structural defect.
       - **`endLine`**, **`endColumn`** — where the offending text ends, when
         mermaid 13 names a range: the file line, and the column just past the
         last character. Both or neither.
@@ -124,10 +109,7 @@ in the **file**, not an offset
 within the diagram body. So they are directly comparable: a warning at `line`
 49 sits 7 lines below a diagram whose fence opens at 42. (Core's `checkSemantics`
 API is the exception: it returns body-relative lines, which the CLI maps before
-they reach this report.) `error.raw`, when present, follows the same rule as
-everything else here: any line number mermaid cited inside its own message text
-is mapped body→file the same way `message` used to be, so it is file-relative
-too — not an offset into the diagram body. `error.suggestion` is the one field
+they reach this report.) `error.suggestion` is the one field
 that is deliberately exempt: it quotes the author's source line verbatim, and
 running the same mapping over it would risk rewriting a number the author
 actually typed.

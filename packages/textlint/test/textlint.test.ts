@@ -239,27 +239,6 @@ describe('@mermaid-lint/textlint — autofix (--fix)', () => {
     expect((await lint(suppressed)).messages).toEqual([]);
   });
 
-  it('puts the # into a quadrant colour on mermaid 12 only', async () => {
-    const md =
-      '```mermaid\nquadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.3, 0.5] color: f00\n```\n';
-    // mermaid 13 draws the colour: the rule does not run, so no fix.
-    expect(await fix(md, { strict: true })).toBe(md);
-    const dir = await makeMermaidProject({
-      version: '12.9.0',
-      accept: 'quadrantChart',
-    });
-    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir);
-    try {
-      expect(await fix(md, { strict: true, mermaid: 'project' })).toBe(
-        md.replace('f00', '#f00'),
-      );
-      // A warning, reported (and fixed) only with `strict`.
-      expect(await fix(md, { mermaid: 'project' })).toBe(md);
-    } finally {
-      cwd.mockRestore();
-    }
-  });
-
   it('fixes every bad line in one block (multiple arrows)', async () => {
     const md = '```mermaid\nflowchart LR\n  A -> B\n  C -> D\n```\n';
     expect(await fix(md)).toBe(
@@ -368,7 +347,7 @@ describe('@mermaid-lint/textlint — mermaid option', () => {
   const md = '```mermaid\nflowchart LR\n  A --> B\n```\n';
   async function messagesWith(mermaid: unknown) {
     const dir = await makeMermaidProject({
-      version: '12.9.0',
+      version: '13.9.0',
       accept: 'NEVER',
     });
     const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir);

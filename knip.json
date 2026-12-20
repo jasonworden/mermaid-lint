@@ -7,9 +7,6 @@
       "entry": ["scripts/*.mjs"],
       "ignore": ["mermaid-lint.config.example.js"]
     },
-    "packages/core": {
-      "ignoreDependencies": ["dompurify"]
-    },
     "packages/remark": {
       "ignoreDependencies": ["unified"]
     },

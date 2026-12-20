@@ -53,9 +53,7 @@ npx mermaid-lint --format sarif --all > mermaid-lint.sarif
   `"enabled": false`; each `defaultConfiguration` is the default on the
   mermaid major the run validated with: on mermaid 13, the CLI's bundled
   copy, `frontmatter-must-be-first`, the rules mermaid 13 reports in their
-  place and the rules that run on mermaid 12 only are disabled; under a
-  project's mermaid 12 (`"mermaid": "project"`), the ZenUML rules, which run
-  on 13 only, are), each with its one-line description and a `helpUri` (a semantic rule's is
+  place and the rules that run on mermaid 12 only are disabled), each with its one-line description and a `helpUri` (a semantic rule's is
   its own page on mermaidlint.com). After them comes one rule per mermaid 13
   warning code the results name (`mermaid/STYLE_UNKNOWN_NODE`), sorted, whose
   `helpUri` is the page of `mermaid-warnings`, the rule that reports every
@@ -85,8 +83,7 @@ npx mermaid-lint --format sarif --all > mermaid-lint.sarif
     finding has `related`: one location per entry, in the same artifact, with
     `region.startLine` / `startColumn` and `message.text` as the JSON
     `line`, `column` and `message`.
-  - **`properties`** — `suggestion`, `fixable` and `code` for parse failures (and `raw`
-    on the legacy mermaid 12 pipeline), with the same meaning as the JSON
+  - **`properties`** — `suggestion`, `fixable` and `code` for parse failures, with the same meaning as the JSON
     `error` fields in
     [json-output.md](json-output.md#fields).
 - A file that cannot be read appears under `invocations[0].toolExecutionNotifications`,

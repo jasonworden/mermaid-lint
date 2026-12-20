@@ -90,7 +90,7 @@ function printHelp(): void {
                      would: a defect only a render finds (a gantt task with no
                      start) is an error, and render warnings with no position
                      are reported at the diagram's first line. Slower; also
-                     the config's "render": true. No effect on mermaid 12.
+                     the config's "render": true.
   --format text      Human-readable output (default).
   --format json      Machine-readable JSON to stdout; stderr is silent.
   --format sarif     SARIF 2.1.0 to stdout for code scanning; stderr is silent.

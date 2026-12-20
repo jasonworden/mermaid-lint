@@ -336,7 +336,7 @@ describe('mermaid-lint CLI', () => {
     });
     describe('mermaid', () => {
       async function project(setting?: string): Promise<string> {
-        const dir = await makeMermaidProject({ version: '12.9.0' });
+        const dir = await makeMermaidProject({ version: '13.9.0' });
         writeFileSync(join(dir, 'a.mmd'), 'flowchart LR\n  A --> B\n');
         if (setting !== undefined) {
           writeFileSync(
@@ -352,10 +352,10 @@ describe('mermaid-lint CLI', () => {
         const r = run(['doctor', '--format', 'json', 'a.mmd'], dir);
         expect(r.status).toBe(0);
         expect(JSON.parse(r.stdout).mermaid).toEqual({
-          version: '12.9.0',
+          version: '13.9.0',
           source: 'project',
           from: join(dir, 'node_modules', 'mermaid'),
-          tested: '12.4.1',
+          tested: '13.0.0',
         });
       });
 
@@ -377,14 +377,14 @@ describe('mermaid-lint CLI', () => {
           version: '13.0.0',
           source: 'bundled',
           tested: '13.0.0',
-          installed: { version: '12.9.0', supported: true },
+          installed: { version: '13.9.0', supported: true },
         });
       });
 
       it('names the installed mermaid in the text report', async () => {
         const dir = await project();
         const r = run(['doctor', 'a.mmd'], dir);
-        expect(r.stdout).toContain('this project installs mermaid 12.9.0');
+        expect(r.stdout).toContain('this project installs mermaid 13.9.0');
       });
 
       it('says when the installed mermaid cannot be linted with', async () => {
@@ -405,7 +405,7 @@ describe('mermaid-lint CLI', () => {
         const dir = await project('project');
         const r = run(['doctor', 'a.mmd'], dir);
         expect(r.stdout).toContain(
-          'mermaid 12.9.0 (project, tested with 12.4.1)',
+          'mermaid 13.9.0 (project, tested with 13.0.0)',
         );
       });
     });

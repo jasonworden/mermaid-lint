@@ -27,8 +27,6 @@ export interface DemoFinding {
   message: string;
   /** The CLI's "did you mean:" line. */
   suggestion?: string;
-  /** mermaid.js's own error, which a renderer shows in place of the diagram. */
-  raw?: string;
 }
 
 export interface DemoExample {
@@ -107,7 +105,6 @@ function toFinding(d: Diagnostic): DemoFinding {
     // As the CLI's text report prints a multi-line message.
     message: d.message.replace(/\s*\n\s*/g, ' | '),
     suggestion: d.suggestion,
-    raw: d.raw,
   };
 }
 

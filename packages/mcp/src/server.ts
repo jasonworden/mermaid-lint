@@ -53,10 +53,6 @@ const diagnosticSchema = z.object({
       '"mermaid" for a syntax error, otherwise the semantic rule that fired.',
     ),
   severity: z.enum(['error', 'warning']),
-  raw: z
-    .string()
-    .optional()
-    .describe("mermaid.js's own parser message, for syntax errors."),
   suggestion: z
     .string()
     .optional()
@@ -282,9 +278,6 @@ export function createServer(options: ServerOptions = {}): McpServer {
             mermaid: z
               .string()
               .describe('mermaid.js, the authority on syntax.'),
-            merman: z
-              .string()
-              .describe('`@mermanjs/web-analysis`, the WASM fast path.'),
           })
           .describe(
             'Versions of the code that produced this verdict. Two results agree only if these match; include them when reporting a wrong verdict.',

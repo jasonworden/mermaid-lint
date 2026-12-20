@@ -229,12 +229,12 @@ describe('lintDocumentSync', () => {
     expect(at(crlf)).toEqual([[5, 4]]);
   });
 
-  it('neither runs merman nor loads a mermaid', () => {
+  it('loads no mermaid through the host', () => {
     const original = host();
     const refuse = () => {
       throw new Error('the sync path reached the host');
     };
-    setHost({ ...original, validateWithMerman: refuse, loadMermaid: refuse });
+    setHost({ ...original, loadMermaid: refuse });
     try {
       const r = lintDocumentSync('a.mmd', BROKEN, handle);
       expect(all(r).map((d) => d.line)).toEqual([2]);

@@ -48,8 +48,9 @@ describe('preloadMermaid13', () => {
       (e: unknown) => e,
     );
     expect(err).toBeInstanceOf(MermaidSourceError);
-    expect((err as Error).message).toContain('mermaid 13');
-    expect((err as Error).message).toContain('12.4.1');
+    expect((err as Error).message).toContain(
+      'project mermaid 12.4.1 is not supported: mermaid-lint 0.83.0 is the last release that lints with mermaid 12.',
+    );
   });
 
   it('preloads the bundled mermaid too', async () => {

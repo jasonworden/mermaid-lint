@@ -2,8 +2,8 @@
 #
 # Package mermaid-lint-vscode into a publishable .vsix.
 #
-# The extension does NOT bundle @mermaid-lint/core (it pulls in jsdom + merman,
-# which esbuild can't bundle), so the .vsix must ship core + its dependency tree
+# The extension does NOT bundle @mermaid-lint/core (see esbuild.mjs), so the
+# .vsix must ship core + its dependency tree
 # as a flat, symlink-free node_modules. pnpm's symlinked node_modules can't be
 # packaged by vsce, so we stage a clean directory and install core from npm with
 # plain `npm install`. This means the matching @mermaid-lint/core version must be

@@ -1,8 +1,7 @@
 // Source-reading helpers that work out what an author meant from the text of
 // the diagram alone: the corrected line for a handful of common mistakes, and
-// where a missing `end` belongs. They read no parser output, so the mermaid 13
-// backend (`validate13-hints.ts`) and the legacy explanations
-// (`explain/rules.ts`) share them.
+// where a missing `end` belongs. They read no parser output;
+// `validate13-hints.ts` decides when each applies.
 import { FLOWCHART_DIRECTIONS } from './directions.js';
 import { locateHeader } from './header.js';
 import { LINK_START_RE, blankQuoted } from './shapes.js';

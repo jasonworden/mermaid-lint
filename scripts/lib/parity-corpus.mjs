@@ -1,4 +1,4 @@
-// The corpus `parity-probe.mjs` and `sync13-probe.mjs` both run on: the parity
+// The corpus `sync13-probe.mjs` runs on: the parity
 // fixtures and every Mermaid block in tracked Markdown, each with mutations
 // that usually break it.
 import { execFileSync } from 'node:child_process';
@@ -95,9 +95,9 @@ function mutations(name, body) {
     copy.splice(mid, 0, (copy[mid]?.match(/^\s*/)?.[0] ?? '') + junk);
     out.push([`${name}~mid:${junk}`, `${copy.join('\n')}\n`]);
   }
-  // Trailers. merman trims a line before reading it and most of mermaid's
-  // grammars do not, so a stray character at the end of a line is where the
-  // two disagree most. Up to fourteen non-blank lines, header included.
+  // Trailers: most of mermaid's grammars do not trim a line before reading
+  // it, so a stray character at the end of one is a likely defect. Up to
+  // fourteen non-blank lines, header included.
   const nonBlank = trimmed
     .map((l, i) => (l.trim() ? i : -1))
     .filter((i) => i >= 0)

@@ -22,7 +22,7 @@ export interface LintFilesOptions extends DiscoverOptions {
   mermaid?: MermaidSetting;
   /**
    * The render check: also render every diagram mermaid 13 parses (see
-   * `ValidateOptions.render`). Off by default; ignored on mermaid 12.
+   * `ValidateOptions.render`). Off by default.
    */
   render?: boolean;
 }

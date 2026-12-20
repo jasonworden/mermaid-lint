@@ -127,12 +127,12 @@ describe('lintMermaidFiles with mermaid: project', () => {
 
   it("resolves the project's mermaid from process.cwd()", async () => {
     const baseDir = await makeMermaidProject({
-      version: '12.9.0',
+      version: '13.9.0',
       accept: 'NEVER',
     });
     vi.spyOn(process, 'cwd').mockReturnValue(baseDir);
     const paths = [writeMd(VALID)];
-    // Bundled mermaid and merman both accept it; the stub rejects everything.
+    // The bundled mermaid accepts it; the stub rejects everything.
     expect((await lintMermaidFiles({ paths }))[0].diagnostics).toEqual([]);
     const [result] = await lintMermaidFiles({ paths, mermaid: 'project' });
     expect(result.diagnostics.map((d) => d.severity)).toEqual(['error']);

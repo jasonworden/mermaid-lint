@@ -1,8 +1,7 @@
 name: mermaid drift
 
-# Weekly check that the latest mermaid 13.x and 12.x still give the parity
-# fixtures the verdicts the copies core is tested with do (13 is the one core
-# bundles; 12 is the legacy pipeline). A project with `"mermaid": "project"`
+# Weekly check that the latest mermaid 13.x still gives the parity fixtures
+# the verdicts the copy core bundles does. A project with `"mermaid": "project"`
 # validates with whatever release it installs, so a new minor that changes a
 # verdict shows up here first. Informational: it never runs on pull requests
 # and is not a required check. A failure lists each fixture that drifted.
@@ -22,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        major: [13, 12]
+        major: [13]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

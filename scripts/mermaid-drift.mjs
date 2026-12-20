@@ -1,20 +1,19 @@
 #!/usr/bin/env node
 // Checks a mermaid release against the parity fixtures, to catch a new minor
 // or patch that changes a verdict before a project running it with
-// `"mermaid": "project"` does. Works for either supported major: 13, the
-// default, and 12, the legacy pipeline.
+// `"mermaid": "project"` does. The release must be a mermaid 13, the only
+// major core validates with.
 //
 // Loads the mermaid installed in <dir> as a project source and runs
 // validateWithMermaidJS on every fixture: those under valid/ must parse, those
-// under invalid/ must not. The fixtures record mermaid 12's verdicts; for a
-// mermaid 13, the invalid/ fixtures listed in the fixtures' mermaid-13.json
-// must parse instead. Each mismatch prints one line:
+// under invalid/ must not, except the invalid/ fixtures listed in the
+// fixtures' mermaid-13.json, which mermaid 13 parses. Each mismatch prints
+// one line:
 //
 //   drift: <file> expected <valid|invalid>, got <valid|invalid>
 //
 // Run `pnpm -r build` first; the script imports @mermaid-lint/core's dist.
-// The weekly mermaid-drift workflow runs it on the latest mermaid@^13 and
-// mermaid@^12:
+// The weekly mermaid-drift workflow runs it on the latest mermaid@^13:
 //   npm install --prefix /tmp/drift mermaid@^13
 //   node scripts/mermaid-drift.mjs /tmp/drift
 //
@@ -43,20 +42,17 @@ const { loadMermaid, mermaidSource, validateWithMermaidJS } = await import(
 
 const source = mermaidSource('project', dir);
 let version;
-let major;
 try {
-  ({ version, major } = await loadMermaid(source));
+  ({ version } = await loadMermaid(source));
 } catch (err) {
   console.error(err instanceof Error ? err.message : String(err));
   process.exit(2);
 }
 
-// What mermaid 13 accepts among the fixtures mermaid 12 rejects.
+// The invalid/ fixtures mermaid 13 accepts.
 const accepts13 = new Set(
-  major === 13
-    ? JSON.parse(readFileSync(join(FIXTURES, 'mermaid-13.json'), 'utf8'))
-        .acceptsInvalid
-    : [],
+  JSON.parse(readFileSync(join(FIXTURES, 'mermaid-13.json'), 'utf8'))
+    .acceptsInvalid,
 );
 
 let checked = 0;

@@ -3,19 +3,21 @@
 // and checks that `"mermaid": "project"` finds the project's own mermaid the
 // way that manager lays it out.
 //
-// The fixture pins mermaid 12.4.0, where core bundles mermaid 13, so a run
-// that reports 12.4.0 used the project's copy (on the legacy mermaid 12
-// pipeline, jsdom and merman included). Every leg also checks
+// The fixture pins a mermaid 13, the only major a project may lint with. It
+// may be the very release core bundles, so the version alone does not prove
+// which copy ran: `mermaid-lint doctor` must also say the mermaid came from
+// the project. Every leg also checks
 // that each installed @mermaid-lint/core is the packed build of this checkout,
 // not the registry release with the same version number.
 //
-//   npm       flat node_modules: the CLI runs and reports mermaid 12.4.0.
+//   npm       flat node_modules: the CLI runs and reports the project's
+//             mermaid.
 //   pnpm      isolated node_modules: as npm; then, with mermaid dropped from
 //             the project's dependencies (so it is only core's transitive
 //             copy), the CLI must exit 2 rather than fall back to it.
 //   yarn-pnp  Yarn Berry Plug'n'Play: `yarn mermaid-lint` runs and reports
-//             12.4.0; a CLI run outside the PnP runtime must exit 2 and say to
-//             run it through yarn.
+//             the project's mermaid; a CLI run outside the PnP runtime must
+//             exit 2 and say to run it through yarn.
 //
 // Run `pnpm -r build` first: core and cli are packed from their dist with
 // `pnpm pack`, which rewrites `workspace:*` to real versions. Installing needs
@@ -42,8 +44,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const FIXTURE = join(ROOT, 'scripts/pm-integration/fixture');
-// Not the mermaid core bundles, so the reported version proves which copy ran.
-const MERMAID = '12.4.0';
+// The project's mermaid: a 13, the only major `"mermaid": "project"` takes.
+const MERMAID = '13.0.0';
 // Yarn Berry comes from npm rather than corepack: Node 25 and later no longer
 // ship corepack, and CI runs Node 26. Pinned so a Yarn release can't move it.
 const YARN = '4.19.0';
@@ -174,6 +176,27 @@ function expectProjectMermaid(exec) {
   if (report.versions?.mermaid !== MERMAID) {
     throw new Failure(
       `expected versions.mermaid ${MERMAID}, got ${report.versions?.mermaid}\n${describe(exec.cmd, args, res)}`,
+    );
+  }
+  // The version can equal the bundled one, so ask where the mermaid is from.
+  const doctorArgs = [
+    ...exec.args,
+    'mermaid-lint',
+    'doctor',
+    'diagram.mmd',
+    '--format',
+    'json',
+  ];
+  const doctor = run(exec.cmd, doctorArgs);
+  let source;
+  try {
+    source = JSON.parse(doctor.stdout).mermaid?.source;
+  } catch {
+    source = undefined;
+  }
+  if (doctor.status !== 0 || source !== 'project') {
+    throw new Failure(
+      `expected doctor to report mermaid.source "project"\n${describe(exec.cmd, doctorArgs, doctor)}`,
     );
   }
 }

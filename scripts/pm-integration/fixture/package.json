@@ -3,6 +3,6 @@
   "version": "0.0.0",
   "private": true,
   "dependencies": {
-    "mermaid": "12.4.0"
+    "mermaid": "13.0.0"
   }
 }

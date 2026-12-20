@@ -30,7 +30,6 @@ import {
 import {
   type ValidateOptions,
   type ValidationResult,
-  mapParserMessageLines,
   validateBlock,
   validateBlockSync,
 } from './validate.js';
@@ -49,7 +48,7 @@ export interface LintOptions extends ExtractOptions {
   mermaid?: MermaidSource;
   /**
    * The render check (see `ValidateOptions.render`): render every diagram
-   * mermaid 13 parses. Off by default; ignored on mermaid 12.
+   * mermaid 13 parses. Off by default.
    */
   render?: boolean;
 }
@@ -76,31 +75,15 @@ export interface Diagnostic {
   /** 1-indexed column in the source document. */
   column: number;
   /**
-   * Human-readable message (no rule-id prefix; see `ruleId`).
-   *
-   * For a translated syntax error this is `ValidationError.message` verbatim:
-   * it names the defect and cites no line, so there is nothing to map. For a
-   * module-raised error, where that field is mermaid's own prose passed
-   * through untouched, this equals `raw` — the same sentence with
-   * its citations mapped into document coordinates (treeView-beta's `Line N:`).
+   * Human-readable message (no rule-id prefix; see `ruleId`). For a syntax
+   * error this is `ValidationError.message` verbatim: it cites no line, so
+   * there is nothing to map.
    */
   message: string;
   /**
-   * mermaid's own message for a syntax error, with every citation it recognizes
-   * rewritten into *document* lines — so a fenced block's parse error quotes the
-   * line the reader sees, not the line inside the fence.
-   *
-   * Present only for parser failures: semantic findings and structural defects
-   * (unclosed fence, empty block) never reach a parser and carry none.
-   */
-  raw?: string;
-  /**
-   * The one corrected source line the explanation is confident about, when it
-   * is confident about one — the author's own line, rewritten.
-   *
-   * Deliberately *not* line-mapped, unlike {@link Diagnostic.raw}: this is
-   * quoted source, not parser prose, so a number in it is something the author
-   * typed. See `ValidationError.suggestion`.
+   * The one corrected source line core is confident about, when it is
+   * confident about one: the author's own line, rewritten. Never line-mapped:
+   * a number in it is something the author typed.
    */
   suggestion?: string;
   /** True when `--fix` writes exactly {@link Diagnostic.suggestion}. */
@@ -470,27 +453,12 @@ function resultDiagnostics(
     (!suppressible || !index.isSuppressed(SYNTAX_RULE_ID, result.error.line))
   ) {
     const { error } = result;
-    // The one field that still carries mermaid's citations, and so the only
-    // one mapped: the parser counts in body lines, the diagnostic is read in
-    // file lines.
-    const raw =
-      error.raw === undefined
-        ? undefined
-        : mapParserMessageLines(error.raw, (bodyLine) =>
-            bodyLineToFileLine(block, bodyLine),
-          );
     diagnostics.push({
       line: toAbsLine(block, error.line),
       column: error.col ?? 1,
-      // On the legacy mermaid 12 pipeline, translated text is ours and
-      // citation-free, so it crosses the body→file hop untouched and is never
-      // run through the citation patterns. When the message *is* mermaid's
-      // prose — a module error, passed through byte for byte — it takes the
-      // mapped copy, so the sentence and the position beside it name the same
-      // line. mermaid 13's message (no `raw`) cites no line.
-      message:
-        raw !== undefined && error.message === error.raw ? raw : error.message,
-      raw,
+      // mermaid's message cites no line, so it crosses the body→file hop
+      // untouched.
+      message: error.message,
       // Never mapped. It quotes the author's own line, where a number is text
       // they typed rather than a citation — see `ValidationError.suggestion`.
       suggestion: error.suggestion,
@@ -632,7 +600,7 @@ export async function lintDocument(
  * findings, with a preloaded mermaid 13 deciding every block. It validates
  * with `renderSync`, so it is {@link lintDocument} with `render` on: the
  * render check cannot be turned off here. It loads no
- * module: no jsdom, no merman, no bundled mermaid. It can still touch the
+ * module, not even the bundled mermaid. It can still touch the
  * disk, as {@link lintDocument} does: the semantic pass checks that a local
  * `click` target exists through the host's `files`.
  *

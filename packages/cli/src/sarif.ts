@@ -204,7 +204,6 @@ export function buildSarif(opts: {
       const index = ruleIndex.get(ruleId);
       const properties: Record<string, unknown> = {};
       if (d.code !== undefined) properties.code = d.code;
-      if (d.raw !== undefined) properties.raw = d.raw;
       if (d.suggestion !== undefined) properties.suggestion = d.suggestion;
       if (d.fixable !== undefined) properties.fixable = d.fixable;
       return {

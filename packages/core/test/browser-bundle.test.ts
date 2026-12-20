@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 const entry = fileURLToPath(new URL('../browser.ts', import.meta.url));
 
-// The two engines are the application's to bundle (mermaid) or load (merman's
-// WASM), so they stay external here; everything else must be core's own code.
-const ENGINES = ['mermaid', '@mermanjs/web-analysis'];
+// mermaid is the application's to bundle, so it stays external here;
+// everything else must be core's own code.
+const ENGINES = ['mermaid'];
 
 describe('@mermaid-lint/core/browser', () => {
   it('bundles for a browser with nothing from Node', async () => {
@@ -27,7 +27,6 @@ describe('@mermaid-lint/core/browser', () => {
     for (const nodeOnly of [
       'host-node',
       'mermaid-source',
-      'merman.ts',
       'engine-versions',
       'discover',
       'lint-files',

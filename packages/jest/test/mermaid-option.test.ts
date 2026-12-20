@@ -15,7 +15,7 @@ writeFileSync(
   file,
   '# Test\n\n```mermaid\nflowchart LR\n  A -->|broken label B\n```\n',
 );
-const project = await makeMermaidProject({ version: '12.9.0' });
+const project = await makeMermaidProject({ version: '13.9.0' });
 // Read at lint time, not at registration.
 jest.spyOn(process, 'cwd').mockReturnValue(project);
 

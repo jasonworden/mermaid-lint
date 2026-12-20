@@ -14,6 +14,7 @@ import {
   preloadMermaid13,
 } from '../src/mermaid-source.js';
 import {
+  makeMermaid12Project,
   makeMermaid13Project,
   makeMermaidProject,
 } from './helpers/mermaid-project.js';
@@ -49,28 +50,49 @@ describe('loadMermaid', () => {
     expect(loaded.version).toBe('13.0.0');
     expect(loaded.major).toBe(13);
     expect(loaded.matchesBundled).toBe(true);
-    expect(loaded.fastPath).toBe(false);
     await expect(
       loaded.mermaid.parse('flowchart TD\n  A --> B\n', {}),
     ).resolves.toMatchObject({ diagramType: 'flowchart-v2' });
   });
 
-  it('loads a project mermaid 12 on the legacy pipeline', async () => {
-    const dir = await makeMermaidProject({ version: '12.9.0', accept: 'OK' });
+  it('loads a project mermaid 13 other than the bundled one', async () => {
+    const dir = await makeMermaidProject({ version: '13.9.0', accept: 'OK' });
     const loaded = await loadMermaid(project(dir));
-    expect(loaded.version).toBe('12.9.0');
-    expect(loaded.major).toBe(12);
+    expect(loaded.version).toBe('13.9.0');
+    expect(loaded.major).toBe(13);
     expect(loaded.matchesBundled).toBe(false);
-    expect(loaded.fastPath).toBe(false);
     expect(loaded.bundledVersion).toBe('13.0.0');
+    expect(loaded.testedVersion).toBe('13.0.0');
     await expect(loaded.mermaid.parse('OK', {})).resolves.toBeDefined();
   });
 
-  it('keeps the merman fast path for the tested mermaid 12 only', async () => {
-    const dir = await makeMermaidProject({ version: '12.4.1' });
-    const loaded = await loadMermaid(project(dir));
-    expect(loaded.fastPath).toBe(true);
-    expect(loaded.matchesBundled).toBe(false);
+  // mermaid-lint 0.83.0 was the last release with the mermaid 12 pipeline.
+  // The refusal reads the version from package.json and never imports the
+  // package, so a project is told what to do before anything else fails.
+  it('refuses a project on mermaid 12, naming the last release that took it', async () => {
+    const dir = await makeMermaid12Project();
+    await writeFile(
+      join(dir, 'node_modules', 'mermaid', 'index.mjs'),
+      "throw new Error('imported');\n",
+    );
+    const err = await loadMermaid(project(dir)).catch((e) => e);
+    expect(err).toBeInstanceOf(MermaidSourceError);
+    expect(err.message).toBe(
+      "project mermaid 12.4.1 is not supported: mermaid-lint 0.83.0 is the last release that lints with mermaid 12. Upgrade the project's mermaid to 13, or pin mermaid-lint to 0.83.0",
+    );
+    expect(() => mermaidVersion(project(dir))).toThrow(err.message);
+    await expect(preloadMermaid13(project(dir))).rejects.toThrow(err.message);
+    expect(installedMermaid(dir)).toEqual({
+      version: '12.4.1',
+      supported: false,
+    });
+  });
+
+  it('refuses a mermaid 12 prerelease the same way', async () => {
+    const dir = await makeMermaidProject({ version: '12.5.0-rc.1' });
+    await expect(loadMermaid(project(dir))).rejects.toThrow(
+      /^project mermaid 12\.5\.0-rc\.1 is not supported: mermaid-lint 0\.83\.0 is the last release that lints with mermaid 12\./,
+    );
   });
 
   it('rejects another major', async () => {
@@ -79,7 +101,7 @@ describe('loadMermaid', () => {
     expect(err).toBeInstanceOf(MermaidSourceError);
     expect(err.name).toBe('MermaidSourceError');
     expect(err.message).toBe(
-      'project mermaid 11.4.0 is not supported; mermaid-lint supports 13.x from 13.0.0 (tested with 13.0.0) and 12.x (legacy, tested with 12.4.1)',
+      'project mermaid 11.4.0 is not supported; mermaid-lint supports 13.x from 13.0.0 (tested with 13.0.0)',
     );
   });
 
@@ -88,17 +110,17 @@ describe('loadMermaid', () => {
     const err = await loadMermaid(project(dir)).catch((e) => e);
     expect(err).toBeInstanceOf(MermaidSourceError);
     expect(err.message).toBe(
-      'project mermaid 13.0.0-beta.6 is a prerelease and is not supported; mermaid-lint supports 13.x from 13.0.0 (tested with 13.0.0) and 12.x (legacy, tested with 12.4.1)',
+      'project mermaid 13.0.0-beta.6 is a prerelease and is not supported; mermaid-lint supports 13.x from 13.0.0 (tested with 13.0.0)',
     );
   });
 
-  it('accepts a 12.x prerelease and rejects a 14.x one', async () => {
-    const rc = await makeMermaidProject({ version: '12.5.0-rc.1' });
-    expect((await loadMermaid(project(rc))).version).toBe('12.5.0-rc.1');
-    const next = await makeMermaidProject({ version: '14.0.0-beta.0' });
-    await expect(loadMermaid(project(next))).rejects.toBeInstanceOf(
-      MermaidSourceError,
-    );
+  it('rejects a later major, prerelease or not', async () => {
+    for (const version of ['14.0.0', '14.0.0-beta.0']) {
+      const dir = await makeMermaidProject({ version });
+      await expect(loadMermaid(project(dir))).rejects.toThrow(
+        `project mermaid ${version} is not supported; mermaid-lint supports 13.x from 13.0.0 (tested with 13.0.0)`,
+      );
+    }
   });
 
   it('loads a project mermaid 13 as its own instance', async () => {
@@ -108,7 +130,6 @@ describe('loadMermaid', () => {
     expect(loaded.version).toMatch(/^13\./);
     // The helper links the copy core bundles, so the versions match.
     expect(loaded.matchesBundled).toBe(true);
-    expect(loaded.fastPath).toBe(false);
     await expect(
       loaded.mermaid.parse('flowchart TD\n  A --> B\n', {}),
     ).resolves.toMatchObject({ diagramType: 'flowchart-v2' });
@@ -116,6 +137,17 @@ describe('loadMermaid', () => {
 
   it('rejects a 13.x that does not export createMermaid', async () => {
     const dir = await makeMermaidProject({ version: '13.0.0' });
+    await writeFile(
+      join(dir, 'node_modules', 'mermaid', 'index.mjs'),
+      'export default { async parse() { return {}; } };\n',
+    );
+    const err = await loadMermaid(project(dir)).catch((e) => e);
+    expect(err).toBeInstanceOf(MermaidSourceError);
+    expect(err.message).toMatch(/does not export createMermaid/);
+  });
+
+  it('rejects a 13.x whose instance has no parse', async () => {
+    const dir = await makeMermaidProject({ version: '13.9.0', noParse: true });
     const err = await loadMermaid(project(dir)).catch((e) => e);
     expect(err).toBeInstanceOf(MermaidSourceError);
     expect(err.message).toMatch(/does not export createMermaid/);
@@ -137,7 +169,7 @@ describe('loadMermaid', () => {
     const saved = process.env.NODE_PATH;
     const initPaths = () =>
       (Module as unknown as { _initPaths(): void })._initPaths();
-    const global = await makeMermaidProject({ version: '12.9.0' });
+    const global = await makeMermaidProject({ version: '13.9.0' });
     const empty = await realpath(
       await mkdtemp(join(tmpdir(), 'mermaid-lint-')),
     );
@@ -166,26 +198,9 @@ describe('loadMermaid', () => {
     ).toBe(true);
   });
 
-  it('rejects a mermaid that does not export parse', async () => {
-    const dir = await makeMermaidProject({ version: '12.9.0', noParse: true });
-    const err = await loadMermaid(project(dir)).catch((e) => e);
-    expect(err).toBeInstanceOf(MermaidSourceError);
-    expect(err.message).toMatch(/does not export parse/);
-  });
-
-  it('rejects a mermaid that fails to initialize', async () => {
-    const dir = await makeMermaidProject({
-      version: '12.9.0',
-      throwOnInit: true,
-    });
-    const err = await loadMermaid(project(dir)).catch((e) => e);
-    expect(err).toBeInstanceOf(MermaidSourceError);
-    expect(err.message).toMatch(/failed to initialize/);
-  });
-
   it('caches per resolved entry', async () => {
-    const a = await makeMermaidProject({ version: '12.9.0' });
-    const b = await makeMermaidProject({ version: '12.9.0' });
+    const a = await makeMermaidProject({ version: '13.9.0' });
+    const b = await makeMermaidProject({ version: '13.9.0' });
     const a1 = await loadMermaid(project(a));
     const a2 = await loadMermaid(project(a));
     const b1 = await loadMermaid(project(b));
@@ -196,8 +211,8 @@ describe('loadMermaid', () => {
 
 describe('mermaidVersion', () => {
   it('reads the version without loading', async () => {
-    const dir = await makeMermaidProject({ version: '12.9.0' });
-    expect(mermaidVersion(project(dir))).toBe('12.9.0');
+    const dir = await makeMermaidProject({ version: '13.9.0' });
+    expect(mermaidVersion(project(dir))).toBe('13.9.0');
     expect(mermaidVersion(BUNDLED)).toBe('13.0.0');
   });
 
@@ -208,8 +223,8 @@ describe('mermaidVersion', () => {
     );
   });
 
-  it('accepts 13.0.0, a later 13.x and a 12.x', async () => {
-    for (const version of ['13.0.0', '13.2.1', '12.9.0']) {
+  it('accepts 13.0.0 and a later 13.x', async () => {
+    for (const version of ['13.0.0', '13.2.1']) {
       const dir = await makeMermaidProject({ version });
       expect(mermaidVersion(project(dir))).toBe(version);
     }
@@ -228,7 +243,7 @@ describe('mermaidVersion', () => {
   });
 
   it('throws a MermaidSourceError when the version cannot be read', async () => {
-    const dir = await makeMermaidProject({ version: '12.9.0' });
+    const dir = await makeMermaidProject({ version: '13.9.0' });
     // A package that resolves as `mermaid` but whose package.json is not
     // mermaid's: no version can be read from it.
     await writeFile(
@@ -251,14 +266,14 @@ describe('mermaidVersion', () => {
 
 describe('installedMermaid', () => {
   it('reads a supported version without importing it', async () => {
-    const dir = await makeMermaidProject({ version: '12.9.0' });
+    const dir = await makeMermaidProject({ version: '13.9.0' });
     // An entry that throws when evaluated: reading the version never runs it.
     await writeFile(
       join(dir, 'node_modules', 'mermaid', 'index.mjs'),
       "throw new Error('imported');\n",
     );
     expect(installedMermaid(dir)).toEqual({
-      version: '12.9.0',
+      version: '13.9.0',
       supported: true,
     });
   });
@@ -271,17 +286,17 @@ describe('installedMermaid', () => {
   });
 
   it('marks another major and a mermaid 13 prerelease unsupported', async () => {
-    for (const version of ['11.4.0', '13.0.0-beta.6', '14.0.0']) {
+    for (const version of ['11.4.0', '12.4.1', '13.0.0-beta.6', '14.0.0']) {
       const dir = await makeMermaidProject({ version });
       expect(installedMermaid(dir)).toEqual({ version, supported: false });
     }
   });
 
   it('finds one installed above the directory', async () => {
-    const dir = await makeMermaidProject({ version: '12.9.0' });
+    const dir = await makeMermaidProject({ version: '13.9.0' });
     const sub = join(dir, 'docs');
     await mkdir(sub);
-    expect(installedMermaid(sub)?.version).toBe('12.9.0');
+    expect(installedMermaid(sub)?.version).toBe('13.9.0');
   });
 
   it('is undefined when no mermaid is installed', async () => {
@@ -290,7 +305,7 @@ describe('installedMermaid', () => {
   });
 
   it('is undefined when the version cannot be read', async () => {
-    const dir = await makeMermaidProject({ version: '12.9.0' });
+    const dir = await makeMermaidProject({ version: '13.9.0' });
     await writeFile(
       join(dir, 'node_modules', 'mermaid', 'package.json'),
       JSON.stringify({

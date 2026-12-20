@@ -10,7 +10,6 @@ import {
   resolveRules,
 } from '../../src/rules.js';
 import { detectDiagramType } from '../../src/type-detect.js';
-import { MERMAID_12 } from '../helpers/legacy.js';
 
 // mermaid 13 documents each experimental type's plain keyword (`treemap`,
 // `venn`, ...) as its keyword, with `-beta` an alias. The rules are written
@@ -35,15 +34,11 @@ function onlyRule(ruleId: RuleId) {
   });
 }
 
-async function fired(
-  ruleId: RuleId,
-  source: string,
-  major: 12 | 13 = 13,
-): Promise<boolean> {
+async function fired(ruleId: RuleId, source: string): Promise<boolean> {
   const { blocks } = await lintDocument(
     'example.mmd',
     `${source}\n`,
-    major === 12 ? { mermaid: MERMAID_12 } : {},
+    {},
     onlyRule(ruleId),
   );
   return blocks.some((b) => b.diagnostics.some((d) => d.ruleId === ruleId));
@@ -85,18 +80,14 @@ describe('rules on a keyword written without -beta', () => {
     `);
   });
 
-  // A rule that runs on mermaid 12 alone is checked there, where only the
-  // plain keywords 12 accepts (sankey, packet, xychart, ...) get it.
-  it.each(CASES)('$id fires on `$plain`', async (c) => {
-    const major = RULE_METADATA[c.id].majors?.includes(13) === false ? 12 : 13;
-    expect(await fired(c.id, c.source, major)).toBe(true);
-    expect(await fired(c.id, example(c.id), major)).toBe(true);
-  });
-
-  it('on mermaid 12, leaves a plain keyword 12 rejects as written', async () => {
-    const venn = 'venn\n  set A\n  set A';
-    expect(await fired('venn-duplicate-set', venn, 12)).toBe(false);
-    expect(await fired('venn-duplicate-set', venn, 13)).toBe(true);
+  // A rule marked for mermaid 12 alone (`majors` in `rules.ts`) never runs
+  // now that mermaid 13 is the only backend; it is skipped here until it is
+  // removed.
+  it.each(
+    CASES.filter((c) => RULE_METADATA[c.id].majors?.includes(13) !== false),
+  )('$id fires on `$plain`', async (c) => {
+    expect(await fired(c.id, c.source)).toBe(true);
+    expect(await fired(c.id, example(c.id))).toBe(true);
   });
 
   it('runs on an embedded diagram written without -beta', async () => {

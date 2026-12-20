@@ -2,13 +2,14 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { formatBlockBody } from '../src/format.js';
+import { BUNDLED, loadMermaid } from '../src/mermaid-source.js';
 import { detectDiagramType } from '../src/type-detect.js';
 
 /**
  * fmt's promise is that a formatted diagram renders exactly as the original.
  * This renders every fixture the formatter changes before and after
- * formatting, with mermaid in jsdom and the same render id, and compares the
- * SVGs.
+ * formatting, with the bundled mermaid and the same render id, and compares
+ * the SVGs.
  *
  * How each diagram type is compared. A type the formatter lays out needs one
  * entry here, keyed by its header keyword (what `detectDiagramType` returns):
@@ -311,75 +312,9 @@ type Mermaid = {
 };
 let mermaid: Mermaid;
 
-/**
- * Rendering needs far more DOM than parsing, so copy every `window` property
- * jsdom has onto `globalThis`, and stub the text measurement jsdom lacks.
- */
+/** mermaid 13 renders with no DOM, so the bundled copy is all this needs. */
 beforeAll(async () => {
-  const { JSDOM } = await import('jsdom');
-  // A real URL, not jsdom's default opaque origin: the copy below reads
-  // window.localStorage, which throws for an opaque origin. Node 25+ has its
-  // own localStorage global, so the copy skips it there; Node 22/24 don't.
-  const { window } = new JSDOM('<!DOCTYPE html><body></body>', {
-    pretendToBeVisual: true,
-    url: 'http://localhost/',
-  });
-  for (const key of Object.getOwnPropertyNames(window)) {
-    if (key in globalThis) continue;
-    Object.defineProperty(globalThis, key, {
-      value: (window as unknown as Record<string, unknown>)[key],
-      writable: true,
-      configurable: true,
-    });
-  }
-  for (const key of ['window', 'document'] as const) {
-    Object.defineProperty(globalThis, key, {
-      value: key === 'window' ? window : window.document,
-      writable: true,
-      configurable: true,
-    });
-  }
-  const svgProto = window.SVGElement.prototype as unknown as Record<
-    string,
-    unknown
-  >;
-  svgProto.getBBox = function (this: Element) {
-    const len = this.textContent?.length ?? 0;
-    return { x: 0, y: 0, width: len * 8, height: 16 };
-  };
-  svgProto.getComputedTextLength = function (this: Element) {
-    return (this.textContent?.length ?? 0) * 8;
-  };
-  // architecture-beta lays out with cytoscape, which draws on a canvas jsdom
-  // does not have. A context whose every method does nothing is enough: the
-  // SVG comes from the layout, not from the canvas.
-  const inert: object = new Proxy(() => inert, {
-    get: () => inert,
-    apply: () => inert,
-  });
-  (
-    window.HTMLCanvasElement.prototype as unknown as {
-      getContext: () => object;
-    }
-  ).getContext = () =>
-    new Proxy(
-      {},
-      {
-        get: (_t, key) =>
-          key === 'measureText'
-            ? () => ({ width: 10 })
-            : typeof key === 'string' && /^(?:get|create)/.test(key)
-              ? () => inert
-              : () => undefined,
-        set: () => true,
-      },
-    );
-  const mod = await import('mermaid');
-  mermaid = mod.default as unknown as Mermaid;
-  (mod.default as { initialize(c: object): void }).initialize({
-    startOnLoad: false,
-    securityLevel: 'loose',
-  });
+  mermaid = (await loadMermaid(BUNDLED)).mermaid as unknown as Mermaid;
 }, 60_000);
 
 /**

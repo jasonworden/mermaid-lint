@@ -254,24 +254,6 @@ describe('@mermaid-lint/remark — autofix (remarkMermaidFix)', () => {
     expect(await fix(INIT, { strict: true })).toContain('%%{init:');
   });
 
-  it("applies a mermaid-12-only rule's fix with the lint rule's `mermaid` alone", async () => {
-    const md =
-      '```mermaid\nquadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.3, 0.5] color: f00\n```\n';
-    expect(await fix(md, { strict: true })).toContain('color: f00');
-    const dir = await makeMermaidProject({
-      version: '12.9.0',
-      accept: 'quadrantChart',
-    });
-    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir);
-    try {
-      expect(await fix(md, { strict: true, mermaid: 'project' })).toContain(
-        'color: #f00',
-      );
-    } finally {
-      cwd.mockRestore();
-    }
-  });
-
   it('leaves a rule-backed fix alone where the lint rule would not report', async () => {
     expect(await fix(INIT)).toContain('%%{INIT:');
     expect(
@@ -472,7 +454,7 @@ describe('@mermaid-lint/remark — mermaid option', () => {
   const md = '```mermaid\nflowchart LR\n  A --> B\n```\n';
   async function lintWith(mermaid: unknown): Promise<string[]> {
     const dir = await makeMermaidProject({
-      version: '12.9.0',
+      version: '13.9.0',
       accept: 'NEVER',
     });
     const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir);

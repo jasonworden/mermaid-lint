@@ -57,7 +57,7 @@ function isIshikawa(block: Block): boolean {
  * Two things sit between this and mermaid's label, both shared with the other
  * indentation-based families and neither reachable by ordinary input: mermaid
  * reads a *preprocessed* body, so an inline `%%{...}%%` is deleted from the
- * middle of a line (see `preprocess.ts`) where this keeps it; and it runs each
+ * middle of a line where this keeps it; and it runs each
  * label through `common.sanitizeText`, which is a no-op under the default
  * config. Both make a rule miss a duplicate rather than invent one.
  *
