@@ -262,11 +262,11 @@ core's formatter, never the lint adapter.
   `<lockstep version>-beta.N`: N is 0 on every lockstep bump, and may be
   raised for a fix to the plugin alone between lockstep releases (a bump
   that changes no other package). `release.yml` publishes it with
-  `--tag beta`, apart from the recursive publish and as the release job's
-  last step, so it never becomes `latest` and a failure there cannot hold
-  back the other packages, the tag or the GitHub Release; a rerun publishes
-  just the plugin. It stays a beta while its synchronous path is newer than
-  the CLI's: it differs from the CLI in the known ways in
+  `--tag beta`, from a job of its own (`publish-prerelease`) after the
+  stable packages, so it never becomes `latest` and a failure there cannot
+  hold back the other packages, the tag, the GitHub Release or the MCP
+  registry; a rerun publishes just the plugin. It stays a beta while its
+  synchronous path is newer than the CLI's: it differs from the CLI in the known ways in
   [docs/mermaid-version.md](docs/mermaid-version.md#the-synchronous-path), and the
   [embedded-diagram finding](docs/mermaid-version.md#embedded-diagrams-after-preload)
   there was found only on mermaid 13.0.0.
@@ -347,16 +347,17 @@ Workflow rules:
 - **Every job installs through `.github/actions/setup`**: pnpm from
   `packageManager`, Node from `.nvmrc` (a `node-version` input for the matrix),
   `pnpm install --frozen-lockfile`, and a pnpm store cache that the publishing
-  workflows turn off (`cache: 'false'`). `release.yml` sets up inline instead,
-  because it installs only when there is something to publish and needs
-  `registry-url`; its actions are pinned the same way.
+  workflows turn off (`cache: 'false'`). `release.yml` sets up inline instead:
+  its `build` job installs only when there is something to publish, and its
+  npm publishing jobs install nothing (see the trusted publishing rule
+  below); its actions are pinned the same way.
 - **Pin every `uses:` to a full commit SHA with a `# vX.Y.Z` comment.**
   Dependabot (`.github/dependabot.yml`) bumps actions and npm dependencies
   weekly, after a 7-day cooldown. typos, zizmor and actionlint are not on npm:
   bump their pinned versions in `ci.yml`'s `quality` job by hand (actionlint
   with its SHA-256).
 - **Checkouts set `persist-credentials: false`**, except `release.yml`'s
-  `release` job, which pushes the release tag with them.
+  `github-release` job, which pushes the release tag with them.
 - **No `${{ ... }}` expressions inside `run:` scripts.** Pass step outputs and
   other values through `env:` and use `"${VAR}"` (PowerShell: `$env:VAR`);
   zizmor flags interpolation as template injection.
@@ -462,8 +463,16 @@ Workflow rules:
 - **Releases authenticate by npm trusted publishing (OIDC); there is no
   `NPM_TOKEN`.** npm matches the publish against a trusted publisher configured
   on npmjs.com for *each* package, keyed on this repository and the workflow
-  filename `release.yml`. So: don't rename that file or move the publish step
-  to another workflow, keep `id-token: write`, and don't reintroduce a token.
+  filename `release.yml`. So: don't rename that file or move the publish jobs
+  to another workflow, keep `id-token: write` on them, and don't reintroduce a
+  token. **A job with `id-token: write` runs nothing from the repository or
+  its dependencies**: any code in such a job can trade its OIDC token for a
+  publish credential. The `build` job (`contents: read`) installs, lints,
+  builds, tests and `pnpm pack`s every package; `publish` and
+  `publish-prerelease` check nothing out, install nothing, use no cache, and
+  only `npm publish --ignore-scripts` the tarballs it uploaded, in the order
+  it recorded. Keep any new install, build or script step in `build`;
+  `docs-consistency.test.ts` checks this.
   Every published package needs a `repository` field pointing at this repo —
   npm rejects the publish without it, and `pnpm test` checks for it. A new
   published package also needs its own trusted publisher, which only a

@@ -24,21 +24,44 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  # The npm release is four jobs, so that no job that can mint an npm publish
+  # credential runs the repository's code or its dependencies (mcp-registry,
+  # last, lists the MCP server once its package is out):
+  #
+  #   build               read-only token, no OIDC. Inspects the release
+  #                       state, then installs, lints, builds, tests and packs
+  #                       every package into a tarball, uploaded as an
+  #                       artifact with the order to publish them in.
+  #   publish             OIDC, no checkout, no install. Publishes the stable
+  #                       tarballs with `npm publish --ignore-scripts`.
+  #   publish-prerelease  The same, for the prereleases (the ESLint plugin).
+  #   github-release      contents: write, no OIDC. Pushes the tag and
+  #                       creates the GitHub Release.
+  #
+  # Any dependency or lifecycle script runs in `build`, where there is nothing
+  # to steal: a job's OIDC token can be traded for a publish credential for
+  # every package whose trusted publisher names this workflow.
+  build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
-      contents: write # push the release tag, create the GitHub Release
-      pull-requests: read # read merged pull requests' descriptions for the release notes
-      id-token: write # mint the OIDC token npm trusted publishing exchanges
+      contents: read # check out the repository, look up the GitHub Release
     env:
       NPM_REGISTRY: https://registry.npmjs.org
+    outputs:
+      version: ${{ steps.release-state.outputs.version }}
+      tag: ${{ steps.release-state.outputs.tag }}
+      tag_exists: ${{ steps.release-state.outputs.tag_exists }}
+      release_exists: ${{ steps.release-state.outputs.release_exists }}
+      stable_state: ${{ steps.release-state.outputs.stable_state }}
+      prerelease_state: ${{ steps.release-state.outputs.prerelease_state }}
+      publish: ${{ steps.release-state.outputs.publish }}
+      node_version: ${{ steps.release-state.outputs.node_version }}
     steps:
-      # Keeps the checkout's credentials, unlike every other checkout here:
-      # "Create and push release tag" below pushes with them.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: # zizmor: ignore[artipacked]
-          fetch-depth: 0
+        with:
+          fetch-depth: 0 # the tags, to see whether this version's exists
+          persist-credentials: false
 
       # pnpm version comes from the "packageManager" field in package.json.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -48,24 +71,25 @@ jobs:
       # the version is already published, so every install step is skipped,
       # the pnpm store is never created, and setup-node's post-run cache save
       # fails the job on the missing path. Releases are rare enough that a
-      # cold install costs little.
+      # cold install costs little. Nor would a cache be safe to share with
+      # the publishing jobs, which use none.
       #
       # Set up inline rather than with .github/actions/setup: that action always
       # installs, and this job installs only when there is something to publish.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.nvmrc'
-          registry-url: 'https://registry.npmjs.org'
 
       - name: Inspect release state
         id: release-state
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # First line: the lockstep version. Then one "<kind> <name> <version>"
-          # line per package: `stable` for the lockstep packages, published
-          # together under `latest`, and `prerelease` for a package published
-          # as `<lockstep version>-<tag>.N` under its own dist-tag.
+          # First line: the lockstep version. Then one
+          # "<kind> <name> <version> <dist-tag>" line per package: `stable`
+          # for the lockstep packages, published together under `latest`, and
+          # `prerelease` for a package published as `<lockstep version>-<tag>.N`
+          # under its own dist-tag.
           release="$(node --input-type=module <<'NODE'
           import { readFileSync } from 'node:fs';
 
@@ -83,7 +107,7 @@ jobs:
           ].map(read);
           // `<lockstep version>-<tag>.N`, never `latest`: N is 0 on every
           // lockstep bump, and a fix to the package alone between lockstep
-          // releases raises it. The last publish step below publishes it.
+          // releases raises it. The publish-prerelease job publishes it.
           const prereleases = [
             ['packages/eslint/package.json', 'beta'],
           ].map(([path, tag]) => ({ manifest: read(path), tag }));
@@ -109,9 +133,11 @@ jobs:
           process.stdout.write(
             [
               version,
-              ...stable.map((manifest) => `stable ${manifest.name} ${manifest.version}`),
+              ...stable.map(
+                (manifest) => `stable ${manifest.name} ${manifest.version} latest`,
+              ),
               ...prereleases.map(
-                ({ manifest }) => `prerelease ${manifest.name} ${manifest.version}`,
+                ({ manifest, tag }) => `prerelease ${manifest.name} ${manifest.version} ${tag}`,
               ),
             ].join('\n'),
           );
@@ -119,8 +145,15 @@ jobs:
           )"
           version="$(head -n 1 <<<"${release}")"
           tag="v${version}"
-          echo "version=${version}" >> "${GITHUB_OUTPUT}"
-          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+          {
+            echo "version=${version}"
+            echo "tag=${tag}"
+            # The publishing jobs check nothing out, so they take Node's
+            # version from here.
+            echo "node_version=$(tr -d '[:space:]' < .nvmrc)"
+          } >> "${GITHUB_OUTPUT}"
+          # For "Pack the packages" below.
+          tail -n +2 <<<"${release}" > "${RUNNER_TEMP}/release-packages.txt"
 
           if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
             echo "tag_exists=true" >> "${GITHUB_OUTPUT}"
@@ -140,7 +173,7 @@ jobs:
           stable_total=0
           prerelease_published=0
           prerelease_total=0
-          while IFS=' ' read -r kind package_name package_version; do
+          while IFS=' ' read -r kind package_name package_version _dist_tag; do
             published=0
             if npm view "${package_name}@${package_version}" version --registry="${NPM_REGISTRY}" >/dev/null 2>&1; then
               published=1
@@ -152,7 +185,7 @@ jobs:
               prerelease_total="$((prerelease_total + 1))"
               prerelease_published="$((prerelease_published + published))"
             fi
-          done < <(tail -n +2 <<<"${release}")
+          done < "${RUNNER_TEMP}/release-packages.txt"
 
           if [[ "${stable_published}" -eq 0 ]]; then
             stable_state="unpublished"
@@ -178,29 +211,19 @@ jobs:
             echo "publish=${publish}"
           } >> "${GITHUB_OUTPUT}"
 
+      # A new run builds new tarballs, which would sit beside different bytes
+      # already published under the same versions. Re-running the failed
+      # publish job of the same run is different: it publishes the tarballs
+      # this job built, and skips the ones already on npm.
       - name: Guard against partial npm publish state
         if: steps.release-state.outputs.stable_state == 'partial'
         env:
           VERSION: ${{ steps.release-state.outputs.version }}
         run: |
           echo "Some but not all @mermaid-lint packages are already published at ${VERSION}." >&2
-          echo "Resolve the partial publish manually before rerunning release.yml." >&2
+          echo "Re-run the failed publish job of the run that started the release, or" >&2
+          echo "resolve the partial publish manually before rerunning release.yml." >&2
           exit 1
-
-      # Trusted publishing is implemented by the npm CLI, which `pnpm publish`
-      # shells out to. An older npm skips the OIDC exchange without a word and
-      # the publish then fails as an unexplained auth error, so fail here with
-      # the real reason instead.
-      - name: Check npm supports trusted publishing
-        if: steps.release-state.outputs.publish == 'true'
-        run: |
-          required="11.5.1"
-          actual="$(npm --version)"
-          if [[ "$(printf '%s\n%s\n' "${required}" "${actual}" | sort -V | head -n 1)" != "${required}" ]]; then
-            echo "npm ${actual} is too old for trusted publishing; need >= ${required}." >&2
-            exit 1
-          fi
-          echo "npm ${actual} supports trusted publishing (>= ${required})."
 
       - name: Install dependencies
         if: steps.release-state.outputs.publish == 'true'
@@ -230,30 +253,253 @@ jobs:
           pnpm docs-site:build
           node scripts/check-docs-cloudflare-safe.mjs docs-site/dist
 
-      # No token: this authenticates by npm trusted publishing. pnpm packs each
-      # package (rewriting `workspace:*` to the real version) and hands the
-      # tarball to `npm publish`, which trades this job's GitHub OIDC token for
-      # a short-lived, single-package publish credential and attaches
-      # provenance. That only works while every package has a trusted publisher
-      # on npmjs.com naming this repository and `release.yml`, with direct
-      # `npm publish` allowed - see packages/vscode/PUBLISHING.md. A failed
-      # exchange is silent: npm carries on unauthenticated and the publish
-      # fails with a plain auth error (E404, exactly like an expired token, or
-      # ENEEDAUTH).
-      #
-      # npm refuses to publish a prerelease without --tag, and the ESLint
-      # plugin (`<version>-beta.N`) must never become `latest`, so the
-      # recursive publish leaves it out; the last step publishes it.
-      - name: Publish public npm packages
-        if: steps.release-state.outputs.stable_state == 'unpublished'
-        run: pnpm -r publish --access public --no-git-checks --filter '!@mermaid-lint/eslint-plugin'
+      # `pnpm pack` rewrites `workspace:*` and `catalog:` ranges to real
+      # versions, as `pnpm publish` did, so the tarballs can go straight to
+      # `npm publish`. The order file lists them as "<kind> <dist-tag>
+      # <tarball>", stable packages first, each group in pnpm's topological
+      # order (dependencies first, `core` first): the order `pnpm -r publish`
+      # used. Every package is packed; the publish jobs skip the versions
+      # already on npm.
+      - name: Pack the packages
+        if: steps.release-state.outputs.publish == 'true'
+        run: |
+          set -euo pipefail
+          packages_dir="${RUNNER_TEMP}/npm-packages"
+          order_file="${packages_dir}/publish-order.txt"
+          mkdir -p "${packages_dir}"
+          : > "${order_file}"
 
-      # One tag and one GitHub Release per lockstep version. A prerelease-only
-      # bump finds both there already.
-      - name: Create and push release tag
-        if: steps.release-state.outputs.tag_exists != 'true'
+          # "<name> <directory>" for each workspace package, in the order
+          # pnpm runs a recursive command in.
+          mapfile -t workspace < <(
+            pnpm -r --workspace-concurrency=1 exec \
+              node -p 'require("./package.json").name + " " + process.cwd()'
+          )
+          for want in stable prerelease; do
+            for entry in "${workspace[@]}"; do
+              read -r name dir <<<"${entry}"
+              line="$(awk -v kind="${want}" -v name="${name}" '$1 == kind && $2 == name' \
+                "${RUNNER_TEMP}/release-packages.txt")"
+              [[ -n "${line}" ]] || continue
+              read -r kind _ version dist_tag <<<"${line}"
+
+              tarball="$(cd "${dir}" && pnpm pack --pack-destination "${packages_dir}" --json | jq -r .filename)"
+              manifest="$(tar -xzOf "${tarball}" package/package.json)"
+              packed="$(jq -r '.name + "@" + .version' <<<"${manifest}")"
+              if [[ "${packed}" != "${name}@${version}" ]]; then
+                echo "Packed ${packed} from ${dir}, expected ${name}@${version}." >&2
+                exit 1
+              fi
+              if grep -nE '"(workspace|catalog):' <<<"${manifest}"; then
+                echo "${name}@${version}'s packed package.json still has workspace: or catalog: ranges." >&2
+                exit 1
+              fi
+              echo "${kind} ${dist_tag} $(basename "${tarball}")" >> "${order_file}"
+            done
+          done
+
+          expected="$(wc -l < "${RUNNER_TEMP}/release-packages.txt")"
+          actual="$(wc -l < "${order_file}")"
+          if [[ "${actual}" -ne "${expected}" ]]; then
+            echo "Packed ${actual} packages, expected ${expected}." >&2
+            exit 1
+          fi
+          cat "${order_file}"
+
+      - name: Upload the packed packages
+        if: steps.release-state.outputs.publish == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-packages
+          path: ${{ runner.temp }}/npm-packages
+          if-no-files-found: error
+          # Long enough to re-run a failed publish job of this run, no longer.
+          retention-days: 7
+          # A "Re-run all jobs" builds and uploads them again.
+          overwrite: true
+
+  # No token: this authenticates by npm trusted publishing. `npm publish`
+  # trades this job's GitHub OIDC token for a short-lived, single-package
+  # publish credential and attaches provenance. That only works while every
+  # package has a trusted publisher on npmjs.com naming this repository and
+  # `release.yml`, with direct `npm publish` allowed - see
+  # packages/vscode/PUBLISHING.md. A failed exchange is silent: npm carries on
+  # unauthenticated and the publish fails with a plain auth error (E404,
+  # exactly like an expired token, or ENEEDAUTH).
+  #
+  # The job runs nothing from the repository or its dependencies: it checks
+  # nothing out, installs nothing, restores no cache, and publishes with
+  # `--ignore-scripts`. It skips any version already on npm, so re-running it
+  # after a failure part-way publishes the rest of the same tarballs.
+  #
+  # npm refuses to publish a prerelease without --tag, and the ESLint
+  # plugin (`<version>-beta.N`) must never become `latest`, so this job leaves
+  # it out; publish-prerelease publishes it.
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && needs.build.outputs.stable_state == 'unpublished'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # mint the OIDC token npm trusted publishing exchanges
+    env:
+      NPM_REGISTRY: https://registry.npmjs.org
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ needs.build.outputs.node_version }}
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
+      # Trusted publishing is implemented by the npm CLI. An older npm skips
+      # the OIDC exchange without a word and the publish then fails as an
+      # unexplained auth error, so fail here with the real reason instead.
+      - name: Check npm supports trusted publishing
+        run: |
+          required="11.5.1"
+          actual="$(npm --version)"
+          if [[ "$(printf '%s\n%s\n' "${required}" "${actual}" | sort -V | head -n 1)" != "${required}" ]]; then
+            echo "npm ${actual} is too old for trusted publishing; need >= ${required}." >&2
+            exit 1
+          fi
+          echo "npm ${actual} supports trusted publishing (>= ${required})."
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-packages
+          path: ${{ runner.temp }}/npm-packages
+
+      - name: Publish public npm packages
         env:
-          TAG: ${{ steps.release-state.outputs.tag }}
+          KIND: stable
+        run: |
+          set -euo pipefail
+          packages_dir="${RUNNER_TEMP}/npm-packages"
+          while IFS=' ' read -r kind dist_tag tarball; do
+            [[ "${kind}" == "${KIND}" ]] || continue
+            if [[ ! "${tarball}" =~ ^[A-Za-z0-9._-]+\.tgz$ ]]; then
+              echo "Unexpected tarball name in publish-order.txt: ${tarball}" >&2
+              exit 1
+            fi
+            manifest="$(tar -xzOf "${packages_dir}/${tarball}" package/package.json)"
+            name="$(jq -r .name <<<"${manifest}")"
+            version="$(jq -r .version <<<"${manifest}")"
+            if npm view "${name}@${version}" version --registry="${NPM_REGISTRY}" >/dev/null 2>&1; then
+              echo "${name}@${version} is already on npm; skipping it."
+              continue
+            fi
+            npm publish "${packages_dir}/${tarball}" --access public --ignore-scripts --tag "${dist_tag}"
+          done < "${packages_dir}/publish-order.txt"
+
+  # Its own job, so its failure cannot hold back the stable packages, the tag,
+  # the GitHub Release or the MCP registry: a rerun finds the stable set
+  # published and publishes only this. Core, which it depends on, is already
+  # on npm. Runs the same way as `publish`, with the prerelease's dist-tag.
+  publish-prerelease:
+    needs: [build, publish]
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main'
+      && needs.build.result == 'success'
+      && (needs.publish.result == 'success' || needs.publish.result == 'skipped')
+      && needs.build.outputs.prerelease_state == 'unpublished' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # mint the OIDC token npm trusted publishing exchanges
+    env:
+      NPM_REGISTRY: https://registry.npmjs.org
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ needs.build.outputs.node_version }}
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
+      - name: Check npm supports trusted publishing
+        run: |
+          required="11.5.1"
+          actual="$(npm --version)"
+          if [[ "$(printf '%s\n%s\n' "${required}" "${actual}" | sort -V | head -n 1)" != "${required}" ]]; then
+            echo "npm ${actual} is too old for trusted publishing; need >= ${required}." >&2
+            exit 1
+          fi
+          echo "npm ${actual} supports trusted publishing (>= ${required})."
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-packages
+          path: ${{ runner.temp }}/npm-packages
+
+      - name: Publish prerelease npm packages
+        env:
+          KIND: prerelease
+        run: |
+          set -euo pipefail
+          packages_dir="${RUNNER_TEMP}/npm-packages"
+          while IFS=' ' read -r kind dist_tag tarball; do
+            [[ "${kind}" == "${KIND}" ]] || continue
+            if [[ ! "${tarball}" =~ ^[A-Za-z0-9._-]+\.tgz$ ]]; then
+              echo "Unexpected tarball name in publish-order.txt: ${tarball}" >&2
+              exit 1
+            fi
+            manifest="$(tar -xzOf "${packages_dir}/${tarball}" package/package.json)"
+            name="$(jq -r .name <<<"${manifest}")"
+            version="$(jq -r .version <<<"${manifest}")"
+            if npm view "${name}@${version}" version --registry="${NPM_REGISTRY}" >/dev/null 2>&1; then
+              echo "${name}@${version} is already on npm; skipping it."
+              continue
+            fi
+            npm publish "${packages_dir}/${tarball}" --access public --ignore-scripts --tag "${dist_tag}"
+          done < "${packages_dir}/publish-order.txt"
+
+  # One tag and one GitHub Release per lockstep version, once the stable
+  # packages are on npm. A prerelease-only bump finds both there already.
+  # Checks both again itself, so re-running it after a failure part-way
+  # skips what it already did.
+  github-release:
+    needs: [build, publish]
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main'
+      && needs.build.result == 'success'
+      && (needs.publish.result == 'success' || needs.publish.result == 'skipped')
+      && (needs.build.outputs.tag_exists != 'true' || needs.build.outputs.release_exists != 'true') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the release tag, create the GitHub Release
+      pull-requests: read # read merged pull requests' descriptions for the release notes
+    steps:
+      # Keeps the checkout's credentials, unlike every other checkout here:
+      # "Create and push release tag" below pushes with them.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: # zizmor: ignore[artipacked]
+          fetch-depth: 0
+
+      # For scripts/breaking-changes.mjs, which needs nothing but Node and gh.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Inspect tag and GitHub Release
+        id: github-state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            echo "tag_exists=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "tag_exists=false" >> "${GITHUB_OUTPUT}"
+          fi
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "release_exists=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "release_exists=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Create and push release tag
+        if: steps.github-state.outputs.tag_exists != 'true'
+        env:
+          TAG: ${{ needs.build.outputs.tag }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -265,22 +511,22 @@ jobs:
       # one of a title with `!`). Never holds the release back: on a failure
       # the release gets the generated notes alone.
       - name: Collect breaking changes for the release notes
-        if: steps.release-state.outputs.release_exists != 'true'
+        if: steps.github-state.outputs.release_exists != 'true'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          TAG: ${{ steps.release-state.outputs.tag }}
+          TAG: ${{ needs.build.outputs.tag }}
           BREAKING: ${{ runner.temp }}/breaking-changes.md
         run: |
           node scripts/breaking-changes.mjs notes > "${BREAKING}.part"
           mv "${BREAKING}.part" "${BREAKING}"
 
       - name: Create GitHub Release
-        if: steps.release-state.outputs.release_exists != 'true'
+        if: steps.github-state.outputs.release_exists != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.release-state.outputs.tag }}
+          TAG: ${{ needs.build.outputs.tag }}
           BREAKING: ${{ runner.temp }}/breaking-changes.md
         run: |
           args=(--title "${TAG}" --generate-notes --verify-tag)
@@ -290,13 +536,6 @@ jobs:
           fi
           gh release create "${TAG}" "${args[@]}"
 
-      # Last, so its failure cannot hold back the stable packages, the tag or
-      # the GitHub Release: a rerun finds the stable set published and
-      # publishes only this. Core, which it depends on, is already on npm.
-      - name: Publish prerelease npm packages
-        if: steps.release-state.outputs.prerelease_state == 'unpublished'
-        run: pnpm --filter @mermaid-lint/eslint-plugin publish --access public --no-git-checks --tag beta
-
   # Lists @mermaid-lint/mcp in the official MCP registry
   # (registry.modelcontextprotocol.io) once its npm package is out. The
   # registry trades this job's GitHub OIDC token for a publish credential
@@ -305,10 +544,15 @@ jobs:
   # from the published @mermaid-lint/mcp manifest, which must equal `name` in
   # packages/mcp/server.json. A separate job so a registry outage cannot fail
   # the npm release, the tag, or the GitHub Release; rerun this workflow to
-  # retry, since every step before the registry publish is idempotent.
+  # retry, since every step before the registry publish is idempotent. It
+  # waits for the stable packages (publish), and runs when they were already
+  # on npm (publish skipped), but not after a failed build or publish.
   mcp-registry:
-    needs: release
-    if: github.ref == 'refs/heads/main'
+    needs: [build, publish]
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main'
+      && needs.build.result == 'success'
+      && (needs.publish.result == 'success' || needs.publish.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -348,7 +592,7 @@ jobs:
           echo "listed=${listed}" >> "${GITHUB_OUTPUT}"
 
       # The registry reads `mcpName` from npm while it validates the publish,
-      # so wait until the version the release job published is visible there.
+      # so wait until the version the publish job published is visible there.
       - name: Wait for the npm package
         if: steps.mcp-state.outputs.listed == 'false'
         env:

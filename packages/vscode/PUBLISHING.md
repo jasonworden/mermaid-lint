@@ -40,8 +40,9 @@ workflow to finish:
 # bump packages/{core,cli,vitest,jest,remark,markdownlint,textlint,mcp,prettier}/package.json
 # to X.Y.Z, and packages/eslint/package.json to X.Y.Z-beta.0
 git push
-# merge to main -> release.yml runs `pnpm -r publish` (all but the ESLint plugin),
-# creates vX.Y.Z + a GitHub Release, then publishes the ESLint plugin with `--tag beta`
+# merge to main -> release.yml builds, tests and packs every package, publishes the
+# tarballs (all but the ESLint plugin), then creates vX.Y.Z + a GitHub Release and,
+# in a job of its own, publishes the ESLint plugin with `--tag beta`
 ```
 
 The ESLint plugin is `X.Y.Z-beta.N`: N is 0 on every lockstep bump. To ship a
@@ -57,24 +58,37 @@ Verify (bypassing any local registry mirror such as a corporate Nexus in
 npm view @mermaid-lint/core version --registry=https://registry.npmjs.org/
 ```
 
+The workflow runs as four jobs: `build` (read-only; installs, lints, builds,
+tests, and packs every package into a tarball), `publish` (the nine stable
+tarballs), `publish-prerelease` (the ESLint plugin) and `github-release` (the
+tag and the GitHub Release, once `publish` has passed). Only the two publish
+jobs can mint the OIDC token npm trades for a publish credential, and they run
+nothing but `npm publish --ignore-scripts` on the build job's tarballs: no
+checkout, no install, no cache.
+
 If publish succeeded but tag / GitHub Release creation failed, rerun
 `release.yml` manually from the Actions tab. The workflow detects that the npm
 packages are already published, skips the re-publish, then backfills the
 missing tag and/or GitHub Release. It counts the ESLint plugin apart from the
-other nine, and publishes it last: if only its publish failed, a rerun
-publishes just the plugin. If the workflow reports a **partial publish** state
-(some but not all of the nine), stop and repair that release manually before
-rerunning it.
+other nine and publishes it from its own job: if only its publish failed, a
+rerun publishes just the plugin.
+
+If the `publish` job failed part-way, use **Re-run failed jobs** on that same
+run: the job publishes the tarballs the run's build job made (kept for 7
+days), skipping each version already on npm, so it finishes the release with
+the same bytes. A *new* run instead reports a **partial publish** state (some
+but not all of the nine) and stops, since it would build new tarballs: repair
+that release manually before rerunning it.
 
 ### How the workflow authenticates (trusted publishing)
 
-`release.yml` holds no npm credential. `pnpm -r publish` packs each package
-(rewriting `workspace:*` to the real version) and hands the tarball to
-`npm publish`; the npm CLI trades the job's GitHub OIDC token for a short-lived
+`release.yml` holds no npm credential. Its `build` job packs each package with
+`pnpm pack` (rewriting `workspace:*` and `catalog:` to real versions) and
+uploads the tarballs; the `publish` jobs download them and run `npm publish` on
+each, and the npm CLI trades the job's GitHub OIDC token for a short-lived
 credential scoped to that one package, and attaches a provenance attestation.
-pnpm 10 does none of the OIDC work itself, so the runner's **npm** must be
-11.5.1 or newer (and Node 22.14 or newer) — the workflow checks this before it
-installs anything. See npm's [trusted publishers](https://docs.npmjs.com/trusted-publishers)
+The OIDC work is the npm CLI's, so the publish jobs' **npm** must be 11.5.1 or
+newer (and Node 22.14 or newer) — they check this before publishing anything. See npm's [trusted publishers](https://docs.npmjs.com/trusted-publishers)
 documentation, and [Publishing to npm, the VS Code Marketplace and Open VSX Without Tokens](https://jasonworden.com/blog/publishing-without-tokens/)
 for why this repo dropped tokens and a walkthrough of all three registries.
 
@@ -109,7 +123,7 @@ until a publish is attempted:
    compares it with the repository in the OIDC token. `pnpm test` fails if a
    public package is missing it.
 3. **The workflow keeps `id-token: write`, its filename, and a GitHub-hosted
-   runner.** Renaming `release.yml`, or moving the publish step into a
+   runner.** Renaming `release.yml`, or moving the publish jobs into a
    different workflow file, breaks the match in step 1 — a trusted publisher
    cannot be edited, only deleted and recreated.
 
@@ -172,11 +186,13 @@ same message an expired token produced) or `ENEEDAUTH`. Check the three points
 above, starting with a typo or a missing *allow `npm publish`* on the package
 that failed. Packages publish in dependency order, `core` first: a failure on
 `core` leaves nothing published and the workflow can simply be rerun, while a
-failure on a later package leaves a partial publish to repair by hand. The
-ESLint plugin publishes last, after the tag and GitHub Release, and is
+failure on a later package leaves a partial publish, which **Re-run failed
+jobs** on the same run finishes (see above) and a new run refuses. The
+ESLint plugin publishes from its own job, after the stable packages, and is
 counted apart: a failure on it alone is fixed by a rerun, which publishes
-just the plugin (the `mcp-registry` job, which waits for the release job,
-runs then too).
+just the plugin. The tag, the GitHub Release and the `mcp-registry` job wait
+only for the stable packages, so a failure on the plugin holds none of them
+back.
 
 ---
 
