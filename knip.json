@@ -5,6 +5,7 @@
   "workspaces": {
     ".": {
       "entry": ["scripts/*.mjs"],
+      "ignoreDependencies": ["@fontsource/fredoka"],
       "ignore": ["mermaid-lint.config.example.js"]
     },
     "packages/remark": {

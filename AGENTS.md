@@ -365,7 +365,8 @@ Workflow rules:
   in `knip.json`. Current knip ignores: `unified` in remark
   (a dev dependency satisfying its own peer dependency), `@vscode/vsce` and
   `ovsx` (run by `scripts/package-vsix.sh` and `publish-vscode.yml`, not
-  imported), `mermaid-lint.config.example.js` (documentation), and the
+  imported), `mermaid-lint.config.example.js` (documentation), `@fontsource/fredoka` at the root
+  (its font files are loaded by path in `scripts/brand.mjs`, not imported), and the
   `recommended`/`default` duplicate export in markdownlint (both are API).
   knip ignores exports used in their own file; a package's public API is
   whatever its `exports`/`bin` reach.
@@ -599,6 +600,15 @@ Workflow rules:
   `/api/functions/`; keep it there. CI, `release.yml` and `docs.yml` enforce
   this by running `scripts/check-docs-cloudflare-safe.mjs docs-site/dist`; see
   [docs/cloudflare-docs-setup.md](docs/cloudflare-docs-setup.md).
+
+## Brand
+
+`brand/` holds the wordmark and lockups, a 512px mark and the guide
+([brand/README.md](brand/README.md)). `pnpm brand` (`scripts/brand.mjs`)
+writes them, and the docs site's share card, from
+`packages/core/assets/favicon.svg`, which stays the one drawing of the mark.
+After changing the mark or the site's accent colours, run it and commit the
+result; `scripts/brand.test.mjs` fails until you do.
 
 ## More docs
 
