@@ -42,10 +42,10 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
 - **`pnpm docs-site:lint:baseline` flags features outside it** in `.css` files
   and in browser code (`<script>` blocks, `src/playground/`,
   `src/mermaid-options.ts`). It is the one thing ESLint does here
-  (`eslint.config.mjs`); Biome still lints and formats. In CSS, put such a
-  feature inside `@supports`; use a one-line
-  `eslint-disable-next-line ... -- reason` only for what `@supports` can't
-  test safely, as that doc says.
+  (`eslint.config.mjs`); Biome still lints and formats. In CSS, write a feature
+  that a browser can skip as a plain declaration with a one-line
+  `eslint-disable-next-line ... -- reason`, and use `@supports` only when the
+  CSS without it must differ, as that doc says.
 - **The target is a fixed year.** Bump it by hand, in `package.json`'s
   `browserslist` and `BASELINE` in `eslint.config.mjs` together. A new
   browser-side `.ts` file outside `src/playground/` needs adding to the
