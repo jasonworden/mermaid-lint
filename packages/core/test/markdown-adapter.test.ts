@@ -6,6 +6,7 @@ import {
   SYNTAX_RULE_ID,
   blockToDiagnostics,
   extractMermaidBlocks,
+  lineFixes,
   lintDocument,
   lintMarkdown,
   resolveRules,
@@ -99,6 +100,25 @@ describe('lintMarkdown', () => {
       (d) => d.severity === 'error' && d.ruleId === 'duplicate-ids',
     );
     expect(errors).toHaveLength(1);
+  });
+});
+
+describe('lineFixes', () => {
+  it('keys each fix by document line and numbers the block it is in', () => {
+    const md =
+      '# T\n\n```mermaid\nflowchart LR\n  A->B\n  B->C\n```\n\n```mermaid\nflowchart TD\n  X-->Y\n```\n\n- item\n\n  ```mermaid\n  flowchart TD\n    C->D\n  ```\n';
+    expect([...lineFixes('a.md', md)]).toEqual([
+      [5, { original: '  A->B', fixed: '  A-->B', block: 0 }],
+      [6, { original: '  B->C', fixed: '  B-->C', block: 0 }],
+      // The second block needs no fix; the third is still block 2.
+      [18, { original: '    C->D', fixed: '    C-->D', block: 2 }],
+    ]);
+  });
+
+  it('reads a .mmd file as one block', () => {
+    expect([...lineFixes('a.mmd', 'flowchart LR\n  A->B\n')]).toEqual([
+      [2, { original: '  A->B', fixed: '  A-->B', block: 0 }],
+    ]);
   });
 });
 

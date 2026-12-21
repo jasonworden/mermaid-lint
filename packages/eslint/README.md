@@ -140,15 +140,24 @@ mermaid reports the defect itself or no longer treats it as one;
 lists them, and what reports each defect now
 (`mermaid-lint/mermaid-warnings`, for most).
 
-Set any rule's severity in your config the usual way:
+Set any rule's severity in your config the usual way, for the files the
+plugin lints:
 
 ```js
 export default [
   // ...
   ...mermaidLint.configs.recommended,
-  { rules: { "mermaid-lint/no-self-loop": "off", "mermaid-lint/no-orphan-nodes": "error" } },
+  {
+    files: ["**/*.mmd", "**/*.mermaid", "**/*.md"],
+    rules: { "mermaid-lint/no-self-loop": "off", "mermaid-lint/no-orphan-nodes": "error" },
+  },
 ];
 ```
+
+Keep the `files`: an object without it applies to every file ESLint lints,
+and `configs.recommended` defines the plugin for diagram and Markdown files
+only, so ESLint would stop at the first JavaScript file with
+`Could not find plugin "mermaid-lint"`.
 
 The plugin lints each file once, however many of its rules are on; each rule
 reports its own findings from that pass.
@@ -163,7 +172,9 @@ one character.
 a time, and nothing else:
 
 - **`mermaid-lint/syntax`** fixes the mechanical syntax mistakes (a short
-  arrow `A->B`, a sequence message with no colon).
+  arrow `A->B`, a sequence message with no colon). mermaid reports a
+  diagram's first syntax error only, so the fix on it corrects every such
+  line of that diagram: one run fixes them all.
 - **A rule with a fix of its own** corrects its own finding, and only when
   that rule is on: `mermaid-lint/sequence-link-label-cut`,
   `mermaid-lint/state-truncated-text`, `mermaid-lint/gantt-ignored-exclude`
@@ -319,6 +330,7 @@ export default [
   // ...
   ...mermaidLint.configs.recommended,
   {
+    files: ["**/*.mmd", "**/*.mermaid", "**/*.md"],
     rules: {
       "mermaid-lint/mermaid-warnings": ["warn", { ignore: ["STYLE_UNKNOWN_NODE"] }],
     },

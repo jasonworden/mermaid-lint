@@ -750,6 +750,12 @@ export interface LineFix {
   original: string;
   /** The corrected line to put in its place. */
   fixed: string;
+  /**
+   * Which Mermaid block the line is in, counted from 0 in document order:
+   * fixes with the same number are one diagram's, for a host whose one fix
+   * can write them together.
+   */
+  block: number;
 }
 
 /**
@@ -778,11 +784,8 @@ export function lineFixes(
 ): Map<number, LineFix> {
   const fixes = new Map<number, LineFix>();
   const { fences, ...fixOptions } = options;
-  for (const block of extractMermaidBlocks(
-    path,
-    text,
-    fences ? { fences } : {},
-  )) {
+  const blocks = extractMermaidBlocks(path, text, fences ? { fences } : {});
+  for (const [index, block] of blocks.entries()) {
     const fixedBody = fixBlockBody(block.body, {
       ...fixOptions,
       fileDirectives: block.fileDirectives,
@@ -798,6 +801,7 @@ export function lineFixes(
         fixes.set(bodyLineToFileLine(block, k + 1), {
           original: original[k],
           fixed: fixed[k],
+          block: index,
         });
       }
     }

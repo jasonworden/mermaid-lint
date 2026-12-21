@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import markdown from '@eslint/markdown';
 import {
@@ -125,8 +126,40 @@ describe('--fix', () => {
     expect(output).toBeUndefined();
     expect(messages).toHaveLength(1);
     expect(messages[0].ruleId).toBe('mermaid-lint/syntax');
-    expect(messages[0].fix).toEqual({ range: [13, 19], text: '  A-->B' });
+    // One fix for the diagram: mermaid reports its first error alone, and
+    // the fix on it writes both lines.
+    expect(messages[0].fix).toEqual({
+      range: [13, 26],
+      text: '  A-->B\n  B-->C',
+    });
     expect(messages[0].suggestions).toBeUndefined();
+  });
+
+  // mermaid reports one syntax error per diagram. A fix for that line alone
+  // would take one ESLint pass per line, and ESLint stops after ten.
+  it('fixes every line of a diagram in one run, past ten of them', async () => {
+    const edges = Array.from({ length: 14 }, (_, i) => `  A${i}->B${i}`);
+    const src = `flowchart LR\n${edges.join('\n')}\n`;
+    const fixed = fixText(src, { path: 'a.mmd' });
+    expect(fixed.match(/-->/g)).toHaveLength(14);
+    const result = await run(src, 'a.mmd', { fix: true });
+    expect(result.output).toBe(fixed);
+    expect(result.messages).toEqual([]);
+  });
+
+  it("writes one diagram's fixes on its own error, in both modes", async () => {
+    const md =
+      '# T\n\n```mermaid\nflowchart LR\n  A->B\n  B->C\n```\n\n- item\n\n  ```mermaid\n  flowchart TD\n    C->D\n    D->E\n  ```\n';
+    const fixed = fixText(md, { path: 'a.md' });
+    expect(fixed.match(/-->/g)).toHaveLength(4);
+    // Without --fix: one error per diagram, each with its own diagram's
+    // lines and no other's.
+    const fixes = syntaxOf(await run(md, 'a.md')).map((m) => m.fix?.text);
+    expect(fixes).toEqual(['  A-->B\n  B-->C', '    C-->D\n    D-->E']);
+    expect((await run(md, 'a.md', { fix: true })).output).toBe(fixed);
+    expect(
+      (await run(md, 'a.md', { fix: true, config: processorConfig })).output,
+    ).toBe(fixed);
   });
 
   it('keeps the indentation of a fence in a list item', async () => {
@@ -225,6 +258,47 @@ describe("a rule's own fix", () => {
     const src =
       'gantt\n    dateFormat YYYY-MM-DD\n    %% mermaid-lint-disable-next-line gantt-ignored-exclude: on purpose\n    excludes weekend\n    section Build\n    Write copy :copy, 2026-03-05, 5d\n';
     expect((await run(src, 'a.mmd', { fix: true })).output).toBeUndefined();
+  });
+});
+
+describe("the README's rule examples", () => {
+  const readme = readFileSync(
+    join(import.meta.dirname, '../README.md'),
+    'utf8',
+  );
+  // Each object of a config example that sets one of this plugin's rules.
+  const objects = [...readme.matchAll(/```js\n([\s\S]*?)```/g)]
+    .flatMap((block) => block[1].split(/\n {2}(?=\{)/))
+    .filter((object) => /rules:[\s\S]*"mermaid-lint\//.test(object));
+
+  // An object with no `files` applies to every file, and the recommended
+  // config defines the plugin for diagram and Markdown files alone.
+  it('name the files they apply to', () => {
+    expect(objects.length).toBeGreaterThanOrEqual(2);
+    for (const object of objects) {
+      expect(object, object).toMatch(/files: \[/);
+    }
+  });
+
+  it('leave a JavaScript file lintable, where one with no files does not', async () => {
+    const rules = {
+      'mermaid-lint/mermaid-warnings': [
+        'warn',
+        { ignore: ['STYLE_UNKNOWN_NODE'] },
+      ],
+    } as const;
+    const withFiles = await run('const a = 1;\n', 'a.js', {
+      config: [
+        ...plugin.configs.recommended,
+        { files: ['**/*.mmd', '**/*.mermaid', '**/*.md'], rules },
+      ],
+    });
+    expect(withFiles.messages).toEqual([]);
+    await expect(
+      run('const a = 1;\n', 'a.js', {
+        config: [...plugin.configs.recommended, { rules }],
+      }),
+    ).rejects.toThrow(/Could not find plugin "mermaid-lint"/);
   });
 });
 

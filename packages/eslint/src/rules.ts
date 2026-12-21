@@ -14,7 +14,12 @@ import {
   isFenceMarker,
   withRelated,
 } from '@mermaid-lint/core';
-import { diagnosticsFor, markActive, ruleFixesFor } from './lint.js';
+import {
+  diagnosticsFor,
+  markActive,
+  ruleFixesFor,
+  syntaxFixesFor,
+} from './lint.js';
 import { ADD_PRELOAD, getHandle } from './state.js';
 
 // One ESLint rule per core check, as the markdownlint package has: `syntax`
@@ -166,18 +171,41 @@ function makeRule(
           fixes === 'rule'
             ? ruleFixesFor(id as RuleId, context.filename, text, kind, fences)
             : undefined;
+        const syntaxFixes =
+          fixes === 'syntax' && own.some((d) => d.fixable === true)
+            ? syntaxFixesFor(context.filename, text, kind, fences)
+            : undefined;
         for (const d of own) {
-          // The corrected line, and whether `--fix` may write it.
+          // Whether `--fix` may write the correction, and the lines it is:
+          // a rule's fix for the finding's line, every syntax fix of the
+          // diagram a fixable syntax error is in, or the one corrected line
+          // a syntax error carries.
+          const writes = fixes === 'rule' || d.fixable === true;
           const corrected =
             fixes === 'syntax' ? d.suggestion : ruleFixes?.get(d.line)?.fixed;
-          const line =
-            corrected === undefined ? undefined : lineAt(text, d.line);
+          const block =
+            d.fixable === true ? syntaxFixes?.get(d.line)?.block : undefined;
+          const lines: [number, string][] =
+            block !== undefined && syntaxFixes !== undefined
+              ? [...syntaxFixes]
+                  .filter(([, lineFix]) => lineFix.block === block)
+                  .map(([n, lineFix]) => [n, lineFix.fixed])
+              : corrected === undefined
+                ? []
+                : [[d.line, corrected]];
+          const edits = lines.flatMap(([n, fixed]) => {
+            const line = lineAt(text, n);
+            return line && line.current !== fixed
+              ? [{ range: line.range, fixed }]
+              : [];
+          });
           const fix =
-            corrected === undefined || !line || line.current === corrected
+            edits.length === 0
               ? undefined
               : (fixer: RuleTextEditor) =>
-                  fixer.replaceTextRange(line.range, corrected);
-          const writes = fixes === 'rule' || d.fixable === true;
+                  edits.map((edit) =>
+                    fixer.replaceTextRange(edit.range, edit.fixed),
+                  );
           context.report({
             loc: locOf(d),
             message: messageOf(d),

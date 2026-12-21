@@ -87,13 +87,36 @@ function coreInput(
   };
 }
 
-/** One rule on and every other off: that rule's fixes alone. */
-function onlyRule(id: RuleId): ResolvedRules {
+/**
+ * One rule on and every other off: that rule's fixes alone. With no rule,
+ * every rule off.
+ */
+function onlyRule(id: RuleId | undefined): ResolvedRules {
   const rules: Record<string, 'error' | 'off'> = {};
   for (const other of ALL_RULE_IDS) {
     rules[other] = other === id ? 'error' : 'off';
   }
   return resolveRules({ rules });
+}
+
+/**
+ * Core's line fixes for a file as it reaches core (`lineFixes`), keyed by
+ * the line of the file ESLint has.
+ */
+function fixesFor(
+  path: string,
+  text: string,
+  kind: Kind,
+  fences: FenceMarker[] | undefined,
+  options: { rules: ResolvedRules; syntax: boolean },
+): Map<number, LineFix> {
+  const input = coreInput(path, text, kind);
+  const fixes = lineFixes(input.path, input.text, {
+    ...options,
+    ...(fences ? { fences } : {}),
+  });
+  if (input.lines === 0) return fixes;
+  return new Map([...fixes].map(([line, fix]) => [line + input.lines, fix]));
 }
 
 /**
@@ -113,14 +136,33 @@ export function ruleFixesFor(
   kind: Kind,
   fences: FenceMarker[] | undefined,
 ): Map<number, LineFix> {
-  const input = coreInput(path, text, kind);
-  const fixes = lineFixes(input.path, input.text, {
+  return fixesFor(path, text, kind, fences, {
     rules: onlyRule(id),
     syntax: false,
-    ...(fences ? { fences } : {}),
   });
-  if (input.lines === 0) return fixes;
-  return new Map([...fixes].map(([line, fix]) => [line + input.lines, fix]));
+}
+
+/**
+ * The syntax fixes core has for a file, keyed by file line, each with the
+ * number of the diagram it is in (`LineFix.block`).
+ *
+ * mermaid reports one syntax error per diagram, the first. A fix for that
+ * line alone would take one ESLint pass per broken line, and ESLint stops
+ * after ten, so the fix on a fixable syntax error writes every syntax fix of
+ * its diagram: what `mermaid-lint --fix` writes there.
+ *
+ * @param kind - As {@link diagnosticsFor} takes it.
+ */
+export function syntaxFixesFor(
+  path: string,
+  text: string,
+  kind: Kind,
+  fences: FenceMarker[] | undefined,
+): Map<number, LineFix> {
+  return fixesFor(path, text, kind, fences, {
+    rules: onlyRule(undefined),
+    syntax: true,
+  });
 }
 
 /**
