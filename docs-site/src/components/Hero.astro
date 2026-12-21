@@ -230,8 +230,11 @@ const external = announcement ? /^https?:/.test(announcement.link) : false;
     padding: 0.7rem 1.4rem;
     border-width: 2px;
   }
+  /* The outline buttons get the page background, so the hero's dot grid
+     doesn't show through them. */
   .actions :global(.sl-link-button.secondary) {
     border-color: var(--sl-color-gray-4);
+    background-color: var(--sl-color-bg);
   }
   .actions :global(.sl-link-button.secondary:hover) {
     border-color: var(--sl-color-white);
