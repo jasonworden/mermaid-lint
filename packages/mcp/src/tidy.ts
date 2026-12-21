@@ -26,7 +26,7 @@ export interface TidyInput {
   diagram: string;
   /**
    * The file the text is from, or will be written to. As in
-   * `validateMermaid`, only its extension is used here: `.mmd` is one whole
+   * `validateMermaid`, only its extension is used here: `.mmd` or `.mermaid` is one whole
    * diagram, anything else is Markdown. The file is neither read nor written.
    */
   path?: string;

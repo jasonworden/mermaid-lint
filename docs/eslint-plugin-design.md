@@ -102,7 +102,7 @@ Markdown parser does. Core does not read fences inside a blockquote, or fences
 tagged `mmd`, so neither does the plugin. That is one behavior across every
 mermaid-lint tool, and the place to change it is core.
 
-The plugin's own language, which exists for `.mmd` files, also accepts a
+The plugin's own language, which exists for `.mmd` and `.mermaid` files, also accepts a
 processor's virtual files. A project that lints JavaScript fences with the
 processor still gets its mermaid fences linted, with the limits the
 [README](../packages/eslint/README.md#processor-mode-and-its-limits) lists.

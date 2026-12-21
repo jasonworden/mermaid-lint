@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import micromatch from 'micromatch';
+import { DIAGRAM_FILE_EXTENSIONS } from './fences.js';
 
 /**
  * Options for {@link discoverFiles}.
@@ -55,7 +56,7 @@ export class ChangedFilesError extends Error {
   }
 }
 
-const MARKDOWN_EXTS = ['.md', '.mdx', '.markdown', '.mmd'];
+const MARKDOWN_EXTS = ['.md', '.mdx', '.markdown', ...DIAGRAM_FILE_EXTENSIONS];
 
 /** Trim, lowercase, ensure a leading dot, and drop empty entries. */
 function normalizeExtensions(exts: string[]): string[] {
@@ -75,7 +76,7 @@ function hasExt(name: string, allowed: Set<string>): boolean {
 
 /**
  * Discover lintable files. By default returns git-tracked markdown-family files
- * (`.md`, `.mdx`, `.markdown`, `.mmd`) under `root`; `all`/`noGitignore` walk
+ * (`.md`, `.mdx`, `.markdown`, `.mmd`, `.mermaid`) under `root`; `all`/`noGitignore` walk
  * the tree instead, explicit `paths` bypass discovery, and `ignore` globs prune
  * the result.
  *

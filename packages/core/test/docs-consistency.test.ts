@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, posix, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { DIAGRAM_FILE_EXTENSIONS } from '../src/fences.js';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 
@@ -603,6 +604,31 @@ describe('docs consistency', () => {
     );
     expect(revs.length).toBeGreaterThan(0);
     expect(revs).toEqual(revs.map(() => cliPackage.version));
+  });
+
+  // pre-commit hands a hook only the files its `files:` pattern matches, so an
+  // extension missing there is never linted, whatever the CLI reads.
+  it('has every pre-commit hook match every file the CLI discovers', () => {
+    const hooks = readRepoFile('.pre-commit-hooks.yaml');
+    const docs = readRepoFile('docs/ci-and-precommit.md');
+    const patterns = [...`${hooks}\n${docs}`.matchAll(/^\s*files: (\S+)$/gm)]
+      .map((match) => match[1])
+      .filter((pattern) => pattern.startsWith('\\.'));
+    // One per hook, plus the local-hook fallback in the docs.
+    expect(patterns).toHaveLength(6);
+    for (const pattern of patterns) {
+      for (const ext of [
+        '.md',
+        '.mdx',
+        '.markdown',
+        ...DIAGRAM_FILE_EXTENSIONS,
+      ]) {
+        expect(
+          new RegExp(pattern).test(`docs/a${ext}`),
+          `${pattern} ${ext}`,
+        ).toBe(true);
+      }
+    }
   });
 
   // pre-commit 4.7+ installs the hook repo as an npm git dependency, which runs

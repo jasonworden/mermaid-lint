@@ -2,7 +2,12 @@
 import './src/host-node.js';
 export { bodyLineToFileLine, extractMermaidBlocks } from './src/extract.js';
 export type { Block, ExtractOptions } from './src/extract.js';
-export { ALL_FENCE_MARKERS, isFenceMarker } from './src/fences.js';
+export {
+  ALL_FENCE_MARKERS,
+  DIAGRAM_FILE_EXTENSIONS,
+  isDiagramFile,
+  isFenceMarker,
+} from './src/fences.js';
 export type { FenceMarker } from './src/fences.js';
 export { validateBlock, validateWithMermaidJS } from './src/validate.js';
 export type {

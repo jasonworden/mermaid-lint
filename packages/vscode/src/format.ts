@@ -1,4 +1,5 @@
 import { loadCore } from './core.js';
+import { isDiagramFile } from './diagnostics.js';
 
 /**
  * One replacement in the document text: characters `[start, end)` become
@@ -44,7 +45,7 @@ export async function computeFormatEdits(
   const lines = text.split('\n');
 
   const segments: { start: number; end: number }[] = [];
-  if (path.endsWith('.mmd')) {
+  if (isDiagramFile(path)) {
     segments.push({ start: 0, end: lines.length });
   } else {
     for (const block of extractMermaidBlocks(path, text, {

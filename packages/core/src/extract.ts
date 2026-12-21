@@ -1,6 +1,7 @@
 import {
   ALL_FENCE_MARKERS,
   type FenceMarker,
+  isDiagramFile,
   makeFenceCloseRe,
   makeFenceOpenRe,
   scanFencedBlock,
@@ -78,7 +79,7 @@ export interface Block {
  * @public
  */
 export function bodyLineToFileLine(block: Block, bodyLine: number): number {
-  const bodyOffset = block.path.endsWith('.mmd') ? block.line - 1 : block.line;
+  const bodyOffset = isDiagramFile(block.path) ? block.line - 1 : block.line;
   return bodyOffset + bodyLine;
 }
 
@@ -98,10 +99,12 @@ export interface ExtractOptions {
 
 /**
  * Extract every Mermaid diagram from a Markdown document, or treat the whole
- * file as one diagram when `path` ends in `.mmd`. CRLF line endings are
+ * file as one diagram when `path` ends in `.mmd` or `.mermaid`
+ * (`isDiagramFile`). CRLF line endings are
  * normalized before scanning.
  *
- * @param path - Source path; a `.mmd` extension switches to whole-file mode.
+ * @param path - Source path; a `.mmd` or `.mermaid` extension switches to
+ *   whole-file mode.
  * @param text - File contents to scan.
  * @param options - Fence markers to recognize (see {@link ExtractOptions}).
  * @returns One {@link Block} per Mermaid block found, in document order.
@@ -114,7 +117,7 @@ export function extractMermaidBlocks(
 ): Block[] {
   const normalized = text.replace(/\r\n/g, '\n');
 
-  if (path.endsWith('.mmd')) {
+  if (isDiagramFile(path)) {
     const body = normalized.replace(/\n+$/, '');
     const trailingNewlines = normalized.slice(body.length);
     return [

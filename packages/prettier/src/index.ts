@@ -188,9 +188,14 @@ function print(path: AstPath<MermaidRoot>): Doc {
  * - `mermaid` has the name and alias, and no extension: it is what routes a
  *   ```` ```mermaid ```` fence here, and its parser is the one to name in a
  *   Prettier `overrides` entry.
- * - `mermaid-file` has the `.mmd` extension, which is how Prettier finds
- *   `.mmd` files when it expands a directory. A ```` ```mmd ```` fence
- *   matches it too, and {@link parseFile} leaves that fence alone.
+ * - `mermaid-file` has the `.mmd` and `.mermaid` extensions, which is how
+ *   Prettier finds those files when it expands a directory. A ```` ```mmd ````
+ *   fence matches it too, and {@link parseFile} leaves that fence alone.
+ *
+ * The order matters: a ```` ```mermaid ```` fence matches `mermaid` by name
+ * and `mermaid-file` by its `.mermaid` extension, and Prettier takes the
+ * first language that matches. `mermaid` must stay first, or every fence
+ * would be left as written; the parity tests fail if it does not.
  *
  * The Markdown parser and printer stay Prettier's own.
  *
@@ -206,7 +211,7 @@ export const languages: SupportLanguage[] = [
   {
     name: 'mermaid-file',
     parsers: ['mermaid-file'],
-    extensions: ['.mmd'],
+    extensions: ['.mmd', '.mermaid'],
   },
 ];
 

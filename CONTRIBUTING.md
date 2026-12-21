@@ -30,7 +30,7 @@ pnpm -r build
 
 `pnpm install` also sets up a Husky pre-commit hook that runs lint-staged:
 Biome fixes the staged JS, TS and JSON, and this checkout's built CLI runs
-`fmt` and then lints the staged Markdown and `.mmd` files. Don't skip it with
+`fmt` and then lints the staged Markdown, `.mmd` and `.mermaid` files. Don't skip it with
 `--no-verify`; fix what it reports.
 
 ## Make a change

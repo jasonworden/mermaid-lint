@@ -30,7 +30,7 @@ Catches real syntax errors as you type — here the [VS Code extension](packages
 npx mermaid-lint            # validate every Mermaid block in your git-tracked Markdown
 ```
 
-No install, no config. mermaid-lint discovers your `.md` / `.mdx` / `.markdown` / `.mmd` files, validates every ` ```mermaid ` block, and reports the precise line and column of any error:
+No install, no config. mermaid-lint discovers your `.md` / `.mdx` / `.markdown` / `.mmd` / `.mermaid` files, validates every ` ```mermaid ` block, and reports the precise line and column of any error:
 
 ```text
 docs/architecture.md:42:5: error: sequence message is missing a colon (sequenceDiagram)
@@ -255,7 +255,7 @@ flowchart LR
     validate --> err
 ```
 
-- **Discovery:** `git ls-files -- '*.md' '*.mdx' '*.markdown' '*.mmd'` by default; `--all` falls back to recursive filesystem scan. Add extensions with `--ext crv,foo` or `extensions: ['crv']` in config to discover other fenced-Markdown file types (e.g. [Carve](https://github.com/markup-carve/carve) `.crv`). Files you name explicitly are always linted, whatever their extension. `--changed` / `--since <ref>` narrow any of these to the files git reports as changed (see [docs/cli.md](docs/cli.md#changed-files-only)).
+- **Discovery:** `git ls-files -- '*.md' '*.mdx' '*.markdown' '*.mmd' '*.mermaid'` by default; `--all` falls back to recursive filesystem scan. Add extensions with `--ext crv,foo` or `extensions: ['crv']` in config to discover other fenced-Markdown file types (e.g. [Carve](https://github.com/markup-carve/carve) `.crv`). Files you name explicitly are always linted, whatever their extension. `--changed` / `--since <ref>` narrow any of these to the files git reports as changed (see [docs/cli.md](docs/cli.md#changed-files-only)).
 - **Extraction:** Parses CommonMark fenced `mermaid` blocks — backtick (` ```mermaid ` ) and tilde (`~~~mermaid`) markers, variable-length fences (4+ chars, so a body can contain ` ``` `), CRLF, indentation, info-strings, and unclosed fences. A `mermaid` fence quoted inside another fence (a four-backtick block showing Markdown, say) is content, not a diagram; but a fence of any language left open above a `mermaid` fence is an error at that fence, because the diagram has become part of it and does not render. Restrict recognized markers with the [`fences`](#configuration) config option. Only `.mmd` files are treated as a single whole-file diagram — every other extension uses fenced-block extraction
 - **Validation:** every diagram goes to `mermaid.parse()` of the bundled mermaid 13, which needs no DOM; its answer is the verdict, with the line and column mermaid reports. Nothing else gives a verdict. See [docs/mermaid-version.md](docs/mermaid-version.md).
 - **Error messages:** the message is mermaid's own, which names the defect (``Unclosed node label: the `[` has no closing `]`.``). Where `--fix` would correct the line (a missing sequence-message colon, a single-dash flowchart arrow, …), the error also carries the corrected line as a suggestion, and so do a few mistakes `--fix` leaves alone (a mistyped diagram type, a lowercase direction, an unclosed label). See [docs/error-messages.md](docs/error-messages.md).

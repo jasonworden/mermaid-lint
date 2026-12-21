@@ -44,6 +44,22 @@ describe('collectMermaidBlocks', () => {
     const file = writeMd('# Heading\n\n```js\nconsole.log(1)\n```\n');
     expect(collectMermaidBlocks({ paths: [file] })).toHaveLength(0);
   });
+
+  // The jest and vitest adapters discover through this function, so this is
+  // where a `.mermaid` file becomes one of their tests.
+  it.each(['flow.mmd', 'flow.mermaid'])(
+    'reads %s as one whole diagram',
+    (name) => {
+      const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      const file = join(tmp, name);
+      writeFileSync(file, 'flowchart LR\n  A --> B\n');
+      const blocks = collectMermaidBlocks({ paths: [file] });
+      expect(blocks).toHaveLength(1);
+      expect(blocks[0].line).toBe(1);
+      // Found when the directory is scanned, too, not only when named.
+      expect(collectMermaidBlocks({ root: tmp, all: true })).toHaveLength(1);
+    },
+  );
 });
 
 describe('lintMermaidFiles', () => {

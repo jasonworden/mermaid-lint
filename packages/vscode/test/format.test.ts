@@ -43,6 +43,7 @@ async function formatAll(
 describe('computeFormatEdits', () => {
   it('formats a .mmd file as one diagram, as formatText does', async () => {
     expect(await formatAll('d.mmd', MMD)).toBe(MMD_4);
+    expect(await formatAll('d.mermaid', MMD)).toBe(MMD_4);
     expect(await formatAll('d.mmd', MMD)).toBe(
       formatText(MMD, { path: 'd.mmd' }),
     );

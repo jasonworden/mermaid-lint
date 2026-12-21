@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.21.0
+
+- A `.mermaid` file is one whole diagram, as a `.mmd` file is: it is linted
+  as you type, gets quick fixes and Format Document, and opens with the
+  `mermaid` language. Before, it was linted only when another extension had
+  given it that language, and never otherwise.
+
 ## 0.20.0
 
 - New rules for input mermaid accepts and then draws wrong or drops:

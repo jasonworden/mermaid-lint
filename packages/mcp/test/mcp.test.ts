@@ -370,19 +370,41 @@ describe('validateMermaid says what it checked', () => {
 describe('validateMermaid with a path', () => {
   const FENCED = '```mermaid\nflowchart LR\n  A --> B\n```\n';
 
-  it('reads the text as one whole diagram under a .mmd path', async () => {
-    // Without the path this is Markdown holding one valid block. As a `.mmd`
-    // file it is a diagram whose first line is a fence, which mermaid rejects.
-    expect((await validateMermaid({ diagram: FENCED })).ok).toBe(true);
+  it.each(['docs/flow.mmd', 'docs/flow.mermaid'])(
+    'reads the text as one whole diagram under %s',
+    async (path) => {
+      // Without the path this is Markdown holding one valid block. As a
+      // diagram file it is a diagram whose first line is a fence, which
+      // mermaid rejects.
+      expect((await validateMermaid({ diagram: FENCED })).ok).toBe(true);
 
-    const result = await validateMermaid({
-      diagram: FENCED,
-      path: 'docs/flow.mmd',
-    });
+      const result = await validateMermaid({ diagram: FENCED, path });
 
-    expect(result.ok).toBe(false);
-    expect(result.diagramCount).toBe(1);
-    expect(result.diagrams[0].line).toBe(1);
+      expect(result.ok).toBe(false);
+      expect(result.diagramCount).toBe(1);
+      expect(result.diagrams[0].line).toBe(1);
+    },
+  );
+
+  // fix_mermaid, format_mermaid and tidy_mermaid pick the mode from the same
+  // extension, so a `.mermaid` path must give each what a `.mmd` path gives.
+  it('fixes, formats and tidies a .mermaid path as it does a .mmd path', async () => {
+    const diagram = 'flowchart LR\nsubgraph S\nA -> B\nend\n';
+    const as = (path: string) => ({ diagram, path });
+    const without = <T extends object>(r: T) =>
+      JSON.parse(JSON.stringify(r).replaceAll('flow.mermaid', 'flow.mmd'));
+
+    const fixed = await fixMermaid(as('flow.mermaid'));
+    expect(fixed.changed).toBe(true);
+    expect(without(fixed)).toEqual(await fixMermaid(as('flow.mmd')));
+
+    const formatted = await formatMermaid(as('flow.mermaid'));
+    expect(formatted.changed).toBe(true);
+    expect(without(formatted)).toEqual(await formatMermaid(as('flow.mmd')));
+
+    const tidied = await tidyMermaid(as('flow.mermaid'));
+    expect(tidied.changed).toBe(true);
+    expect(without(tidied)).toEqual(await tidyMermaid(as('flow.mmd')));
   });
 
   it.each(['README.md', 'docs/page.mdx', 'notes.txt', 'Makefile'])(
@@ -403,10 +425,10 @@ describe('validateMermaid with a path', () => {
     },
   );
 
-  it.each(['docs/flow.mmd', 'README.md'])(
+  it.each(['docs/flow.mmd', 'docs/flow.mermaid', 'README.md'])(
     'returns what core reports for the same text at %s',
     async (path) => {
-      const source = path.endsWith('.mmd') ? BROKEN : FENCED;
+      const source = path.endsWith('.md') ? FENCED : BROKEN;
       const expected = await lintMarkdown(path, source);
       const { errors, warnings } = await validateMermaid({
         diagram: source,

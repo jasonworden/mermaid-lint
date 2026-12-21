@@ -65,7 +65,7 @@ It returns `{ ok, errors, warnings, diagramCount, diagrams, engine, formatted }`
   "warnings": [],
   "diagramCount": 1,
   "diagrams": [{ "type": "sequenceDiagram", "line": 1 }],
-  "engine": { "core": "0.84.2", "mermaid": "13.0.0" },
+  "engine": { "core": "0.85.0", "mermaid": "13.0.0" },
   "formatted": true
 }
 ```
@@ -91,7 +91,7 @@ An invalid diagram is a successful call with `ok: false`, not a tool error.
 Pass `path` when the diagram belongs in a file: the file it was read from, or the one it is about to be written to. It tells the tool two things.
 
 - **Which config applies.** The search for the project config starts from that file's directory instead of the server's working directory. In a monorepo where packages carry their own configs, the verdict is the one `mermaid-lint` gives when run in that file's package.
-- **How to read the text.** A `.mmd` path means the text is one whole diagram. Any other path means Markdown, where only fenced `mermaid` blocks are checked, as in a file the CLI scans. Without `path`, the text is read as Markdown if it contains a fenced `mermaid` block and as one bare diagram otherwise.
+- **How to read the text.** A `.mmd` or `.mermaid` path means the text is one whole diagram. Any other path means Markdown, where only fenced `mermaid` blocks are checked, as in a file the CLI scans. Without `path`, the text is read as Markdown if it contains a fenced `mermaid` block and as one bare diagram otherwise.
 
 `path` is a hint about where the text lives, and nothing more. The file is not read and need not exist, and the tool validates only the text in `diagram`. A relative `path` is resolved against the directory the server was started in. It may point outside that directory. A JSON config found there applies, but a [JavaScript config](#javascript-configs) is never run for a path outside the server's directory, even under `--allow-js-config`.
 

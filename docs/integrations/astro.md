@@ -24,13 +24,13 @@ That keeps responsibilities clean:
 ## What works today
 
 `mermaid-lint` already validates Mermaid fenced blocks in `.md`, `.markdown`,
-`.mdx`, and `.mmd` files, which maps well onto common Astro content layouts:
+`.mdx`, `.mmd` and `.mermaid` files, which maps well onto common Astro content layouts:
 
 - `src/content/**/*.md`
 - `src/content/**/*.mdx`
 - `src/pages/**/*.md`
 - top-level docs such as `README.md` and `docs/**/*.md`
-- standalone `.mmd` files kept next to content
+- standalone `.mmd` or `.mermaid` files kept next to content
 
 This is especially useful in Astro repos where diagrams live in blog posts,
 docs pages, or content collections instead of in application code.
@@ -98,7 +98,8 @@ consistency.
 
 The best editor experience in an Astro repo is usually the dedicated
 `mermaid-lint` VS Code extension. It gives live Mermaid diagnostics inside
-Markdown and MDX fences, and it also covers standalone `.mmd` files.
+Markdown and MDX fences, and it also covers standalone `.mmd` and
+`.mermaid` files.
 
 If the repo already standardizes on the markdownlint VS Code extension,
 `@mermaid-lint/markdownlint` remains a strong CI and on-save path. But the
