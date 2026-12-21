@@ -22,12 +22,51 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Which of the jobs below this change needs. A pull request that changes
+  # only prose, or only a package another job never loads, skips the jobs that
+  # could not tell: scripts/ci-scope.mjs holds the lists and the reasons. It
+  # only takes jobs away for paths it recognises, and a push to main runs
+  # everything. `quality` and one test leg always run.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    # Seconds in practice: a two-commit checkout and one script.
+    timeout-minutes: 5
+    outputs:
+      nodes: ${{ steps.scope.outputs.nodes }}
+      windows: ${{ steps.scope.outputs.windows }}
+      e2e: ${{ steps.scope.outputs.e2e }}
+      pm: ${{ steps.scope.outputs.pm }}
+      playground: ${{ steps.scope.outputs.playground }}
+    steps:
+      # A pull request is checked out as its merge commit, whose first parent
+      # is the base branch: two commits are enough to list what it changes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      # The runner's own Node: the script imports nothing but Node builtins,
+      # so this job installs nothing.
+      - name: Decide which jobs to run
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            git diff --name-only HEAD^1 HEAD > "${RUNNER_TEMP}/changed.txt"
+            node scripts/ci-scope.mjs < "${RUNNER_TEMP}/changed.txt" | tee -a "${GITHUB_OUTPUT}"
+          else
+            node scripts/ci-scope.mjs --all | tee -a "${GITHUB_OUTPUT}"
+          fi
+
   # Version-independent quality gates. These don't depend on the Node runtime,
   # so they run once on the latest LTS (.nvmrc) rather than once per matrix
   # entry. See AGENTS.md for why single-version jobs use the latest LTS. Every
   # check that doesn't depend on the Node version belongs here, not in the
   # test legs below.
   quality:
+    needs: changes
     runs-on: ubuntu-latest
     # Real runtime is ~1 min; this bound just fails a hung/stuck job fast
     # instead of letting it ride GitHub's 6-hour default.
@@ -120,9 +159,10 @@ jobs:
 
       # The playground in a real browser, against the site built above: the
       # one place that checks core's browser entry, bundled with mermaid 13 by
-      # Vite, gives the findings its Node entry does.
+      # Vite, gives the findings its Node entry does. Skipped for a change
+      # that touches neither the site nor core (see the `changes` job).
       - name: Playground end-to-end tests (Playwright)
-        if: ${{ !cancelled() && steps.docs.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.docs.outcome == 'success' && needs.changes.outputs.playground == 'true' }}
         run: |
           pnpm --filter mermaid-lint-docs-site exec playwright install --with-deps chromium
           pnpm docs-site:e2e
@@ -137,6 +177,7 @@ jobs:
     # aggregate gate job below (matrix check names change with the matrix, so
     # branch protection targets the stable gate instead of the legs).
     name: test (node-${{ matrix.node-version }})
+    needs: changes
     runs-on: ubuntu-latest
     # A leg normally finishes in ~1 min; the vitest step has been seen to hang
     # (test run completes but the process never exits), which without a bound
@@ -148,7 +189,10 @@ jobs:
         # Not sharded: the Windows job sets CI's wall clock either way, and
         # every extra job repeats ~30s of setup and counts against the
         # account's concurrent-job cap, which a stack of PRs fills at once.
-        node-version: ['22', '24', '26']
+        # Every line in NODE_VERSIONS (scripts/ci-scope.mjs), 22, 24 and 26,
+        # or only the one in .nvmrc for a change no other line could read
+        # differently.
+        node-version: ${{ fromJSON(needs.changes.outputs.nodes) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -176,6 +220,8 @@ jobs:
   # single-version jobs do rather than tripling the slowest runner.
   test-windows:
     name: test (windows, ${{ matrix.shard }}/2)
+    needs: changes
+    if: needs.changes.outputs.windows == 'true'
     runs-on: windows-latest
     # Windows runners install and build noticeably slower than Ubuntu; still
     # bounded, for the same hung-vitest reason as the matrix legs.
@@ -222,7 +268,9 @@ jobs:
   # this job provides that stable context and passes only if the quality gate,
   # every Node matrix leg, and every Windows shard succeeded. `needs.<job>.result`
   # is "success" only when all of a matrix job's legs pass, so one check covers
-  # the whole matrix.
+  # the whole matrix. Windows may be skipped, but only when the `changes` job
+  # succeeded and said so: a job skipped because something upstream failed
+  # does not pass.
   # if: always() ensures it runs (and can fail) even when a dependency fails,
   # instead of being skipped.
   test:
@@ -230,19 +278,27 @@ jobs:
     runs-on: ubuntu-latest
     # Just evaluates upstream results; seconds in practice.
     timeout-minutes: 5
-    needs: [quality, test-matrix, test-windows]
+    needs: [changes, quality, test-matrix, test-windows]
     if: always()
     steps:
       - name: Require quality, all Node legs, and Windows to pass
         env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          WANT_WINDOWS: ${{ needs.changes.outputs.windows }}
           QUALITY_RESULT: ${{ needs.quality.result }}
           TEST_MATRIX_RESULT: ${{ needs.test-matrix.result }}
           TEST_WINDOWS_RESULT: ${{ needs.test-windows.result }}
         run: |
+          echo "changes:      $CHANGES_RESULT (windows wanted: $WANT_WINDOWS)"
           echo "quality:      $QUALITY_RESULT"
           echo "test-matrix:  $TEST_MATRIX_RESULT"
           echo "test-windows: $TEST_WINDOWS_RESULT"
-          [ "$QUALITY_RESULT" = "success" ] && [ "$TEST_MATRIX_RESULT" = "success" ] && [ "$TEST_WINDOWS_RESULT" = "success" ]
+          windows_ok=success
+          if [ "$WANT_WINDOWS" = "false" ]; then windows_ok=skipped; fi
+          if [ "$CHANGES_RESULT" != "success" ] || [ "$QUALITY_RESULT" != "success" ] \
+            || [ "$TEST_MATRIX_RESULT" != "success" ] || [ "$TEST_WINDOWS_RESULT" != "$windows_ok" ]; then
+            exit 1
+          fi
 
   # Installs the packed core and CLI into a throwaway project with each package
   # manager and runs the CLI through it with `"mermaid": "project"`, proving
@@ -253,6 +309,8 @@ jobs:
   # outage shows here without blocking merges.
   pm-integration:
     name: pm-integration (${{ matrix.manager }})
+    needs: changes
+    if: needs.changes.outputs.pm == 'true'
     runs-on: ubuntu-latest
     # A leg installs from the registry once or twice (~1 min warm); bounded so
     # a hung install fails fast, as in the other jobs.
@@ -287,6 +345,8 @@ jobs:
     # release engines.vscode admits ("min"), whose bundled Node is the one that
     # has to satisfy engines.node.
     name: e2e (vscode-${{ matrix.vscode }})
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     # Electron-under-xvfb is the slowest job and can wedge on a stuck display or
     # extension host; give it more headroom than the others but still cap it.

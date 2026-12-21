@@ -53,7 +53,9 @@ so CI runs the **full test suite on every supported Node version**. The
 [`test` job in `.github/workflows/ci.yml`](../.github/workflows/ci.yml) is a
 matrix across Node **22, 24, and 26**; a change that relies on an API newer
 than the Node 22 floor fails the lower legs instead of shipping. That's the
-backing behind the "supported" column above. The `22` leg runs the newest 22.x
+backing behind the "supported" column above. A pull request that changes
+only documentation runs one leg, the current LTS, since no Node line reads
+prose differently; every commit on `main` runs them all. The `22` leg runs the newest 22.x
 release, so it exercises the supported end of that line, not 22.12 itself.
 
 The matrix runs on Linux. A separate job runs the same suite on **Windows**

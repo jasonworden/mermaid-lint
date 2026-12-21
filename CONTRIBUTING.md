@@ -73,6 +73,12 @@ Run all of these before pushing. Each one is a step in CI, named as below.
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull
 request and on `main`:
 
+- **`changes`** runs first and decides which of the jobs below a pull request
+  needs, from the files it changes
+  ([`scripts/ci-scope.mjs`](scripts/ci-scope.mjs)). A docs-only change keeps
+  `quality` and one test leg; a change in one package skips the jobs that
+  never load that package. Anything the script doesn't recognise, and every
+  push to `main`, runs everything.
 - **`quality`** runs once, on the Node in `.nvmrc`, everything that doesn't
   depend on the Node version: Biome, typos, knip, actionlint and zizmor, the
   build, `lint:mermaid` and the docs site build. Each check is its own step and
@@ -87,7 +93,7 @@ request and on `main`:
 - **`e2e (vscode-stable)` and `e2e (vscode-min)`** run the extension in a real
   VS Code extension host.
 - **`test`** is the aggregate gate: it passes only when `quality`, every Node
-  leg and both Windows shards pass. It is the single check the branch ruleset
+  leg and both Windows shards pass (or were left out by `changes`). It is the single check the branch ruleset
   requires, so a matrix change never needs a ruleset change. Keep its name.
 
 Every job installs through [`.github/actions/setup`](.github/actions/setup/action.yml):
