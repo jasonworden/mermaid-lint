@@ -430,6 +430,15 @@ describe('docs consistency', () => {
         'npm publish "${packages_dir}/${tarball}" --access public --ignore-scripts',
       );
     }
+    // Each npm trusted publisher names the `npm` environment, which only
+    // `main` can deploy to. No other job may use it: mcp-registry mints an
+    // OIDC token too, and without the environment npm won't accept it.
+    for (const job of Object.keys(jobs)) {
+      const inEnvironment = /^\s+environment: npm$/m.test(jobs[job]);
+      expect(inEnvironment, job).toBe(
+        job === 'publish' || job === 'publish-prerelease',
+      );
+    }
     expect(jobs.build).toMatch(/^\s+contents: read/m);
     expect(jobs.build).not.toMatch(/^\s+id-token:/m);
     expect(jobs.build).toContain('actions/upload-artifact');

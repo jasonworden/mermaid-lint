@@ -321,8 +321,8 @@ jobs:
   # No token: this authenticates by npm trusted publishing. `npm publish`
   # trades this job's GitHub OIDC token for a short-lived, single-package
   # publish credential and attaches provenance. That only works while every
-  # package has a trusted publisher on npmjs.com naming this repository and
-  # `release.yml`, with direct `npm publish` allowed - see
+  # package has a trusted publisher on npmjs.com naming this repository,
+  # `release.yml` and the `npm` environment, with direct `npm publish` allowed - see
   # packages/vscode/PUBLISHING.md. A failed exchange is silent: npm carries on
   # unauthenticated and the publish fails with a plain auth error (E404,
   # exactly like an expired token, or ENEEDAUTH).
@@ -339,6 +339,11 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main' && needs.build.outputs.stable_state == 'unpublished'
     runs-on: ubuntu-latest
+    # Only `main` can deploy to this environment, and each trusted publisher on
+    # npmjs.com names it. A copy of this workflow pushed to another branch, or
+    # a job here without the environment (mcp-registry), gets an OIDC token
+    # npm won't accept. The `if` above only prevents accidents.
+    environment: npm
     permissions:
       contents: read
       id-token: write # mint the OIDC token npm trusted publishing exchanges
@@ -403,6 +408,8 @@ jobs:
       && (needs.publish.result == 'success' || needs.publish.result == 'skipped')
       && needs.build.outputs.prerelease_state == 'unpublished' }}
     runs-on: ubuntu-latest
+    # As in publish: the `main`-only environment the trusted publishers name.
+    environment: npm
     permissions:
       contents: read
       id-token: write # mint the OIDC token npm trusted publishing exchanges
