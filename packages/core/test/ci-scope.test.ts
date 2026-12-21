@@ -165,4 +165,23 @@ describe('ci-scope', () => {
     );
     expect([...read].sort()).toEqual(Object.keys(ALL).sort());
   });
+
+  // git lists a moved file under its new path alone unless told otherwise,
+  // and the path it left is the one that says which tests read it.
+  it('is given both paths of a moved file', () => {
+    const workflow = readFileSync(
+      join(repoRoot, '.github/workflows/ci.yml'),
+      'utf8',
+    );
+    const diffs = workflow.match(/git diff --name-only[^\n]*/g) ?? [];
+    expect(diffs).toHaveLength(1);
+    expect(diffs[0]).toContain('--no-renames');
+    // The move itself: out of the fixtures, into the docs.
+    const moved = scope(
+      ['docs/doc.md', 'packages/cli/test/fixtures/doc.md'],
+      '26',
+    );
+    expect(moved.nodes).toEqual(NODE_VERSIONS);
+    expect(moved.windows).toBe(true);
+  });
 });

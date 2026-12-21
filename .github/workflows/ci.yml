@@ -47,14 +47,16 @@ jobs:
           fetch-depth: 2
 
       # The runner's own Node: the script imports nothing but Node builtins,
-      # so this job installs nothing.
+      # so this job installs nothing. `--no-renames` lists a moved file under
+      # both its paths: a fixture moved into docs/ is still a change to the
+      # tests that read it.
       - name: Decide which jobs to run
         id: scope
         env:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           if [ "${EVENT_NAME}" = "pull_request" ]; then
-            git diff --name-only HEAD^1 HEAD > "${RUNNER_TEMP}/changed.txt"
+            git diff --name-only --no-renames HEAD^1 HEAD > "${RUNNER_TEMP}/changed.txt"
             node scripts/ci-scope.mjs < "${RUNNER_TEMP}/changed.txt" | tee -a "${GITHUB_OUTPUT}"
           else
             node scripts/ci-scope.mjs --all | tee -a "${GITHUB_OUTPUT}"

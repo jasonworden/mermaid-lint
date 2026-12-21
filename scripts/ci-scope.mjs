@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Which CI jobs a pull request needs, from the files it changes.
 //
-// ci.yml's `changes` job pipes the changed paths in, one per line, and reads
-// the answer as `name=value` lines for $GITHUB_OUTPUT:
+// ci.yml's `changes` job pipes the changed paths in, one per line (a moved
+// file under both its old path and its new one), and reads the answer as
+// `name=value` lines for $GITHUB_OUTPUT:
 //
 //   nodes       JSON list of Node versions for the test matrix: all of them,
 //               or only the one in .nvmrc.
