@@ -227,7 +227,9 @@ describe('home page', () => {
       /Site built with <a [^>]*>Astro<\/a>, <a [^>]*>Starlight<\/a>, <a [^>]*>Mermaid<\/a>, <a [^>]*>astro-mermaid-kit<\/a> and <a [^>]*>mermaid-lightbox<\/a>\./,
     );
     expect(html).toContain('href="https://merfolk-astro.jasonworden.com"');
-    expect(html).toContain('href="https://merfolk-mermaid-lightbox.jasonworden.com"');
+    expect(html).toContain(
+      'href="https://merfolk-mermaid-lightbox.jasonworden.com"',
+    );
     expect(html).toMatch(
       /<a href="https:\/\/github\.com\/jasonworden\/mermaid-lint\/issues\/new\?template=bug_report\.yml" target="_blank" rel="noopener"[^>]*>[\s\S]*?<\/svg>\s*Report an issue\s*<\/a>/,
     );
