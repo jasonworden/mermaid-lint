@@ -365,6 +365,10 @@ pull requests. The fixtures record the bundled mermaid's verdicts: `valid/`
 parses and `invalid/` does not, and `parity.test.ts` and the drift script hold
 mermaid to both lists. See [docs/node-support.md](docs/node-support.md) for why it's
 split this way.
+`mermaid.yml` exists only for the README's mermaid-lint badge: it runs
+mermaid-lint-action (the published CLI) when a diagram or the config changes.
+It is not part of the gate and gates nothing; `lint:mermaid` in `quality` is
+the real check, so keep it there.
 Only the Windows job splits the vitest files across runners (`--shard`,
 balanced by `vitest.sequencer.ts`), showing as two checks (`1/2`, `2/2`); each
 Node version is one check. A new push to a PR cancels that PR's older run. The

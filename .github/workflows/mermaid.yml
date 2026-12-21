@@ -1,0 +1,47 @@
+name: mermaid-lint
+
+# The README's mermaid-lint badge shows this workflow's latest run on main. A
+# badge covers a whole workflow file, never one job, so this check has a file
+# of its own. It runs mermaid-lint-action, which lints with the published CLI,
+# as a user's workflow would; the check that gates merges is still
+# `pnpm lint:mermaid` in ci.yml's quality job, which lints with this checkout.
+# It is not a required check, so the `paths:` filter cannot hold up a merge:
+# it runs only when a diagram, the config or this file changes.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**/*.md'
+      - '**/*.mdx'
+      - '**/*.mmd'
+      - '**/*.mermaid'
+      - '.mermaidlintrc.json'
+      - '.github/workflows/mermaid.yml'
+  pull_request:
+    paths:
+      - '**/*.md'
+      - '**/*.mdx'
+      - '**/*.mmd'
+      - '**/*.mermaid'
+      - '.mermaidlintrc.json'
+      - '.github/workflows/mermaid.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mermaid-lint-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  mermaid:
+    name: mermaid-lint (published CLI)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Reads .mermaidlintrc.json, so the deliberately broken fixtures stay
+      # ignored and `strict` fails the run on warnings too.
+      - uses: jasonworden/mermaid-lint-action@d4b6c05ef9870ac7666bf537e0d12107731da3a3 # v1.4.0

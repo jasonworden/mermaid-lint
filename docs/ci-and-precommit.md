@@ -208,6 +208,36 @@ For inline PR annotations, use the action:
 See [mermaid-lint-action](https://github.com/jasonworden/mermaid-lint-action)
 ([GitHub Marketplace](https://github.com/marketplace/actions/mermaid-lint)) for full options and inline PR annotation support.
 
+### Status badge
+
+GitHub gives every workflow file a badge showing its latest result on your
+default branch. A badge covers a whole workflow file, never one job or step,
+so to show mermaid-lint's result on its own, give it a workflow of its own:
+either the `mermaid` workflow above, or one that runs the action. If the check
+is a step in a larger CI workflow, that workflow's badge includes it, but no
+badge shows it alone.
+
+With the workflow saved as `.github/workflows/mermaid.yml`, add either badge
+to your README, with `OWNER/REPO` replaced. GitHub's own:
+
+```markdown
+[![mermaid-lint](https://github.com/OWNER/REPO/actions/workflows/mermaid.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/mermaid.yml)
+```
+
+Or the same result through [shields.io](https://shields.io), labelled
+`mermaid-lint` with the Mermaid logo:
+
+```markdown
+[![mermaid-lint](https://img.shields.io/github/actions/workflow/status/OWNER/REPO/mermaid.yml?branch=main&label=mermaid-lint&logo=mermaid)](https://github.com/OWNER/REPO/actions/workflows/mermaid.yml)
+```
+
+Both show runs on the default branch only, so a failing pull request does not
+turn the badge red. A `paths:` filter on the workflow (Markdown, `.mmd`
+files and the config file) keeps it from running on changes that hold no
+diagrams; the badge then shows the last run, which is still current. Don't
+filter a workflow that is a required check, though: a required check that
+never runs leaves the pull request unable to merge.
+
 ### Check diagram formatting
 
 `mermaid-lint check` above already covers this. To check formatting on its
