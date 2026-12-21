@@ -365,7 +365,8 @@ Workflow rules:
   in `knip.json`. Current knip ignores: `unified` in remark
   (a dev dependency satisfying its own peer dependency), `@vscode/vsce` and
   `ovsx` (run by `scripts/package-vsix.sh` and `publish-vscode.yml`, not
-  imported), `mermaid-lint.config.example.js` (documentation), and the
+  imported), `mermaid-lint.config.example.js` (documentation), `@fontsource/fredoka` at the root
+  (its font files are loaded by path in `scripts/brand.mjs`, not imported), and the
   `recommended`/`default` duplicate export in markdownlint (both are API).
   knip ignores exports used in their own file; a package's public API is
   whatever its `exports`/`bin` reach.
