@@ -22,6 +22,21 @@
   --sl-color-text-accent: var(--sl-color-accent-high);
 }
 
+/* Quiet text on a raised panel (Starlight's --sl-color-bg-nav): the home
+   demo's pane headers and the playground's headings and line numbers.
+   Starlight's gray-3 is 4.48:1 on the dark bg-nav, just under AA's 4.5:1, so
+   the dark theme mixes in a little gray-2. e2e/a11y.spec.ts checks it. */
+:root {
+  --ml-color-quiet-on-nav: color-mix(
+    in srgb,
+    var(--sl-color-gray-3) 85%,
+    var(--sl-color-gray-2)
+  );
+}
+:root[data-theme="light"] {
+  --ml-color-quiet-on-nav: var(--sl-color-gray-3);
+}
+
 /* Mermaid figures: astro-mermaid-kit's stylesheet styles them, with the
    --mermaid-* colours it writes out for both themes. These rules keep this
    site's look where it differs. What sits behind a diagram is Starlight's page

@@ -301,9 +301,10 @@ async function start(root: HTMLElement) {
         where.type = 'button';
         where.className = 'where';
         where.textContent = `${d.line}:${d.column}`;
+        // The name starts with the visible text, so a voice user can say it.
         where.setAttribute(
           'aria-label',
-          `Go to line ${d.line}, column ${d.column}`,
+          `${d.line}:${d.column}, go to line ${d.line}, column ${d.column}`,
         );
         where.addEventListener('click', () => {
           const { from } = toCodeMirror(d);

@@ -322,7 +322,12 @@ must set both attributes; `test/built-site.test.ts` checks every built link.
   Cloudflare check. A new built-output check goes there; never write a test
   that builds the site itself.
 - `e2e/` holds the Playwright tests (`pnpm docs-site:e2e`): the playground's,
-  and the mobile menu's on pages with no sidebar. They run
+  the mobile menu's on pages with no sidebar, the header buttons' contrast,
+  and `a11y.spec.ts`, which runs [axe](https://github.com/dequelabs/axe-core)
+  on the home page, a docs page, a rule page and the playground in both
+  themes and fails on any violation. Its exclusions (Starlight's search
+  button, Mermaid's unnamed `<svg role="img">`) are commented there; fix
+  anything else it finds rather than excluding it. They run
   in CI's `quality` job after the build. They serve `dist/` with
   `e2e/serve.mjs`, so build first. `playground.spec.ts` covers the page's
   behaviour, that a hostile diagram runs nothing, that a failed engine never
