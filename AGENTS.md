@@ -496,9 +496,11 @@ Workflow rules:
   against `main` is only its own change.
 - **Releases authenticate by npm trusted publishing (OIDC); there is no
   `NPM_TOKEN`.** npm matches the publish against a trusted publisher configured
-  on npmjs.com for *each* package, keyed on this repository and the workflow
-  filename `release.yml`. So: don't rename that file or move the publish jobs
-  to another workflow, keep `id-token: write` on them, and don't reintroduce a
+  on npmjs.com for *each* package, keyed on this repository, the workflow
+  filename `release.yml` and the GitHub environment `npm`, which only `main`
+  can deploy to. So: don't rename that file or move the publish jobs
+  to another workflow, keep `id-token: write` and `environment: npm` on them,
+  give no other job that environment, and don't reintroduce a
   token. **A job with `id-token: write` runs nothing from the repository or
   its dependencies**: any code in such a job can trade its OIDC token for a
   publish credential. The `build` job (`contents: read`) installs, lints,

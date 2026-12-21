@@ -105,17 +105,23 @@ until a publish is attempted:
    | Organization or user | `jasonworden` |
    | Repository | `mermaid-lint` |
    | Workflow filename | `release.yml` |
-   | Environment name | *(leave empty)* |
+   | Environment name | `npm` |
    | Allowed actions | allow **`npm publish`** |
 
    Every field is case-sensitive, and the filename is the bare name, not a
-   path. *Allowed actions* matters: a new trusted publisher permits only
+   path. The environment is what limits publishing to `main`: `npm` is a
+   GitHub environment (*Settings → Environments*) that only `main` can deploy
+   to, and the two publish jobs run in it. A trusted publisher with no
+   environment would accept a copy of the workflow pushed to any branch, and
+   release.yml's `mcp-registry` job, which also mints an OIDC token. A
+   trusted publisher can't be edited, so to change one, add the new one,
+   publish through it, then delete the old one. *Allowed actions* matters: a new trusted publisher permits only
    `npm stage publish` unless direct `npm publish` is allowed too, and this
    workflow publishes directly. With npm 11.15 or newer the same thing can be
    done from a terminal, once per package (it asks for 2FA):
 
    ```bash
-   npm trust github @mermaid-lint/core --file release.yml --repo jasonworden/mermaid-lint --allow-publish
+   npm trust github @mermaid-lint/core --file release.yml --repo jasonworden/mermaid-lint --env npm --allow-publish
    ```
 
 2. **Each published `package.json` has a `repository.url` naming this
@@ -183,8 +189,8 @@ real release is out.
 silently and the publish goes out unauthenticated, ending in
 `E404 … could not be found or you do not have permission to access it` (the
 same message an expired token produced) or `ENEEDAUTH`. Check the three points
-above, starting with a typo or a missing *allow `npm publish`* on the package
-that failed. Packages publish in dependency order, `core` first: a failure on
+above, starting with a typo, a missing `npm` environment or a missing
+*allow `npm publish`* on the package that failed. Packages publish in dependency order, `core` first: a failure on
 `core` leaves nothing published and the workflow can simply be rerun, while a
 failure on a later package leaves a partial publish, which **Re-run failed
 jobs** on the same run finishes (see above) and a new run refuses. The
