@@ -141,7 +141,7 @@ describe('--fix', () => {
     const edges = Array.from({ length: 14 }, (_, i) => `  A${i}->B${i}`);
     const src = `flowchart LR\n${edges.join('\n')}\n`;
     const fixed = fixText(src, { path: 'a.mmd' });
-    expect(fixed.match(/-->/g)).toHaveLength(14);
+    expect(fixed.split('-->')).toHaveLength(15);
     const result = await run(src, 'a.mmd', { fix: true });
     expect(result.output).toBe(fixed);
     expect(result.messages).toEqual([]);
@@ -151,7 +151,7 @@ describe('--fix', () => {
     const md =
       '# T\n\n```mermaid\nflowchart LR\n  A->B\n  B->C\n```\n\n- item\n\n  ```mermaid\n  flowchart TD\n    C->D\n    D->E\n  ```\n';
     const fixed = fixText(md, { path: 'a.md' });
-    expect(fixed.match(/-->/g)).toHaveLength(4);
+    expect(fixed.split('-->')).toHaveLength(5);
     // Without --fix: one error per diagram, each with its own diagram's
     // lines and no other's.
     const fixes = syntaxOf(await run(md, 'a.md')).map((m) => m.fix?.text);
