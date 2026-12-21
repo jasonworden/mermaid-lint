@@ -5,6 +5,7 @@ import starlight from '@astrojs/starlight';
 import mermaidKit from '@merfolk-js/astro-mermaid-kit';
 import { mermaidGrammar } from '@merfolk-js/astro-mermaid-kit/grammar';
 import { defineConfig } from 'astro/config';
+import browserslist from 'browserslist';
 import starlightLinksValidator from 'starlight-links-validator';
 import starlightLlmsTxt from 'starlight-llms-txt';
 import starlightSidebarTopics from 'starlight-sidebar-topics';
@@ -34,6 +35,14 @@ const faviconPath = '../packages/core/assets/favicon.svg';
 export default defineConfig({
   site,
   vite: {
+    build: {
+      // The browser support target (`browserslist` in package.json): what
+      // Vite lowers JavaScript syntax and CSS for. cssTarget follows it.
+      // See docs/docs-site-browser-support.md.
+      target: viteTargets(
+        browserslist(undefined, { path: fileURLToPath(import.meta.url) }),
+      ),
+    },
     // Core finds the mermaid it validates with by resolving `mermaid` from its
     // own file. Vite would bundle a workspace package into the prerender
     // chunks, where that resolves this site's mermaid and not core's. The two
@@ -225,3 +234,31 @@ export default defineConfig({
     }),
   ],
 });
+
+// Browserslist names browsers `safari 26.2`; Vite wants `safari26.2`, the
+// oldest version of each browser it knows. Android Chrome and Firefox are left
+// out: their desktop versions cover them.
+function viteTargets(browsers: string[]) {
+  const names: Record<string, string> = {
+    chrome: 'chrome',
+    edge: 'edge',
+    firefox: 'firefox',
+    safari: 'safari',
+    ios_saf: 'ios',
+  };
+  const oldest = new Map<string, string>();
+  for (const entry of browsers) {
+    // A range such as `ios_saf 26.6-26.7` starts at its first version.
+    const [, browser = '', version = ''] = /^(\S+) ([\d.]+)/.exec(entry) ?? [];
+    const name = names[browser];
+    if (!name) continue;
+    const current = oldest.get(name);
+    if (
+      !current ||
+      version.localeCompare(current, 'en', { numeric: true }) < 0
+    ) {
+      oldest.set(name, version);
+    }
+  }
+  return [...oldest].map(([name, version]) => `${name}${version}`);
+}

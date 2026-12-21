@@ -32,6 +32,25 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   validated. Dependabot bumps it in its own group; the rest of the toolchain
   moves in the `docs-site` group.
 
+## Browser support
+
+- **The site targets Baseline 2025** (Chrome and Edge 141, Firefox 145,
+  Safari 26.2 and later): `browserslist` in `package.json`, which
+  `astro.config.ts` reads into Vite's `build.target`. The target, why, and
+  what it covers are in
+  [docs/docs-site-browser-support.md](../docs/docs-site-browser-support.md).
+- **`pnpm docs-site:lint:baseline` flags features outside it** in `.css` files
+  and in browser code (`<script>` blocks, `src/playground/`,
+  `src/mermaid-options.ts`). It is the one thing ESLint does here
+  (`eslint.config.mjs`); Biome still lints and formats. In CSS, put such a
+  feature inside `@supports`; use a one-line
+  `eslint-disable-next-line ... -- reason` only for what `@supports` can't
+  test safely, as that doc says.
+- **The target is a fixed year.** Bump it by hand, in `package.json`'s
+  `browserslist` and `BASELINE` in `eslint.config.mjs` together. A new
+  browser-side `.ts` file outside `src/playground/` needs adding to the
+  config's `files`.
+
 ## Mermaid diagrams
 
 - **[astro-mermaid-kit](https://github.com/merfolk-js/astro-mermaid-kit)

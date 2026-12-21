@@ -121,6 +121,13 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pnpm lint:unused
 
+      # The docs site's CSS and browser code against its browser support
+      # target (docs/docs-site-browser-support.md). ESLint runs only this
+      # check; Biome lints the rest.
+      - name: Docs site browser support (ESLint, Baseline 2025)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: pnpm docs-site:lint:baseline
+
       - name: Workflows (actionlint, zizmor)
         if: >-
           ${{ !cancelled() && steps.setup.outcome == 'success' && steps.tools.outcome == 'success'
