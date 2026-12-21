@@ -20,14 +20,14 @@ addon.
 
 Slidev decks are Markdown-driven, with `slides.md` as the default entry point.
 `mermaid-lint` already validates Mermaid fenced blocks in `.md`,
-`.markdown`, `.mdx`, and `.mmd` files, so Slidev content fits the existing
+`.markdown`, `.mdx`, `.mmd` and `.mermaid` files, so Slidev content fits the existing
 workflow well.
 
 This means the following work out of the box:
 
 - `slides.md`
 - additional Markdown files pulled in via Slidev's `src:` support
-- standalone `.mmd` files you keep alongside slide content
+- standalone `.mmd` or `.mermaid` files you keep alongside slide content
 
 `mermaid-lint` also accepts normal Mermaid fence syntax with extra info after
 `mermaid`, which matters because Slidev supports block options like
@@ -73,7 +73,7 @@ For CI and pre-commit recipes, reuse the normal docs in
 The best editor experience in a Slidev repo is usually the dedicated
 `mermaid-lint` VS Code extension. It gives live diagnostics inside Markdown
 fences without extra markdownlint wiring, and it also covers standalone `.mmd`
-files.
+and `.mermaid` files.
 
 If your team already uses the markdownlint VS Code extension and
 `markdownlint-cli2`, `@mermaid-lint/markdownlint` is a good secondary option.

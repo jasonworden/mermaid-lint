@@ -114,7 +114,7 @@ export default defineConfig({
         // /llms.txt, /llms-full.txt and /llms-small.txt for AI tools.
         starlightLlmsTxt({
           description:
-            'Validate, fix and format Mermaid diagrams in Markdown and `.mmd` files: a CLI, an MCP server, and plugins for markdownlint, remark, textlint, Prettier, Jest, Vitest and VS Code.',
+            'Validate, fix and format Mermaid diagrams in Markdown, `.mmd` and `.mermaid` files: a CLI, an MCP server, and plugins for markdownlint, remark, textlint, Prettier, Jest, Vitest and VS Code.',
           // Under the description in /llms.txt: which file to read for what,
           // and where to start. Markdown, no headings.
           details: LLMS_TXT_DETAILS,

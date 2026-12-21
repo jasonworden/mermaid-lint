@@ -21,7 +21,7 @@ export interface ValidateInput {
   diagram: string;
   /**
    * The file the text is from, or will be written to. Only its extension is
-   * used here, to decide how the text is read: `.mmd` is one whole diagram,
+   * used here, to decide how the text is read: `.mmd` or `.mermaid` is one whole diagram,
    * anything else is Markdown. The file is not read and need not exist. When
    * absent, the text is Markdown if it holds a fenced `mermaid` block and one
    * whole diagram otherwise.

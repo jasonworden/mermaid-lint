@@ -167,7 +167,7 @@ const formatSkippedSchema = z
  * everything needed to use it; this is the nudge to call it at all.
  */
 const INSTRUCTIONS =
-  "Use validate_mermaid to check Mermaid diagrams. Call it on every Mermaid diagram you write or edit, whether in a Markdown file, a .mmd file, or a reply, before you show or save it, and pass `path` when the diagram belongs in a file so the project's own config applies. Mermaid syntax is easy to get wrong in ways that only show when the diagram fails to render. When the result is not `ok`, fix what it reports and call it again until it is; fix_mermaid applies the fixes marked `fixable`. Work in this order: validate_mermaid, then fix_mermaid when it reports `fixable` errors, then format_mermaid, which lays the text out as `mermaid-lint fmt` does. tidy_mermaid makes both of those last steps in one call, as `mermaid-lint fix` does, and returns the finished text with the verdict on it: use it when you want the text ready to save. validate_mermaid's `formatted` says whether formatting would change anything; when it is false, pass the text through tidy_mermaid (or format_mermaid) before you save it, so it passes the project's `mermaid-lint check`.";
+  "Use validate_mermaid to check Mermaid diagrams. Call it on every Mermaid diagram you write or edit, whether in a Markdown file, a .mmd or .mermaid file, or a reply, before you show or save it, and pass `path` when the diagram belongs in a file so the project's own config applies. Mermaid syntax is easy to get wrong in ways that only show when the diagram fails to render. When the result is not `ok`, fix what it reports and call it again until it is; fix_mermaid applies the fixes marked `fixable`. Work in this order: validate_mermaid, then fix_mermaid when it reports `fixable` errors, then format_mermaid, which lays the text out as `mermaid-lint fmt` does. tidy_mermaid makes both of those last steps in one call, as `mermaid-lint fix` does, and returns the finished text with the verdict on it: use it when you want the text ready to save. validate_mermaid's `formatted` says whether formatting would change anything; when it is false, pass the text through tidy_mermaid (or format_mermaid) before you save it, so it passes the project's `mermaid-lint check`.";
 
 /**
  * Options for {@link createServer}.
@@ -236,7 +236,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
           .min(1)
           .optional()
           .describe(
-            "The file the text is from or will be written to, absolute or relative to the directory the server was started in. The project config is looked up from this file's directory, and the extension decides how the text is read: `.mmd` is one whole diagram, anything else is Markdown, where only fenced ```mermaid blocks are checked. The file is not read and need not exist. A JavaScript config is never run for a path outside the server's directory. Without it, the config is looked up from the server's directory and the text is Markdown if it contains a fenced ```mermaid block.",
+            "The file the text is from or will be written to, absolute or relative to the directory the server was started in. The project config is looked up from this file's directory, and the extension decides how the text is read: `.mmd` or `.mermaid` is one whole diagram, anything else is Markdown, where only fenced ```mermaid blocks are checked. The file is not read and need not exist. A JavaScript config is never run for a path outside the server's directory. Without it, the config is looked up from the server's directory and the text is Markdown if it contains a fenced ```mermaid block.",
           ),
         strict: z
           .boolean()
@@ -344,7 +344,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
           .min(1)
           .optional()
           .describe(
-            'The file the text is from or will be written to, as for validate_mermaid: it picks the project config and whether the text is one `.mmd` diagram or Markdown. The file is neither read nor written.',
+            'The file the text is from or will be written to, as for validate_mermaid: it picks the project config and whether the text is one diagram (`.mmd`, `.mermaid`) or Markdown. The file is neither read nor written.',
           ),
         strict: z
           .boolean()
@@ -427,7 +427,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
           .min(1)
           .optional()
           .describe(
-            'The file the text is from or will be written to, as for validate_mermaid: it picks the project config and whether the text is one `.mmd` diagram or Markdown. The file is neither read nor written.',
+            'The file the text is from or will be written to, as for validate_mermaid: it picks the project config and whether the text is one diagram (`.mmd`, `.mermaid`) or Markdown. The file is neither read nor written.',
           ),
         indent: z
           .union([z.number().int().min(1).max(8), z.literal('tab')])
@@ -498,7 +498,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
           .min(1)
           .optional()
           .describe(
-            'The file the text is from or will be written to, as for validate_mermaid: it picks the project config and whether the text is one `.mmd` diagram or Markdown. The file is neither read nor written.',
+            'The file the text is from or will be written to, as for validate_mermaid: it picks the project config and whether the text is one diagram (`.mmd`, `.mermaid`) or Markdown. The file is neither read nor written.',
           ),
         indent: z
           .union([z.number().int().min(1).max(8), z.literal('tab')])

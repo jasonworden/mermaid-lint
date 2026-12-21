@@ -75,6 +75,7 @@ When no paths are passed, discovery uses `git ls-files` for:
 - `.mdx`
 - `.markdown`
 - `.mmd`
+- `.mermaid`
 
 Use `--all` to scan the filesystem instead, `--ext <ext>` to add supported
 extensions, or explicit file paths to lint a file regardless of extension.

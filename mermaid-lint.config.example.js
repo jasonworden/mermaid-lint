@@ -5,12 +5,12 @@
 
 /** @type {import('@mermaid-lint/core').MermaidLintConfig} */
 export default {
-  // Glob patterns to validate. Defaults to git-tracked *.md / *.mdx / *.markdown / *.mmd.
+  // Glob patterns to validate. Defaults to git-tracked *.md / *.mdx / *.markdown / *.mmd / *.mermaid.
   // Only used when no file paths are passed on the command line and --all is not set.
   // files: ['docs/**/*.md', '**/*.mmd'],
   // Glob patterns to exclude from validation.
   // ignore: ['node_modules/**', 'dist/**', 'coverage/**'],
-  // Extra extensions for auto-discovery, beyond .md/.mdx/.markdown/.mmd. Accepts
+  // Extra extensions for auto-discovery, beyond .md/.mdx/.markdown/.mmd/.mermaid. Accepts
   // 'crv' or '.crv'. Merges with the --ext CLI flag. Files named explicitly on
   // the command line are always linted, regardless of extension.
   // extensions: ['crv'],
