@@ -459,11 +459,14 @@ re-lints every file.
 ## The synchronous path
 
 The ESLint plugin cannot await, so it validates with mermaid's `renderSync`
-instead of `parse`. `scripts/sync-probe.mjs` holds the two to each other on
-a wider corpus than the parity fixtures: every Mermaid fence in mermaid's own
-syntax docs, plus the corpus `scripts/lib/parity-corpus.mjs` builds (the
-fixtures, every block in tracked Markdown, and their mutations). Both run on
-one mermaid, and a difference in verdict, line, column or message is a disagreement.
+instead of `parse`. `renderSync` always renders, so the path it must equal is
+the async one with the [render check](#render-check) on.
+`scripts/sync-probe.mjs` holds the two to each other on a wider corpus than
+the parity fixtures: every Mermaid fence in mermaid's own syntax docs, plus
+the corpus `scripts/lib/parity-corpus.mjs` builds (the fixtures, every block
+in tracked Markdown, and their mutations). Both run on one mermaid, and a
+difference in verdict, line, column, message or warnings is a disagreement.
+The probe exits 1 on any; it has no list of known ones.
 
 Last full run, on `mermaid@13.0.0` and the docs at that tag
 (`packages/docs`, commit `4a84602`):
@@ -471,27 +474,41 @@ Last full run, on `mermaid@13.0.0` and the docs at that tag
 | Corpus | Bodies | Accepted | Rejected | Disagreements |
 | --- | --- | --- | --- | --- |
 | mermaid's syntax docs | 647 | 647 | 0 | 0 |
-| Parity corpus | 8,161 | 1,916 | 6,245 | 7 |
+| Parity corpus | 8,161 | 1,916 | 6,245 | 0 |
 
 The docs fence their examples as `mermaid-example`, which the extractor does
-not read, so the probe reads that (and `mermaid-nocode`) as `mermaid`. The
-probe lists the seven below as known and exits 1 only on a new disagreement,
-so this run exits 0 (7 known, 0 new).
+not read, so the probe reads that (and `mermaid-nocode`) as `mermaid`.
 
-The first run on 13.0.0 found three more, all embedded diagrams; see
+The first run on 13.0.0 found three disagreements, all embedded diagrams; see
 [Embedded diagrams after `preload`](#embedded-diagrams-after-preload).
 
-All seven are gantt diagrams that `renderSync` rejects and `parse` accepts: a
-task with no start (`Task A : 20`), a trailing comma after a task's last field,
-too many fields. mermaid compiles gantt tasks when it renders, not when it
-parses, so only the render path reports them. The two paths agree on every
-other diagram type. The synchronous path always renders, so it is the async
-path with the [render check](#render-check) on: with the check off, ESLint
-reports these gantt defects and the warnings with no position, and the CLI
-does not; with it on, the two agree, which
-`packages/eslint/test/cli-parity.test.ts` checks. The difference from `parse`
-holds on 13.0.0 and is pinned in `packages/core/test/validate-sync.test.ts`,
-which fails if a mermaid release changes either side.
+`packages/eslint/test/cli-parity.test.ts` holds the plugin itself to the
+built CLI with the check on, and the weekly `mermaid-drift` workflow runs both
+paths over the parity fixtures on the latest mermaid 13.x, so a release that
+breaks `preload` or `renderSync` fails there.
+
+### What differs from the CLI without the render check
+
+The CLI's default is `parse` alone. The probe also counts the bodies the
+synchronous path reads another way than `parse` alone does, without failing
+on them. On the run above there were 69, all in the parity corpus, of two
+kinds:
+
+| Difference | Bodies | Diagram types |
+| --- | --- | --- |
+| `renderSync` rejects, `parse` accepts | 7 | gantt |
+| A warning with no position, which only a render returns | 62 | gantt (34), flowchart (11), ER (4), state (4), usecase (3), mindmap (2), block, class, quadrant and requirement (1 each) |
+
+- **The seven are gantt task defects**: a task with no start (`Task A : 20`),
+  a trailing comma after a task's last field, too many fields. mermaid
+  compiles gantt tasks when it renders, not when it parses. The difference
+  holds on 13.0.0 and is pinned in `packages/core/test/validate-sync.test.ts`,
+  which fails if a mermaid release changes either side.
+- **The 62 are warnings such as `GANTT_UNKNOWN_TASK` and
+  `STYLE_VALUE_DROPPED`**, reported at the diagram's first line.
+
+So with the check off, ESLint reports these and the CLI does not; with it on,
+the two agree.
 
 To rerun it, build, clone the docs outside the repo, and pass the directory:
 
@@ -532,7 +549,8 @@ data: nothing in the clone is run.
   as an error directives cannot suppress; it never passes unchecked.
 - **Not settled:** whether this is a gap in mermaid's `preload` or intended
   (mermaid's error points at `prepare()`, which loads what one text needs).
-  It is one of the reasons the ESLint plugin is still a beta.
+  The warm-up parse is the workaround mermaid's maintainers confirm
+  ([#435](https://github.com/jasonworden/mermaid-lint/issues/435)).
 
 ## Limits
 
@@ -541,13 +559,12 @@ data: nothing in the clone is run.
   that does not export `createMermaid`; it is never a silent fallback.
 - **The ESLint plugin is still a beta.** Its `preload()` loads the bundled
   mermaid by default; with `mermaid: "project"` it loads the project's, under
-  the same version rules as every other integration. It is a beta because
-  its synchronous path is newer than the CLI's: it always renders, so it
-  differs from the CLI without the [render check](#render-check) in the known
-  ways under [The synchronous path](#the-synchronous-path) (the gantt task
-  defects and warnings with no position), and the
-  [embedded-diagram finding](#embedded-diagrams-after-preload) was found only
-  on 13.0.0.
+  the same version rules as every other integration. Its synchronous path
+  always renders, so it differs from the CLI without the
+  [render check](#render-check) in the two ways under
+  [What differs from the CLI without the render check](#what-differs-from-the-cli-without-the-render-check).
+  What it takes to leave the beta is in
+  [ESLint plugin design](eslint-plugin-design.md#leaving-the-beta).
 - **The browser entry uses the bundled mermaid.** The
   [playground](https://mermaidlint.com/playground/) and
   `@mermaid-lint/core/browser` have no project to resolve one from.

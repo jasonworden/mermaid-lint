@@ -195,7 +195,7 @@ importers:
         specifier: workspace:*
         version: link:../core
       mermaid:
-        specifier: '>=13.0.0'
+        specifier: ^13.0.0
         version: 13.0.0
     devDependencies:
       '@eslint/markdown':

@@ -1,17 +1,22 @@
 #!/usr/bin/env node
 // Holds mermaid 13's synchronous path (`renderSync`, behind
-// `runMermaidSync`, which the ESLint plugin runs) to its async one
-// (`parse`, behind `runMermaid`) on a wider corpus than the parity
-// fixtures `validate-sync.test.ts` covers.
+// `runMermaidSync`, which the ESLint plugin runs) to its async one with the
+// render check on (`parse` then `render`, behind `runMermaid`) on a wider
+// corpus than the parity fixtures `validate-sync.test.ts` covers.
 //
 // The corpus is every Mermaid fence in a directory of upstream syntax docs
 // (Markdown), plus the one `lib/parity-corpus.mjs` builds (the parity fixtures,
 // every Mermaid block in tracked Markdown, and mutations of each). Both paths
 // run on one mermaid 13, the one core depends on, linked into a temporary
 // project as `node_modules/mermaid`. A body both paths
-// reject is agreement; only a difference in verdict, line, column or message
-// is a disagreement. Each is printed as JSON. A known one (see `isKnown`) is
-// listed apart; the script exits 1 only on a new one.
+// reject is agreement; a difference in verdict, line, column, message or
+// warnings is a disagreement. Each is printed as JSON, and the script exits 1
+// on any: the synchronous path always renders, so the async path that
+// renders is the one it must equal, with no exception.
+//
+// It also counts, without failing, the bodies the async path reads another
+// way with the render check off (`parse` alone, the CLI's default): what a
+// user sees differ between ESLint and a CLI run without `--render`.
 //
 // Run `pnpm -r build` first; the probe imports @mermaid-lint/core's dist.
 //
@@ -66,12 +71,22 @@ const core = await dist('index.js');
 const { loadMermaid } = await dist('src/mermaid-source.js');
 const { runMermaid, runMermaidSync } = await dist('src/mermaid-backend.js');
 
-// The one accepted difference: mermaid compiles gantt tasks at render, not at
-// parse, so `renderSync` rejects a task defect that `parse` accepts. Keep this
-// narrow; anything else is new. See "The synchronous path" in
-// docs/mermaid-version.md.
-function isKnown({ body, sync, async: async_ }) {
-  return core.detectDiagramType(body) === 'gantt' && async_.ok && !sync.ok;
+// How a body differs between the synchronous path and `parse` alone: the two
+// documented ways (see "The synchronous path" in docs/mermaid-version.md), or
+// `other`, which that section does not cover.
+function parseOnlyDifference(sync, parsed) {
+  if (parsed.ok && !sync.ok) return 'render rejects, parse accepts';
+  if (
+    parsed.ok &&
+    sync.ok &&
+    isDeepStrictEqual(
+      sync.warnings.filter((w) => !w.rangeless),
+      parsed.warnings,
+    )
+  ) {
+    return 'warnings with no position';
+  }
+  return 'other';
 }
 
 function* markdownFiles(dir) {
@@ -136,13 +151,21 @@ try {
   for (const entry of buildCorpus(ROOT, core)) add(entry, 'parity-corpus');
 
   const disagreements = [];
+  const parseOnly = new Map();
   const tally = { docs: [0, 0], 'parity-corpus': [0, 0] };
   for (const { name, body, origin } of corpus) {
     const sync = runMermaidSync(handle, body);
-    const async_ = await runMermaid(asyncInstance, body);
+    const async_ = await runMermaid(asyncInstance, body, { render: true });
     tally[origin][sync.ok ? 0 : 1]++;
     if (!isDeepStrictEqual(sync, async_)) {
       disagreements.push({ name, origin, body, sync, async: async_ });
+    }
+    const parsed = await runMermaid(asyncInstance, body);
+    if (!isDeepStrictEqual(sync, parsed)) {
+      const kind = parseOnlyDifference(sync, parsed);
+      const type = core.detectDiagramType(body) ?? 'unknown';
+      const key = `${kind} (${type})`;
+      parseOnly.set(key, (parseOnly.get(key) ?? 0) + 1);
     }
   }
 
@@ -153,16 +176,17 @@ try {
   for (const [origin, [ok, rejected]] of Object.entries(tally)) {
     console.log(`  ${origin}: ${ok} accepted, ${rejected} rejected`);
   }
-  const known = disagreements.filter(isKnown);
-  const fresh = disagreements.filter((d) => !isKnown(d));
-  console.log(`known disagreements (gantt, see docs): ${known.length}`);
-  for (const d of known) console.log(JSON.stringify(d));
-  console.log(`new disagreements: ${fresh.length}`);
-  for (const d of fresh) console.log(JSON.stringify(d));
+  console.log(
+    `disagreements with the render check on: ${disagreements.length}`,
+  );
+  for (const d of disagreements) console.log(JSON.stringify(d));
+  const total = [...parseOnly.values()].reduce((a, b) => a + b, 0);
+  console.log(`differ from parse alone (not a failure): ${total}`);
+  for (const [key, n] of [...parseOnly].sort()) console.log(`  ${key}: ${n}`);
   if (jsonOut) {
     writeFileSync(jsonOut, `${JSON.stringify(disagreements, null, 1)}\n`);
   }
-  exitCode = fresh.length > 0 ? 1 : 0;
+  exitCode = disagreements.length > 0 ? 1 : 0;
 } finally {
   await rm(project, { recursive: true, force: true });
 }

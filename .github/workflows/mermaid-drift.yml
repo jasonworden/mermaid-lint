@@ -1,9 +1,11 @@
 name: mermaid drift
 
 # Weekly check that the latest mermaid 13.x still gives the parity fixtures
-# the verdicts the copy core bundles does. A project with `"mermaid": "project"`
-# validates with whatever release it installs, so a new minor that changes a
-# verdict shows up here first. Informational: it never runs on pull requests
+# the verdicts the copy core bundles does, and that its synchronous path (the
+# one the ESLint plugin lints with) still equals its async path with the
+# render check on. A project with `"mermaid": "project"` validates with
+# whatever release it installs, so a new minor that changes a verdict, or
+# breaks `preload` or `renderSync`, shows up here first. Informational: it never runs on pull requests
 # and is not a required check. A failure lists each fixture that drifted.
 on:
   schedule:
@@ -41,5 +43,5 @@ jobs:
           MAJOR: ${{ matrix.major }}
         run: npm install --prefix "$RUNNER_TEMP/mermaid" --no-audit --no-fund "mermaid@^${MAJOR}" # zizmor: ignore[adhoc-packages]
 
-      - name: Check the parity fixtures for drift
+      - name: Check the parity fixtures for drift, on both paths
         run: pnpm drift:mermaid "$RUNNER_TEMP/mermaid"

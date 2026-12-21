@@ -265,11 +265,12 @@ core's formatter, never the lint adapter.
   `--tag beta`, from a job of its own (`publish-prerelease`) after the
   stable packages, so it never becomes `latest` and a failure there cannot
   hold back the other packages, the tag, the GitHub Release or the MCP
-  registry; a rerun publishes just the plugin. It stays a beta while its
-  synchronous path is newer than the CLI's: it differs from the CLI in the known ways in
-  [docs/mermaid-version.md](docs/mermaid-version.md#the-synchronous-path), and the
-  [embedded-diagram finding](docs/mermaid-version.md#embedded-diagrams-after-preload)
-  there was found only on mermaid 13.0.0.
+  registry; a rerun publishes just the plugin. The conditions for leaving
+  the beta, each a check in the repo, are in
+  [docs/eslint-plugin-design.md](docs/eslint-plugin-design.md#leaving-the-beta);
+  `pnpm probe:sync` must report no disagreement (it has no list of known
+  ones), and what differs from a CLI run without `--render` is in
+  [docs/mermaid-version.md](docs/mermaid-version.md#what-differs-from-the-cli-without-the-render-check).
 
 ## Build, test, lint
 
@@ -342,7 +343,8 @@ CI (`.github/workflows/ci.yml`) has four jobs plus a gate and a deploy:
   than giving `docs.yml` a `push` trigger of its own.
 
 A separate weekly workflow, `mermaid-drift.yml`, runs the parity fixtures
-against the latest mermaid 13.x (`pnpm drift:mermaid <dir>`); it never runs on
+against the latest mermaid 13.x (`pnpm drift:mermaid <dir>`), on the async
+path and on the synchronous one the ESLint plugin uses; it never runs on
 pull requests. The fixtures record the bundled mermaid's verdicts: `valid/`
 parses and `invalid/` does not, and `parity.test.ts` and the drift script hold
 mermaid to both lists. See [docs/node-support.md](docs/node-support.md) for why it's
