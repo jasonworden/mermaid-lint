@@ -29,7 +29,7 @@ newer than it.
 | Where | What it does |
 |---|---|
 | `browserslist` in `docs-site/package.json` | The query, `baseline 2025`. `pnpm --filter mermaid-lint-docs-site exec browserslist` lists the browsers |
-| `vite.build.target` in `docs-site/astro.config.ts` | Read from the query. What Vite lowers JavaScript syntax and CSS to (`cssTarget` follows it) |
+| `vite.build.target` in `docs-site/astro.config.ts` | Read from the query. What Vite lowers and prefixes CSS for (`cssTarget` follows it), and lowers `<script>` blocks' own code to. Modules they import, such as `src/playground/`, are built for `esnext` |
 | `baseline-js/use-baseline` (ESLint) | Flags JavaScript features outside the target in the code that runs in the browser: `<script>` blocks in `.astro` files, `src/playground/` and `src/mermaid-options.ts` |
 | `css/use-baseline` (ESLint, `@eslint/css`) | Flags CSS features outside the target in `.css` files |
 
@@ -47,8 +47,8 @@ Some things don't follow it:
   build time (the frontmatter of `.astro` files, `src/content-sync/` and the
   other build helpers).
 - **Not ours:** Starlight's and astro-mermaid-kit's own scripts and styles.
-  Vite still lowers their syntax to the target, but nothing checks the
-  features they use.
+  Their CSS is built for the target; their JavaScript ships as their
+  authors built it, and nothing checks the features they use.
 
 A year target doesn't move: `baseline 2025` names the same browsers next
 year. Bump it by hand when you want newer features, in both places above.
