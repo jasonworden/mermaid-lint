@@ -654,6 +654,26 @@ writes them, and the docs site's share card, from
 After changing the mark or the site's accent colours, run it and commit the
 result; `scripts/brand.test.mjs` fails until you do.
 
+- **Copies outside this repo.** mermaid-lint keeps its own brand, apart from
+  the merfolk-js org's. merfolk-js/brand copies two things from here for its
+  joint Ko-fi cover: `packages/core/assets/favicon.svg` (to
+  `vendor/mermaid-lint/favicon.svg`) and the "lint" accent from
+  `docs-site/src/styles/site.css` (`MERMAID_LINT_ACCENT` in
+  `scripts/sister.mjs`). When you change either, open a pull request there in
+  the same task; its AGENTS.md says how. Its weekly `upstream logo` workflow
+  catches a stale mark, but nothing catches a stale accent. Nothing from
+  merfolk-js/brand belongs in this repo.
+- **Don't move or rename `packages/core/assets/favicon.svg`.** Each package
+  README embeds it by its raw URL on `main`, and the npm pages show those
+  READMEs.
+- **Logos in GitHub Markdown.** To show a different version per theme, embed
+  both with GitHub's fragments, as `brand/README.md` does:
+  `lockup-on-light.svg#gh-light-mode-only` and
+  `lockup-on-dark.svg#gh-dark-mode-only`. A `<picture>` with a
+  `prefers-color-scheme` source follows the reader's OS, not their GitHub
+  theme, so it shows the wrong version when the two differ. The mark itself
+  has no background and needs neither.
+
 ## More docs
 
 - [docs/parsing-vs-linting.md](docs/parsing-vs-linting.md) — parsing vs. linting, and why some hosts can't run the validator.
