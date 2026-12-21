@@ -34,7 +34,7 @@ jobs:
   #                       artifact with the order to publish them in.
   #   publish             OIDC, no checkout, no install. Publishes the stable
   #                       tarballs with `npm publish --ignore-scripts`.
-  #   publish-prerelease  The same, for the prereleases (the ESLint plugin).
+  #   publish-prerelease  The same, for the prereleases (none at present).
   #   github-release      contents: write, no OIDC. Pushes the tag and
   #                       creates the GitHub Release.
   #
@@ -97,6 +97,7 @@ jobs:
           const stable = [
             'packages/cli/package.json',
             'packages/core/package.json',
+            'packages/eslint/package.json',
             'packages/jest/package.json',
             'packages/markdownlint/package.json',
             'packages/mcp/package.json',
@@ -108,8 +109,9 @@ jobs:
           // `<lockstep version>-<tag>.N`, never `latest`: N is 0 on every
           // lockstep bump, and a fix to the package alone between lockstep
           // releases raises it. The publish-prerelease job publishes it.
+          // Empty since the ESLint plugin left its beta in 0.86.0; an entry
+          // is `['packages/<dir>/package.json', '<tag>']`.
           const prereleases = [
-            ['packages/eslint/package.json', 'beta'],
           ].map(([path, tag]) => ({ manifest: read(path), tag }));
 
           const versions = [...new Set(stable.map((manifest) => manifest.version))];
