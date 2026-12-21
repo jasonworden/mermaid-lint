@@ -346,3 +346,39 @@ h1#_top {
   line-height: 1.2;
   padding: 0 0.3rem;
 }
+
+/* "On this page" on narrow screens. Starlight puts a bordered toggle on the left and the section
+   being read after it. Here the section is on the left, where the eye lands, and the toggle is
+   plain text on the right with a caret that points down, then up while the list is open. */
+mobile-starlight-toc nav {
+  /* Starlight's see-through bar has no blur, so the page shows through it behind the text. */
+  background-color: var(--sl-color-bg);
+}
+mobile-starlight-toc summary {
+  justify-content: space-between;
+  gap: 1rem;
+}
+mobile-starlight-toc .display-current {
+  order: 1;
+  min-width: 0;
+  font-size: var(--sl-text-sm);
+  font-weight: 500;
+}
+mobile-starlight-toc .toggle {
+  order: 2;
+  gap: 0.25rem;
+  border: 0;
+  padding: 0;
+  background-color: transparent;
+  color: var(--sl-color-gray-2);
+}
+mobile-starlight-toc details[open] .toggle,
+mobile-starlight-toc details .toggle:hover {
+  color: var(--sl-color-white);
+}
+mobile-starlight-toc .caret {
+  transform: rotateZ(90deg);
+}
+mobile-starlight-toc details[open] .caret {
+  transform: rotateZ(-90deg);
+}
