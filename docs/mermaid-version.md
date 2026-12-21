@@ -138,7 +138,7 @@ Where `mermaid` is looked up depends on the surface:
 | --- | --- | --- |
 | CLI, MCP server, VS Code | the config file (`.mermaidlintrc*`, `mermaid-lint.config.*`, `package.json#mermaidLint`) | the config file's directory, walking up through `node_modules` (`NODE_PATH` and global folders are ignored) |
 | markdownlint, remark, textlint, Jest, Vitest | the adapter's own option; `.mermaidlintrc` is not read | `process.cwd()` |
-| ESLint plugin (beta) | `preload()`'s option; `.mermaidlintrc` is not read | `preload()`'s `cwd`, or `process.cwd()` |
+| ESLint plugin | `preload()`'s option; `.mermaidlintrc` is not read | `preload()`'s `cwd`, or `process.cwd()` |
 
 ```js
 // markdownlint (.markdownlint-cli2.mjs): per-rule config, on every rule
@@ -558,13 +558,13 @@ data: nothing in the clone is run.
 - **13.x from 13.0.0 only.** A project mermaid of any other major, or a 13
   prerelease (`13.0.0-beta.6`), is a config error. So is a mermaid 13 build
   that does not export `createMermaid`; it is never a silent fallback.
-- **The ESLint plugin is still a beta.** Its `preload()` loads the bundled
+- **The ESLint plugin always renders.** Its `preload()` loads the bundled
   mermaid by default; with `mermaid: "project"` it loads the project's, under
   the same version rules as every other integration. Its synchronous path
   always renders, so it differs from the CLI without the
   [render check](#render-check) in the two ways under
   [What differs from the CLI without the render check](#what-differs-from-the-cli-without-the-render-check).
-  What it takes to leave the beta is in
+  What it took to leave its beta (up to 0.85.0) is in
   [ESLint plugin design](eslint-plugin-design.md#leaving-the-beta).
 - **The browser entry uses the bundled mermaid.** The
   [playground](https://mermaidlint.com/playground/) and

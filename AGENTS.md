@@ -29,7 +29,7 @@ and what it reports.
 | `@mermaid-lint/markdownlint` | markdownlint async custom rules — one per check (`mermaid-syntax` + `mermaid-<rule-id>`); `recommended`/`all` bundles. `mermaid-syntax` also emits `fixInfo`, so `markdownlint-cli2 --fix` mechanically corrects blocks (arrows, missing colons) via core's `fixBlockBody`; a rule with a fix (`FIXABLE_RULE_IDS`) attaches its own to its own finding, and only when registered. |
 | `@mermaid-lint/remark` | remark-lint plugin (`strict` + per-rule `rules` options). remark has no lint-fixer API, so autofix ships as a **separate transformer** `remarkMermaidFix` (mutates `Code` node values via core's `fixBlockBody`); takes effect on `remark --output`. |
 | `@mermaid-lint/textlint` | textlint rule (`strict` + per-rule `rules` options); also a **fixer** (`{ linter, fixer }`), so `textlint --fix` mechanically corrects blocks via core's `fixBlockBody` (whole-node `replaceText`). |
-| `@mermaid-lint/eslint-plugin` | ESLint plugin (`packages/eslint`), **a beta**: one ESLint rule per check (`mermaid-lint/syntax` + `mermaid-lint/<rule-id>`), `configs.recommended`/`all`, a `mermaid` language for `.mmd`/`.mermaid`, and rules that read `@eslint/markdown`'s language for Markdown. The user's config awaits `preload()`, which loads core's bundled mermaid (or the project's, with `mermaid: 'project'`); every rule after it validates synchronously with core's `lintDocumentSync`. Published as `<lockstep version>-beta.N` under the npm dist-tag `beta`. `eslint --fix` writes core's one-line fixes (a syntax error's own corrected line; a rule's through core's `lineFixes`), and a corrected line the fixer would not write is an ESLint suggestion. |
+| `@mermaid-lint/eslint-plugin` | ESLint plugin (`packages/eslint`): one ESLint rule per check (`mermaid-lint/syntax` + `mermaid-lint/<rule-id>`), `configs.recommended`/`all`, a `mermaid` language for `.mmd`/`.mermaid`, and rules that read `@eslint/markdown`'s language for Markdown. The user's config awaits `preload()`, which loads core's bundled mermaid (or the project's, with `mermaid: 'project'`); every rule after it validates synchronously with core's `lintDocumentSync`. `eslint --fix` writes core's one-line fixes (a syntax error's own corrected line; a rule's through core's `lineFixes`), and a corrected line the fixer would not write is an ESLint suggestion. |
 | `@mermaid-lint/jest` / `@mermaid-lint/vitest` | Test-runner adapters: `defineMermaidTests` (with `strict`/`rules`) + `lintMermaidFiles`. |
 | `@mermaid-lint/prettier-plugin` | Prettier 3 plugin (`packages/prettier`): declares a `mermaid` language (alias `mermaid`), so Prettier's Markdown printer hands it every `mermaid` fence, and a `mermaid-file` language for `.mmd` files. A thin transport over core's `formatBlockBody` / `formatText`, like `fmt` and `format_mermaid`; reads the config as the MCP server does (JavaScript configs off unless `mermaidLintAllowJsConfig`). Tests hold it to the built CLI's `fmt`. |
 | `@mermaid-lint/mcp` | MCP server (`mermaid-lint-mcp` bin, stdio) with `validate_mermaid`, `fix_mermaid`, `format_mermaid`, `tidy_mermaid` and `explain_rule` tools, rule-doc resources and a `tidy_diagram` prompt. A thin transport over core; see [MCP server](#mcp-server-packagesmcp) below. |
@@ -274,18 +274,14 @@ core's formatter, never the lint adapter.
   task defects that `renderSync` rejects and `parse` accepts, and warnings
   with no range); with it they agree. See
   [docs/mermaid-version.md](docs/mermaid-version.md#the-synchronous-path).
-- **A prerelease of the lockstep version.** Its `version` is
-  `<lockstep version>-beta.N`: N is 0 on every lockstep bump, and may be
-  raised for a fix to the plugin alone between lockstep releases (a bump
-  that changes no other package). `release.yml` publishes it with
-  `--tag beta`, from a job of its own (`publish-prerelease`) after the
-  stable packages, so it never becomes `latest` and a failure there cannot
-  hold back the other packages, the tag, the GitHub Release or the MCP
-  registry; a rerun publishes just the plugin. The conditions for leaving
-  the beta, each a check in the repo, are in
-  [docs/eslint-plugin-design.md](docs/eslint-plugin-design.md#leaving-the-beta);
-  `pnpm probe:sync` must report no disagreement (it has no list of known
-  ones), and what differs from a CLI run without `--render` is in
+- **A lockstep package since 0.86.0.** It was a prerelease
+  (`<version>-beta.N`, dist-tag `beta`) from 0.78.0 to 0.85.0; it now
+  versions and publishes with the other `@mermaid-lint/*` packages. The
+  conditions it left the beta on are in
+  [docs/eslint-plugin-design.md](docs/eslint-plugin-design.md#leaving-the-beta),
+  and each still holds as a check: `pnpm probe:sync` must report no
+  disagreement (it has no list of known ones), and what differs from a CLI
+  run without `--render` is in
   [docs/mermaid-version.md](docs/mermaid-version.md#what-differs-from-the-cli-without-the-render-check).
 
 ## Build, test, lint
@@ -459,7 +455,9 @@ Workflow rules:
   and it stops before writing anything if a pin it expects has moved, so
   update its `EDITS` list when you move or add one. It rewrites: `version` in
   every package on the `stable` list in release.yml's "Inspect release state"
-  step, and `<new>-beta.0` for those on its `prereleases` list; the
+  step, and `<new>-<tag>.0` for any on its `prereleases` list (none at
+  present; `release.yml` publishes those under their own dist-tag from its
+  `publish-prerelease` job, never as `latest`); the
   `--format json` `version` assertions in `packages/cli/test/cli.test.ts`;
   the `@mermaid-lint/cli@x.y.z` pins and `rev: vx.y.z` in
   `.pre-commit-hooks.yaml` and
@@ -473,12 +471,7 @@ Workflow rules:
   other tracked line naming the old version, which it leaves alone (history,
   or a pin to add). It only edits files: run `pnpm install` (the
   workspace versions changed; the lockfile does not) and `pnpm test`, then
-  commit them as the release PR.
-  `@mermaid-lint/eslint-plugin` takes the same version
-  plus `-beta.N` (`x.y.z-beta.N`): N is 0 on every lockstep bump, and may be
-  raised for a plugin-only fix between lockstep releases (by hand; the script
-  does lockstep bumps only). Its tests check
-  the base; it is published under the `beta` dist-tag. pre-commit installs
+  commit them as the release PR. pre-commit installs
   this repo's root as an npm git dependency, so keep the root `prepare` script
   as `husky || true`: npm runs it there without the dev dependencies.
 - **A stack of PRs (`gh stack`) that will merge together bumps the version

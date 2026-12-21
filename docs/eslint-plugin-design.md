@@ -189,16 +189,18 @@ tables and the command to rerun it.
 
 ## Leaving the beta
 
-The plugin is published as a prerelease (`@beta`). It was one because its
-synchronous path was newer than the CLI's and had been checked on one mermaid
-release. "Held on more mermaid 13 releases" is not a test anyone can run, so
-these are the conditions, each one a check in the repo:
+The plugin was published as a prerelease (`@beta`) from 0.78.0 to 0.85.0,
+because its synchronous path was newer than the CLI's and had been checked on
+one mermaid release. "Held on more mermaid 13 releases" is not a test anyone
+can run, so these were the conditions for leaving the beta, each one a check
+in the repo. All four held, and 0.86.0 is its first stable release. They are
+still checked:
 
 | Condition | Check | Now |
 | --- | --- | --- |
 | The synchronous path equals the CLI's path with the render check on, with no exception | `pnpm probe:sync`, which exits 1 on any disagreement | 0 of 8,808 bodies on 13.0.0 |
 | The plugin's own output equals the built CLI's | `packages/eslint/test/cli-parity.test.ts`, in `pnpm test` | Passes |
-| A new mermaid 13.x that breaks `preload` or `renderSync` is caught without anyone looking | The weekly `mermaid-drift` workflow, which runs both paths on the latest 13.x | Passes on 13.0.0 when run by hand; no scheduled run with the synchronous path yet |
+| A new mermaid 13.x that breaks `preload` or `renderSync` is caught without anyone looking | The weekly `mermaid-drift` workflow, which runs both paths on the latest 13.x | Passes on 13.0.0: 123 fixtures on both paths, none drifted |
 | What differs from a CLI run without `--render` is written down, with counts | [What differs from the CLI without the render check](mermaid-version.md#what-differs-from-the-cli-without-the-render-check) | Two kinds, 69 bodies |
 
 Two things upstream were once reasons to wait, and are settled: mermaid's
@@ -209,11 +211,10 @@ is the way to load it
 [#436](https://github.com/jasonworden/mermaid-lint/issues/436)). Neither is
 expected to change, and each is pinned by a test that fails if it does.
 
-Leaving the beta is then a release change, made on its own: move the package
-from the `prereleases` list to the `stable` one in `release.yml` and
-`scripts/bump-version.mjs`, publish it with the other packages so npm's
-`latest` stops pointing at the placeholder, and take `@beta` out of the
-install lines.
+Leaving the beta was a release change, made on its own: the package moved from
+the `prereleases` list to the `stable` one in `release.yml`, and is published
+under `latest` with the other packages, replacing the placeholder version that
+reserved the name.
 
 ## Not in scope
 

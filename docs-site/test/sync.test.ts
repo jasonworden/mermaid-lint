@@ -246,12 +246,11 @@ describe('sidebarTopics', () => {
     }
   });
 
-  it('marks the prerelease pages with a Beta badge, not in their titles', () => {
-    for (const slug of ['docs/integrations/eslint']) {
-      const page = PAGES.find((p) => p.slug === slug);
-      expect(page?.badge, slug).toBe('Beta');
-      expect(page?.title, slug).not.toMatch(/beta/i);
-    }
+  it('gives the ESLint page no Beta badge since the plugin left its beta', () => {
+    const page = PAGES.find((p) => p.slug === 'docs/integrations/eslint');
+    expect(page).toBeDefined();
+    expect(page?.badge).toBeUndefined();
+    expect(page?.title).not.toMatch(/beta/i);
     // Its page was folded into "Matching your mermaid version".
     expect(
       PAGES.find((p) => p.slug === 'docs/configuration/mermaid-13'),
