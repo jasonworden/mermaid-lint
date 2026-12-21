@@ -61,24 +61,45 @@ lint rules carry their own; Dependabot updates all four together (the
 A feature that isn't in the target is fine to use if the page still works
 without it.
 
-**In CSS, put it inside `@supports`.** `css/use-baseline` accepts a feature
-inside an `@supports` block that tests for it, so no exception is needed, and
-browsers without it skip the block. Nest it inside the rule when the rule has
-other declarations:
+**If a browser can just skip it, write it plainly.** A browser drops a
+declaration it doesn't understand and keeps the rest of the rule, so a
+property or value that only adds to the page needs no guard.
+`css/use-baseline` still flags it, so add a one-line exception that says what
+happens without it:
 
 ```css
 .example {
   display: block;
+  /* eslint-disable-next-line css/use-baseline -- Outside the target; without it, the field keeps its own width. */
+  field-sizing: content;
+}
+```
 
-  /* Outside the Baseline target; without it, the field keeps its own width. */
-  @supports (field-sizing: content) {
-    field-sizing: content;
+Don't wrap a line like that in `@supports` just to quiet the lint: the
+browser skips it anyway, so the wrapper only adds CSS.
+
+**Use `@supports` when support changes what else the CSS says:** a different
+rule for browsers without the feature, declarations that only make sense
+together, or a new selector, since a browser that doesn't know a selector
+drops the whole rule. `css/use-baseline` accepts a feature inside an
+`@supports` block that tests for it. A see-through panel, for example, is
+only readable with the blur behind it:
+
+```css
+.panel {
+  background: white;
+}
+
+@supports (backdrop-filter: blur(8px)) {
+  .panel {
+    background: rgb(255 255 255 / 60%);
+    backdrop-filter: blur(8px);
   }
 }
 ```
 
-**Use an exception comment only when `@supports` can't test it safely**, and
-say what happens without the feature:
+The exception comment is also the answer when `@supports` can't test a
+feature safely:
 
 - `@view-transition`: `@supports at-rule(@view-transition)` is newer than
   view transitions, so a browser with view transitions but not that test
@@ -86,10 +107,6 @@ say what happens without the feature:
 - JavaScript: `baseline-js/use-baseline` flags a feature even behind a check
   such as `'requestIdleCallback' in window`, so give it a fallback and an
   exception.
-
-```css
-/* eslint-disable-next-line css/use-baseline -- Outside the target; without it, pages change without the cross-fade. */
-```
 
 In TypeScript, the same with
 `// eslint-disable-next-line baseline-js/use-baseline -- …`. Keep ignores to
