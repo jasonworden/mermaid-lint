@@ -320,6 +320,21 @@ CI (`.github/workflows/ci.yml`) has four jobs plus a gate and a deploy:
   not part of the gate, so a registry outage can't block a merge.
 - `test`, the aggregate gate over `quality`, the matrix and Windows. It is the
   **single required check** in the branch ruleset; keep its name.
+- `changes`, which runs first and decides which of the jobs above a pull
+  request needs, from the files it changes (`scripts/ci-scope.mjs`, tested in
+  `packages/core/test/ci-scope.test.ts`). A change to prose, pictures or the
+  docs site alone keeps `quality` and one test leg (the `.nvmrc` Node) and
+  skips the other Node lines, Windows, `e2e` and `pm-integration`; a change
+  inside a package the extension never loads skips `e2e`, one the
+  package-manager job never packs skips `pm-integration`, and one that touches
+  neither the site nor core skips the Playwright step. It only takes jobs
+  away for paths its lists name: anything else, a root config, a workflow or
+  the lockfile included, runs everything, and so does a push to `main`. **A
+  new package or top-level directory runs everything until it is listed
+  there; list it only in the sets whose job cannot read it.** Never use a
+  workflow-level `paths:` filter instead: the required `test` check would
+  never report, and the PR could not merge. The gate accepts a skipped
+  Windows job only when `changes` succeeded and asked for the skip.
 - `deploy docs`, on a push to `main` only: calls `docs.yml` (a reusable
   workflow, also runnable by hand) to build and deploy the docs site to
   mermaidlint.com once `test` and `e2e` pass, so a commit that fails CI
