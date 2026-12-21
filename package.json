@@ -27,15 +27,19 @@
     "test:pm": "node scripts/pm-integration/run.mjs",
     "drift:mermaid": "node scripts/mermaid-drift.mjs",
     "bump": "node scripts/bump-version.mjs",
+    "brand": "node scripts/brand.mjs",
     "prepare": "husky || true"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",
+    "@fontsource/fredoka": "^5.3.1",
+    "@resvg/resvg-js": "^2.6.2",
     "@types/node": "catalog:",
     "ajv": "^8.20.0",
     "husky": "^9.1.7",
     "knip": "^6.55.0",
     "lint-staged": "^17.0.7",
+    "opentype.js": "^2.0.2",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

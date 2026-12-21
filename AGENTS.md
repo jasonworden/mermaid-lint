@@ -600,6 +600,15 @@ Workflow rules:
   this by running `scripts/check-docs-cloudflare-safe.mjs docs-site/dist`; see
   [docs/cloudflare-docs-setup.md](docs/cloudflare-docs-setup.md).
 
+## Brand
+
+`brand/` holds the wordmark and lockups, a 512px mark and the guide
+([brand/README.md](brand/README.md)). `pnpm brand` (`scripts/brand.mjs`)
+writes them, and the docs site's share card, from
+`packages/core/assets/favicon.svg`, which stays the one drawing of the mark.
+After changing the mark or the site's accent colours, run it and commit the
+result; `scripts/brand.test.mjs` fails until you do.
+
 ## More docs
 
 - [docs/parsing-vs-linting.md](docs/parsing-vs-linting.md) — parsing vs. linting, and why some hosts can't run the validator.

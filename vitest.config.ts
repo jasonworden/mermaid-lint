@@ -22,7 +22,11 @@ export default defineConfig({
     ],
   },
   test: {
-    include: ['packages/*/test/**/*.test.ts', 'docs-site/test/**/*.test.ts'],
+    include: [
+      'packages/*/test/**/*.test.ts',
+      'docs-site/test/**/*.test.ts',
+      'scripts/*.test.mjs',
+    ],
     exclude: ['packages/jest/**'],
     // Core's tests import its internals directly, without the entry point
     // that registers the platform host (see packages/core/src/host.ts).
