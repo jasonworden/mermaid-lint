@@ -8,9 +8,13 @@ verifyDepsBeforeRun: error
 # malicious releases are pulled within hours. Dependabot waits a week
 # (.github/dependabot.yml); this covers installs by hand and new transitive
 # versions. merfolk-js packages are released from repositories we control.
+# mermaid is not ours, but a new mermaid is what this project exists to
+# support the day it ships; `@mermaid-js/*` is released with it.
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   - '@merfolk-js/*'
+  - mermaid
+  - '@mermaid-js/*'
 # Single source of truth for shared dev-tool versions. Packages reference these
 # with the `catalog:` protocol so every workspace resolves the same version and
 # a bump happens in one place. Keeps transitively-vulnerable phantoms (e.g. an
