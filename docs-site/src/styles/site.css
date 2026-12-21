@@ -357,6 +357,8 @@ mobile-starlight-toc nav {
 mobile-starlight-toc summary {
   justify-content: space-between;
   gap: 1rem;
+  /* Starlight's hairline is too faint to see on this background. */
+  border-bottom-color: var(--sl-color-gray-5);
 }
 mobile-starlight-toc .display-current {
   order: 1;
