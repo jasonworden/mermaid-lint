@@ -361,25 +361,78 @@ describe('docs consistency', () => {
     }
   });
 
+  /** release.yml's jobs, by id, each as its own slice of the file. */
+  function releaseJobs(release: string): Record<string, string> {
+    const jobs = release.slice(release.indexOf('\njobs:\n'));
+    const starts = [...jobs.matchAll(/^ {2}([\w-]+):\n/gm)];
+    return Object.fromEntries(
+      starts.map((match, i) => [
+        match[1],
+        jobs.slice(match.index, starts[i + 1]?.index ?? jobs.length),
+      ]),
+    );
+  }
+
   // npm 11 refuses to publish a prerelease without `--tag`, and a prerelease
-  // must never become `latest`. So the recursive publish leaves each one out,
-  // and a publish of its own, the job's last step, gives it its dist-tag; a
-  // failure there cannot hold back the stable packages, tag or GitHub Release.
-  it('publishes each prerelease package last, under its own dist-tag', () => {
+  // must never become `latest`. So the build job records each package's
+  // dist-tag beside its tarball, and the prereleases publish from a job of
+  // their own after the stable set; a failure there cannot hold back the
+  // stable packages, tag, GitHub Release or MCP registry.
+  it('publishes each prerelease package from its own job, under its own dist-tag', () => {
     const release = readRepoFile('.github/workflows/release.yml');
-    const releaseJob = release.slice(0, release.indexOf('\n  mcp-registry:'));
-    for (const [name, tag] of Object.entries(PRERELEASE_PACKAGES)) {
-      expect(release).toContain(`--filter '!${name}'`);
-      const publish = `pnpm --filter ${name} publish --access public --no-git-checks --tag ${tag}`;
-      expect(releaseJob).toContain(publish);
-      expect(releaseJob.indexOf(publish)).toBeGreaterThan(
-        releaseJob.indexOf('gh release create'),
-      );
-      // Nothing runs after it in the job.
-      expect(releaseJob.slice(releaseJob.indexOf(publish))).not.toMatch(
-        /\n\s+- (?:name|uses):/,
+    const jobs = releaseJobs(release);
+    for (const tag of Object.values(PRERELEASE_PACKAGES)) {
+      expect(releaseList(release, 'prereleases')).toContain(`'${tag}']`);
+    }
+    expect(jobs.build).toContain('${manifest.version} latest');
+    expect(jobs.build).toContain('${manifest.version} ${tag}');
+    expect(jobs.publish).toContain('KIND: stable');
+    expect(jobs['publish-prerelease']).toContain('KIND: prerelease');
+    for (const job of ['publish', 'publish-prerelease']) {
+      expect(jobs[job], job).toContain('--tag "${dist_tag}"');
+    }
+    expect(jobs['publish-prerelease']).toContain('needs: [build, publish]');
+    for (const job of ['github-release', 'mcp-registry']) {
+      expect(jobs[job], job).toContain('needs: [build, publish]');
+      expect(jobs[job], job).not.toContain('publish-prerelease');
+    }
+  });
+
+  // A job that can mint an OIDC token can trade it for a publish credential
+  // for every package whose trusted publisher names release.yml. So the npm
+  // publishing jobs run nothing from the repository or its dependencies:
+  // the build job installs, builds, tests and packs with a read-only token,
+  // and they only publish its tarballs, with lifecycle scripts off.
+  it('installs and builds nothing in a release job that can mint an OIDC token', () => {
+    const jobs = releaseJobs(readRepoFile('.github/workflows/release.yml'));
+    const withOidc = Object.keys(jobs).filter((job) =>
+      /^\s+id-token: write/m.test(jobs[job]),
+    );
+    expect(withOidc.sort()).toEqual([
+      'mcp-registry',
+      'publish',
+      'publish-prerelease',
+    ]);
+    for (const job of withOidc) {
+      const body = jobs[job];
+      expect(body, job).not.toMatch(/\bpnpm\b/);
+      expect(body, job).not.toMatch(/\bnpm (?:ci|install|i|run)\b/);
+      expect(body, job).not.toContain('.github/actions/setup');
+      expect(body, job).not.toMatch(/^\s+cache:/m);
+    }
+    for (const job of ['publish', 'publish-prerelease']) {
+      const body = jobs[job];
+      expect(body, job).not.toContain('actions/checkout');
+      expect(body, job).toContain('package-manager-cache: false');
+      expect(body, job).toContain('actions/download-artifact');
+      expect(body, job).toContain(
+        'npm publish "${packages_dir}/${tarball}" --access public --ignore-scripts',
       );
     }
+    expect(jobs.build).toMatch(/^\s+contents: read/m);
+    expect(jobs.build).not.toMatch(/^\s+id-token:/m);
+    expect(jobs.build).toContain('actions/upload-artifact');
+    expect(jobs['github-release']).not.toMatch(/^\s+id-token:/m);
   });
 
   // mermaid 13 parses and renders with no DOM, and it is the only parser.
@@ -625,9 +678,8 @@ describe('docs consistency', () => {
     expect(release).toContain('branches: [main]');
     expect(release).toContain('workflow_dispatch:');
     expect(release).toContain('id-token: write');
-    expect(release).toContain(
-      'pnpm -r publish --access public --no-git-checks',
-    );
+    expect(release).toContain('pnpm pack --pack-destination');
+    expect(release).toContain('npm publish "${packages_dir}/${tarball}"');
     // Trusted publishing (OIDC) only: a long-lived npm token must not come back.
     expect(release).not.toContain('NPM_TOKEN');
     expect(release).not.toContain('NODE_AUTH_TOKEN');

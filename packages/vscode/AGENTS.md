@@ -25,8 +25,8 @@ before changing the build, the core integration, or the tests.
      the thin extension glue (~8kb); core and mermaid load from
      `node_modules` at runtime, exactly as the CLI and unit tests do.
 
-3. **`package.json` must stay `"private": true`.** The monorepo publish job runs
-   `pnpm -r publish`; private packages are skipped. This extension ships to the
+3. **`package.json` must stay `"private": true`.** The monorepo release packs
+   and publishes the public packages only. This extension ships to the
    VS Code Marketplace and Open VSX (`.github/workflows/publish-vscode.yml`,
    on an extension version bump merged to `main`, via each registry's trusted
    publishing), never to npm. Don't add a registry token or `secrets.` to that
