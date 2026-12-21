@@ -82,6 +82,16 @@ updates:
           - typedoc-plugin-markdown
           - '@merfolk-js/astro-mermaid-kit'
           - happy-dom
+      # The docs site's browser support data: the browsers its Baseline
+      # target resolves to, and the lint rules' feature data. Moving them
+      # together keeps the build and the lint agreeing on the target. See
+      # docs/docs-site-browser-support.md.
+      browsers:
+        patterns:
+          - browserslist
+          - baseline-browser-mapping
+          - eslint-plugin-baseline-js
+          - '@eslint/css'
       tooling:
         patterns:
           - husky

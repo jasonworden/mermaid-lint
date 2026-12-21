@@ -13,6 +13,7 @@ describe('docs-site package', () => {
       'docs-site:build',
       'docs-site:dev',
       'docs-site:e2e',
+      'docs-site:lint:baseline',
       'docs-site:preview',
     ]);
   });

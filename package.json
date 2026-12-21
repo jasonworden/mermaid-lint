@@ -15,6 +15,7 @@
     "docs-site:dev": "pnpm --filter mermaid-lint-docs-site docs-site:dev",
     "docs-site:build": "pnpm --filter mermaid-lint-docs-site docs-site:build",
     "docs-site:e2e": "pnpm --filter mermaid-lint-docs-site docs-site:e2e",
+    "docs-site:lint:baseline": "pnpm --filter mermaid-lint-docs-site docs-site:lint:baseline",
     "lint": "biome check .",
     "lint:mermaid": "node packages/cli/dist/cli.js check",
     "lint:spelling": "typos",

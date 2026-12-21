@@ -162,6 +162,7 @@ export const README_EXCLUDED: string[] = [
 /** Repo-relative files deliberately off the site. */
 export const EXCLUDED_SOURCES: string[] = [
   'docs/cloudflare-docs-setup.md',
+  'docs/docs-site-browser-support.md',
   'docs/package-manager.md',
   'docs/integrations/README.md',
   'docs/integrations/AGENTS.md',

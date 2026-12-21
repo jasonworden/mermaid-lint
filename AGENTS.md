@@ -297,6 +297,7 @@ pnpm lint:mermaid                               # our own CLI on the repo's diag
 pnpm lint:spelling                              # typos (config: _typos.toml)
 pnpm lint:unused                                # knip: unused files, dependencies, exports (config: knip.json)
 pnpm lint:workflows                             # actionlint + zizmor on .github (config: .github/zizmor.yml)
+pnpm docs-site:lint:baseline                    # ESLint: the docs site's CSS and browser code against Baseline 2025
 brew bundle                                     # installs typos, actionlint and zizmor (not on npm; see Brewfile)
 ```
 
@@ -313,7 +314,8 @@ CI (`.github/workflows/ci.yml`) has four jobs plus a gate and a deploy:
 
 - `quality`, run once on the Node in `.nvmrc`, holds every check that doesn't
   depend on the Node version, one step each: Biome (`pnpm lint`), typos,
-  knip, actionlint + zizmor, build, `lint:mermaid`, and the docs site step
+  knip, the docs site's Baseline check (`pnpm docs-site:lint:baseline`),
+  actionlint + zizmor, build, `lint:mermaid`, and the docs site step
   (build, then type-check, because the build generates the types the check
   needs; then the Cloudflare safety check, and `docs-site/test/built-site.test.ts`,
   which needs the built site and so runs nowhere else), then the playground's
@@ -368,8 +370,11 @@ Windows job is the only place `win32`-gated tests run, so a change to path
 handling, glob expansion, or discovery is not verified until it is green there.
 Run these locally before pushing; [CONTRIBUTING.md](CONTRIBUTING.md#checks)
 maps each CI step to its local command. **Lint/format is
-[Biome](https://biomejs.dev), not ESLint** — and run the repo's pinned binaries
-rather than `npx`; see [docs/package-manager.md](docs/package-manager.md).
+[Biome](https://biomejs.dev), not ESLint** (ESLint runs one check, the docs
+site's browser support target; see
+[docs/docs-site-browser-support.md](docs/docs-site-browser-support.md)) — and
+run the repo's pinned binaries rather than `npx`; see
+[docs/package-manager.md](docs/package-manager.md).
 
 Workflow rules:
 
@@ -396,7 +401,9 @@ Workflow rules:
   (a dev dependency satisfying its own peer dependency), `@vscode/vsce` and
   `ovsx` (run by `scripts/package-vsix.sh` and `publish-vscode.yml`, not
   imported), `mermaid-lint.config.example.js` (documentation), `@fontsource/fredoka` at the root
-  (its font files are loaded by path in `scripts/brand.mjs`, not imported), and the
+  (its font files are loaded by path in `scripts/brand.mjs`, not imported),
+  `baseline-browser-mapping` in docs-site (browserslist reads it; listed so
+  Dependabot keeps the Baseline data current), and the
   `recommended`/`default` duplicate export in markdownlint (both are API).
   knip ignores exports used in their own file; a package's public API is
   whatever its `exports`/`bin` reach.
@@ -677,4 +684,5 @@ result; `scripts/brand.test.mjs` fails until you do.
 - [docs/configuration.md](docs/configuration.md) — the configuration reference (config files, keys, `fmt`).
 - [docs/mermaid-version.md](docs/mermaid-version.md) — which mermaid decides, the `"mermaid": "project"` setting, a project on mermaid 12, mermaid's warnings, the render check and the synchronous path.
 - [docs/eslint-plugin-design.md](docs/eslint-plugin-design.md) — why the ESLint plugin is built the way it is: each decision and the alternative turned down.
+- [docs/docs-site-browser-support.md](docs/docs-site-browser-support.md) — the docs site's browser support target (Baseline 2025), what follows it, and what a feature outside it needs.
 - [README.md](README.md) — overview, quick start, CLI, and short pointers to the docs and package READMEs.

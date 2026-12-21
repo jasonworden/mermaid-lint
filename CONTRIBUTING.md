@@ -55,6 +55,7 @@ Run all of these before pushing. Each one is a step in CI, named as below.
 | Lint and format ([Biome](https://biomejs.dev)) | `pnpm lint` (fix with `./node_modules/.bin/biome check --write .`) | `quality` → Lint and format (Biome) |
 | Spelling ([typos](https://github.com/crate-ci/typos)) | `pnpm lint:spelling` | `quality` → Spelling (typos) |
 | Unused files, dependencies and exports ([knip](https://knip.dev)) | `pnpm lint:unused` | `quality` → Unused files, dependencies and exports (knip) |
+| Docs site browser support ([ESLint](https://eslint.org), [Baseline](https://web.dev/baseline) 2025) | `pnpm docs-site:lint:baseline` | `quality` → Docs site browser support (ESLint, Baseline 2025) |
 | Workflows ([actionlint](https://github.com/rhysd/actionlint), [zizmor](https://docs.zizmor.sh)) | `pnpm lint:workflows` | `quality` → Workflows (actionlint, zizmor) |
 | Build and typecheck | `pnpm -r build` | `quality` → Build; also every test job |
 | The repo's own diagrams | `pnpm lint:mermaid` (needs the build) | `quality` → Lint and fmt-check the repo's own diagrams |
@@ -80,10 +81,10 @@ request and on `main`:
   never load that package. Anything the script doesn't recognise, and every
   push to `main`, runs everything.
 - **`quality`** runs once, on the Node in `.nvmrc`, everything that doesn't
-  depend on the Node version: Biome, typos, knip, actionlint and zizmor, the
-  build, `lint:mermaid` and the docs site build. Each check is its own step and
-  runs even when an earlier one failed, so one run reports every failure by
-  name. A check that needs the build is skipped when the build fails.
+  depend on the Node version: Biome, typos, knip, the docs site's Baseline
+  check, actionlint and zizmor, the build, `lint:mermaid` and the docs site
+  build. Each check is its own step and runs even when an earlier one failed,
+  so one run reports every failure by name. A check that needs the build is skipped when the build fails.
 - **`test (node-22)`, `test (node-24)`, `test (node-26)`** only install, build
   and run the vitest and jest suites. They prove the packages run on every
   Node in `engines.node`; a check that doesn't depend on the Node version
