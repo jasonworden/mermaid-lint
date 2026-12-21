@@ -217,6 +217,13 @@ install lines.
 
 ## Not in scope
 
-MDX, autofix and formatting. `mermaid-lint fmt` and the
-[Prettier plugin](../packages/prettier/README.md) format; the CLI's `--fix`
-and the markdownlint, remark and textlint adapters fix.
+MDX and formatting. `mermaid-lint fmt` and the
+[Prettier plugin](../packages/prettier/README.md) format.
+
+Fixes are in scope and are core's: `eslint --fix` writes the lines core's
+fixer would write (`lineFixes`: every syntax fix of the diagram a fixable
+syntax error is in, and a rule's own fix on its finding), so it agrees with
+`mermaid-lint --fix`, which a test holds it to. mermaid reports one syntax
+error per diagram, so a fix for that line alone would need one ESLint pass
+per broken line, and ESLint stops after ten. A corrected line the fixer
+would not write is an ESLint suggestion.

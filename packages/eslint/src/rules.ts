@@ -1,13 +1,25 @@
-import type { RuleContext, RuleDefinition, TextSourceCode } from '@eslint/core';
+import type {
+  RuleContext,
+  RuleDefinition,
+  RuleTextEditor,
+  TextSourceCode,
+} from '@eslint/core';
 import {
   ALL_RULE_IDS,
   type Diagnostic,
+  FIXABLE_RULE_IDS,
   type FenceMarker,
+  type RuleId,
   explainRule,
   isFenceMarker,
   withRelated,
 } from '@mermaid-lint/core';
-import { diagnosticsFor, markActive } from './lint.js';
+import {
+  diagnosticsFor,
+  markActive,
+  ruleFixesFor,
+  syntaxFixesFor,
+} from './lint.js';
 import { ADD_PRELOAD, getHandle } from './state.js';
 
 // One ESLint rule per core check, as the markdownlint package has: `syntax`
@@ -39,6 +51,61 @@ const messageOf = (d: Diagnostic): string =>
     d.related,
   );
 
+/**
+ * Where a finding is: its start, and its end when mermaid named a range (a
+ * syntax error's offending text), so an editor underlines that text.
+ */
+function locOf(d: Diagnostic) {
+  const start = { line: d.line, column: d.column };
+  const { endLine, endColumn } = d;
+  if (
+    endLine === undefined ||
+    endColumn === undefined ||
+    endLine < d.line ||
+    (endLine === d.line && endColumn <= d.column)
+  ) {
+    return start;
+  }
+  return { start, end: { line: endLine, column: endColumn } };
+}
+
+/**
+ * The text of 1-indexed `line` in `text`, without its line break, and its
+ * range, or `undefined` past the end.
+ */
+function lineAt(
+  text: string,
+  line: number,
+): { current: string; range: [number, number] } | undefined {
+  let start = 0;
+  for (let n = 1; n < line; n++) {
+    const next = text.indexOf('\n', start);
+    if (next === -1) return undefined;
+    start = next + 1;
+  }
+  let end = text.indexOf('\n', start);
+  if (end === -1) end = text.length;
+  if (end > start && text[end - 1] === '\r') end--;
+  return { current: text.slice(start, end), range: [start, end] };
+}
+
+/**
+ * How a rule's findings can be corrected:
+ * - `'syntax'`: a syntax error carries its own corrected line
+ *   (`Diagnostic.suggestion`). One `--fix` would write (`fixable`) is an
+ *   ESLint fix; any other is one reading of what was meant, so it is an
+ *   ESLint suggestion, for an editor to offer.
+ * - `'rule'`: core has a fix for this rule's finding (`FIXABLE_RULE_IDS`),
+ *   looked up by line.
+ */
+type Fixes = 'syntax' | 'rule' | undefined;
+
+/** The codes `mermaid-warnings` is told to leave out, from its option. */
+function ignoredCodes(context: RuleContext): ReadonlySet<string> {
+  const options = context.options as [{ ignore?: string[] }?] | undefined;
+  return new Set(options?.[0]?.ignore);
+}
+
 /** Thrown when a Markdown file is linted before `preload()` has resolved. */
 const MARKDOWN_NOT_READY = `mermaid-lint config error: ${ADD_PRELOAD}`;
 
@@ -64,23 +131,95 @@ function fencesSetting(context: RuleContext): FenceMarker[] | undefined {
 
 function makeRule(
   id: string,
-  meta: NonNullable<RuleDefinition['meta']>,
+  docs: NonNullable<NonNullable<RuleDefinition['meta']>['docs']>,
   owns: (d: Diagnostic) => boolean,
+  fixes: Fixes = undefined,
 ): RuleDefinition {
   return {
-    meta,
+    meta: {
+      type: id === 'syntax' ? 'problem' : 'suggestion',
+      docs,
+      schema: id === 'mermaid-warnings' ? IGNORE_SCHEMA : [],
+      ...(fixes ? { fixable: 'code' as const } : {}),
+      ...(fixes === 'syntax' ? { hasSuggestions: true } : {}),
+    },
     create(context) {
       // Both entry points are text languages.
       const sourceCode = context.sourceCode as TextSourceCode;
       // Before any listener runs, so the shared pass knows every rule that
       // is on for this file.
       markActive(sourceCode, id);
-      const report = (diagnostics: Diagnostic[]) => {
-        for (const d of diagnostics) {
-          if (!owns(d)) continue;
+      const ignored =
+        id === 'mermaid-warnings' ? ignoredCodes(context) : undefined;
+      const report = (
+        diagnostics: Diagnostic[],
+        kind: 'diagram' | 'fence' | 'markdown',
+        fences: FenceMarker[] | undefined,
+      ) => {
+        const own = diagnostics.filter(
+          (d) =>
+            owns(d) &&
+            !(
+              ignored !== undefined &&
+              isMermaidWarning(d) &&
+              ignored.has(d.ruleId.slice('mermaid/'.length))
+            ),
+        );
+        if (own.length === 0) return;
+        const { text } = sourceCode;
+        const ruleFixes =
+          fixes === 'rule'
+            ? ruleFixesFor(id as RuleId, context.filename, text, kind, fences)
+            : undefined;
+        const syntaxFixes =
+          fixes === 'syntax' && own.some((d) => d.fixable === true)
+            ? syntaxFixesFor(context.filename, text, kind, fences)
+            : undefined;
+        for (const d of own) {
+          // Whether `--fix` may write the correction, and the lines it is:
+          // a rule's fix for the finding's line, every syntax fix of the
+          // diagram a fixable syntax error is in, or the one corrected line
+          // a syntax error carries.
+          const writes = fixes === 'rule' || d.fixable === true;
+          const corrected =
+            fixes === 'syntax' ? d.suggestion : ruleFixes?.get(d.line)?.fixed;
+          const block =
+            d.fixable === true ? syntaxFixes?.get(d.line)?.block : undefined;
+          const lines: [number, string][] =
+            block !== undefined && syntaxFixes !== undefined
+              ? [...syntaxFixes]
+                  .filter(([, lineFix]) => lineFix.block === block)
+                  .map(([n, lineFix]) => [n, lineFix.fixed])
+              : corrected === undefined
+                ? []
+                : [[d.line, corrected]];
+          const edits = lines.flatMap(([n, fixed]) => {
+            const line = lineAt(text, n);
+            return line && line.current !== fixed
+              ? [{ range: line.range, fixed }]
+              : [];
+          });
+          const fix =
+            edits.length === 0
+              ? undefined
+              : (fixer: RuleTextEditor) =>
+                  edits.map((edit) =>
+                    fixer.replaceTextRange(edit.range, edit.fixed),
+                  );
           context.report({
-            loc: { line: d.line, column: d.column },
+            loc: locOf(d),
             message: messageOf(d),
+            ...(fix && writes ? { fix } : {}),
+            ...(fix && !writes
+              ? {
+                  suggest: [
+                    {
+                      desc: `Replace the line with \`${(corrected as string).trim()}\``,
+                      fix,
+                    },
+                  ],
+                }
+              : {}),
           });
         }
       };
@@ -99,16 +238,20 @@ function makeRule(
           // resolved. A processor's virtual file is named apart from the
           // file on disk.
           Diagram() {
+            const kind =
+              context.physicalFilename === context.filename
+                ? 'diagram'
+                : 'fence';
             report(
               diagnosticsFor(
                 sourceCode,
                 context.filename,
                 sourceCode.text,
-                context.physicalFilename === context.filename
-                  ? 'diagram'
-                  : 'fence',
+                kind,
                 undefined,
               ),
+              kind,
+              undefined,
             );
           },
         };
@@ -130,6 +273,8 @@ function makeRule(
               'markdown',
               fences,
             ),
+            'markdown',
+            fences,
           );
         },
       };
@@ -137,14 +282,33 @@ function makeRule(
   };
 }
 
+/**
+ * `mermaid-warnings`' one option: codes to leave out, as mermaid writes them
+ * (`STYLE_UNKNOWN_NODE`). The CLI sets a code's severity in its `rules` map
+ * (`"mermaid/STYLE_UNKNOWN_NODE": "off"`); ESLint's rules are a fixed list,
+ * so here it is an option of the rule that reports every code.
+ */
+const IGNORE_SCHEMA = [
+  {
+    type: 'object',
+    properties: {
+      ignore: {
+        type: 'array',
+        items: { type: 'string', pattern: '^[A-Z][A-Z0-9_]*$' },
+        uniqueItems: true,
+      },
+    },
+    additionalProperties: false,
+  },
+] as const;
+
+const FIXABLE = new Set<string>(FIXABLE_RULE_IDS);
+
 const syntax = makeRule(
   'syntax',
-  {
-    type: 'problem',
-    docs: { description: 'Mermaid: the diagram must parse and render' },
-    schema: [],
-  },
+  { description: 'Mermaid: the diagram must parse and render' },
   (d) => !SEMANTIC.has(d.ruleId) && !isMermaidWarning(d),
+  'syntax',
 );
 
 /** `syntax`, then one rule per core rule id, named as core names it. */
@@ -157,14 +321,11 @@ export const rules: Record<string, RuleDefinition> = {
         id,
         makeRule(
           id,
-          {
-            type: 'suggestion',
-            docs: { description, url: docsUrl },
-            schema: [],
-          },
+          { description, url: docsUrl },
           id === 'mermaid-warnings'
             ? (d) => d.ruleId === id || isMermaidWarning(d)
             : (d) => d.ruleId === id,
+          FIXABLE.has(id) ? 'rule' : undefined,
         ),
       ];
     }),

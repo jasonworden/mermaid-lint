@@ -47,6 +47,7 @@ export type {
 export {
   blockToDiagnostics,
   lintDocument,
+  lineFixes,
   lintDocumentSync,
   lintMarkdown,
   withRelated,
@@ -55,6 +56,7 @@ export type {
   Diagnostic,
   DiagnosticRelated,
   DocumentLintResult,
+  LineFix,
   LintOptions,
   Severity,
 } from './src/markdown-adapter.js';

@@ -5,17 +5,17 @@ import {
   FIXABLE_RULE_IDS,
   type FenceMarker,
   type FormatOptions,
+  type LineFix,
   type MermaidSetting,
   RULE_DEFAULTS,
   type ResolvedRules,
   type RuleId,
-  bodyLineToFileLine,
   coversMermaidWarnings,
   extractMermaidBlocks,
-  fixBlockBody,
   formatText,
   isFenceMarker,
   isMermaidSetting,
+  lineFixes,
   lintMarkdown,
   mermaidSource,
   resolveRules,
@@ -223,17 +223,6 @@ function reportMatching(
 }
 
 /**
- * A whole-line replacement at an absolute (1-indexed) document line: delete the
- * current line content and insert the mechanically-fixed version.
- */
-interface LineFix {
-  /** The document line as it currently reads (what gets deleted). */
-  original: string;
-  /** The corrected line content to insert. */
-  fixed: string;
-}
-
-/**
  * markdownlint `fixInfo` that replaces a whole line: delete the entire current
  * line content from column 1 and insert the corrected text in its place. Both
  * autofix paths in `syntaxRule` (a fix riding on a parse error, and a standalone
@@ -254,16 +243,10 @@ function fixDetail(fix: LineFix, kind = 'auto-fixable syntax'): string {
 }
 
 /**
- * Compute the mechanical, body-local autofixes for every Mermaid block in the
- * document, keyed by absolute document line: the same corrections the CLI's
- * `--fix` applies, never anything that changes a diagram's meaning. `opts`
- * picks which: the syntax check asks for the syntax fixes alone (normalizing
- * flowchart arrows, inserting missing sequence-message colons), and a rule
+ * Core's fixes for every Mermaid block in the document, keyed by document
+ * line (`lineFixes`): the same corrections the CLI's `--fix` applies. `opts`
+ * picks which: the syntax check asks for the syntax fixes alone, and a rule
  * with a fix for that rule's alone, so each fix rides on its own finding.
- *
- * `fixBlockBody` is line-count preserving, so each changed body line maps to
- * exactly one document line; structural fixes (closing an unclosed fence) are
- * intentionally left to the CLI and skipped here.
  */
 function computeBlockFixes(
   name: string,
@@ -271,35 +254,10 @@ function computeBlockFixes(
   fences: FenceMarker[] | undefined,
   opts: BlockFixOptions,
 ): Map<number, LineFix> {
-  const fixes = new Map<number, LineFix>();
-  const blocks = extractMermaidBlocks(
-    name,
-    lines.join('\n'),
-    fences ? { fences } : {},
-  );
-  for (const block of blocks) {
-    const fixedBody = fixBlockBody(block.body, {
-      ...opts,
-      fileDirectives: block.fileDirectives,
-    });
-    if (fixedBody === block.body) continue;
-    const original = block.body.split('\n');
-    const fixed = fixedBody.split('\n');
-    // Guard: only map fixes when the rewrite preserved the line count, so a
-    // changed line lines up one-to-one with a document line.
-    if (original.length !== fixed.length) continue;
-    for (let k = 0; k < original.length; k++) {
-      if (original[k] !== fixed[k]) {
-        // Core owns the body→file mapping, so autofix line keys land on the
-        // same lines its diagnostics do.
-        fixes.set(bodyLineToFileLine(block, k + 1), {
-          original: original[k],
-          fixed: fixed[k],
-        });
-      }
-    }
-  }
-  return fixes;
+  return lineFixes(name, lines.join('\n'), {
+    ...opts,
+    ...(fences ? { fences } : {}),
+  });
 }
 
 /**
