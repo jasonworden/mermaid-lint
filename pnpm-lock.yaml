@@ -88,8 +88,8 @@ importers:
         specifier: 5.3.1
         version: 5.3.1
       '@merfolk-js/astro-mermaid-kit':
-        specifier: 0.5.0
-        version: 0.5.0(@mermaid-js/core@13.0.0)(@mermaid-lint/core@packages+core)(@playwright/test@1.66.0)(astro-expressive-code@0.44.4(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(mermaid@13.0.0)(playwright@1.66.0)(satteri@0.11.7)
+        specifier: 0.5.2
+        version: 0.5.2(@mermaid-js/core@13.0.0)(@mermaid-lint/core@packages+core)(@playwright/test@1.66.0)(astro-expressive-code@0.44.4(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(mermaid@13.0.0)(playwright@1.66.0)(satteri@0.11.7)
       '@mermaid-lint/core':
         specifier: workspace:*
         version: link:../packages/core
@@ -1701,8 +1701,8 @@ packages:
   '@mdx-js/mdx@3.1.1':
     resolution: {integrity: sha512-f6ZO2ifpwAQIpzGWaBQT2TXxPv6z3RBzQKpVftEWN78Vl/YweF1uwussDx8ECAXVtr3Rs89fKyG9YlzUs9DyGQ==}
 
-  '@merfolk-js/astro-mermaid-kit@0.5.0':
-    resolution: {integrity: sha512-o6ppx4FrYhwQVa3ogQCieSyOxeAUvowcCXH1vQPnMcjvEPcwOK8aJLC7gMS+tojOqXlD+WeVAY/n6GzBSN8s/A==}
+  '@merfolk-js/astro-mermaid-kit@0.5.2':
+    resolution: {integrity: sha512-zosD+lb3Eekpvi00NSsi3Bg7AZirgEPIfnf6giACEsyhclVCguE/lrTDBMvy8LldDjuXi867QvJepGAJppVMaQ==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
       '@mermaid-lint/core': '>=0.79.0'
@@ -7795,7 +7795,7 @@ snapshots:
       hastscript: 9.0.3
       postcss: 8.5.35
       postcss-nested: 7.0.2(postcss@8.5.35)
-      unist-util-visit: 5.1.0
+      unist-util-visit: 5.2.0
       unist-util-visit-parents: 6.0.2
 
   '@expressive-code/plugin-frames@0.44.4':
@@ -8314,7 +8314,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@merfolk-js/astro-mermaid-kit@0.5.0(@mermaid-js/core@13.0.0)(@mermaid-lint/core@packages+core)(@playwright/test@1.66.0)(astro-expressive-code@0.44.4(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(mermaid@13.0.0)(playwright@1.66.0)(satteri@0.11.7)':
+  '@merfolk-js/astro-mermaid-kit@0.5.2(@mermaid-js/core@13.0.0)(@mermaid-lint/core@packages+core)(@playwright/test@1.66.0)(astro-expressive-code@0.44.4(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(mermaid@13.0.0)(playwright@1.66.0)(satteri@0.11.7)':
     dependencies:
       '@merfolk-js/mermaid-lightbox': 0.9.0(mermaid@13.0.0)
       '@mermaid-js/layout-elk': 13.0.0(@mermaid-js/core@13.0.0)
@@ -9046,7 +9046,7 @@ snapshots:
   '@shikijs/engine-oniguruma@3.23.0':
     dependencies:
       '@shikijs/types': 3.23.0
-      '@shikijs/vscode-textmate': 10.0.2
+      '@shikijs/vscode-textmate': 10.1.0
 
   '@shikijs/engine-oniguruma@4.6.1':
     dependencies:
@@ -9077,7 +9077,7 @@ snapshots:
 
   '@shikijs/types@3.23.0':
     dependencies:
-      '@shikijs/vscode-textmate': 10.0.2
+      '@shikijs/vscode-textmate': 10.1.0
       '@types/hast': 3.0.5
 
   '@shikijs/types@4.6.1':
@@ -13292,7 +13292,7 @@ snapshots:
     dependencies:
       '@types/nlcst': 2.0.3
       nlcst-to-string: 4.0.0
-      unist-util-visit: 5.1.0
+      unist-util-visit: 5.2.0
 
   retext-stringify@4.0.0:
     dependencies:
@@ -13919,7 +13919,7 @@ snapshots:
       devlop: 1.1.0
       space-separated-tokens: 2.0.2
       unist-util-is: 6.0.1
-      unist-util-visit: 5.1.0
+      unist-util-visit: 5.2.0
       vfile: 6.0.3
       vfile-location: 5.0.3
       vfile-message: 4.0.3
