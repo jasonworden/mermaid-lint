@@ -285,6 +285,11 @@ h1#_top {
     --ml-row-pad: 1.5rem;
   }
 }
+/* Starlight keeps a strip free for a scrollbar, where scrollbars take up room,
+   even beside a list too short to scroll. The rows would stop short of it. */
+.sidebar-pane {
+  scrollbar-gutter: auto;
+}
 .sidebar-content .top-level {
   margin-inline: calc(-1 * var(--sl-sidebar-pad-x));
   border-block-end: 1px solid var(--sl-color-gray-5);

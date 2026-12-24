@@ -9,6 +9,16 @@ async function boxOf(locator: Locator) {
   return box;
 }
 
+/** Where the rows end: the pane's edge, or its scrollbar where one takes up room. */
+function endOf(pane: Locator) {
+  return pane.evaluate((el) => {
+    const bar = el.scrollHeight > el.clientHeight;
+    const line = Number.parseFloat(getComputedStyle(el).borderInlineEndWidth);
+    const { left, right } = el.getBoundingClientRect();
+    return bar ? left + el.clientWidth : right - line;
+  });
+}
+
 for (const path of ['/docs/getting-started/', '/rules/', '/api/']) {
   test(`rows run from edge to edge and start under the logo on ${path}`, async ({
     page,
@@ -16,14 +26,14 @@ for (const path of ['/docs/getting-started/', '/rules/', '/api/']) {
     await page.goto(path);
     const mark = await boxOf(page.locator('header .site-title img'));
     const pane = await boxOf(page.locator('.sidebar-pane'));
+    const end = await endOf(page.locator('.sidebar-pane'));
     const list = page.locator('.sidebar-content .top-level').first();
     const current = list.locator('[aria-current="page"]');
     const title = list.locator('> li > details > summary').first();
     for (const row of [current, title]) {
       const box = await boxOf(row);
       expect(box.x).toBe(pane.x);
-      // Up to the pane's own line.
-      expect(box.x + box.width).toBeCloseTo(pane.x + pane.width - 1, 0);
+      expect(box.x + box.width).toBeCloseTo(end, 0);
       const label = await boxOf(row.locator('span').first());
       expect(Math.abs(label.x - mark.x)).toBeLessThan(1);
     }
@@ -99,7 +109,10 @@ test("on a phone the rows fill the menu's width, right under the topics", async 
     page.locator('.sidebar-content > .starlight-sidebar-topics'),
   );
   expect(title.x).toBe(0);
-  expect(title.width).toBe(375);
+  expect(title.width).toBeCloseTo(
+    await endOf(page.locator('.sidebar-pane')),
+    0,
+  );
   expect(title.y).toBeCloseTo(topics.y + topics.height, 0);
 });
 
