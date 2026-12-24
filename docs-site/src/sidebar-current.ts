@@ -21,7 +21,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!pane || pane.clientHeight === 0) return;
   const box = pane.getBoundingClientRect();
   const at = link.getBoundingClientRect();
-  // The pinned topics cover the top of the pane.
+  // The topics sit above the list, and on a phone cover the top of the pane.
   const pinned = pane.querySelector('.starlight-sidebar-topics');
   const top = pinned ? pinned.getBoundingClientRect().bottom : box.top;
   if (at.top >= top && at.bottom <= box.bottom) return;

@@ -131,9 +131,17 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   removed rule's page redirects from core's `REMOVED_RULES`. A Docs page
   that is deleted or folded into another needs an entry in `MOVED_PAGES`
   there, so its old URL goes to the page that holds its content now.
-- **The topics are pinned at the top of the sidebar** (`position: sticky` in
-  `src/styles/site.css`), so the list scrolls under them. `sidebar-current.ts`
-  allows for the pinned block when it decides whether a link is in view.
+- **The topics are tabs above the sidebar's list** (`src/styles/site.css`), in
+  the style of a folder tab: the current one, the list and the page share one
+  background, with no line where the tab meets the page. From 50rem up they
+  are fixed, and `.sidebar-pane` starts below them, so they stay put while the
+  list scrolls.
+  `--ml-topics-height` counts three topics; change it if you add one. Their
+  labels line up under the logo's name. Each icon is in a box of its own, with
+  the line beside it under the end of the logo's mark. On a phone they are a
+  row of pills, sticky at the top of the menu. `sidebar-current.ts` allows for
+  them when it decides whether a link is in view.
+  `e2e/sidebar-tabs.spec.ts` checks all of this.
 - **The sidebar scrolls to the current page's link** when that link is out of
   view (`src/sidebar-current.ts`, an inline script in Starlight's `head`).
   Starlight opens the right groups by itself but restores the last scroll
@@ -239,23 +247,36 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `astro.config.ts`, the plugin's `details`): what the files hold, the MCP
   server, and a "Start here" list. `test/built-site.test.ts` fails if one of
   its links is not a built page.
-- **On pages with no sidebar a Docs button follows the search box**
+- **The header's search has no box** (`header.header button[data-open-modal]`
+  in `src/styles/site.css`): it fills the header from the sidebar's edge to
+  the buttons, and on docs pages its icon starts where the page's text does.
+  `e2e/header-divider.spec.ts` checks both.
+- **On pages with no sidebar a Docs button follows the search**
   (`src/components/Search.astro`, a `Search` override): nothing else in the
   header leads to the docs there. Desktop only; the mobile menu lists Docs at
-  its top. The header buttons' look (`.header-button`) lives in
-  `src/styles/site.css`, shared by Search and SocialIcons. Between 50rem and
-  56rem they drop their glyphs and tighten so the wordmark is not clipped;
-  check 800px and 820px on the home page after changing the header.
+  its top.
+- **The header is boxes as tall as it is**, with a line between each (all in
+  `src/styles/site.css`): the search, the links (`.header-button` and
+  `.icon-link`, shared by Search and SocialIcons) and the theme switch, each
+  evenly padded, grey at rest and tinted under the pointer. Beside "On this
+  page" the links end where the text does and the theme switch's box is over
+  that column. Playground is in the accent colour. As the window narrows npm
+  goes first (the footer has it), then some padding, then the search's
+  shortcut; labels and glyphs stay. On a phone the menu's bottom row keeps
+  rounded, solid buttons. `e2e/header-divider.spec.ts` checks the boxes.
+- **The sidebar's edge runs up through the header** (`header.header::before`
+  in `src/styles/site.css`), boxing in the logo, on pages with a sidebar and
+  from 50rem up only. The wordmark has to stay narrower than the sidebar;
+  `e2e/header-divider.spec.ts` checks both.
 - **Header button contrast is tested** (`e2e/header-contrast.spec.ts`): text
-  at 4.5:1 and icons at 3:1 against the button in both themes and on hover.
-  The buttons have no outline, and their grey fill is quiet by choice: AA
-  does not ask a labelled button's fill to stand out from the header.
+  at 4.5:1 and icons at 3:1 against the button in both themes and on hover, in
+  the header and in the phone menu.
+  The hover tint is quiet by choice: AA does not ask a labelled button's fill
+  to stand out from the header.
 - **The header has an `llms.txt` button** next to the Playground button
   (`src/components/SocialIcons.astro`), linking the AI tools page's list of
-  the files, on every page and in the mobile menu. Playground is solid accent,
-  llms.txt solid grey. Their glyphs' viewBoxes are cropped to the drawing, so
-  the padding is even. Below 56rem the buttons drop their glyphs, so the row still fits with the theme switch; check 800px,
-  820px and a phone after changing it.
+  the files, on every page and in the mobile menu. Their glyphs' viewBoxes are
+  cropped to the drawing, so the padding is even.
 - **The pages with no sidebar have their own mobile menu**: the home page,
   the playground, the 404 page, and any page added later without one
   (`src/components/Header.astro`, a `Header` override). Starlight's mobile

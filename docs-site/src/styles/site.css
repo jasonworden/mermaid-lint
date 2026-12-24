@@ -157,21 +157,129 @@ h1#_top {
   }
 }
 
-/* The topics (Docs, Rules, API) stay at the top of the sidebar while its list
-   scrolls under them: the Rules and API lists are long, and the way to another
-   section should not scroll away. The negative margin and padding cover the
-   pane's own top padding, so nothing shows above the pinned block. */
-.sidebar-content > .starlight-sidebar-topics {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  margin-top: -1rem;
-  padding-top: 1rem;
-  background-color: var(--sl-color-black);
-}
+/* The topics (Docs, Rules, Core API) are tabs: flat blocks under the logo. The
+   current one, the list below and the page share a background, with no line
+   where the tab meets the page. The line beside the list is the one beside "On
+   this page"; it breaks at the current tab.
+   They are fixed above the sidebar's scrolling pane, which starts below them,
+   so they never scroll away and no scrollbar runs beside them.
+   --ml-topics-height is the three of them; a fourth needs it changed. */
 @media (min-width: 50rem) {
-  .sidebar-content > .starlight-sidebar-topics {
-    background-color: var(--sl-color-bg-sidebar);
+  :root {
+    /* As tall as the bar with the section being read, which sits beside the
+       first tab on narrower screens, so that their lines meet. */
+    --ml-topic-height: 3rem;
+    --ml-topics-height: calc(3 * var(--ml-topic-height));
+  }
+  .sidebar-pane {
+    inset-block-start: calc(var(--sl-nav-height) + var(--ml-topics-height));
+    border-inline-end-color: var(--sl-color-hairline);
+    background-color: var(--sl-color-bg);
+  }
+  .sidebar-content > ul.starlight-sidebar-topics {
+    position: fixed;
+    inset-block-start: var(--sl-nav-height);
+    inset-inline-start: 0;
+    width: var(--sl-sidebar-width);
+    margin: 0;
+    padding: 0;
+  }
+  /* The list fades out under the tabs as it scrolls, so no row is cut in half.
+     It covers the pane's own padding, so nothing fades before it scrolls. */
+  .sidebar-content > ul.starlight-sidebar-topics::after {
+    content: "";
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline: 0 1rem;
+    height: 1rem;
+    margin: 0;
+    border: 0;
+    background: linear-gradient(var(--sl-color-bg), transparent);
+    pointer-events: none;
+  }
+  .sidebar-content > ul.starlight-sidebar-topics li + li {
+    margin-top: 0;
+  }
+  .sidebar-content > ul.starlight-sidebar-topics a {
+    box-sizing: border-box;
+    height: var(--ml-topic-height);
+    /* The logo's own gap (SiteTitle.astro), so the labels start under its
+       name. */
+    gap: 1rem;
+    padding: 0 1.5rem 0 0;
+    border-block-end: 1px solid var(--sl-color-gray-5);
+    border-inline-end: 1px solid var(--sl-color-hairline);
+    /* Halfway from the header's color to the page's. */
+    background-color: color-mix(
+      in srgb,
+      var(--sl-color-bg-nav),
+      var(--sl-color-bg)
+    );
+    color: var(--sl-color-gray-2);
+  }
+  .sidebar-content > ul.starlight-sidebar-topics a:is(:hover, :focus-visible) {
+    color: var(--sl-color-white);
+  }
+  /* Each icon is in a box as tall as its tab. The line beside it is under the
+     end of the logo's mark, and the icon starts where the mark does. The
+     package fills the current and the hovered icon; `:any-link` makes this
+     strong enough to undo that. */
+  .sidebar-content
+    > ul.starlight-sidebar-topics
+    a:any-link
+    .starlight-sidebar-topics-icon {
+    box-sizing: border-box;
+    flex: none;
+    width: 4rem;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-inline-end: 1px solid var(--sl-color-gray-5);
+    border-radius: 0;
+    background: none;
+    color: inherit;
+  }
+  .sidebar-content > ul.starlight-sidebar-topics a:focus-visible {
+    outline-offset: -3px;
+  }
+  /* No border, not a transparent one: a high-contrast mode would draw it. */
+  .sidebar-content
+    > ul.starlight-sidebar-topics
+    a.starlight-sidebar-topics-current {
+    border-inline-end: 0;
+    background-color: var(--sl-color-bg);
+    color: var(--sl-color-white);
+  }
+  .sidebar-content
+    > ul.starlight-sidebar-topics
+    a.starlight-sidebar-topics-current
+    .starlight-sidebar-topics-icon {
+    color: var(--sl-color-text-accent);
+  }
+}
+/* The line under a page's title runs to the right edge of the page's column and
+   fades out to the left. Starlight's is solid as far as the sidebar, where it
+   would end against the side of the current tab. */
+@media (min-width: 50rem) {
+  :root[data-has-sidebar] .content-panel + .content-panel {
+    border-top: 0;
+    background: linear-gradient(
+        to right,
+        transparent,
+        var(--sl-color-hairline) 50%
+      )
+      top / 100% 1px no-repeat;
+  }
+}
+/* A high-contrast mode drops the page's colours: the fade under the tabs would
+   be a smear, and the line under the title would go. */
+@media (min-width: 50rem) and (forced-colors: active) {
+  .sidebar-content > ul.starlight-sidebar-topics::after {
+    display: none;
+  }
+  :root[data-has-sidebar] .content-panel + .content-panel {
+    border-top: 1px solid;
+    background: none;
   }
 }
 
@@ -182,10 +290,19 @@ h1#_top {
    step stronger). Header.astro's menu, with no sidebar under it, keeps the
    list with icons. */
 @media (max-width: 49.99rem) {
+  /* They stay at the top of the menu while its list scrolls under them: the
+     Rules and API lists are long. The negative margin and padding cover the
+     menu's own top padding, so nothing shows above them. */
   .sidebar-content > .starlight-sidebar-topics {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem;
+    margin-top: -1rem;
+    padding-top: 1rem;
+    background-color: var(--sl-color-black);
   }
   .sidebar-content > ul.starlight-sidebar-topics li + li {
     margin-top: 0;
@@ -249,76 +366,24 @@ h1#_top {
   }
 }
 
-/* Header buttons: Playground and llms.txt (SocialIcons.astro), and Docs
-   beside the search box on pages with no sidebar (Search.astro). Solid,
-   with the search box's corners and no outline. Playground is the main one,
-   in the accent colour. The others are grey: gray-5 in dark mode, a step off
-   the header, with white text at 11.7:1 and the mint icon at 7.2:1; in light
-   mode a fill a step off the header with dark text at 13:1. Their text and
-   icons meet WCAG AA; a labelled button's fill need not stand out, so it is
-   kept quiet. e2e/header-contrast.spec.ts checks these. */
+/* Header buttons: Playground and llms.txt (SocialIcons.astro), and Docs after
+   the search on pages with no sidebar (Search.astro). */
 .header-button {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
   margin: 0;
-  padding: 0.35rem 0.85rem;
-  border: 1px solid transparent;
-  border-radius: 0.5rem;
-  background: var(--sl-color-gray-5);
-  color: var(--sl-color-white);
   font-size: var(--sl-text-sm);
   font-weight: 600;
   line-height: 1.4;
   text-decoration: none;
   white-space: nowrap;
 }
-/* A lighter step on hover: white text at 7:1, the icon at 4.3:1. */
-.header-button:hover {
-  background: var(--sl-color-gray-4);
-  color: var(--sl-color-white);
-}
-:root[data-theme="light"] .header-button {
-  border-color: transparent;
-  background: color-mix(
-    in srgb,
-    var(--sl-color-gray-6),
-    var(--sl-color-gray-5) 35%
-  );
-}
-/* A darker step on hover, kept light enough for the rose icon (3.1:1). */
-:root[data-theme="light"] .header-button:hover {
-  background: color-mix(
-    in srgb,
-    var(--sl-color-gray-6),
-    var(--sl-color-gray-5) 60%
-  );
-}
-.header-button.primary,
-:root[data-theme="light"] .header-button.primary {
-  border-color: transparent;
-  background: var(--sl-color-accent);
-  color: var(--sl-color-text-invert);
-}
-.header-button.primary:hover,
-.header-button.primary[aria-current="page"],
-:root[data-theme="light"] .header-button.primary:hover {
-  background: var(--sl-color-accent-high);
-  color: var(--sl-color-text-invert);
-}
 /* The glyphs' viewBoxes are cropped to their drawing, so the button's
    padding is the whole gap on every side. */
 .header-button svg {
   width: auto;
   height: 0.95rem;
-  color: var(--sl-color-accent-high);
-}
-:root[data-theme="light"] .header-button svg {
-  color: var(--sl-color-accent);
-}
-.header-button.primary svg,
-:root[data-theme="light"] .header-button.primary svg {
-  color: currentColor;
 }
 /* The solid triangle reads heavier than the outlined page, so it is a little
    smaller. */
@@ -333,15 +398,284 @@ h1#_top {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-/* Just above Starlight's 50rem breakpoint the header holds the search box,
-   the buttons, the icons and the theme switch with no room to spare: the
-   buttons drop their glyphs and tighten, so the wordmark stays whole. */
-@media (min-width: 50rem) and (max-width: 56rem) {
+/* In the mobile menu's bottom row they are solid and rounded: Playground, the
+   main one, in the accent colour, and llms.txt grey. */
+@media (max-width: 49.99rem) {
+  .header-button {
+    padding: 0.35rem 0.85rem;
+    /* A high-contrast mode draws it. */
+    border: 1px solid transparent;
+    border-radius: 0.5rem;
+    background: var(--sl-color-gray-5);
+    color: var(--sl-color-white);
+  }
+  .header-button:hover {
+    background: var(--sl-color-gray-4);
+    color: var(--sl-color-white);
+  }
   .header-button svg {
+    color: var(--sl-color-accent-high);
+  }
+  :root[data-theme="light"] .header-button {
+    background: color-mix(
+      in srgb,
+      var(--sl-color-gray-6),
+      var(--sl-color-gray-5) 35%
+    );
+  }
+  :root[data-theme="light"] .header-button:hover {
+    background: color-mix(
+      in srgb,
+      var(--sl-color-gray-6),
+      var(--sl-color-gray-5) 60%
+    );
+  }
+  :root[data-theme="light"] .header-button svg {
+    color: var(--sl-color-accent);
+  }
+  .header-button.primary,
+  :root[data-theme="light"] .header-button.primary {
+    background: var(--sl-color-accent);
+    color: var(--sl-color-text-invert);
+  }
+  .header-button.primary:is(:hover, [aria-current="page"]),
+  :root[data-theme="light"] .header-button.primary:hover {
+    background: var(--sl-color-accent-high);
+    color: var(--sl-color-text-invert);
+  }
+  .header-button.primary svg,
+  :root[data-theme="light"] .header-button.primary svg {
+    color: currentColor;
+  }
+}
+/* The sidebar's edge carries on up through the header, so the logo sits in a
+   box over the sidebar. Only where the sidebar shows: a page without one has
+   nothing for the line to meet, and its search box sits further left. */
+@media screen and (min-width: 50rem) {
+  :root[data-has-sidebar] header.header::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: calc(var(--sl-sidebar-width) - 1px);
+    border-inline-start: 1px solid var(--sl-color-hairline-shade);
+  }
+}
+
+/* Search is an open stretch of the header, from the sidebar's edge to the
+   buttons, with no box of its own: all of it opens the search dialog. On docs
+   pages its icon starts where the page's text does. */
+@media screen and (min-width: 50rem) {
+  /* The button reaches past its own column, so that must not keep a minimum
+     width: just above 72rem it would push the header past the window. */
+  header.header :has(> site-search) {
+    min-width: 0;
+  }
+  header.header button[data-open-modal] {
+    flex: 1 0 auto;
+    width: auto;
+    max-width: none;
+    height: calc(var(--sl-nav-height) - 1px);
+    padding-inline: 1rem;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    outline-offset: -3px;
+  }
+  /* The keyboard shortcut, beside the label instead of at the far end, in the
+     header buttons' grey. */
+  header.header button[data-open-modal] > kbd {
+    margin-inline-start: 0.5rem;
+    background-color: var(--sl-color-gray-5);
+  }
+  :root[data-theme="light"] header.header button[data-open-modal] > kbd {
+    background-color: color-mix(
+      in srgb,
+      var(--sl-color-gray-6),
+      var(--sl-color-gray-5) 35%
+    );
+  }
+  :root[data-has-sidebar] header.header button[data-open-modal] {
+    /* From the sidebar to the page's text, which is where Starlight starts
+       the search box. */
+    --ml-search-lead: var(--sl-content-pad-x);
+    width: calc(100% + var(--ml-search-lead) + var(--sl-nav-gap));
+    margin-inline-start: calc(-1 * var(--ml-search-lead));
+    padding-inline-start: var(--ml-search-lead);
+  }
+}
+/* Beside "On this page" that distance grows with the window, once the text is
+   at its full width. The column's width is Starlight's
+   (`.right-sidebar-container` in TwoColumnContent.astro), worked out from the
+   header: 100cqi is the header without its side padding. */
+@media screen and (min-width: 72rem) {
+  :root[data-has-sidebar][data-has-toc] header.header {
+    --ml-toc-width: max(
+      var(--sl-sidebar-width),
+      50cqi +
+      var(--sl-nav-pad-x) -
+      var(--sl-content-width) /
+      2
+    );
+    container-type: inline-size;
+  }
+  :root[data-has-sidebar][data-has-toc] header.header button[data-open-modal] {
+    --ml-search-lead: max(
+      var(--sl-content-pad-x),
+      100cqi +
+      2 *
+      var(--sl-nav-pad-x) -
+      var(--ml-toc-width) -
+      var(--sl-content-pad-x) -
+      var(--sl-content-width) -
+      var(--sl-sidebar-width)
+    );
+  }
+}
+
+/* The header's right side: the links (Docs where there is no sidebar,
+   Playground, llms.txt, npm and GitHub), then the theme switch, each in a box
+   as tall as the header, behind a line like the one beside the logo. A box has
+   the same space on both sides of what is in it, and the last reaches the
+   window's edge. The mobile menu keeps the rounded buttons above. */
+@media screen and (min-width: 50rem) {
+  header.header {
+    --ml-box-pad: 1.5rem;
+    --ml-link-pad: var(--ml-box-pad);
+    --ml-box-height: calc(var(--sl-nav-height) - 1px);
+    --ml-icon: 1.5rem;
+  }
+  header.header .right-group {
+    gap: 0;
+    height: var(--ml-box-height);
+    margin-inline-end: calc(-1 * var(--sl-nav-pad-x));
+  }
+  header.header .right-group :is(.social-icons, .header-buttons) {
+    gap: 0;
+    align-items: stretch;
+    height: 100%;
+  }
+  header.header .right-group .social-icons::after {
     display: none;
   }
-  .header-button {
-    padding-inline: 0.5rem;
+  header.header :is(.header-button, .icon-link, theme-toggle) {
+    border: 0 solid var(--sl-color-hairline-shade);
+    border-inline-start-width: 1px;
+    border-radius: 0;
+  }
+  header.header .header-button {
+    height: var(--ml-box-height);
+    padding: 0 var(--ml-link-pad);
+  }
+  header.header .right-group .icon-link {
+    align-items: center;
+    margin: 0;
+    padding: 0 var(--ml-box-pad);
+    font-size: 1.25rem;
+  }
+  header.header .right-group theme-toggle {
+    height: 100%;
+  }
+  header.header .right-group theme-toggle button {
+    width: calc(var(--ml-icon) + 2 * var(--ml-box-pad));
+    height: 100%;
+  }
+  header.header .right-group theme-toggle svg {
+    width: var(--ml-icon);
+    height: var(--ml-icon);
+  }
+
+  /* Everything to press looks the same: grey at rest; under the pointer,
+     brighter on a tint that fills its box. */
+  header.header
+    :is(
+      button[data-open-modal],
+      .header-button,
+      .icon-link,
+      theme-toggle button
+    ) {
+    outline-offset: -3px;
+    background: none;
+    color: var(--sl-color-gray-2);
+    transition: color 0.15s, background-color 0.15s;
+  }
+  header.header
+    :is(
+      button[data-open-modal],
+      .header-button,
+      .icon-link,
+      theme-toggle button
+    ):hover {
+    background-color: var(--ml-tint);
+    color: var(--sl-color-white);
+  }
+  /* Playground, the main one, keeps the accent colour, hovered or not. */
+  header.header .header-button.primary:is(:any-link, :hover) {
+    color: var(--sl-color-text-accent);
+  }
+  header.header .header-button[aria-current="page"] {
+    background-color: var(--ml-tint);
+  }
+  header.header {
+    --ml-tint: color-mix(
+      in srgb,
+      var(--sl-color-bg-nav),
+      var(--sl-color-gray-5) 50%
+    );
+  }
+  :root[data-theme="light"] header.header {
+    --ml-tint: var(--sl-color-gray-6);
+  }
+}
+/* As the window narrows, the least needed go first, so what stays keeps its
+   room and its label: npm (the footer has it too), then some of the padding,
+   then the search's shortcut. Pages with no sidebar have the Docs link too, so
+   they start sooner. The widths are measured; e2e/header-divider.spec.ts checks
+   every 16px. */
+@media screen and (min-width: 50rem) and (max-width: 57.99rem) {
+  header.header .right-group .icon-link[href*="npmjs.com"] {
+    display: none;
+  }
+}
+@media screen and (min-width: 50rem) and (max-width: 53.99rem) {
+  header.header {
+    --ml-box-pad: 1rem;
+  }
+}
+@media screen and (min-width: 50rem) and (max-width: 61.99rem) {
+  :root:not([data-has-sidebar])
+    header.header
+    .right-group
+    .icon-link[href*="npmjs.com"] {
+    display: none;
+  }
+}
+@media screen and (min-width: 50rem) and (max-width: 57.99rem) {
+  :root:not([data-has-sidebar]) header.header {
+    --ml-box-pad: 1rem;
+  }
+}
+@media screen and (min-width: 50rem) and (max-width: 52.99rem) {
+  :root:not([data-has-sidebar]) header.header button[data-open-modal] > kbd {
+    display: none;
+  }
+}
+/* Beside "On this page" the header divides as the page does: the links end
+   where the text does, and the theme switch's box is over that column, its
+   icon over the column's heading. */
+@media screen and (min-width: 72rem) {
+  :root[data-has-sidebar][data-has-toc] header.header theme-toggle {
+    /* Less the space inside the icon's edge. */
+    --ml-box-pad: calc(var(--sl-content-pad-x) - 0.125rem);
+    width: var(--ml-toc-width);
+  }
+  .right-sidebar {
+    --sl-sidebar-pad-x: var(--sl-content-pad-x);
+  }
+}
+/* Where that column first appears, the links are a few pixels short. */
+@media screen and (min-width: 72rem) and (max-width: 73.49rem) {
+  :root[data-has-sidebar][data-has-toc] header.header {
+    --ml-link-pad: 1.25rem;
   }
 }
 
