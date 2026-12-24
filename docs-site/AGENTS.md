@@ -139,11 +139,17 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `--ml-topics-height` counts three topics; change it if you add one. Their
   labels line up under the logo's name. Each icon is in a box of its own, with
   the line beside it under the end of the logo's mark. On a phone they are a
-  row of pills, sticky at the top of the menu. `sidebar-current.ts` allows for
-  them when it decides whether a link is in view.
+  row of pills, sticky at the top of the menu.
+- **The sidebar's list is rows from edge to edge** (`.top-level` in
+  `src/styles/site.css`), to match the tabs: a section's title is a shaded row
+  between lines, sticky from 50rem up while its links scroll, and the current
+  page's row is tinted with a bar at its start. `e2e/sidebar-list.spec.ts`
+  checks it.
   `e2e/sidebar-tabs.spec.ts` checks all of this.
 - **The sidebar scrolls to the current page's link** when that link is out of
-  view (`src/sidebar-current.ts`, an inline script in Starlight's `head`).
+  view (`src/sidebar-current.ts`, an inline script in Starlight's `head`). It
+  allows for what covers the list: the topics on a phone, and the section's
+  sticky title.
   Starlight opens the right groups by itself but restores the last scroll
   position, which hides a link far down the list. To change a page's
   examples, edit `packages/core/src/rule-examples/`, rebuild core and restart

@@ -23,7 +23,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const at = link.getBoundingClientRect();
   // The topics sit above the list, and on a phone cover the top of the pane.
   const pinned = pane.querySelector('.starlight-sidebar-topics');
-  const top = pinned ? pinned.getBoundingClientRect().bottom : box.top;
+  let top = pinned ? pinned.getBoundingClientRect().bottom : box.top;
+  // So does the title of the link's section, where it is sticky.
+  const title = link.closest('.top-level > li')?.querySelector('summary');
+  if (title && getComputedStyle(title).position === 'sticky') top += title.offsetHeight;
   if (at.top >= top && at.bottom <= box.bottom) return;
   pane.scrollTop += at.top - top - (box.bottom - top - at.height) / 2;
 });

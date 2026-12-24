@@ -184,18 +184,9 @@ h1#_top {
     margin: 0;
     padding: 0;
   }
-  /* The list fades out under the tabs as it scrolls, so no row is cut in half.
-     It covers the pane's own padding, so nothing fades before it scrolls. */
+  /* The package's line under the list: the last tab has its own. */
   .sidebar-content > ul.starlight-sidebar-topics::after {
-    content: "";
-    position: absolute;
-    inset-block-start: 100%;
-    inset-inline: 0 1rem;
-    height: 1rem;
-    margin: 0;
-    border: 0;
-    background: linear-gradient(var(--sl-color-bg), transparent);
-    pointer-events: none;
+    display: none;
   }
   .sidebar-content > ul.starlight-sidebar-topics li + li {
     margin-top: 0;
@@ -271,15 +262,107 @@ h1#_top {
       top / 100% 1px no-repeat;
   }
 }
-/* A high-contrast mode drops the page's colours: the fade under the tabs would
-   be a smear, and the line under the title would go. */
+/* A high-contrast mode drops the page's colours, and that line with them. */
 @media (min-width: 50rem) and (forced-colors: active) {
-  .sidebar-content > ul.starlight-sidebar-topics::after {
-    display: none;
-  }
   :root[data-has-sidebar] .content-panel + .content-panel {
     border-top: 1px solid;
     background: none;
+  }
+}
+
+/* The list under the topics is rows from edge to edge, like the tabs: each
+   section's title is a shaded row between lines, its links are plain rows, and
+   the current page's is tinted with a bar at its start. Everything starts under
+   the logo's mark. Starlight's tree lines and rounded current link are gone. */
+.sidebar-content {
+  --ml-row-pad: var(--sl-sidebar-pad-x);
+  --ml-row-shade: color-mix(in srgb, var(--sl-color-bg-nav), var(--sl-color-bg));
+  gap: 0;
+  padding-block-start: 0;
+}
+@media (min-width: 50rem) {
+  .sidebar-content {
+    --ml-row-pad: 1.5rem;
+  }
+}
+.sidebar-content .top-level {
+  margin-inline: calc(-1 * var(--sl-sidebar-pad-x));
+  border-block-end: 1px solid var(--sl-color-gray-5);
+}
+.sidebar-content .top-level > li + li {
+  margin-top: 0;
+  border-block-start: 1px solid var(--sl-color-gray-5);
+}
+.sidebar-content .top-level ul li {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.sidebar-content .top-level :is(a, summary) {
+  padding: 0.4rem var(--ml-row-pad);
+  border-radius: 0;
+}
+.sidebar-content .top-level :is(a, summary):focus-visible {
+  outline-offset: -3px;
+}
+.sidebar-content .top-level > li > a,
+.sidebar-content .top-level > li > details > summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+.sidebar-content .top-level > li > details > summary {
+  background-color: var(--ml-row-shade);
+}
+.sidebar-content .top-level a:hover,
+.sidebar-content .top-level li > details > summary:hover {
+  background-color: color-mix(
+    in srgb,
+    var(--sl-color-bg),
+    var(--sl-color-gray-5) 35%
+  );
+}
+.sidebar-content .top-level > li > details[open] > summary {
+  border-block-end: 1px solid var(--sl-color-gray-5);
+}
+.sidebar-content .top-level > li > details > ul {
+  padding-block: 0.5rem;
+}
+/* A group inside a section (the Core API's): a plain row, its links a step in. */
+.sidebar-content .top-level ul .large {
+  font-size: var(--sl-text-sm);
+}
+.sidebar-content .top-level ul ul :is(a, summary) {
+  padding-inline-start: calc(var(--ml-row-pad) + 1rem);
+}
+/* A border, not a shadow, so that a high-contrast mode draws it. */
+.sidebar-content .top-level [aria-current="page"],
+.sidebar-content .top-level [aria-current="page"]:hover {
+  border-inline-start: 3px solid var(--sl-color-text-accent);
+  padding-inline-start: calc(var(--ml-row-pad) - 3px);
+  background-color: color-mix(
+    in srgb,
+    var(--sl-color-bg),
+    var(--sl-color-accent) 14%
+  );
+  color: var(--sl-color-text-accent);
+}
+.sidebar-content .top-level ul ul [aria-current="page"] {
+  padding-inline-start: calc(var(--ml-row-pad) + 1rem - 3px);
+}
+/* A section's title stays in view while its links scroll: the Rules lists are
+   long. The pane's padding keeps a focused link out from under it. */
+@media (min-width: 50rem) {
+  .sidebar-pane {
+    scroll-padding-block-start: 3.25rem;
+  }
+  .sidebar-content .top-level > li > details > summary {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    /* Over the line above it, and over the hairline of list that rounding can
+       leave there on a display whose pixel ratio is not whole. */
+    box-shadow: 0 -1px var(--sl-color-gray-5);
   }
 }
 
@@ -291,8 +374,8 @@ h1#_top {
    list with icons. */
 @media (max-width: 49.99rem) {
   /* They stay at the top of the menu while its list scrolls under them: the
-     Rules and API lists are long. The negative margin and padding cover the
-     menu's own top padding, so nothing shows above them. */
+     Rules and API lists are long. The negative margin carries them to the
+     menu's edges, as wide as the rows that pass under them. */
   .sidebar-content > .starlight-sidebar-topics {
     position: sticky;
     top: 0;
@@ -300,15 +383,16 @@ h1#_top {
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem;
-    margin-top: -1rem;
-    padding-top: 1rem;
+    margin-inline: calc(-1 * var(--sl-sidebar-pad-x));
+    padding: 1rem var(--sl-sidebar-pad-x);
+    border-block-end: 1px solid var(--sl-color-gray-5);
     background-color: var(--sl-color-black);
   }
   .sidebar-content > ul.starlight-sidebar-topics li + li {
     margin-top: 0;
   }
-  .sidebar-content > .starlight-sidebar-topics::after {
-    flex-basis: 100%;
+  .sidebar-content > ul.starlight-sidebar-topics::after {
+    display: none;
   }
   .sidebar-content > .starlight-sidebar-topics a {
     padding: 0.35rem 0.75rem;
