@@ -601,6 +601,226 @@ h1#_top {
   }
 }
 
+/* The search dialog follows the header and the sidebar: rows from edge to edge
+   on hairlines, not boxes in a box. The search field is its top row and stays
+   put while the results scroll under it; "Load more results" is the last row.
+   The results keep Starlight's look, but for the matched words. The markup is
+   Pagefind's, and its styles and Starlight's sit in a cascade layer, so these
+   win. */
+site-search dialog {
+  --ml-search-row: 3.5rem;
+  --ml-search-pad: 1rem;
+  overflow: hidden;
+}
+/* The frame scrolls in Starlight; here only the results do, so everything
+   between the two has to be able to shrink. */
+site-search .dialog-frame {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+site-search
+  :is(.search-container, #starlight__search, .pagefind-ui, .pagefind-ui__form) {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  /* But not past the field's row and the line's pixel. That keeps the list below
+     off the field in a short window, and in place before Pagefind draws the
+     field, which waits until the browser is idle. */
+  min-height: calc(var(--ml-search-row) + 1px);
+}
+#starlight__search .pagefind-ui__search-input {
+  flex: none;
+  height: var(--ml-search-row);
+  padding-inline-start: calc(var(--ml-search-pad) + 2rem);
+  outline: none;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: var(--sl-text-lg);
+}
+/* Only a high-contrast mode draws it: elsewhere the caret and the line below
+   show the focus. */
+#starlight__search .pagefind-ui__search-input:focus {
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+}
+#starlight__search .pagefind-ui__form::before {
+  top: calc((var(--ml-search-row) - 1.125rem) / 2);
+  inset-inline-start: var(--ml-search-pad);
+  width: 1.125rem;
+  height: 1.125rem;
+  background-color: var(--sl-color-gray-3);
+}
+/* The line under the field, across the whole dialog: on a phone the field ends
+   at the Cancel button. */
+#starlight__search .pagefind-ui__form::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: var(--ml-search-row);
+  border-block-start: 1px solid var(--sl-color-gray-5);
+}
+#starlight__search
+  .pagefind-ui__form:has(.pagefind-ui__search-input:focus)::after {
+  border-color: var(--sl-color-accent);
+}
+#starlight__search .pagefind-ui__search-clear {
+  top: 0;
+  width: var(--ml-search-row);
+  height: var(--ml-search-row);
+  border-radius: 0;
+}
+/* Pagefind only makes it transparent while the field is empty, which leaves an
+   invisible stop for the Tab key. */
+#starlight__search .pagefind-ui__search-clear.pagefind-ui__suppressed {
+  visibility: hidden;
+}
+#starlight__search .pagefind-ui__search-clear::before {
+  mask-size: 1.125rem;
+  background-color: var(--sl-color-gray-3);
+}
+#starlight__search .pagefind-ui__search-clear:hover::before {
+  background-color: var(--sl-color-white);
+}
+site-search button[data-close-modal] {
+  height: var(--ml-search-row);
+  /* Less at the start, or it would cover the edge of the clear button. */
+  padding-inline: 0.5rem var(--ml-search-pad);
+}
+#starlight__search .pagefind-ui__drawer {
+  min-height: 0;
+  margin-block-start: 1px;
+  padding-inline: var(--ml-search-pad);
+  overflow-y: auto;
+}
+#starlight__search .pagefind-ui__results-area {
+  margin-block-start: 0;
+}
+#starlight__search .pagefind-ui__message {
+  height: auto;
+  padding-block: 0.875rem;
+  font-size: var(--sl-text-sm);
+  font-weight: 400;
+}
+/* The words that matched, as if marked with a highlighter: Starlight sets them
+   in bold only, in the same grey as the text around them. */
+#starlight__search mark {
+  padding-inline: 0.15em;
+  border-radius: 0.2em;
+  background-color: color-mix(in srgb, var(--sl-color-accent) 30%, transparent);
+  color: var(--sl-color-white);
+}
+#starlight__search .pagefind-ui__results {
+  padding-block-end: var(--ml-search-pad);
+}
+#starlight__search .pagefind-ui__button {
+  display: block;
+  width: calc(100% + 2 * var(--ml-search-pad));
+  height: 3rem;
+  margin-block-start: 0;
+  margin-inline: calc(-1 * var(--ml-search-pad));
+  outline-offset: var(--sl-outline-offset-inside);
+  border: 0;
+  border-block-start: 1px solid var(--sl-color-gray-5);
+  border-radius: 0;
+  background: none;
+  color: var(--sl-color-gray-2);
+  font-size: var(--sl-text-sm);
+  font-weight: 600;
+  transition: color 0.15s, background-color 0.15s;
+}
+#starlight__search .pagefind-ui__button:hover {
+  background-color: var(--ml-fill);
+  color: var(--sl-color-white);
+}
+#starlight__search .pagefind-ui__search-clear:focus-visible {
+  outline-offset: var(--sl-outline-offset-inside);
+}
+/* Before a search: a few pages to start from (Search.astro), drawn like a
+   result. Pagefind hides its drawer until something is typed. */
+site-search .search-start {
+  min-height: 0;
+  margin-block-start: 1px;
+  padding: 0 var(--ml-search-pad) var(--ml-search-pad);
+  overflow-y: auto;
+}
+site-search
+  .search-container:has(.pagefind-ui__drawer:not(.pagefind-ui__hidden))
+  ~ .search-start {
+  display: none;
+}
+site-search .search-start p {
+  padding-block: 0.875rem;
+  color: var(--sl-color-gray-2);
+  font-size: var(--sl-text-sm);
+}
+site-search .search-start ul {
+  display: grid;
+  gap: 1px;
+  padding: 0;
+  list-style: none;
+}
+site-search .search-start li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.5rem 1fr;
+  align-items: center;
+  column-gap: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  background-color: var(--sl-color-black);
+}
+site-search .search-start li:first-child {
+  border-radius: 0.25rem 0.25rem 0 0;
+}
+site-search .search-start li:last-child {
+  border-radius: 0 0 0.25rem 0.25rem;
+}
+site-search .search-start svg {
+  grid-row: span 2;
+  justify-self: center;
+  color: var(--sl-color-gray-3);
+  font-size: 1.25rem;
+}
+site-search .search-start a {
+  outline: none;
+  color: var(--sl-color-white);
+  font-weight: 600;
+  text-decoration: none;
+}
+/* The whole row is the link. */
+site-search .search-start a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+site-search .search-start span {
+  color: var(--sl-color-gray-2);
+  font-size: var(--sl-text-sm);
+}
+site-search .search-start li:is(:hover, :focus-within) {
+  outline: 1px solid var(--sl-color-accent-high);
+}
+site-search .search-start li:focus-within {
+  background-color: var(--sl-color-accent-low);
+}
+@media (min-width: 50rem) {
+  site-search dialog {
+    --ml-search-pad: 1.5rem;
+    /* As tall as what is in it. */
+    min-height: 0;
+  }
+  /* While it searches, Pagefind takes the results out and shows one line. Full
+     height until they are back, or the dialog would flash small at each new
+     query. */
+  site-search
+    dialog:has(.pagefind-ui__drawer:not(.pagefind-ui__hidden)):not(
+      :has(.pagefind-ui__results)
+    ) {
+    height: calc(100% - 8rem);
+  }
+}
+
 /* The header's right side: the links (Docs where there is no sidebar,
    Playground, llms.txt, npm and GitHub), then the theme switch, each in a box
    as tall as the header, behind a line like the one beside the logo. A box has
@@ -660,8 +880,8 @@ h1#_top {
     height: var(--ml-icon);
   }
 
-  /* Everything to press looks the same: grey at rest; under the pointer,
-     brighter on a tint that fills its box. */
+  /* Everything to press is grey at rest and brighter under the pointer, on a
+     tint that fills its box. */
   header.header
     :is(
       button[data-open-modal],
@@ -681,8 +901,12 @@ h1#_top {
       .icon-link,
       theme-toggle button
     ):hover {
-    background-color: var(--ml-tint);
     color: var(--sl-color-white);
+  }
+  /* Not the theme switch: beside "On this page" its box is as wide as that
+     column, too much to light up for one icon. Only the icon brightens. */
+  header.header :is(button[data-open-modal], .header-button, .icon-link):hover {
+    background-color: var(--ml-tint);
   }
   /* Playground, the main one, keeps the accent colour, hovered or not. */
   header.header .header-button.primary:any-link {
