@@ -903,8 +903,7 @@ site-search .search-start li:focus-within {
     ):hover {
     color: var(--sl-color-white);
   }
-  /* Not the theme switch: beside "On this page" its box is as wide as that
-     column, too much to light up for one icon. Only the icon brightens. */
+  /* Not the theme switch: only its icon brightens. */
   header.header :is(button[data-open-modal], .header-button, .icon-link):hover {
     background-color: var(--ml-tint);
   }
@@ -960,13 +959,6 @@ site-search .search-start li:focus-within {
     /* Less the space inside the icon's edge. */
     --ml-box-pad: calc(var(--sl-content-pad-x) - 0.125rem);
     width: var(--ml-toc-width);
-  }
-  /* The whole box is the switch, with its icon at the start. */
-  :root[data-has-sidebar][data-has-toc] header.header theme-toggle button {
-    width: 100%;
-  }
-  :root[data-has-sidebar][data-has-toc] header.header theme-toggle svg {
-    left: calc(var(--ml-box-pad) + var(--ml-icon) / 2);
   }
   .right-sidebar {
     --sl-sidebar-pad-x: var(--sl-content-pad-x);

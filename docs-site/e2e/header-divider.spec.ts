@@ -119,8 +119,10 @@ for (const width of [1152, 1280, 1920]) {
     expect(github.x + github.width).toBeCloseTo(text.x + text.width, 0);
     expect(theme.x).toBeCloseTo(toc.x, 0);
     expect(theme.x + theme.width).toBeCloseTo(width, 0);
-    // All of the theme switch's box can be pressed, not only its icon.
-    expect(button.width).toBeCloseTo(theme.width - 1, 0);
+    // Only the icon and the padding around it can be pressed, not the whole
+    // column's width.
+    expect(button.x).toBeCloseTo(theme.x + 1, 0);
+    expect(button.width).toBeLessThan(80);
     expect(Math.abs(sun.x - heading.x)).toBeLessThanOrEqual(3);
   });
 }
