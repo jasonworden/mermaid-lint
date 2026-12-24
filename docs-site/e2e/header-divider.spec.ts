@@ -107,11 +107,21 @@ for (const width of [1152, 1280, 1920]) {
       .locator('header .right-group theme-toggle')
       .boundingBox();
     const toc = await page.locator('.right-sidebar').boundingBox();
-    if (!text || !github || !theme || !toc)
+    const button = await page
+      .locator('header .right-group theme-toggle button')
+      .boundingBox();
+    const sun = await page
+      .locator('header .right-group theme-toggle .sun')
+      .boundingBox();
+    const heading = await page.locator('.right-sidebar h2').boundingBox();
+    if (!text || !github || !theme || !toc || !button || !sun || !heading)
       throw new Error('header or page not drawn');
     expect(github.x + github.width).toBeCloseTo(text.x + text.width, 0);
     expect(theme.x).toBeCloseTo(toc.x, 0);
     expect(theme.x + theme.width).toBeCloseTo(width, 0);
+    // All of the theme switch's box can be pressed, not only its icon.
+    expect(button.width).toBeCloseTo(theme.width - 1, 0);
+    expect(Math.abs(sun.x - heading.x)).toBeLessThanOrEqual(3);
   });
 }
 
@@ -135,6 +145,9 @@ for (const width of [800, 900, 1152, 1280]) {
         const rect = await box.boundingBox();
         expect(rect?.y, path).toBe(0);
         expect(rect?.height, path).toBe((header?.height ?? 0) - 1);
+        // Over "On this page" the theme switch is as wide as the column.
+        const isSwitch = (await box.getAttribute('role')) === 'switch';
+        if (isSwitch && path === DOCS && width >= 1152) continue;
         const [start, end] = await box.evaluate((el) => {
           const { left, right } = el.getBoundingClientRect();
           // Its icon and its own text; the screen reader's label is in a <span>.

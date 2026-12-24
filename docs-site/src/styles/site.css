@@ -37,6 +37,27 @@
   --ml-color-quiet-on-nav: var(--sl-color-gray-3);
 }
 
+/* Shared by the header, the sidebar and the phone menu: the shade of a row,
+   halfway from the header's colour to the page's, and the grey of a filled
+   button, tab or key. */
+:root {
+  --ml-shade: color-mix(in srgb, var(--sl-color-bg-nav), var(--sl-color-bg));
+  --ml-fill: var(--sl-color-gray-5);
+  --ml-fill-hover: var(--sl-color-gray-4);
+}
+:root[data-theme="light"] {
+  --ml-fill: color-mix(
+    in srgb,
+    var(--sl-color-gray-6),
+    var(--sl-color-gray-5) 35%
+  );
+  --ml-fill-hover: color-mix(
+    in srgb,
+    var(--sl-color-gray-6),
+    var(--sl-color-gray-5) 60%
+  );
+}
+
 /* Mermaid figures: astro-mermaid-kit's stylesheet styles them, with the
    --mermaid-* colours it writes out for both themes. These rules keep this
    site's look where it differs. What sits behind a diagram is Starlight's page
@@ -164,6 +185,13 @@ h1#_top {
    They are fixed above the sidebar's scrolling pane, which starts below them,
    so they never scroll away and no scrollbar runs beside them.
    --ml-topics-height is the three of them; a fourth needs it changed. */
+.sidebar-content > ul.starlight-sidebar-topics li + li {
+  margin-top: 0;
+}
+/* The package's line under the topics: they have their own. */
+.sidebar-content > ul.starlight-sidebar-topics::after {
+  display: none;
+}
 @media (min-width: 50rem) {
   :root {
     /* As tall as the bar with the section being read, which sits beside the
@@ -184,13 +212,6 @@ h1#_top {
     margin: 0;
     padding: 0;
   }
-  /* The package's line under the list: the last tab has its own. */
-  .sidebar-content > ul.starlight-sidebar-topics::after {
-    display: none;
-  }
-  .sidebar-content > ul.starlight-sidebar-topics li + li {
-    margin-top: 0;
-  }
   .sidebar-content > ul.starlight-sidebar-topics a {
     box-sizing: border-box;
     height: var(--ml-topic-height);
@@ -200,12 +221,7 @@ h1#_top {
     padding: 0 1.5rem 0 0;
     border-block-end: 1px solid var(--sl-color-gray-5);
     border-inline-end: 1px solid var(--sl-color-hairline);
-    /* Halfway from the header's color to the page's. */
-    background-color: color-mix(
-      in srgb,
-      var(--sl-color-bg-nav),
-      var(--sl-color-bg)
-    );
+    background-color: var(--ml-shade);
     color: var(--sl-color-gray-2);
   }
   .sidebar-content > ul.starlight-sidebar-topics a:is(:hover, :focus-visible) {
@@ -231,7 +247,7 @@ h1#_top {
     color: inherit;
   }
   .sidebar-content > ul.starlight-sidebar-topics a:focus-visible {
-    outline-offset: -3px;
+    outline-offset: var(--sl-outline-offset-inside);
   }
   /* No border, not a transparent one: a high-contrast mode would draw it. */
   .sidebar-content
@@ -275,8 +291,9 @@ h1#_top {
    the current page's is tinted with a bar at its start. Everything starts under
    the logo's mark. Starlight's tree lines and rounded current link are gone. */
 .sidebar-content {
+  /* Before and after what is in a row. */
+  --ml-row-start: var(--ml-row-pad);
   --ml-row-pad: var(--sl-sidebar-pad-x);
-  --ml-row-shade: color-mix(in srgb, var(--sl-color-bg-nav), var(--sl-color-bg));
   gap: 0;
   padding-block-start: 0;
 }
@@ -304,11 +321,12 @@ h1#_top {
   border: 0;
 }
 .sidebar-content .top-level :is(a, summary) {
-  padding: 0.4rem var(--ml-row-pad);
+  padding-block: 0.4rem;
+  padding-inline: var(--ml-row-start) var(--ml-row-pad);
   border-radius: 0;
 }
 .sidebar-content .top-level :is(a, summary):focus-visible {
-  outline-offset: -3px;
+  outline-offset: var(--sl-outline-offset-inside);
 }
 .sidebar-content .top-level > li > a,
 .sidebar-content .top-level > li > details > summary {
@@ -317,10 +335,10 @@ h1#_top {
   min-height: 2.75rem;
 }
 .sidebar-content .top-level > li > details > summary {
-  background-color: var(--ml-row-shade);
+  background-color: var(--ml-shade);
 }
 .sidebar-content .top-level a:hover,
-.sidebar-content .top-level li > details > summary:hover {
+.sidebar-content .top-level summary:hover {
   background-color: color-mix(
     in srgb,
     var(--sl-color-bg),
@@ -337,23 +355,20 @@ h1#_top {
 .sidebar-content .top-level ul .large {
   font-size: var(--sl-text-base);
 }
-.sidebar-content .top-level ul ul :is(a, summary) {
-  padding-inline-start: calc(var(--ml-row-pad) + 1rem);
+.sidebar-content .top-level ul ul {
+  --ml-row-start: calc(var(--ml-row-pad) + 1rem);
 }
 /* A border, not a shadow, so that a high-contrast mode draws it. */
 .sidebar-content .top-level [aria-current="page"],
 .sidebar-content .top-level [aria-current="page"]:hover {
   border-inline-start: 3px solid var(--sl-color-text-accent);
-  padding-inline-start: calc(var(--ml-row-pad) - 3px);
+  padding-inline-start: calc(var(--ml-row-start) - 3px);
   background-color: color-mix(
     in srgb,
     var(--sl-color-bg),
     var(--sl-color-accent) 14%
   );
   color: var(--sl-color-text-accent);
-}
-.sidebar-content .top-level ul ul [aria-current="page"] {
-  padding-inline-start: calc(var(--ml-row-pad) + 1rem - 3px);
 }
 /* A section's title stays in view while its links scroll: the Rules lists are
    long. The pane's padding keeps a focused link out from under it. */
@@ -396,12 +411,6 @@ h1#_top {
     border-block-end: 1px solid var(--sl-color-gray-5);
     background-color: var(--sl-color-black);
   }
-  .sidebar-content > ul.starlight-sidebar-topics li + li {
-    margin-top: 0;
-  }
-  .sidebar-content > ul.starlight-sidebar-topics::after {
-    display: none;
-  }
   .sidebar-content > .starlight-sidebar-topics a {
     padding: 0.35rem 0.75rem;
     border-radius: 0.5rem;
@@ -411,21 +420,11 @@ h1#_top {
   .sidebar-content > .starlight-sidebar-topics a:is(:hover, :focus-visible) {
     color: var(--sl-color-white);
   }
+  /* `:any-link` makes it stronger than the package's own colour. */
   .sidebar-content
     > .starlight-sidebar-topics
-    a.starlight-sidebar-topics-current {
-    background: var(--sl-color-gray-5);
-    color: var(--sl-color-white);
-  }
-  :root[data-theme="light"]
-    .sidebar-content
-    > .starlight-sidebar-topics
-    a.starlight-sidebar-topics-current {
-    background: color-mix(
-      in srgb,
-      var(--sl-color-gray-6),
-      var(--sl-color-gray-5) 35%
-    );
+    a.starlight-sidebar-topics-current:any-link {
+    background: var(--ml-fill);
     color: var(--sl-color-white);
   }
   .sidebar-content > .starlight-sidebar-topics .starlight-sidebar-topics-icon {
@@ -433,8 +432,8 @@ h1#_top {
   }
 }
 
-/* On a phone, the menu's last row (Playground, llms.txt, GitHub, npm and the
-   theme switch) stays pinned to the bottom of the pane, as on Mintlify's
+/* On a phone, the menu's last row (Playground, llms.txt and the theme switch)
+   stays pinned to the bottom of the pane, as on Mintlify's
    docs, instead of coming after the whole sidebar. Starlight wraps it in a
    div in the docs pages' menu; Header.astro's menu has it bare. */
 @media (max-width: 49.99rem) {
@@ -445,6 +444,11 @@ h1#_top {
     z-index: 1;
     margin-top: auto;
     background-color: var(--sl-color-black);
+  }
+  /* As wide as the rows that scroll under it. */
+  .sidebar-content > :has(> .mobile-preferences) {
+    margin-inline: calc(-1 * var(--sl-sidebar-pad-x));
+    padding-inline: var(--sl-sidebar-pad-x);
   }
   /* One centred row: Starlight pads the buttons' wrapper and not the theme
      switch, which then sits high. The padding below clears a phone's home
@@ -498,42 +502,24 @@ h1#_top {
     /* A high-contrast mode draws it. */
     border: 1px solid transparent;
     border-radius: 0.5rem;
-    background: var(--sl-color-gray-5);
+    background: var(--ml-fill);
     color: var(--sl-color-white);
   }
   .header-button:hover {
-    background: var(--sl-color-gray-4);
-    color: var(--sl-color-white);
+    background: var(--ml-fill-hover);
   }
   .header-button svg {
     color: var(--sl-color-accent-high);
   }
-  :root[data-theme="light"] .header-button {
-    background: color-mix(
-      in srgb,
-      var(--sl-color-gray-6),
-      var(--sl-color-gray-5) 35%
-    );
-  }
-  :root[data-theme="light"] .header-button:hover {
-    background: color-mix(
-      in srgb,
-      var(--sl-color-gray-6),
-      var(--sl-color-gray-5) 60%
-    );
-  }
   :root[data-theme="light"] .header-button svg {
     color: var(--sl-color-accent);
   }
-  .header-button.primary,
-  :root[data-theme="light"] .header-button.primary {
+  .header-button.primary {
     background: var(--sl-color-accent);
     color: var(--sl-color-text-invert);
   }
-  .header-button.primary:is(:hover, [aria-current="page"]),
-  :root[data-theme="light"] .header-button.primary:hover {
+  .header-button.primary:is(:hover, [aria-current="page"]) {
     background: var(--sl-color-accent-high);
-    color: var(--sl-color-text-invert);
   }
   .header-button.primary svg,
   :root[data-theme="light"] .header-button.primary svg {
@@ -570,21 +556,12 @@ h1#_top {
     padding-inline: 1rem;
     border: 0;
     border-radius: 0;
-    background: none;
-    outline-offset: -3px;
   }
   /* The keyboard shortcut, beside the label instead of at the far end, in the
      header buttons' grey. */
   header.header button[data-open-modal] > kbd {
     margin-inline-start: 0.5rem;
-    background-color: var(--sl-color-gray-5);
-  }
-  :root[data-theme="light"] header.header button[data-open-modal] > kbd {
-    background-color: color-mix(
-      in srgb,
-      var(--sl-color-gray-6),
-      var(--sl-color-gray-5) 35%
-    );
+    background-color: var(--ml-fill);
   }
   :root[data-has-sidebar] header.header button[data-open-modal] {
     /* From the sidebar to the page's text, which is where Starlight starts
@@ -635,6 +612,14 @@ h1#_top {
     --ml-link-pad: var(--ml-box-pad);
     --ml-box-height: calc(var(--sl-nav-height) - 1px);
     --ml-icon: 1.5rem;
+    --ml-tint: color-mix(
+      in srgb,
+      var(--sl-color-bg-nav),
+      var(--sl-color-gray-5) 50%
+    );
+  }
+  :root[data-theme="light"] header.header {
+    --ml-tint: var(--sl-color-gray-6);
   }
   header.header .right-group {
     gap: 0;
@@ -650,8 +635,7 @@ h1#_top {
     display: none;
   }
   header.header :is(.header-button, .icon-link, theme-toggle) {
-    border: 0 solid var(--sl-color-hairline-shade);
-    border-inline-start-width: 1px;
+    border-inline-start: 1px solid var(--sl-color-hairline-shade);
     border-radius: 0;
   }
   header.header .header-button {
@@ -685,7 +669,7 @@ h1#_top {
       .icon-link,
       theme-toggle button
     ) {
-    outline-offset: -3px;
+    outline-offset: var(--sl-outline-offset-inside);
     background: none;
     color: var(--sl-color-gray-2);
     transition: color 0.15s, background-color 0.15s;
@@ -701,21 +685,11 @@ h1#_top {
     color: var(--sl-color-white);
   }
   /* Playground, the main one, keeps the accent colour, hovered or not. */
-  header.header .header-button.primary:is(:any-link, :hover) {
+  header.header .header-button.primary:any-link {
     color: var(--sl-color-text-accent);
   }
   header.header .header-button[aria-current="page"] {
     background-color: var(--ml-tint);
-  }
-  header.header {
-    --ml-tint: color-mix(
-      in srgb,
-      var(--sl-color-bg-nav),
-      var(--sl-color-gray-5) 50%
-    );
-  }
-  :root[data-theme="light"] header.header {
-    --ml-tint: var(--sl-color-gray-6);
   }
 }
 /* As the window narrows, the least needed go first, so what stays keeps its
@@ -726,6 +700,9 @@ h1#_top {
 @media screen and (min-width: 50rem) and (max-width: 58.99rem) {
   header.header .right-group .icon-link[href*="npmjs.com"] {
     display: none;
+  }
+  :root:not([data-has-sidebar]) header.header {
+    --ml-box-pad: 1rem;
   }
 }
 @media screen and (min-width: 50rem) and (max-width: 54.99rem) {
@@ -739,11 +716,6 @@ h1#_top {
     .right-group
     .icon-link[href*="npmjs.com"] {
     display: none;
-  }
-}
-@media screen and (min-width: 50rem) and (max-width: 58.99rem) {
-  :root:not([data-has-sidebar]) header.header {
-    --ml-box-pad: 1rem;
   }
 }
 @media screen and (min-width: 50rem) and (max-width: 53.99rem) {
@@ -764,6 +736,13 @@ h1#_top {
     /* Less the space inside the icon's edge. */
     --ml-box-pad: calc(var(--sl-content-pad-x) - 0.125rem);
     width: var(--ml-toc-width);
+  }
+  /* The whole box is the switch, with its icon at the start. */
+  :root[data-has-sidebar][data-has-toc] header.header theme-toggle button {
+    width: 100%;
+  }
+  :root[data-has-sidebar][data-has-toc] header.header theme-toggle svg {
+    left: calc(var(--ml-box-pad) + var(--ml-icon) / 2);
   }
   .right-sidebar {
     --sl-sidebar-pad-x: var(--sl-content-pad-x);
@@ -786,6 +765,8 @@ h1#_top {
   gap: 0.2rem;
 }
 .sidebar-content .sl-badge {
+  /* Beside a label that wraps, too. */
+  flex-shrink: 0;
   font-family: var(--__sl-font);
   font-size: 0.6875rem;
   font-weight: 600;

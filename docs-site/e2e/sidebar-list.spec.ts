@@ -68,12 +68,14 @@ test("a focused link is not left under its section's title", async ({
   });
   // Back up to a link that has scrolled away.
   await links.nth(8).focus();
-  for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+Tab');
-  await expect(links.nth(2)).toBeFocused();
   const title = await boxOf(section.locator('summary').first());
-  expect((await boxOf(links.nth(2))).y).toBeGreaterThanOrEqual(
-    title.y + title.height,
-  );
+  for (let i = 7; i >= 0; i--) {
+    await page.keyboard.press('Shift+Tab');
+    await expect(links.nth(i)).toBeFocused();
+    expect((await boxOf(links.nth(i))).y, `link ${i}`).toBeGreaterThanOrEqual(
+      title.y + title.height,
+    );
+  }
 });
 
 test("opening a page far down the list shows its link below the section's title", async ({
@@ -84,6 +86,23 @@ test("opening a page far down the list shows its link below the section's title"
   const last = page.locator('.sidebar-content .top-level ul a').last();
   await page.goto((await last.getAttribute('href')) ?? '');
   const link = page.locator('.sidebar-content [aria-current="page"]');
+  expect((await boxOf(link)).y).toBeLessThan(600);
+
+  // Starlight restores the list's scroll position. Leave the link just under
+  // where the title sticks, so that only the title hides it, and load again.
+  const pane = page.locator('.sidebar-pane');
+  const row = page.locator('.sidebar-content .top-level > li').nth(1);
+  const middle = row.locator('a').nth(4);
+  await page.goto((await middle.getAttribute('href')) ?? '');
+  await link.evaluate((el) => {
+    const scroller = el.closest('.sidebar-pane');
+    if (!scroller) throw new Error('no pane');
+    scroller.scrollTop +=
+      el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 6;
+  });
+  const left = await pane.evaluate((el) => el.scrollTop);
+  await page.reload();
+  expect(await pane.evaluate((el) => el.scrollTop)).not.toBe(left);
   const title = await boxOf(
     page
       .locator('.sidebar-content .top-level > li')
@@ -127,5 +146,32 @@ test("on a phone a group's title inside a section is as large as the links", asy
     row.evaluate((el) => getComputedStyle(el).fontSize);
   expect(await size(group.locator('.large'))).toBe(
     await size(group.locator('a').first()),
+  );
+});
+
+test("the current page's row stays put under the pointer, in a nested group too", async ({
+  page,
+}) => {
+  await page.goto('/api/functions/lintmarkdown/');
+  const current = page.locator('.sidebar-content [aria-current="page"]');
+  const label = current.locator('span').first();
+  const { x } = await boxOf(label);
+  await current.hover();
+  expect((await boxOf(label)).x).toBe(x);
+});
+
+test("on a phone no row shows beside the menu's bottom row", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/rules/');
+  await page.locator('button[popovertarget="starlight__sidebar"]').click();
+  const bottom = await boxOf(
+    page.locator('.sidebar-content > :has(> .mobile-preferences)'),
+  );
+  expect(bottom.x).toBe(0);
+  expect(bottom.width).toBeCloseTo(
+    await endOf(page.locator('.sidebar-pane')),
+    0,
   );
 });

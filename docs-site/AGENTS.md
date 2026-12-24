@@ -139,17 +139,17 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `--ml-topics-height` counts three topics; change it if you add one. Their
   labels line up under the logo's name. Each icon is in a box of its own, with
   the line beside it under the end of the logo's mark. On a phone they are a
-  row of pills, sticky at the top of the menu.
+  row of pills, sticky at the top of the menu. `e2e/sidebar-tabs.spec.ts`
+  checks all of this.
 - **The sidebar's list is rows from edge to edge** (`.top-level` in
   `src/styles/site.css`), to match the tabs: a section's title is a shaded row
   between lines, sticky from 50rem up while its links scroll, and the current
   page's row is tinted with a bar at its start. `e2e/sidebar-list.spec.ts`
   checks it.
-  `e2e/sidebar-tabs.spec.ts` checks all of this.
 - **The sidebar scrolls to the current page's link** when that link is out of
   view (`src/sidebar-current.ts`, an inline script in Starlight's `head`). It
-  allows for what covers the list: the topics on a phone, and the section's
-  sticky title.
+  allows for the section's sticky title, which covers the top of the list. It
+  runs on load, so not in the phone menu, which is closed then.
   Starlight opens the right groups by itself but restores the last scroll
   position, which hides a link far down the list. To change a page's
   examples, edit `packages/core/src/rule-examples/`, rebuild core and restart
@@ -292,7 +292,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   page has no sidebar. `e2e/mobile-menu.spec.ts` checks it at phone width.
 - **On a phone, every menu pins its bottom row** (Playground, llms.txt, the
   theme switch) to the bottom of the pane, and the docs pages' menu shows the
-  topics as a row of tabs (`src/styles/site.css`). GitHub and npm are left
+  topics as a row of pills (`src/styles/site.css`). GitHub and npm are left
   out of that row: the credit footer on every page has them.
 - **`public/_headers` adds `Link: </llms.txt>; rel="llms-txt"`** to every
   response, so a tool that fetches any page can find the index. Cloudflare
@@ -368,7 +368,8 @@ must set both attributes; `test/built-site.test.ts` checks every built link.
   Cloudflare check. A new built-output check goes there; never write a test
   that builds the site itself.
 - `e2e/` holds the Playwright tests (`pnpm docs-site:e2e`): the playground's,
-  the mobile menu's on pages with no sidebar, the header buttons' contrast,
+  the mobile menu's on pages with no sidebar, the header's boxes, the
+  sidebar's tabs and list, the header buttons' contrast,
   and `a11y.spec.ts`, which runs [axe](https://github.com/dequelabs/axe-core)
   on the home page, a docs page, a rule page and the playground in both
   themes and fails on any violation. Its exclusions (Starlight's search

@@ -30,17 +30,12 @@ const [first, second] =
   @layer starlight.core {
     .site-title {
       align-items: center;
-      gap: var(--sl-nav-gap);
+      /* The sidebar's topic labels are as far from the line beside their icons,
+         so they line up under the name (site.css). */
+      gap: 1rem;
       text-decoration: none;
       white-space: nowrap;
       min-width: 0;
-    }
-    /* The sidebar's topic labels are as far from the line beside their icons,
-       so they line up under the name (site.css). */
-    @media (min-width: 50rem) {
-      .site-title {
-        gap: 1rem;
-      }
     }
     .wordmark {
       overflow: hidden;
