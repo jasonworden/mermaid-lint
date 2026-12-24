@@ -557,11 +557,39 @@ h1#_top {
     border: 0;
     border-radius: 0;
   }
-  /* The keyboard shortcut, beside the label instead of at the far end, in the
-     header buttons' grey. */
+  /* The keyboard shortcut is a square key. On a page with no sidebar the box
+     runs most of the window's width, so the key stays beside the label. */
   header.header button[data-open-modal] > kbd {
     margin-inline-start: 0.5rem;
-    background-color: var(--ml-fill);
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0;
+    padding-inline: 0.5rem;
+    background: none;
+  }
+  /* Beside a sidebar the box is no wider than the text, and the key is at its
+     far end, as in a field. Under the pointer the box reads as the field it
+     opens: an accent line under it, an accent icon and a brighter key. The
+     line is a shadow, so it takes no room. */
+  :root[data-has-sidebar] header.header button[data-open-modal] > kbd {
+    margin-inline-start: auto;
+  }
+  :root[data-has-sidebar] header.header button[data-open-modal] {
+    box-shadow: inset 0 -2px transparent;
+  }
+  :root[data-has-sidebar]
+    header.header
+    button[data-open-modal]:is(:hover, :focus-visible) {
+    box-shadow: inset 0 -2px var(--sl-color-accent);
+  }
+  header.header button[data-open-modal] > svg {
+    transition: color 0.15s;
+  }
+  header.header button[data-open-modal]:is(:hover, :focus-visible) > svg {
+    color: var(--sl-color-text-accent);
+  }
+  header.header button[data-open-modal]:is(:hover, :focus-visible) > kbd {
+    border-color: var(--sl-color-gray-3);
+    color: var(--sl-color-white);
   }
   :root[data-has-sidebar] header.header button[data-open-modal] {
     /* From the sidebar to the page's text, which is where Starlight starts
@@ -892,7 +920,7 @@ site-search .search-start li:focus-within {
     outline-offset: var(--sl-outline-offset-inside);
     background: none;
     color: var(--sl-color-gray-2);
-    transition: color 0.15s, background-color 0.15s;
+    transition: color 0.15s, background-color 0.15s, box-shadow 0.15s;
   }
   header.header
     :is(

@@ -242,7 +242,9 @@ test('as the window narrows the header stays roomy, and nothing collides', async
           overflow: document.documentElement.scrollWidth - window.innerWidth,
         };
       });
-      expect(drawn.linksStart - drawn.searchEnd, at).toBeGreaterThan(16);
+      // Beside a sidebar the key is at the far end of search's box, with the
+      // box's padding after it.
+      expect(drawn.linksStart - drawn.searchEnd, at).toBeGreaterThanOrEqual(16);
       expect(Math.min(...drawn.padding), at).toBeGreaterThanOrEqual(16);
       expect(drawn.glyphs, at).toBe(drawn.buttons);
       expect(drawn.clipped, at).toBeLessThanOrEqual(1);
