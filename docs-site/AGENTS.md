@@ -146,6 +146,13 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   between lines, sticky from 50rem up while its links scroll, and the current
   page's row is tinted with a bar at its start. `e2e/sidebar-list.spec.ts`
   checks it.
+- **The search dialog is rows too** (`site-search dialog` in
+  `src/styles/site.css`): the field is the top row and stays put while the
+  results scroll, and "Load more results" is the last row. The markup is
+  Pagefind's, so check it on a Starlight bump; it shows only in a built site,
+  not in the dev server. Until something is typed it lists a few pages to
+  start from (`startPages` in `src/components/Search.astro`).
+  `e2e/search-dialog.spec.ts` checks it.
 - **The sidebar scrolls to the current page's link** when that link is out of
   view (`src/sidebar-current.ts`, an inline script in Starlight's `head`). It
   allows for the section's sticky title, which covers the top of the list. It
@@ -264,12 +271,13 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
 - **The header is boxes as tall as it is**, with a line between each (all in
   `src/styles/site.css`): the search, the links (`.header-button` and
   `.icon-link`, shared by Search and SocialIcons) and the theme switch, each
-  evenly padded, grey at rest and tinted under the pointer. Beside "On this
-  page" the links end where the text does and the theme switch's box is over
-  that column. Playground is in the accent colour. As the window narrows npm
-  goes first (the footer has it), then some padding, then the search's
-  shortcut; labels and glyphs stay. On a phone the menu's bottom row keeps
-  rounded, solid buttons. `e2e/header-divider.spec.ts` checks the boxes.
+  evenly padded, grey at rest and tinted under the pointer (the theme switch
+  only brightens its icon: its box can be very wide). Beside "On this page" the
+  links end where the text does and the theme switch's box is over that column.
+  Playground is in the accent colour. As the window narrows npm goes first (the
+  footer has it), then some padding, then the search's shortcut; labels and
+  glyphs stay. On a phone the menu's bottom row keeps rounded, solid buttons.
+  `e2e/header-divider.spec.ts` checks the boxes.
 - **The sidebar's edge runs up through the header** (`header.header::before`
   in `src/styles/site.css`), boxing in the logo, on pages with a sidebar and
   from 50rem up only. The wordmark has to stay narrower than the sidebar;

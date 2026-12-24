@@ -175,6 +175,19 @@ for (const width of [800, 900, 1152, 1280]) {
   });
 }
 
+test('under the pointer the theme switch brightens but its box is not filled', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(DOCS);
+  const button = page.locator('header .right-group theme-toggle button');
+  const colour = () => button.evaluate((el) => getComputedStyle(el).color);
+  const rest = await colour();
+  await button.hover();
+  await expect.poll(colour).not.toBe(rest);
+  await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+});
+
 test('the logo stays put between the home page and the docs', async ({
   page,
 }) => {
