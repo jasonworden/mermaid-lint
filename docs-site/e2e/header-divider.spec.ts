@@ -177,6 +177,13 @@ test('as the window narrows the header stays roomy, and nothing collides', async
 }) => {
   for (const path of ['/', DOCS]) {
     await page.goto(path);
+    // Linux and Windows draw the labels wider than macOS does.
+    if (process.platform === 'darwin') {
+      await page.addStyleTag({
+        content:
+          'header :is(.header-button, button[data-open-modal]) { letter-spacing: 0.25px; }',
+      });
+    }
     for (let width = 800; width <= 1312; width += 16) {
       await page.setViewportSize({ width, height: 600 });
       const at = `${path} at ${width}px`;

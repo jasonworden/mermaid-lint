@@ -629,19 +629,19 @@ h1#_top {
 /* As the window narrows, the least needed go first, so what stays keeps its
    room and its label: npm (the footer has it too), then some of the padding,
    then the search's shortcut. Pages with no sidebar have the Docs link too, so
-   they start sooner. The widths are measured; e2e/header-divider.spec.ts checks
-   every 16px. */
-@media screen and (min-width: 50rem) and (max-width: 57.99rem) {
+   they start sooner. The widths are measured, with room for systems whose font
+   is wider than macOS's; e2e/header-divider.spec.ts checks every 16px. */
+@media screen and (min-width: 50rem) and (max-width: 58.99rem) {
   header.header .right-group .icon-link[href*="npmjs.com"] {
     display: none;
   }
 }
-@media screen and (min-width: 50rem) and (max-width: 53.99rem) {
+@media screen and (min-width: 50rem) and (max-width: 54.99rem) {
   header.header {
     --ml-box-pad: 1rem;
   }
 }
-@media screen and (min-width: 50rem) and (max-width: 61.99rem) {
+@media screen and (min-width: 50rem) and (max-width: 62.99rem) {
   :root:not([data-has-sidebar])
     header.header
     .right-group
@@ -649,13 +649,18 @@ h1#_top {
     display: none;
   }
 }
-@media screen and (min-width: 50rem) and (max-width: 57.99rem) {
+@media screen and (min-width: 50rem) and (max-width: 58.99rem) {
   :root:not([data-has-sidebar]) header.header {
     --ml-box-pad: 1rem;
   }
 }
-@media screen and (min-width: 50rem) and (max-width: 52.99rem) {
+@media screen and (min-width: 50rem) and (max-width: 53.99rem) {
   :root:not([data-has-sidebar]) header.header button[data-open-modal] > kbd {
+    display: none;
+  }
+}
+@media screen and (min-width: 50rem) and (max-width: 50.99rem) {
+  header.header button[data-open-modal] > kbd {
     display: none;
   }
 }
@@ -675,7 +680,7 @@ h1#_top {
 /* Where that column first appears, the links are a few pixels short. */
 @media screen and (min-width: 72rem) and (max-width: 73.49rem) {
   :root[data-has-sidebar][data-has-toc] header.header {
-    --ml-link-pad: 1.25rem;
+    --ml-link-pad: 1.125rem;
   }
 }
 
