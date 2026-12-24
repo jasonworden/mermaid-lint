@@ -1,9 +1,10 @@
 ---
 // Starlight's Search (0.43.2), unchanged on the docs pages. On a page with no
 // sidebar (the home page, the playground, the 404 page) nothing in the header
-// led to the docs, so a Docs button follows the search box, styled like the
-// header's other buttons (.header-button in site.css). Desktop only: on a
-// phone the search box is an icon and the mobile menu lists Docs at its top.
+// led to the docs, so a Docs button follows the search, first in the row of the
+// header's other buttons and styled like them (.header-button in site.css).
+// Desktop only: on a phone the search is an icon and the mobile menu lists Docs
+// at its top. The search's own look is in site.css too.
 import { Icon } from '@astrojs/starlight/components';
 import Default from '@astrojs/starlight/components/Search.astro';
 
@@ -28,15 +29,17 @@ const { hasSidebar } = Astro.locals.starlightRoute;
   .search-group {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    width: 100%;
-    max-width: 30rem;
+    flex: 1;
   }
   .search-group .docs-link {
     display: none;
     flex-shrink: 0;
   }
   @media (min-width: 50rem) {
+    /* Docs meets the Playground link, the next in the row. */
+    .search-group {
+      margin-inline-end: calc(-1 * var(--sl-nav-gap));
+    }
     .search-group .docs-link {
       display: inline-flex;
     }

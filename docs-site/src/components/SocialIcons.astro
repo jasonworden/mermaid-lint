@@ -3,10 +3,11 @@
 // tab, so leaving for GitHub doesn't lose the docs page, and two buttons come
 // first, so every page's header has them: the playground, and llms.txt, which
 // links the section of docs/ai-tools.md that lists the plain-text files AI
-// tools read. The two share a tighter gap than Starlight's 1rem, so they read
-// as a pair beside the icons. Their look (.header-button) is in site.css,
-// shared with Search.astro's Docs button. The llms.txt icon is a page with a folded corner
-// and lines of text, with a sparkle where its lower right corner would be.
+// tools read. Their look (.header-button) is in site.css, shared with
+// Search.astro's Docs button; the gap below is the mobile menu's, since the
+// header sets them side by side. The llms.txt icon is a page with a folded
+// corner and lines of text, with a sparkle where its lower right corner would
+// be.
 import config from 'virtual:starlight/user-config';
 import { Icon } from '@astrojs/starlight/components';
 
@@ -62,14 +63,6 @@ const onPlayground = Astro.url.pathname.replace(/\/$/, '') === '/playground';
     }
     .icon-link {
       color: var(--sl-color-gray-2);
-    }
-    /* Just above Starlight's 50rem breakpoint the header has no room to
-       spare; the buttons' gap tightens there (site.css tightens the
-       buttons themselves). */
-    @media (min-width: 50rem) and (max-width: 56rem) {
-      .header-buttons {
-        gap: 0.35rem;
-      }
     }
   }
 
