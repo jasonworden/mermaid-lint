@@ -102,3 +102,17 @@ test("on a phone the rows fill the menu's width, right under the topics", async 
   expect(title.width).toBe(375);
   expect(title.y).toBeCloseTo(topics.y + topics.height, 0);
 });
+
+test("on a phone a group's title inside a section is as large as the links", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/api/');
+  await page.locator('button[popovertarget="starlight__sidebar"]').click();
+  const group = page.locator('.sidebar-content .top-level ul details').first();
+  const size = (row: Locator) =>
+    row.evaluate((el) => getComputedStyle(el).fontSize);
+  expect(await size(group.locator('.large'))).toBe(
+    await size(group.locator('a').first()),
+  );
+});

@@ -330,7 +330,7 @@ h1#_top {
 }
 /* A group inside a section (the Core API's): a plain row, its links a step in. */
 .sidebar-content .top-level ul .large {
-  font-size: var(--sl-text-sm);
+  font-size: var(--sl-text-base);
 }
 .sidebar-content .top-level ul ul :is(a, summary) {
   padding-inline-start: calc(var(--ml-row-pad) + 1rem);
@@ -355,6 +355,9 @@ h1#_top {
 @media (min-width: 50rem) {
   .sidebar-pane {
     scroll-padding-block-start: 3.25rem;
+  }
+  .sidebar-content .top-level ul .large {
+    font-size: var(--sl-text-sm);
   }
   .sidebar-content .top-level > li > details > summary {
     position: sticky;
