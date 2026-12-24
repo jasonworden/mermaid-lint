@@ -24,10 +24,11 @@ That keeps responsibilities clean:
 ## What works today
 
 `mermaid-lint` already validates Mermaid fenced blocks in `.md`, `.markdown`,
-`.mdx`, `.mmd` and `.mermaid` files, which maps well onto common Astro content layouts:
+`.mdx`, `.mdoc`, `.markdoc`, `.mmd` and `.mermaid` files, which maps well onto common Astro content layouts:
 
 - `src/content/**/*.md`
 - `src/content/**/*.mdx`
+- `src/content/**/*.mdoc`, with `@astrojs/markdoc` (from the CLI; see [Markdoc](../cli.md#markdoc) for its limits)
 - `src/pages/**/*.md`
 - top-level docs such as `README.md` and `docs/**/*.md`
 - standalone `.mmd` or `.mermaid` files kept next to content

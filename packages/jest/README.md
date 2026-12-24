@@ -18,7 +18,7 @@ npm install --save-dev @mermaid-lint/jest jest
 // mermaid.test.mjs
 import { defineMermaidTests } from '@mermaid-lint/jest';
 
-defineMermaidTests(); // auto-discovers git-tracked *.md / *.mdx / *.markdown / *.mmd / *.mermaid
+defineMermaidTests(); // auto-discovers git-tracked *.md / *.mdx / *.markdown / *.mdoc / *.markdoc / *.mmd / *.mermaid
 ```
 
 `defineMermaidTests()` registers one test per discovered diagram (plus a guard that at least one diagram exists), so each diagram shows up individually in the Jest report.
@@ -47,7 +47,7 @@ defineMermaidTests({ extensions: ['crv'] }); // discover extra extensions
 | `paths` | `string[]` | Explicit file paths to validate (literal paths, not globs). |
 | `ignore` | `string[]` | Globs to exclude. |
 | `noGitignore` | `boolean` | Include gitignored files when scanning. |
-| `extensions` | `string[]` | Extra file extensions to discover (beyond `.md`/`.mdx`/`.markdown`/`.mmd`/`.mermaid`). |
+| `extensions` | `string[]` | Extra file extensions to discover (beyond `.md`/`.mdx`/`.markdown`/`.mdoc`/`.markdoc`/`.mmd`/`.mermaid`). |
 | `strict` | `boolean` | Also fail on `warning`-severity semantic findings (default: errors only). |
 | `rules` | `object` | Per-rule severity overrides, e.g. `{ 'no-orphan-nodes': 'error' }`. |
 | `mermaid` | `'bundled' \| 'project'` | Which `mermaid` gives the verdict when the fast parser rejects a diagram. `'project'` uses the `mermaid` installed in the current working directory's project, so a diagram is checked against the version your docs are rendered with (default `'bundled'`). Any other value throws when the tests are defined. |

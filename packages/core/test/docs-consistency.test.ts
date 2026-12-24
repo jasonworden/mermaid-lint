@@ -626,6 +626,8 @@ describe('docs consistency', () => {
         '.md',
         '.mdx',
         '.markdown',
+        '.mdoc',
+        '.markdoc',
         ...DIAGRAM_FILE_EXTENSIONS,
       ]) {
         expect(

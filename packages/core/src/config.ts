@@ -30,8 +30,9 @@ export interface MermaidLintConfig {
   format?: 'text' | 'json' | 'sarif';
   /**
    * Extra file extensions to include in auto-discovery, beyond the built-in
-   * markdown family (`.md`, `.mdx`, `.markdown`, `.mmd`). E.g. `["crv"]` to
-   * lint Mermaid fences in Carve files. Merges with the `--ext` CLI flag.
+   * markdown family (`.md`, `.mdx`, `.markdown`, `.mdoc`, `.markdoc`, `.mmd`,
+   * `.mermaid`). E.g. `["crv"]` to lint Mermaid fences in Carve files. Merges
+   * with the `--ext` CLI flag.
    */
   extensions?: string[];
   /**

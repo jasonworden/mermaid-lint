@@ -56,7 +56,15 @@ export class ChangedFilesError extends Error {
   }
 }
 
-const MARKDOWN_EXTS = ['.md', '.mdx', '.markdown', ...DIAGRAM_FILE_EXTENSIONS];
+const MARKDOWN_EXTS = [
+  '.md',
+  '.mdx',
+  '.markdown',
+  // Markdoc, read as Markdown: its tags and variables are not evaluated.
+  '.mdoc',
+  '.markdoc',
+  ...DIAGRAM_FILE_EXTENSIONS,
+];
 
 /** Trim, lowercase, ensure a leading dot, and drop empty entries. */
 function normalizeExtensions(exts: string[]): string[] {
@@ -76,9 +84,9 @@ function hasExt(name: string, allowed: Set<string>): boolean {
 
 /**
  * Discover lintable files. By default returns git-tracked markdown-family files
- * (`.md`, `.mdx`, `.markdown`, `.mmd`, `.mermaid`) under `root`; `all`/`noGitignore` walk
- * the tree instead, explicit `paths` bypass discovery, and `ignore` globs prune
- * the result.
+ * (`.md`, `.mdx`, `.markdown`, `.mdoc`, `.markdoc`, `.mmd`, `.mermaid`) under
+ * `root`; `all`/`noGitignore` walk the tree instead, explicit `paths` bypass
+ * discovery, and `ignore` globs prune the result.
  *
  * @param opts - Discovery options (see {@link DiscoverOptions}).
  * @returns Matching file paths.
