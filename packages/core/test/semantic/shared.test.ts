@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { extractMermaidBlocks } from '../../src/extract.js';
 import { ALL_RULE_IDS, type ResolvedRules } from '../../src/rules.js';
 import { checkSemantics } from '../../src/semantic/index.js';
-import { block, only } from './helpers.js';
+import { block } from './helpers.js';
+import { only } from './helpers.js';
 
 describe('header-line anchoring', () => {
   it('anchors prefer-flowchart to the header, not body line 1', () => {

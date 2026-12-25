@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { block, only } from './helpers.js';
+import { block } from './helpers.js';
+import { only } from './helpers.js';
 
 function vn(...body: string[]): Block {
   return block(['venn-beta', ...body].join('\n'), 'venn-beta');

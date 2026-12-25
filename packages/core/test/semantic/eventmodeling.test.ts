@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseEventModeling } from '../../src/semantic/index.js';
-import { block, only } from './helpers.js';
+import { block } from './helpers.js';
+import { only } from './helpers.js';
 
 // A whole `eventmodeling` body, as a block the rules will accept. The header is
 // always body line 1 here, so a frame declared on the Nth source row reports

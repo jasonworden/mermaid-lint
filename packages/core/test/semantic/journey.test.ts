@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { RULE_DEFAULTS } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
-import { block, only } from './helpers.js';
+import { block } from './helpers.js';
+import { only } from './helpers.js';
 
 describe('journey-empty-section rule', () => {
   function journeyBlock(body: string, type = 'journey'): Block {

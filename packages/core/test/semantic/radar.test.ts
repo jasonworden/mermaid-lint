@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { block, only } from './helpers.js';
+import { block } from './helpers.js';
+import { only } from './helpers.js';
 
 describe('experimental diagram-specific rules', () => {
   it('flags radar-beta with axes but no curves', () => {

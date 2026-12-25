@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { block, only } from './helpers.js';
+import { block } from './helpers.js';
+import { only } from './helpers.js';
 
 describe('gitgraph-duplicate-commit-id rule', () => {
   function gitGraphBlock(body: string): Block {

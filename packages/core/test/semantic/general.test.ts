@@ -8,7 +8,8 @@ import { locateHeader } from '../../src/header.js';
 import { RULE_DEFAULTS, RULE_METADATA, resolveRules } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
 import { checkSemantics } from '../../src/semantic/index.js';
-import { block, only } from './helpers.js';
+import { block } from './helpers.js';
+import { only } from './helpers.js';
 
 describe('prefer-flowchart rule', () => {
   it('flags the legacy `graph` keyword (warn)', () => {
