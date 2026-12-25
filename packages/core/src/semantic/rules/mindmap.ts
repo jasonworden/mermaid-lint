@@ -1,4 +1,5 @@
 import type { Block } from '../../extract.js';
+import { ID_CHARS } from '../../id-chars.js';
 import { indentWidth } from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
 
@@ -10,6 +11,9 @@ const MINDMAP_MAX_DEPTH = 5;
 
 /** A trailing `:::className` decorator on a mindmap node. */
 const MINDMAP_CLASS_RE = /\s*:::[\w-]+\s*$/;
+
+/** A node's leading id, before its shape: word characters and `-`, in any script. */
+const MINDMAP_ID_RE = new RegExp(`^[${ID_CHARS}-]+`);
 
 /** Opening→closing delimiter pairs for the six mindmap node shapes. */
 const MINDMAP_SHAPES: ReadonlyArray<readonly [string, string]> = [
@@ -44,7 +48,7 @@ function isMindmap(block: Block): boolean {
  */
 function mindmapNodeText(trimmed: string): string {
   const s = trimmed.replace(MINDMAP_CLASS_RE, '').trim();
-  const idMatch = /^[\w-]+/.exec(s);
+  const idMatch = MINDMAP_ID_RE.exec(s);
   const afterId = idMatch === null ? s : s.slice(idMatch[0].length);
   for (const [open, close] of MINDMAP_SHAPES) {
     if (

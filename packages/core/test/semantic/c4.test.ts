@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { block } from './helpers.js';
-import { only } from './helpers.js';
+import {
+  LOOKALIKE_NAMES,
+  SCRIPT_NAMES,
+  block,
+  only,
+  ruleLines,
+} from './helpers.js';
 
 describe('C4Context rules', () => {
   function c4Block(body: string): Block {
@@ -63,4 +68,50 @@ describe('C4Context rules', () => {
     );
     expect(only(b, 'c4-undefined-element-style')).toEqual([]);
   });
+});
+
+describe('C4 ids outside ASCII', () => {
+  const type = 'C4Context';
+
+  it.each(LOOKALIKE_NAMES)('keeps %s apart from %s', (name, ascii) => {
+    expect(
+      ruleLines(
+        `${type}\n  Person(${name}, "one")\n  Person(${ascii}, "two")`,
+        type,
+        'c4-duplicate-id',
+      ),
+    ).toEqual([]);
+    expect(
+      ruleLines(
+        `${type}\n  Person(${ascii}, "one")\n  UpdateElementStyle(${name}, $bgColor="red")`,
+        type,
+        'c4-undefined-element-style',
+      ),
+    ).toEqual([3]);
+  });
+
+  it.each(SCRIPT_NAMES)(
+    'still reports what goes wrong under the id %s',
+    (name) => {
+      expect(
+        ruleLines(
+          `${type}\n  Person(${name}, "one")\n  Person(${name}, "two")`,
+          type,
+          'c4-duplicate-id',
+        ),
+      ).toEqual([3]);
+      const styled = `${type}\n  Person(${name}, "one")\n  Person(Z, "two")\n  Rel(${name}, Z, "uses")\n  UpdateElementStyle(${name}, $bgColor="red")\n  UpdateRelStyle(${name}, Z, $textColor="red")`;
+      expect(ruleLines(styled, type, 'c4-undefined-element-style')).toEqual([]);
+      expect(
+        ruleLines(styled, type, 'c4-undefined-relationship-style-endpoint'),
+      ).toEqual([]);
+      expect(
+        ruleLines(
+          `${type}\n  Person(Y, "one")\n  Person(Z, "two")\n  Rel(Y, Z, "uses")\n  UpdateRelStyle(${name}, Z, $textColor="red")`,
+          type,
+          'c4-undefined-relationship-style-endpoint',
+        ),
+      ).toEqual([5]);
+    },
+  );
 });

@@ -2588,3 +2588,145 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
     expect(await parseWarnings(body)).toEqual([]);
   }, 60_000);
 });
+
+// The scanners read ids with `ID_CHARS` (`src/id-chars.ts`): a word character
+// in any script. These pin what mermaid does with such ids, per diagram type,
+// which is what that class stands on.
+describe('mermaid behavior behind ids outside ASCII', () => {
+  const NAMES = [
+    '可见的世界A',
+    'A世界',
+    '世A界',
+    'ノード',
+    '노드',
+    'узел',
+    'café',
+    'über',
+    'niñez',
+    'αβγ',
+  ];
+
+  /** Every string under an `id` or `name` key of a model, at any depth. */
+  function idsIn(model: unknown, out: string[] = []): string[] {
+    if (Array.isArray(model)) {
+      for (const item of model) idsIn(item, out);
+    } else if (model !== null && typeof model === 'object') {
+      for (const [key, value] of Object.entries(model)) {
+        if ((key === 'id' || key === 'name') && typeof value === 'string')
+          out.push(value);
+        else idsIn(value, out);
+      }
+    }
+    return out;
+  }
+
+  // One body per diagram type whose rules read ids, with `%` for the name.
+  const READ_WHOLE: ReadonlyArray<readonly [type: string, body: string]> = [
+    ['flowchart', 'flowchart TD\n  A[one] --> %[two]'],
+    ['graph', 'graph LR\n  A --> %'],
+    [
+      'swimlane-beta',
+      'swimlane-beta\n  subgraph L1\n    A[one] --> %[two]\n  end',
+    ],
+    ['stateDiagram-v2', 'stateDiagram-v2\n  A --> %'],
+    ['sequenceDiagram', 'sequenceDiagram\n  A->>%: hi'],
+    ['classDiagram', 'classDiagram\n  class %\n  A <|-- %'],
+    ['erDiagram', 'erDiagram\n  A ||--o{ % : has'],
+    ['block-beta', 'block-beta\n  A %'],
+    [
+      'gantt',
+      'gantt\n  dateFormat YYYY-MM-DD\n  section S\n  T :%, 2024-01-01, 1d',
+    ],
+    ['mindmap', 'mindmap\n  root\n    %[text]'],
+  ];
+
+  it.each(READ_WHOLE)(
+    'reads a name in any script as one id: %s',
+    async (_type, template) => {
+      for (const name of NAMES) {
+        const ids = idsIn(await modelOf(template.replace(/%/g, name)));
+        expect(ids, name).toContain(name);
+        // Never the ASCII part alone, which is what `\w` reads of it.
+        const ascii = /[A-Za-z]+/.exec(name)?.[0];
+        if (ascii !== undefined && ascii !== 'A')
+          expect(ids, name).not.toContain(ascii);
+      }
+    },
+    120_000,
+  );
+
+  it('keeps a flowchart node apart from one named by its ASCII part', async () => {
+    // The report this came from: `可见的世界A` was read as a second `A`.
+    const model = await modelOf<{ vertices: { id: string; text: string }[] }>(
+      'flowchart TD\n  A[Agent A 实例] -.钥匙.-> ScopeA\n  A --> 可见的世界A[全局 + A 自己那层]',
+    );
+    expect(model.vertices.map((v) => [v.id, v.text])).toEqual([
+      ['A', 'Agent A 实例'],
+      ['ScopeA', 'ScopeA'],
+      ['可见的世界A', '全局 + A 自己那层'],
+    ]);
+  }, 60_000);
+
+  it('accepts a C4 alias in any script', async () => {
+    for (const name of NAMES) {
+      const body = `C4Context\n  Person(${name}, "one")\n  System(B, "two")\n  Rel(${name}, B, "uses")`;
+      expect((await validateWithMermaidJS(body)).ok, name).toBe(true);
+    }
+  }, 60_000);
+
+  it('reads an ideographic space and a no-break space as blanks', async () => {
+    for (const blank of ['\u3000', '\u00A0']) {
+      const model = await modelOf<{
+        vertices: { id: string }[];
+        edges: { start: string; end: string }[];
+      }>(`flowchart TD\n  甲[one]${blank}-->${blank}乙`);
+      expect(model.vertices.map((v) => v.id)).toEqual(['甲', '乙']);
+      expect(model.edges.map((e) => [e.start, e.end])).toEqual([['甲', '乙']]);
+    }
+  }, 60_000);
+
+  it('rejects what a flowchart id does not take, so nobody reads it', async () => {
+    // Letters only: no combining mark, digit, punctuation or emoji from
+    // outside ASCII. `ID_CHARS` takes them, and it never shows.
+    for (const id of [
+      'e\u0301',
+      'ก\u0e34',
+      '😀',
+      '１２',
+      '甲、乙',
+      '甲·乙',
+      'a\u200Bb',
+    ]) {
+      const body = `flowchart TD\n  ${id} --> B`;
+      expect((await validateWithMermaidJS(body)).ok, id).toBe(false);
+    }
+  }, 60_000);
+
+  // Where mermaid takes ASCII ids only, the scanners stay on `\w`.
+  const ASCII_ONLY: ReadonlyArray<readonly [type: string, body: string]> = [
+    [
+      'architecture-beta',
+      'architecture-beta\n  service %(server)[one]\n  service b(server)[two]\n  %:R -- L:b',
+    ],
+    ['gitGraph', 'gitGraph\n  commit\n  branch %\n  commit'],
+    [
+      'radar-beta',
+      'radar-beta\n  axis %["one"], b["two"], c["three"]\n  curve d["x"]{1, 2, 3}',
+    ],
+    ['venn-beta', 'venn-beta\n  set %\n  set b\n  union %,b'],
+  ];
+
+  it.each(ASCII_ONLY)(
+    'rejects an id outside ASCII: %s',
+    async (_type, template) => {
+      expect(
+        (await validateWithMermaidJS(template.replace(/%/g, 'abc'))).ok,
+      ).toBe(true);
+      for (const name of NAMES) {
+        const body = template.replace(/%/g, name);
+        expect((await validateWithMermaidJS(body)).ok, name).toBe(false);
+      }
+    },
+    120_000,
+  );
+});

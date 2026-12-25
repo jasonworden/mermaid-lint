@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RULE_DEFAULTS } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
 import { parseWardley } from '../../src/semantic/index.js';
-import { block } from './helpers.js';
-import { only } from './helpers.js';
+import { block, only } from './helpers.js';
 
 describe('wardley-orphan-component rule', () => {
   const enabled: ResolvedRules = {

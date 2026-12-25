@@ -8,6 +8,7 @@ import {
   skipFencedBlock,
 } from './fences.js';
 import { locateFrontmatter } from './header.js';
+import { ID_CHARS } from './id-chars.js';
 import { RULE_DEFAULTS, type ResolvedRules, type RuleId } from './rules.js';
 import {
   EMBED_AFTER_SEMICOLON,
@@ -84,12 +85,18 @@ function normalizeFlowchartArrows(body: string): string {
 // The activation-marker group is `(?:[+-]\s*)?`, not `(?:[+-]?\s*)?`: the `+`/`-`
 // is required inside it so the group can never match bare whitespace already
 // consumed by the preceding `\s*`. Allowing both to match the same space run made
-// the target `\w+` fail with quadratic backtracking on arrows followed by long
+// the target fail with quadratic backtracking on arrows followed by long
 // space runs (js/polynomial-redos).
 //
+// The names are word characters in any script (`ID_CHARS`), so `甲->>乙 你好`
+// gets its colon as `A->>B hello` does. The message holds no `:`: a line that
+// has one is whole already, its target a name with a blank in it
+// (`A->>B C: hi` is a message to `B C`), and a colon there would cut the name.
+//
 // @internal — not part of the published API.
-const SEQ_MISSING_COLON_RE =
-  /^(\s*)([\w][\w ]*)((?:-->>|-->|->>|->|-x|--x)\s*(?:[+-]\s*)?)(\w+)\s+([^:\s].*)$/;
+const SEQ_MISSING_COLON_RE = new RegExp(
+  String.raw`^(\s*)([${ID_CHARS}][${ID_CHARS} ]*)((?:-{1,2}>>?|-{1,2}x)\s*(?:[+-]\s*)?)([${ID_CHARS}]+)\s+([^:\s][^:]*)$`,
+);
 
 function fixSequenceColons(body: string): string {
   return rewriteDiagramLines(body, (line) => {

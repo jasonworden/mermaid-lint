@@ -1,5 +1,6 @@
 import type { Block } from '../../extract.js';
 import { STATE_NOTE_TIGHT_COLON_RE } from '../../fix.js';
+import { ID_CHARS } from '../../id-chars.js';
 import type { Rule, RuleFinding } from '../types.js';
 
 /**
@@ -10,23 +11,26 @@ import type { Rule, RuleFinding } from '../types.js';
  * `direction`, and `note` lines never match. Captures [1]=source, [2]=target,
  * [3]=label (the text after `:`, trimmed; `undefined` when absent).
  */
-const STATE_TRANSITION_RE =
-  /^\s*(\[\*\]|[A-Za-z0-9_]+)\s*-->\s*(\[\*\]|[A-Za-z0-9_]+)\s*(?::\s*(.*\S))?\s*$/;
+const STATE_TRANSITION_RE = new RegExp(
+  String.raw`^\s*(\[\*\]|[${ID_CHARS}]+)\s*-->\s*(\[\*\]|[${ID_CHARS}]+)\s*(?::\s*(.*\S))?\s*$`,
+);
 
 /**
  * Opening line of a composite state: `state Foo {` (optionally `state "desc" as
  * Foo {`). The brace must end the line — the inline single-line form is not a
  * composite. Captures [1]=quoted-or-bare name, [2]=`as` alias (when present).
  */
-const STATE_COMPOSITE_OPEN_RE =
-  /^\s*state\s+("[^"]*"|[A-Za-z0-9_]+)(?:\s+as\s+([A-Za-z0-9_]+))?\s*\{\s*$/;
+const STATE_COMPOSITE_OPEN_RE = new RegExp(
+  String.raw`^\s*state\s+("[^"]*"|[${ID_CHARS}]+)(?:\s+as\s+([${ID_CHARS}]+))?\s*\{\s*$`,
+);
 
 /** A lone closing brace for a composite state block. */
 const STATE_COMPOSITE_CLOSE_RE = /^\s*\}\s*$/;
 
 /** Explicit state declaration: `state Foo` or `state "Description" as Foo`. */
-const STATE_DECL_RE =
-  /^\s*state\s+(?:"[^"]*"\s+as\s+)?([A-Za-z0-9_]+)(?:\s*(?:\{|$))/;
+const STATE_DECL_RE = new RegExp(
+  String.raw`^\s*state\s+(?:"[^"]*"\s+as\s+)?([${ID_CHARS}]+)(?:\s*(?:\{|$))`,
+);
 
 interface StateTransition {
   source: string;
@@ -172,8 +176,9 @@ export const stateSelfTransition: Rule = {
  * description. mermaid's description token stops at the second `:`, so it
  * draws "x" and drops the rest. Captures [1]=the drawn text, [2]=the rest.
  */
-const STATE_ALIAS_SECOND_COLON_RE =
-  /^\s*state\s+"[^"]*"\s+as\s+[A-Za-z0-9_]+\s*:([^:]*):([^\r]*)/;
+const STATE_ALIAS_SECOND_COLON_RE = new RegExp(
+  String.raw`^\s*state\s+"[^"]*"\s+as\s+[${ID_CHARS}]+\s*:([^:]*):([^\r]*)`,
+);
 
 /**
  * Text that mermaid cuts from a state diagram: the first character

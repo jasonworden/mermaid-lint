@@ -1075,6 +1075,39 @@ describe('formatBlockBody', () => {
   });
 });
 
+describe('formatBlockBody and ids outside ASCII', () => {
+  // `fmt` moves white space only; a name in another script, or a keyword
+  // run on into one (`end世界` is a state, not an `end`), is left as written.
+  it.each([
+    [
+      'flowchart TD\nsubgraph 组\n甲 --> 乙\nsubgraph 内\n丙 -.钥匙.-> 丁\nend\nend\n可见的世界A[全局 + A 自己那层]',
+      'flowchart TD\n    subgraph 组\n        甲 --> 乙\n        subgraph 内\n            丙 -.钥匙.-> 丁\n        end\n    end\n    可见的世界A[全局 + A 自己那层]',
+    ],
+    [
+      'stateDiagram-v2\nstate 复合 {\n甲 --> 乙\n}\nend世界 --> 乙',
+      'stateDiagram-v2\n    state 复合 {\n        甲 --> 乙\n    }\n    end世界 --> 乙',
+    ],
+    [
+      'sequenceDiagram\nloop 每天\n甲->>乙: 你好\nend\nузел->>café: 再见',
+      'sequenceDiagram\n    loop 每天\n        甲->>乙: 你好\n    end\n    узел->>café: 再见',
+    ],
+    [
+      'classDiagram\nclass ノード {\n+跑()\n}\nノード <|-- 노드',
+      'classDiagram\n    class ノード {\n        +跑()\n    }\n    ノード <|-- 노드',
+    ],
+    [
+      'erDiagram\n甲 {\nstring 名\n}\n甲 ||--o{ 乙 : has',
+      'erDiagram\n    甲 {\n        string 名\n    }\n    甲 ||--o{ 乙 : has',
+    ],
+  ])('indents %j and keeps every name', async (input, want) => {
+    expect(await validateWithMermaidJS(input)).toEqual({ ok: true });
+    const out = formatBlockBody(input);
+    expect(out).toBe(want);
+    expect(await validateWithMermaidJS(out)).toEqual({ ok: true });
+    expect(formatBlockBody(out)).toBe(out);
+  });
+});
+
 describe('formatText', () => {
   it('formats fenced blocks and leaves the rest of the document alone', () => {
     const input = lines(

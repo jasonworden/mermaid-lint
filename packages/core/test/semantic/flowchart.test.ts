@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { RULE_DEFAULTS } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
-import { block } from './helpers.js';
-import { only } from './helpers.js';
+import {
+  LOOKALIKE_NAMES,
+  SCRIPT_NAMES,
+  block,
+  only,
+  ruleLines,
+  ruleMessages,
+} from './helpers.js';
 
 describe('duplicate-ids rule', () => {
   it('returns [] for flowchart with no conflicts', () => {
@@ -728,5 +734,184 @@ describe('node-in-two-containers rule', () => {
     expect(
       find(`---\ntitle: subgraph a\n---\n${twice}`).map((x) => x.line),
     ).toEqual([9]);
+  });
+});
+
+describe('flowchart ids outside ASCII', () => {
+  it('reads the diagram of the report as four nodes', () => {
+    const body = [
+      'flowchart TD',
+      '    A[Agent A 实例] -.钥匙.-> ScopeA',
+      '    B[Agent B 实例] -.钥匙.-> ScopeB',
+      '    A --> 可见的世界A[全局 + A 自己那层]',
+      '    B --> 可见的世界B[全局 + B 自己那层]',
+    ].join('\n');
+    for (const rule of [
+      'duplicate-ids',
+      'no-duplicate-node-declarations',
+      'no-self-loop',
+      'no-duplicate-edges',
+      'no-orphan-nodes',
+    ] as const) {
+      expect(ruleLines(body, 'flowchart', rule), rule).toEqual([]);
+    }
+  });
+
+  it.each(LOOKALIKE_NAMES)('keeps %s apart from %s', (name, ascii) => {
+    const type = 'flowchart';
+    expect(
+      ruleLines(
+        `flowchart TD\n  ${ascii}[one] --> ${name}[two]`,
+        type,
+        'duplicate-ids',
+      ),
+    ).toEqual([]);
+    expect(
+      ruleLines(
+        `flowchart TD\n  ${ascii}[one] --> ${name}[one]`,
+        type,
+        'no-duplicate-node-declarations',
+      ),
+    ).toEqual([]);
+    expect(
+      ruleLines(`flowchart TD\n  ${ascii} --> ${name}`, type, 'no-self-loop'),
+    ).toEqual([]);
+    expect(
+      ruleLines(
+        `flowchart TD\n  ${name} --> Z\n  ${ascii} --> Z`,
+        type,
+        'no-duplicate-edges',
+      ),
+    ).toEqual([]);
+    // Both are in an edge, so neither is an orphan.
+    expect(
+      ruleLines(
+        `flowchart TD\n  ${ascii}[one] --> ${name}[two]`,
+        type,
+        'no-orphan-nodes',
+      ),
+    ).toEqual([]);
+    expect(
+      ruleLines(
+        `flowchart TD\n  subgraph s1\n    ${ascii}\n  end\n  subgraph s2\n    ${name}\n  end`,
+        type,
+        'node-in-two-containers',
+      ),
+    ).toEqual([]);
+    // `click` names a node the diagram does not have.
+    expect(
+      ruleLines(
+        `flowchart TD\n  ${ascii} --> Z\n  click ${name} href "https://example.com"`,
+        type,
+        'undefined-target',
+      ),
+    ).toEqual([3]);
+  });
+
+  it.each(SCRIPT_NAMES)(
+    'still reports what repeats under the id %s',
+    (name) => {
+      const type = 'flowchart';
+      expect(
+        ruleMessages(
+          `flowchart TD\n  ${name}[one] --> B\n  ${name}[two] --> C`,
+          type,
+          'duplicate-ids',
+        ),
+      ).toEqual([
+        `node "${name}" declared with label "one" (line 2) and "two" (line 3)`,
+      ]);
+      expect(
+        ruleLines(
+          `flowchart TD\n  ${name}[one] --> B\n  ${name}[one] --> C`,
+          type,
+          'no-duplicate-node-declarations',
+        ),
+      ).toEqual([3]);
+      expect(
+        ruleMessages(
+          `flowchart TD\n  ${name} --> ${name}`,
+          type,
+          'no-self-loop',
+        ),
+      ).toEqual([
+        expect.stringContaining(`node \`${name}\` has an edge to itself`),
+      ]);
+      expect(
+        ruleMessages(
+          `flowchart TD\n  ${name} --> B\n  ${name} --> B`,
+          type,
+          'no-duplicate-edges',
+        ),
+      ).toEqual([expect.stringContaining(`\`${name}\` → \`B\``)]);
+      expect(
+        ruleMessages(
+          `flowchart TD\n  ${name}[solo]\n  A --> B`,
+          type,
+          'no-orphan-nodes',
+        ),
+      ).toEqual([expect.stringContaining(`node \`${name}\` is declared`)]);
+      expect(
+        ruleMessages(
+          `flowchart TD\n  subgraph s1\n    ${name}\n  end\n  subgraph s2\n    ${name}\n  end`,
+          type,
+          'node-in-two-containers',
+        ),
+      ).toEqual([expect.stringContaining(`node "${name}" is already in`)]);
+      expect(
+        ruleLines(
+          `flowchart TD\n  ${name} --> Z\n  click ${name} href "https://example.com"\n  class ${name} hot\n  classDef hot fill:#f96`,
+          type,
+          'undefined-target',
+        ),
+      ).toEqual([]);
+    },
+  );
+
+  it('reads an id next to an arrow, a class, a shape and an edge label', () => {
+    const body = [
+      'flowchart TD',
+      '  节点一-->节点二',
+      '  节点二:::hot -- 文本 --> 节点三',
+      '  节点三 -.钥匙.-> 节点四@{ shape: rect, label: "四" }',
+      '  节点四 -->|标签| 节点一 & 节点二',
+      '  节点一-->节点二',
+      '  classDef hot fill:#f96',
+    ].join('\n');
+    expect(ruleLines(body, 'flowchart', 'no-duplicate-edges')).toEqual([6]);
+    expect(ruleLines(body, 'flowchart', 'no-self-loop')).toEqual([]);
+    expect(ruleLines(body, 'flowchart', 'no-orphan-nodes')).toEqual([]);
+  });
+
+  it('takes an ideographic space for a blank, as mermaid does', () => {
+    // Typed with a CJK input method on: U+3000 between the id and the arrow.
+    const body =
+      'flowchart TD\n  甲[one]\u3000-->\u3000乙\n  甲[two]\u3000-->\u3000乙';
+    expect(ruleLines(body, 'flowchart', 'duplicate-ids')).toEqual([3]);
+    expect(ruleLines(body, 'flowchart', 'no-duplicate-edges')).toEqual([3]);
+  });
+
+  it('reads them in swimlane-beta and agentflow too', () => {
+    expect(
+      ruleLines(
+        'swimlane-beta\n  subgraph L1\n    甲[Alpha]\n  end\n  subgraph L2\n    甲[Other] --> 乙\n  end',
+        'swimlane-beta',
+        'duplicate-ids',
+      ),
+    ).toEqual([6]);
+    expect(
+      ruleLines(
+        'agentflow\n  A世界["Alpha"] --> A["Beta"]\n  A世界["Other"] --> A',
+        'agentflow',
+        'duplicate-ids',
+      ),
+    ).toEqual([3]);
+    expect(
+      ruleLines(
+        'agentflow\n  flow 流程["Team"]\n    a["A"]\n  end\n  流程["Node"] --> a',
+        'agentflow',
+        'agentflow-node-shares-flow-id',
+      ),
+    ).toEqual([5]);
   });
 });

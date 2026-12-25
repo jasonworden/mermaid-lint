@@ -287,6 +287,48 @@ describe('extractEdges', () => {
   });
 
   // -------------------------------------------------------------------------
+  // Ids outside ASCII: mermaid reads `可见的世界A` as one id, so the edge
+  // scanner must (`ID_CHARS`); `\w` reads its ASCII part alone.
+  // -------------------------------------------------------------------------
+  describe('ids outside ASCII', () => {
+    it.each([
+      '可见的世界A',
+      'A世界',
+      '世A界',
+      'ノード',
+      '노드',
+      'узел',
+      'café',
+      'αβγ',
+    ])('reads %s whole at either end of a link', (name) => {
+      expect(edges(`${name} --> B`)).toEqual([
+        { source: name, target: 'B', line: 1, label: undefined },
+      ]);
+      expect(edges(`A-->${name}`)).toEqual([
+        { source: 'A', target: name, line: 1, label: undefined },
+      ]);
+      expect(edges(`A -- 钥匙 --> ${name}[全局 + A]`)).toEqual([
+        { source: 'A', target: name, line: 1, label: '钥匙' },
+      ]);
+    });
+
+    it('reads no self-loop between an id and one that ends in it', () => {
+      expect(edges('A --> 可见的世界A\nA世界 --> A')).toEqual([
+        { source: 'A', target: '可见的世界A', line: 1, label: undefined },
+        { source: 'A世界', target: 'A', line: 2, label: undefined },
+      ]);
+    });
+
+    it('takes a circle or cross head before an id in another script', () => {
+      // mermaid: `A --o世界` is a circle-headed link to `世界`.
+      expect(edges('A --o世界\nA --x世界')).toEqual([
+        { source: 'A', target: '世界', line: 1, label: undefined },
+        { source: 'A', target: '世界', line: 2, label: undefined },
+      ]);
+    });
+  });
+
+  // -------------------------------------------------------------------------
   // Multi-line and line numbers
   // -------------------------------------------------------------------------
   describe('multi-line and line numbers', () => {

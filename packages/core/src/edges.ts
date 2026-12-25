@@ -8,6 +8,8 @@
  * @module edges
  */
 
+import { ID_CHARS } from './id-chars.js';
+
 // ---------------------------------------------------------------------------
 // Public types
 // ---------------------------------------------------------------------------
@@ -135,10 +137,11 @@ const LINK_OP_RE = new RegExp(
 );
 
 /**
- * A valid Mermaid node id is `\w[\w-]*`.  After de-bracketing we extract just
- * the leading id token from a (possibly padded) group segment.
+ * A node id is word characters and hyphens, in any script (`ID_CHARS`).  After
+ * de-bracketing we extract just the leading id token from a (possibly padded)
+ * group segment.
  */
-const ID_RE = /^\w[\w-]*/;
+const ID_RE = new RegExp(`^[${ID_CHARS}][${ID_CHARS}-]*`);
 
 // ---------------------------------------------------------------------------
 // Bracket stripping

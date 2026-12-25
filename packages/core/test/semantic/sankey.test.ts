@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RULE_DEFAULTS } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
-import { block } from './helpers.js';
-import { only } from './helpers.js';
+import { block, only } from './helpers.js';
 
 describe('experimental diagram-specific rules', () => {
   it('flags only a zero value: mermaid warns about the rest itself', () => {

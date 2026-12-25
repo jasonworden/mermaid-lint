@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { block } from './helpers.js';
-import { only } from './helpers.js';
+import { block, only } from './helpers.js';
 
 describe('quadrant-duplicate-point rule', () => {
   function quadrantBlock(body: string): Block {

@@ -221,6 +221,47 @@ describe('line citations in messages', () => {
     expect(found[0].message).toContain('first on line 9');
   });
 
+  it("reads ids in any script inside a fence, at the file's lines", async () => {
+    const fence = (...body: string[]) =>
+      ['# 标题', '', '说明文字。', '', '```mermaid', ...body, '```'].join('\n');
+    // The report: `可见的世界A` is its own node, not a second `A`.
+    const clean = await lintMarkdown(
+      'ids.md',
+      fence(
+        'flowchart TD',
+        '    A[Agent A 实例] -.钥匙.-> ScopeA',
+        '    B[Agent B 实例] -.钥匙.-> ScopeB',
+        '    A --> 可见的世界A[全局 + A 自己那层]',
+        '    B --> 可见的世界B[全局 + B 自己那层]',
+      ),
+    );
+    expect(clean).toEqual([]);
+    // The same name twice is still one node declared twice.
+    const twice = await lintMarkdown(
+      'ids.md',
+      fence(
+        'flowchart TD',
+        '    可见的世界A[全局] --> B',
+        '    可见的世界A[局部] --> C',
+      ),
+    );
+    expect(twice.map((d) => [d.ruleId, d.line])).toEqual([
+      ['duplicate-ids', 8],
+    ]);
+    expect(twice[0].message).toContain('"可见的世界A"');
+  });
+
+  it('counts a column in UTF-16 units on a line of wide characters', async () => {
+    // mermaid's column, as an editor counts it: six characters, then `[`.
+    const diags = await lintMarkdown(
+      'col.md',
+      ['```mermaid', 'flowchart TD', '  可见的世界A[] --> B', '```'].join('\n'),
+    );
+    const syntax = diags.filter((d) => d.severity === 'error');
+    expect(syntax).toHaveLength(1);
+    expect(syntax[0]).toMatchObject({ line: 3, column: 10 });
+  });
+
   it('cites file lines for a ZenUML late alias and inside an embedded diagram', async () => {
     // An embedded diagram is checked as a block of its own, whose body
     // starts below the host's `mermaid <id> {` line; both its finding's

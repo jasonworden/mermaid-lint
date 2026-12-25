@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { RULE_DEFAULTS } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
-import { block } from './helpers.js';
-import { only } from './helpers.js';
+import {
+  LOOKALIKE_NAMES,
+  SCRIPT_NAMES,
+  block,
+  only,
+  ruleLines,
+  ruleMessages,
+} from './helpers.js';
 
 describe('state-duplicate-transition rule', () => {
   function stateBlock(body: string): Block {
@@ -228,4 +234,73 @@ describe('state-truncated-text rule', () => {
       ).map((x) => x.line),
     ).toEqual([5]);
   });
+});
+
+describe('state ids outside ASCII', () => {
+  const type = 'stateDiagram-v2';
+
+  it.each(LOOKALIKE_NAMES)('keeps %s apart from %s', (name, ascii) => {
+    expect(
+      ruleLines(
+        `${type}\n  ${ascii} --> ${name}`,
+        type,
+        'state-self-transition',
+      ),
+    ).toEqual([]);
+    expect(
+      ruleLines(
+        `${type}\n  ${name} --> Z\n  ${ascii} --> Z`,
+        type,
+        'state-duplicate-transition',
+      ),
+    ).toEqual([]);
+    expect(
+      ruleLines(
+        `${type}\n  state "one" as ${name}\n  state "two" as ${ascii}\n  ${name} --> ${ascii}`,
+        type,
+        'state-duplicate-state',
+      ),
+    ).toEqual([]);
+  });
+
+  it.each(SCRIPT_NAMES)(
+    'still reports what repeats under the id %s',
+    (name) => {
+      expect(
+        ruleMessages(
+          `${type}\n  ${name} --> ${name}`,
+          type,
+          'state-self-transition',
+        ),
+      ).toEqual([expect.stringContaining(`\`${name} --> ${name}\``)]);
+      expect(
+        ruleLines(
+          `${type}\n  ${name} --> Z\n  ${name} --> Z`,
+          type,
+          'state-duplicate-transition',
+        ),
+      ).toEqual([3]);
+      expect(
+        ruleLines(
+          `${type}\n  state "one" as ${name}\n  state "two" as ${name}\n  ${name} --> Z`,
+          type,
+          'state-duplicate-state',
+        ),
+      ).toEqual([3]);
+      expect(
+        ruleLines(
+          `${type}\n  state ${name} {\n  }\n  ${name} --> Z`,
+          type,
+          'state-empty-composite',
+        ),
+      ).toEqual([2]);
+      expect(
+        ruleLines(
+          `${type}\n  state "a" as ${name}:one:two\n  ${name} --> Z`,
+          type,
+          'state-truncated-text',
+        ),
+      ).toEqual([2]);
+    },
+  );
 });

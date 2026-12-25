@@ -1,10 +1,14 @@
 import type { Block } from '../extract.js';
+import { ID_CHARS } from '../id-chars.js';
 
 // Covers the seven most common flowchart node shapes (most-specific first).
 // Groups: [1]=id, then exactly one of [2]-[8] contains the label text.
-// \w at the start allows numeric IDs (e.g. 1[Start]).
-const NODE_DECL_RE =
-  /\b(\w[\w-]*)(?:\[\[([^\]]*)\]\]|\(\(([^)]*)\)\)|\(\[([^\]]*)\]\)|\{\{([^}]*)\}\}|\[([^\]]*)\]|\(([^)]*)\)|\{([^}]*)\})/g;
+// An id may start with a digit (e.g. 1[Start]) and be in any script
+// (`可见的世界A[…]`): `ID_CHARS`, never `\w`, which reads that node as `A`.
+const NODE_DECL_RE = new RegExp(
+  String.raw`(?<![${ID_CHARS}])([${ID_CHARS}][${ID_CHARS}-]*)(?:\[\[([^\]]*)\]\]|\(\(([^)]*)\)\)|\(\[([^\]]*)\]\)|\{\{([^}]*)\}\}|\[([^\]]*)\]|\(([^)]*)\)|\{([^}]*)\})`,
+  'g',
+);
 
 // Mermaid flowchart direction tokens that may follow `flowchart`/`graph`.
 export const DIRECTION_RE = /^(?:flowchart|graph)\s+(?:TB|TD|BT|RL|LR)\b/;

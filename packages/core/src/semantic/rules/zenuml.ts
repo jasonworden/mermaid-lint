@@ -322,8 +322,7 @@ export const zenumlLateAlias: Rule = {
  * hand so a long line costs linear time.
  */
 function groupLine(text: string): { name: string; inside: string } | undefined {
-  if (!text.startsWith('group') || /[\w$]/.test(text[5] ?? ''))
-    return undefined;
+  if (!text.startsWith('group') || isIdentPart(text[5])) return undefined;
   const brace = unquotedIndex(text, '{');
   if (brace === -1) return undefined;
   return { name: text.slice(5, brace).trim(), inside: text.slice(brace + 1) };

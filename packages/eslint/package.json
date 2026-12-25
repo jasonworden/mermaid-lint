@@ -1,6 +1,6 @@
 {
   "name": "@mermaid-lint/eslint-plugin",
-  "version": "0.86.0",
+  "version": "0.86.1",
   "type": "module",
   "description": "ESLint plugin that lints Mermaid diagrams with mermaid 13: the bundled copy, or the project's",
   "homepage": "https://mermaidlint.com/",

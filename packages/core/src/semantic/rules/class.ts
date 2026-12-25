@@ -1,10 +1,16 @@
+import { ID_CHARS, ID_START_CHARS } from '../../id-chars.js';
 import type { Rule, RuleFinding } from '../types.js';
 
-const CLASS_OPEN_RE = /^\s*class\s+([A-Za-z_]\w*)\s*\{/;
+/** A class or member name: a letter or `_`, then word characters, in any script. */
+const NAME = `[${ID_START_CHARS}][${ID_CHARS}]*`;
+
+const CLASS_OPEN_RE = new RegExp(String.raw`^\s*class\s+(${NAME})\s*\{`);
 const CLASS_CLOSE_RE = /^\s*\}/;
-const CLASS_INLINE_RE = /^\s*([A-Za-z_]\w*)\s*:/;
-const CLASS_DECL_RE = /^\s*class\s+([A-Za-z_]\w*)\b/;
-const METHOD_RE = /([A-Za-z_]\w*)\s*\(([^)]*)\)/;
+const CLASS_INLINE_RE = new RegExp(String.raw`^\s*(${NAME})\s*:`);
+const CLASS_DECL_RE = new RegExp(
+  String.raw`^\s*class\s+(${NAME})(?![${ID_CHARS}])`,
+);
+const METHOD_RE = new RegExp(String.raw`(${NAME})\s*\(([^)]*)\)`);
 
 export const classDuplicateClass: Rule = {
   id: 'class-duplicate-class',

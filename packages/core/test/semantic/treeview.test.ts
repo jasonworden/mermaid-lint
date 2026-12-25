@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { block } from './helpers.js';
-import { only } from './helpers.js';
+import { block, only } from './helpers.js';
 
 function tv(...body: string[]): Block {
   return block(['treeView-beta', ...body].join('\n'), 'treeView-beta');

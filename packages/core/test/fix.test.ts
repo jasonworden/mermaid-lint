@@ -99,6 +99,37 @@ describe('fixText', () => {
       );
     });
 
+    it('inserts the colon between participants named in any script', () => {
+      for (const [from, to] of [
+        ['甲', '乙'],
+        ['A世界', 'B世界'],
+        ['世界A', '世界B'],
+        ['ノード', '노드'],
+        ['узел', 'café'],
+      ]) {
+        expect(
+          fixBlockBody(`sequenceDiagram\n  ${from}->>${to} 你好 world`),
+          `${from} ${to}`,
+        ).toBe(`sequenceDiagram\n  ${from}->>${to}: 你好 world`);
+      }
+      // The words after an ASCII name were always the message.
+      expect(fixBlockBody('sequenceDiagram\n  A->>Bob 你好')).toBe(
+        'sequenceDiagram\n  A->>Bob: 你好',
+      );
+    });
+
+    it('leaves a message to a participant whose name has a blank', () => {
+      // mermaid reads `乙 丙` as the participant: the line has its colon.
+      for (const line of [
+        '  甲->>乙 丙: hi',
+        '  A->>B C: hi',
+        '  A->>B 你好: hi',
+      ]) {
+        const body = `sequenceDiagram\n${line}`;
+        expect(fixBlockBody(body), line).toBe(body);
+      }
+    });
+
     it('does not modify non-message lines in sequenceDiagram', () => {
       const input =
         '```mermaid\nsequenceDiagram\n  participant Alice\n' +
