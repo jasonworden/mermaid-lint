@@ -72,6 +72,57 @@ for (const width of [800, 1152, 1280, 1920]) {
   });
 }
 
+// Starlight centers the text only from 72rem (1152px) up. Below that site.css does, and the header
+// and the "On this page" bar follow it. The widths are on both sides of where the text gets to its
+// full width, with and without the sidebar.
+for (const path of [DOCS, '/']) {
+  test(`the text is centered at every width (${path})`, async ({ page }) => {
+    await page.goto(path);
+    // A script writes the section being read into the bar.
+    if (path !== '/')
+      await expect(
+        page.locator('mobile-starlight-toc .display-current'),
+      ).not.toBeEmpty();
+    for (const width of [375, 740, 776, 799, 800, 1000, 1100, 1130, 1151]) {
+      await page.setViewportSize({ width, height: 900 });
+      const gaps = await page.evaluate(() => {
+        const box = (selector: string) => {
+          const rect = [...document.querySelectorAll(selector)]
+            .map((el) => el.getBoundingClientRect())
+            .find(({ width }) => width > 0);
+          if (!rect) throw new Error(`${selector} not drawn`);
+          return rect;
+        };
+        const pane = box('.main-pane');
+        const text = box('.sl-markdown-content');
+        const hasBar = document.querySelector('mobile-starlight-toc') !== null;
+        return {
+          left: text.left - pane.left,
+          right: pane.right - text.right,
+          bar: hasBar
+            ? box('mobile-starlight-toc .display-current').left - text.left
+            : 0,
+          search: box('header button[data-open-modal] svg').left - text.left,
+        };
+      });
+      expect(
+        Math.abs(gaps.left - gaps.right),
+        `${width}px`,
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(gaps.bar),
+        `"On this page" bar, ${width}px`,
+      ).toBeLessThanOrEqual(1);
+      // On a phone, and on a page with no sidebar, search is not over the text.
+      if (width >= 800 && path !== '/') {
+        expect(Math.abs(gaps.search), `search, ${width}px`).toBeLessThanOrEqual(
+          1,
+        );
+      }
+    }
+  });
+}
+
 for (const width of [800, 1280]) {
   test(`without a sidebar, search runs up to the Docs button at ${width}px`, async ({
     page,

@@ -601,6 +601,28 @@ h1#_top {
     padding-inline-start: var(--ml-search-lead);
   }
 }
+/* On a narrower window Starlight starts search at the page's side padding,
+   though the text is centered (at the end of this file). The box still starts
+   at the sidebar, and its padding brings the icon to the text. 100cqi is the
+   header without its side padding. */
+@media screen and (min-width: 50rem) and (max-width: 71.99rem) {
+  :root[data-has-sidebar][data-has-toc] header.header {
+    container-type: inline-size;
+  }
+  :root[data-has-sidebar][data-has-toc] header.header button[data-open-modal] {
+    padding-inline-start: max(
+      var(--ml-search-lead),
+      (
+        100cqi +
+        2 *
+        var(--sl-nav-pad-x) -
+        var(--sl-sidebar-width) -
+        var(--sl-content-width)
+      ) /
+      2
+    );
+  }
+}
 /* Beside "On this page" that distance grows with the window, once the text is
    at its full width. The column's width is Starlight's
    (`.right-sidebar-container` in TwoColumnContent.astro), worked out from the
@@ -1004,6 +1026,22 @@ site-search .search-start li:focus-within {
   font-weight: 600;
   line-height: 1.2;
   padding: 0 0.3rem;
+}
+
+/* Starlight centers the text only from 72rem up. Below that, once the text is at its full width, all
+   the room left over would be on its right. The bar with "On this page" starts and ends where the
+   text does, and so does search in the header. */
+@media (max-width: 71.99rem) {
+  .content-panel > .sl-container {
+    margin-inline: auto;
+  }
+  mobile-starlight-toc summary {
+    padding-inline: max(
+      var(--sl-content-pad-x),
+      (100% - var(--sl-content-width)) /
+      2
+    );
+  }
 }
 
 /* "On this page" on narrow screens. Starlight puts a bordered toggle on the left and the section
