@@ -230,8 +230,8 @@ export default defineConfig({
         // The title as a wordmark, and the home page's hero.
         SiteTitle: './src/components/SiteTitle.astro',
         Hero: './src/components/Hero.astro',
-        // Starlight's footer, plus a credit line on the home page only.
-        Footer: './src/components/Footer.astro',
+        // The default frame, plus the site's footer under every page.
+        PageFrame: './src/components/PageFrame.astro',
       },
     }),
   ],

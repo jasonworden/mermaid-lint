@@ -220,41 +220,108 @@ describe('home page', () => {
     }
   });
 
-  // The Footer override adds it on every page.
-  it.skipIf(!built)('has the credit footer, as every docs page does', () => {
-    const html = readFileSync(join(dist, 'index.html'), 'utf8');
-    expect(html).toMatch(
-      /Site built with <a [^>]*>Astro<\/a>, <a [^>]*>Starlight<\/a>, <a [^>]*>Mermaid<\/a>, <a [^>]*>astro-mermaid-kit<\/a> and <a [^>]*>mermaid-lightbox<\/a>\./,
+  // The PageFrame override adds it on every page.
+  describe('the footer', () => {
+    const page = (...path: string[]) =>
+      readFileSync(join(dist, ...path, 'index.html'), 'utf8');
+    const footerOf = (html: string) =>
+      html.match(/<footer class="site-footer[\s\S]*?<\/footer>/)?.[0] ?? '';
+    const hrefs = (html: string) =>
+      [...html.matchAll(/<a [^>]*?href="([^"]+)"/g)].map((m) => m[1]);
+
+    it.skipIf(!built)(
+      'says what mermaid-lint is: its maker, Mermaid and merfolk-js, each linked',
+      () => {
+        const footer = footerOf(page());
+        const tree =
+          footer.match(
+            /<ul aria-labelledby="footer-about"[\s\S]*?<\/ul>/,
+          )?.[0] ?? '';
+        expect(footer).toMatch(
+          /<p class="footer-root" id="footer-about"[^>]*>\s*mermaid-lint is\s*<\/p>/,
+        );
+        expect(hrefs(tree)).toEqual([
+          'https://jasonworden.com/',
+          'https://mermaid.js.org/',
+          'https://merfolk.jasonworden.com/',
+        ]);
+        expect(tree).toMatch(/made by<\/span>\s*<span[^>]*>Jason Worden</);
+        expect(tree).toMatch(/<svg[^>]*role="img"[^>]*aria-label="merfolk-js"/);
+      },
     );
-    expect(html).toContain('href="https://merfolk-astro.jasonworden.com"');
-    expect(html).toContain(
-      'href="https://merfolk-mermaid-lightbox.jasonworden.com"',
+
+    it.skipIf(!built)(
+      'links the home page, the topics and the playground',
+      () => {
+        const nav =
+          footerOf(page()).match(
+            /<nav aria-label="Site"[\s\S]*?<\/nav>/,
+          )?.[0] ?? '';
+        expect(hrefs(nav)).toEqual([
+          '/',
+          '/docs/getting-started/',
+          '/rules/',
+          '/api/',
+          '/playground/',
+        ]);
+      },
     );
-    expect(html).toMatch(
-      /<a href="https:\/\/github\.com\/jasonworden\/mermaid-lint\/issues\/new\?template=bug_report\.yml" target="_blank" rel="noopener"[^>]*>[\s\S]*?<\/svg>\s*Report an issue\s*<\/a>/,
+
+    it.skipIf(!built)(
+      'has the licence note, npm, GitHub, the bug form and the credit',
+      () => {
+        const footer = footerOf(page());
+        expect(footer).toContain('mermaid-lint is MIT licensed.');
+        expect(footer).toContain(
+          'It is not affiliated with Mermaid or Mermaid Chart.',
+        );
+        const links =
+          footer.match(/<ul class="footer-last"[\s\S]*?<\/ul>/)?.[0] ?? '';
+        expect(hrefs(links)).toEqual([
+          'https://www.npmjs.com/package/@mermaid-lint/cli',
+          'https://github.com/jasonworden/mermaid-lint',
+          'https://github.com/jasonworden/mermaid-lint/issues/new?template=bug_report.yml',
+        ]);
+        expect(links).toMatch(/<\/svg>\s*npm\s*<\/a>/);
+        expect(links).toMatch(/<\/svg>\s*GitHub\s*<\/a>/);
+        expect(links).toMatch(/<\/svg>\s*Report an issue\s*<\/a>/);
+        expect(footer).toMatch(
+          /Site built with\s*<a href="https:\/\/starlight\.astro\.build" target="_blank" rel="noopener"[^>]*>Starlight<\/a>\s*and\s*<a href="https:\/\/merfolk-astro\.jasonworden\.com" target="_blank" rel="noopener"[^>]*>astro-mermaid-kit<\/a>\s*\./,
+        );
+      },
     );
-    expect(html).toMatch(
-      /Made by\s*<a href="https:\/\/jasonworden\.com\/" target="_blank" rel="noopener"[^>]*>\s*Jason Worden\s*<\/a>\s*\./,
+
+    it.skipIf(!built)(
+      'draws one wave and eight shapes, hidden from readers',
+      () => {
+        const footer = footerOf(page());
+        expect(footer.match(/id="footer-wave"/g)).toHaveLength(1);
+        expect(footer.match(/class="bubble bubble-/g)).toHaveLength(8);
+        expect(footer).toMatch(
+          /<div class="bubbles" aria-hidden="true" data-play-once[^>]*>/,
+        );
+        expect(footer).toMatch(
+          /<div class="wave" aria-hidden="true" data-play-once[^>]*>/,
+        );
+      },
     );
-    const footer =
-      html.match(/<div class="site-footer[\s\S]*?<\/ul>/)?.[0] ?? '';
-    expect(footer).toContain('Report an issue');
-    expect(html).toContain(
-      'MIT licensed. Not affiliated with Mermaid or Mermaid Chart.',
+
+    it.skipIf(!built)(
+      'is on a docs page, a rule page and the playground, once and outside main',
+      () => {
+        for (const path of [
+          ['docs', 'getting-started'],
+          ['rules', 'prefer-flowchart'],
+          ['playground'],
+        ]) {
+          const html = page(...path);
+          expect(html.match(/<footer class="site-footer/g)).toHaveLength(1);
+          expect(html.indexOf('<footer class="site-footer')).toBeGreaterThan(
+            html.indexOf('</main>'),
+          );
+        }
+      },
     );
-    expect(footer).toContain(
-      'href="https://github.com/jasonworden/mermaid-lint"',
-    );
-    expect(footer).toContain(
-      'href="https://www.npmjs.com/package/@mermaid-lint/cli"',
-    );
-    expect(footer).toMatch(/<\/svg>\s*GitHub\s*<\/a>/);
-    expect(footer).toMatch(/<\/svg>\s*npm\s*<\/a>/);
-    const docs = readFileSync(
-      join(dist, 'docs', 'getting-started', 'index.html'),
-      'utf8',
-    );
-    expect(docs).toContain('class="site-footer');
   });
 });
 

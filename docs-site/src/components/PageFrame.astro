@@ -1,0 +1,16 @@
+---
+// Starlight's PageFrame (0.43.2), unchanged, plus the site's footer after the
+// page's content, as wide as the page beside the sidebar. Starlight's own
+// Footer (the edit link and the previous and next pages) stays in the text
+// column. The content is in a box of its own so that the footer can go to the
+// bottom of a short page (footer.css).
+import Default from '@astrojs/starlight/components/PageFrame.astro';
+import SiteFooter from './SiteFooter.astro';
+---
+
+<Default>
+  <slot name="header" slot="header" />
+  <slot name="sidebar" slot="sidebar" />
+  <div class="page-content"><slot /></div>
+  <SiteFooter />
+</Default>

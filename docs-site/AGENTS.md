@@ -183,8 +183,8 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   astro-mermaid-starter),
   `SocialIcons` and `EditLink` (open in a new tab), `SiteTitle` (the title as
   a wordmark beside the unchanged logo), `Hero` (the home page's hero),
-  `Footer` (Starlight's, plus a credit line and the `social` icons on every
-  page, kept like astro-mermaid-starter's footer in `Base.astro`) and
+  `PageFrame` (Starlight's, plus the site's footer under every page; see
+  Footer below) and
   `PageTitle` (the default title; on a generated API reference page it adds
   the package name above and the import line below, from `src/api-symbol.ts`).
 - **An override replaces Starlight's component outright**, so upstream fixes
@@ -198,6 +198,33 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   rest it is the current theme's, in grey; under a mouse (`data-preview`) the
   other theme's, in colour, until a click makes that the current one. A touch
   never previews. `e2e/theme-switch.spec.ts` checks it.
+
+## Footer
+
+- **The footer is dark water under a wave, in both themes**, after
+  jasonworden.com's and merfolkjs.com's; keep the three alike.
+  `src/components/SiteFooter.astro` holds it and `src/styles/footer.css` draws
+  it and says how. Two trees (what mermaid-lint is, and the site's parts) are
+  over the licence note, the `social` links, Report an issue and the "Site
+  built with" line. Its colours are its own, set on `.site-footer`:
+  Starlight's change with the theme.
+- **The `PageFrame` override adds it after the page's content**, outside
+  `main`, so it is as wide as the page beside the sidebar and covers "On this
+  page" at the end of a page. Starlight's own `Footer` (the edit link and
+  pagination) is unchanged, in the text column.
+- **It is laid out by its own width** (container queries in rem), since the
+  sidebar makes it narrower than the window: under 45rem one tree is over the
+  other and the site's parts are a row.
+- **Shapes in the logo's colours rise once, then drift**, and the wave drifts
+  into place, when the footer is first seen (the script in `SiteFooter.astro`
+  sets `data-seen`). They are beside the column where there is room, between
+  and under the trees where there is not, and beside the first tree on a
+  phone; never behind text. Nothing moves under `prefers-reduced-motion`, and
+  all of it is in place without JavaScript. After changing the footer's text
+  or the shapes, check every width from 320px up, on a page with a sidebar
+  and one without.
+- `test/built-site.test.ts` checks its links and that it is on every kind of
+  page; `e2e/a11y.spec.ts` covers it on each page it runs on.
 
 ## Home page
 
@@ -305,7 +332,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
 - **On a phone, every menu pins its bottom row** (Playground, llms.txt, the
   theme switch) to the bottom of the pane, and the docs pages' menu shows the
   topics as a row of pills (`src/styles/site.css`). GitHub and npm are left
-  out of that row: the credit footer on every page has them.
+  out of that row: the footer on every page has them.
 - **`public/_headers` adds `Link: </llms.txt>; rel="llms-txt"`** to every
   response, so a tool that fetches any page can find the index. Cloudflare
   Pages reads it; `astro dev` does not.
