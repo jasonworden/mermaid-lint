@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { GROUNDS, MARK, files } from './brand.mjs';
+import { GROUNDS, MARK, badgeLogo, files } from './brand.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path) => readFileSync(join(ROOT, path));
@@ -53,5 +53,14 @@ describe('brand colours', () => {
     expect(text('docs-site/src/components/SiteTitle.astro')).toContain(
       `background: ${MARK.amber};`,
     );
+  });
+});
+
+describe('the mermaid-lint badge', () => {
+  it('carries the mark as its logo (run node scripts/brand.mjs and paste the value it prints)', () => {
+    const logo = `logo=${encodeURIComponent(badgeLogo())})`;
+    for (const path of ['README.md', 'docs/ci-and-precommit.md']) {
+      expect(text(path), path).toContain(logo);
+    }
   });
 });

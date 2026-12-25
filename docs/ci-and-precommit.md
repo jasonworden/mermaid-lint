@@ -226,10 +226,11 @@ to your README, with `OWNER/REPO` replaced. GitHub's own:
 ```
 
 Or the same result through [shields.io](https://shields.io), labelled
-`mermaid-lint` with the Mermaid logo:
+`mermaid-lint` with the mermaid-lint mark on a dark label. shields.io takes a
+custom logo only inline, which is why the URL is long:
 
 ```markdown
-[![mermaid-lint](https://img.shields.io/github/actions/workflow/status/OWNER/REPO/mermaid.yml?branch=main&label=mermaid-lint&logo=mermaid)](https://github.com/OWNER/REPO/actions/workflows/mermaid.yml)
+[![mermaid-lint](https://img.shields.io/github/actions/workflow/status/OWNER/REPO/mermaid.yml?branch=main&label=mermaid-lint&labelColor=24292f&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI%2BPGRlZnM%2BPHBhdGggaWQ9ImhlYWQiIGQ9Ik0yNiAzNFYyM0MyNiAxMyA0MCA3IDYyIDRDNTQgMTAgNDYgMTggNDYgMjdWMzRaIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPGcgaWQ9ImJydXNoIj48dXNlIGhyZWY9IiNoZWFkIiBmaWxsPSIjZTIzZDc4IiBzdHJva2U9IiNlMjNkNzgiIHN0cm9rZS13aWR0aD0iMiIvPjxwYXRoIGQ9Ik0zMi41IDMwVjI1QzMyLjUgMTkgMzggMTQgNDUgMTFNMzkuNSAzMFYyN0MzOS41IDIzIDQyIDE5IDQ1LjUgMTciIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2E4MWY1NSIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c%2BPG1hc2sgaWQ9ImdhcCI%2BPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiBmaWxsPSIjZmZmIi8%2BPHVzZSBocmVmPSIjaGVhZCIgZmlsbD0iIzAwMCIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjYuNSIvPjwvbWFzaz48L2RlZnM%2BPHBhdGggZD0iTTMyIDUxVjU5IiBzdHJva2U9IiMwZTlmOGUiIHN0cm9rZS13aWR0aD0iOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8%2BPHBhdGggZD0iTTE4IDM4SDQ2VjQwQTkgOSAwIDAgMSAzNyA0OUgyN0E5IDkgMCAwIDEgMTggNDBaIiBmaWxsPSIjZjA4YzAwIiBzdHJva2U9IiNmMDhjMDAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxnIG1hc2s9InVybCgjZ2FwKSI%2BPHVzZSBocmVmPSIjYnJ1c2giIHRyYW5zZm9ybT0ibWF0cml4KC0xIDAgMCAxIDY0IDApIi8%2BPC9nPjx1c2UgaHJlZj0iI2JydXNoIi8%2BPC9zdmc%2B)](https://github.com/OWNER/REPO/actions/workflows/mermaid.yml)
 ```
 
 Both show runs on the default branch only, so a failing pull request does not
