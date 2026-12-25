@@ -284,6 +284,15 @@ core's formatter, never the lint adapter.
   run without `--render` is in
   [docs/mermaid-version.md](docs/mermaid-version.md#what-differs-from-the-cli-without-the-render-check).
 
+**`skills/` is not a package either.** `skills/add-mermaid-lint/SKILL.md` is an
+agent skill for users: it tells an agent how to add mermaid-lint to one
+repository (dev dependency or action, which CI job, what to ignore). It
+carries YAML frontmatter, which a skill needs, so the plain-GFM rule above
+does not apply to it, and its links to the docs are absolute because the
+folder is copied out of this repo. When a recipe in
+[docs/ci-and-precommit.md](docs/ci-and-precommit.md) changes, check the skill
+still agrees with it.
+
 ## Build, test, lint
 
 ```sh

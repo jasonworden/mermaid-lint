@@ -27,6 +27,15 @@ rather than just `would reformat`, so the CI log shows what to change.
 [GitHub code scanning](#github-code-scanning-sarif) below). See
 [cli.md](cli.md#check).
 
+## Have an agent set it up
+
+[skills/add-mermaid-lint](../skills/add-mermaid-lint/SKILL.md) is an agent
+skill that adds mermaid-lint to one repository: it fixes the diagrams that
+fail today, picks between a dev dependency and the
+[action](#github-actions), and puts the check in the CI job that fits. Copy
+the folder into your agent's skills directory (for Claude Code,
+`.claude/skills/`), then ask the agent to add mermaid-lint to the repo.
+
 ## Non-JavaScript projects (Python / Go / Rust / …)
 
 mermaid-lint runs via `npx` without adding it to your project's dependencies:
