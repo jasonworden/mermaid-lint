@@ -53,7 +53,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
 
 ## Mermaid diagrams
 
-- **[astro-mermaid-kit](https://github.com/merfolk-js/astro-mermaid-kit)
+- **[astro-mermaid-kit](https://github.com/merfolk-js/mermaid-kit)
   (`@merfolk-js/astro-mermaid-kit` on npm) draws the diagrams**, set up by its
   Starlight plugin, `@merfolk-js/starlight-mermaid` (`starlightMermaid()` in
   Starlight's `plugins` in `astro.config.ts`, with its options in
