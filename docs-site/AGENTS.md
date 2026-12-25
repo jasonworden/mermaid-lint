@@ -136,16 +136,24 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   background, with no line where the tab meets the page. From 50rem up they
   are fixed, and `.sidebar-pane` starts below them, so they stay put while the
   list scrolls.
-  `--ml-topics-height` counts three topics; change it if you add one. Their
-  labels line up under the logo's name, and each icon is centred under the
-  logo's mark, with no line beside it. On a phone they are a
-  row of pills, sticky at the top of the menu. `e2e/sidebar-tabs.spec.ts`
-  checks all of this.
+  `--ml-topics-height` counts three topics; change it if you add one. A strip
+  of page (`--ml-topics-gap`) is fixed under them, so the three read as one
+  set and not as the list's first sections, also once the list scrolls. It
+  has no line of its own: the one under the last tab is the only line between
+  the tabs and the list. Their labels line up under the logo's name, and each
+  icon is centred under the logo's mark, with no line beside it. On a phone
+  they are a row of pills, sticky at the top of the menu.
+  `e2e/sidebar-tabs.spec.ts` checks all of this.
 - **The sidebar's list is rows from edge to edge** (`.top-level` in
-  `src/styles/site.css`), to match the tabs: a section's title is a shaded row
-  between lines, sticky from 50rem up while its links scroll, and the current
-  page's row is tinted with a bar at its start. `e2e/sidebar-list.spec.ts`
-  checks it.
+  `src/styles/site.css`), to match the tabs: a section's title is a small
+  white label in capitals, unshaded so that it does not read as another tab,
+  and sticky from 50rem up while its links scroll; the line between two
+  sections is only as long as the text, so that lines from edge to edge stay
+  the tabs' own; and the current page's row is tinted with a bar at its
+  start. A title under the pointer changes colour and is not tinted, and a
+  link that is a row of its own (the Rules' index) has no line below it: a
+  tint runs from edge to edge, past the ends of those lines.
+  `e2e/sidebar-list.spec.ts` checks it.
 - **The search dialog is rows too** (`site-search dialog` in
   `src/styles/site.css`): the field is the top row and stays put while the
   results scroll, and "Load more results" is the last row. The markup is

@@ -42,6 +42,67 @@ for (const path of ['/docs/getting-started/', '/rules/', '/api/']) {
   });
 }
 
+for (const theme of ['light', 'dark'] as const) {
+  test(`a section's title is a label on the page's background, hovered or not, in the ${theme} theme`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto('/docs/getting-started/');
+    const body = await page.evaluate(
+      () => getComputedStyle(document.body).backgroundColor,
+    );
+    // Not the section the current page is in, whose row is not tinted either.
+    const title = page.locator('.sidebar-content .top-level summary').nth(1);
+    const label = title.locator('.large');
+    await expect(label).toHaveCSS('text-transform', 'uppercase');
+    await expect(title).toHaveCSS('background-color', body);
+    const plain = await label.evaluate((el) => getComputedStyle(el).color);
+    await title.hover();
+    await expect(title).toHaveCSS('background-color', body);
+    await expect(label).not.toHaveCSS('color', plain);
+  });
+}
+
+test('the line between two sections is as long as the text, and the first section has none', async ({
+  page,
+}) => {
+  await page.goto('/docs/getting-started/');
+  const sections = page.locator('.sidebar-content .top-level > li');
+  const line = (index: number) =>
+    sections.nth(index).evaluate((el) => {
+      const style = getComputedStyle(el, '::before');
+      return {
+        drawn: style.content !== 'none' && style.display !== 'none',
+        width: Number.parseFloat(style.width),
+        thickness: style.borderBlockStartWidth,
+        row: el.getBoundingClientRect().width,
+      };
+    });
+  expect((await line(0)).drawn).toBe(false);
+  const second = await line(1);
+  expect(second.drawn).toBe(true);
+  expect(second.thickness).toBe('1px');
+  // The row's padding at each end: 1.5rem.
+  expect(second.width).toBe(second.row - 48);
+});
+
+test("no line stands under a link that is a row of its own, the Rules' index", async ({
+  page,
+}) => {
+  await page.goto('/rules/');
+  const sections = page.locator('.sidebar-content .top-level > li');
+  await expect(sections.first().locator('> a')).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  const drawn = (index: number) =>
+    sections
+      .nth(index)
+      .evaluate((el) => getComputedStyle(el, '::before').display !== 'none');
+  expect(await drawn(1)).toBe(false);
+  expect(await drawn(2)).toBe(true);
+});
+
 test("a section's title stays in view while its links scroll", async ({
   page,
 }) => {
