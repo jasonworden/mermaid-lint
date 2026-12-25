@@ -194,6 +194,10 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `localStorage['starlight-theme']`, which Starlight reads before first paint
   and astro-mermaid-kit's re-render watches (its default `darkSelector`).
   Don't rename either.
+- **`ThemeSelect`'s icon is one drawing that morphs between sun and moon.** At
+  rest it is the current theme's, in grey; under a mouse (`data-preview`) the
+  other theme's, in colour, until a click makes that the current one. A touch
+  never previews. `e2e/theme-switch.spec.ts` checks it.
 
 ## Home page
 
@@ -272,8 +276,8 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `src/styles/site.css`): the search, the links (`.header-button` and
   `.icon-link`, shared by Search and SocialIcons) and the theme switch, each
   evenly padded, grey at rest and tinted under the pointer (the theme switch
-  only brightens its icon: its box can be very wide). Beside "On this page" the
-  links end where the text does and the theme switch's box is over that column.
+  has no tint: it shows the other theme's icon, in colour). Beside "On this
+  page" the links end where the text does and the theme switch's box is over that column.
   Playground is in the accent colour. As the window narrows npm goes first (the
   footer has it), then some padding, then the search's shortcut; labels and
   glyphs stay. On a phone the menu's bottom row keeps rounded, solid buttons.
@@ -377,7 +381,7 @@ must set both attributes; `test/built-site.test.ts` checks every built link.
   that builds the site itself.
 - `e2e/` holds the Playwright tests (`pnpm docs-site:e2e`): the playground's,
   the mobile menu's on pages with no sidebar, the header's boxes, the
-  sidebar's tabs and list, the header buttons' contrast,
+  theme switch, the sidebar's tabs and list, the header buttons' contrast,
   and `a11y.spec.ts`, which runs [axe](https://github.com/dequelabs/axe-core)
   on the home page, a docs page, a rule page and the playground in both
   themes and fails on any violation. Its exclusions (Starlight's search
