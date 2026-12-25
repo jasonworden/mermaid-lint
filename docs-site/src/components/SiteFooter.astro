@@ -10,8 +10,8 @@ import '../styles/footer.css';
 import config from 'virtual:starlight/user-config';
 import { Icon } from '@astrojs/starlight/components';
 import { sidebarTopics } from '../content-sync/sync.js';
-import { author, builtWith, newIssue } from '../footer-links';
-import MerfolkLogo from './MerfolkLogo.astro';
+import { builtWith, newIssue } from '../footer-links';
+import FooterTree from './FooterTree.astro';
 
 const newTab = { target: '_blank', rel: 'noopener' } as const;
 // The site's parts: the three topics, as the phone menu lists them, and the
@@ -78,32 +78,7 @@ const rises = [
     </svg>
   </div>
   <div class="footer-column">
-    <div>
-      <p class="footer-root" id="footer-about">mermaid-lint is</p>
-      <ul aria-labelledby="footer-about" class="footer-tree footer-credits" role="list">
-        <li>
-          <a href={author.href} {...newTab}>
-            <span class="footer-role">made by</span>
-            <span class="footer-name">{author.name}</span>
-          </a>
-          <span class="footer-lit"></span>
-        </li>
-        <li>
-          <a href="https://mermaid.js.org/" {...newTab}>
-            <span class="footer-role">built for</span>
-            <span class="footer-name">Mermaid</span>
-          </a>
-          <span class="footer-lit"></span>
-        </li>
-        <li>
-          <a href="https://merfolk.jasonworden.com/" {...newTab}>
-            <span class="footer-role">sibling of</span>
-            <MerfolkLogo class="footer-name" />
-          </a>
-          <span class="footer-lit"></span>
-        </li>
-      </ul>
-    </div>
+    <FooterTree />
     <nav aria-label="Site" class="footer-nav">
       <a class="footer-root" href="/">Home</a>
       <ul class="footer-tree" role="list">

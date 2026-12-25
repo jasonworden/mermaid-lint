@@ -1,4 +1,6 @@
-/* The home page's footer (SiteFooter.astro, added by the PageFrame
+/* The footers. Every page but the home page has a small one in its text
+   column (Footer.astro; its rules are at the end). The rest of this file is
+   the home page's (SiteFooter.astro, added by the PageFrame
    override): dark water under a wave, after jasonworden.com's and
    merfolkjs.com's. Dark in both themes. Its two trees are lists whose branches
    are drawn beside them:
@@ -303,11 +305,11 @@
   padding-block: 4rem 2rem;
 }
 
-.site-footer a {
+:is(.site-footer, .site-credits) a {
   color: inherit;
   text-decoration: none;
 }
-.site-footer :focus-visible {
+:is(.site-footer, .site-credits) :focus-visible {
   outline: 2px solid var(--footer-pink);
   outline-offset: 4px;
 }
@@ -613,8 +615,10 @@ svg.footer-name {
    text takes the lighter pink, which reads better near the surface. Not on touch screens, which
    keep the last link tapped hovered. */
 @media (hover: hover) {
-  .site-footer a:is(:hover, :focus-visible),
-  .site-footer a:is(:hover, :focus-visible) :is(.footer-role, .footer-name) {
+  :is(.site-footer, .site-credits) a:is(:hover, :focus-visible),
+  :is(.site-footer, .site-credits)
+    a:is(:hover, :focus-visible)
+    :is(.footer-role, .footer-name) {
     color: var(--footer-lit);
   }
   .footer-tree a:is(:hover, :focus-visible) + .footer-lit {
@@ -630,8 +634,9 @@ svg.footer-name {
 
 @media (prefers-reduced-motion: no-preference) {
   /* One list, so that every part of a lit row keeps the same time. */
-  .site-footer :is(a, .footer-role, .footer-name, .footer-lit),
-  .site-footer :is(li, .footer-role)::before {
+  :is(.site-footer, .site-credits)
+    :is(a, .footer-role, .footer-name, .footer-lit),
+  :is(.site-footer, .site-credits) :is(li, .footer-role)::before {
     transition: opacity 0.18s, color 0.18s, border-color 0.18s, margin 0.25s
       cubic-bezier(0.3, 1.7, 0.5, 1), width 0.25s cubic-bezier(0.3, 1.7, 0.5, 1);
   }
@@ -647,5 +652,94 @@ svg.footer-name {
         --reach: 0.375rem;
       }
     }
+  }
+}
+
+/* ── Every other page ────────────────────────────────────────────────────
+   Footer.astro: the first tree again, small, with the links beside it and the
+   notes under it. No water: it's in the page's colours, which change with the
+   theme, and in the text column, under a line. Each row wraps, so on a phone
+   the links are under the tree and the credit is under the licence note. */
+.site-credits {
+  --footer-ink: var(--sl-color-white);
+  --footer-muted: var(--sl-color-gray-3);
+  --footer-line: #5dc49b;
+  --footer-pink: #f2789f;
+  --footer-lit: #f9a8c2;
+  --logo-name: var(--sl-color-white);
+  --logo-js: var(--sl-color-gray-3);
+
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 3rem;
+  padding-block: 1.75rem 1.5rem;
+  border-top: 1px solid var(--sl-color-hairline);
+  line-height: 1.5;
+}
+/* On white the dark theme's green is too pale to read: the labels are text.
+   A darker one, 5:1, and the light theme's accent for a link under the
+   pointer. */
+:root[data-theme="light"] .site-credits {
+  --footer-line: #0b7d70;
+  --footer-pink: var(--sl-color-accent);
+  --footer-lit: var(--sl-color-text-accent);
+}
+@media (forced-colors: active) {
+  .site-credits {
+    --logo-name: CanvasText;
+    --logo-js: CanvasText;
+  }
+}
+
+.credits-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem 2rem;
+  align-items: end;
+  justify-content: space-between;
+}
+.site-credits :is(.footer-first, .footer-last, .built-with) {
+  color: var(--footer-muted);
+  font-size: 0.8125rem;
+}
+.site-credits .built-with {
+  margin-top: 0;
+}
+
+/* The tree, at about two thirds of the home page's. */
+.site-credits .footer-root {
+  font-size: 1.0625rem;
+}
+.site-credits .footer-credits {
+  --down: 1.5rem;
+  --along: 1.125rem;
+  --indent: 2.125rem;
+  --cut: 0.25rem;
+
+  margin-top: 0.125rem;
+}
+.site-credits .footer-tree.footer-credits > li {
+  padding: 0.625rem 0 0 var(--indent);
+}
+.site-credits .footer-credits a {
+  grid-template-columns: 5.75rem auto;
+  row-gap: 0;
+}
+.site-credits .footer-role {
+  font-size: 0.8125rem;
+}
+.site-credits .footer-name {
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+}
+.site-credits svg.footer-name {
+  height: 1.75rem;
+  margin-block: 0;
+}
+
+/* Links lead nowhere on paper. */
+@media print {
+  .site-credits .footer-last {
+    display: none;
   }
 }

@@ -1,6 +1,6 @@
 /**
- * What both footers say: the home page's (SiteFooter.astro) and the one on
- * every other page (Footer.astro).
+ * What both footers link: the home page's (SiteFooter.astro) and the small
+ * one on every other page (Footer.astro).
  */
 
 export const author = {

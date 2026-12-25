@@ -1,0 +1,38 @@
+---
+// What mermaid-lint is, as a tree: its maker, what it is for and its sibling
+// project. In both footers: large on the home page (SiteFooter.astro), small
+// on every other page (Footer.astro). src/styles/footer.css draws it and says
+// how.
+import '../styles/footer.css';
+import { author } from '../footer-links';
+import MerfolkLogo from './MerfolkLogo.astro';
+
+const newTab = { target: '_blank', rel: 'noopener' } as const;
+---
+
+<div>
+  <p class="footer-root" id="footer-about">mermaid-lint is</p>
+  <ul aria-labelledby="footer-about" class="footer-tree footer-credits" role="list">
+    <li>
+      <a href={author.href} {...newTab}>
+        <span class="footer-role">made by</span>
+        <span class="footer-name">{author.name}</span>
+      </a>
+      <span class="footer-lit"></span>
+    </li>
+    <li>
+      <a href="https://mermaid.js.org/" {...newTab}>
+        <span class="footer-role">built for</span>
+        <span class="footer-name">Mermaid</span>
+      </a>
+      <span class="footer-lit"></span>
+    </li>
+    <li>
+      <a href="https://merfolk.jasonworden.com/" {...newTab}>
+        <span class="footer-role">sibling of</span>
+        <MerfolkLogo class="footer-name" />
+      </a>
+      <span class="footer-lit"></span>
+    </li>
+  </ul>
+</div>
