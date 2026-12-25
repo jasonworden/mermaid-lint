@@ -7,8 +7,8 @@ without adding a dependency:
 npx mermaid-lint
 ```
 
-By default, the CLI validates git-tracked `.md`, `.mdx`, `.markdown`, `.mmd`
-and `.mermaid` files. A `.mmd` or `.mermaid` file is one whole diagram; the
+By default, the CLI validates git-tracked `.md`, `.mdx`, `.markdown`, `.mdoc`,
+`.markdoc`, `.mmd` and `.mermaid` files. A `.mmd` or `.mermaid` file is one whole diagram; the
 others are Markdown. It exits with `0` when all diagrams are valid, `1` when validation fails
 (or warnings are promoted by `--strict`), and `2` for usage or IO errors.
 
@@ -74,11 +74,23 @@ When no paths are passed, discovery uses `git ls-files` for:
 - `.md`
 - `.mdx`
 - `.markdown`
+- `.mdoc` and `.markdoc` (see [Markdoc](#markdoc))
 - `.mmd`
 - `.mermaid`
 
 Use `--all` to scan the filesystem instead, `--ext <ext>` to add supported
 extensions, or explicit file paths to lint a file regardless of extension.
+
+### Markdoc
+
+[Markdoc](https://markdoc.dev) files (`.mdoc`, `.markdoc`) are read as
+Markdown. Mermaid fences are linted inside tags such as
+`{% callout %}`, and with an annotation after the language
+(```` ```mermaid {% caption="Flow" %} ````), which `fmt` keeps.
+
+Markdoc syntax inside a diagram is not supported. mermaid-lint does not
+evaluate it, so a variable (`A[{% $name %}]`) or a tag (`{% if $x %}`) in the
+fence is reported as a parse error, though Markdoc accepts it.
 
 ## Changed Files Only
 

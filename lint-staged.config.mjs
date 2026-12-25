@@ -13,7 +13,7 @@ export default {
   // files exits 2. lint-staged hides unstaged edits while this runs, so the
   // changed files are the staged ones; `fmt` rewrites them and lint-staged
   // stages the result.
-  '*.{md,mdx,markdown,mmd,mermaid}': () => {
+  '*.{md,mdx,markdown,mdoc,markdoc,mmd,mermaid}': () => {
     if (!existsSync(cli)) {
       console.warn(
         `mermaid-lint: ${cli} not built; skipping. Run \`pnpm -r build\`.`,
