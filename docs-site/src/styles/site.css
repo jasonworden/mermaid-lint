@@ -188,7 +188,8 @@ h1#_top {
 .sidebar-content > ul.starlight-sidebar-topics li + li {
   margin-top: 0;
 }
-/* The package's line under the topics: they have their own. */
+/* The package's line under the topics: they have their own. From 50rem up it
+   is the gap under them instead. */
 .sidebar-content > ul.starlight-sidebar-topics::after {
   display: none;
 }
@@ -197,7 +198,10 @@ h1#_top {
     /* As tall as the bar with the section being read, which sits beside the
        first tab on narrower screens, so that their lines meet. */
     --ml-topic-height: 3rem;
-    --ml-topics-height: calc(3 * var(--ml-topic-height));
+    /* The strip of page between the topics and the list, so that the three
+       read as one set and not as the list's first sections. */
+    --ml-topics-gap: 1rem;
+    --ml-topics-height: calc(3 * var(--ml-topic-height) + var(--ml-topics-gap));
   }
   .sidebar-pane {
     inset-block-start: calc(var(--sl-nav-height) + var(--ml-topics-height));
@@ -211,6 +215,21 @@ h1#_top {
     width: var(--sl-sidebar-width);
     margin: 0;
     padding: 0;
+  }
+  /* The gap is fixed with the topics, so it is still there when the list has
+     scrolled and a section's title sticks under it. It carries the line beside
+     the list and none of its own: the line under the last topic is the only
+     one between the topics and the list. */
+  .sidebar-content > ul.starlight-sidebar-topics::after {
+    content: "";
+    position: static;
+    display: block;
+    box-sizing: border-box;
+    width: auto;
+    height: var(--ml-topics-gap);
+    margin: 0;
+    border-inline-end: 1px solid var(--sl-color-hairline);
+    background-color: var(--sl-color-bg);
   }
   .sidebar-content > ul.starlight-sidebar-topics a {
     box-sizing: border-box;
@@ -288,9 +307,11 @@ h1#_top {
 }
 
 /* The list under the topics is rows from edge to edge, like the tabs: each
-   section's title is a shaded row between lines, its links are plain rows, and
-   the current page's is tinted with a bar at its start. Everything starts under
-   the logo's mark. Starlight's tree lines and rounded current link are gone. */
+   section's title is a small label in capitals, its links are plain rows, and
+   the current page's is tinted with a bar at its start. A line as long as the
+   text stands between sections; only the tabs have lines from edge to edge.
+   Everything starts under the logo's mark. Starlight's tree lines and rounded
+   current link are gone. */
 .sidebar-content {
   /* Before and after what is in a row. */
   --ml-row-start: var(--ml-row-pad);
@@ -310,10 +331,15 @@ h1#_top {
 }
 .sidebar-content .top-level {
   margin-inline: calc(-1 * var(--sl-sidebar-pad-x));
-  border-block-end: 1px solid var(--sl-color-gray-5);
 }
 .sidebar-content .top-level > li + li {
   margin-top: 0;
+}
+/* A border, not a background, so that a high-contrast mode draws it. */
+.sidebar-content .top-level > li + li::before {
+  content: "";
+  display: block;
+  margin-inline: var(--ml-row-pad);
   border-block-start: 1px solid var(--sl-color-gray-5);
 }
 .sidebar-content .top-level ul li {
@@ -335,8 +361,27 @@ h1#_top {
   align-items: center;
   min-height: 2.75rem;
 }
+/* A link that is a row of its own (the Rules' index) has no line below:
+   tinted as the current page, it runs from edge to edge, past the ends of a
+   line that stops short. */
+.sidebar-content .top-level > li > a {
+  margin-block-end: 0.25rem;
+}
+.sidebar-content .top-level > li:has(> a) + li::before {
+  display: none;
+}
+/* A section's title is a label, not another tab: the page's own background
+   (it needs one, to cover the links that scroll under it), and small capitals
+   in white. */
 .sidebar-content .top-level > li > details > summary {
-  background-color: var(--ml-shade);
+  background-color: var(--sl-color-bg);
+}
+.sidebar-content .top-level > li > details > summary .large {
+  font-size: var(--sl-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sl-color-white);
 }
 .sidebar-content .top-level a:hover,
 .sidebar-content .top-level summary:hover {
@@ -346,11 +391,17 @@ h1#_top {
     var(--sl-color-gray-5) 35%
   );
 }
-.sidebar-content .top-level > li > details[open] > summary {
-  border-block-end: 1px solid var(--sl-color-gray-5);
+/* Under the pointer a section's title changes colour and keeps its
+   background: a tint from edge to edge would run past the ends of the lines
+   above and below it. */
+.sidebar-content .top-level > li > details > summary:hover {
+  background-color: var(--sl-color-bg);
+}
+.sidebar-content .top-level > li > details > summary:hover :is(.large, .caret) {
+  color: var(--sl-color-text-accent);
 }
 .sidebar-content .top-level > li > details > ul {
-  padding-block: 0.5rem;
+  padding-block: 0 0.75rem;
 }
 /* A group inside a section (the Core API's): a plain row, its links a step in. */
 .sidebar-content .top-level ul .large {
@@ -384,9 +435,9 @@ h1#_top {
     position: sticky;
     top: 0;
     z-index: 1;
-    /* Over the line above it, and over the hairline of list that rounding can
-       leave there on a display whose pixel ratio is not whole. */
-    box-shadow: 0 -1px var(--sl-color-gray-5);
+    /* Over the hairline of list that rounding can leave above it on a display
+       whose pixel ratio is not whole. */
+    box-shadow: 0 -1px var(--sl-color-bg);
   }
 }
 

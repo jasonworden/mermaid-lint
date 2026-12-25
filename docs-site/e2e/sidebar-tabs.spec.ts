@@ -55,6 +55,44 @@ test('the tabs fill the space above the list and stay put as it scrolls', async 
   expect(await tabs.boundingBox()).toEqual(before);
 });
 
+test('a strip of page sets the tabs apart from the list, scrolled or not', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto('/rules/');
+  const pane = page.locator('.sidebar-pane');
+  const lastTab = page.locator('.sidebar-content .starlight-sidebar-topics a', {
+    hasText: 'Core API',
+  });
+  // The list's pane starts under the strip, so a title that sticks to the
+  // pane's top stops there too.
+  for (const scrollTop of [0, 300]) {
+    await pane.evaluate((el, top) => {
+      el.scrollTop = top;
+    }, scrollTop);
+    const tab = await lastTab.boundingBox();
+    const list = await pane.boundingBox();
+    if (!tab || !list) throw new Error('sidebar not drawn');
+    expect(list.y - (tab.y + tab.height), `at ${scrollTop}`).toBe(16);
+  }
+  // The strip is the page's colour and has no line of its own: the one under
+  // the last tab is the only line between the tabs and the list.
+  const strip = await page
+    .locator('.sidebar-content > .starlight-sidebar-topics')
+    .evaluate((el) => {
+      const style = getComputedStyle(el, '::after');
+      return {
+        background: style.backgroundColor,
+        page: getComputedStyle(document.body).backgroundColor,
+        line: style.borderBlockEndWidth,
+        image: style.backgroundImage,
+      };
+    });
+  expect(strip.background).toBe(strip.page);
+  expect(strip.line).toBe('0px');
+  expect(strip.image).toBe('none');
+});
+
 test("the tabs' icons are centred under the logo's mark, and their labels start under its name", async ({
   page,
 }) => {
