@@ -130,6 +130,41 @@ describe('fixText', () => {
       }
     });
 
+    it('puts the colon in place of a fullwidth one', () => {
+      for (const [line, fixed] of [
+        ['  甲->>乙：你好 朋友', '  甲->>乙: 你好 朋友'],
+        ['  甲->>乙：你好', '  甲->>乙: 你好'],
+        ['  甲->>乙 ： 你好', '  甲->>乙: 你好'],
+        ['  甲-->>+乙 丙：你好', '  甲-->>+乙 丙: 你好'],
+        ['  Alice->>Bob：hello there', '  Alice->>Bob: hello there'],
+      ]) {
+        expect(fixBlockBody(`sequenceDiagram\n${line}`), line).toBe(
+          `sequenceDiagram\n${fixed}`,
+        );
+      }
+      // A fullwidth colon in a message that has its colon is text.
+      const whole = 'sequenceDiagram\n  甲->>乙: 时间：十点';
+      expect(fixBlockBody(whole)).toBe(whole);
+    });
+
+    it('leaves a statement that names an arrow in its text', () => {
+      for (const line of [
+        '  title 登录 甲->乙 说明',
+        '  title Login A->B explained',
+        '  loop 重试 甲->乙 直到成功',
+        '  opt retry A-xB on failure',
+        '  Note over A A->>B is async',
+        '  alt 甲-->>乙 成功',
+      ]) {
+        const body = `sequenceDiagram\n${line}\n  A->>B: hi`;
+        expect(fixBlockBody(body), line).toBe(body);
+      }
+      // A participant whose name only starts like a keyword is still fixed.
+      expect(fixBlockBody('sequenceDiagram\n  Andrew->>Bob hello')).toBe(
+        'sequenceDiagram\n  Andrew->>Bob: hello',
+      );
+    });
+
     it('does not modify non-message lines in sequenceDiagram', () => {
       const input =
         '```mermaid\nsequenceDiagram\n  participant Alice\n' +

@@ -58,6 +58,9 @@ const SKIP_KEYWORDS = new Set([
   'linkStyle',
 ]);
 
+/** An `accTitle:` or one-line `accDescr:` statement. */
+const ACC_LINE_RE = /^acc(?:Title|Descr)\s*:/;
+
 /**
  * Optional trailing pipe label: `|...|` that may follow a connector operator.
  * Appended to each connector alternative in LINK_OP_RE so the full token —
@@ -256,6 +259,8 @@ export function extractEdges(lines: string[]): Edge[] {
     // Skip structural keyword lines (they never carry link operators).
     const firstToken = trimmed.split(/\s+/)[0];
     if (SKIP_KEYWORDS.has(firstToken)) continue;
+    // A title is text, whatever links it names: `accTitle: A --> B`.
+    if (ACC_LINE_RE.test(trimmed)) continue;
 
     // Strip shape-bracket contents so operators/pipes inside node labels vanish.
     // This MUST happen before any pipe-label or operator scanning.

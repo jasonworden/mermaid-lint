@@ -5,9 +5,10 @@ import { ID_CHARS } from '../id-chars.js';
 // Groups: [1]=id, then exactly one of [2]-[8] contains the label text.
 // An id may start with a digit (e.g. 1[Start]) and be in any script
 // (`可见的世界A[…]`): `ID_CHARS`, never `\w`, which reads that node as `A`.
+// Sticky: `nodeDeclarations` tries it at each place it has not skipped.
 const NODE_DECL_RE = new RegExp(
   String.raw`(?<![${ID_CHARS}])([${ID_CHARS}][${ID_CHARS}-]*)(?:\[\[([^\]]*)\]\]|\(\(([^)]*)\)\)|\(\[([^\]]*)\]\)|\{\{([^}]*)\}\}|\[([^\]]*)\]|\(([^)]*)\)|\{([^}]*)\})`,
-  'g',
+  'y',
 );
 
 // Mermaid flowchart direction tokens that may follow `flowchart`/`graph`.
@@ -21,10 +22,11 @@ export const DIRECTION_RE = /^(?:flowchart|graph)\s+(?:TB|TD|BT|RL|LR)\b/;
  * never declare a node either, and are skipped for the same reason
  * `extractEdges` skips them; mermaid rejects a parenthesized value such as
  * `fill:rgb(1,2,3)` in them, so they cannot reach this scan on a diagram that
- * renders.
+ * renders. An `accTitle:` or one-line `accDescr:` is a title, whatever
+ * brackets its text holds: `accTitle: flow(one)` declares no node `flow`.
  */
 const NON_DECLARING_STATEMENT_RE =
-  /^(?:click|style|classDef|linkStyle|class)(?:\s|$)/;
+  /^(?:click|style|classDef|linkStyle|class)(?:\s|$)|^acc(?:Title|Descr)\s*:/;
 
 /**
  * True when a flowchart line may declare nodes, so {@link nodeDeclarations}
@@ -45,6 +47,10 @@ const QUOTED_RE = /"[^"]*"/g;
  * (#202). The scan therefore runs over a copy with every quoted string's
  * contents blanked, and each label is sliced from the original line at the
  * same offsets — so a quoted label keeps its brackets and quotes.
+ *
+ * A link's inline text is label text too, and mermaid takes brackets in it
+ * unquoted (`A -- call(x) --> B`), so the scan steps over it
+ * ({@link inlineLinkTextEnd}) and reads no node `call` there.
  */
 export function* nodeDeclarations(
   line: string,
@@ -54,9 +60,17 @@ export function* nodeDeclarations(
     (s) => `"${' '.repeat(s.length - 2)}"`,
   );
   const re = new RegExp(NODE_DECL_RE);
-  for (;;) {
+  const unclosed = new Set<string>();
+  let at = 0;
+  while (at < masked.length) {
+    re.lastIndex = at;
     const m = re.exec(masked);
-    if (m === null) return;
+    if (m === null) {
+      const end = inlineLinkTextEnd(masked, at, unclosed);
+      at = end === -1 ? at + 1 : end;
+      continue;
+    }
+    at = re.lastIndex;
     const id = m[1];
     // Every shape's opener and closer are the same length, so the label sits
     // centered between them.
@@ -65,6 +79,54 @@ export function* nodeDeclarations(
     const end = m.index + m[0].length - delim;
     yield { id, label: line.slice(start, end).trim() };
   }
+}
+
+/**
+ * Where a link's inline text ends, when one opens at `at`: the index after
+ * its closing link, or -1. The three forms mermaid's flowchart lexer reads
+ * are `-- text -->`, `-. text .->` and `== text ==>`, with or without blanks
+ * and with any closing link (`---`, `--x`, `.-`, `===`). An opener is one
+ * that is not itself a link (`-->`, `---`, `--x`, `--o`, `-.-`, `==>`), and
+ * its text runs to the first closer (`--`, `.-`, `==`), as mermaid's does.
+ *
+ * `unclosed` holds the closers this line has run out of: once an opener
+ * finds none, no later one can, so a line of them costs one search, not one
+ * each.
+ */
+function inlineLinkTextEnd(
+  line: string,
+  at: number,
+  unclosed: Set<string>,
+): number {
+  const next = line[at + 1];
+  const after = line[at + 2] ?? '';
+  let closer: string;
+  if (line[at] === '-' && next === '-') {
+    if (line[at - 1] === '-' || after === '' || '->xo'.includes(after))
+      return -1;
+    closer = '--';
+  } else if (line[at] === '-' && next === '.') {
+    if (after === '' || after === '.' || after === '-') return -1;
+    closer = '.-';
+  } else if (line[at] === '=' && next === '=') {
+    if (line[at - 1] === '=' || after === '' || '=>xo'.includes(after))
+      return -1;
+    closer = '==';
+  } else {
+    return -1;
+  }
+  if (unclosed.has(closer)) return -1;
+  const close = line.indexOf(closer, at + 2);
+  if (close === -1) {
+    unclosed.add(closer);
+    return -1;
+  }
+  // The rest of the closing link: its run of `-` or `=`, then an arrow head.
+  let end = close + 2;
+  const run = closer[1];
+  while (line[end] === run) end++;
+  if (line[end] === '>' || line[end] === 'x' || line[end] === 'o') end++;
+  return end;
 }
 
 function rawLabel(m: RegExpExecArray): string {

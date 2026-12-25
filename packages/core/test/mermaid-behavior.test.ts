@@ -2667,6 +2667,38 @@ describe('mermaid behavior behind ids outside ASCII', () => {
     ]);
   }, 60_000);
 
+  it("reads brackets in a link's inline text, and in an accTitle, as text", async () => {
+    // What `nodeDeclarations` steps over: none of these declares a node.
+    const model = await modelOf<{ vertices: { id: string }[] }>(
+      [
+        'flowchart TD',
+        '  accTitle: 流程(一)',
+        '  A -- 返回(成功) --> B',
+        '  A --返回(失败)--> C',
+        '  A -. 返回[一] .-> D',
+        '  A == 返回{二} ==> E',
+      ].join('\n'),
+    );
+    expect(model.vertices.map((v) => v.id)).toEqual(['A', 'B', 'C', 'D', 'E']);
+  }, 60_000);
+
+  it('reads a sequence statement that names an arrow as that statement', async () => {
+    // What `--fix` leaves alone: a title or a loop label is whole without a
+    // colon, and a fullwidth colon is no colon.
+    const body =
+      'sequenceDiagram\n  title 登录 甲->乙 说明\n  loop 重试 甲->乙 直到成功\n    甲->>乙: 你好\n  end';
+    expect((await validateWithMermaidJS(body)).ok).toBe(true);
+    const model = await modelOf<{ actors: string[] }>(body);
+    expect(
+      idsIn(model)
+        .filter((id) => /[甲乙]/.test(id))
+        .sort(),
+    ).toEqual(expect.arrayContaining(['乙', '甲']));
+    expect(
+      (await validateWithMermaidJS('sequenceDiagram\n  甲->>乙：你好 朋友')).ok,
+    ).toBe(false);
+  }, 60_000);
+
   it('accepts a C4 alias in any script', async () => {
     for (const name of NAMES) {
       const body = `C4Context\n  Person(${name}, "one")\n  System(B, "two")\n  Rel(${name}, B, "uses")`;

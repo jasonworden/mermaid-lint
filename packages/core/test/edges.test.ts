@@ -290,6 +290,17 @@ describe('extractEdges', () => {
   // Ids outside ASCII: mermaid reads `可见的世界A` as one id, so the edge
   // scanner must (`ID_CHARS`); `\w` reads its ASCII part alone.
   // -------------------------------------------------------------------------
+  it('reads no edge in an accTitle or accDescr line', () => {
+    expect(
+      extractEdges([
+        'flowchart TD',
+        '  accTitle: A --> A',
+        '  accDescr : B --> B',
+        '  A --> B',
+      ]).map((e) => [e.source, e.target]),
+    ).toEqual([['A', 'B']]);
+  });
+
   describe('ids outside ASCII', () => {
     it.each([
       '可见的世界A',

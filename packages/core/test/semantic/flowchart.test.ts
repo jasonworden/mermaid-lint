@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RULE_DEFAULTS } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
+import { nodeDeclarations } from '../../src/semantic/helpers.js';
 import {
   LOOKALIKE_NAMES,
   SCRIPT_NAMES,
@@ -436,6 +437,56 @@ describe('bracketed text inside a quoted string', () => {
   it('still reads a declaration after an unterminated quote', () => {
     const b = block('flowchart LR\n  A[x] --> B\n  A[y] --> B "');
     expect(only(b, 'duplicate-ids')).toHaveLength(1);
+  });
+});
+
+// mermaid takes brackets in a link's inline text as text (`-- call(x) -->`),
+// and an `accTitle:` or `accDescr:` line as a title: neither declares a node.
+describe("bracketed text in a link's inline text or an accTitle", () => {
+  const NODE_RULES = [
+    'duplicate-ids',
+    'no-duplicate-node-declarations',
+    'no-empty-labels',
+  ] as const;
+  const nodeFindings = (body: string) =>
+    NODE_RULES.flatMap((rule) => only(block(body), rule));
+
+  it.each([
+    ['a dashed link', 'A -- 返回(成功) --> B\n  A -- 返回(失败) --> C'],
+    ['a dashed link in ASCII', 'A -- call(ok) --> B\n  A -- call(bad) --> C'],
+    ['no blanks', 'A --返回(成功)--> B\n  A --返回(失败)--> C'],
+    ['a dotted link', 'A -. 返回[成功] .-> B\n  A -. 返回[失败] .-> C'],
+    ['a thick link', 'A == 返回{成功} ==> B\n  A == 返回{失败} ==> C'],
+    ['an open link', 'A -- 返回(成功) --- B\n  A -- 返回() --- C'],
+    ['an accTitle', 'accTitle: 流程(一)\n  流程[x] --> B'],
+    ['an accDescr', 'accDescr: flow(one)\n  flow[x] --> B'],
+  ])('reads no node in %s', (_name, statements) => {
+    expect(nodeFindings(`flowchart LR\n  ${statements}`)).toEqual([]);
+  });
+
+  it('still reads the nodes around the text', () => {
+    const b = block(
+      'flowchart LR\n  A[x] -- 返回(成功) --> B[y]\n  A[z] -. t .-> B[w]',
+    );
+    expect(only(b, 'duplicate-ids').map((w) => w.message)).toEqual([
+      'node "A" declared with label "x" (line 2) and "z" (line 3)',
+      'node "B" declared with label "y" (line 2) and "w" (line 3)',
+    ]);
+  });
+
+  it('still reads a label that holds a link opener', () => {
+    const b = block('flowchart LR\n  B[a -- b] --> F[c -- d]\n  F[e]');
+    expect(only(b, 'duplicate-ids')).toHaveLength(1);
+  });
+
+  it('reads a long line of unclosed openers in linear time', () => {
+    // No `.-` closes any of them: one search for the line, not one each.
+    const line = '甲 -. '.repeat(20000);
+    const start = performance.now();
+    expect([...nodeDeclarations(`${line}乙[y]`)]).toEqual([
+      { id: '乙', label: 'y' },
+    ]);
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 });
 
