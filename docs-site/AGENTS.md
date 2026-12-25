@@ -206,8 +206,10 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   every other page has a small one in its text column. The wave was on every
   page, and beside a sidebar it was too much and covered "On this page", so
   keep it to the home page. Both have the tree of what mermaid-lint is
-  (`src/components/FooterTree.astro`) and take their links from
-  `src/footer-links.ts`. `src/styles/footer.css` draws both and says how.
+  (`src/components/FooterTree.astro`): made by Jason Worden, powered by
+  Mermaid (with Mermaid's mark, `MermaidMark.astro`, from its repository, in
+  its own colours) and sibling of merfolk-js (its logo). Both take their links
+  from `src/footer-links.ts`. `src/styles/footer.css` draws both and says how.
 - **Every page but the home page: `src/components/Footer.astro`**, the
   `Footer` override. Starlight's own footer (the edit link and pagination),
   then, under a line, the tree at about two thirds of its size with the

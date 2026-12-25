@@ -434,6 +434,17 @@
 svg.footer-name {
   height: 2.75rem;
 }
+/* A name in text after its project's mark. The mark is a square, and as
+   tall as the name's capitals with a little over, like an app's icon. */
+.footer-brand {
+  display: flex;
+  gap: 0.4em;
+  align-items: center;
+}
+.footer-brand svg {
+  flex: none;
+  height: 1.0625em;
+}
 
 /* The second tree: the site's parts. */
 .footer-nav {
