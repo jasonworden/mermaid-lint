@@ -1,7 +1,17 @@
 # Use with AI tools
 
-mermaid-lint works with AI coding agents in two ways: an agent can lint the
-diagrams it writes, and it can read these docs as plain text.
+mermaid-lint works with AI coding agents in three ways: an agent can set it
+up in a repository, lint the diagrams it writes, and read these docs as plain
+text.
+
+## Have an agent add mermaid-lint to a repository
+
+[`skills/add-mermaid-lint`](https://github.com/jasonworden/mermaid-lint/tree/main/skills/add-mermaid-lint) is an agent skill for one repository. It
+tells the agent to fix the diagrams that fail today, to choose between a dev
+dependency and the [action](ci-and-precommit.md#github-actions), and to put
+the check in the CI job that fits, with a read-only token. Copy the folder
+into your agent's skills directory (for Claude Code, `.claude/skills/`), then
+ask the agent to add mermaid-lint to the repo.
 
 ## Lint diagrams from an AI tool
 

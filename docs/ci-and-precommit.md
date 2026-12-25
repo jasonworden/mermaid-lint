@@ -29,7 +29,7 @@ rather than just `would reformat`, so the CI log shows what to change.
 
 ## Have an agent set it up
 
-[skills/add-mermaid-lint](../skills/add-mermaid-lint/SKILL.md) is an agent
+[skills/add-mermaid-lint](https://github.com/jasonworden/mermaid-lint/tree/main/skills/add-mermaid-lint) is an agent
 skill that adds mermaid-lint to one repository: it fixes the diagrams that
 fail today, picks between a dev dependency and the
 [action](#github-actions), and puts the check in the CI job that fits. Copy
