@@ -137,8 +137,8 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   are fixed, and `.sidebar-pane` starts below them, so they stay put while the
   list scrolls.
   `--ml-topics-height` counts three topics; change it if you add one. Their
-  labels line up under the logo's name. Each icon is in a box of its own, with
-  the line beside it under the end of the logo's mark. On a phone they are a
+  labels line up under the logo's name, and each icon is centred under the
+  logo's mark, with no line beside it. On a phone they are a
   row of pills, sticky at the top of the menu. `e2e/sidebar-tabs.spec.ts`
   checks all of this.
 - **The sidebar's list is rows from edge to edge** (`.top-level` in

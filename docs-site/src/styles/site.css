@@ -227,21 +227,22 @@ h1#_top {
   .sidebar-content > ul.starlight-sidebar-topics a:is(:hover, :focus-visible) {
     color: var(--sl-color-white);
   }
-  /* Each icon is in a box as tall as its tab. The line beside it is under the
-     end of the logo's mark, and the icon starts where the mark does. The
-     package fills the current and the hovered icon; `:any-link` makes this
-     strong enough to undo that. */
+  /* Each icon is centred under the logo's mark: its cell ends where the mark
+     does (the header's padding, then the mark's 2.5rem) and is padded as the
+     header is, so the icon has the mark's width to sit in the middle of. No
+     line beside it: the mark has none. The package fills the current and the
+     hovered icon; `:any-link` makes this strong enough to undo that. */
   .sidebar-content
     > ul.starlight-sidebar-topics
     a:any-link
     .starlight-sidebar-topics-icon {
     box-sizing: border-box;
     flex: none;
-    width: 4rem;
+    width: calc(var(--sl-nav-pad-x) + 2.5rem);
     height: 100%;
-    padding: 0;
+    padding-block: 0;
+    padding-inline: var(--sl-nav-pad-x) 0;
     border: 0;
-    border-inline-end: 1px solid var(--sl-color-gray-5);
     border-radius: 0;
     background: none;
     color: inherit;
