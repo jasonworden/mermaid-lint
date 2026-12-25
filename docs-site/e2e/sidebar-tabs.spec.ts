@@ -55,7 +55,7 @@ test('the tabs fill the space above the list and stay put as it scrolls', async 
   expect(await tabs.boundingBox()).toEqual(before);
 });
 
-test("the logo's mark and name line up with the tabs' icons and labels", async ({
+test("the tabs' icons are centred under the logo's mark, and their labels start under its name", async ({
   page,
 }) => {
   await page.goto('/docs/getting-started/');
@@ -65,11 +65,15 @@ test("the logo's mark and name line up with the tabs' icons and labels", async (
     return found;
   };
   const mark = await box('header .site-title img');
-  const cell = await box('.sidebar-content .starlight-sidebar-topics-icon');
-  const icon = await box('.sidebar-content .starlight-sidebar-topics-icon svg');
-  expect(Math.abs(mark.x - icon.x)).toBeLessThan(1);
-  // The line beside the icon is under the end of the mark.
-  expect(mark.x + mark.width).toBeCloseTo(cell.x + cell.width, 0);
+  const tabs = page.locator('.sidebar-content .starlight-sidebar-topics a');
+  await expect(tabs).toHaveCount(3);
+  for (const tab of await tabs.all()) {
+    const icon = await tab.locator('svg').boundingBox();
+    if (!icon) throw new Error('icon not drawn');
+    expect(
+      Math.abs(mark.x + mark.width / 2 - (icon.x + icon.width / 2)),
+    ).toBeLessThan(1);
+  }
   const name = await box('header .wordmark');
   const label = await box(
     '.sidebar-content .starlight-sidebar-topics a > div:last-child',
@@ -89,23 +93,14 @@ test('the first tab is as tall as the section bar beside it on a narrower screen
   expect(tab.height).toBe(bar.height);
 });
 
-test("each tab's icon is in a box as tall as the tab, from the window's edge", async ({
-  page,
-}) => {
+test("no line stands beside a tab's icon", async ({ page }) => {
   await page.goto('/docs/getting-started/');
-  const tabs = page.locator('.sidebar-content .starlight-sidebar-topics a');
-  await expect(tabs).toHaveCount(3);
-  for (const tab of await tabs.all()) {
-    const outer = await tab.boundingBox();
-    const cell = tab.locator('.starlight-sidebar-topics-icon');
-    const box = await cell.boundingBox();
-    if (!outer || !box) throw new Error('tab not drawn');
-    expect(box.x).toBe(0);
-    expect(box.y).toBe(outer.y);
-    // All but the line under the tab.
-    expect(box.height).toBe(outer.height - 1);
-    await expect(cell).toHaveCSS('border-inline-end-width', '1px');
-  }
+  const cells = page.locator(
+    '.sidebar-content .starlight-sidebar-topics .starlight-sidebar-topics-icon',
+  );
+  await expect(cells).toHaveCount(3);
+  for (const cell of await cells.all())
+    await expect(cell).toHaveCSS('border-inline-end-width', '0px');
 });
 
 test('hovering another tab does not fill its icon', async ({ page }) => {
