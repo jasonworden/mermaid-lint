@@ -2,8 +2,7 @@ import { copyFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type RehypePlugin, unified } from '@astrojs/markdown-remark';
 import starlight from '@astrojs/starlight';
-import mermaidKit from '@merfolk-js/astro-mermaid-kit';
-import { mermaidGrammar } from '@merfolk-js/astro-mermaid-kit/grammar';
+import starlightMermaid from '@merfolk-js/starlight-mermaid';
 import { defineConfig } from 'astro/config';
 import browserslist from 'browserslist';
 import starlightLinksValidator from 'starlight-links-validator';
@@ -73,10 +72,6 @@ export default defineConfig({
   },
   integrations: [
     contentSync(),
-    // Mermaid fences become figures drawn in the page's light or dark colours,
-    // with a caption, an Enlarge button and the highlighted source. The
-    // options are in src/mermaid-options.ts, shared with the playground.
-    mermaidKit(MERMAID_OPTIONS),
     {
       name: 'mermaid-lint-favicon',
       hooks: {
@@ -112,6 +107,12 @@ export default defineConfig({
         },
       ],
       plugins: [
+        // Mermaid fences become figures drawn in the page's light or dark
+        // colours, with a caption, an Enlarge button and the highlighted
+        // source. The options are in src/mermaid-options.ts, shared with the
+        // playground. The plugin also gives Expressive Code a Mermaid grammar
+        // that covers the types Shiki's own leaves plain, such as `timeline`.
+        starlightMermaid(MERMAID_OPTIONS),
         // Docs, Rules and the core API each get a sidebar of their own. The
         // landing page is a splash page with no sidebar, so it is in no topic.
         starlightSidebarTopics(sidebarTopics([typeDocSidebarGroup]), {
@@ -181,11 +182,7 @@ export default defineConfig({
         }),
       ],
       // The root README ships ```gitignore fences Shiki has no grammar for.
-      // Shiki's own Mermaid grammar leaves some diagram types plain, such as
-      // `timeline` and `kanban`; astro-mermaid-kit's grammar adds them.
-      expressiveCode: {
-        shiki: { langs: [mermaidGrammar], langAlias: { gitignore: 'text' } },
-      },
+      expressiveCode: { shiki: { langAlias: { gitignore: 'text' } } },
       customCss: ['./src/styles/site.css'],
       // Keeps the current page's sidebar link in view; see sidebar-current.ts.
       head: [

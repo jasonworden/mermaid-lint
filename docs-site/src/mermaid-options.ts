@@ -2,7 +2,7 @@ import type { MermaidKitOptions } from '@merfolk-js/astro-mermaid-kit';
 import { definePalette } from '@merfolk-js/astro-mermaid-kit/mermaid-config';
 
 /**
- * The options `astro.config.ts` passes to `mermaidKit()`. The playground's
+ * The options `astro.config.ts` passes to `starlightMermaid()`. The playground's
  * preview (`playground/client.ts`) passes the same object to the kit's
  * `resolveMermaidConfig`, so it draws as the site's figures do.
  *

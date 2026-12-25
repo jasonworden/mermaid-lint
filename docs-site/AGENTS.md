@@ -54,9 +54,13 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
 ## Mermaid diagrams
 
 - **[astro-mermaid-kit](https://github.com/merfolk-js/astro-mermaid-kit)
-  (`@merfolk-js/astro-mermaid-kit` on npm) draws the diagrams**
-  (`mermaidKit()` in `astro.config.ts`, with its options in
-  `src/mermaid-options.ts`). It turns each `mermaid` fence into a figure with
+  (`@merfolk-js/astro-mermaid-kit` on npm) draws the diagrams**, set up by its
+  Starlight plugin, `@merfolk-js/starlight-mermaid` (`starlightMermaid()` in
+  Starlight's `plugins` in `astro.config.ts`, with its options in
+  `src/mermaid-options.ts`). Don't list `mermaidKit()` in `integrations` too.
+  The kit stays a dependency of its own, because the home page demo and the
+  playground import from it; bump the two together, so that one copy of the
+  kit is installed. It turns each `mermaid` fence into a figure with
   a caption, an Enlarge button and the highlighted source, injects its
   browser runtime and stylesheet on every page, and re-renders when
   `<html data-theme>` changes. Its options are in its README; a figure bug or
@@ -78,10 +82,9 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `resolveMermaidConfig(MERMAID_OPTIONS, mode)` from
   `@merfolk-js/astro-mermaid-kit/mermaid-config` (the entry that is safe in
   the browser), plus `securityLevel: 'strict'`. Pass it the same options object the
-  integration gets, so the preview matches the site's figures.
-- **Code blocks use the kit's grammar** (`mermaidGrammar` from
-  `@merfolk-js/astro-mermaid-kit/grammar`, registered with Expressive Code
-  in `astro.config.ts`): Shiki's grammar plus rules for `timeline` and the
+  plugin gets, so the preview matches the site's figures.
+- **Code blocks use the kit's grammar**, which the plugin registers with
+  Expressive Code: Shiki's grammar plus rules for `timeline` and the
   diagram types Shiki has none for, which would otherwise show in one color.
   `test/built-site.test.ts` fails if a Mermaid block is built in one color.
 

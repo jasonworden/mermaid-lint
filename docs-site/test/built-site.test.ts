@@ -417,7 +417,7 @@ describe('home page', () => {
 
 // Shiki's Mermaid grammar has no rule for some diagram types, such as
 // `timeline` and `kanban`, and leaves them one color.
-// astro-mermaid-kit's grammar (astro.config.ts) adds them.
+// astro-mermaid-kit's grammar, which starlight-mermaid registers, adds them.
 describe('mermaid code blocks', () => {
   it.skipIf(!built)('are all highlighted in more than one color', () => {
     const plain: string[] = [];
