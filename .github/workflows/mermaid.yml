@@ -13,6 +13,9 @@ on:
     paths:
       - '**/*.md'
       - '**/*.mdx'
+      - '**/*.markdown'
+      - '**/*.mdoc'
+      - '**/*.markdoc'
       - '**/*.mmd'
       - '**/*.mermaid'
       - '.mermaidlintrc.json'
@@ -21,6 +24,9 @@ on:
     paths:
       - '**/*.md'
       - '**/*.mdx'
+      - '**/*.markdown'
+      - '**/*.mdoc'
+      - '**/*.markdoc'
       - '**/*.mmd'
       - '**/*.mermaid'
       - '.mermaidlintrc.json'
@@ -45,3 +51,7 @@ jobs:
       # Reads .mermaidlintrc.json, so the deliberately broken fixtures stay
       # ignored and `strict` fails the run on warnings too.
       - uses: jasonworden/mermaid-lint-action@d4b6c05ef9870ac7666bf537e0d12107731da3a3 # v1.4.0
+        with:
+          # The latest CLI release, not the action's pinned default, so the
+          # badge shows what `npx mermaid-lint` gives a user today.
+          version: ''
