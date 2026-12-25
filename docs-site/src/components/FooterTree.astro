@@ -1,6 +1,7 @@
 ---
 // What mermaid-lint is, as a tree: its maker, the parser it checks diagrams
-// with (Mermaid's own, with Mermaid's mark) and its sibling project (its logo). In both footers: large on the home page (SiteFooter.astro), small
+// with (mermaid.js, as the home page calls it, with Mermaid's mark) and its
+// sibling project (its logo). In both footers: large on the home page (SiteFooter.astro), small
 // on every other page (Footer.astro). src/styles/footer.css draws it and says
 // how.
 import '../styles/footer.css';
@@ -24,7 +25,7 @@ const newTab = { target: '_blank', rel: 'noopener' } as const;
     <li>
       <a href="https://mermaid.js.org/" {...newTab}>
         <span class="footer-role">powered by</span>
-        <span class="footer-name footer-brand"><MermaidMark />Mermaid</span>
+        <span class="footer-name footer-brand"><MermaidMark />mermaid.js</span>
       </a>
       <span class="footer-lit"></span>
     </li>

@@ -431,19 +431,18 @@
   color: var(--footer-ink);
   font: 600 1.6875rem / 2.75rem var(--ml-font-display);
 }
-svg.footer-name {
+svg.footer-name,
+.footer-brand svg {
   height: 2.75rem;
 }
-/* A name in text after its project's mark. The mark is a square, and as
-   tall as the name's capitals with a little over, like an app's icon. */
+/* A name in text after its project's mark (MermaidMark.astro), which is drawn
+   to line up with the logo on the next line: its box is that logo's height. */
 .footer-brand {
   display: flex;
-  gap: 0.4em;
   align-items: center;
 }
 .footer-brand svg {
   flex: none;
-  height: 1.0625em;
 }
 
 /* The second tree: the site's parts. */
@@ -605,7 +604,8 @@ svg.footer-name {
     font-size: 1.5rem;
   }
   /* As tall as the names in text, space and all. */
-  svg.footer-name {
+  svg.footer-name,
+  .footer-brand svg {
     height: 2.375rem;
     margin-block: 0.1875rem;
   }
@@ -743,7 +743,8 @@ svg.footer-name {
   font-size: 1.125rem;
   line-height: 1.75rem;
 }
-.site-credits svg.footer-name {
+.site-credits svg.footer-name,
+.site-credits .footer-brand svg {
   height: 1.75rem;
   margin-block: 0;
 }

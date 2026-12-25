@@ -248,7 +248,7 @@ describe('home page', () => {
         expect(tree).toMatch(/made by<\/span>\s*<span[^>]*>Jason Worden</);
         // Mermaid's mark is beside its name in text, so a screen reader skips it.
         expect(tree).toMatch(
-          /powered by<\/span>\s*<span[^>]*>\s*<svg[^>]*aria-hidden="true"[\s\S]*?<\/svg>\s*Mermaid\s*</,
+          /powered by<\/span>\s*<span[^>]*>\s*<svg[^>]*aria-hidden="true"[\s\S]*?<\/svg>\s*mermaid\.js\s*</,
         );
         expect(tree).toMatch(/<svg[^>]*role="img"[^>]*aria-label="merfolk-js"/);
       },
@@ -378,7 +378,7 @@ describe('home page', () => {
           ]);
           expect(tree).toMatch(/made by<\/span>\s*<span[^>]*>Jason Worden</);
           expect(tree).toMatch(
-            /powered by<\/span>\s*<span[^>]*>\s*<svg[^>]*aria-hidden="true"[\s\S]*?<\/svg>\s*Mermaid\s*</,
+            /powered by<\/span>\s*<span[^>]*>\s*<svg[^>]*aria-hidden="true"[\s\S]*?<\/svg>\s*mermaid\.js\s*</,
           );
           expect(tree).toMatch(
             /<svg[^>]*role="img"[^>]*aria-label="merfolk-js"/,
