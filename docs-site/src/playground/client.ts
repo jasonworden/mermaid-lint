@@ -8,7 +8,7 @@ import {
 } from '@codemirror/lint';
 import { EditorState } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
-import { resolveMermaidConfig } from '@merfolk-js/astro-mermaid-kit/mermaid-config';
+import { resolveMermaidConfig } from '@merfolk-js/starlight-mermaid/mermaid-config';
 import {
   type Diagnostic,
   type MermaidLintConfig,

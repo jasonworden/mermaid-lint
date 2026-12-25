@@ -80,7 +80,6 @@ updates:
           - '@astrojs/*'
           - starlight-*
           - typedoc-plugin-markdown
-          - '@merfolk-js/astro-mermaid-kit'
           - '@merfolk-js/starlight-mermaid'
           - happy-dom
       # The docs site's browser support data: the browsers its Baseline
