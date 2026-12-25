@@ -1,5 +1,5 @@
-import type { MermaidKitOptions } from '@merfolk-js/astro-mermaid-kit';
-import { definePalette } from '@merfolk-js/astro-mermaid-kit/mermaid-config';
+import type { StarlightMermaidOptions } from '@merfolk-js/starlight-mermaid';
+import { definePalette } from '@merfolk-js/starlight-mermaid/mermaid-config';
 
 /**
  * The options `astro.config.ts` passes to `starlightMermaid()`. The playground's
@@ -14,7 +14,7 @@ import { definePalette } from '@merfolk-js/astro-mermaid-kit/mermaid-config';
  * broken diagrams on purpose. The site has no feed yet, so `feed` does nothing
  * until one is added.
  */
-export const MERMAID_OPTIONS: MermaidKitOptions = {
+export const MERMAID_OPTIONS: StarlightMermaidOptions = {
   palette: definePalette({ preset: 'rose-teal', dark: { page: '#0f172b' } }),
   validate: 'mermaid-lint',
   feed: { mode: 'image-and-source' },

@@ -58,10 +58,9 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   Starlight plugin, `@merfolk-js/starlight-mermaid` (`starlightMermaid()` in
   Starlight's `plugins` in `astro.config.ts`, with its options in
   `src/mermaid-options.ts`). Don't list `mermaidKit()` in `integrations` too.
-  The kit stays a dependency of its own, because the home page demo and the
-  playground import from it; bump the two together, so that one copy of the
-  kit is installed. It turns each `mermaid` fence into a figure with
-  a caption, an Enlarge button and the highlighted source, injects its
+  The plugin brings the kit, and passes on what this site imports from it
+  (`/components`, `/mermaid-config`), so the kit is not a dependency here. It
+  turns each `mermaid` fence into a figure with a caption, an Enlarge button and the highlighted source, injects its
   browser runtime and stylesheet on every page, and re-renders when
   `<html data-theme>` changes. Its options are in its README; a figure bug or
   a missing option is fixed in the kit, not here.
@@ -80,7 +79,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `caption={false}` and `sourceView={false}`, so it keeps the Enlarge button.
 - **The playground's preview draws with the kit's config**:
   `resolveMermaidConfig(MERMAID_OPTIONS, mode)` from
-  `@merfolk-js/astro-mermaid-kit/mermaid-config` (the entry that is safe in
+  `@merfolk-js/starlight-mermaid/mermaid-config` (the entry that is safe in
   the browser), plus `securityLevel: 'strict'`. Pass it the same options object the
   plugin gets, so the preview matches the site's figures.
 - **Code blocks use the kit's grammar**, which the plugin registers with
