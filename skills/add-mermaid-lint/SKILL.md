@@ -72,7 +72,8 @@ Install it with the repo's own package manager, so the right lockfile changes:
 npm install --save-dev @mermaid-lint/cli
 ```
 
-Use an exact version if the repo's other dependencies are exact.
+With pnpm that is `pnpm add -D`, with Yarn `yarn add -D`, with Bun
+`bun add -d`. Use an exact version if the repo's other dependencies are exact.
 
 Add a script, named and placed like the scripts around it. Next to `lint` it
 is `lint:mermaid`; in a repo whose checks are `check:*`, it is
@@ -87,8 +88,8 @@ is `lint:mermaid`; in a repo whose checks are `check:*`, it is
 }
 ```
 
-With no arguments the CLI checks every tracked Markdown, `.mmd` and
-`.mermaid` file, and skips what git ignores. Prefer that to a glob such as
+With no arguments the CLI checks every file it supports that git tracks
+(Markdown, MDX, Markdoc, `.mmd` and `.mermaid`), and skips what git ignores. Prefer that to a glob such as
 `"**/*.md"`, which also matches `node_modules` once dependencies are
 installed. To cover part of the repo, pass that path's glob.
 
