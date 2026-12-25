@@ -1724,10 +1724,10 @@ packages:
       satteri:
         optional: true
 
-  '@merfolk-js/mermaid-lightbox@0.9.0':
-    resolution: {integrity: sha512-+dHv1TQdtAfUnykdXcNCEzN9DDaPoGcWwGkG8WwhxkbodfvP1WhU55e8eEERCBFEzaL7/KKThQtXbhhoHxIMhw==}
+  '@merfolk-js/mermaid-lightbox@0.9.1':
+    resolution: {integrity: sha512-uuACXvLVKr6t+Lsc4tj2QuW9siuy8VktdtlHGH1ayNQdMZAD9TeNxVCygnP0vwvD7UeIaJdR2AlDcAoblgCFZA==}
     peerDependencies:
-      mermaid: ^11.0.0 || ^12.0.0
+      mermaid: ^11.0.0 || ^12.0.0 || ^13.0.0
     peerDependenciesMeta:
       mermaid:
         optional: true
@@ -8324,7 +8324,7 @@ snapshots:
 
   '@merfolk-js/astro-mermaid-kit@0.8.0(@mermaid-js/core@13.0.0)(@mermaid-lint/core@packages+core)(@playwright/test@1.66.0)(astro-expressive-code@0.44.4(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(mermaid@13.0.0)(playwright@1.66.0)(satteri@0.11.7)':
     dependencies:
-      '@merfolk-js/mermaid-lightbox': 0.9.0(mermaid@13.0.0)
+      '@merfolk-js/mermaid-lightbox': 0.9.1(mermaid@13.0.0)
       '@mermaid-js/layout-elk': 13.0.0(@mermaid-js/core@13.0.0)
       '@mermaid-js/plugin-icons': 13.0.0(@mermaid-js/core@13.0.0)
       '@types/hast': 3.0.5
@@ -8345,7 +8345,7 @@ snapshots:
     transitivePeerDependencies:
       - '@mermaid-js/core'
 
-  '@merfolk-js/mermaid-lightbox@0.9.0(mermaid@13.0.0)':
+  '@merfolk-js/mermaid-lightbox@0.9.1(mermaid@13.0.0)':
     optionalDependencies:
       mermaid: 13.0.0
 
