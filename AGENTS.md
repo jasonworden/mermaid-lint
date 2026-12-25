@@ -363,6 +363,12 @@ pull requests. The fixtures record the bundled mermaid's verdicts: `valid/`
 parses and `invalid/` does not, and `parity.test.ts` and the drift script hold
 mermaid to both lists. See [docs/node-support.md](docs/node-support.md) for why it's
 split this way.
+`mermaid.yml` exists only for the README's mermaid-lint badge, since a badge
+covers a whole workflow file and `lint:mermaid` is one step of `quality`. It
+lints nothing: after each CI run on `main` (`workflow_run`, never on pull
+requests) it reads that step's outcome through the API and passes only if the
+step passed. It finds the step by the `quality` job's and the step's names, so
+renaming either means updating it; a step it cannot find fails the badge.
 Only the Windows job splits the vitest files across runners (`--shard`,
 balanced by `vitest.sequencer.ts`), showing as two checks (`1/2`, `2/2`); each
 Node version is one check. A new push to a PR cancels that PR's older run. The

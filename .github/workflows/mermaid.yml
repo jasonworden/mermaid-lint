@@ -1,0 +1,48 @@
+name: mermaid-lint
+
+# The README's mermaid-lint badge shows this workflow's latest run on main. A
+# badge covers a whole workflow file, never one job or step, so the diagram
+# check in ci.yml's quality job (`pnpm lint:mermaid`) cannot have one of its
+# own. This workflow lints nothing: after each CI run on main it reads how that
+# step ended and passes or fails to match, so the badge shows the check that
+# gates merges, with no second lint run. Pull requests never trigger it.
+on:
+  # zizmor: ignore[dangerous-triggers] -- this job checks out nothing and runs
+  # no code from the triggering run; it only reads that run's job metadata.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read # read the CI run's jobs and steps
+
+jobs:
+  report:
+    name: report lint:mermaid
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Green only when the step ran and passed. A failed, skipped or missing
+      # step (the build broke, or the job or step was renamed in ci.yml) fails
+      # here, so the badge never shows green for a check that did not run.
+      - name: Report the outcome of CI's diagram check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          JOB_NAME: quality
+          STEP_NAME: Lint and fmt-check the repo's own diagrams
+        run: |
+          conclusion=$(gh api --paginate \
+            "repos/${REPO}/actions/runs/${RUN_ID}/attempts/${RUN_ATTEMPT}/jobs" \
+            | jq -r --arg job "${JOB_NAME}" --arg step "${STEP_NAME}" \
+              '.jobs[] | select(.name == $job) | .steps[] | select(.name == $step) | .conclusion')
+          echo "CI run: ${RUN_URL}"
+          echo "${JOB_NAME} / ${STEP_NAME}: ${conclusion:-not found}"
+          if [ "${conclusion}" != "success" ]; then
+            echo "::error::lint:mermaid did not pass on main (${conclusion:-step not found}). See ${RUN_URL}"
+            exit 1
+          fi
