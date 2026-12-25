@@ -183,6 +183,25 @@ export function png(svg, width) {
     .asPng();
 }
 
+/**
+ * The mark as the `logo` of a shields.io badge, which takes a custom logo only
+ * inline, as a data URI: favicon.svg without its comments, on one line. The
+ * README's mermaid-lint badge and the badge snippet in
+ * docs/ci-and-precommit.md carry it, URI-encoded; brand.test.mjs holds them
+ * to this, so after changing the mark, paste the new value into both.
+ */
+export function badgeLogo() {
+  // Drops favicon.svg's comment lines whole; each comment is a line of its own.
+  const svg = readFileSync(join(ROOT, MARK_FILE), 'utf8')
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('<!--'))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .replace(/> </g, '><')
+    .trim();
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+}
+
 /** Every file this writes, by repo-relative path. */
 export function files() {
   const out = {};
@@ -201,4 +220,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     writeFileSync(join(ROOT, path), content);
     console.log(`wrote ${path}`);
   }
+  console.log(`badge logo=${encodeURIComponent(badgeLogo())}`);
 }
