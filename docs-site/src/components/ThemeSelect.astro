@@ -6,58 +6,50 @@
 // Starlight's inlined ThemeProvider reads before first paint. Until a visitor
 // clicks, nothing is stored and the site follows the system theme.
 //
+// The icon is one drawing. The moon is a disc with a second circle, the shadow,
+// over part of it; for the sun the shadow slides off, the disc shrinks and the
+// rays come out. Under a mouse the icon turns into the other theme's.
+//
 // The sun is from Iconoir and the moon from Tabler Icons, both MIT: see
-// THIRD-PARTY-LICENSES.
+// THIRD-PARTY-LICENSES. The moon's outline is redrawn as the two circles it is
+// made of.
+
+// The switch is on a page twice, in the header and in the phone's menu, and
+// each needs masks with ids of its own.
+const locals = Astro.locals as { themeSwitches?: number };
+locals.themeSwitches = (locals.themeSwitches ?? 0) + 1;
+const id = locals.themeSwitches;
+/** Covers the drawing with the shadow slid off it. */
+const area = { x: -6, y: -6, width: 36, height: 36 };
 ---
 
 <theme-toggle>
   <button type="button" role="switch" aria-checked="false">
     <span class="sr-only">Dark Theme</span>
-    <svg
-      aria-hidden="true"
-      class="sun"
-      fill="none"
-      focusable="false"
-      stroke-width="1.5"
-      viewBox="0 0 24 24"
-      xmlns="http://www.w3.org/2000/svg"
-    >
+    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        {/* Each edge stops at the middle of the other's line, so the moon's tips are closed. */}
+        <mask id={`theme-disc-${id}`} maskUnits="userSpaceOnUse" {...area}>
+          <rect {...area} fill="#fff" stroke="none"></rect>
+          <circle class="shadow" cx="17.5" cy="8.5" r="6.75" fill="#000" stroke="none"></circle>
+        </mask>
+        <mask id={`theme-shadow-${id}`} maskUnits="userSpaceOnUse" {...area}>
+          <circle class="disc-area" cx="12" cy="12" r="9.75" fill="#fff" stroke="none"></circle>
+        </mask>
+      </defs>
+      <g mask={`url(#theme-disc-${id})`}>
+        <circle class="disc" cx="12" cy="12" r="9"></circle>
+      </g>
+      <g mask={`url(#theme-shadow-${id})`}>
+        <circle class="shadow" cx="17.5" cy="8.5" r="7.5"></circle>
+      </g>
       <path
-        d="M12 18C15.3137 18 18 15.3137 18 12C18 8.68629 15.3137 6 12 6C8.68629 6 6 8.68629 6 12C6 15.3137 8.68629 18 12 18Z"
-        stroke="currentColor"
-        stroke-linecap="round"
-        stroke-linejoin="round"></path>
-      <path d="M22 12L23 12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+        class="rays"
+        d="M22 12h1M12 2V1M12 23v-1M20 20l-1-1M20 4l-1 1M4 20l1-1M4 4l1 1M1 12h1"
       ></path>
-      <path d="M12 2V1" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></path>
-      <path d="M12 23V22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+      <path class="star" d="M17 4a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2"
       ></path>
-      <path d="M20 20L19 19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
-      ></path>
-      <path d="M20 4L19 5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
-      ></path>
-      <path d="M4 20L5 19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
-      ></path>
-      <path d="M4 4L5 5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
-      ></path>
-      <path d="M1 12L2 12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
-      ></path>
-    </svg>
-    <svg
-      aria-hidden="true"
-      class="moon"
-      fill="none"
-      focusable="false"
-      stroke="currentColor"
-      stroke-width="1.5"
-      viewBox="0 0 24 24"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <path d="M0 0h24v24H0z" fill="none" stroke="none"></path>
-      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"
-      ></path>
-      <path d="M17 4a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2"></path>
-      <path d="M19 11h2m-1 -1v2"></path>
+      <path class="star" d="M19 11h2m-1 -1v2"></path>
     </svg>
   </button>
 </theme-toggle>
@@ -77,25 +69,83 @@
       color: var(--sl-color-text);
       cursor: pointer;
     }
-    button:hover {
-      color: var(--sl-color-text-accent);
-    }
     svg {
+      --morph: 0.4s cubic-bezier(0.3, 0.9, 0.3, 1);
+
       position: absolute;
       top: 50%;
       left: 50%;
       width: 1.75rem;
       height: 1.75rem;
-      transform: translate(-50%, -50%) scale(1);
-      opacity: 1;
-      transition:
-        transform 150ms cubic-bezier(0.4, 0, 0.2, 1),
-        opacity 150ms cubic-bezier(0.4, 0, 0.2, 1);
+      transform: translate(-50%, -50%);
+      fill: none;
+      stroke: currentcolor;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: color 0.2s;
     }
-    :global([data-theme='dark']) .sun,
-    :global([data-theme='light']) .moon {
-      transform: translate(-50%, -50%) scale(0);
+    .disc,
+    .disc-area {
+      transition: r var(--morph);
+    }
+    .shadow {
+      transition: translate var(--morph);
+    }
+    .rays,
+    .star {
+      transition:
+        scale var(--morph),
+        rotate var(--morph),
+        opacity 0.2s;
+    }
+    .rays {
+      transform-origin: 12px 12px;
+    }
+    .star {
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    /* As drawn it is the moon, for the dark theme. The sun shows in the light
+       one. `data-preview` (the script below) is on while a mouse is over the
+       button, and shows the other. */
+    :global([data-theme='light']) button:not([data-preview]),
+    :global([data-theme='dark']) button[data-preview] {
+      & .disc {
+        r: 6px;
+      }
+      & .disc-area {
+        r: 6.75px;
+      }
+      & .shadow {
+        translate: 11px -11px;
+      }
+      & .star {
+        scale: 0;
+        opacity: 0;
+      }
+    }
+    :global([data-theme='light']) button[data-preview] .rays,
+    :global([data-theme='dark']) button:not([data-preview]) .rays {
+      scale: 0.5;
+      rotate: 45deg;
       opacity: 0;
+    }
+
+    /* The moon that shows under a mouse is in the accent colour, and the sun,
+       which only the dark theme shows there, amber. */
+    button[data-preview] svg {
+      color: var(--sl-color-text-accent);
+    }
+    :global([data-theme='dark']) button[data-preview] svg {
+      color: #ffb347;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      svg,
+      svg * {
+        transition: none;
+      }
     }
   }
 </style>
@@ -142,6 +192,17 @@
         } catch {
           // Not saved; the choice lasts until the next page load.
         }
+        // The icon shown is now the new theme's own, and stays until the mouse
+        // has left and come back, or the click would look undone.
+        delete button.dataset.preview;
+      });
+      // Not for a touch, which has no hover: it would show the other icon
+      // during the tap.
+      button.addEventListener('pointerenter', (event) => {
+        if (event.pointerType !== 'touch') button.dataset.preview = '';
+      });
+      button.addEventListener('pointerleave', () => {
+        delete button.dataset.preview;
       });
     }
 

@@ -161,11 +161,11 @@ for (const width of [1152, 1280, 1920]) {
     const button = await page
       .locator('header .right-group theme-toggle button')
       .boundingBox();
-    const sun = await page
-      .locator('header .right-group theme-toggle .sun')
+    const icon = await page
+      .locator('header .right-group theme-toggle svg')
       .boundingBox();
     const heading = await page.locator('.right-sidebar h2').boundingBox();
-    if (!text || !github || !theme || !toc || !button || !sun || !heading)
+    if (!text || !github || !theme || !toc || !button || !icon || !heading)
       throw new Error('header or page not drawn');
     expect(github.x + github.width).toBeCloseTo(text.x + text.width, 0);
     expect(theme.x).toBeCloseTo(toc.x, 0);
@@ -174,7 +174,7 @@ for (const width of [1152, 1280, 1920]) {
     // column's width.
     expect(button.x).toBeCloseTo(theme.x + 1, 0);
     expect(button.width).toBeLessThan(80);
-    expect(Math.abs(sun.x - heading.x)).toBeLessThanOrEqual(3);
+    expect(Math.abs(icon.x - heading.x)).toBeLessThanOrEqual(3);
   });
 }
 
@@ -227,19 +227,6 @@ for (const width of [800, 900, 1152, 1280]) {
     }
   });
 }
-
-test('under the pointer the theme switch brightens but its box is not filled', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(DOCS);
-  const button = page.locator('header .right-group theme-toggle button');
-  const colour = () => button.evaluate((el) => getComputedStyle(el).color);
-  const rest = await colour();
-  await button.hover();
-  await expect.poll(colour).not.toBe(rest);
-  await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-});
 
 test('the logo stays put between the home page and the docs', async ({
   page,
