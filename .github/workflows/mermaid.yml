@@ -49,9 +49,9 @@ jobs:
         with:
           persist-credentials: false
       # Reads .mermaidlintrc.json, so the deliberately broken fixtures stay
-      # ignored and `strict` fails the run on warnings too.
+      # ignored and `strict` fails the run on warnings too. It lints with the
+      # CLI version the action pins, as a user of the action gets. Not
+      # `version: ''` (the latest): the release PR changes Markdown, so this
+      # runs while release.yml publishes, and npm can serve the new CLI
+      # minutes before the core it depends on.
       - uses: jasonworden/mermaid-lint-action@d4b6c05ef9870ac7666bf537e0d12107731da3a3 # v1.4.0
-        with:
-          # The latest CLI release, not the action's pinned default, so the
-          # badge shows what `npx mermaid-lint` gives a user today.
-          version: ''

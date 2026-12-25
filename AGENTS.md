@@ -364,7 +364,7 @@ parses and `invalid/` does not, and `parity.test.ts` and the drift script hold
 mermaid to both lists. See [docs/node-support.md](docs/node-support.md) for why it's
 split this way.
 `mermaid.yml` exists only for the README's mermaid-lint badge: it runs
-mermaid-lint-action (the latest published CLI) when a diagram or the config
+mermaid-lint-action (the CLI version that action pins) when a diagram or the config
 changes. It is not part of the gate and gates nothing, which is why it may
 have a `paths:` filter that `ci.yml` may not; `lint:mermaid` in `quality` is
 the real check, so keep it there.
