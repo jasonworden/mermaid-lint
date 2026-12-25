@@ -74,7 +74,7 @@ export const PAGES: PageEntry[] = [
   pkg('markdownlint', 'markdownlint'),
   pkg('remark', 'remark'),
   pkg('textlint', 'textlint'),
-  pkg('eslint', 'ESLint', 'Beta'),
+  pkg('eslint', 'ESLint'),
   pkg('prettier', 'Prettier'),
   pkg('mcp', 'MCP server'),
   pkg('vscode', 'VS Code'),
@@ -162,6 +162,7 @@ export const README_EXCLUDED: string[] = [
 /** Repo-relative files deliberately off the site. */
 export const EXCLUDED_SOURCES: string[] = [
   'docs/cloudflare-docs-setup.md',
+  'docs/docs-site-browser-support.md',
   'docs/package-manager.md',
   'docs/integrations/README.md',
   'docs/integrations/AGENTS.md',

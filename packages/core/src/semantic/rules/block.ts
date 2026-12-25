@@ -1,3 +1,4 @@
+import { ID_CHARS } from '../../id-chars.js';
 import type { Rule, RuleFinding } from '../types.js';
 
 /** Lines that only style blocks; the ids they name declare nothing. */
@@ -7,10 +8,13 @@ const STRING_RE = /"[^"]*"/g;
 /** `columns 3` / `columns auto`: a layout setting, not a block. */
 const COLUMNS_RE = /\bcolumns\s+(?:\d+|auto)\b/g;
 /** A group header, `block`, `block:id` or `block:id:2`: a group, not a leaf. */
-const GROUP_RE = /\bblock\b(?::\w+)?/g;
+const GROUP_RE = new RegExp(
+  String.raw`(?<![${ID_CHARS}])block(?![${ID_CHARS}])(?::[${ID_CHARS}]+)?`,
+  'g',
+);
 /** Width suffixes (`a:2`, `space:3`), so the digits are not read as ids. */
 const WIDTH_RE = /:\d+/g;
-const ID_RE = /\w+/g;
+const ID_RE = new RegExp(`[${ID_CHARS}]+`, 'g');
 /** Words left over that mermaid reads as keywords rather than block ids. */
 const KEYWORDS = new Set(['end', 'space']);
 

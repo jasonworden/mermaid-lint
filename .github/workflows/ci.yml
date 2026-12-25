@@ -86,7 +86,7 @@ jobs:
       # (see Brewfile).
       - name: Install typos and zizmor
         id: tools
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: typos@1.53.0,zizmor@1.33.1
 
@@ -120,6 +120,13 @@ jobs:
       - name: Unused files, dependencies and exports (knip)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pnpm lint:unused
+
+      # The docs site's CSS and browser code against its browser support
+      # target (docs/docs-site-browser-support.md). ESLint runs only this
+      # check; Biome lints the rest.
+      - name: Docs site browser support (ESLint, Baseline 2025)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: pnpm docs-site:lint:baseline
 
       - name: Workflows (actionlint, zizmor)
         if: >-

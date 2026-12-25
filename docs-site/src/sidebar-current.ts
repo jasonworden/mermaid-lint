@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!pane || pane.clientHeight === 0) return;
   const box = pane.getBoundingClientRect();
   const at = link.getBoundingClientRect();
-  // The pinned topics cover the top of the pane.
-  const pinned = pane.querySelector('.starlight-sidebar-topics');
-  const top = pinned ? pinned.getBoundingClientRect().bottom : box.top;
+  // The title of the link's section is sticky (site.css), so it covers the top.
+  const title = link.closest('.top-level > li')?.querySelector('summary');
+  const top = box.top + (title?.offsetHeight ?? 0);
   if (at.top >= top && at.bottom <= box.bottom) return;
   pane.scrollTop += at.top - top - (box.bottom - top - at.height) / 2;
 });

@@ -34,7 +34,7 @@ jobs:
   #                       artifact with the order to publish them in.
   #   publish             OIDC, no checkout, no install. Publishes the stable
   #                       tarballs with `npm publish --ignore-scripts`.
-  #   publish-prerelease  The same, for the prereleases (the ESLint plugin).
+  #   publish-prerelease  The same, for the prereleases (none at present).
   #   github-release      contents: write, no OIDC. Pushes the tag and
   #                       creates the GitHub Release.
   #
@@ -97,6 +97,7 @@ jobs:
           const stable = [
             'packages/cli/package.json',
             'packages/core/package.json',
+            'packages/eslint/package.json',
             'packages/jest/package.json',
             'packages/markdownlint/package.json',
             'packages/mcp/package.json',
@@ -108,8 +109,9 @@ jobs:
           // `<lockstep version>-<tag>.N`, never `latest`: N is 0 on every
           // lockstep bump, and a fix to the package alone between lockstep
           // releases raises it. The publish-prerelease job publishes it.
+          // Empty since the ESLint plugin left its beta in 0.86.0; an entry
+          // is `['packages/<dir>/package.json', '<tag>']`.
           const prereleases = [
-            ['packages/eslint/package.json', 'beta'],
           ].map(([path, tag]) => ({ manifest: read(path), tag }));
 
           const versions = [...new Set(stable.map((manifest) => manifest.version))];
@@ -321,8 +323,8 @@ jobs:
   # No token: this authenticates by npm trusted publishing. `npm publish`
   # trades this job's GitHub OIDC token for a short-lived, single-package
   # publish credential and attaches provenance. That only works while every
-  # package has a trusted publisher on npmjs.com naming this repository and
-  # `release.yml`, with direct `npm publish` allowed - see
+  # package has a trusted publisher on npmjs.com naming this repository,
+  # `release.yml` and the `npm` environment, with direct `npm publish` allowed - see
   # packages/vscode/PUBLISHING.md. A failed exchange is silent: npm carries on
   # unauthenticated and the publish fails with a plain auth error (E404,
   # exactly like an expired token, or ENEEDAUTH).
@@ -339,6 +341,11 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main' && needs.build.outputs.stable_state == 'unpublished'
     runs-on: ubuntu-latest
+    # Only `main` can deploy to this environment, and each trusted publisher on
+    # npmjs.com names it. A copy of this workflow pushed to another branch, or
+    # a job here without the environment (mcp-registry), gets an OIDC token
+    # npm won't accept. The `if` above only prevents accidents.
+    environment: npm
     permissions:
       contents: read
       id-token: write # mint the OIDC token npm trusted publishing exchanges
@@ -403,6 +410,8 @@ jobs:
       && (needs.publish.result == 'success' || needs.publish.result == 'skipped')
       && needs.build.outputs.prerelease_state == 'unpublished' }}
     runs-on: ubuntu-latest
+    # As in publish: the `main`-only environment the trusted publishers name.
+    environment: npm
     permissions:
       contents: read
       id-token: write # mint the OIDC token npm trusted publishing exchanges

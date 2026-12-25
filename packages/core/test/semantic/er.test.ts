@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { RULE_DEFAULTS } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
-import { block } from './helpers.js';
-import { only } from './helpers.js';
+import {
+  LOOKALIKE_NAMES,
+  SCRIPT_NAMES,
+  block,
+  only,
+  ruleLines,
+  ruleMessages,
+} from './helpers.js';
 
 describe('er-duplicate-attribute rule', () => {
   function erBlock(body: string): Block {
@@ -160,4 +166,42 @@ describe('er-standalone-entity rule', () => {
     );
     expect(only(b, 'er-standalone-entity', enabled)).toEqual([]);
   });
+});
+
+describe('ER names outside ASCII', () => {
+  const type = 'erDiagram';
+
+  it.each(LOOKALIKE_NAMES)('keeps %s apart from %s', (name, ascii) => {
+    const body = `${type}\n  ${name} {\n    string ${name}\n    string ${ascii}\n  }\n  ${ascii} {\n    string b\n  }\n  ${name} ||--o{ ${ascii} : has`;
+    expect(ruleLines(body, type, 'er-duplicate-entity')).toEqual([]);
+    expect(ruleLines(body, type, 'er-duplicate-attribute')).toEqual([]);
+    expect(ruleLines(body, type, 'er-standalone-entity')).toEqual([]);
+  });
+
+  it.each(SCRIPT_NAMES)(
+    'still reports what repeats under the name %s',
+    (name) => {
+      expect(
+        ruleLines(
+          `${type}\n  ${name} {\n    string a\n  }\n  ${name} {\n    string b\n  }\n  ${name} ||--o{ Z : has`,
+          type,
+          'er-duplicate-entity',
+        ),
+      ).toEqual([5]);
+      expect(
+        ruleLines(
+          `${type}\n  E {\n    string ${name}\n    string ${name}\n  }`,
+          type,
+          'er-duplicate-attribute',
+        ),
+      ).toEqual([4]);
+      expect(
+        ruleMessages(
+          `${type}\n  ${name} {\n    string a\n  }\n  Y ||--o{ Z : has`,
+          type,
+          'er-standalone-entity',
+        ),
+      ).toEqual([expect.stringContaining(`entity \`${name}\``)]);
+    },
+  );
 });

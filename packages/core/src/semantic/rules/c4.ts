@@ -1,12 +1,19 @@
 import type { Block } from '../../extract.js';
+import { ID_CHARS } from '../../id-chars.js';
 import type { Rule, RuleFinding } from '../types.js';
 
-const C4_DECL_RE =
-  /^\s*(?:Person|Person_Ext|System|System_Ext|SystemDb|SystemDb_Ext|Container|Container_Ext|ContainerDb|ContainerDb_Ext|ContainerQueue|ContainerQueue_Ext|Component|Component_Ext|ComponentDb|ComponentDb_Ext|ComponentQueue|ComponentQueue_Ext|Boundary|Enterprise_Boundary|System_Boundary|Container_Boundary)\s*\(\s*([A-Za-z0-9_][\w-]*)\s*,/;
-const C4_UPDATE_ELEMENT_STYLE_RE =
-  /^\s*UpdateElementStyle\s*\(\s*([A-Za-z0-9_][\w-]*)\s*,/;
-const C4_UPDATE_REL_STYLE_RE =
-  /^\s*UpdateRelStyle\s*\(\s*([A-Za-z0-9_][\w-]*)\s*,\s*([A-Za-z0-9_][\w-]*)\s*,/;
+/** An element's id (its alias): word characters and `-`, in any script. */
+const ID = `[${ID_CHARS}][${ID_CHARS}-]*`;
+
+const C4_DECL_RE = new RegExp(
+  String.raw`^\s*(?:Person|Person_Ext|System|System_Ext|SystemDb|SystemDb_Ext|Container|Container_Ext|ContainerDb|ContainerDb_Ext|ContainerQueue|ContainerQueue_Ext|Component|Component_Ext|ComponentDb|ComponentDb_Ext|ComponentQueue|ComponentQueue_Ext|Boundary|Enterprise_Boundary|System_Boundary|Container_Boundary)\s*\(\s*(${ID})\s*,`,
+);
+const C4_UPDATE_ELEMENT_STYLE_RE = new RegExp(
+  String.raw`^\s*UpdateElementStyle\s*\(\s*(${ID})\s*,`,
+);
+const C4_UPDATE_REL_STYLE_RE = new RegExp(
+  String.raw`^\s*UpdateRelStyle\s*\(\s*(${ID})\s*,\s*(${ID})\s*,`,
+);
 
 interface C4Declaration {
   id: string;

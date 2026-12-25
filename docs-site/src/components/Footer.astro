@@ -1,128 +1,64 @@
 ---
+// Starlight's Footer, unchanged, plus the site's footer on every page but the
+// home page: a small version of the home page's (SiteFooter.astro), in the
+// page's own colours and inside the text column, so it never covers "On this
+// page". It keeps the tree of what mermaid-lint is, and drops the water, the
+// wave, the shapes and the tree of the site's parts, which the sidebar has.
+// Beside the tree are the links (the header's npm and GitHub, and Report an
+// issue); under them, the licence note and "Site built with". On a docs page
+// it comes after Starlight's edit link and pagination. It is also where a
+// phone reaches GitHub and npm: the mobile menu leaves them out.
+// Styled in src/styles/footer.css.
 import config from 'virtual:starlight/user-config';
-// Starlight's Footer, unchanged, plus two rows on every page, laid out like
-// merfolkjs.com's footer. The top row has the licence note on the left and the
-// links (the header's npm and GitHub, and Report an issue) on the right; the
-// bottom row has Site built with on the left and Made by on the right. Each row
-// wraps on its own, so in a docs page's narrow column the right side drops under
-// the left. On a docs page it comes after Starlight's edit link and pagination.
-// It is also where a phone reaches GitHub and npm: the mobile menu leaves them
-// out.
 import { Icon } from '@astrojs/starlight/components';
 import Default from '@astrojs/starlight/components/Footer.astro';
+import { builtWith, newIssue } from '../footer-links';
+import FooterTree from './FooterTree.astro';
 
+const onHome = Astro.url.pathname === '/';
+const newTab = { target: '_blank', rel: 'noopener' } as const;
 // The same links as the header's icons (`social` in astro.config.ts).
 const social = config.social || [];
-const links = [
-  ['Astro', 'https://astro.build'],
-  ['Starlight', 'https://starlight.astro.build'],
-  ['Mermaid', 'https://mermaid.js.org'],
-  ['astro-mermaid-kit', 'https://astro.merfolkjs.com'],
-  ['mermaid-lightbox', 'https://mermaid-lightbox.merfolkjs.com'],
-] as const;
-// A wrong verdict is the report a linter most needs, so the footer links the
-// bug form (.github/ISSUE_TEMPLATE/bug_report.yml) on every page.
-const newIssue =
-  'https://github.com/jasonworden/mermaid-lint/issues/new?template=bug_report.yml';
-const author = { name: 'Jason Worden', href: 'https://jasonworden.com/' };
 ---
 
 <Default />
-<div class="site-footer">
-  <div class="row">
-  <p>MIT licensed. Not affiliated with Mermaid or Mermaid Chart.</p>
-  <ul class="links">
-    {social.map(({ label, href, icon }) => (
-      <li>
-        <a {href} target="_blank" rel="noopener">
-          <Icon name={icon} size="1rem" />
-          {label}
-        </a>
-      </li>
-    ))}
-    <li>
-      <a href={newIssue} target="_blank" rel="noopener">
-        <Icon name="warning" size="1rem" />
-        Report an issue
-      </a>
-    </li>
-  </ul>
-  </div>
-  <div class="row credits">
-    <p>
-      Site built with{' '}
-      {links.map(([text, href], i) => (
-        <>
-          <a {href} target="_blank" rel="noopener">
-            {text}
-          </a>
-          {i < links.length - 2 ? ', ' : i === links.length - 2 ? ' and ' : '.'}
-        </>
-      ))}
-    </p>
-    <p class="made-by">
-      Made by{' '}
-      <a
-        href={author.href}
-        target="_blank"
-        rel="noopener"
-        set:text={author.name}
-      />.
-    </p>
-  </div>
-</div>
-
-<style>
-  @layer starlight.core {
-    .site-footer {
-      display: grid;
-      gap: 1rem;
-      margin-top: 3rem;
-      padding-block: 1.5rem;
-      border-top: 1px solid var(--sl-color-hairline);
-      font-size: var(--sl-text-sm);
-      color: var(--sl-color-gray-3);
-    }
-    .row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem 1.5rem;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem 1.5rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    .links a {
-      display: inline-flex;
-      gap: 0.4rem;
-      align-items: center;
-      text-decoration: none;
-    }
-    .credits {
-      padding-top: 1rem;
-      border-top: 1px solid var(--sl-color-hairline);
-    }
-    .site-footer p {
-      margin: 0;
-      text-wrap: balance;
-    }
-    .site-footer a {
-      color: inherit;
-      white-space: nowrap;
-    }
-    .site-footer a:hover {
-      color: var(--sl-color-text-accent);
-    }
-    @media print {
-      .links {
-        display: none;
-      }
-    }
-  }
-</style>
+{
+  !onHome && (
+    <div class="site-credits">
+      <div class="credits-row">
+        <FooterTree />
+        <ul class="footer-last" role="list">
+          {social.map(({ label, href, icon }) => (
+            <li>
+              <a href={href} {...newTab}>
+                <Icon name={icon} size="1rem" />
+                {label}
+              </a>
+            </li>
+          ))}
+          <li>
+            <a href={newIssue} {...newTab}>
+              <Icon name="warning" size="1rem" />
+              Report an issue
+            </a>
+          </li>
+        </ul>
+      </div>
+      <div class="credits-row">
+        <p class="footer-first">
+          <span>mermaid-lint is MIT licensed.</span>
+          <span>It is not affiliated with Mermaid or Mermaid Chart.</span>
+        </p>
+        <p class="built-with">
+          Site built with{' '}
+          {builtWith.map(([text, href], i) => (
+            <>
+              <a href={href} {...newTab} set:text={text} />
+              {i < builtWith.length - 1 ? ' and ' : '.'}
+            </>
+          ))}
+        </p>
+      </div>
+    </div>
+  )
+}

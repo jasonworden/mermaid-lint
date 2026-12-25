@@ -83,7 +83,6 @@ describe('scripts/bump-version.mjs', () => {
     expect(dryRun.stderr).toBe('');
     expect(dryRun.status).toBe(0);
     expect(dryRun.stdout).toContain(`Would bump ${current} -> ${nextPatch}`);
-    expect(dryRun.stdout).toContain(`${nextPatch}-beta.0`);
     expect(dryRun.stdout).toContain('Dry run: no files written.');
     for (const file of [
       'packages/cli/package.json',
@@ -119,13 +118,49 @@ describe('scripts/bump-version.mjs', () => {
     }
     expect(readJson(root, 'packages/cli/package.json').version).toBe(nextPatch);
     expect(readJson(root, 'packages/eslint/package.json').version).toBe(
-      `${nextPatch}-beta.0`,
+      nextPatch,
     );
     const server = JSON.parse(
       readFileSync(join(root, 'packages/mcp/server.json'), 'utf8'),
     );
     expect(server.version).toBe(nextPatch);
     expect(server.packages[0].version).toBe(nextPatch);
+  });
+
+  it("bumps a package on release.yml's prereleases list to <next>-<tag>.0", () => {
+    // No package is a prerelease today, so put the ESLint plugin back on the
+    // list in a copy, as it was before 0.86.0.
+    const root = copyOfRepo();
+    const workflow = join(root, RELEASE_WORKFLOW);
+    const release = readFileSync(workflow, 'utf8');
+    const stableLine = "            'packages/eslint/package.json',\n";
+    expect(release).toContain(stableLine);
+    writeFileSync(
+      workflow,
+      release
+        .replace(stableLine, '')
+        .replace(
+          /const prereleases = \[\n/,
+          "$&            ['packages/eslint/package.json', 'beta'],\n",
+        ),
+    );
+    const manifest = join(root, 'packages/eslint/package.json');
+    writeFileSync(
+      manifest,
+      readFileSync(manifest, 'utf8').replace(
+        `"version": "${current}"`,
+        `"version": "${current}-beta.3"`,
+      ),
+    );
+
+    const result = run(['patch', '--root', root]);
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(`${nextPatch}-beta.0`);
+    expect(readJson(root, 'packages/eslint/package.json').version).toBe(
+      `${nextPatch}-beta.0`,
+    );
+    expect(readJson(root, 'packages/cli/package.json').version).toBe(nextPatch);
   });
 
   it('takes an explicit version, and refuses one that is not above the current one', () => {

@@ -4,8 +4,7 @@ This repo ships to **three** registries from **two** toolchains:
 
 | Artifact | Registry | Tool | Trigger |
 |---|---|---|---|
-| `@mermaid-lint/{core,cli,vitest,jest,remark,markdownlint,textlint,mcp,prettier-plugin}` | npm | `pnpm publish` (GitHub Actions trusted publishing) | version bump merged to `main` |
-| `@mermaid-lint/eslint-plugin` | npm, dist-tag `beta` | `pnpm publish --tag beta` (GitHub Actions trusted publishing) | the same version bump (it is `<version>-beta.0`), or a plugin-only bump to `<version>-beta.N` |
+| `@mermaid-lint/{core,cli,eslint-plugin,vitest,jest,remark,markdownlint,textlint,mcp,prettier-plugin}` | npm | `pnpm publish` (GitHub Actions trusted publishing) | version bump merged to `main` |
 | `mermaid-lint-vscode` | VS Code Marketplace | [`vsce`](https://github.com/microsoft/vscode-vsce) (GitHub Actions trusted publishing) | extension version bump merged to `main` |
 | `mermaid-lint-vscode` | [Open VSX](https://open-vsx.org) | [`ovsx`](https://github.com/eclipse/openvsx/tree/master/cli) (GitHub Actions trusted publishing) | extension version bump merged to `main` |
 
@@ -37,19 +36,14 @@ workflow to finish:
 
 ```bash
 # from the repo root, on a branch that will merge to main
-# bump packages/{core,cli,vitest,jest,remark,markdownlint,textlint,mcp,prettier}/package.json
-# to X.Y.Z, and packages/eslint/package.json to X.Y.Z-beta.0
+pnpm bump <patch|minor|major>   # every packages/*/package.json but vscode, to X.Y.Z
 git push
 # merge to main -> release.yml builds, tests and packs every package, publishes the
-# tarballs (all but the ESLint plugin), then creates vX.Y.Z + a GitHub Release and,
-# in a job of its own, publishes the ESLint plugin with `--tag beta`
+# tarballs, then creates vX.Y.Z + a GitHub Release
 ```
 
-The ESLint plugin is `X.Y.Z-beta.N`: N is 0 on every lockstep bump. To ship a
-fix to the plugin alone between lockstep releases, raise N
-(`X.Y.Z-beta.1`) and change no other version: `release.yml` finds the other
-packages, the tag and the GitHub Release already there and publishes only the
-plugin.
+The ESLint plugin was a prerelease (`X.Y.Z-beta.N`, dist-tag `beta`) up to
+0.85.0; since 0.86.0 it is a lockstep package like the others.
 
 Verify (bypassing any local registry mirror such as a corporate Nexus in
 `.npmrc`):
@@ -59,8 +53,8 @@ npm view @mermaid-lint/core version --registry=https://registry.npmjs.org/
 ```
 
 The workflow runs as four jobs: `build` (read-only; installs, lints, builds,
-tests, and packs every package into a tarball), `publish` (the nine stable
-tarballs), `publish-prerelease` (the ESLint plugin) and `github-release` (the
+tests, and packs every package into a tarball), `publish` (the ten stable
+tarballs), `publish-prerelease` (any prerelease package; none at present) and `github-release` (the
 tag and the GitHub Release, once `publish` has passed). Only the two publish
 jobs can mint the OIDC token npm trades for a publish credential, and they run
 nothing but `npm publish --ignore-scripts` on the build job's tarballs: no
@@ -69,9 +63,9 @@ checkout, no install, no cache.
 If publish succeeded but tag / GitHub Release creation failed, rerun
 `release.yml` manually from the Actions tab. The workflow detects that the npm
 packages are already published, skips the re-publish, then backfills the
-missing tag and/or GitHub Release. It counts the ESLint plugin apart from the
-other nine and publishes it from its own job: if only its publish failed, a
-rerun publishes just the plugin.
+missing tag and/or GitHub Release. It counts any prerelease package apart from
+the stable ones and publishes it from its own job: if only its publish failed,
+a rerun publishes just that package.
 
 If the `publish` job failed part-way, use **Re-run failed jobs** on that same
 run: the job publishes the tarballs the run's build job made (kept for 7
@@ -105,17 +99,23 @@ until a publish is attempted:
    | Organization or user | `jasonworden` |
    | Repository | `mermaid-lint` |
    | Workflow filename | `release.yml` |
-   | Environment name | *(leave empty)* |
+   | Environment name | `npm` |
    | Allowed actions | allow **`npm publish`** |
 
    Every field is case-sensitive, and the filename is the bare name, not a
-   path. *Allowed actions* matters: a new trusted publisher permits only
+   path. The environment is what limits publishing to `main`: `npm` is a
+   GitHub environment (*Settings → Environments*) that only `main` can deploy
+   to, and the two publish jobs run in it. A trusted publisher with no
+   environment would accept a copy of the workflow pushed to any branch, and
+   release.yml's `mcp-registry` job, which also mints an OIDC token. A
+   trusted publisher can't be edited, so to change one, add the new one,
+   publish through it, then delete the old one. *Allowed actions* matters: a new trusted publisher permits only
    `npm stage publish` unless direct `npm publish` is allowed too, and this
    workflow publishes directly. With npm 11.15 or newer the same thing can be
    done from a terminal, once per package (it asks for 2FA):
 
    ```bash
-   npm trust github @mermaid-lint/core --file release.yml --repo jasonworden/mermaid-lint --allow-publish
+   npm trust github @mermaid-lint/core --file release.yml --repo jasonworden/mermaid-lint --env npm --allow-publish
    ```
 
 2. **Each published `package.json` has a `repository.url` naming this
@@ -161,8 +161,8 @@ If you do hand-publish a placeholder first:
 - **The placeholder becomes `latest`.** npm sets `latest` on a package's first
   publish even when it is published with `--tag`, and `latest` can be moved
   but not removed. A package that will itself publish under `latest` moves it
-  on its first release; a prerelease package (the ESLint plugin, under `beta`)
-  leaves `latest` on the placeholder, so `npm deprecate` the placeholder with
+  on its first release; a prerelease package (as the ESLint plugin was, under
+  `beta`, until 0.86.0) leaves `latest` on the placeholder, so `npm deprecate` the placeholder with
   a message naming the right tag.
 - **Its `@mermaid-lint/core` dependency must name a version that is on npm.**
   `pnpm publish` rewrites `workspace:*` to whatever version the workspace's
@@ -183,8 +183,8 @@ real release is out.
 silently and the publish goes out unauthenticated, ending in
 `E404 … could not be found or you do not have permission to access it` (the
 same message an expired token produced) or `ENEEDAUTH`. Check the three points
-above, starting with a typo or a missing *allow `npm publish`* on the package
-that failed. Packages publish in dependency order, `core` first: a failure on
+above, starting with a typo, a missing `npm` environment or a missing
+*allow `npm publish`* on the package that failed. Packages publish in dependency order, `core` first: a failure on
 `core` leaves nothing published and the workflow can simply be rerun, while a
 failure on a later package leaves a partial publish, which **Re-run failed
 jobs** on the same run finishes (see above) and a new run refuses. The
@@ -369,21 +369,14 @@ maintainer with 2FA (`npm login`):
 ```bash
 pnpm install --frozen-lockfile
 pnpm -r build
-pnpm -r publish --access public --no-git-checks --filter '!@mermaid-lint/eslint-plugin'   # add --otp <code> if npm does not prompt for 2FA
-pnpm --filter @mermaid-lint/eslint-plugin publish --access public --no-git-checks --tag beta
+pnpm -r publish --access public --no-git-checks   # add --otp <code> if npm does not prompt for 2FA
 ```
-
-The ESLint plugin is a prerelease (`X.Y.Z-beta.N`): npm refuses to publish it
-without `--tag`, and it must never be published as `latest`.
 
 To repair a partial publish, publish only the packages that are missing, in
 dependency order (`core` first), with
-`pnpm --filter @mermaid-lint/<name> publish --access public --no-git-checks`,
-and the ESLint plugin, if it is missing too, last, with
-`pnpm --filter @mermaid-lint/eslint-plugin publish --access public --no-git-checks --tag beta`.
+`pnpm --filter @mermaid-lint/<name> publish --access public --no-git-checks`.
 Then re-run `release.yml`: it sees every package published and only creates the
-missing `vX.Y.Z` tag and GitHub Release. (A missing ESLint plugin alone is not a
-partial publish: the rerun publishes it.)
+missing `vX.Y.Z` tag and GitHub Release.
 
 ### VS Code Marketplace, by hand (no token)
 

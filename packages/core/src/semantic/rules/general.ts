@@ -1,5 +1,6 @@
 import { caseSlips } from '../../fix.js';
 import { host } from '../../host.js';
+import { ID_CHARS, ID_START_CHARS } from '../../id-chars.js';
 import {
   type AccDescrState,
   DIRECTION_RE,
@@ -456,7 +457,9 @@ function trailingCommentAt(line: string): number {
 /** A class relation with no label: two classes joined by `--` or `..`. */
 const CLASS_RELATION_RE = /^\s*\S.*(?:-{2}|\.{2}).*\S\s*$/;
 /** A class member line, `Name : member`. */
-const CLASS_MEMBER_LINE_RE = /^\s*([A-Za-z_][\w-]*)\s*:/;
+const CLASS_MEMBER_LINE_RE = new RegExp(
+  String.raw`^\s*([${ID_START_CHARS}][${ID_CHARS}-]*)\s*:`,
+);
 
 /**
  * mermaid takes a `%%` comment only on a line of its own. After a
@@ -682,8 +685,10 @@ function targetFamily(
  * A word that could be an id, wherever it stands on a line: the id pattern
  * the flowchart scanners use (`ID_RE` in `edges.ts`, `nodeDeclarations`).
  */
-const ID_WORD_RE = /\w[\w-]*/g;
-const PLAIN_ID_RE = /^\w[\w-]*$/;
+const ID_WORD_RE = new RegExp(`[${ID_CHARS}][${ID_CHARS}-]*`, 'g');
+const PLAIN_ID_RE = new RegExp(`^[${ID_CHARS}][${ID_CHARS}-]*$`);
+/** An arrow head's `o` or `x` written against the id after it (`--oB`). */
+const ARROW_HEAD_ID_RE = new RegExp(`^[ox][${ID_CHARS}]`);
 
 /**
  * Every word on `line` that could be an id, read so that a run never hides
@@ -702,7 +707,7 @@ function* idWords(line: string): Generator<string> {
       const id = piece.replace(/-+$/, '');
       if (id === '') continue;
       yield id;
-      if (/^[ox]\w/.test(id)) yield id.slice(1);
+      if (ARROW_HEAD_ID_RE.test(id)) yield id.slice(1);
     }
   }
 }

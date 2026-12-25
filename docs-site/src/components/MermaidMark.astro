@@ -1,0 +1,28 @@
+---
+// Mermaid's mark, for the footer's "built on" line: the favicon in its
+// repository (mermaid-js/mermaid, packages/docs/public/favicon.svg; MIT,
+// copyright Knut Sveidqvist), drawn inline with its numbers rounded. It is
+// beside the name in text, so it is hidden from a screen reader. Mermaid's own
+// colours in both themes: don't recolour it. The footer says the site is not
+// affiliated with Mermaid.
+//
+// It lines up with merfolk-js's logo on the next line of the tree
+// (MerfolkLogo.astro): the same height of box, the mark from the same left
+// edge, and the box as wide as that logo is to the start of its name, so the
+// two names start level. Give it that logo's height in CSS.
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+
+<svg class={className} viewBox="0 0 74 64" aria-hidden="true">
+  <g transform="translate(4.25 7) scale(0.10204)">
+    <rect width="490" height="490" rx="84.6" fill="#ff3670"></rect>
+    <path
+      fill="#fff"
+      d="M407.5 111.2c-71.9-3.1-137.9 41.1-162.4 108.8-24.5-67.7-90.5-111.9-162.4-108.8-2.4 57 24.9 111.4 72 143.6 24.2 16.6 38.6 44.2 38.6 73.5v50.8h103.6v-50.8c-.1-29.3 14.4-56.9 38.5-73.5 47.2-32.2 74.5-86.6 72.1-143.6Z"
+    ></path>
+  </g>
+</svg>

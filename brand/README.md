@@ -1,6 +1,7 @@
 # mermaid-lint brand
 
-<img src="lockup-on-light.svg" alt="mermaid-lint" width="360">
+<img src="lockup-on-light.svg#gh-light-mode-only" alt="mermaid-lint" width="360">
+<img src="lockup-on-dark.svg#gh-dark-mode-only" alt="mermaid-lint" width="360">
 
 The mark, the name and the colours, for anyone writing about mermaid-lint,
 linking to it or building on it. Everything here is MIT, like the code.

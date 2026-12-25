@@ -1,13 +1,43 @@
 ---
-// Starlight's Search (0.43.2), unchanged on the docs pages. On a page with no
+// Starlight's Search (0.43.2) with two additions. On a page with no
 // sidebar (the home page, the playground, the 404 page) nothing in the header
-// led to the docs, so a Docs button follows the search box, styled like the
-// header's other buttons (.header-button in site.css). Desktop only: on a
-// phone the search box is an icon and the mobile menu lists Docs at its top.
+// led to the docs, so a Docs button follows the search, first in the row of the
+// header's other buttons and styled like them (.header-button in site.css).
+// Desktop only: on a phone the search is an icon and the mobile menu lists Docs
+// at its top. The search's own look is in site.css too.
+// Until something is typed, the dialog lists a few pages to start from. The
+// dialog is Starlight's and has no slot, so a script moves the list into it.
 import { Icon } from '@astrojs/starlight/components';
 import Default from '@astrojs/starlight/components/Search.astro';
 
 const { hasSidebar } = Astro.locals.starlightRoute;
+
+const startPages = [
+  {
+    href: '/docs/getting-started/',
+    icon: 'rocket',
+    title: 'Getting started',
+    text: 'Lint every diagram in your repo with one command',
+  },
+  {
+    href: '/docs/configuration/',
+    icon: 'setting',
+    title: 'Configuration',
+    text: 'Config files and rule severities',
+  },
+  {
+    href: '/rules/',
+    icon: 'approve-check-circle',
+    title: 'Rules',
+    text: 'What each rule catches, with examples',
+  },
+  {
+    href: '/playground/',
+    icon: 'pencil',
+    title: 'Playground',
+    text: 'Lint a diagram in your browser',
+  },
+] as const;
 ---
 
 {
@@ -24,19 +54,47 @@ const { hasSidebar } = Astro.locals.starlightRoute;
   )
 }
 
+<template id="search-start">
+  <nav class="search-start" aria-labelledby="search-start-label">
+    <p id="search-start-label">Start here</p>
+    <ul>
+      {
+        startPages.map(({ href, icon, title, text }) => (
+          <li>
+            <Icon name={icon} />
+            <a {href}>{title}</a>
+            <span>{text}</span>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+</template>
+
+<script>
+  const start = document.querySelector<HTMLTemplateElement>('#search-start');
+  if (start) {
+    document
+      .querySelector('site-search .dialog-frame')
+      ?.append(start.content.cloneNode(true));
+  }
+</script>
+
 <style>
   .search-group {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    width: 100%;
-    max-width: 30rem;
+    flex: 1;
   }
   .search-group .docs-link {
     display: none;
     flex-shrink: 0;
   }
   @media (min-width: 50rem) {
+    /* Docs meets the Playground link, the next in the row. */
+    .search-group {
+      margin-inline-end: calc(-1 * var(--sl-nav-gap));
+    }
     .search-group .docs-link {
       display: inline-flex;
     }

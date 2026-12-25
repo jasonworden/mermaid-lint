@@ -32,6 +32,25 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   validated. Dependabot bumps it in its own group; the rest of the toolchain
   moves in the `docs-site` group.
 
+## Browser support
+
+- **The site targets Baseline 2025** (Chrome and Edge 141, Firefox 145,
+  Safari 26.2 and later): `browserslist` in `package.json`, which
+  `astro.config.ts` reads into Vite's `build.target`. The target, why, and
+  what it covers are in
+  [docs/docs-site-browser-support.md](../docs/docs-site-browser-support.md).
+- **`pnpm docs-site:lint:baseline` flags features outside it** in `.css` files
+  and in browser code (`<script>` blocks, `src/playground/`,
+  `src/mermaid-options.ts`). It is the one thing ESLint does here
+  (`eslint.config.mjs`); Biome still lints and formats. In CSS, write a feature
+  that a browser can skip as a plain declaration with a one-line
+  `eslint-disable-next-line ... -- reason`, and use `@supports` only when the
+  CSS without it must differ, as that doc says.
+- **The target is a fixed year.** Bump it by hand, in `package.json`'s
+  `browserslist` and `BASELINE` in `eslint.config.mjs` together. A new
+  browser-side `.ts` file outside `src/playground/` needs adding to the
+  config's `files`.
+
 ## Mermaid diagrams
 
 - **[astro-mermaid-kit](https://github.com/merfolk-js/astro-mermaid-kit)
@@ -112,11 +131,40 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   removed rule's page redirects from core's `REMOVED_RULES`. A Docs page
   that is deleted or folded into another needs an entry in `MOVED_PAGES`
   there, so its old URL goes to the page that holds its content now.
-- **The topics are pinned at the top of the sidebar** (`position: sticky` in
-  `src/styles/site.css`), so the list scrolls under them. `sidebar-current.ts`
-  allows for the pinned block when it decides whether a link is in view.
+- **The topics are tabs above the sidebar's list** (`src/styles/site.css`), in
+  the style of a folder tab: the current one, the list and the page share one
+  background, with no line where the tab meets the page. From 50rem up they
+  are fixed, and `.sidebar-pane` starts below them, so they stay put while the
+  list scrolls.
+  `--ml-topics-height` counts three topics; change it if you add one. A strip
+  of page (`--ml-topics-gap`) is fixed under them, so the three read as one
+  set and not as the list's first sections, also once the list scrolls. It
+  has no line of its own: the one under the last tab is the only line between
+  the tabs and the list. Their labels line up under the logo's name, and each
+  icon is centred under the logo's mark, with no line beside it. On a phone
+  they are a row of pills, sticky at the top of the menu.
+  `e2e/sidebar-tabs.spec.ts` checks all of this.
+- **The sidebar's list is rows from edge to edge** (`.top-level` in
+  `src/styles/site.css`), to match the tabs: a section's title is a small
+  white label in capitals, unshaded so that it does not read as another tab,
+  and sticky from 50rem up while its links scroll; the line between two
+  sections is only as long as the text, so that lines from edge to edge stay
+  the tabs' own; and the current page's row is tinted with a bar at its
+  start. A title under the pointer changes colour and is not tinted, and a
+  link that is a row of its own (the Rules' index) has no line below it: a
+  tint runs from edge to edge, past the ends of those lines.
+  `e2e/sidebar-list.spec.ts` checks it.
+- **The search dialog is rows too** (`site-search dialog` in
+  `src/styles/site.css`): the field is the top row and stays put while the
+  results scroll, and "Load more results" is the last row. The markup is
+  Pagefind's, so check it on a Starlight bump; it shows only in a built site,
+  not in the dev server. Until something is typed it lists a few pages to
+  start from (`startPages` in `src/components/Search.astro`).
+  `e2e/search-dialog.spec.ts` checks it.
 - **The sidebar scrolls to the current page's link** when that link is out of
-  view (`src/sidebar-current.ts`, an inline script in Starlight's `head`).
+  view (`src/sidebar-current.ts`, an inline script in Starlight's `head`). It
+  allows for the section's sticky title, which covers the top of the list. It
+  runs on load, so not in the phone menu, which is closed then.
   Starlight opens the right groups by itself but restores the last scroll
   position, which hides a link far down the list. To change a page's
   examples, edit `packages/core/src/rule-examples/`, rebuild core and restart
@@ -143,8 +191,9 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   astro-mermaid-starter),
   `SocialIcons` and `EditLink` (open in a new tab), `SiteTitle` (the title as
   a wordmark beside the unchanged logo), `Hero` (the home page's hero),
-  `Footer` (Starlight's, plus a credit line and the `social` icons on every
-  page, kept like astro-mermaid-starter's footer in `Base.astro`) and
+  `Footer` (Starlight's, plus a small footer on every page but the home
+  page) and `PageFrame` (Starlight's, plus the home page's
+  footer under a wave; see Footer below for both) and
   `PageTitle` (the default title; on a generated API reference page it adds
   the package name above and the import line below, from `src/api-symbol.ts`).
 - **An override replaces Starlight's component outright**, so upstream fixes
@@ -154,6 +203,50 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `localStorage['starlight-theme']`, which Starlight reads before first paint
   and astro-mermaid-kit's re-render watches (its default `darkSelector`).
   Don't rename either.
+- **`ThemeSelect`'s icon is one drawing that morphs between sun and moon.** At
+  rest it is the current theme's, in grey; under a mouse (`data-preview`) the
+  other theme's, in colour, until a click makes that the current one. A touch
+  never previews. `e2e/theme-switch.spec.ts` checks it.
+
+## Footer
+
+- **Two footers, one family.** The home page's is dark water under a wave;
+  every other page has a small one in its text column. The wave was on every
+  page, and beside a sidebar it was too much and covered "On this page", so
+  keep it to the home page. Both have the tree of what mermaid-lint is
+  (`src/components/FooterTree.astro`): made by Jason Worden, built on
+  mermaid.js (with Mermaid's mark, `MermaidMark.astro`, from its repository,
+  in its own colours) and sibling of merfolk-js (its logo). The mark is drawn
+  to line up with merfolk-js's logo under it: the two marks from the same left
+  edge, and the two names starting level. Keep that if either changes. Both
+  footers take their links from `src/footer-links.ts`. `src/styles/footer.css` draws both and says how.
+- **Every page but the home page: `src/components/Footer.astro`**, the
+  `Footer` override. Starlight's own footer (the edit link and pagination),
+  then, under a line, the tree at about two thirds of its size with the
+  `social` links and Report an issue beside it, and the licence note and
+  "Site built with" under them. It is in the page's colours, which change with
+  the theme (`.site-credits` sets them, with a darker green on white). No
+  water, wave, shapes or tree of the site's parts: the sidebar has those
+  links. Each row wraps, so nothing needs a breakpoint.
+- **The home page: `src/components/SiteFooter.astro`**, after
+  jasonworden.com's and merfolkjs.com's footers; keep the three alike. Two
+  trees (what mermaid-lint is, and the site's parts) are over the licence
+  note, the `social` links, Report an issue and the "Site built with" line.
+  Its colours are its own, set on `.site-footer`: Starlight's change with the
+  theme. The `PageFrame` override adds it after the page's content, outside
+  `main`, so it is as wide as the page.
+- **The wave footer is laid out by its own width** (container queries in
+  rem): under 45rem one tree is over the other and the site's parts are a row.
+- **Shapes in the logo's colours rise once, then drift**, and the wave drifts
+  into place, when the wave footer is first seen (the script in
+  `SiteFooter.astro` sets `data-seen`). They are beside the column where there
+  is room, between and under the trees where there is not, and beside the
+  first tree on a phone; never behind text. Nothing moves under
+  `prefers-reduced-motion`, and all of it is in place without JavaScript.
+- After changing either footer's text, or the shapes, check every width from
+  320px up, and the small one in both themes.
+- `test/built-site.test.ts` checks both footers' links and which pages each is
+  on; `e2e/a11y.spec.ts` covers them on each page it runs on.
 
 ## Home page
 
@@ -220,23 +313,37 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `astro.config.ts`, the plugin's `details`): what the files hold, the MCP
   server, and a "Start here" list. `test/built-site.test.ts` fails if one of
   its links is not a built page.
-- **On pages with no sidebar a Docs button follows the search box**
+- **The header's search has no box** (`header.header button[data-open-modal]`
+  in `src/styles/site.css`): it fills the header from the sidebar's edge to
+  the buttons, and on docs pages its icon starts where the page's text does.
+  `e2e/header-divider.spec.ts` checks both.
+- **On pages with no sidebar a Docs button follows the search**
   (`src/components/Search.astro`, a `Search` override): nothing else in the
   header leads to the docs there. Desktop only; the mobile menu lists Docs at
-  its top. The header buttons' look (`.header-button`) lives in
-  `src/styles/site.css`, shared by Search and SocialIcons. Between 50rem and
-  56rem they drop their glyphs and tighten so the wordmark is not clipped;
-  check 800px and 820px on the home page after changing the header.
+  its top.
+- **The header is boxes as tall as it is**, with a line between each (all in
+  `src/styles/site.css`): the search, the links (`.header-button` and
+  `.icon-link`, shared by Search and SocialIcons) and the theme switch, each
+  evenly padded, grey at rest and tinted under the pointer (the theme switch
+  has no tint: it shows the other theme's icon, in colour). Beside "On this
+  page" the links end where the text does and the theme switch's box is over that column.
+  Playground is in the accent colour. As the window narrows npm goes first (the
+  footer has it), then some padding, then the search's shortcut; labels and
+  glyphs stay. On a phone the menu's bottom row keeps rounded, solid buttons.
+  `e2e/header-divider.spec.ts` checks the boxes.
+- **The sidebar's edge runs up through the header** (`header.header::before`
+  in `src/styles/site.css`), boxing in the logo, on pages with a sidebar and
+  from 50rem up only. The wordmark has to stay narrower than the sidebar;
+  `e2e/header-divider.spec.ts` checks both.
 - **Header button contrast is tested** (`e2e/header-contrast.spec.ts`): text
-  at 4.5:1 and icons at 3:1 against the button in both themes and on hover.
-  The buttons have no outline, and their grey fill is quiet by choice: AA
-  does not ask a labelled button's fill to stand out from the header.
+  at 4.5:1 and icons at 3:1 against the button in both themes and on hover, in
+  the header and in the phone menu.
+  The hover tint is quiet by choice: AA does not ask a labelled button's fill
+  to stand out from the header.
 - **The header has an `llms.txt` button** next to the Playground button
   (`src/components/SocialIcons.astro`), linking the AI tools page's list of
-  the files, on every page and in the mobile menu. Playground is solid accent,
-  llms.txt solid grey. Their glyphs' viewBoxes are cropped to the drawing, so
-  the padding is even. Below 56rem the buttons drop their glyphs, so the row still fits with the theme switch; check 800px,
-  820px and a phone after changing it.
+  the files, on every page and in the mobile menu. Their glyphs' viewBoxes are
+  cropped to the drawing, so the padding is even.
 - **The pages with no sidebar have their own mobile menu**: the home page,
   the playground, the 404 page, and any page added later without one
   (`src/components/Header.astro`, a `Header` override). Starlight's mobile
@@ -246,8 +353,8 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   page has no sidebar. `e2e/mobile-menu.spec.ts` checks it at phone width.
 - **On a phone, every menu pins its bottom row** (Playground, llms.txt, the
   theme switch) to the bottom of the pane, and the docs pages' menu shows the
-  topics as a row of tabs (`src/styles/site.css`). GitHub and npm are left
-  out of that row: the credit footer on every page has them.
+  topics as a row of pills (`src/styles/site.css`). GitHub and npm are left
+  out of that row: the footer on every page has them.
 - **`public/_headers` adds `Link: </llms.txt>; rel="llms-txt"`** to every
   response, so a tool that fetches any page can find the index. Cloudflare
   Pages reads it; `astro dev` does not.
@@ -322,7 +429,13 @@ must set both attributes; `test/built-site.test.ts` checks every built link.
   Cloudflare check. A new built-output check goes there; never write a test
   that builds the site itself.
 - `e2e/` holds the Playwright tests (`pnpm docs-site:e2e`): the playground's,
-  and the mobile menu's on pages with no sidebar. They run
+  the mobile menu's on pages with no sidebar, the header's boxes, the
+  theme switch, the sidebar's tabs and list, the header buttons' contrast,
+  and `a11y.spec.ts`, which runs [axe](https://github.com/dequelabs/axe-core)
+  on the home page, a docs page, a rule page and the playground in both
+  themes and fails on any violation. Its exclusions (Starlight's search
+  button, Mermaid's unnamed `<svg role="img">`) are commented there; fix
+  anything else it finds rather than excluding it. They run
   in CI's `quality` job after the build. They serve `dist/` with
   `e2e/serve.mjs`, so build first. `playground.spec.ts` covers the page's
   behaviour, that a hostile diagram runs nothing, that a failed engine never

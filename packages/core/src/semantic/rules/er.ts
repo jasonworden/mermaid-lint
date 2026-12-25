@@ -1,4 +1,8 @@
 import type { Block } from '../../extract.js';
+import { ID_CHARS } from '../../id-chars.js';
+
+/** An entity name: quoted, or word characters and `-`, in any script. */
+const ENTITY = `"[^"]*"|[${ID_CHARS}-]+`;
 import type { Rule, RuleFinding } from '../types.js';
 
 /**
@@ -9,8 +13,9 @@ import type { Rule, RuleFinding } from '../types.js';
  * The trailing `:` label is required by Mermaid, so this never matches a
  * declaration. Captures [1]=left entity, [2]=right entity.
  */
-const ER_RELATIONSHIP_RE =
-  /^\s*("[^"]*"|[A-Za-z0-9_-]+)\s+[|}o]{2}(?:--|\.\.)[o|{]{2}\s+("[^"]*"|[A-Za-z0-9_-]+)\s*:/;
+const ER_RELATIONSHIP_RE = new RegExp(
+  String.raw`^\s*(${ENTITY})\s+[|}o]{2}(?:-{2}|\.\.)[o|{]{2}\s+(${ENTITY})\s*:`,
+);
 
 /**
  * The prose-cardinality relationship form Mermaid also accepts, e.g.
@@ -19,8 +24,9 @@ const ER_RELATIONSHIP_RE =
  * on the relationship's own line and anchors to the first `:` (the label).
  * Captures [1]=left entity, [2]=right entity.
  */
-const ER_PROSE_RELATIONSHIP_RE =
-  /^\s*("[^"]*"|[A-Za-z0-9_-]+)\s+[^:]*\bto\b[^:]*\s+("[^"]*"|[A-Za-z0-9_-]+)\s*:/;
+const ER_PROSE_RELATIONSHIP_RE = new RegExp(
+  String.raw`^\s*(${ENTITY})\s+[^:]*\bto\b[^:]*\s+(${ENTITY})\s*:`,
+);
 
 /**
  * Opening line of an entity attribute block: `ENTITY {` (brace ends the line).
@@ -28,7 +34,7 @@ const ER_PROSE_RELATIONSHIP_RE =
  * form (`ENTITY["Display"] { … }`) are intentionally not matched — they are
  * uncommon and only cause missed detections (never false positives).
  */
-const ER_BLOCK_OPEN_RE = /^\s*("[^"]*"|[A-Za-z0-9_-]+)\s*\{\s*$/;
+const ER_BLOCK_OPEN_RE = new RegExp(String.raw`^\s*(${ENTITY})\s*\{\s*$`);
 
 /** A lone closing brace for an entity block. */
 const ER_BLOCK_CLOSE_RE = /^\s*\}\s*$/;
@@ -38,7 +44,7 @@ const ER_BLOCK_CLOSE_RE = /^\s*\}\s*$/;
  * second token is the attribute name (the first is its type). Names may contain
  * hyphens (`string first-name`), matching the entity-name charset.
  */
-const ER_ATTRIBUTE_RE = /^\s*\S+\s+([A-Za-z0-9_-]+)/;
+const ER_ATTRIBUTE_RE = new RegExp(String.raw`^\s*\S+\s+([${ID_CHARS}-]+)`);
 
 /** A relationship endpoint pair, or `null` when the line is not a relationship. */
 function parseErRelationship(

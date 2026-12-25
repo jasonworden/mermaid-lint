@@ -32,14 +32,10 @@ type MarkdownRow = Record<string, string>;
  * Packages published as an npm prerelease of the lockstep version
  * (`<base>-<tag>.N`) under the dist-tag `<tag>`, never as `latest`. N is 0 on
  * every lockstep bump and may be raised for a fix to the package alone
- * between lockstep releases. The ESLint plugin stays a beta while its
- * synchronous path (mermaid 13's `renderSync`) is newer than the CLI's: it
- * still differs from `parse` on some gantt defects, and its embedded-diagram
- * finding turned up only on mermaid 13.0.0 (see packages/eslint/README.md).
+ * between lockstep releases. None at present: the ESLint plugin, the last
+ * one, left its beta in 0.86.0.
  */
-const PRERELEASE_PACKAGES: Record<string, string> = {
-  '@mermaid-lint/eslint-plugin': 'beta',
-};
+const PRERELEASE_PACKAGES: Record<string, string> = {};
 
 function repoPath(path: string): string {
   return resolve(repoRoot, path);
@@ -430,6 +426,15 @@ describe('docs consistency', () => {
         'npm publish "${packages_dir}/${tarball}" --access public --ignore-scripts',
       );
     }
+    // Each npm trusted publisher names the `npm` environment, which only
+    // `main` can deploy to. No other job may use it: mcp-registry mints an
+    // OIDC token too, and without the environment npm won't accept it.
+    for (const job of Object.keys(jobs)) {
+      const inEnvironment = /^\s+environment: npm$/m.test(jobs[job]);
+      expect(inEnvironment, job).toBe(
+        job === 'publish' || job === 'publish-prerelease',
+      );
+    }
     expect(jobs.build).toMatch(/^\s+contents: read/m);
     expect(jobs.build).not.toMatch(/^\s+id-token:/m);
     expect(jobs.build).toContain('actions/upload-artifact');
@@ -621,6 +626,8 @@ describe('docs consistency', () => {
         '.md',
         '.mdx',
         '.markdown',
+        '.mdoc',
+        '.markdoc',
         ...DIAGRAM_FILE_EXTENSIONS,
       ]) {
         expect(

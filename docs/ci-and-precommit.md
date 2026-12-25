@@ -62,7 +62,7 @@ repository and pin a release tag:
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/jasonworden/mermaid-lint
-    rev: v0.85.0
+    rev: v0.86.1
     hooks:
       - id: mermaid-lint-check
 ```
@@ -78,7 +78,8 @@ runs the `@mermaid-lint/cli` version released with it.
 | `mermaid-lint-fmt` | `mermaid-lint fmt --check` | diagrams that [`fmt`](cli.md#formatting) would change; lists the files and writes nothing |
 | `mermaid-lint-fmt-write` | `mermaid-lint fmt` | rewrites the files that need it; pre-commit then fails the commit because files changed, so you review and stage them |
 
-Every hook checks `.md`, `.mdx`, `.markdown`, `.mmd` and `.mermaid` files.
+Every hook checks `.md`, `.mdx`, `.markdown`, `.mdoc`, `.markdoc`, `.mmd` and
+`.mermaid` files.
 Extra CLI flags go in `args:` (for example `args: [--no-semantic]`, or `args: [--indent, '2']`
 on a `fmt` hook, though the config file's `fmt.indent` is the better place for
 the width, so every formatter run agrees). Add `args: [--diff]` to the
@@ -95,7 +96,7 @@ Use one `fmt` hook, not both:
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/jasonworden/mermaid-lint
-    rev: v0.85.0
+    rev: v0.86.1
     hooks:
       - id: mermaid-lint
       - id: mermaid-lint-fmt # or mermaid-lint-fmt-write, to rewrite instead
@@ -114,8 +115,8 @@ repos:
         name: Validate Mermaid diagrams
         language: node
         entry: mermaid-lint
-        additional_dependencies: ['@mermaid-lint/cli@0.85.0']
-        files: \.(md|mdx|markdown|mmd|mermaid)$
+        additional_dependencies: ['@mermaid-lint/cli@0.86.1']
+        files: \.(md|mdx|markdown|mdoc|markdoc|mmd|mermaid)$
 ```
 
 ## Pre-commit hook (Node.js / JavaScript projects)

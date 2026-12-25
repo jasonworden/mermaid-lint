@@ -1,0 +1,757 @@
+/* The footers. Every page but the home page has a small one in its text
+   column (Footer.astro; its rules are at the end). The rest of this file is
+   the home page's (SiteFooter.astro, added by the PageFrame
+   override): dark water under a wave, after jasonworden.com's and
+   merfolkjs.com's. Dark in both themes. Its two trees are lists whose branches
+   are drawn beside them:
+
+     li::before           the way to the link: down this row's trunk, round a
+                          bend and along, all in one stroke, because pieces
+                          that only touch crack at some zooms
+     li::after            the trunk past this row, over that one and on to the
+                          next
+     .footer-lit          all of the way to the link, from the top of the tree,
+                          in pink. It's one shape over the green ones, so that
+                          it fades in and out as one
+     .footer-role::before the arrowhead, on the credits only
+     a::before            nothing to see: it makes the branch part of the link
+
+   It's laid out by its own width, not the window's. In rem, so with a larger default font all of it grows
+   together and the narrower layouts come sooner. */
+
+/* The footer goes to the bottom of a window taller than the page, and the
+   page's content takes the room over it. Only where the footer is: this file
+   is loaded on every page. */
+.page > .main-frame:has(> .site-footer) {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+}
+.page-content {
+  flex: 1 0 auto;
+}
+
+.site-footer {
+  /* Its own colours, whatever the page's theme: Starlight's change with it.
+     The lines are the dark theme's accent (site.css); --footer-lit is a
+     lighter pink, for a link under the pointer. */
+  --footer-ink: #e8e9ee;
+  --footer-muted: #a3a8b5;
+  --footer-line: #5dc49b;
+  --footer-pink: #f2789f;
+  --footer-lit: #f9a8c2;
+  /* The water, from its surface down, and the names in merfolk-js's logo on a
+     dark ground. */
+  --water-surface: #133832;
+  --water-deep: #101b1c;
+  --logo-name: #e8e9ee;
+  --logo-js: #a3a8b5;
+  /* The column is as wide as the home page's (Starlight's splash template). */
+  --wrap: 67.5rem;
+  --half: calc(var(--wrap) / 2); /* for the shapes beside it */
+
+  position: relative;
+  /* Over "On this page", which is fixed beside the text and as tall as the
+     window; under the header, the menu and the phone's "On this page" bar. */
+  z-index: 1;
+  container-type: inline-size;
+  margin-top: 3rem;
+  background: linear-gradient(
+    in oklab,
+    var(--water-surface),
+    var(--water-deep) 170px
+  );
+  color: var(--footer-ink);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+/* Forced colours (Windows contrast themes) replace the page's colours but not an SVG's, so the
+   name in the logo would be lost on the new background. The water goes too: its ground isn't
+   drawn. */
+@media (forced-colors: active) {
+  .site-footer {
+    --logo-name: CanvasText;
+    --logo-js: CanvasText;
+    --water-surface: Canvas;
+  }
+}
+
+/* Browsers leave out the ground on paper, and its pale text can't be read without it. Not
+   display: none, which would play its animations again after printing. */
+@media print {
+  .site-footer {
+    visibility: hidden;
+    position: absolute;
+    height: 0;
+    overflow: hidden;
+  }
+}
+
+/* ── The wave ────────────────────────────────────────────────────────────
+   One line of waves across the footer's top edge, 20px tall, with the water filled in under it.
+   It drifts one wave to the right as it settles, and is drawn that much wider so no end shows.
+   It's 1px over the ground, so no gap shows between the two. */
+.site-footer .wave {
+  position: absolute;
+  inset: -19px 0 auto;
+  height: 20px;
+  overflow: hidden;
+}
+.site-footer .wave svg {
+  display: block;
+  width: calc(100% + 64px);
+  height: 100%;
+}
+.wave-water {
+  fill: var(--water-surface);
+}
+.wave-line {
+  fill: none;
+  stroke: var(--footer-line);
+  stroke-width: 2.5;
+}
+
+/* ── The shapes ──────────────────────────────────────────────────────────
+   Circles, squares and diamonds beside the column, in the logo's colours. They must never be
+   behind text, so the ones with no room, counting their drift, are hidden. */
+.site-footer .bubbles {
+  container-type: size; /* for the cqh that each one rests at */
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.site-footer .bubble {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% + var(--side) * var(--half) + var(--x));
+  width: var(--size);
+  height: var(--size);
+  opacity: 0.8;
+  translate: 0 calc(-1 * var(--rest));
+}
+.bubble-circle {
+  border-radius: 50%;
+  background: #e23d78;
+}
+.bubble-square {
+  border-radius: 3px;
+  background: #0e9f8e;
+}
+.bubble-diamond {
+  border-radius: 2px;
+  background: #f08c00;
+  rotate: 45deg;
+}
+
+/* Beside the column where a whole one fits there, counting its drift: five need 125px on each side
+   of it (83.125rem in all), and the other three 200px (92.5rem). visibility, not display, which would play their rise again
+   when a wider window shows them. */
+@container (83.125rem <= width < 92.5rem) {
+  .site-footer .bubble:is(:first-child, :nth-child(n + 7)) {
+    visibility: hidden;
+  }
+}
+
+/* In a narrower window the column has no room beside it, so they go in the space the trees leave:
+   five up the gap between the two, and three under the second, which is the shorter. --edge is
+   from the footer's side to the column, and --gap the part of the space between the trees that a
+   shape's left edge may be in: it starts 26rem into the column, clear of the logo, and ends 14.5rem
+   from the column's far side, clear of the second tree, which is under 12rem wide. --at is how far
+   across it a shape is. In rem from the top, as the trees are; the last rows start 24.875rem down. */
+@container (45rem <= width < 83.125rem) {
+  .site-footer .bubbles {
+    --edge: max(var(--sl-content-pad-x), (100cqw - 67.5rem) / 2);
+    --gap: calc(100cqw - 2 * var(--edge) - 40.5rem);
+  }
+  .site-footer .bubble {
+    top: var(--top);
+    right: var(--right, auto);
+    bottom: auto;
+    left: var(--left, calc(var(--edge) + 26rem + var(--at) * var(--gap)));
+    translate: none;
+  }
+  .site-footer .bubble:nth-child(3) {
+    --top: 2.5rem;
+    --at: 0.7;
+  }
+  .site-footer .bubble:nth-child(1) {
+    --top: 6.5rem;
+    --at: 0.15;
+  }
+  .site-footer .bubble:nth-child(5) {
+    --top: 10.75rem;
+    --at: 0.9;
+  }
+  .site-footer .bubble:nth-child(4) {
+    --top: 14.75rem;
+    --at: 0.3;
+  }
+  .site-footer .bubble:nth-child(8) {
+    --top: 19rem;
+    --at: 0.65;
+  }
+  .site-footer .bubble:is(:nth-child(2), :nth-child(6), :nth-child(7)) {
+    --left: auto;
+  }
+  .site-footer .bubble:nth-child(6) {
+    --top: 18.75rem;
+    --right: calc(var(--edge) + 6.5rem);
+  }
+  .site-footer .bubble:nth-child(7) {
+    --top: 20.25rem;
+    --right: calc(var(--edge) + 1.25rem);
+  }
+  .site-footer .bubble:nth-child(2) {
+    --top: 21.25rem;
+    --right: calc(var(--edge) + 10rem);
+  }
+}
+
+/* Where one tree is under the other, five go to the right of the first, which leaves that side
+   empty. The ones furthest in are level with its short labels, not its names. In rem from the top,
+   as the tree is. */
+@container (width < 45rem) {
+  .site-footer .bubble {
+    top: var(--top);
+    right: var(--right);
+    bottom: auto;
+    left: auto;
+    translate: none;
+  }
+  .site-footer .bubble:is(:nth-child(2), :nth-child(6), :nth-child(7)) {
+    visibility: hidden;
+  }
+  .site-footer .bubble:nth-child(8) {
+    --top: 3.25rem;
+    --right: 9cqw;
+  }
+  .site-footer .bubble:nth-child(1) {
+    --top: 6rem;
+    --right: 22cqw;
+  }
+  .site-footer .bubble:nth-child(3) {
+    --top: 9.75rem;
+    --right: 7cqw;
+  }
+  .site-footer .bubble:nth-child(5) {
+    --top: 13.75rem;
+    --right: 17cqw;
+  }
+  .site-footer .bubble:nth-child(4) {
+    --top: 17.75rem;
+    --right: 6cqw;
+  }
+}
+
+/* ── Things that move once ───────────────────────────────────────────────
+   The script in SiteFooter.astro sets data-seen on a [data-play-once] element when it's first
+   in the window. The rules above are how everything looks at rest, so without JavaScript, or with
+   reduced motion, it's all in place. Each is over in 5 seconds, except that the shapes then drift
+   for as long as the page is open: at most 9px, slowly, beside what you read and never behind it.
+   The system's reduced-motion setting stops them. */
+@media (prefers-reduced-motion: no-preference) {
+  .wave[data-seen] svg {
+    animation: wave-drift 4.6s cubic-bezier(0.2, 0.6, 0.3, 1);
+  }
+  .bubbles[data-seen] .bubble {
+    animation: bubble-rise var(--rise) cubic-bezier(0.2, 0.7, 0.3, 1)
+      var(--wait) backwards, bubble-drift calc(var(--rise) * 4) ease-in-out
+      calc(var(--rise) + var(--wait)) infinite;
+  }
+}
+
+/* Shapes that are going to rise start out of sight, or ones in view as the page opens would show
+   in place, vanish and then rise. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .bubbles:not([data-seen]) .bubble {
+    opacity: 0;
+  }
+}
+
+@keyframes wave-drift {
+  from {
+    transform: translateX(-64px);
+  }
+}
+
+/* transform, because translate and rotate hold the place each one rests at. */
+@keyframes bubble-drift {
+  30% {
+    transform: translateY(-9px) rotate(8deg);
+  }
+  70% {
+    transform: translateY(6px) rotate(-6deg);
+  }
+}
+
+@keyframes bubble-rise {
+  from {
+    opacity: 0;
+    translate: 0 40px;
+  }
+  20% {
+    opacity: 0.8;
+  }
+}
+
+/* ── The column ──────────────────────────────────────────────────────────
+   As wide as the home page's, over the shapes. */
+.footer-column {
+  position: relative;
+  width: min(100% - 2 * var(--sl-content-pad-x), var(--wrap));
+  margin-inline: auto;
+  padding-block: 4rem 2rem;
+}
+
+:is(.site-footer, .site-credits) a {
+  color: inherit;
+  text-decoration: none;
+}
+:is(.site-footer, .site-credits) :focus-visible {
+  outline: 2px solid var(--footer-pink);
+  outline-offset: 4px;
+}
+
+/* What each tree hangs from. */
+.footer-root {
+  width: fit-content;
+  margin: 0;
+  color: var(--footer-ink);
+  font: 600 1.25rem / 1.4 var(--ml-font-display);
+}
+
+/* Each tree sets --down, from the top of a row to the middle of its branch, and --along, from the
+   trunk to the end of the branch, and --indent, from the trunk to the link. --reach is how much
+   longer the branch is while its link is lit, which moves the link along by as much. --cut is
+   where the trunk starts, from the top of the tree. */
+.footer-tree {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  /* Cuts each pink path at the top of the trunk, and nothing at the other sides. */
+  clip-path: inset(var(--cut) -100vw -100vh);
+}
+.footer-tree > li {
+  --reach: 0rem;
+  --start: 0rem;
+
+  position: relative;
+}
+.footer-tree > li:first-child {
+  --start: var(--cut);
+}
+.footer-tree > li::before,
+.footer-tree > li::after,
+.footer-lit {
+  content: "";
+  position: absolute;
+  left: 0;
+  border: 0 solid var(--footer-line);
+}
+.footer-tree > li::before,
+.footer-lit {
+  bottom: calc(100% - var(--down) - 1.25px);
+  width: calc(var(--along) + var(--reach));
+  border-width: 0 0 2.5px 2.5px;
+  border-bottom-left-radius: 0.75rem;
+}
+.footer-tree > li::before {
+  top: var(--start);
+}
+/* Taller than any tree, which cuts it off at its top. */
+.footer-lit {
+  z-index: 1;
+  height: 100rem;
+  border-color: var(--footer-pink);
+  opacity: 0;
+  pointer-events: none;
+}
+.footer-tree > li:not(:last-child)::after {
+  top: var(--start);
+  bottom: -1px; /* into the next row, so that no gap shows */
+  border-left-width: 2.5px;
+}
+/* By its margins, not translate, which would move a::before too. */
+.footer-tree a {
+  margin-inline: var(--reach) calc(-1 * var(--reach));
+}
+/* From the trunk to 0.5rem inside the link, which covers the space that the link moves out of. It
+   never moves, so a pointer anywhere on the row can't lose the link, and it stays inside its own
+   row. */
+.footer-tree a::before {
+  content: "";
+  position: absolute;
+  z-index: 2; /* over the lines, lit ones too */
+  top: calc(var(--down) - 1.375rem);
+  bottom: 0;
+  left: -0.5rem;
+  width: calc(var(--indent) + 1rem);
+}
+
+/* The first tree: a label in code type, an arrowhead before it, then a name. */
+.footer-credits {
+  --down: 3.5rem;
+  --along: 1.625rem;
+  --indent: 2.625rem;
+  --cut: 0.5rem; /* clear of the heading over it */
+
+  margin-left: 0.4375rem;
+}
+.footer-tree.footer-credits > li {
+  padding: 2.125rem 0 0 var(--indent);
+}
+.footer-credits a {
+  display: grid;
+  grid-template-columns: 7rem auto;
+  align-items: center;
+  width: fit-content;
+}
+.footer-role::before {
+  content: "";
+  position: absolute;
+  top: 0.25rem; /* level with the label's first line, as its branch is */
+  left: -1.125rem;
+  height: 0.75rem;
+  border-left: 0.5625rem solid var(--footer-line);
+  /* Not cut out with clear borders, which forced colours would draw. */
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.footer-role {
+  position: relative;
+  z-index: 2; /* its arrowhead goes over the end of the lit line */
+  color: var(--footer-line);
+  font-family: var(--__sl-font-mono);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.footer-name {
+  max-width: 100%;
+  color: var(--footer-ink);
+  font: 600 1.6875rem / 2.75rem var(--ml-font-display);
+}
+svg.footer-name,
+.footer-brand svg {
+  height: 2.75rem;
+}
+/* A name in text after its project's mark (MermaidMark.astro), which is drawn
+   to line up with the logo on the next line: its box is that logo's height. */
+.footer-brand {
+  display: flex;
+  align-items: center;
+}
+.footer-brand svg {
+  flex: none;
+}
+
+/* The second tree: the site's parts. */
+.footer-nav {
+  font-weight: 600;
+}
+.footer-nav a {
+  display: block;
+  width: fit-content;
+}
+
+/* Under the trees: the licence note and the links, then what the site is built with. */
+.footer-bottom,
+.footer-last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+}
+.footer-bottom {
+  justify-content: space-between;
+  gap: 1rem 3.5rem;
+}
+.footer-bottom,
+.built-with {
+  color: var(--footer-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.footer-first,
+.built-with {
+  margin: 0;
+}
+/* One sentence to a line. */
+.footer-first span {
+  display: block;
+}
+.footer-last {
+  gap: 0.75rem 1.625rem;
+  margin: 0;
+  padding: 0;
+  font-weight: 600;
+  list-style: none;
+}
+/* The space round each link makes it 24px or more to tap, without moving anything. */
+.footer-last a {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+  margin: -0.25rem;
+  padding: 0.25rem;
+}
+.built-with {
+  margin-top: 1rem;
+  text-wrap: balance;
+}
+.built-with a {
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentcolor 45%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+/* The trees side by side, and the last rows under them. */
+@container (width >= 45rem) {
+  .footer-column {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: 2rem;
+  }
+  .footer-tree {
+    --cut: 0.125rem;
+
+    margin-top: 0.5rem;
+  }
+  .footer-nav .footer-tree {
+    --down: 1.75rem;
+    --along: 1.75rem;
+    --indent: 2.375rem;
+
+    margin-left: 0.4375rem;
+  }
+  .footer-nav li {
+    padding: 0.875rem 0 0 var(--indent);
+    font-size: 1.0625rem;
+    line-height: 1.75rem;
+  }
+  .footer-bottom,
+  .built-with {
+    grid-column: 1 / -1;
+  }
+  .footer-bottom {
+    margin-top: 4rem;
+  }
+}
+
+/* One under the other. The second tree is a row, joined by dashes, and wraps if it has to. */
+@container (width < 45rem) {
+  .footer-nav,
+  .footer-nav .footer-tree {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  /* No trunk to cut, and it would cut the focus ring. */
+  .footer-nav .footer-tree {
+    clip-path: none;
+  }
+  .footer-nav {
+    margin-top: 2.75rem;
+    font-size: 1rem;
+    line-height: 2rem;
+  }
+  .footer-nav .footer-root {
+    font: inherit;
+  }
+  .footer-nav li {
+    --dash: 1.25rem;
+    --space: 0.5rem; /* on each side of a dash */
+
+    padding-left: calc(var(--dash) + 2 * var(--space));
+  }
+  .footer-nav li::before,
+  .footer-nav .footer-lit {
+    top: calc(1rem - 1.25px);
+    bottom: auto;
+    left: var(--space);
+    width: var(--dash);
+    height: 0;
+    border-width: 2.5px 0 0;
+    border-radius: 0;
+  }
+  .footer-nav li::after,
+  .footer-nav li a::before {
+    content: none;
+  }
+  .footer-bottom {
+    margin-top: 1.75rem;
+  }
+  .footer-last {
+    font-size: 0.875rem;
+  }
+}
+
+/* Each name under its label. */
+@container (width < 40rem) {
+  .footer-credits {
+    --down: 2.25rem;
+  }
+  .footer-tree.footer-credits > li {
+    padding-top: 1.625rem;
+  }
+  .footer-credits a {
+    grid-template-columns: auto;
+    row-gap: 0.3125rem;
+  }
+}
+
+@container (width < 30rem) {
+  .footer-name {
+    font-size: 1.5rem;
+  }
+  /* As tall as the names in text, space and all. */
+  svg.footer-name,
+  .footer-brand svg {
+    height: 2.375rem;
+    margin-block: 0.1875rem;
+  }
+}
+
+@container (width < 21.875rem) {
+  .footer-nav li {
+    --dash: 0.75rem;
+    --space: 0.375rem;
+  }
+  /* Clear of the first name, drift and all. */
+  .site-footer .bubble:nth-child(1) {
+    --right: 15cqw;
+  }
+}
+
+/* Hover and focus: a link turns pink, and so does the line to it, from the top of the trunk. The
+   text takes the lighter pink, which reads better near the surface. Not on touch screens, which
+   keep the last link tapped hovered. */
+@media (hover: hover) {
+  :is(.site-footer, .site-credits) a:is(:hover, :focus-visible),
+  :is(.site-footer, .site-credits)
+    a:is(:hover, :focus-visible)
+    :is(.footer-role, .footer-name) {
+    color: var(--footer-lit);
+  }
+  .footer-tree a:is(:hover, :focus-visible) + .footer-lit {
+    opacity: 1;
+  }
+  .footer-credits a:is(:hover, :focus-visible) .footer-role::before {
+    border-left-color: var(--footer-pink);
+  }
+  .built-with a:hover {
+    text-decoration-color: currentcolor;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* One list, so that every part of a lit row keeps the same time. */
+  :is(.site-footer, .site-credits)
+    :is(a, .footer-role, .footer-name, .footer-lit),
+  :is(.site-footer, .site-credits) :is(li, .footer-role)::before {
+    transition: opacity 0.18s, color 0.18s, border-color 0.18s, margin 0.25s
+      cubic-bezier(0.3, 1.7, 0.5, 1), width 0.25s cubic-bezier(0.3, 1.7, 0.5, 1);
+  }
+
+  /* The branch grows and takes its link along. */
+  @media (hover: hover) {
+    .footer-credits > li:has(a:is(:hover, :focus-visible)) {
+      --reach: 0.375rem;
+    }
+
+    @container (width >= 45rem) {
+      .footer-nav li:has(a:is(:hover, :focus-visible)) {
+        --reach: 0.375rem;
+      }
+    }
+  }
+}
+
+/* ── Every other page ────────────────────────────────────────────────────
+   Footer.astro: the first tree again, small, with the links beside it and the
+   notes under it. No water: it's in the page's colours, which change with the
+   theme, and in the text column, under a line. Each row wraps, so on a phone
+   the links are under the tree and the credit is under the licence note. */
+.site-credits {
+  --footer-ink: var(--sl-color-white);
+  --footer-muted: var(--sl-color-gray-3);
+  --footer-line: #5dc49b;
+  --footer-pink: #f2789f;
+  --footer-lit: #f9a8c2;
+  --logo-name: var(--sl-color-white);
+  --logo-js: var(--sl-color-gray-3);
+
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 3rem;
+  padding-block: 1.75rem 1.5rem;
+  border-top: 1px solid var(--sl-color-hairline);
+  line-height: 1.5;
+}
+/* On white the dark theme's green is too pale to read: the labels are text.
+   A darker one, 5:1, and the light theme's accent for a link under the
+   pointer. */
+:root[data-theme="light"] .site-credits {
+  --footer-line: #0b7d70;
+  --footer-pink: var(--sl-color-accent);
+  --footer-lit: var(--sl-color-text-accent);
+}
+@media (forced-colors: active) {
+  .site-credits {
+    --logo-name: CanvasText;
+    --logo-js: CanvasText;
+  }
+}
+
+.credits-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem 2rem;
+  align-items: end;
+  justify-content: space-between;
+}
+.site-credits :is(.footer-first, .footer-last, .built-with) {
+  color: var(--footer-muted);
+  font-size: 0.8125rem;
+}
+.site-credits .built-with {
+  margin-top: 0;
+}
+
+/* The tree, at about two thirds of the home page's. */
+.site-credits .footer-root {
+  font-size: 1.0625rem;
+}
+.site-credits .footer-credits {
+  --down: 1.5rem;
+  --along: 1.125rem;
+  --indent: 2.125rem;
+  --cut: 0.25rem;
+
+  margin-top: 0.125rem;
+}
+.site-credits .footer-tree.footer-credits > li {
+  padding: 0.625rem 0 0 var(--indent);
+}
+.site-credits .footer-credits a {
+  grid-template-columns: 5.75rem auto;
+  row-gap: 0;
+}
+.site-credits .footer-role {
+  font-size: 0.8125rem;
+}
+.site-credits .footer-name {
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+}
+.site-credits svg.footer-name,
+.site-credits .footer-brand svg {
+  height: 1.75rem;
+  margin-block: 0;
+}
+
+/* Links lead nowhere on paper. */
+@media print {
+  .site-credits .footer-last {
+    display: none;
+  }
+}

@@ -29,7 +29,7 @@ and what it reports.
 | `@mermaid-lint/markdownlint` | markdownlint async custom rules — one per check (`mermaid-syntax` + `mermaid-<rule-id>`); `recommended`/`all` bundles. `mermaid-syntax` also emits `fixInfo`, so `markdownlint-cli2 --fix` mechanically corrects blocks (arrows, missing colons) via core's `fixBlockBody`; a rule with a fix (`FIXABLE_RULE_IDS`) attaches its own to its own finding, and only when registered. |
 | `@mermaid-lint/remark` | remark-lint plugin (`strict` + per-rule `rules` options). remark has no lint-fixer API, so autofix ships as a **separate transformer** `remarkMermaidFix` (mutates `Code` node values via core's `fixBlockBody`); takes effect on `remark --output`. |
 | `@mermaid-lint/textlint` | textlint rule (`strict` + per-rule `rules` options); also a **fixer** (`{ linter, fixer }`), so `textlint --fix` mechanically corrects blocks via core's `fixBlockBody` (whole-node `replaceText`). |
-| `@mermaid-lint/eslint-plugin` | ESLint plugin (`packages/eslint`), **a beta**: one ESLint rule per check (`mermaid-lint/syntax` + `mermaid-lint/<rule-id>`), `configs.recommended`/`all`, a `mermaid` language for `.mmd`/`.mermaid`, and rules that read `@eslint/markdown`'s language for Markdown. The user's config awaits `preload()`, which loads core's bundled mermaid (or the project's, with `mermaid: 'project'`); every rule after it validates synchronously with core's `lintDocumentSync`. Published as `<lockstep version>-beta.N` under the npm dist-tag `beta`. `eslint --fix` writes core's one-line fixes (a syntax error's own corrected line; a rule's through core's `lineFixes`), and a corrected line the fixer would not write is an ESLint suggestion. |
+| `@mermaid-lint/eslint-plugin` | ESLint plugin (`packages/eslint`): one ESLint rule per check (`mermaid-lint/syntax` + `mermaid-lint/<rule-id>`), `configs.recommended`/`all`, a `mermaid` language for `.mmd`/`.mermaid`, and rules that read `@eslint/markdown`'s language for Markdown. The user's config awaits `preload()`, which loads core's bundled mermaid (or the project's, with `mermaid: 'project'`); every rule after it validates synchronously with core's `lintDocumentSync`. `eslint --fix` writes core's one-line fixes (a syntax error's own corrected line; a rule's through core's `lineFixes`), and a corrected line the fixer would not write is an ESLint suggestion. |
 | `@mermaid-lint/jest` / `@mermaid-lint/vitest` | Test-runner adapters: `defineMermaidTests` (with `strict`/`rules`) + `lintMermaidFiles`. |
 | `@mermaid-lint/prettier-plugin` | Prettier 3 plugin (`packages/prettier`): declares a `mermaid` language (alias `mermaid`), so Prettier's Markdown printer hands it every `mermaid` fence, and a `mermaid-file` language for `.mmd` files. A thin transport over core's `formatBlockBody` / `formatText`, like `fmt` and `format_mermaid`; reads the config as the MCP server does (JavaScript configs off unless `mermaidLintAllowJsConfig`). Tests hold it to the built CLI's `fmt`. |
 | `@mermaid-lint/mcp` | MCP server (`mermaid-lint-mcp` bin, stdio) with `validate_mermaid`, `fix_mermaid`, `format_mermaid`, `tidy_mermaid` and `explain_rule` tools, rule-doc resources and a `tidy_diagram` prompt. A thin transport over core; see [MCP server](#mcp-server-packagesmcp) below. |
@@ -274,18 +274,14 @@ core's formatter, never the lint adapter.
   task defects that `renderSync` rejects and `parse` accepts, and warnings
   with no range); with it they agree. See
   [docs/mermaid-version.md](docs/mermaid-version.md#the-synchronous-path).
-- **A prerelease of the lockstep version.** Its `version` is
-  `<lockstep version>-beta.N`: N is 0 on every lockstep bump, and may be
-  raised for a fix to the plugin alone between lockstep releases (a bump
-  that changes no other package). `release.yml` publishes it with
-  `--tag beta`, from a job of its own (`publish-prerelease`) after the
-  stable packages, so it never becomes `latest` and a failure there cannot
-  hold back the other packages, the tag, the GitHub Release or the MCP
-  registry; a rerun publishes just the plugin. The conditions for leaving
-  the beta, each a check in the repo, are in
-  [docs/eslint-plugin-design.md](docs/eslint-plugin-design.md#leaving-the-beta);
-  `pnpm probe:sync` must report no disagreement (it has no list of known
-  ones), and what differs from a CLI run without `--render` is in
+- **A lockstep package since 0.86.0.** It was a prerelease
+  (`<version>-beta.N`, dist-tag `beta`) from 0.78.0 to 0.85.0; it now
+  versions and publishes with the other `@mermaid-lint/*` packages. The
+  conditions it left the beta on are in
+  [docs/eslint-plugin-design.md](docs/eslint-plugin-design.md#leaving-the-beta),
+  and each still holds as a check: `pnpm probe:sync` must report no
+  disagreement (it has no list of known ones), and what differs from a CLI
+  run without `--render` is in
   [docs/mermaid-version.md](docs/mermaid-version.md#what-differs-from-the-cli-without-the-render-check).
 
 ## Build, test, lint
@@ -301,6 +297,7 @@ pnpm lint:mermaid                               # our own CLI on the repo's diag
 pnpm lint:spelling                              # typos (config: _typos.toml)
 pnpm lint:unused                                # knip: unused files, dependencies, exports (config: knip.json)
 pnpm lint:workflows                             # actionlint + zizmor on .github (config: .github/zizmor.yml)
+pnpm docs-site:lint:baseline                    # ESLint: the docs site's CSS and browser code against Baseline 2025
 brew bundle                                     # installs typos, actionlint and zizmor (not on npm; see Brewfile)
 ```
 
@@ -317,7 +314,8 @@ CI (`.github/workflows/ci.yml`) has four jobs plus a gate and a deploy:
 
 - `quality`, run once on the Node in `.nvmrc`, holds every check that doesn't
   depend on the Node version, one step each: Biome (`pnpm lint`), typos,
-  knip, actionlint + zizmor, build, `lint:mermaid`, and the docs site step
+  knip, the docs site's Baseline check (`pnpm docs-site:lint:baseline`),
+  actionlint + zizmor, build, `lint:mermaid`, and the docs site step
   (build, then type-check, because the build generates the types the check
   needs; then the Cloudflare safety check, and `docs-site/test/built-site.test.ts`,
   which needs the built site and so runs nowhere else), then the playground's
@@ -376,8 +374,11 @@ Windows job is the only place `win32`-gated tests run, so a change to path
 handling, glob expansion, or discovery is not verified until it is green there.
 Run these locally before pushing; [CONTRIBUTING.md](CONTRIBUTING.md#checks)
 maps each CI step to its local command. **Lint/format is
-[Biome](https://biomejs.dev), not ESLint** — and run the repo's pinned binaries
-rather than `npx`; see [docs/package-manager.md](docs/package-manager.md).
+[Biome](https://biomejs.dev), not ESLint** (ESLint runs one check, the docs
+site's browser support target; see
+[docs/docs-site-browser-support.md](docs/docs-site-browser-support.md)) — and
+run the repo's pinned binaries rather than `npx`; see
+[docs/package-manager.md](docs/package-manager.md).
 
 Workflow rules:
 
@@ -404,7 +405,9 @@ Workflow rules:
   (a dev dependency satisfying its own peer dependency), `@vscode/vsce` and
   `ovsx` (run by `scripts/package-vsix.sh` and `publish-vscode.yml`, not
   imported), `mermaid-lint.config.example.js` (documentation), `@fontsource/fredoka` at the root
-  (its font files are loaded by path in `scripts/brand.mjs`, not imported), and the
+  (its font files are loaded by path in `scripts/brand.mjs`, not imported),
+  `baseline-browser-mapping` in docs-site (browserslist reads it; listed so
+  Dependabot keeps the Baseline data current), and the
   `recommended`/`default` duplicate export in markdownlint (both are API).
   knip ignores exports used in their own file; a package's public API is
   whatever its `exports`/`bin` reach.
@@ -463,7 +466,9 @@ Workflow rules:
   and it stops before writing anything if a pin it expects has moved, so
   update its `EDITS` list when you move or add one. It rewrites: `version` in
   every package on the `stable` list in release.yml's "Inspect release state"
-  step, and `<new>-beta.0` for those on its `prereleases` list; the
+  step, and `<new>-<tag>.0` for any on its `prereleases` list (none at
+  present; `release.yml` publishes those under their own dist-tag from its
+  `publish-prerelease` job, never as `latest`); the
   `--format json` `version` assertions in `packages/cli/test/cli.test.ts`;
   the `@mermaid-lint/cli@x.y.z` pins and `rev: vx.y.z` in
   `.pre-commit-hooks.yaml` and
@@ -477,12 +482,7 @@ Workflow rules:
   other tracked line naming the old version, which it leaves alone (history,
   or a pin to add). It only edits files: run `pnpm install` (the
   workspace versions changed; the lockfile does not) and `pnpm test`, then
-  commit them as the release PR.
-  `@mermaid-lint/eslint-plugin` takes the same version
-  plus `-beta.N` (`x.y.z-beta.N`): N is 0 on every lockstep bump, and may be
-  raised for a plugin-only fix between lockstep releases (by hand; the script
-  does lockstep bumps only). Its tests check
-  the base; it is published under the `beta` dist-tag. pre-commit installs
+  commit them as the release PR. pre-commit installs
   this repo's root as an npm git dependency, so keep the root `prepare` script
   as `husky || true`: npm runs it there without the dev dependencies.
 - **A stack of PRs (`gh stack`) that will merge together bumps the version
@@ -500,9 +500,11 @@ Workflow rules:
   against `main` is only its own change.
 - **Releases authenticate by npm trusted publishing (OIDC); there is no
   `NPM_TOKEN`.** npm matches the publish against a trusted publisher configured
-  on npmjs.com for *each* package, keyed on this repository and the workflow
-  filename `release.yml`. So: don't rename that file or move the publish jobs
-  to another workflow, keep `id-token: write` on them, and don't reintroduce a
+  on npmjs.com for *each* package, keyed on this repository, the workflow
+  filename `release.yml` and the GitHub environment `npm`, which only `main`
+  can deploy to. So: don't rename that file or move the publish jobs
+  to another workflow, keep `id-token: write` and `environment: npm` on them,
+  give no other job that environment, and don't reintroduce a
   token. **A job with `id-token: write` runs nothing from the repository or
   its dependencies**: any code in such a job can trade its OIDC token for a
   publish credential. The `build` job (`contents: read`) installs, lints,
@@ -658,6 +660,26 @@ writes them, and the docs site's share card, from
 After changing the mark or the site's accent colours, run it and commit the
 result; `scripts/brand.test.mjs` fails until you do.
 
+- **Copies outside this repo.** mermaid-lint keeps its own brand, apart from
+  the merfolk-js org's. merfolk-js/brand copies two things from here for its
+  joint Ko-fi cover: `packages/core/assets/favicon.svg` (to
+  `vendor/mermaid-lint/favicon.svg`) and the "lint" accent from
+  `docs-site/src/styles/site.css` (`MERMAID_LINT_ACCENT` in
+  `scripts/sister.mjs`). When you change either, open a pull request there in
+  the same task; its AGENTS.md says how. Its weekly `upstream logo` workflow
+  catches a stale mark, but nothing catches a stale accent. Nothing from
+  merfolk-js/brand belongs in this repo.
+- **Don't move or rename `packages/core/assets/favicon.svg`.** Each package
+  README embeds it by its raw URL on `main`, and the npm pages show those
+  READMEs.
+- **Logos in GitHub Markdown.** To show a different version per theme, embed
+  both with GitHub's fragments, as `brand/README.md` does:
+  `lockup-on-light.svg#gh-light-mode-only` and
+  `lockup-on-dark.svg#gh-dark-mode-only`. A `<picture>` with a
+  `prefers-color-scheme` source follows the reader's OS, not their GitHub
+  theme, so it shows the wrong version when the two differ. The mark itself
+  has no background and needs neither.
+
 ## More docs
 
 - [docs/parsing-vs-linting.md](docs/parsing-vs-linting.md) — parsing vs. linting, and why some hosts can't run the validator.
@@ -666,4 +688,5 @@ result; `scripts/brand.test.mjs` fails until you do.
 - [docs/configuration.md](docs/configuration.md) — the configuration reference (config files, keys, `fmt`).
 - [docs/mermaid-version.md](docs/mermaid-version.md) — which mermaid decides, the `"mermaid": "project"` setting, a project on mermaid 12, mermaid's warnings, the render check and the synchronous path.
 - [docs/eslint-plugin-design.md](docs/eslint-plugin-design.md) — why the ESLint plugin is built the way it is: each decision and the alternative turned down.
+- [docs/docs-site-browser-support.md](docs/docs-site-browser-support.md) — the docs site's browser support target (Baseline 2025), what follows it, and what a feature outside it needs.
 - [README.md](README.md) — overview, quick start, CLI, and short pointers to the docs and package READMEs.

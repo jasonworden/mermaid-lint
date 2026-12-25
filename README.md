@@ -31,7 +31,7 @@ Catches real syntax errors as you type — here the [VS Code extension](packages
 npx mermaid-lint            # validate every Mermaid block in your git-tracked Markdown
 ```
 
-No install, no config. mermaid-lint discovers your `.md` / `.mdx` / `.markdown` / `.mmd` / `.mermaid` files, validates every ` ```mermaid ` block, and reports the precise line and column of any error:
+No install, no config. mermaid-lint discovers your `.md` / `.mdx` / `.markdown` / `.mdoc` / `.markdoc` / `.mmd` / `.mermaid` files, validates every ` ```mermaid ` block, and reports the precise line and column of any error:
 
 ```text
 docs/architecture.md:42:5: error: sequence message is missing a colon (sequenceDiagram)
@@ -53,6 +53,7 @@ mermaid-lint gives you actual Mermaid validation anywhere you write diagrams:
 - 💥 Catches Mermaid **syntax errors** across all **35 diagram types**
 - 📍 Reports the precise **line and column** of the error
 - 🧠 Adds opt-in **semantic** warnings like duplicate node IDs
+- 🌏 Reads names and labels in **any language**: Chinese, Japanese, Korean, Cyrillic, Greek, accented Latin and the rest are checked as ASCII is
 - 🔧 **Auto-fixes** mechanical issues with `--fix`
 - 🌈 Shows **editor squiggles** as you type in VS Code
 - 🚀 Fits into **CI**, pre-commit hooks, and existing lint pipelines with one command
@@ -69,7 +70,7 @@ and [textlint](packages/textlint/README.md) all gain Mermaid validation via a me
 | [`@mermaid-lint/remark`](packages/remark) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/remark.svg)](https://www.npmjs.com/package/@mermaid-lint/remark) | remark-lint plugin |
 | [`@mermaid-lint/markdownlint`](packages/markdownlint) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/markdownlint.svg)](https://www.npmjs.com/package/@mermaid-lint/markdownlint) | markdownlint async custom rule |
 | [`@mermaid-lint/textlint`](packages/textlint) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/textlint.svg)](https://www.npmjs.com/package/@mermaid-lint/textlint) | textlint rule (async) |
-| [`@mermaid-lint/eslint-plugin`](packages/eslint) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/eslint-plugin/beta.svg)](https://www.npmjs.com/package/@mermaid-lint/eslint-plugin) | ESLint plugin (a beta, mermaid 13; published under the `beta` dist-tag) |
+| [`@mermaid-lint/eslint-plugin`](packages/eslint) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/eslint-plugin.svg)](https://www.npmjs.com/package/@mermaid-lint/eslint-plugin) | ESLint plugin (mermaid 13) |
 | [`@mermaid-lint/vitest`](packages/vitest) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/vitest.svg)](https://www.npmjs.com/package/@mermaid-lint/vitest) | Vitest adapter |
 | [`@mermaid-lint/prettier-plugin`](packages/prettier) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/prettier-plugin.svg)](https://www.npmjs.com/package/@mermaid-lint/prettier-plugin) | Prettier plugin — formats `mermaid` fences and `.mmd` files with `mermaid-lint fmt`'s layout |
 | [`@mermaid-lint/mcp`](packages/mcp) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/mcp.svg)](https://www.npmjs.com/package/@mermaid-lint/mcp) | MCP server — `validate_mermaid`, `fix_mermaid`, `format_mermaid` and `tidy_mermaid` tools for AI coding agents |
@@ -200,9 +201,9 @@ The full reference, including the JavaScript form and the `package.json` form, i
 - `.textlintrc.js`: `module.exports = { plugins: ['@textlint/markdown'], rules: { '@mermaid-lint/textlint': true } };`
 - See [packages/textlint/README.md](packages/textlint/README.md).
 
-### ESLint (beta)
+### ESLint
 
-- `npm install --save-dev eslint @eslint/markdown @mermaid-lint/eslint-plugin@beta`
+- `npm install --save-dev eslint @eslint/markdown @mermaid-lint/eslint-plugin`
 - `eslint.config.mjs`: `import markdown from '@eslint/markdown'; import mermaidLint from '@mermaid-lint/eslint-plugin'; await mermaidLint.preload(); export default [{ files: ['**/*.md'], plugins: { markdown }, language: 'markdown/gfm' }, ...mermaidLint.configs.recommended];`
 - Lints with the bundled mermaid 13, as the CLI does; `preload({ mermaid: 'project' })` uses the project's mermaid 13 instead. See [packages/eslint/README.md](packages/eslint/README.md).
 
@@ -256,7 +257,7 @@ flowchart LR
     validate --> err
 ```
 
-- **Discovery:** `git ls-files -- '*.md' '*.mdx' '*.markdown' '*.mmd' '*.mermaid'` by default; `--all` falls back to recursive filesystem scan. Add extensions with `--ext crv,foo` or `extensions: ['crv']` in config to discover other fenced-Markdown file types (e.g. [Carve](https://github.com/markup-carve/carve) `.crv`). Files you name explicitly are always linted, whatever their extension. `--changed` / `--since <ref>` narrow any of these to the files git reports as changed (see [docs/cli.md](docs/cli.md#changed-files-only)).
+- **Discovery:** `git ls-files -- '*.md' '*.mdx' '*.markdown' '*.mdoc' '*.markdoc' '*.mmd' '*.mermaid'` by default; `--all` falls back to recursive filesystem scan. Add extensions with `--ext crv,foo` or `extensions: ['crv']` in config to discover other fenced-Markdown file types (e.g. [Carve](https://github.com/markup-carve/carve) `.crv`). Files you name explicitly are always linted, whatever their extension. `--changed` / `--since <ref>` narrow any of these to the files git reports as changed (see [docs/cli.md](docs/cli.md#changed-files-only)).
 - **Extraction:** Parses CommonMark fenced `mermaid` blocks — backtick (` ```mermaid ` ) and tilde (`~~~mermaid`) markers, variable-length fences (4+ chars, so a body can contain ` ``` `), CRLF, indentation, info-strings, and unclosed fences. A `mermaid` fence quoted inside another fence (a four-backtick block showing Markdown, say) is content, not a diagram; but a fence of any language left open above a `mermaid` fence is an error at that fence, because the diagram has become part of it and does not render. Restrict recognized markers with the [`fences`](#configuration) config option. Only `.mmd` files are treated as a single whole-file diagram — every other extension uses fenced-block extraction
 - **Validation:** every diagram goes to `mermaid.parse()` of the bundled mermaid 13, which needs no DOM; its answer is the verdict, with the line and column mermaid reports. Nothing else gives a verdict. See [docs/mermaid-version.md](docs/mermaid-version.md).
 - **Error messages:** the message is mermaid's own, which names the defect (``Unclosed node label: the `[` has no closing `]`.``). Where `--fix` would correct the line (a missing sequence-message colon, a single-dash flowchart arrow, …), the error also carries the corrected line as a suggestion, and so do a few mistakes `--fix` leaves alone (a mistyped diagram type, a lowercase direction, an unclosed label). See [docs/error-messages.md](docs/error-messages.md).
@@ -272,6 +273,13 @@ See [docs/semantic-rules.md](docs/semantic-rules.md) for every rule by diagram
 type, with default severities. Each rule has its own page on the docs site,
 such as [`duplicate-ids`](https://mermaidlint.com/rules/duplicate-ids/),
 showing a diagram the rule reports, the output, and the fix.
+
+The rules read names in any script, not only ASCII. A node `可见的世界A`, a
+participant `用户`, a state `État` or a class `Занятие` is one id wherever
+mermaid takes it as one, so `世界A` and `A` are two nodes, and a name declared
+twice is reported whatever it is written in. `--fix` works on them too, and
+puts a sequence message's colon in place of a fullwidth one (`甲->>乙：你好`).
+See [docs/semantic-rules.md](docs/semantic-rules.md#names-in-any-language).
 
 Suppress rules with directives. A reason after `:` is required.
 
@@ -328,7 +336,7 @@ mermaid-lint works and why:
 - [How to Add Markdown and Mermaid Linting to an Astro Blog](https://jasonworden.com/blog/lint-markdown-and-mermaid-in-astro/)
 - [Introducing astro-mermaid-starter: An Astro Template for Sites Full of Diagrams](https://jasonworden.com/blog/introducing-astro-mermaid-starter/):
   the same setup as a ready-to-use Astro template, with a live demo at
-  [astro-starter.merfolkjs.com](https://astro-starter.merfolkjs.com)
+  [merfolk-astro-starter.jasonworden.com](https://merfolk-astro-starter.jasonworden.com)
 - [Trusting a Fast Parser That Disagrees With the Official One](https://jasonworden.com/blog/trusting-a-fast-parser/):
   how the Rust/WASM fast path mermaid-lint used with mermaid 12 (up to 0.83.0)
   was checked against mermaid.js

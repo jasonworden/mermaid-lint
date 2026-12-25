@@ -82,6 +82,29 @@ describe('discoverFiles', () => {
     expect(result.some((p) => p.endsWith('.markdown'))).toBe(true);
   });
 
+  it.each(['.mdoc', '.markdoc'])(
+    'discovers Markdoc %s files with all:true',
+    (ext) => {
+      const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      const file = join(tmp, `page${ext}`);
+      writeFileSync(file, '# page');
+      expect(discoverFiles({ root: tmp, all: true })).toEqual([file]);
+    },
+  );
+
+  it('discovers git-tracked Markdoc files by default', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+    git(tmp, 'init', '-q');
+    writeFileSync(join(tmp, 'a.mdoc'), '# a');
+    writeFileSync(join(tmp, 'b.markdoc'), '# b');
+    writeFileSync(join(tmp, 'untracked.mdoc'), '# untracked');
+    git(tmp, 'add', 'a.mdoc', 'b.markdoc');
+    expect(discoverFiles({ root: tmp }).sort()).toEqual([
+      'a.mdoc',
+      'b.markdoc',
+    ]);
+  });
+
   it('accepts .mmd explicit paths', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
     const file = join(tmp, 'diagram.mmd');

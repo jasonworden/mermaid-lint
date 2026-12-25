@@ -30,7 +30,9 @@ const [first, second] =
   @layer starlight.core {
     .site-title {
       align-items: center;
-      gap: var(--sl-nav-gap);
+      /* The sidebar's topic labels are as far from their icons' cells, which
+         end where the mark does, so they line up under the name (site.css). */
+      gap: 1rem;
       text-decoration: none;
       white-space: nowrap;
       min-width: 0;

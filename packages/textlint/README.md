@@ -4,7 +4,7 @@
 
 A [textlint](https://textlint.org) rule that validates ` ```mermaid ` blocks as part of a textlint run. Uses the official `mermaid.parse()` API — catches real syntax errors, not just missing diagram-type keywords.
 
-textlint awaits a Promise returned from a rule, so — unlike ESLint, whose rules are synchronous — it runs the async validator (mermaid.js itself), the same engine the CLI uses. (ESLint can lint diagrams too, with [`@mermaid-lint/eslint-plugin`](https://www.npmjs.com/package/@mermaid-lint/eslint-plugin), a beta: mermaid 13 validates synchronously once it is loaded.)
+textlint awaits a Promise returned from a rule, so — unlike ESLint, whose rules are synchronous — it runs the async validator (mermaid.js itself), the same engine the CLI uses. (ESLint can lint diagrams too, with [`@mermaid-lint/eslint-plugin`](https://www.npmjs.com/package/@mermaid-lint/eslint-plugin): mermaid 13 validates synchronously once it is loaded.)
 
 **[Full docs and examples →](https://mermaidlint.com)**
 
@@ -103,6 +103,6 @@ but never auto-changed. List-indented fences are a no-op (textlint de-indents th
 body, so it can't be matched back to source) — use
 [`mermaid-lint --fix`](https://www.npmjs.com/package/@mermaid-lint/cli) for those.
 
-> **Why textlint and not ESLint?** ESLint rules must be synchronous, so they cannot run Mermaid's async parser. The exception is mermaid 13, which validates synchronously once loaded: [`@mermaid-lint/eslint-plugin`](https://www.npmjs.com/package/@mermaid-lint/eslint-plugin), a beta, lints with it. See the [parsing-vs-linting explainer](https://github.com/jasonworden/mermaid-lint/blob/main/docs/parsing-vs-linting.md) and tracking issues [#39](https://github.com/jasonworden/mermaid-lint/issues/39) (ESLint) and [#38](https://github.com/jasonworden/mermaid-lint/issues/38) (Biome).
+> **Why textlint and not ESLint?** ESLint rules must be synchronous, so they cannot run Mermaid's async parser. The exception is mermaid 13, which validates synchronously once loaded: [`@mermaid-lint/eslint-plugin`](https://www.npmjs.com/package/@mermaid-lint/eslint-plugin) lints with it. See the [parsing-vs-linting explainer](https://github.com/jasonworden/mermaid-lint/blob/main/docs/parsing-vs-linting.md) and tracking issues [#39](https://github.com/jasonworden/mermaid-lint/issues/39) (ESLint) and [#38](https://github.com/jasonworden/mermaid-lint/issues/38) (Biome).
 
 Requires `textlint >= 13`. Validation is delegated to [`@mermaid-lint/core`](https://www.npmjs.com/package/@mermaid-lint/core).

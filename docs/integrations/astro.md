@@ -24,10 +24,11 @@ That keeps responsibilities clean:
 ## What works today
 
 `mermaid-lint` already validates Mermaid fenced blocks in `.md`, `.markdown`,
-`.mdx`, `.mmd` and `.mermaid` files, which maps well onto common Astro content layouts:
+`.mdx`, `.mdoc`, `.markdoc`, `.mmd` and `.mermaid` files, which maps well onto common Astro content layouts:
 
 - `src/content/**/*.md`
 - `src/content/**/*.mdx`
+- `src/content/**/*.mdoc`, with `@astrojs/markdoc` (from the CLI; see [Markdoc](../cli.md#markdoc) for its limits)
 - `src/pages/**/*.md`
 - top-level docs such as `README.md` and `docs/**/*.md`
 - standalone `.mmd` or `.mermaid` files kept next to content
@@ -153,7 +154,7 @@ GitHub template with this setup already wired together. It includes:
 
 It also renders diagrams with light and dark themes and a zoomable view, and has a gallery of
 14 diagram types, which you can browse on the live demo at
-[astro-starter.merfolkjs.com](https://astro-starter.merfolkjs.com). Use it to start a new Astro
+[merfolk-astro-starter.jasonworden.com](https://merfolk-astro-starter.jasonworden.com). Use it to start a new Astro
 site, or as a reference for wiring an existing one.
 [Introducing astro-mermaid-starter](https://jasonworden.com/blog/introducing-astro-mermaid-starter/)
 walks through what it includes and how to scaffold a site from it.

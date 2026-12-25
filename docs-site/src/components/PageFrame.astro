@@ -1,0 +1,29 @@
+---
+// Starlight's PageFrame (0.43.2), unchanged, plus the home page's footer
+// (SiteFooter.astro) after its content, as wide as the page. Every other page
+// has the plain footer in its text column (Footer.astro): beside a sidebar
+// and "On this page", the wave is too much. On the home page the content is
+// in a box of its own, so that the footer can go to the bottom of a window
+// taller than the page (footer.css).
+import Default from '@astrojs/starlight/components/PageFrame.astro';
+import SiteFooter from './SiteFooter.astro';
+
+const onHome = Astro.url.pathname === '/';
+---
+
+<Default>
+  <slot name="header" slot="header" />
+  <slot name="sidebar" slot="sidebar" />
+  {
+    onHome ? (
+      <>
+        <div class="page-content">
+          <slot />
+        </div>
+        <SiteFooter />
+      </>
+    ) : (
+      <slot />
+    )
+  }
+</Default>

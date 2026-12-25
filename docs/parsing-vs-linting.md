@@ -110,7 +110,7 @@ The parse step is **asynchronous**: mermaid.js is imported dynamically and its
 | **markdownlint** | async custom rules | ✅ yes |
 | **remark-lint** | async transforms | ✅ yes |
 | **textlint** | rule may return a Promise | ✅ yes |
-| **ESLint** | **synchronous** rules only | ✅ yes, by another route — the config awaits a one-time load, then mermaid validates synchronously ([`@mermaid-lint/eslint-plugin`](../packages/eslint/README.md), a beta; [#39](https://github.com/jasonworden/mermaid-lint/issues/39)) |
+| **ESLint** | **synchronous** rules only | ✅ yes, by another route — the config awaits a one-time load, then mermaid validates synchronously ([`@mermaid-lint/eslint-plugin`](../packages/eslint/README.md); [#39](https://github.com/jasonworden/mermaid-lint/issues/39)) |
 | **Biome** | GritQL *pattern matching*; no Markdown linting yet | ❌ no — can't invoke an external async validator ([#38](https://github.com/jasonworden/mermaid-lint/issues/38)) |
 
 The pattern to notice: a host linter can only delegate to `mermaid-lint` if its

@@ -5,7 +5,7 @@
 //        node scripts/bump-version.mjs <patch|minor|major|x.y.z> [--dry-run] [--root <dir>]
 //
 // The lockstep packages are the `stable` list in release.yml's "Inspect release
-// state" step, and the prerelease packages (the ESLint plugin) its
+// state" step, and the prerelease packages (none at present) its
 // `prereleases` list, so a package added there is bumped here too. A
 // prerelease package gets `<new version>-<tag>.0`. packages/vscode (its own
 // track) and docs-site (private) are on neither list and are never touched.
@@ -67,7 +67,6 @@ const EDITS = [
   {
     file: 'packages/eslint/index.ts',
     count: 1,
-    prerelease: 'packages/eslint/package.json',
     text: (v) => `\`${v}+mermaid.`,
   },
 ];

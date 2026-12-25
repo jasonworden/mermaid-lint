@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { block } from './helpers.js';
-import { only } from './helpers.js';
+import {
+  LOOKALIKE_NAMES,
+  SCRIPT_NAMES,
+  block,
+  only,
+  ruleLines,
+} from './helpers.js';
 
 describe('gantt-duplicate-task-id rule', () => {
   function ganttBlock(body: string): Block {
@@ -241,4 +246,34 @@ describe('gantt-date-format-replaced rule', () => {
       7,
     ]);
   });
+});
+
+describe('gantt task ids outside ASCII', () => {
+  const head = 'gantt\n  dateFormat YYYY-MM-DD\n  section 部分\n';
+
+  it.each(LOOKALIKE_NAMES)('keeps %s apart from %s', (name, ascii) => {
+    const body = `${head}  任务 :${name}, 2024-01-01, 1d\n  二 :${ascii}, after ${name}, 1d`;
+    expect(ruleLines(body, 'gantt', 'gantt-undefined-dependency')).toEqual([]);
+    expect(ruleLines(body, 'gantt', 'gantt-duplicate-task-id')).toEqual([]);
+  });
+
+  it.each(SCRIPT_NAMES)(
+    'still reports what goes wrong under the id %s',
+    (name) => {
+      expect(
+        ruleLines(
+          `${head}  T :${name}, 2024-01-01, 1d\n  U :${name}, 2024-01-02, 1d`,
+          'gantt',
+          'gantt-duplicate-task-id',
+        ),
+      ).toEqual([5]);
+      expect(
+        ruleLines(
+          `${head}  T :t1, 2024-01-01, 1d\n  U :u1, after ${name}, 1d`,
+          'gantt',
+          'gantt-undefined-dependency',
+        ),
+      ).toEqual([5]);
+    },
+  );
 });

@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { RULE_DEFAULTS } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
-import { block } from './helpers.js';
-import { only } from './helpers.js';
+import {
+  LOOKALIKE_NAMES,
+  SCRIPT_NAMES,
+  block,
+  only,
+  ruleLines,
+  ruleMessages,
+} from './helpers.js';
 
 describe('no-activate-without-deactivate rule', () => {
   function seqBlock(body: string): Block {
@@ -272,4 +278,60 @@ describe('sequence-link-label-cut rule', () => {
       ).map((x) => x.line),
     ).toEqual([5]);
   });
+});
+
+describe('sequence participants outside ASCII', () => {
+  const type = 'sequenceDiagram';
+
+  it.each(LOOKALIKE_NAMES)('keeps %s apart from %s', (name, ascii) => {
+    expect(
+      ruleLines(
+        `${type}\n  participant ${name}\n  participant ${ascii}\n  ${name}->>${ascii}: hi`,
+        type,
+        'sequence-duplicate-participant',
+      ),
+    ).toEqual([]);
+    expect(
+      ruleLines(
+        `${type}\n  participant ${name}\n  participant ${ascii}\n  activate ${name}\n  ${name}->>${ascii}: hi\n  deactivate ${name}`,
+        type,
+        'no-activate-without-deactivate',
+      ),
+    ).toEqual([]);
+  });
+
+  it.each(SCRIPT_NAMES)(
+    'still reports what goes wrong under the name %s',
+    (name) => {
+      expect(
+        ruleLines(
+          `${type}\n  participant ${name}\n  participant ${name}\n  ${name}->>Z: hi`,
+          type,
+          'sequence-duplicate-participant',
+        ),
+      ).toEqual([3]);
+      expect(
+        ruleLines(
+          `${type}\n  participant ${name}\n  participant Z\n  Z->>+${name}: hi\n  activate Z`,
+          type,
+          'no-activate-without-deactivate',
+        ),
+      ).toEqual([4, 5]);
+      // The declared participant is explicit; only `Z` is not.
+      expect(
+        ruleMessages(
+          `${type}\n  participant ${name}\n  ${name}->>Z: hi`,
+          type,
+          'prefer-explicit-participants',
+        ),
+      ).toEqual([expect.stringContaining('`Z`')]);
+      expect(
+        ruleMessages(
+          `${type}\n  participant Z\n  ${name}->>Z: 你好`,
+          type,
+          'prefer-explicit-participants',
+        ),
+      ).toEqual([expect.stringContaining(`\`${name}\``)]);
+    },
+  );
 });
