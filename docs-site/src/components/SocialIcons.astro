@@ -67,8 +67,8 @@ const onPlayground = Astro.url.pathname.replace(/\/$/, '') === '/playground';
   }
 
   /* In the mobile menu's bottom row, GitHub and npm are left out: every
-     page's footer has them (SiteFooter.astro), so the row is the two buttons and
-     the theme switch. Outside the layer, so it beats Starlight's .sl-flex,
+     page's footer has them (Footer.astro, and SiteFooter.astro on the home
+     page), so the row is the two buttons and the theme switch. Outside the layer, so it beats Starlight's .sl-flex,
      which sits in a later one. */
   :global(.mobile-preferences) .icon-link {
     display: none;

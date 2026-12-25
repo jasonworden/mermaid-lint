@@ -221,7 +221,7 @@ describe('home page', () => {
   });
 
   // The PageFrame override adds it on every page.
-  describe('the footer', () => {
+  describe("the home page's footer", () => {
     const page = (...path: string[]) =>
       readFileSync(join(dist, ...path, 'index.html'), 'utf8');
     const footerOf = (html: string) =>
@@ -306,18 +306,72 @@ describe('home page', () => {
       },
     );
 
+    it.skipIf(!built)('is there once, outside main', () => {
+      const html = page();
+      expect(html.match(/<footer class="site-footer/g)).toHaveLength(1);
+      expect(html.indexOf('<footer class="site-footer')).toBeGreaterThan(
+        html.indexOf('</main>'),
+      );
+      // The plain footer is every other page's.
+      expect(html).not.toContain('class="site-credits');
+    });
+  });
+
+  // The Footer override adds it on every page but the home page: beside a
+  // sidebar and "On this page", the wave is too much.
+  describe("every other page's footer", () => {
+    const pages = [
+      ['docs', 'getting-started'],
+      ['rules', 'prefer-flowchart'],
+      ['playground'],
+    ];
+    const html = (path: string[]) =>
+      readFileSync(join(dist, ...path, 'index.html'), 'utf8');
+    const footerOf = (path: string[]) =>
+      html(path).match(
+        /<div class="site-credits[\s\S]*?<\/div>\s*<\/div>/,
+      )?.[0] ?? '';
+
+    it.skipIf(!built)('is plain, in the text column: no wave', () => {
+      for (const path of pages) {
+        const page = html(path);
+        expect(page.match(/class="site-credits/g), path.join('/')).toHaveLength(
+          1,
+        );
+        expect(page.indexOf('class="site-credits')).toBeLessThan(
+          page.indexOf('</main>'),
+        );
+        expect(page).not.toContain('<footer class="site-footer');
+        expect(page).not.toContain('id="footer-wave"');
+        expect(page).not.toContain('class="bubble ');
+      }
+    });
+
     it.skipIf(!built)(
-      'is on a docs page, a rule page and the playground, once and outside main',
+      'has the licence note, npm, GitHub, the bug form, the credit and the maker',
       () => {
-        for (const path of [
-          ['docs', 'getting-started'],
-          ['rules', 'prefer-flowchart'],
-          ['playground'],
-        ]) {
-          const html = page(...path);
-          expect(html.match(/<footer class="site-footer/g)).toHaveLength(1);
-          expect(html.indexOf('<footer class="site-footer')).toBeGreaterThan(
-            html.indexOf('</main>'),
+        for (const path of pages) {
+          const footer = footerOf(path);
+          expect(footer).toContain(
+            'MIT licensed. Not affiliated with Mermaid or Mermaid Chart.',
+          );
+          const links =
+            footer.match(/<ul class="links[\s\S]*?<\/ul>/)?.[0] ?? '';
+          expect(
+            [...links.matchAll(/<a [^>]*?href="([^"]+)"/g)].map((m) => m[1]),
+          ).toEqual([
+            'https://www.npmjs.com/package/@mermaid-lint/cli',
+            'https://github.com/jasonworden/mermaid-lint',
+            'https://github.com/jasonworden/mermaid-lint/issues/new?template=bug_report.yml',
+          ]);
+          expect(links).toMatch(/<\/svg>\s*npm\s*<\/a>/);
+          expect(links).toMatch(/<\/svg>\s*GitHub\s*<\/a>/);
+          expect(links).toMatch(/<\/svg>\s*Report an issue\s*<\/a>/);
+          expect(footer).toMatch(
+            /Site built with\s*<a href="https:\/\/starlight\.astro\.build" target="_blank" rel="noopener"[^>]*>Starlight<\/a>\s*and\s*<a href="https:\/\/merfolk-astro\.jasonworden\.com" target="_blank" rel="noopener"[^>]*>astro-mermaid-kit<\/a>\s*\./,
+          );
+          expect(footer).toMatch(
+            /Made by\s*<a href="https:\/\/jasonworden\.com\/" target="_blank" rel="noopener"[^>]*>\s*Jason Worden\s*<\/a>\s*\./,
           );
         }
       },

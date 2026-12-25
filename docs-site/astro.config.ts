@@ -230,7 +230,10 @@ export default defineConfig({
         // The title as a wordmark, and the home page's hero.
         SiteTitle: './src/components/SiteTitle.astro',
         Hero: './src/components/Hero.astro',
-        // The default frame, plus the site's footer under every page.
+        // The default footer, plus the licence note, the links and the
+        // credits on every page but the home page.
+        Footer: './src/components/Footer.astro',
+        // The default frame, plus the home page's footer under a wave.
         PageFrame: './src/components/PageFrame.astro',
       },
     }),

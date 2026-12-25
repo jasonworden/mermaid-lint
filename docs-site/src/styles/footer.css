@@ -1,4 +1,4 @@
-/* The footer (SiteFooter.astro, added to every page by the PageFrame
+/* The home page's footer (SiteFooter.astro, added by the PageFrame
    override): dark water under a wave, after jasonworden.com's and
    merfolkjs.com's. Dark in both themes. Its two trees are lists whose branches
    are drawn beside them:
@@ -14,13 +14,13 @@
      .footer-role::before the arrowhead, on the credits only
      a::before            nothing to see: it makes the branch part of the link
 
-   It's laid out by its own width, not the window's: beside the sidebar it is
-   that much narrower. In rem, so with a larger default font all of it grows
+   It's laid out by its own width, not the window's. In rem, so with a larger default font all of it grows
    together and the narrower layouts come sooner. */
 
-/* The footer goes to the bottom of a short page (the 404 page), and the page's
-   content takes the room over it. */
-.page > .main-frame {
+/* The footer goes to the bottom of a window taller than the page, and the
+   page's content takes the room over it. Only where the footer is: this file
+   is loaded on every page. */
+.page > .main-frame:has(> .site-footer) {
   display: flex;
   flex-direction: column;
   flex-grow: 1;

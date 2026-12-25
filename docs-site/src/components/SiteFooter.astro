@@ -1,21 +1,19 @@
 ---
-// The site's footer, on every page (the PageFrame override adds it): dark
-// water under a wave, in both themes, after jasonworden.com's and
-// merfolkjs.com's. Two trees, what mermaid-lint is and the site's parts, over
+// The home page's footer (the PageFrame override adds it): dark water under a
+// wave, in both themes, after jasonworden.com's and merfolkjs.com's. Every
+// other page has the plain one (Footer.astro). Two trees, what mermaid-lint is and the site's parts, over
 // the licence note, the links and the "Site built with" line. Small diagram
 // shapes rise beside it and the wave drifts into place, once, when it is first
 // seen: the script below sets data-seen on each [data-play-once] element.
 // Styled in src/styles/footer.css, which says how the trees are drawn.
-// It is also where a phone reaches GitHub and npm: the mobile menu leaves them
-// out.
 import '../styles/footer.css';
 import config from 'virtual:starlight/user-config';
 import { Icon } from '@astrojs/starlight/components';
 import { sidebarTopics } from '../content-sync/sync.js';
+import { author, builtWith, newIssue } from '../footer-links';
 import MerfolkLogo from './MerfolkLogo.astro';
 
 const newTab = { target: '_blank', rel: 'noopener' } as const;
-const author = { name: 'Jason Worden', href: 'https://jasonworden.com/' };
 // The site's parts: the three topics, as the phone menu lists them, and the
 // playground.
 const parts = [
@@ -24,17 +22,6 @@ const parts = [
 ];
 // The same links as the header's icons (`social` in astro.config.ts).
 const social = config.social || [];
-// A wrong verdict is the report a linter most needs, so the footer links the
-// bug form (.github/ISSUE_TEMPLATE/bug_report.yml) on every page.
-const newIssue =
-  'https://github.com/jasonworden/mermaid-lint/issues/new?template=bug_report.yml';
-// What this site is made with. Astro comes with Starlight, and Mermaid and the
-// lightbox with astro-mermaid-kit, so the line stays short.
-const builtWith = [
-  ['Starlight', 'https://starlight.astro.build'],
-  ['astro-mermaid-kit', 'https://merfolk-astro.jasonworden.com'],
-] as const;
-
 // The wave's line starts early and ends late, so that it runs off both sides
 // of its 64px tile. The tile is taller than the 20px that shows: at 20px, a
 // screen scaled to 125% draws a faint line above the wave, where the water at

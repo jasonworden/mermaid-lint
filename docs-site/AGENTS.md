@@ -183,8 +183,9 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   astro-mermaid-starter),
   `SocialIcons` and `EditLink` (open in a new tab), `SiteTitle` (the title as
   a wordmark beside the unchanged logo), `Hero` (the home page's hero),
-  `PageFrame` (Starlight's, plus the site's footer under every page; see
-  Footer below) and
+  `Footer` (Starlight's, plus the licence note, links and credits on every
+  page but the home page) and `PageFrame` (Starlight's, plus the home page's
+  footer under a wave; see Footer below for both) and
   `PageTitle` (the default title; on a generated API reference page it adds
   the package name above and the import line below, from `src/api-symbol.ts`).
 - **An override replaces Starlight's component outright**, so upstream fixes
@@ -201,30 +202,33 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
 
 ## Footer
 
-- **The footer is dark water under a wave, in both themes**, after
-  jasonworden.com's and merfolkjs.com's; keep the three alike.
-  `src/components/SiteFooter.astro` holds it and `src/styles/footer.css` draws
-  it and says how. Two trees (what mermaid-lint is, and the site's parts) are
-  over the licence note, the `social` links, Report an issue and the "Site
-  built with" line. Its colours are its own, set on `.site-footer`:
-  Starlight's change with the theme.
-- **The `PageFrame` override adds it after the page's content**, outside
-  `main`, so it is as wide as the page beside the sidebar and covers "On this
-  page" at the end of a page. Starlight's own `Footer` (the edit link and
-  pagination) is unchanged, in the text column.
-- **It is laid out by its own width** (container queries in rem), since the
-  sidebar makes it narrower than the window: under 45rem one tree is over the
-  other and the site's parts are a row.
+- **Two footers.** The home page's is dark water under a wave; every other
+  page has a plain one in its text column. The wave was on every page, and
+  beside a sidebar it was too much and covered "On this page", so keep it to
+  the home page. Both say the same things, from `src/footer-links.ts`.
+- **Every page but the home page: `src/components/Footer.astro`**, the
+  `Footer` override. Starlight's own footer (the edit link and pagination),
+  then two rows: the licence note and the `social` links with Report an issue,
+  then "Site built with" and "Made by". Each row wraps on its own.
+- **The home page: `src/components/SiteFooter.astro`**, drawn by
+  `src/styles/footer.css`, which says how. It is after jasonworden.com's and
+  merfolkjs.com's footers; keep the three alike. Two trees (what mermaid-lint
+  is, and the site's parts) are over the licence note, the `social` links,
+  Report an issue and the "Site built with" line. Its colours are its own, set
+  on `.site-footer`: Starlight's change with the theme. The `PageFrame`
+  override adds it after the page's content, outside `main`, so it is as wide
+  as the page.
+- **The wave footer is laid out by its own width** (container queries in
+  rem): under 45rem one tree is over the other and the site's parts are a row.
 - **Shapes in the logo's colours rise once, then drift**, and the wave drifts
   into place, when the footer is first seen (the script in `SiteFooter.astro`
   sets `data-seen`). They are beside the column where there is room, between
   and under the trees where there is not, and beside the first tree on a
   phone; never behind text. Nothing moves under `prefers-reduced-motion`, and
   all of it is in place without JavaScript. After changing the footer's text
-  or the shapes, check every width from 320px up, on a page with a sidebar
-  and one without.
-- `test/built-site.test.ts` checks its links and that it is on every kind of
-  page; `e2e/a11y.spec.ts` covers it on each page it runs on.
+  or the shapes, check every width from 320px up.
+- `test/built-site.test.ts` checks both footers' links and which pages each is
+  on; `e2e/a11y.spec.ts` covers them on each page it runs on.
 
 ## Home page
 
