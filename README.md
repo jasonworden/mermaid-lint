@@ -15,6 +15,7 @@ plain text at [mermaidlint.com/llms.txt](https://mermaidlint.com/llms.txt); see
 [![npm version](https://img.shields.io/npm/v/@mermaid-lint/cli.svg)](https://www.npmjs.com/package/@mermaid-lint/cli)
 [![npm downloads](https://img.shields.io/npm/dm/@mermaid-lint/cli.svg)](https://www.npmjs.com/package/@mermaid-lint/cli)
 [![CI](https://github.com/jasonworden/mermaid-lint/actions/workflows/ci.yml/badge.svg)](https://github.com/jasonworden/mermaid-lint/actions/workflows/ci.yml)
+[![mermaid-lint](https://img.shields.io/github/actions/workflow/status/jasonworden/mermaid-lint/mermaid.yml?branch=main&label=mermaid-lint&logo=mermaid)](https://github.com/jasonworden/mermaid-lint/actions/workflows/mermaid.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![mermaid-lint MCP server on Glama](https://glama.ai/mcp/servers/jasonworden/mermaid-lint/badges/score.svg)](https://glama.ai/mcp/servers/jasonworden/mermaid-lint)
 

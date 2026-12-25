@@ -142,7 +142,10 @@ jobs:
 
       # Dogfood: the repo's own diagrams must pass mermaid-lint and be
       # fmt-clean. Needs the build above for the CLI. .mermaidlintrc.json sets
-      # strict and ignores the deliberately broken test fixtures.
+      # strict and ignores the deliberately broken test fixtures. mermaid.yml
+      # reports this step's outcome on main as the README's mermaid-lint
+      # badge, finding it by this job's and this step's names: rename either
+      # there too.
       - name: Lint and fmt-check the repo's own diagrams
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pnpm lint:mermaid
