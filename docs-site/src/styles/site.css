@@ -902,6 +902,7 @@ site-search .search-start li:focus-within {
   header.header .right-group theme-toggle button {
     width: calc(var(--ml-icon) + 2 * var(--ml-box-pad));
     height: 100%;
+    outline-offset: var(--sl-outline-offset-inside);
   }
   header.header .right-group theme-toggle svg {
     width: var(--ml-icon);
@@ -909,30 +910,16 @@ site-search .search-start li:focus-within {
   }
 
   /* Everything to press is grey at rest and brighter under the pointer, on a
-     tint that fills its box. */
-  header.header
-    :is(
-      button[data-open-modal],
-      .header-button,
-      .icon-link,
-      theme-toggle button
-    ) {
+     tint that fills its box. Not the theme switch: under the pointer it only
+     shows the other theme's icon, in colour (ThemeSelect.astro). */
+  header.header :is(button[data-open-modal], .header-button, .icon-link) {
     outline-offset: var(--sl-outline-offset-inside);
     background: none;
     color: var(--sl-color-gray-2);
     transition: color 0.15s, background-color 0.15s, box-shadow 0.15s;
   }
-  header.header
-    :is(
-      button[data-open-modal],
-      .header-button,
-      .icon-link,
-      theme-toggle button
-    ):hover {
-    color: var(--sl-color-white);
-  }
-  /* Not the theme switch: only its icon brightens. */
   header.header :is(button[data-open-modal], .header-button, .icon-link):hover {
+    color: var(--sl-color-white);
     background-color: var(--ml-tint);
   }
   /* Playground, the main one, keeps the accent colour, hovered or not. */
