@@ -1,0 +1,144 @@
+---
+// The home page's footer (the PageFrame override adds it): dark water under a
+// wave, in both themes, after jasonworden.com's and merfolkjs.com's. Every
+// other page has the plain one (Footer.astro). Two trees, what mermaid-lint is and the site's parts, over
+// the licence note, the links and the "Site built with" line. Small diagram
+// shapes rise beside it and the wave drifts into place, once, when it is first
+// seen: the script below sets data-seen on each [data-play-once] element.
+// Styled in src/styles/footer.css, which says how the trees are drawn.
+import '../styles/footer.css';
+import config from 'virtual:starlight/user-config';
+import { Icon } from '@astrojs/starlight/components';
+import { sidebarTopics } from '../content-sync/sync.js';
+import { builtWith, newIssue } from '../footer-links';
+import FooterTree from './FooterTree.astro';
+
+const newTab = { target: '_blank', rel: 'noopener' } as const;
+// The site's parts: the three topics, as the phone menu lists them, and the
+// playground.
+const parts = [
+  ...sidebarTopics().map(({ label, link }) => ({ label, href: link })),
+  { label: 'Playground', href: '/playground/' },
+];
+// The same links as the header's icons (`social` in astro.config.ts).
+const social = config.social || [];
+// The wave's line starts early and ends late, so that it runs off both sides
+// of its 64px tile. The tile is taller than the 20px that shows: at 20px, a
+// screen scaled to 125% draws a faint line above the wave, where the water at
+// the tile's foot repeats.
+const wave = 'M-32 10q16 12 32 0t32 0t32 0t32 0';
+
+// The shapes beside the column, four on the left, then four on the right. `x`
+// is the px from the column's edge to the shape's left edge: outwards is
+// negative on the left and positive on the right.
+type Shape = 'circle' | 'square' | 'diamond';
+const bubbles: [shape: Shape, x: number, size: number][] = [
+  ['circle', -172, 13],
+  ['square', -118, 18],
+  ['diamond', -74, 13],
+  ['circle', -52, 9],
+  ['square', 56, 11],
+  ['diamond', 98, 17],
+  ['circle', 150, 20],
+  ['square', 186, 10],
+];
+// How high each one rests, as a share of the footer's height, and how long it
+// takes to get there after how long a wait. Together never over 5 seconds.
+const rises = [
+  { rest: 50, seconds: 2.4, wait: 0 },
+  { rest: 24, seconds: 2.9, wait: 0.8 },
+  { rest: 84, seconds: 3.4, wait: 0.7 },
+  { rest: 38, seconds: 3.9, wait: 0.6 },
+  { rest: 30, seconds: 2.8, wait: 0.5 },
+  { rest: 78, seconds: 3.3, wait: 0.4 },
+  { rest: 46, seconds: 3.8, wait: 0.3 },
+  { rest: 10, seconds: 2.7, wait: 0.2 },
+];
+---
+
+<footer class="site-footer">
+  <div class="bubbles" aria-hidden="true" data-play-once>
+    {bubbles.map(([shape, x, size], i) => {
+      const { rest, seconds, wait } = rises[i] ?? rises[0];
+      return (
+        <i
+          class={`bubble bubble-${shape}`}
+          style={`--side:${i < 4 ? '-1' : '1'};--x:${x}px;--size:${size}px;--rest:${rest}cqh;--rise:${seconds}s;--wait:${wait}s`}
+        />
+      );
+    })}
+  </div>
+  <div class="wave" aria-hidden="true" data-play-once>
+    <svg>
+      <pattern id="footer-wave" width="64" height="24" patternUnits="userSpaceOnUse">
+        <path class="wave-water" d={`${wave}V21H-32Z`}></path>
+        <path class="wave-line" d={wave}></path>
+      </pattern>
+      <rect width="100%" height="20" fill="url(#footer-wave)"></rect>
+    </svg>
+  </div>
+  <div class="footer-column">
+    <FooterTree />
+    <nav aria-label="Site" class="footer-nav">
+      <a class="footer-root" href="/">Home</a>
+      <ul class="footer-tree" role="list">
+        {parts.map(({ href, label }) => (
+          <li>
+            <a href={href}>{label}</a>
+            <span class="footer-lit" />
+          </li>
+        ))}
+      </ul>
+    </nav>
+    <div class="footer-bottom">
+      <p class="footer-first">
+        <span>mermaid-lint is MIT licensed.</span>
+        <span>It is not affiliated with Mermaid or Mermaid Chart.</span>
+      </p>
+      <ul class="footer-last" role="list">
+        {social.map(({ label, href, icon }) => (
+          <li>
+            <a href={href} {...newTab}>
+              <Icon name={icon} size="1rem" />
+              {label}
+            </a>
+          </li>
+        ))}
+        <li>
+          <a href={newIssue} {...newTab}>
+            <Icon name="warning" size="1rem" />
+            Report an issue
+          </a>
+        </li>
+      </ul>
+    </div>
+    <p class="built-with">
+      Site built with{' '}
+      {builtWith.map(([text, href], i) => (
+        <>
+          <a href={href} {...newTab} set:text={text} />
+          {i < builtWith.length - 1 ? ' and ' : '.'}
+        </>
+      ))}
+    </p>
+  </div>
+</footer>
+
+<script>
+  // Each [data-play-once] element gets data-seen when it is first in the
+  // window, which starts its animation (footer.css). Once: scrolling away and
+  // back doesn't play it again.
+  const seen = new IntersectionObserver(
+    (entries) => {
+      for (const { isIntersecting, target } of entries) {
+        if (!isIntersecting) continue;
+        target.setAttribute('data-seen', '');
+        seen.unobserve(target);
+      }
+    },
+    { rootMargin: '0px 0px -1px' },
+  );
+  for (const el of document.querySelectorAll('[data-play-once]')) {
+    seen.observe(el);
+  }
+</script>

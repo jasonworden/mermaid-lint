@@ -183,8 +183,9 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   astro-mermaid-starter),
   `SocialIcons` and `EditLink` (open in a new tab), `SiteTitle` (the title as
   a wordmark beside the unchanged logo), `Hero` (the home page's hero),
-  `Footer` (Starlight's, plus a credit line and the `social` icons on every
-  page, kept like astro-mermaid-starter's footer in `Base.astro`) and
+  `Footer` (Starlight's, plus a small footer on every page but the home
+  page) and `PageFrame` (Starlight's, plus the home page's
+  footer under a wave; see Footer below for both) and
   `PageTitle` (the default title; on a generated API reference page it adds
   the package name above and the import line below, from `src/api-symbol.ts`).
 - **An override replaces Starlight's component outright**, so upstream fixes
@@ -198,6 +199,46 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   rest it is the current theme's, in grey; under a mouse (`data-preview`) the
   other theme's, in colour, until a click makes that the current one. A touch
   never previews. `e2e/theme-switch.spec.ts` checks it.
+
+## Footer
+
+- **Two footers, one family.** The home page's is dark water under a wave;
+  every other page has a small one in its text column. The wave was on every
+  page, and beside a sidebar it was too much and covered "On this page", so
+  keep it to the home page. Both have the tree of what mermaid-lint is
+  (`src/components/FooterTree.astro`): made by Jason Worden, powered by
+  mermaid.js (with Mermaid's mark, `MermaidMark.astro`, from its repository,
+  in its own colours) and sibling of merfolk-js (its logo). The mark is drawn
+  to line up with merfolk-js's logo under it: the two marks from the same left
+  edge, and the two names starting level. Keep that if either changes. Both
+  footers take their links from `src/footer-links.ts`. `src/styles/footer.css` draws both and says how.
+- **Every page but the home page: `src/components/Footer.astro`**, the
+  `Footer` override. Starlight's own footer (the edit link and pagination),
+  then, under a line, the tree at about two thirds of its size with the
+  `social` links and Report an issue beside it, and the licence note and
+  "Site built with" under them. It is in the page's colours, which change with
+  the theme (`.site-credits` sets them, with a darker green on white). No
+  water, wave, shapes or tree of the site's parts: the sidebar has those
+  links. Each row wraps, so nothing needs a breakpoint.
+- **The home page: `src/components/SiteFooter.astro`**, after
+  jasonworden.com's and merfolkjs.com's footers; keep the three alike. Two
+  trees (what mermaid-lint is, and the site's parts) are over the licence
+  note, the `social` links, Report an issue and the "Site built with" line.
+  Its colours are its own, set on `.site-footer`: Starlight's change with the
+  theme. The `PageFrame` override adds it after the page's content, outside
+  `main`, so it is as wide as the page.
+- **The wave footer is laid out by its own width** (container queries in
+  rem): under 45rem one tree is over the other and the site's parts are a row.
+- **Shapes in the logo's colours rise once, then drift**, and the wave drifts
+  into place, when the wave footer is first seen (the script in
+  `SiteFooter.astro` sets `data-seen`). They are beside the column where there
+  is room, between and under the trees where there is not, and beside the
+  first tree on a phone; never behind text. Nothing moves under
+  `prefers-reduced-motion`, and all of it is in place without JavaScript.
+- After changing either footer's text, or the shapes, check every width from
+  320px up, and the small one in both themes.
+- `test/built-site.test.ts` checks both footers' links and which pages each is
+  on; `e2e/a11y.spec.ts` covers them on each page it runs on.
 
 ## Home page
 
@@ -305,7 +346,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
 - **On a phone, every menu pins its bottom row** (Playground, llms.txt, the
   theme switch) to the bottom of the pane, and the docs pages' menu shows the
   topics as a row of pills (`src/styles/site.css`). GitHub and npm are left
-  out of that row: the credit footer on every page has them.
+  out of that row: the footer on every page has them.
 - **`public/_headers` adds `Link: </llms.txt>; rel="llms-txt"`** to every
   response, so a tool that fetches any page can find the index. Cloudflare
   Pages reads it; `astro dev` does not.
