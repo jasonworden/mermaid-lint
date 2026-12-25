@@ -185,14 +185,17 @@ export function png(svg, width) {
 
 /**
  * The mark as the `logo` of a shields.io badge, which takes a custom logo only
- * inline, as a data URI: favicon.svg without its comment, on one line. The
+ * inline, as a data URI: favicon.svg without its comments, on one line. The
  * README's mermaid-lint badge and the badge snippet in
  * docs/ci-and-precommit.md carry it, URI-encoded; brand.test.mjs holds them
  * to this, so after changing the mark, paste the new value into both.
  */
 export function badgeLogo() {
+  // Drops favicon.svg's comment lines whole; each comment is a line of its own.
   const svg = readFileSync(join(ROOT, MARK_FILE), 'utf8')
-    .replace(/<!--.*?-->/gs, '')
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('<!--'))
+    .join(' ')
     .replace(/\s+/g, ' ')
     .replace(/> </g, '><')
     .trim();
