@@ -1,4 +1,5 @@
 import { sequenceLinkSlip } from '../../fix.js';
+import { ID_CHARS } from '../../id-chars.js';
 import type { Rule, RuleFinding } from '../types.js';
 
 /**
@@ -7,18 +8,23 @@ import type { Rule, RuleFinding } from '../types.js';
  *   [2] arrow (->  -->  ->>  -->>  -x  --x  -)  --))
  *   [3] optional '+' or '-' activation shorthand
  *   [4] TGT participant token
- * Participant tokens are word characters only; the colon+text after TGT is
+ * Participant tokens are word characters only, in any script (`ID_CHARS`);
+ * the colon+text after TGT is
  * intentionally not captured (not needed).
  */
-const SEQ_MSG_RE =
-  /^\s*([A-Za-z0-9_]+)\s*(->>?|-->>?|-x|--x|-\)|--\))\s*([+-])?\s*([A-Za-z0-9_]+)\s*:/;
+const SEQ_MSG_RE = new RegExp(
+  String.raw`^\s*([${ID_CHARS}]+)\s*(-{1,2}>>?|-{1,2}x|-{1,2}\))\s*([+-])?\s*([${ID_CHARS}]+)\s*:`,
+);
 
 /** Explicit `activate X` / `deactivate X` line (possibly indented). */
-const SEQ_ACTIVATE_RE = /^\s*(activate|deactivate)\s+([A-Za-z0-9_]+)\s*$/;
+const SEQ_ACTIVATE_RE = new RegExp(
+  String.raw`^\s*(activate|deactivate)\s+([${ID_CHARS}]+)\s*$`,
+);
 
 /** Participant / actor declaration: `participant X` or `participant X as Alias`. */
-const SEQ_PARTICIPANT_RE =
-  /^\s*(?:participant|actor)\s+([A-Za-z0-9_]+)(?:\s+as\s+\S+)?\s*$/;
+const SEQ_PARTICIPANT_RE = new RegExp(
+  String.raw`^\s*(?:participant|actor)\s+([${ID_CHARS}]+)(?:\s+as\s+\S+)?\s*$`,
+);
 
 export const noActivateWithoutDeactivate: Rule = {
   id: 'no-activate-without-deactivate',

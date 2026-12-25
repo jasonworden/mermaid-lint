@@ -1,5 +1,6 @@
 import { extractEdges } from '../../edges.js';
 import type { Block } from '../../extract.js';
+import { ID_CHARS } from '../../id-chars.js';
 import {
   type AccDescrState,
   mayDeclareNodes,
@@ -47,7 +48,10 @@ function splitFlowHeader(line: string): { header: string; rest: string } {
  * A node declared with mermaid's shape syntax, `id@{ … }`, in a line with
  * its quoted strings blanked. Captures [1]=the id, [2]=the braces' body.
  */
-const SHAPE_DECL_RE = /(?<![\w-])(\w[\w-]*)@\{([^}]*)\}/g;
+const SHAPE_DECL_RE = new RegExp(
+  String.raw`(?<![${ID_CHARS}-])([${ID_CHARS}][${ID_CHARS}-]*)@\{([^}]*)\}`,
+  'g',
+);
 
 export const duplicateIds: Rule = {
   id: 'duplicate-ids',
@@ -298,7 +302,9 @@ export const agentflowNodeSharesFlowId: Rule = {
 };
 
 /** A `subgraph` header. */
-const SUBGRAPH_HEADER_RE = /^\s*subgraph(?![\w-])/;
+const SUBGRAPH_HEADER_RE = new RegExp(
+  String.raw`^\s*subgraph(?![${ID_CHARS}-])`,
+);
 
 /** An agentflow `flow` header, named or not. */
 const FLOW_HEADER_RE = /^\s*flow(?:[ \t;]|\r?$)/;
@@ -310,8 +316,13 @@ const CONTAINER_END_RE = /^\s*end[ \t]*(?:;[ \t]*)?\r?$/;
  * A line that names nodes and nothing else: `A`, `A;`, `A:::hot`, `A & B`.
  * Captures [1]=the names, `&`-separated.
  */
-const BARE_NODES_RE =
-  /^\s*(\w[\w-]*(?::::[\w-]+)?(?:[ \t]*&[ \t]*\w[\w-]*(?::::[\w-]+)?)*)[ \t]*(?:;[ \t]*)?\r?$/;
+const BARE_NODE = String.raw`[${ID_CHARS}][${ID_CHARS}-]*(?::::[${ID_CHARS}-]+)?`;
+const BARE_NODES_RE = new RegExp(
+  String.raw`^\s*(${BARE_NODE}(?:[ \t]*&[ \t]*${BARE_NODE})*)[ \t]*(?:;[ \t]*)?\r?$`,
+);
+
+/** A word that could be an id, wherever it stands on a line. */
+const ID_WORD_RE = new RegExp(`[${ID_CHARS}][${ID_CHARS}-]*`, 'g');
 
 /** A container a node can be listed in, and the one around it. */
 interface Container {
@@ -340,7 +351,7 @@ function namedNodes(text: string, wanted: Set<string>): string[] {
     /"[^"]*"/g,
     (s) => `"${' '.repeat(s.length - 2)}"`,
   );
-  if (!(masked.match(/\w[\w-]*/g) ?? []).some((w) => wanted.has(w))) return [];
+  if (!(masked.match(ID_WORD_RE) ?? []).some((w) => wanted.has(w))) return [];
   const ids = [...nodeDeclarations(text)].map((d) => d.id);
   for (const e of extractEdges([text])) ids.push(e.source, e.target);
   for (const m of masked.matchAll(SHAPE_DECL_RE)) ids.push(m[1]);

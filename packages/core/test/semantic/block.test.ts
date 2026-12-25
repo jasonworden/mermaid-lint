@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { block } from './helpers.js';
-import { only } from './helpers.js';
+import { SCRIPT_NAMES, block, only, ruleLines } from './helpers.js';
 
 describe('experimental diagram-specific rules', () => {
   it('flags block-beta with no block declarations', () => {
@@ -125,5 +124,30 @@ describe('block-labelled-edge-start rule', () => {
     const body = 'block-beta\n  A B\n  A <-- "x" --> B';
     expect(find(body.replaceAll('\n', '\r\n'))).toHaveLength(1);
     expect(find(`---\ntitle: x\n---\n${body}`).map((x) => x.line)).toEqual([6]);
+  });
+});
+
+describe('block ids outside ASCII', () => {
+  it.each(SCRIPT_NAMES)('counts %s as a block', (name) => {
+    expect(
+      ruleLines(`block-beta\n  ${name}`, 'block-beta', 'block-no-blocks'),
+    ).toEqual([]);
+    expect(
+      ruleLines(
+        `block-beta\n  ${name}["标签"]`,
+        'block-beta',
+        'block-no-blocks',
+      ),
+    ).toEqual([]);
+  });
+
+  it('still reports a diagram of groups and settings alone', () => {
+    expect(
+      ruleLines(
+        'block-beta\n  columns 2\n  space',
+        'block-beta',
+        'block-no-blocks',
+      ),
+    ).toEqual([1]);
   });
 });

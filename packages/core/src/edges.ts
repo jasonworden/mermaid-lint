@@ -8,6 +8,8 @@
  * @module edges
  */
 
+import { ID_CHARS } from './id-chars.js';
+
 // ---------------------------------------------------------------------------
 // Public types
 // ---------------------------------------------------------------------------
@@ -55,6 +57,9 @@ const SKIP_KEYWORDS = new Set([
   'class',
   'linkStyle',
 ]);
+
+/** An `accTitle:` or one-line `accDescr:` statement. */
+const ACC_LINE_RE = /^acc(?:Title|Descr)\s*:/;
 
 /**
  * Optional trailing pipe label: `|...|` that may follow a connector operator.
@@ -135,10 +140,11 @@ const LINK_OP_RE = new RegExp(
 );
 
 /**
- * A valid Mermaid node id is `\w[\w-]*`.  After de-bracketing we extract just
- * the leading id token from a (possibly padded) group segment.
+ * A node id is word characters and hyphens, in any script (`ID_CHARS`).  After
+ * de-bracketing we extract just the leading id token from a (possibly padded)
+ * group segment.
  */
-const ID_RE = /^\w[\w-]*/;
+const ID_RE = new RegExp(`^[${ID_CHARS}][${ID_CHARS}-]*`);
 
 // ---------------------------------------------------------------------------
 // Bracket stripping
@@ -253,6 +259,8 @@ export function extractEdges(lines: string[]): Edge[] {
     // Skip structural keyword lines (they never carry link operators).
     const firstToken = trimmed.split(/\s+/)[0];
     if (SKIP_KEYWORDS.has(firstToken)) continue;
+    // A title is text, whatever links it names: `accTitle: A --> B`.
+    if (ACC_LINE_RE.test(trimmed)) continue;
 
     // Strip shape-bracket contents so operators/pipes inside node labels vanish.
     // This MUST happen before any pipe-label or operator scanning.

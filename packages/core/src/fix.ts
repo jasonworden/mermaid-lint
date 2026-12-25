@@ -8,6 +8,7 @@ import {
   skipFencedBlock,
 } from './fences.js';
 import { locateFrontmatter } from './header.js';
+import { ID_CHARS } from './id-chars.js';
 import { RULE_DEFAULTS, type ResolvedRules, type RuleId } from './rules.js';
 import {
   EMBED_AFTER_SEMICOLON,
@@ -84,19 +85,50 @@ function normalizeFlowchartArrows(body: string): string {
 // The activation-marker group is `(?:[+-]\s*)?`, not `(?:[+-]?\s*)?`: the `+`/`-`
 // is required inside it so the group can never match bare whitespace already
 // consumed by the preceding `\s*`. Allowing both to match the same space run made
-// the target `\w+` fail with quadratic backtracking on arrows followed by long
+// the target fail with quadratic backtracking on arrows followed by long
 // space runs (js/polynomial-redos).
 //
+// The names are word characters in any script (`ID_CHARS`), so `甲->>乙 你好`
+// gets its colon as `A->>B hello` does. The message holds no `:`: a line that
+// has one is whole already, its target a name with a blank in it
+// (`A->>B C: hi` is a message to `B C`), and a colon there would cut the name.
+//
+// A fullwidth colon (`：`, U+FF1A) is in `ID_CHARS`, and where the message
+// has no ASCII colon it is the colon the author typed: `甲->>乙：你好` gets
+// `: ` in its place, never a second colon after it (mermaid would then draw
+// a participant called `乙：你好`). So the target stops at one.
+//
 // @internal — not part of the published API.
-const SEQ_MISSING_COLON_RE =
-  /^(\s*)([\w][\w ]*)((?:-->>|-->|->>|->|-x|--x)\s*(?:[+-]\s*)?)(\w+)\s+([^:\s].*)$/;
+const SEQ_MESSAGE_HEAD = String.raw`^(\s*)([${ID_CHARS}][${ID_CHARS} ]*)((?:-{1,2}>>?|-{1,2}x)\s*(?:[+-]\s*)?)`;
+const SEQ_MISSING_COLON_RE = new RegExp(
+  String.raw`${SEQ_MESSAGE_HEAD}((?:(?!\uFF1A)[${ID_CHARS}])+)\s+([^:\s][^:]*)$`,
+);
+// [4]=the target, which may hold blanks as before an ASCII colon (and end
+// in them: the caller trims it), [5]=the message. The target runs straight
+// to the `：` with nothing optional between, so a long run of blanks is read
+// once (js/polynomial-redos).
+const SEQ_FULLWIDTH_COLON_RE = new RegExp(
+  String.raw`${SEQ_MESSAGE_HEAD}([^:\uFF1A\s][^:\uFF1A]*)\uFF1A\s*([^:\s][^:]*)$`,
+);
+
+/**
+ * A sequence statement that is not a message, by its keyword. Its text may
+ * name an arrow (`title Login A->B explained`, `loop retry A->B until ok`)
+ * and is whole without a colon. mermaid's lexer takes these keywords in any
+ * case; a name that only starts like one (`Andrew`) is a participant.
+ */
+const SEQ_STATEMENT_RE =
+  /^\s*(?:participant|actor|create|destroy|box|end|loop|rect|opt|alt|else|par|par_over|and|critical|option|break|note|activate|deactivate|title|accTitle|accDescr|autonumber|links?|properties|details)(?=\s|$)/i;
 
 function fixSequenceColons(body: string): string {
   return rewriteDiagramLines(body, (line) => {
-    const m = SEQ_MISSING_COLON_RE.exec(line);
+    if (SEQ_STATEMENT_RE.test(line)) return line;
+    const m =
+      (line.includes('\uFF1A') ? SEQ_FULLWIDTH_COLON_RE.exec(line) : null) ??
+      SEQ_MISSING_COLON_RE.exec(line);
     if (!m) return line;
     // m[1]=indent, m[2]=from, m[3]=arrow, m[4]=to, m[5]=message
-    return `${m[1]}${m[2]}${m[3]}${m[4]}: ${m[5]}`;
+    return `${m[1]}${m[2]}${m[3]}${m[4].trimEnd()}: ${m[5]}`;
   });
 }
 

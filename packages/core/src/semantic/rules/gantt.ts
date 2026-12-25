@@ -3,6 +3,7 @@ import {
   GANTT_EXCLUDE_FIXES,
   GANTT_EXCLUDE_WORDS,
 } from '../../fix.js';
+import { ID_CHARS } from '../../id-chars.js';
 import { isGantt } from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
 
@@ -15,6 +16,9 @@ import type { Rule, RuleFinding } from '../types.js';
  */
 const GANTT_KEYWORD_RE =
   /^(?:gantt|title|dateFormat|axisFormat|tickInterval|excludes|includes|todayMarker|weekday|section|click)\b/;
+
+/** A task id: word characters and `-`, in any script. */
+const GANTT_TASK_ID_RE = new RegExp(`^[${ID_CHARS}-]+$`);
 
 /** A `section Name` line. Captures [1]=section name (trimmed). */
 const GANTT_SECTION_RE = /^section\s+(.+?)\s*$/;
@@ -65,7 +69,7 @@ function parseGanttMeta(data: string): { id: string | null; deps: string[] } {
   }
 
   let id: string | null = null;
-  if (positional.length >= 3 && /^[A-Za-z0-9_-]+$/.test(positional[0])) {
+  if (positional.length >= 3 && GANTT_TASK_ID_RE.test(positional[0])) {
     id = positional[0];
   }
   return { id, deps };

@@ -4,6 +4,7 @@
 // `hints.ts` decides when each applies.
 import { FLOWCHART_DIRECTIONS } from './directions.js';
 import { locateHeader } from './header.js';
+import { ID_CHARS } from './id-chars.js';
 import { LINK_START_RE, blankQuoted } from './shapes.js';
 
 /** The body's header: its 1-indexed line, trimmed text, and verbatim source. */
@@ -88,9 +89,11 @@ export const TRAILING_END_RE = /end(\s*)$/;
 /**
  * Two bare words where a node id belongs, followed by a link. Kept to the
  * two-word shape on purpose: with three or more, which words form the id and
- * which the label is a guess.
+ * which the label is a guess. The words are in any script (`ID_CHARS`).
  */
-export const SPACE_IN_ID_RE = /^(\s*)(\w+)\s+(\w+)(\s+-{1,2}>)/;
+export const SPACE_IN_ID_RE = new RegExp(
+  String.raw`^(\s*)([${ID_CHARS}]+)\s+([${ID_CHARS}]+)(\s+-{1,2}>)`,
+);
 
 /**
  * A bracket pair holding an unquoted `(`. The text before the paren excludes

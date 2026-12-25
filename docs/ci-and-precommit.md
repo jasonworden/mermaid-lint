@@ -62,7 +62,7 @@ repository and pin a release tag:
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/jasonworden/mermaid-lint
-    rev: v0.86.0
+    rev: v0.86.1
     hooks:
       - id: mermaid-lint-check
 ```
@@ -96,7 +96,7 @@ Use one `fmt` hook, not both:
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/jasonworden/mermaid-lint
-    rev: v0.86.0
+    rev: v0.86.1
     hooks:
       - id: mermaid-lint
       - id: mermaid-lint-fmt # or mermaid-lint-fmt-write, to rewrite instead
@@ -115,7 +115,7 @@ repos:
         name: Validate Mermaid diagrams
         language: node
         entry: mermaid-lint
-        additional_dependencies: ['@mermaid-lint/cli@0.86.0']
+        additional_dependencies: ['@mermaid-lint/cli@0.86.1']
         files: \.(md|mdx|markdown|mdoc|markdoc|mmd|mermaid)$
 ```
 

@@ -204,6 +204,23 @@ describe('zenuml-empty-group rule', () => {
     }
   });
 
+  it('reads `group` run on into a name in another script as a participant', () => {
+    // mermaid's model has the participant `group世` and no group, as it has
+    // `groupX` and none; `group 世 { }` is the empty group.
+    for (const decl of ['group世 { }', 'groupX { }']) {
+      expect(
+        only(zen(`zenuml\n  ${decl}\n  A->B: hi`), 'zenuml-empty-group'),
+        decl,
+      ).toEqual([]);
+    }
+    const named = only(
+      zen('zenuml\n  group 世 { }\n  A->B: hi'),
+      'zenuml-empty-group',
+    );
+    expect(named.map((w) => w.line)).toEqual([2]);
+    expect(named[0].message).toContain('"世"');
+  });
+
   it('flags a multi-line group holding only blank lines and comments', () => {
     const warnings = only(
       zen('zenuml\n  group Backend {\n\n    // todo\n  }\n  A->B: hi'),

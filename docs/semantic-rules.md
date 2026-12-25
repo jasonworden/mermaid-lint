@@ -35,6 +35,26 @@ deep. An opener written after a `;` on a line is recognized in a flowchart
 (and `graph` and `swimlane-beta`), as mermaid reads it there; a state
 diagram rejects one.
 
+## Names in any language
+
+The rules read ids and names in any script. `可见的世界A`, `ノード`, `노드`,
+`узел`, `café` and `αβγ` are each one id in a flowchart, a state diagram, a
+sequence diagram, a class diagram, an ER diagram, C4, a block diagram, a gantt
+chart and a mindmap, as mermaid reads them. So `世界A` and `A` are two nodes
+and are never reported as one declared twice, and a name that does repeat is
+reported whatever it is written in.
+
+- A blank between ids is any white space mermaid takes as one, an ideographic
+  space (U+3000) and a no-break space included.
+- Where mermaid itself takes only ASCII ids (an architecture service, a
+  `gitGraph` branch, a radar axis, a venn set), a name in another script is a
+  syntax error from mermaid, and no rule reads it.
+- Text is not an id. A link's inline text (`A -- 返回(成功) --> B`), a quoted
+  label and an `accTitle` are read as text, brackets included.
+- `--fix` adds a sequence message's missing colon in any script
+  (`甲->>乙 你好`), and puts it in place of a fullwidth colon
+  (`甲->>乙：你好`).
+
 ## Rule Reference
 
 Every rule has its own page on the docs site: what it flags, a diagram it

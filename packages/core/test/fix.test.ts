@@ -99,6 +99,81 @@ describe('fixText', () => {
       );
     });
 
+    it('inserts the colon between participants named in any script', () => {
+      for (const [from, to] of [
+        ['甲', '乙'],
+        ['A世界', 'B世界'],
+        ['世界A', '世界B'],
+        ['ノード', '노드'],
+        ['узел', 'café'],
+      ]) {
+        expect(
+          fixBlockBody(`sequenceDiagram\n  ${from}->>${to} 你好 world`),
+          `${from} ${to}`,
+        ).toBe(`sequenceDiagram\n  ${from}->>${to}: 你好 world`);
+      }
+      // The words after an ASCII name were always the message.
+      expect(fixBlockBody('sequenceDiagram\n  A->>Bob 你好')).toBe(
+        'sequenceDiagram\n  A->>Bob: 你好',
+      );
+    });
+
+    it('leaves a message to a participant whose name has a blank', () => {
+      // mermaid reads `乙 丙` as the participant: the line has its colon.
+      for (const line of [
+        '  甲->>乙 丙: hi',
+        '  A->>B C: hi',
+        '  A->>B 你好: hi',
+      ]) {
+        const body = `sequenceDiagram\n${line}`;
+        expect(fixBlockBody(body), line).toBe(body);
+      }
+    });
+
+    it('puts the colon in place of a fullwidth one', () => {
+      for (const [line, fixed] of [
+        ['  甲->>乙：你好 朋友', '  甲->>乙: 你好 朋友'],
+        ['  甲->>乙：你好', '  甲->>乙: 你好'],
+        ['  甲->>乙 ： 你好', '  甲->>乙: 你好'],
+        ['  甲-->>+乙 丙：你好', '  甲-->>+乙 丙: 你好'],
+        ['  Alice->>Bob：hello there', '  Alice->>Bob: hello there'],
+      ]) {
+        expect(fixBlockBody(`sequenceDiagram\n${line}`), line).toBe(
+          `sequenceDiagram\n${fixed}`,
+        );
+      }
+      // A fullwidth colon in a message that has its colon is text.
+      const whole = 'sequenceDiagram\n  甲->>乙: 时间：十点';
+      expect(fixBlockBody(whole)).toBe(whole);
+    });
+
+    it('reads a long run of blanks after the target once', () => {
+      for (const tail of ['', '\uFF1A', ' x', ':']) {
+        const line = `  甲->>乙${' '.repeat(50000)}${tail}`;
+        const start = performance.now();
+        fixBlockBody(`sequenceDiagram\n${line}`);
+        expect(performance.now() - start, tail).toBeLessThan(500);
+      }
+    });
+
+    it('leaves a statement that names an arrow in its text', () => {
+      for (const line of [
+        '  title 登录 甲->乙 说明',
+        '  title Login A->B explained',
+        '  loop 重试 甲->乙 直到成功',
+        '  opt retry A-xB on failure',
+        '  Note over A A->>B is async',
+        '  alt 甲-->>乙 成功',
+      ]) {
+        const body = `sequenceDiagram\n${line}\n  A->>B: hi`;
+        expect(fixBlockBody(body), line).toBe(body);
+      }
+      // A participant whose name only starts like a keyword is still fixed.
+      expect(fixBlockBody('sequenceDiagram\n  Andrew->>Bob hello')).toBe(
+        'sequenceDiagram\n  Andrew->>Bob: hello',
+      );
+    });
+
     it('does not modify non-message lines in sequenceDiagram', () => {
       const input =
         '```mermaid\nsequenceDiagram\n  participant Alice\n' +

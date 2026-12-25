@@ -80,6 +80,16 @@ describe('corrected lines', () => {
       '  StartHere[Start Here] --> B',
     ],
     [
+      'a space in a node id in another script',
+      'flowchart LR\n  开始 这里 --> B',
+      '  开始这里[开始 这里] --> B',
+    ],
+    [
+      'a space in a node id that mixes scripts',
+      'flowchart LR\n  A世界 B世界 --> C',
+      '  A世界B世界[A世界 B世界] --> C',
+    ],
+    [
       'a label closed with the wrong delimiter',
       'flowchart LR\n  A[text) --> B',
       '  A[text] --> B',

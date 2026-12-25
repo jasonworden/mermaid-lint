@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RULE_DEFAULTS } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
-import { block } from './helpers.js';
-import { only } from './helpers.js';
+import { SCRIPT_NAMES, block, only, ruleLines } from './helpers.js';
 
 describe('mindmap-duplicate-sibling rule', () => {
   function mindmapBlock(body: string): Block {
@@ -108,5 +107,25 @@ describe('mindmap-deep-nesting rule', () => {
     expect(warnings[0].message).toContain('6 levels deep');
     expect(warnings[1].line).toBe(8);
     expect(warnings[1].message).toContain('7 levels deep');
+  });
+});
+
+describe('mindmap ids outside ASCII', () => {
+  it.each(SCRIPT_NAMES)('reads the label of a node with the id %s', (name) => {
+    // The two siblings draw the same text, whatever their ids.
+    expect(
+      ruleLines(
+        `mindmap\n  root\n    ${name}[same]\n    other[same]`,
+        'mindmap',
+        'mindmap-duplicate-sibling',
+      ),
+    ).toEqual([4]);
+    expect(
+      ruleLines(
+        `mindmap\n  root\n    ${name}[one]\n    ${name}[two]`,
+        'mindmap',
+        'mindmap-duplicate-sibling',
+      ),
+    ).toEqual([]);
   });
 });

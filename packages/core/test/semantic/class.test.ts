@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { RULE_DEFAULTS } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
-import { block } from './helpers.js';
-import { only } from './helpers.js';
+import {
+  LOOKALIKE_NAMES,
+  SCRIPT_NAMES,
+  block,
+  only,
+  ruleLines,
+  ruleMessages,
+} from './helpers.js';
 
 describe('no-duplicate-methods rule', () => {
   function classBlock(body: string): Block {
@@ -110,4 +116,69 @@ describe('class-duplicate-class rule', () => {
     );
     expect(only(b, 'class-duplicate-class')).toEqual([]);
   });
+});
+
+describe('class names outside ASCII', () => {
+  const type = 'classDiagram';
+
+  it.each(LOOKALIKE_NAMES)('keeps %s apart from %s', (name, ascii) => {
+    expect(
+      ruleLines(
+        `${type}\n  class ${name}\n  class ${ascii}`,
+        type,
+        'class-duplicate-class',
+      ),
+    ).toEqual([]);
+    expect(
+      ruleLines(
+        `${type}\n  class ${name} {\n  }\n  class ${ascii} {\n  }`,
+        type,
+        'class-duplicate-class',
+      ),
+    ).toEqual([]);
+    expect(
+      ruleLines(
+        `${type}\n  ${name} : +run()\n  ${ascii} : +run()`,
+        type,
+        'no-duplicate-methods',
+      ),
+    ).toEqual([]);
+  });
+
+  it.each(SCRIPT_NAMES)(
+    'still reports what repeats under the name %s',
+    (name) => {
+      expect(
+        ruleMessages(
+          `${type}\n  class ${name}\n  class ${name}`,
+          type,
+          'class-duplicate-class',
+        ),
+      ).toEqual([
+        expect.stringContaining(`class \`${name}\` is declared more than once`),
+      ]);
+      expect(
+        ruleLines(
+          `${type}\n  class ${name} {\n    +run()\n    +run()\n  }`,
+          type,
+          'no-duplicate-methods',
+        ),
+      ).toEqual([4]);
+      expect(
+        ruleLines(
+          `${type}\n  ${name} : +run()\n  ${name} : +run()`,
+          type,
+          'no-duplicate-methods',
+        ),
+      ).toEqual([3]);
+      // A method named in another script, too.
+      expect(
+        ruleLines(
+          `${type}\n  class K {\n    +${name}()\n    +${name}()\n  }`,
+          type,
+          'no-duplicate-methods',
+        ),
+      ).toEqual([4]);
+    },
+  );
 });

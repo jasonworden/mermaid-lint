@@ -52,6 +52,7 @@ mermaid-lint gives you actual Mermaid validation anywhere you write diagrams:
 - 💥 Catches Mermaid **syntax errors** across all **35 diagram types**
 - 📍 Reports the precise **line and column** of the error
 - 🧠 Adds opt-in **semantic** warnings like duplicate node IDs
+- 🌏 Reads names and labels in **any language**: Chinese, Japanese, Korean, Cyrillic, Greek, accented Latin and the rest are checked as ASCII is
 - 🔧 **Auto-fixes** mechanical issues with `--fix`
 - 🌈 Shows **editor squiggles** as you type in VS Code
 - 🚀 Fits into **CI**, pre-commit hooks, and existing lint pipelines with one command
@@ -271,6 +272,13 @@ See [docs/semantic-rules.md](docs/semantic-rules.md) for every rule by diagram
 type, with default severities. Each rule has its own page on the docs site,
 such as [`duplicate-ids`](https://mermaidlint.com/rules/duplicate-ids/),
 showing a diagram the rule reports, the output, and the fix.
+
+The rules read names in any script, not only ASCII. A node `可见的世界A`, a
+participant `用户`, a state `État` or a class `Занятие` is one id wherever
+mermaid takes it as one, so `世界A` and `A` are two nodes, and a name declared
+twice is reported whatever it is written in. `--fix` works on them too, and
+puts a sequence message's colon in place of a fullwidth one (`甲->>乙：你好`).
+See [docs/semantic-rules.md](docs/semantic-rules.md#names-in-any-language).
 
 Suppress rules with directives. A reason after `:` is required.
 
