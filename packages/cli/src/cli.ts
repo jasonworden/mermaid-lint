@@ -449,5 +449,20 @@ async function main(argv: string[]): Promise<number> {
   return exitCode;
 }
 
+/**
+ * Resolves once everything written to `stream` has gone out. A pipe takes
+ * about 64 KB at once and the rest later, so exiting right after a write
+ * loses the rest: a long JSON or SARIF report reached its reader cut off
+ * mid-string (up to 0.86.1). A reader that has gone away (`| head`) ends the
+ * wait too: there is nobody left to write to.
+ */
+function flushed(stream: NodeJS.WriteStream): Promise<void> {
+  return new Promise((resolve) => {
+    stream.once('error', () => resolve());
+    stream.write('', () => resolve());
+  });
+}
+
 const code = await main(process.argv.slice(2));
+await Promise.all([flushed(process.stdout), flushed(process.stderr)]);
 process.exit(code);

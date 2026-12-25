@@ -65,7 +65,7 @@ It returns `{ ok, errors, warnings, diagramCount, diagrams, engine, formatted }`
   "warnings": [],
   "diagramCount": 1,
   "diagrams": [{ "type": "sequenceDiagram", "line": 1 }],
-  "engine": { "core": "0.86.1", "mermaid": "13.0.0" },
+  "engine": { "core": "0.86.2", "mermaid": "13.0.0" },
   "formatted": true
 }
 ```

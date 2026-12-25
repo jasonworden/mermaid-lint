@@ -270,7 +270,7 @@ describe('mermaid-lint CLI', () => {
     const r = run(['--format', 'json', join(tmp, 'ok.md')], tmp);
     expect(r.status).toBe(0);
     const json = JSON.parse(r.stdout);
-    expect(json.version).toBe('0.86.1');
+    expect(json.version).toBe('0.86.2');
     expect(json.files).toHaveLength(1);
     expect(json.files[0].diagrams[0].ok).toBe(true);
     expect(json.files[0].diagrams[0].type).toBe('flowchart');
@@ -278,6 +278,25 @@ describe('mermaid-lint CLI', () => {
     expect(json.summary.ok).toBe(1);
     expect(json.summary.errors).toBe(0);
   });
+
+  it.each(['json', 'sarif'])(
+    '--format %s writes the whole report to a pipe, however long',
+    (format) => {
+      // A pipe takes about 64 KB at once and the rest later: a process that
+      // exits right after writing loses the rest, and the reader gets a
+      // report cut off mid-string.
+      const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
+      for (let i = 0; i < 400; i++) {
+        writeFileSync(
+          join(tmp, `a-file-with-a-long-enough-name-to-fill-a-report-${i}.md`),
+          '```mermaid\nflowchart LR\n  A-->B\n  A-->B\n```\n',
+        );
+      }
+      const r = run(['--format', format, '--strict', '**/*.md'], tmp);
+      expect(r.stdout.length).toBeGreaterThan(200_000);
+      expect(() => JSON.parse(r.stdout)).not.toThrow();
+    },
+  );
 
   it('--format json includes error details for invalid diagram', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
@@ -504,7 +523,7 @@ describe('mermaid-lint CLI', () => {
     // An error-severity finding fails the run even though the diagram parses.
     expect(r.status).toBe(1);
     const json = JSON.parse(r.stdout);
-    expect(json.version).toBe('0.86.1');
+    expect(json.version).toBe('0.86.2');
     expect(json.files[0].diagrams[0].ok).toBe(true);
     expect(json.files[0].diagrams[0].warnings).toHaveLength(1);
     expect(json.files[0].diagrams[0].warnings[0].ruleId).toBe('duplicate-ids');
