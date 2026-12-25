@@ -206,7 +206,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   every other page has a small one in its text column. The wave was on every
   page, and beside a sidebar it was too much and covered "On this page", so
   keep it to the home page. Both have the tree of what mermaid-lint is
-  (`src/components/FooterTree.astro`): made by Jason Worden, powered by
+  (`src/components/FooterTree.astro`): made by Jason Worden, built on
   mermaid.js (with Mermaid's mark, `MermaidMark.astro`, from its repository,
   in its own colours) and sibling of merfolk-js (its logo). The mark is drawn
   to line up with merfolk-js's logo under it: the two marks from the same left
