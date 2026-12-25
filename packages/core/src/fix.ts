@@ -103,9 +103,12 @@ const SEQ_MESSAGE_HEAD = String.raw`^(\s*)([${ID_CHARS}][${ID_CHARS} ]*)((?:-{1,
 const SEQ_MISSING_COLON_RE = new RegExp(
   String.raw`${SEQ_MESSAGE_HEAD}((?:(?!\uFF1A)[${ID_CHARS}])+)\s+([^:\s][^:]*)$`,
 );
-// [4]=the target, which may hold blanks as before an ASCII colon, [5]=the message.
+// [4]=the target, which may hold blanks as before an ASCII colon (and end
+// in them: the caller trims it), [5]=the message. The target runs straight
+// to the `：` with nothing optional between, so a long run of blanks is read
+// once (js/polynomial-redos).
 const SEQ_FULLWIDTH_COLON_RE = new RegExp(
-  String.raw`${SEQ_MESSAGE_HEAD}([^:\uFF1A\s][^:\uFF1A]*?)\s*\uFF1A\s*([^:\s][^:]*)$`,
+  String.raw`${SEQ_MESSAGE_HEAD}([^:\uFF1A\s][^:\uFF1A]*)\uFF1A\s*([^:\s][^:]*)$`,
 );
 
 /**
@@ -121,10 +124,11 @@ function fixSequenceColons(body: string): string {
   return rewriteDiagramLines(body, (line) => {
     if (SEQ_STATEMENT_RE.test(line)) return line;
     const m =
-      SEQ_FULLWIDTH_COLON_RE.exec(line) ?? SEQ_MISSING_COLON_RE.exec(line);
+      (line.includes('\uFF1A') ? SEQ_FULLWIDTH_COLON_RE.exec(line) : null) ??
+      SEQ_MISSING_COLON_RE.exec(line);
     if (!m) return line;
     // m[1]=indent, m[2]=from, m[3]=arrow, m[4]=to, m[5]=message
-    return `${m[1]}${m[2]}${m[3]}${m[4]}: ${m[5]}`;
+    return `${m[1]}${m[2]}${m[3]}${m[4].trimEnd()}: ${m[5]}`;
   });
 }
 

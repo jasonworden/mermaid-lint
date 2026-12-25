@@ -147,6 +147,15 @@ describe('fixText', () => {
       expect(fixBlockBody(whole)).toBe(whole);
     });
 
+    it('reads a long run of blanks after the target once', () => {
+      for (const tail of ['', '\uFF1A', ' x', ':']) {
+        const line = `  甲->>乙${' '.repeat(50000)}${tail}`;
+        const start = performance.now();
+        fixBlockBody(`sequenceDiagram\n${line}`);
+        expect(performance.now() - start, tail).toBeLessThan(500);
+      }
+    });
+
     it('leaves a statement that names an arrow in its text', () => {
       for (const line of [
         '  title 登录 甲->乙 说明',
