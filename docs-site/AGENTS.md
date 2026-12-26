@@ -296,9 +296,15 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   first entry of `DEMO_SOURCES` the one that reads best alone.
 - **Running text's 48rem limit is a list of elements.** `site.css` caps
   the page's top-level paragraphs, lists, blockquotes and code blocks; a new
-  top-level element that holds text needs adding to that rule. Docs pages need nothing: Starlight's `--sl-content-width` limits them.
+  top-level element that holds text needs adding to that rule. A list that
+  is a component's layout has `not-content`, which exempts it. Docs pages need
+  nothing: Starlight's `--sl-content-width` limits them.
 - **The display font is Fredoka** (`@fontsource-variable/fredoka`, loaded by
   `SiteTitle.astro`, exposed as `--ml-font-display`).
+- **Further reading is `PostCards.astro`**: four posts, their titles as the blog
+  has them. The README lists every post. The launch post is left out here
+  because the hero's announcement links it. The banners in `src/home/banners/`
+  are copies of the posts' cover images in jasonworden/jasonworden.github.io.
 
 ## llms.txt
 
@@ -369,8 +375,8 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
 
 Every link to another host opens in a new tab with `rel="noopener"`.
 `src/rehype-external-links.ts` does it for content; links rendered outside the
-content set it themselves (the `SocialIcons` and `EditLink` overrides, the
-hero's `attrs` in `index.mdx`). A new component that renders an external link
+content set it themselves (the `SocialIcons` and `EditLink` overrides,
+`PostCards`, the hero's `attrs` in `index.mdx`). A new component that renders an external link
 must set both attributes; `test/built-site.test.ts` checks every built link.
 
 ## Playground

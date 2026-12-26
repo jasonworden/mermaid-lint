@@ -208,6 +208,21 @@ describe('home page', () => {
     ]);
   });
 
+  // PostCards reads its posts from a list, and its heading from a slot.
+  it.skipIf(!built)('ends with four posts, each with its banner', () => {
+    const html = readFileSync(join(dist, 'index.html'), 'utf8');
+    expect(html).toContain('id="further-reading"');
+    const list = /<ul class="posts[\s\S]*?<\/ul>/.exec(html)?.[0] ?? '';
+    const posts = list.match(/<li[\s\S]*?<\/li>/g) ?? [];
+    expect(posts).toHaveLength(4);
+    for (const post of posts) {
+      expect(post).toContain('href="https://jasonworden.com/blog/');
+      const src = /<img src="([^"]+)"/.exec(post)?.[1] ?? '';
+      if (!src.startsWith('data:'))
+        expect(existsSync(join(dist, src)), src).toBe(true);
+    }
+  });
+
   // Starlight does not check an icon's name: an unknown one renders an empty
   // box. Each card's icon has to draw something.
   it.skipIf(!built)('draws an icon in every card', () => {

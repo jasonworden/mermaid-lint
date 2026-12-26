@@ -1,0 +1,195 @@
+---
+import formatterBanner from '../home/banners/formatting-mermaid-diagrams.svg?url';
+// The home page's Further reading: a wide lead post over three cards, each
+// with its post's banner. The default slot is the section's Markdown heading,
+// so that it keeps its anchor. DESIGN.md says when to use a post card.
+//
+// The banners are copies of the posts' cover images on jasonworden.com
+// (src/content/post/banners in jasonworden/jasonworden.github.io), and are
+// dark in both themes. Copy one again if its post's changes.
+import astroBanner from '../home/banners/lint-markdown-and-mermaid-in-astro.svg?url';
+import mcpBanner from '../home/banners/mermaid-lint-mcp-server.svg?url';
+import parserBanner from '../home/banners/trusting-a-fast-parser.svg?url';
+
+const BLOG = 'https://jasonworden.com/blog/';
+
+// The first is the lead.
+const posts = [
+  {
+    label: 'MCP server',
+    title: 'Let Your Agent Check Its Own Mermaid Diagrams with MCP',
+    description:
+      'mermaid-lint ships an MCP server, so coding agents can validate, fix and format a diagram before they hand it to you.',
+    href: `${BLOG}mermaid-lint-mcp-server/`,
+    banner: mcpBanner,
+  },
+  {
+    title: 'A Mermaid Formatter That Only Touches Whitespace',
+    description: 'mermaid-lint fmt and the Prettier plugin',
+    href: `${BLOG}formatting-mermaid-diagrams/`,
+    banner: formatterBanner,
+  },
+  {
+    title: 'How to Add Markdown and Mermaid Linting to an Astro Blog',
+    description: 'Linting a blog’s posts and diagrams',
+    href: `${BLOG}lint-markdown-and-mermaid-in-astro/`,
+    banner: astroBanner,
+  },
+  {
+    title: 'Trusting a Fast Parser That Disagrees With the Official One',
+    description: 'How the Rust fast path, used up to 0.83.0, was checked',
+    href: `${BLOG}trusting-a-fast-parser/`,
+    banner: parserBanner,
+  },
+];
+---
+
+<div class="head">
+  <slot />
+  <a href={BLOG} target="_blank" rel="noopener">All posts</a>
+</div>
+<p>Posts about how mermaid-lint works and why.</p>
+<ul class="posts not-content" role="list">
+  {
+    posts.map(({ label, title, description, href, banner }) => (
+      <li>
+        <div class="banner">
+          <img src={banner} alt="" width="1200" height="400" loading="lazy" />
+        </div>
+        <div class="text">
+          {label && <span class="label">{label}</span>}
+          <a href={href} target="_blank" rel="noopener">
+            {title}
+          </a>
+          <p>{description}</p>
+        </div>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 1.5rem;
+    /* The room Starlight leaves above an h2 that is not in a box. */
+    margin-top: calc(1.5 * var(--sl-text-h2));
+  }
+  .posts {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1.5rem;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 0.625rem;
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 1rem;
+    background: var(--sl-color-bg-nav);
+  }
+  .banner {
+    overflow: hidden;
+    border-radius: 0.5rem;
+    /* The banners' own ground, for where the lead's box is taller. */
+    background: #0c0c0e;
+  }
+  .banner img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .text {
+    padding: 1rem 0.75rem 0.75rem;
+  }
+  .label {
+    display: block;
+    margin-bottom: 0.25rem;
+    color: var(--ml-color-quiet-on-nav);
+    font: 500 var(--sl-text-sm) / 1.4 var(--ml-font-display);
+  }
+  .text a {
+    color: var(--sl-color-white);
+    font-weight: 600;
+    line-height: 1.4;
+    text-decoration: none;
+    text-wrap: pretty;
+  }
+  /* The whole card is the link's target; its name stays the title. */
+  .text a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 1rem;
+  }
+  .text p {
+    margin: 0.3rem 0 0;
+    color: var(--ml-color-quiet-on-nav);
+    font-size: var(--sl-text-sm);
+    line-height: 1.5;
+  }
+  li:first-child a {
+    font: 600 1.75rem / 1.2 var(--ml-font-display);
+  }
+  li:first-child p {
+    margin-top: 0.75rem;
+    font-size: var(--sl-text-base);
+    line-height: 1.6;
+  }
+
+  .text a:focus-visible {
+    outline: none;
+    color: var(--sl-color-text-accent);
+    text-decoration: underline;
+  }
+  .text a:focus-visible::after {
+    outline: 2px solid var(--sl-color-text-accent);
+    outline-offset: 2px;
+  }
+  @media (hover: hover) {
+    li:hover {
+      border-color: var(--sl-color-text-accent);
+    }
+    li:hover a {
+      color: var(--sl-color-text-accent);
+      text-decoration: underline;
+    }
+  }
+
+  @media (min-width: 50rem) {
+    .posts {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    li:first-child {
+      grid-column: 1 / -1;
+      flex-direction: row;
+    }
+    li:first-child .banner {
+      display: grid;
+      align-items: center;
+      width: 58%;
+      padding-block: 1.25rem;
+    }
+    li:first-child .text {
+      flex: 1;
+      align-self: center;
+      padding: 1rem 1.5rem;
+    }
+  }
+  /* One column: only the lead keeps its banner, or the section is mostly
+     pictures to scroll past. */
+  @media (max-width: 49.99rem) {
+    li:not(:first-child) .banner {
+      display: none;
+    }
+    li:not(:first-child) .text {
+      padding: 0.5rem;
+    }
+  }
+</style>
