@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RULE_DEFAULTS } from '../../src/rules.js';
 import { checkSemantics } from '../../src/semantic/index.js';
-import { block, only } from './helpers.js';
+import { block, only, superlinearGrowth, timeGrowth } from './helpers.js';
 
 const zen = (body: string) => block(body, 'zenuml');
 
@@ -262,12 +262,28 @@ describe('the ZenUML scanners on long adversarial lines', () => {
   // Each in the dimension that was superlinear: many unclosed groups (each
   // rescanned the rest: 7,000 took 14 s), and one line of colons (each
   // rescanned the line: 100,000 took 2.4 s). Linear, both take milliseconds.
-  it('reads many unclosed groups in linear time', () => {
-    expect(time(`zenuml\n${'  group{\n'.repeat(28_000)}`)).toBeLessThan(1500);
+  // Each asserts how the time grows with the input, not the time: a limit
+  // in milliseconds is a measure of the runner too.
+  const scan = (body: string) => {
+    checkSemantics(zen(body), RULE_DEFAULTS);
+  };
+
+  it('reads many unclosed groups in linear time', { timeout: 60_000 }, () => {
+    const growth = timeGrowth(
+      (groups) => `zenuml\n${'  group{\n'.repeat(groups)}`,
+      scan,
+      3_000,
+    );
+    expect(growth).toBeLessThan(superlinearGrowth());
   });
 
-  it('reads a line of many colons in linear time', () => {
-    expect(time(`zenuml\n  ${':'.repeat(400_000)}`)).toBeLessThan(1500);
+  it('reads a line of many colons in linear time', { timeout: 60_000 }, () => {
+    const growth = timeGrowth(
+      (colons) => `zenuml\n  ${':'.repeat(colons)}`,
+      scan,
+      50_000,
+    );
+    expect(growth).toBeLessThan(superlinearGrowth());
   });
 });
 
