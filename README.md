@@ -340,9 +340,9 @@ mermaid-lint works and why:
 - [Trusting a Fast Parser That Disagrees With the Official One](https://jasonworden.com/blog/trusting-a-fast-parser/):
   how the Rust/WASM fast path mermaid-lint used with mermaid 12 (up to 0.83.0)
   was checked against mermaid.js
-- [Publishing to npm, the VS Code Marketplace and Open VSX Without Tokens](https://jasonworden.com/blog/publishing-without-tokens/):
+- [Publishing npm Packages and VS Code Extensions Without Tokens](https://jasonworden.com/blog/publishing-without-tokens/):
   the trusted-publishing setup this repo releases with
-- [Let Your Agent Check Its Own Mermaid Diagrams](https://jasonworden.com/blog/mermaid-lint-mcp-server/):
+- [Let Your Agent Check Its Own Mermaid Diagrams with MCP](https://jasonworden.com/blog/mermaid-lint-mcp-server/):
   the MCP server
 - [A Mermaid Formatter That Only Touches Whitespace](https://jasonworden.com/blog/formatting-mermaid-diagrams/):
   `mermaid-lint fmt` and the Prettier plugin

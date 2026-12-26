@@ -100,7 +100,14 @@ p.mermaid-caption {
    `--sl-content-width` (45rem) already limits it. */
 [data-has-hero]
   .sl-markdown-content
-  > :is(p, ul, ol, blockquote, .expressive-code, starlight-tabs) {
+  > :is(
+    p,
+    ul:not(.not-content),
+    ol,
+    blockquote,
+    .expressive-code,
+    starlight-tabs
+  ) {
   max-width: 48rem;
 }
 /* The install tabs look like the demo's tabs (`.tab` in LintDemo.astro), so

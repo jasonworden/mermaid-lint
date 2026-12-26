@@ -39,15 +39,16 @@ It says which piece to use and why. The values are in
 | Button | A pill | Per button | An action; one filled with the accent per group |
 
 - **A link in a sentence is always underlined.** Colour alone does not mark it.
-- **A title link needs another sign that it is a link**, such as an arrow, since
-  it has no underline at rest and a touch screen has no hover.
+- **A title link needs another sign that it is a link**, such as an arrow or a
+  card around it, since it has no underline at rest and a touch screen has no
+  hover.
 
 ## Type
 
 - **Fredoka (`--ml-font-display`) is for** the wordmark, each page's `h1`, the
   names in the footers' trees, and the home page's section headings, card
-  titles, tabs and buttons. Text, and headings inside a docs page, stay in
-  Starlight's body font, which scans better.
+  titles, the lead post's title and label, tabs and buttons. Text, and headings
+  inside a docs page, stay in Starlight's body font, which scans better.
 - **Running text stops at 48rem** on the home page. Cards and the demo may
   fill the page's 67.5rem, in columns.
 
@@ -55,8 +56,12 @@ It says which piece to use and why. The values are in
 
 - **Tabs are an underlined strip; pills are for actions.** Keep the two
   looking different.
-- **Cards are for a few main destinations**, each with an icon,
-  not for a long list.
+- **Cards are for a few main destinations**, each with an icon, not for a
+  long list.
+- **Post cards are for a few blog posts** (`PostCards.astro`): the post's banner
+  framed inside the card, then its title as a title link. One leads, wider and
+  with its title in Fredoka; it alone has a label. In one column only the lead
+  keeps its banner.
 
 ## Every change
 
