@@ -74,3 +74,58 @@ export function ruleMessages(
 ): string[] {
   return only(block(body, type), rule, on(rule)).map((w) => w.message);
 }
+
+/**
+ * How many times longer `work` takes on an input `factor` times the size of
+ * the `size` one: about `factor` for a linear scan, `factor` squared for a
+ * quadratic one.
+ *
+ * A linear-time test asserts this rather than a limit in milliseconds, which
+ * a slow shared runner misses on code that has not changed: a CI leg once
+ * took 507ms against a 500ms limit for a scan that takes 40ms on a laptop.
+ * Both sizes are timed on the same machine in the same moment, so its speed
+ * cancels out. Each time is the best of several runs, taken in turns, since
+ * noise (a GC pause, a busy neighbour) only ever adds time.
+ *
+ * `input` builds the input outside the timing. Pick a `size` whose run takes
+ * a few milliseconds, long enough to time and to dwarf any fixed cost.
+ */
+export function timeGrowth<T>(
+  input: (size: number) => T,
+  work: (input: T) => void,
+  size: number,
+  factor = 8,
+): number {
+  const small = input(size);
+  const large = input(size * factor);
+  const time = (value: T) => {
+    const start = performance.now();
+    work(value);
+    return performance.now() - start;
+  };
+  // Not timed: the first run pays for compiling the code under test.
+  work(small);
+
+  let bestSmall = Number.POSITIVE_INFINITY;
+  let bestLarge = Number.POSITIVE_INFINITY;
+  const started = performance.now();
+  for (let round = 0; round < 5; round++) {
+    bestSmall = Math.min(bestSmall, time(small));
+    bestLarge = Math.min(bestLarge, time(large));
+    // A regression makes each round slow, and one round already shows it:
+    // stop there, so the test reports the growth instead of timing out.
+    if (performance.now() - started > 5_000) break;
+  }
+  return bestLarge / bestSmall;
+}
+
+/**
+ * The growth `timeGrowth` must stay under for a scan to count as linear:
+ * midway, as a ratio, between linear growth (`factor`) and quadratic
+ * (`factor` squared). At the default factor of 8 that is about 22.6, so a
+ * linear scan has to be measured 2.8 times too slow to fail, and a quadratic
+ * one 2.8 times too fast to pass.
+ */
+export function superlinearGrowth(factor = 8): number {
+  return factor ** 1.5;
+}
