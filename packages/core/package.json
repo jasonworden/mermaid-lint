@@ -40,6 +40,6 @@
   "devDependencies": {
     "@types/micromatch": "^4.0.0",
     "@types/node": "catalog:",
-    "esbuild": "^0.28.1"
+    "esbuild": "^0.28.2"
   }
 }
