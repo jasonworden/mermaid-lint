@@ -129,6 +129,44 @@ has crawled, typically a few days behind a deploy.
 (content signals only, no rules), so it neither blocks crawlers nor names
 the sitemap. The sitemap reaches Google through step 3.
 
+### The page indexing report
+
+Search Console emails "New reasons prevent pages from being indexed" when
+the Pages report (Indexing > Pages) gains a reason. After the move from
+`docs.mermaidlint.com`, the first such email (2026-12-20) named three, and
+the report listed five. None of them needs a fix. Most of the URLs are the
+old host's, which the Domain property counts too:
+
+| Reason | What is in it | What to do |
+|---|---|---|
+| Page with redirect | `http://`, `www.` and `docs.` URLs, the Docs pages' old paths on the apex (`/cli/...`, now `/docs/cli/...`), and removed rules' pages. | Nothing: these are the redirects working. |
+| Not found (404) | The old TypeDoc site's pages (`docs.mermaidlint.com/fixBlockBody`, `/RulesConfig.html`), plus `/rules/$` and `/cdn-cgi/l/email-protection`. | Nothing; see below. |
+| Discovered - currently not indexed | Live pages Google has not crawled yet, mostly under `/api/`. | Nothing: it is a queue. |
+| Crawled - currently not indexed | Pages Google chose not to index, such as `/llms-full.txt`, and old `docs.` URLs. | Nothing. |
+| Duplicate, Google chose different canonical than user | `docs.` URLs, and a few `/docs/` pages for which Google still prefers the path they had before the move under `/docs/` (`/integrations/astro/`), which now redirects. | Nothing: the choice changes when Google crawls the old path again. Check the `/docs/` ones if they are still listed after a month. |
+
+A page is worth a look when it is live (returns 200), is in the sitemap, and
+stays under "Crawled" or "Duplicate" for weeks: check its `canonical` link
+and inspect it with URL Inspection.
+
+Three decisions behind that table:
+
+- **The old TypeDoc URLs stay 404.** Before the Starlight site, the API
+  reference was a TypeDoc site at the root of `docs.mermaidlint.com`, one
+  page per symbol (`/fixBlockBody`, `/fixBlockBody.html`). The Worker sends
+  each to the same path on the apex, where nothing exists; the page is now
+  `/api/functions/fixblockbody/`. No release printed these URLs and Search
+  Console's Links report shows no site linking to them, so they get no
+  redirects: a 404 is how Google drops them.
+- **`/rules/$` is not a link.** Google reads URL-shaped strings out of
+  JavaScript, and the playground's bundle holds the template literal
+  `` `/rules/${d.ruleId}/` `` (`docs-site/src/playground/client.ts`). No page
+  links there.
+- **The `docs.` redirect stays** while releases from before the move are in
+  use: they print `docs.mermaidlint.com/rules/<rule-id>/` links, and a
+  published version cannot be changed. Whether Google still lists the old
+  host does not decide this.
+
 ## Local preview
 
 ```sh
