@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { block } from './helpers.js';
-import { only } from './helpers.js';
+import { only, superlinearGrowth, timeGrowth } from './helpers.js';
 
 function tv(...body: string[]): Block {
   return block(['treeView-beta', ...body].join('\n'), 'treeView-beta');
@@ -335,11 +335,16 @@ describe('treeView label scanning', () => {
     () => {
       // Each unclosed `accDescr {` asks whether a `}` ever follows it; the
       // last `}` is found once per body, so that is not a scan per line.
-      const b = tv(...Array.from({ length: 60_000 }, () => '  accDescr {'));
-      const start = performance.now();
-      const findings = only(b, 'treeview-no-nodes');
-      expect(findings).toEqual([]);
-      expect(performance.now() - start).toBeLessThan(500);
+      // Finding it per line is quadratic: 40 000 lines take half a minute,
+      // not the ~25ms they take here.
+      const body = (lines: number) =>
+        tv(...Array.from({ length: lines }, () => '  accDescr {'));
+      const growth = timeGrowth(
+        body,
+        (b) => expect(only(b, 'treeview-no-nodes')).toEqual([]),
+        5_000,
+      );
+      expect(growth).toBeLessThan(superlinearGrowth());
     },
   );
 
@@ -352,20 +357,21 @@ describe('treeView label scanning', () => {
       // whole remaining body once per bare `accDescr` — measured at ~8s for
       // 128 000 of them, a clean 4x per doubling. Walking an index instead
       // stops at the first non-blank line, which here is the next `accDescr`.
-      const b = tv(...Array.from({ length: 60_000 }, () => '  accDescr'));
-
-      const start = performance.now();
-      const findings = only(b, 'treeview-no-nodes');
-      const elapsed = performance.now() - start;
+      const body = (lines: number) =>
+        tv(...Array.from({ length: lines }, () => '  accDescr'));
 
       // No `{` ever opens, so no line is an `accDescr` statement — as of
-      // mermaid 11.16.0 each is a bare name instead, and the tree has 60 000
-      // nodes in it. The lookahead still runs once per line, which is what
-      // this measures; the verdict just changed sides with the grammar.
-      expect(findings).toEqual([]);
-      // Every rule's pass over 60 000 lines is in this number, and a Windows
-      // runner has taken 700ms for it; the quadratic version took 8s.
-      expect(elapsed).toBeLessThan(2000);
+      // mermaid 11.16.0 each is a bare name instead, and the tree has a node
+      // per line. The lookahead still runs once per line, which is what this
+      // measures; the verdict just changed sides with the grammar.
+      // Every rule's pass over the lines is in both times, 5 000 lines and
+      // 40 000, so it cancels out of the growth as the runner's speed does.
+      const growth = timeGrowth(
+        body,
+        (b) => expect(only(b, 'treeview-no-nodes')).toEqual([]),
+        5_000,
+      );
+      expect(growth).toBeLessThan(superlinearGrowth());
     },
   );
 
