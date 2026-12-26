@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.jasonworden/mermaid-lint",
   "title": "mermaid-lint",
-  "description": "Validate Mermaid diagrams in Markdown or .mmd files with mermaid.js itself, plus semantic checks",
+  "description": "Validate, fix and format Mermaid diagrams in Markdown or .mmd files, using mermaid.js itself",
   "repository": {
     "url": "https://github.com/jasonworden/mermaid-lint",
     "source": "github",
