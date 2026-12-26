@@ -143,7 +143,7 @@ old host's, which the Domain property counts too:
 | Not found (404) | The old TypeDoc site's pages (`docs.mermaidlint.com/fixBlockBody`, `/RulesConfig.html`), plus `/rules/$` and `/cdn-cgi/l/email-protection`. | Nothing; see below. |
 | Discovered - currently not indexed | Live pages Google has not crawled yet, mostly under `/api/`. | Nothing: it is a queue. |
 | Crawled - currently not indexed | Pages Google chose not to index, such as `/llms-full.txt`, and old `docs.` URLs. | Nothing. |
-| Duplicate, Google chose different canonical than user | `docs.` URLs and a few `/docs/` pages Google has not yet separated from them. | Nothing; check the `/docs/` ones again if they are still listed after a month. |
+| Duplicate, Google chose different canonical than user | `docs.` URLs, and a few `/docs/` pages for which Google still prefers the path they had before the move under `/docs/` (`/integrations/astro/`), which now redirects. | Nothing: the choice changes when Google crawls the old path again. Check the `/docs/` ones if they are still listed after a month. |
 
 A page is worth a look when it is live (returns 200), is in the sitemap, and
 stays under "Crawled" or "Duplicate" for weeks: check its `canonical` link
