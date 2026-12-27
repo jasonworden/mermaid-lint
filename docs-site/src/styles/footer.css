@@ -563,8 +563,7 @@ svg.footer-name,
 
     padding-left: calc(var(--dash) + 2 * var(--space));
   }
-  .footer-nav li::before,
-  .footer-nav .footer-lit {
+  .footer-nav li::before {
     top: calc(1rem - 1.25px);
     bottom: auto;
     left: var(--space);
@@ -576,6 +575,11 @@ svg.footer-name,
   .footer-nav li::after,
   .footer-nav li a::before {
     content: none;
+  }
+  /* The dashes only divide the links. In pink, one looked like part of the
+     link after it. */
+  .footer-nav .footer-lit {
+    display: none;
   }
   .footer-bottom {
     margin-top: 1.75rem;
@@ -622,9 +626,9 @@ svg.footer-name,
   }
 }
 
-/* Hover and focus: a link turns pink, and so does the line to it, from the top of the trunk. The
-   text takes the lighter pink, which reads better near the surface. Not on touch screens, which
-   keep the last link tapped hovered. */
+/* Hover and focus: a link turns pink, and so does the line to it, from the top of the trunk, but not
+   the dashes between the links on a phone. The text takes the lighter pink, which reads better near
+   the surface. Not on touch screens, which keep the last link tapped hovered. */
 @media (hover: hover) {
   :is(.site-footer, .site-credits) a:is(:hover, :focus-visible),
   :is(.site-footer, .site-credits)
