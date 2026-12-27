@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { type RehypePlugin, unified } from '@astrojs/markdown-remark';
 import starlight from '@astrojs/starlight';
 import starlightMermaid from '@merfolk-js/starlight-mermaid';
+import starlightLookbook from 'astro-lookbook/starlight';
 import { defineConfig } from 'astro/config';
 import browserslist from 'browserslist';
 import starlightLinksValidator from 'starlight-links-validator';
@@ -180,6 +181,8 @@ export default defineConfig({
           sidebar: { label: 'Reference', collapsed: false },
           typeDoc: { excludeInternal: true },
         }),
+        // Last, so that it reads the styles the others add.
+        starlightLookbook(),
       ],
       // The root README ships ```gitignore fences Shiki has no grammar for.
       expressiveCode: { shiki: { langAlias: { gitignore: 'text' } } },

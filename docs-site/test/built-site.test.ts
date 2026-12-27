@@ -634,7 +634,7 @@ describe('AI discovery', () => {
     () => {
       for (const file of htmlFiles()) {
         if (file.endsWith('404.html')) continue;
-        // It has the style guide kit's own header.
+        // It has astro-lookbook's own header.
         if (file === join(dist, 'style-guide', 'index.html')) continue;
         expect(readFileSync(file, 'utf8'), file).toMatch(
           /<a href="\/docs\/ai-tools\/#read-these-docs-from-an-ai-tool"[^>]*class="header-button llms-link/,

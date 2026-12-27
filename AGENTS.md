@@ -440,8 +440,7 @@ Workflow rules:
   imported), `mermaid-lint.config.example.js` (documentation), `@fontsource/fredoka` at the root
   (its font files are loaded by path in `scripts/brand.mjs`, not imported),
   `baseline-browser-mapping` in docs-site (browserslist reads it; listed so
-  Dependabot keeps the Baseline data current), the exports of
-  `docs-site/style-guide-kit` (a copy, used by its own `.astro` files), and the
+  Dependabot keeps the Baseline data current), and the
   `recommended`/`default` duplicate export in markdownlint (both are API).
   knip ignores exports used in their own file; a package's public API is
   whatever its `exports`/`bin` reach.
