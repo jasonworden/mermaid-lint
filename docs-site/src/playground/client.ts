@@ -113,6 +113,8 @@ async function start(root: HTMLElement) {
         basicSetup,
         keymap.of([indentWithTab]),
         EditorView.contentAttributes.of({
+          // Already a tab stop, being editable; axe looks for the attribute.
+          tabindex: '0',
           // Tab indents here, so say how to leave by keyboard.
           'aria-label':
             'Diagram or Markdown to check. Press Escape, then Tab, to leave the editor.',

@@ -675,7 +675,7 @@ svg.footer-name,
   --footer-ink: var(--sl-color-white);
   --footer-muted: var(--sl-color-gray-3);
   --footer-line: #5dc49b;
-  --footer-pink: #f2789f;
+  --footer-pink: var(--ml-color-link);
   --footer-lit: #f9a8c2;
   --logo-name: var(--sl-color-white);
   --logo-js: var(--sl-color-gray-3);
@@ -688,12 +688,11 @@ svg.footer-name,
   line-height: 1.5;
 }
 /* On white the dark theme's green is too pale to read: the labels are text.
-   A darker one, 5:1, and the light theme's accent for a link under the
+   A darker one, 5:1, and the link colour for a link under the
    pointer. */
 :root[data-theme="light"] .site-credits {
   --footer-line: #0b7d70;
-  --footer-pink: var(--sl-color-accent);
-  --footer-lit: var(--sl-color-text-accent);
+  --footer-lit: var(--ml-color-link);
 }
 @media (forced-colors: active) {
   .site-credits {

@@ -304,7 +304,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
     width: 2.25rem;
     height: 2.25rem;
     padding: 0;
-    border: 1.5px solid var(--demo-border);
+    border: 1.5px solid var(--ml-color-control);
     border-radius: 999px;
     background: var(--demo-surface);
     color: var(--sl-color-gray-2);
@@ -518,8 +518,12 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
     width: 2.5rem;
     padding-inline-end: 0.9rem;
     text-align: end;
-    color: var(--sl-color-gray-4);
+    color: var(--ml-color-quiet-on-nav);
     user-select: none;
+  }
+  /* The quiet grey is too faint on a tinted line. */
+  .line:is(.bad, .good) .no {
+    color: inherit;
   }
   .line.bad {
     border-inline-start-color: var(--demo-bad);

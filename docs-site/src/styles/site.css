@@ -22,6 +22,63 @@
   --sl-color-text-accent: var(--sl-color-accent-high);
 }
 
+/* What a link takes under the pointer or keyboard focus: pink in both themes,
+   where the accent is green in the dark one. The dark pink is the footers'
+   (footer.css). At least 5:1 on the page and on a raised panel. */
+:root {
+  --ml-color-link: #f2789f;
+}
+:root[data-theme="light"] {
+  --ml-color-link: var(--sl-color-text-accent);
+}
+
+/* The edge of a control: a field, a switch or an outlined button. At least
+   3:1 on the page and on a raised panel, where a hairline is for lines that
+   only divide. */
+:root {
+  --ml-color-control: color-mix(
+    in srgb,
+    var(--sl-color-gray-3) 70%,
+    var(--sl-color-gray-4)
+  );
+}
+:root[data-theme="light"] {
+  --ml-color-control: var(--sl-color-gray-4);
+}
+
+/* Links in text keep the text's colour, with a thin underline that turns pink
+   and thicker under the pointer, as on jasonworden.com. Starlight's rules sit
+   in a cascade layer, so these win without raising specificity; a component's
+   scoped styles still win over these. */
+.sl-markdown-content
+  a:where(:not(.sl-anchor-link, .not-content, .not-content *)),
+.playground .note a {
+  color: inherit;
+  text-decoration: underline 1px currentcolor;
+  text-underline-offset: 0.18em;
+}
+.sl-markdown-content
+  a:where(:not(.sl-anchor-link, .not-content, .not-content *)):focus-visible,
+.playground .note a:focus-visible {
+  outline: 2px solid var(--ml-color-link);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .sl-markdown-content
+    a:where(:not(.sl-anchor-link, .not-content, .not-content *)):hover,
+  .playground .note a:hover {
+    color: inherit;
+    text-decoration-color: var(--ml-color-link);
+    text-decoration-thickness: 2px;
+  }
+}
+
+/* A wide table is a tab stop (scrollable-tables.ts). */
+.sl-markdown-content table:focus-visible {
+  outline: 2px solid var(--ml-color-link);
+  outline-offset: 2px;
+}
+
 /* Quiet text on a raised panel (Starlight's --sl-color-bg-nav): the home
    demo's pane headers and the playground's headings and line numbers.
    Starlight's gray-3 is 4.48:1 on the dark bg-nav, just under AA's 4.5:1, so
@@ -72,16 +129,23 @@ pre.mermaid svg {
   display: block;
 }
 /* The caption under each diagram, in Starlight's muted grey rather than the
-   palette's line colour; a link in it turns to the accent on hover. `p.` to
+   palette's line colour; a link in it turns pink on hover. `p.` to
    match the kit's selector. */
 p.mermaid-caption {
   color: var(--sl-color-gray-3);
 }
 .mermaid-caption a:hover {
-  color: var(--sl-color-text-accent);
+  color: var(--ml-color-link);
 }
 .mermaid-caption code {
   border-color: var(--sl-color-gray-3);
+}
+
+/* The buttons on a diagram: the kit draws them at 70% opacity, so their edge
+   starts from a stronger grey than --ml-color-control to reach 3:1. */
+.mermaid-enlarge,
+.mermaid-source-toggle {
+  --mermaid-lightbox-border: var(--sl-color-gray-3);
 }
 
 /* The home page (the only one with a hero) sets its section headings in the
@@ -405,7 +469,7 @@ h1#_top {
   background-color: var(--sl-color-bg);
 }
 .sidebar-content .top-level > li > details > summary:hover :is(.large, .caret) {
-  color: var(--sl-color-text-accent);
+  color: var(--ml-color-link);
 }
 .sidebar-content .top-level > li > details > ul {
   padding-block: 0 0.75rem;
@@ -908,7 +972,7 @@ site-search .search-start span {
   font-size: var(--sl-text-sm);
 }
 site-search .search-start li:is(:hover, :focus-within) {
-  outline: 1px solid var(--sl-color-accent-high);
+  outline: 1px solid var(--ml-color-link);
 }
 site-search .search-start li:focus-within {
   background-color: var(--sl-color-accent-low);
