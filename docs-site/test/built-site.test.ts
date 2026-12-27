@@ -305,7 +305,7 @@ describe('home page', () => {
         expect(links).toMatch(/<\/svg>\s*GitHub\s*<\/a>/);
         expect(links).toMatch(/<\/svg>\s*Report an issue\s*<\/a>/);
         expect(footer).toMatch(
-          /Site built with\s*<a href="https:\/\/starlight\.astro\.build" target="_blank" rel="noopener"[^>]*>Starlight<\/a>\s*and\s*<a href="https:\/\/merfolk-astro\.jasonworden\.com" target="_blank" rel="noopener"[^>]*>astro-mermaid-kit<\/a>\s*\./,
+          /Site built with\s*<a href="https:\/\/starlight\.astro\.build" target="_blank" rel="noopener"[^>]*>Starlight<\/a>\s*and\s*<a href="https:\/\/merfolk-astro\.jasonworden\.com" target="_blank" rel="noopener"[^>]*>astro-mermaid-kit<\/a>\s*\.\s*See the site’s <a href="\/style-guide\/"[^>]*>style guide<\/a>\./,
         );
       },
     );
@@ -422,7 +422,7 @@ describe('home page', () => {
             'It is not affiliated with Mermaid or Mermaid Chart.',
           );
           expect(footer).toMatch(
-            /Site built with\s*<a href="https:\/\/starlight\.astro\.build" target="_blank" rel="noopener"[^>]*>Starlight<\/a>\s*and\s*<a href="https:\/\/merfolk-astro\.jasonworden\.com" target="_blank" rel="noopener"[^>]*>astro-mermaid-kit<\/a>\s*\./,
+            /Site built with\s*<a href="https:\/\/starlight\.astro\.build" target="_blank" rel="noopener"[^>]*>Starlight<\/a>\s*and\s*<a href="https:\/\/merfolk-astro\.jasonworden\.com" target="_blank" rel="noopener"[^>]*>astro-mermaid-kit<\/a>\s*\.\s*See the site’s <a href="\/style-guide\/"[^>]*>style guide<\/a>\./,
           );
         }
       },
