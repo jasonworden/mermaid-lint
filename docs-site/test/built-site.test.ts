@@ -645,7 +645,104 @@ describe('AI discovery', () => {
 
   it.skipIf(!built)('points every response at /llms.txt', () => {
     expect(readFileSync(join(dist, '_headers'), 'utf8')).toBe(
-      '/*\n  Link: </llms.txt>; rel="llms-txt"\n',
+      [
+        '/*',
+        '  Link: </llms.txt>; rel="llms-txt"',
+        // A Markdown page names the page it is a copy of, for search engines.
+        '/*.md',
+        '  Link: <https://mermaidlint.com/:splat/>; rel="canonical"',
+        '',
+      ].join('\n'),
     );
+  });
+});
+
+describe('Markdown pages', () => {
+  // What the site is built from, so the text a Markdown page must keep.
+  const content = fileURLToPath(
+    new URL('../src/content/docs', import.meta.url),
+  );
+  /** Paths under `dir` with this extension, with `/` on every platform. */
+  const filesIn = (dir: string, extension: string) =>
+    readdirSync(dir, { recursive: true })
+      .map((p) => String(p).replaceAll('\\', '/'))
+      .filter((p) => p.endsWith(extension))
+      .sort();
+  const read = (file: string) => readFileSync(join(dist, file), 'utf8');
+  const fences = (markdown: string) =>
+    markdown.match(/^ *```mermaid\n[\s\S]*?^ *```$/gm) ?? [];
+
+  it.skipIf(!built)(
+    'has one for every page but the hand-written ones, linked from its head and title',
+    () => {
+      const without: string[] = [];
+      const expected: string[] = [];
+      for (const file of filesIn(dist, '.html')) {
+        const html = read(file);
+        const twin = file.replace(/\/index\.html$/, '.md');
+        const head = html.includes(
+          `<link rel="alternate" type="text/markdown" href="https://${siteHost}/${twin}"`,
+        );
+        const title = html.includes('<page-actions');
+        expect(title, `${file} title links`).toBe(head);
+        if (!head) {
+          without.push(file);
+          continue;
+        }
+        expect(html.includes(`data-href="/${twin}"`), file).toBe(true);
+        expected.push(twin);
+      }
+      expect(without).toEqual([
+        '404.html',
+        'index.html',
+        'playground/index.html',
+        'style-guide/index.html',
+      ]);
+      expect(filesIn(dist, '.md')).toEqual(expected.sort());
+    },
+  );
+
+  it.skipIf(!built)('keeps every diagram of the source, unchanged', () => {
+    let diagrams = 0;
+    for (const file of filesIn(content, '.md')) {
+      // starlight-typedoc's overview (api/README.md) is served as api/readme.
+      const source = readFileSync(join(content, file), 'utf8');
+      const found = fences(source);
+      diagrams += found.length;
+      expect(fences(read(file.toLowerCase())), file).toEqual(found);
+    }
+    expect(diagrams).toBeGreaterThan(200);
+  });
+
+  it.skipIf(!built)('links only to files the site has, by absolute URL', () => {
+    const broken: string[] = [];
+    let links = 0;
+    for (const file of filesIn(dist, '.md')) {
+      const prose = read(file).replace(/^ *(`{3,})[\s\S]*?^ *\1$/gm, '');
+      for (const [, url = ''] of prose.matchAll(
+        // Inline links, definitions, and raw HTML's links and images.
+        /(?:\]\(|^\[[^\]]+\]: *|\s(?:href|src)=["'])([^)\s"']+)/gm,
+      )) {
+        if (url.startsWith('/')) broken.push(`${file}: ${url}`);
+        if (!url.startsWith(`https://${siteHost}/`)) continue;
+        links += 1;
+        const { pathname } = new URL(url);
+        const target = pathname.endsWith('/')
+          ? `${pathname}index.html`
+          : pathname;
+        if (!existsSync(join(dist, target))) broken.push(`${file}: ${url}`);
+      }
+    }
+    expect(broken).toEqual([]);
+    expect(links).toBeGreaterThan(1000);
+  });
+
+  it.skipIf(!built)('are all listed in llms.txt, once', () => {
+    const listed = [
+      ...read('llms.txt').matchAll(
+        /^- \[[^\]]+\]\(https:\/\/mermaidlint\.com\/([^)]+\.md)\)/gm,
+      ),
+    ].map(([, path]) => path);
+    expect(listed.sort()).toEqual(filesIn(dist, '.md'));
   });
 });

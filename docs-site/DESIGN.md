@@ -45,7 +45,7 @@ themes; change it with this file. The values are in
 | In text | The text's colour, with a thin underline | The underline turns pink and thicker; the text does not change | In a sentence, a card's text or a short list |
 | Title | Ink, with no underline | Pink, with no underline; a card's border turns pink too | A list of pages or posts, where every item is a link |
 | Onward | The text's colour, semibold, with a `→` | Pink | One link beside a section's heading, such as "All posts" |
-| Navigation | Grey; Playground alone is accent | Ink or pink, some with a tint | The header, sidebar and footers |
+| Navigation | Grey; Playground alone is accent | Ink or pink, some with a tint | The header, sidebar and footers, and the Markdown links under a page's title |
 | Button | A pill | Per button | An action; one filled with the accent per group |
 
 - **A link in a sentence is always underlined.** Its colour does not mark it.
