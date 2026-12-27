@@ -345,8 +345,8 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `src/page-markdown.ts`: the title, the description and, on an API page, the
   import line, then the body with its site links made absolute and pointed at
   the target's `.md`.
-- **MDX pages have none** (the home page, the playground): they are components
-  with no Markdown to give. `markdownPath` decides, and everything below
+- **The home page, the playground and the style guide have none**: they are
+  components, with no Markdown to give. `markdownPath` decides, and everything below
   follows it.
 - **Three things point to them**: a `<link rel="alternate">` in the page's
   head (`src/route-data.ts`), "Copy for LLM" and "View as Markdown" under the

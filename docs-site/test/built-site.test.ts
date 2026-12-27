@@ -696,6 +696,7 @@ describe('Markdown pages', () => {
         '404.html',
         'index.html',
         'playground/index.html',
+        'style-guide/index.html',
       ]);
       expect(filesIn(dist, '.md')).toEqual(expected.sort());
     },

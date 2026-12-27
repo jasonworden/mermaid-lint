@@ -44,8 +44,8 @@ The site publishes its pages as plain text, following the
 | [`/_llms-txt/rules.txt`](https://mermaidlint.com/_llms-txt/rules.txt) | Every semantic rule, with an incorrect and a correct example. |
 | [`/_llms-txt/core-api-reference.txt`](https://mermaidlint.com/_llms-txt/core-api-reference.txt) | The `@mermaid-lint/core` API, generated from its types. |
 
-Each page but the home page and the playground also has a Markdown version of
-its own, at its URL with `.md` in place of the last slash: this page's is
+Each docs, rule and API page also has a Markdown version of its own, at its
+URL with `.md` in place of the last slash: this page's is
 `https://mermaidlint.com/docs/ai-tools.md`. **Copy for LLM** under a page's
 title copies that text, and **View as Markdown** opens it.
 
