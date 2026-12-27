@@ -44,7 +44,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   [docs/docs-site-browser-support.md](../docs/docs-site-browser-support.md).
 - **`pnpm docs-site:lint:baseline` flags features outside it** in `.css` files
   and in browser code (`<script>` blocks, `src/playground/`,
-  `src/mermaid-options.ts`, `style-guide-kit/`). It is the one thing ESLint does here
+  `src/mermaid-options.ts`). It is the one thing ESLint does here
   (`eslint.config.mjs`); Biome still lints and formats. In CSS, write a feature
   that a browser can skip as a plain declaration with a one-line
   `eslint-disable-next-line ... -- reason`, and use `@supports` only when the
@@ -323,17 +323,17 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   fills the window. So it has no `starlightRoute`: a component that reads it
   (`Hero`, `SiteTitle`, `Footer`) can't be a sample, and the part to show is a
   component of its own (`ButtonRow`, `Wordmark`, `FooterTree`).
-- **The panels get their theme from `src/style-guide/panel-tokens.ts`.**
-  Starlight and `site.css` set a page's one theme on `:root`; this reads both
-  stylesheets at build time and repeats their `:root` tokens on the panels. A
+- **The app around the samples is
+  [`astro-lookbook`](https://github.com/jasonworden/astro-lookbook)**: the
+  sidebar, toolbar, search, panels and contrast badges. Fix those there and
+  release it, not here. Its Starlight plugin stays last in Starlight's
+  `plugins`, so that it reads the styles the others add.
+- **The panels get their theme from that plugin.** Starlight and `site.css` set
+  a page's one theme on `:root`; the plugin reads both stylesheets at build
+  time and repeats their `:root` tokens on the panels. A
   new token needs nothing. A `:root[data-theme="light"] .thing` rule does not
   reach a panel, so make the colour that differs a token on `:root`.
   `e2e/style-guide.spec.ts` compares the panels with a page of each theme.
-- **`style-guide-kit/` is a copy, so don't edit it.** It is
-  `packages/astro-style-guide-kit` from jasonworden/jasonworden.github.io at
-  `bb753b3`, without its tests and example. Make a change there and copy the
-  files again. Biome and `tsc` skip it; the Baseline lint does not, and its
-  exceptions are in `eslint.config.mjs`. A published package is to replace it.
 
 ## Markdown pages
 

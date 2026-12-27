@@ -1,25 +1,17 @@
 ---
 // The site's shared pieces, drawn with its real CSS and components in both
 // themes. DESIGN.md has the rules; each of its sections is a file in
-// src/style-guide/. The app around them is the style guide kit
-// (style-guide-kit/, a copy: see AGENTS.md).
+// src/style-guide/. The app around them is the
+// astro-lookbook package.
 //
 // Not a Starlight page: the kit fills the window, so there is no header,
-// sidebar or footer, and no `starlightRoute` for a component to read. Starlight's
-// stylesheets are imported by path because its package does not export them.
-import '../../node_modules/@astrojs/starlight/dist/style/layers.css';
-import '../../node_modules/@astrojs/starlight/dist/style/props.css';
-import '../../node_modules/@astrojs/starlight/dist/style/reset.css';
-import '../../node_modules/@astrojs/starlight/dist/style/util.css';
-import '@astrojs/starlight/style/markdown.css';
-import '@fontsource-variable/fredoka';
-import '../styles/site.css';
+// sidebar or footer, and no `starlightRoute` for a component to read.
+// StarlightHead loads Starlight's styles and the site's.
 import '../style-guide/style-guide.css';
 import config from 'virtual:starlight/user-config';
 import { Icon } from '@astrojs/starlight/components';
-import ThemeProvider from '@astrojs/starlight/components/ThemeProvider.astro';
-import { StyleGuide } from 'astro-style-guide-kit';
-import starlightProps from '../../node_modules/@astrojs/starlight/dist/style/props.css?raw';
+import { StyleGuide } from 'astro-lookbook';
+import { StarlightHead } from 'astro-lookbook/starlight/components';
 import ThemeSelect from '../components/ThemeSelect.astro';
 import { newIssue } from '../footer-links';
 import Colour from '../style-guide/Colour.astro';
@@ -27,8 +19,6 @@ import EveryChange from '../style-guide/EveryChange.astro';
 import Links from '../style-guide/Links.astro';
 import Shape from '../style-guide/Shape.astro';
 import Type from '../style-guide/Type.astro';
-import { panelTokens } from '../style-guide/panel-tokens';
-import siteStyles from '../styles/site.css?raw';
 
 const title = 'Style guide';
 const description =
@@ -60,8 +50,7 @@ const social = config.social || [];
     <meta property="og:site_name" content="mermaid-lint" />
     <meta property="og:image" content={card} />
     <meta name="twitter:card" content="summary_large_image" />
-    <ThemeProvider />
-    <style is:inline set:html={panelTokens(starlightProps, siteStyles)}></style>
+    <StarlightHead />
   </head>
   <body>
     <StyleGuide title={title} subtitle="mermaidlint.com" logoHref="/">
