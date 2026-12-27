@@ -247,6 +247,8 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `main`, so it is as wide as the page.
 - **The wave footer is laid out by its own width** (container queries in
   rem): under 45rem one tree is over the other and the site's parts are a row.
+  A tree's branch lights up with its link, because it leads there. The row's
+  dashes only divide it, so they stay green (`e2e/footer.spec.ts`).
 - **Shapes in the logo's colours rise once, then drift**, and the wave drifts
   into place, when the wave footer is first seen (the script in
   `SiteFooter.astro` sets `data-seen`). They are beside the column where there
