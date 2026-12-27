@@ -51,7 +51,7 @@ export function createHandler(
     }
     if (request.method !== 'POST') return mcp.fetch(request);
 
-    const key = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+    const key = clientKey(request.headers.get('CF-Connecting-IP') ?? '');
     const { success } = await env.RATE_LIMITER.limit({ key });
     if (!success) {
       return failure(429, 'Too many requests. Try again in a minute.', {
@@ -75,6 +75,22 @@ export function createHandler(
     const { status, statusText, body } = response;
     return new Response(body, { status, statusText, headers });
   };
+}
+
+/**
+ * What to count a client by: its address, or for IPv6 the /64 network, since
+ * one connection commonly has all of a /64 to pick addresses from.
+ */
+export function clientKey(address: string): string {
+  if (!address.includes(':')) return address;
+  const [head = '', tail] = address.toLowerCase().split('::');
+  const groups = head.split(':').filter(Boolean);
+  if (tail !== undefined) {
+    const last = tail.split(':').filter(Boolean);
+    while (groups.length + last.length < 8) groups.push('0');
+    groups.push(...last);
+  }
+  return `${groups.slice(0, 4).join(':')}::/64`;
 }
 
 /** The body as text, or undefined once it runs past `MAX_BODY_BYTES`. */

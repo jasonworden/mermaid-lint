@@ -103,7 +103,7 @@ describe('searchDocs', () => {
     const long = buildDocs([
       {
         path: '/a.md',
-        markdown: `# A\n\n${'filler '.repeat(200)}needle ${'more '.repeat(200)}`,
+        markdown: `# A\n\n${'unneedled '.repeat(200)}needle ${'more '.repeat(200)}`,
       },
       { path: '/b.md', markdown: '# B\n\nOther.' },
       { path: '/c.md', markdown: '# C\n\nThird.' },

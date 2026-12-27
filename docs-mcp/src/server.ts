@@ -50,7 +50,7 @@ export function createServer(docs: Docs): McpServer {
       return text(
         results.length > 0
           ? results.map(formatResult).join('\n\n')
-          : `Nothing in the docs matches "${query}". Try other words, or get_page with /docs/getting-started.md.`,
+          : `No page stands out for "${query}". Name a tool, rule, flag or config key, or start with get_page: /docs/getting-started.md says what mermaid-lint is and how to run it, and /docs/cli.md lists what it does.`,
       );
     },
   );

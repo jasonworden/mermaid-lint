@@ -72,7 +72,8 @@ these docs, for `https://mcp.mermaidlint.com/mcp`
 setup for users). It holds the built pages and a prebuilt search index, so it
 is deployed with the site: `docs.yml` has a step for it after the Pages
 deploy. That step does nothing until the repository variable
-`DOCS_MCP_DEPLOY` is `true`. To turn it on:
+`DOCS_MCP_DEPLOY` is `true`. The docs name the server's address, so do step 1
+before those pages go live. To turn it on:
 
 1. **Deploy it once by hand**, signed in with `wrangler login`. This creates
    the Worker, its `mcp.mermaidlint.com` DNS record and the certificate:
@@ -82,12 +83,17 @@ deploy. That step does nothing until the repository variable
    pnpm dlx wrangler@4.99.0 deploy --config docs-mcp/wrangler.jsonc
    ```
 
-2. **Let CI's token deploy it.** Give the `CLOUDFLARE_API_TOKEN` secret's token
+2. **Add a WAF rate limiting rule** for the `mcp.mermaidlint.com` host, in the
+   zone's Security rules: block an address over 20 requests in 10 seconds.
+   The Free plan has one such rule per zone. It stops a flood before it
+   reaches the Worker, where even a refused request counts against the
+   account's daily limit (see [Limits](#limits)).
+3. **Let CI's token deploy it.** Give the `CLOUDFLARE_API_TOKEN` secret's token
    the Workers **Editor** role, scoped to the `mermaidlint-docs-mcp` Worker, so
    it cannot change the account's other Workers. (A token that also creates
    the Worker or changes its domain needs Workers **Admin** and
    **Workers Routes: Edit** on the zone.)
-3. **Set the variable**, in GitHub → repo Settings → Secrets and variables →
+4. **Set the variable**, in GitHub → repo Settings → Secrets and variables →
    Actions → Variables: `DOCS_MCP_DEPLOY` = `true`.
 
 To check it, search the live server:
@@ -108,13 +114,14 @@ It is built for the Workers Free plan, which allows a request 10 ms of CPU
 time. A test Worker with the same kind of index took 0.5 ms for a typical
 search and 5 ms for the slowest of 2,600 (2026-12-27); the MCP layer on top
 was only measured locally. The Worker refuses bodies over 32 KB, batches and
-subscriptions, and allows each client address 100 requests a minute.
+subscriptions, and allows each client address (for IPv6, each /64) 60
+requests a minute.
 
 The Free plan also allows **100,000 requests a day for the whole account**,
-shared with its other Workers, `mermaidlint-redirect` among them. A request the
-Worker refuses still counts. If someone floods it, add a WAF rate limiting
-rule for the `mcp.mermaidlint.com` host (the Free plan has one rule per zone):
-that blocks requests before they reach the Worker.
+shared with its other Workers, `mermaidlint-redirect` among them. Past it they
+all fail until the next day. A request the Worker refuses still counts, so its
+own limit slows one client down but does not stop a flood; the WAF rule in the
+setup steps does.
 
 ## Gotcha: the `functions/` directory is reserved
 

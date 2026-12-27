@@ -3,7 +3,12 @@ import {
   StreamableHTTPClientTransport,
 } from '@modelcontextprotocol/client';
 import { describe, expect, it, vi } from 'vitest';
-import { type Env, MAX_BODY_BYTES, createHandler } from '../src/handler.ts';
+import {
+  type Env,
+  MAX_BODY_BYTES,
+  clientKey,
+  createHandler,
+} from '../src/handler.ts';
 import { MAX_QUERY_LENGTH, warmUp } from '../src/server.ts';
 import { docs } from './fixture.ts';
 
@@ -68,11 +73,15 @@ describe('the tools, through an MCP client', () => {
     expect(page.text).not.toContain('# no-self-loop');
   });
 
-  it('says so when nothing matches, without an error', async () => {
-    const { text, isError } = await call('search_docs', { query: 'xyzzy' });
-    expect(text).toContain('Nothing in the docs matches "xyzzy"');
-    expect(isError).toBe(false);
-  });
+  it.each(['xyzzy', 'what is mermaid-lint'])(
+    'says where to start when no page stands out for "%s"',
+    async (query) => {
+      const { text, isError } = await call('search_docs', { query });
+      expect(text).toContain(`No page stands out for "${query}"`);
+      expect(text).toContain('/docs/getting-started.md');
+      expect(isError).toBe(false);
+    },
+  );
 
   it('suggests a page when the path is wrong', async () => {
     const { text, isError } = await call('get_page', {
@@ -104,6 +113,16 @@ describe('the HTTP endpoint', () => {
     expect(limit).toHaveBeenCalledWith({ key: '203.0.113.7' });
     expect(response.status).toBe(429);
     expect(response.headers.get('Retry-After')).toBe('60');
+  });
+
+  it.each([
+    ['203.0.113.7', '203.0.113.7'],
+    ['2001:db8:1:2:3:4:5:6', '2001:db8:1:2::/64'],
+    ['2001:DB8:1:2::9', '2001:db8:1:2::/64'],
+    ['2001:db8::1', '2001:db8:0:0::/64'],
+    ['::1', '0:0:0:0::/64'],
+  ])('counts %s as %s', (address, key) => {
+    expect(clientKey(address)).toBe(key);
   });
 
   it('refuses a body over the limit, whether or not it says its size', async () => {

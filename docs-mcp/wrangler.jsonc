@@ -12,13 +12,14 @@
     { "type": "Text", "globs": ["dist/*.txt"], "fallthrough": true },
     { "type": "Data", "globs": ["dist/*.bin"], "fallthrough": true }
   ],
-  // Per client IP address and Cloudflare location. The namespace id only has
-  // to be unique in the account.
+  // Per client IP address and Cloudflare location. At 60 a minute, one client
+  // cannot use up the 100,000 requests a day that the Free plan gives the
+  // whole account. The namespace id only has to be unique in the account.
   "ratelimits": [
     {
       "name": "RATE_LIMITER",
       "namespace_id": "406",
-      "simple": { "limit": 100, "period": 60 }
+      "simple": { "limit": 60, "period": 60 }
     }
   ],
   "observability": { "enabled": true }

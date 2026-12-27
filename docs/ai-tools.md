@@ -75,7 +75,7 @@ In VS Code, add it to `.vscode/mcp.json`:
 
 It only reads the docs. To check a diagram, use
 [`@mermaid-lint/mcp`](../packages/mcp/README.md), which runs on your machine;
-the two work side by side. Each client address gets about 100 requests a
+the two work side by side. Each client address gets about 60 requests a
 minute.
 
 ## Read these docs from an AI tool

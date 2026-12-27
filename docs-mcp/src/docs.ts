@@ -180,7 +180,10 @@ function snippet(text: string, section: Section, terms: string[]): string {
     .trim();
   if (flat.length <= SNIPPET_LENGTH) return flat;
   const lower = flat.toLowerCase();
-  const found = terms.map((t) => lower.indexOf(t)).filter((at) => at >= 0);
+  // A term is letters, digits, - and _, so it needs no escaping.
+  const found = terms
+    .map((term) => lower.search(new RegExp(`\\b${term}`)))
+    .filter((at) => at >= 0);
   const first = found.length > 0 ? Math.min(...found) : 0;
   const from = Math.max(0, Math.min(first - 80, flat.length - SNIPPET_LENGTH));
   const to = from + SNIPPET_LENGTH;
