@@ -154,3 +154,28 @@ test('the page switch changes the page and leaves the panels alone', async ({
   expect(await ground('.sg-panel[data-theme="light"]')).toBe(before);
   expect(await ground('.sg-panel[data-theme="dark"]')).not.toBe(before);
 });
+
+test("the lines between the sidebar's links stay as they are when a link lights up", async ({
+  page,
+}) => {
+  await open(page, '/style-guide/', 'dark');
+  const link = page.locator('.sample-links').getByRole('link').nth(1);
+  const line = () =>
+    link.evaluate(
+      (el) =>
+        getComputedStyle(el.parentElement as Element, '::before')
+          .borderTopColor,
+    );
+  const colour = () => link.evaluate((el) => getComputedStyle(el).color);
+  const [lineBefore, linkBefore] = [await line(), await colour()];
+  await link.hover();
+  await expect.poll(colour).not.toBe(linkBefore);
+  expect(await line()).toBe(lineBefore);
+  await page.mouse.move(0, 0);
+  await expect.poll(colour).toBe(linkBefore);
+  // By the keyboard, so that it gets its focus ring.
+  await page.locator('.sample-links').getByRole('link').first().focus();
+  await page.keyboard.press('Tab');
+  await expect.poll(colour).not.toBe(linkBefore);
+  expect(await line()).toBe(lineBefore);
+});

@@ -109,7 +109,7 @@
    tab or key with the colour of an icon on it, and the tint under the pointer
    in the header. A colour that differs by theme is a token here, not a
    `:root[data-theme]` rule further down: the style guide shows both themes on
-   one page, and only tokens reach its panels (src/style-guide/panel-tokens.ts). */
+   one page, and only tokens reach its panels. */
 :root {
   --ml-shade: color-mix(in srgb, var(--sl-color-bg-nav), var(--sl-color-bg));
   --ml-fill: var(--sl-color-gray-5);

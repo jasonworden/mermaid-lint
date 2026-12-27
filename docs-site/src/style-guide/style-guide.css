@@ -6,32 +6,10 @@
    kit's: use them only to reach what the page puts inside, and change the
    kit's look with its tokens. The page's own classes start with `sample-`. */
 
+/* The rest are Starlight's, which the kit takes by itself. */
 .sg-theme {
-  --sg-page: var(--sl-color-bg);
-  --sg-text: var(--sl-color-text);
-  --sg-muted: var(--sl-color-gray-3);
-  --sg-heading: var(--sl-color-white);
   --sg-accent: var(--ml-color-link);
-  --sg-on-accent: var(--sl-color-text-invert);
-  --sg-mark: var(--sl-color-text-accent);
-  --sg-fail: var(--sl-color-red-high);
-  --sg-font: var(--__sl-font);
   --sg-font-heading: var(--ml-font-display);
-  --sg-font-code: var(--__sl-font-mono);
-}
-
-/* A panel's text takes the body's colour otherwise, which is the page's. */
-.sg-panel {
-  color: var(--sl-color-text);
-}
-
-/* Holds what a sample positions absolutely, such as a label for screen readers
-   only. Without this it escapes the kit's scroll area and makes the document
-   taller than the window, and a sidebar link then scrolls the toolbar away.
-   The id matches nothing: it lifts this over the kit's reset, as in kit.css.
-   To go once the kit does it. */
-.sg-app .sg-main:not(#sg-raise) {
-  position: relative;
 }
 
 /* ── What fills the kit's slots ─────────────────────────────────────────── */
@@ -58,7 +36,8 @@
 
 /* As the row of the site's parts in the home page's footer on a phone
    (footer.css): each link has a line in front of it, and the clip cuts off the
-   first one of each row, but not a focus ring. */
+   first one of each row, but not a focus ring. The lines keep their colour when
+   a link changes, or they look like part of it. */
 .sample-links {
   display: flex;
   flex-wrap: wrap;
@@ -129,17 +108,9 @@
   color: var(--ml-color-link);
 }
 
-.sample-links li:has(a:focus-visible)::before {
-  border-color: var(--ml-color-link);
-}
-
 @media (hover: hover) {
   :is(.sample-links, .sample-end) a:hover {
     color: var(--ml-color-link);
-  }
-
-  .sample-links li:has(a:hover)::before {
-    border-color: var(--ml-color-link);
   }
 }
 
