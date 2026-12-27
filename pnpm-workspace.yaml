@@ -1,6 +1,7 @@
 packages:
   - "packages/*"
   - "docs-site"
+  - "docs-mcp"
   - "docs-site/style-guide-kit"
 
 # Stop a stale node_modules from surfacing as unrelated test failures.

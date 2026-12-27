@@ -25,6 +25,7 @@ export default defineConfig({
     include: [
       'packages/*/test/**/*.test.ts',
       'docs-site/test/**/*.test.ts',
+      'docs-mcp/test/**/*.test.ts',
       'scripts/*.test.mjs',
     ],
     exclude: ['packages/jest/**'],

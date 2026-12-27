@@ -1,0 +1,17 @@
+{
+  "name": "mermaid-lint-docs-mcp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "docs-mcp:build": "node src/build.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.5.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.5.0",
+    "@types/node": "catalog:",
+    "github-slugger": "2.0.0"
+  }
+}

@@ -64,6 +64,26 @@ for Markdown. The Prettier plugin formats rather than lints:
 it is handed each fence's body by Prettier's own Markdown printer and calls
 core's formatter, never the lint adapter.
 
+**`docs-mcp/` is not a package either.** It is a private Cloudflare Worker,
+the remote MCP server for these docs at `https://mcp.mermaidlint.com/mcp`
+(`search_docs`, `get_page`). It has nothing to do with `@mermaid-lint/mcp`,
+the local server that checks diagrams.
+
+- `pnpm docs-mcp:build` reads every page's Markdown version from
+  `docs-site/dist` and writes the pages and a keyword index to
+  `docs-mcp/dist`, which wrangler bundles. All scoring happens there
+  (`build-index.ts`); the Worker only adds weights up (`docs.ts`). Both split
+  words with `tokenize.ts`.
+- **A request has 10 ms of CPU** (Workers Free plan). Slow first runs happen
+  at startup instead (`worker.ts`), where Workers allow no I/O, timers or
+  random values. It is public, so anything that lets one request cost more
+  than one search is refused in `handler.ts`.
+- `test/built-docs.test.ts` holds real questions to the pages that should
+  answer them. When a docs change fails it, fix the page's title and headings
+  first; change the weights only if the page is right.
+- CI builds it and starts it in the Workers runtime on every PR. Deploys are in
+  [docs/cloudflare-docs-setup.md](docs/cloudflare-docs-setup.md#the-docs-mcp-server).
+
 ### Core source map (`packages/core/src/`)
 
 - `extract.ts` / `fences.ts` — find Mermaid fenced blocks (CommonMark fences).
@@ -327,7 +347,9 @@ CI (`.github/workflows/ci.yml`) has four jobs plus a gate and a deploy:
   actionlint + zizmor, build, `lint:mermaid`, and the docs site step
   (build, then type-check, because the build generates the types the check
   needs; then the Cloudflare safety check, and `docs-site/test/built-site.test.ts`,
-  which needs the built site and so runs nowhere else), then the playground's
+  which needs the built site and so runs nowhere else), then the docs MCP
+  server (`docs-mcp/`: type-check, tests, build, and one search in the Workers
+  runtime), then the playground's
   Playwright tests (`pnpm docs-site:e2e`) against that build. Each step runs even if
   an earlier one failed
   (`if: !cancelled() && steps.setup.outcome == 'success'`); `lint:mermaid` and
