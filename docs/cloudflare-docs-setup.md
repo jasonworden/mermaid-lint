@@ -64,6 +64,65 @@ A `success` there means wrangler uploaded the docs. If `CI` failed, the job is
 skipped and the site keeps the last good deploy. To confirm the new site is
 live, open `https://mermaidlint.com/`, `/docs/cli/` and `/api/`.
 
+## The docs MCP server
+
+[`docs-mcp/`](../docs-mcp) is a Cloudflare Worker that lets an agent search
+these docs, for `https://mcp.mermaidlint.com/mcp`
+([Use with AI tools](ai-tools.md#search-these-docs-from-an-ai-tool) has the
+setup for users). It holds the built pages and a prebuilt search index, so it
+is deployed with the site: `docs.yml` has a step for it after the Pages
+deploy. That step does nothing until the repository variable
+`DOCS_MCP_DEPLOY` is `true`. The docs name the server's address, so do step 1
+before those pages go live. To turn it on:
+
+1. **Deploy it once by hand**, signed in with `wrangler login`. This creates
+   the Worker, its `mcp.mermaidlint.com` DNS record and the certificate:
+
+   ```sh
+   pnpm -r build && pnpm docs-site:build && pnpm docs-mcp:build
+   pnpm dlx wrangler@4.99.0 deploy --config docs-mcp/wrangler.jsonc
+   ```
+
+2. **Add a WAF rate limiting rule** for the `mcp.mermaidlint.com` host, in the
+   zone's Security rules: block an address over 20 requests in 10 seconds.
+   The Free plan has one such rule per zone. It stops a flood before it
+   reaches the Worker, where even a refused request counts against the
+   account's daily limit (see [Limits](#limits)).
+3. **Let CI's token deploy it.** Give the `CLOUDFLARE_API_TOKEN` secret's token
+   the Workers **Editor** role, scoped to the `mermaidlint-docs-mcp` Worker, so
+   it cannot change the account's other Workers. (A token that also creates
+   the Worker or changes its domain needs Workers **Admin** and
+   **Workers Routes: Edit** on the zone.)
+4. **Set the variable**, in GitHub → repo Settings → Secrets and variables →
+   Actions → Variables: `DOCS_MCP_DEPLOY` = `true`.
+
+To check it, search the live server:
+
+```sh
+curl -s https://mcp.mermaidlint.com/mcp \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_docs","arguments":{"query":"configure vitest"}}}'
+```
+
+To take it down, unset the variable and run
+`pnpm dlx wrangler@4.99.0 delete --config docs-mcp/wrangler.jsonc`.
+
+### Limits
+
+It is built for the Workers Free plan, which allows a request 10 ms of CPU
+time. On Cloudflare a typical call takes 1 ms, and the slowest of 148, over three
+fresh deploys, took 2.7 ms (2026-12-27). An earlier version on the MCP SDK took
+up to 27 ms, so `docs-mcp/src/server.ts` speaks the protocol itself. The Worker
+refuses bodies over 32 KB and batches, and allows each client address (for
+IPv6, each /64) 60 requests a minute.
+
+The Free plan also allows **100,000 requests a day for the whole account**,
+shared with its other Workers, `mermaidlint-redirect` among them. Past it they
+all fail until the next day. A request the Worker refuses still counts, so its
+own limit slows one client down but does not stop a flood; the WAF rule in the
+setup steps does.
+
 ## Gotcha: the `functions/` directory is reserved
 
 Cloudflare Pages treats a **top-level `functions/` directory** as

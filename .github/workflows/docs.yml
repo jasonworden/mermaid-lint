@@ -60,3 +60,16 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm dlx wrangler@4.99.0 pages deploy docs-site/dist --project-name mermaid-lint-docs --branch main
+
+      # The docs MCP server (docs-mcp/, mcp.mermaidlint.com) holds a copy of
+      # the pages above, so it goes out with them. Off until the repository
+      # variable is set: see "The docs MCP server" in
+      # docs/cloudflare-docs-setup.md.
+      - name: Deploy the docs MCP server
+        if: ${{ vars.DOCS_MCP_DEPLOY == 'true' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          pnpm docs-mcp:build
+          pnpm dlx wrangler@4.99.0 deploy --config docs-mcp/wrangler.jsonc

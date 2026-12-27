@@ -1,8 +1,8 @@
 # Use with AI tools
 
-mermaid-lint works with AI coding agents in three ways: an agent can set it
-up in a repository, lint the diagrams it writes, and read these docs as plain
-text.
+mermaid-lint works with AI coding agents in four ways: an agent can set it
+up in a repository, lint the diagrams it writes, search these docs, and read
+them as plain text.
 
 ## Have an agent add mermaid-lint to a repository
 
@@ -29,6 +29,55 @@ claude mcp add mermaid-lint -- npx -y @mermaid-lint/mcp
 The [MCP server page](../packages/mcp/README.md#setup) has the setup for
 Cursor, VS Code and other clients.
 
+## Search these docs from an AI tool
+
+`https://mcp.mermaidlint.com/mcp` is a remote MCP server for these docs. An
+agent asks it "how do I configure mermaid-lint for vitest" and gets the pages
+that answer, without loading the whole site. It is public and read-only, with
+nothing to install and no sign-in.
+
+| Tool | What it does |
+|---|---|
+| `search_docs` | Finds pages by keyword: a tool, a rule, a flag or a config key. Returns up to 8, each with the section that matched and an extract. |
+| `get_page` | Returns one page as Markdown, by the path a search gave or its URL. |
+
+In Claude Code:
+
+```bash
+claude mcp add --transport http mermaid-lint-docs https://mcp.mermaidlint.com/mcp
+```
+
+In Cursor, add it to `.cursor/mcp.json` in the project, or to
+`~/.cursor/mcp.json` for every project:
+
+```json
+{
+  "mcpServers": {
+    "mermaid-lint-docs": {
+      "url": "https://mcp.mermaidlint.com/mcp"
+    }
+  }
+}
+```
+
+In VS Code, add it to `.vscode/mcp.json`:
+
+```json
+{
+  "servers": {
+    "mermaid-lint-docs": {
+      "type": "http",
+      "url": "https://mcp.mermaidlint.com/mcp"
+    }
+  }
+}
+```
+
+It only reads the docs. To check a diagram, use
+[`@mermaid-lint/mcp`](../packages/mcp/README.md), which runs on your machine;
+the two work side by side. Each client address gets about 60 requests a
+minute.
+
 ## Read these docs from an AI tool
 
 The site publishes its pages as plain text, following the
@@ -54,6 +103,6 @@ task needs. Each response from the site also carries a
 `Link: </llms.txt>; rel="llms-txt"` header, so a tool that fetches any page
 can find the index.
 
-A docs search server for agents and a question box on this site are planned.
+A question box on this site is planned.
 [Issue #408](https://github.com/jasonworden/mermaid-lint/issues/408) tracks
-them.
+it.

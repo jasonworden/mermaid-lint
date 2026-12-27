@@ -169,6 +169,26 @@ jobs:
           node scripts/check-docs-cloudflare-safe.mjs docs-site/dist
           pnpm vitest run docs-site/test/built-site.test.ts
 
+      # The docs MCP server (docs-mcp/) over the pages built above. The last
+      # part starts it in the Workers runtime and searches: that runtime
+      # refuses at startup things Node allows, which neither the tests nor
+      # `wrangler deploy --dry-run` would show. Nothing is deployed.
+      - name: Docs MCP server
+        if: ${{ !cancelled() && steps.docs.outcome == 'success' }}
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          pnpm exec tsc --noEmit -p docs-mcp
+          pnpm vitest run docs-mcp
+          pnpm docs-mcp:build
+          pnpm dlx wrangler@4.99.0 dev --config docs-mcp/wrangler.jsonc --port 8787 &
+          curl --silent --show-error --fail --max-time 10 \
+            --retry 30 --retry-delay 1 --retry-connrefused \
+            --header 'Content-Type: application/json' \
+            --header 'Accept: application/json, text/event-stream' \
+            --data '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_docs","arguments":{"query":"configure vitest"}}}' \
+            http://localhost:8787/mcp | grep 'path: /docs/integrations/vitest.md'
+
       # The playground in a real browser, against the site built above: the
       # one place that checks core's browser entry, bundled with mermaid 13 by
       # Vite, gives the findings its Node entry does. Skipped for a change

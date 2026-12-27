@@ -54,6 +54,7 @@ describe('ci-scope', () => {
       'packages/vscode/CHANGELOG.md',
       'packages/vscode/media/demo-mmd.png',
       'docs-site/src/components/Playground.astro',
+      'docs-mcp/src/worker.ts',
       'brand/mark-512.png',
       'LICENSE',
       '.github/FUNDING.yml',

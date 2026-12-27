@@ -26,6 +26,9 @@ playwright-report/
 blob-report/
 playwright/.cache/
 
+# wrangler dev state (docs-mcp/)
+.wrangler/
+
 # Agent and local tooling
 .claude/settings.local.json
 CLAUDE.local.md

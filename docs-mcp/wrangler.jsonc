@@ -1,0 +1,26 @@
+// The Worker behind mcp.mermaidlint.com. Setup and deploys are in
+// docs/cloudflare-docs-setup.md; `pnpm docs-mcp:build` writes dist/ first.
+{
+  "name": "mermaidlint-docs-mcp",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-05-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // `wrangler deploy` creates the DNS record and certificate for it.
+  "routes": [{ "pattern": "mcp.mermaidlint.com", "custom_domain": true }],
+  "rules": [
+    { "type": "Text", "globs": ["dist/*.txt"], "fallthrough": true },
+    { "type": "Data", "globs": ["dist/*.bin"], "fallthrough": true }
+  ],
+  // Per client IP address and Cloudflare location. At 60 a minute, one client
+  // cannot use up the 100,000 requests a day that the Free plan gives the
+  // whole account. The namespace id only has to be unique in the account.
+  "ratelimits": [
+    {
+      "name": "RATE_LIMITER",
+      "namespace_id": "406",
+      "simple": { "limit": 60, "period": 60 }
+    }
+  ],
+  "observability": { "enabled": true }
+}

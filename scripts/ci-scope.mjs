@@ -59,13 +59,13 @@ const NOT_PACKED = [
 const FIXTURES =
   /^(packages\/[^/]+\/(test|e2e)\/|packages\/vscode\/demo\/|scripts\/)/;
 
-const DOCS_DIRS = /^(docs|docs-site|brand)\//;
+const DOCS_DIRS = /^(docs|docs-site|docs-mcp|brand)\//;
 const DOCS_FILES = /\.(md|png|svg|gif|jpe?g|webp)$/;
 const DOCS_NAMED = new Set(['LICENSE', '.github/FUNDING.yml']);
 
 /**
- * Prose, pictures and the docs site: what `quality` (the site build, the
- * repo's own diagrams, spelling) and the docs tests on one Node check in
+ * Prose, pictures, the docs site and its MCP server: what `quality` (the site
+ * build, the repo's own diagrams, spelling) and the docs tests on one Node check in
  * full. No other Node line, and no other OS, reads them differently.
  * @param {string} path
  */
