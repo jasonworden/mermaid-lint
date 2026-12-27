@@ -1,0 +1,91 @@
+---
+// DESIGN.md's "Every change" section: what to check, whatever changed.
+import { LinkButton } from '@astrojs/starlight/components';
+import { Group, Story } from 'astro-style-guide-kit';
+import ButtonRow from '../components/ButtonRow.astro';
+import Swatches from './Swatches.astro';
+
+const raised = '--sl-color-bg-nav';
+const pairs = [
+  {
+    name: 'Ink',
+    token: '--sl-color-white',
+    use: 'Text on a raised panel.',
+    bg: raised,
+    min: 4.5,
+  },
+  {
+    name: 'Text',
+    token: '--sl-color-text',
+    use: 'Text on a raised panel.',
+    bg: raised,
+    min: 4.5,
+  },
+  {
+    name: 'Link',
+    token: '--ml-color-link',
+    use: 'A link under the pointer, on a raised panel.',
+    bg: raised,
+    min: 4.5,
+  },
+  {
+    name: 'Control',
+    token: '--ml-color-control',
+    use: 'The edge of a control on a raised panel.',
+    bg: raised,
+    min: 3,
+    level: 'Graphics',
+  },
+  {
+    name: 'Icon',
+    token: '--sl-color-gray-2',
+    use: 'An icon in the header.',
+    bg: raised,
+    min: 3,
+    level: 'Graphics',
+  },
+];
+---
+
+<Group title="Every change">
+  <Story title="Hover and focus">
+    <p slot="note">
+      Whatever changes on hover also changes on keyboard focus, with a visible ring. Tab through these
+      to see it. New hover styles go in <code>@media (hover: hover)</code>, so a tap does not leave them
+      lit.
+    </p>
+    <div class="sample-stack">
+      <ul class="sample-title-links" role="list">
+        <li><a href="/docs/getting-started/">Getting started</a></li>
+      </ul>
+      <ButtonRow>
+        <LinkButton href="/playground/" variant="secondary">Try it</LinkButton>
+      </ButtonRow>
+    </div>
+  </Story>
+
+  <Story title="Contrast">
+    <p slot="note">
+      Text is at least 4.5:1 against its ground. Icons that carry meaning and the edges of controls are
+      3:1. These are on a raised panel; <a href="#roles">Roles</a> has the page’s own ground.
+    </p>
+    <Swatches swatches={pairs} />
+  </Story>
+
+  <Story title="Before you merge" plain>
+    <ul class="sample-rules" role="list">
+      <li>
+        <h4>Motion stops under <code>prefers-reduced-motion</code></h4>
+        <p>Turn the setting on and look again: everything is in its place, and nothing moves.</p>
+      </li>
+      <li>
+        <h4>Whatever scrolls can be scrolled by keyboard</h4>
+        <p>A table wider than its column is a tab stop.</p>
+      </li>
+      <li>
+        <h4>Both themes, at 1280px and 375px wide</h4>
+        <p>The accessibility tests check text in both themes. They do not check that it looks right.</p>
+      </li>
+    </ul>
+  </Story>
+</Group>

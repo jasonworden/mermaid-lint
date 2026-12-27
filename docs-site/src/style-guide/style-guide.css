@@ -1,0 +1,277 @@
+/* The style guide (src/pages/style-guide.astro): the kit's colours and fonts,
+   what fills its slots, and how the samples are laid out. The samples
+   themselves are drawn by the site's own CSS.
+
+   Outside every layer, so it wins over Starlight's. `sg-` classes are the
+   kit's: use them only to reach what the page puts inside, and change the
+   kit's look with its tokens. The page's own classes start with `sample-`. */
+
+.sg-theme {
+  --sg-page: var(--sl-color-bg);
+  --sg-text: var(--sl-color-text);
+  --sg-muted: var(--sl-color-gray-3);
+  --sg-heading: var(--sl-color-white);
+  --sg-accent: var(--ml-color-link);
+  --sg-on-accent: var(--sl-color-text-invert);
+  --sg-mark: var(--sl-color-text-accent);
+  --sg-fail: var(--sl-color-red-high);
+  --sg-font: var(--__sl-font);
+  --sg-font-heading: var(--ml-font-display);
+  --sg-font-code: var(--__sl-font-mono);
+}
+
+/* A panel's text takes the body's colour otherwise, which is the page's. */
+.sg-panel {
+  color: var(--sl-color-text);
+}
+
+/* ── What fills the kit's slots ─────────────────────────────────────────── */
+
+.sg-logo img {
+  display: block;
+  width: 2rem;
+  height: 2rem;
+}
+
+.sample-page-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--sl-color-gray-3);
+  font-size: var(--sl-text-xs);
+  cursor: pointer;
+}
+
+.sample-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--sl-text-sm);
+}
+
+.sample-links a {
+  color: var(--sl-color-gray-3);
+  text-decoration: none;
+}
+
+.sample-links a:focus-visible {
+  outline: 2px solid var(--ml-color-link);
+  outline-offset: 2px;
+  color: var(--sl-color-white);
+}
+
+@media (hover: hover) {
+  .sample-links a:hover {
+    color: var(--sl-color-white);
+  }
+}
+
+/* ── Text outside the samples: the introduction, notes and rules ────────── */
+
+.sample-lede {
+  max-width: 40em;
+  margin-top: 1rem;
+}
+
+.sample-title {
+  color: var(--sl-color-white);
+  font-size: var(--sl-text-h1);
+  line-height: var(--sl-line-height-headings);
+}
+
+:is(.sample-lede, .sg-note, .sample-rules) a {
+  color: inherit;
+  text-decoration: underline 1px currentcolor;
+  text-underline-offset: 0.18em;
+}
+
+:is(.sample-lede, .sg-note, .sample-rules) a:focus-visible {
+  outline: 2px solid var(--ml-color-link);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  :is(.sample-lede, .sg-note, .sample-rules) a:hover {
+    text-decoration-color: var(--ml-color-link);
+    text-decoration-thickness: 2px;
+  }
+}
+
+.sample-rules {
+  display: grid;
+  gap: 1rem;
+  max-width: 48rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sample-rules h4 {
+  color: var(--sl-color-white);
+  font-size: var(--sl-text-base);
+  font-weight: 600;
+}
+
+/* ── How samples are laid out ───────────────────────────────────────────── */
+
+.sample-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.sample-caption {
+  color: var(--sl-color-gray-3);
+  font-size: var(--sl-text-sm);
+}
+
+.sample-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sample-swatches li {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  gap: 0 0.875rem;
+  align-items: start;
+}
+
+.sample-chip {
+  width: 3rem;
+  height: 3rem;
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 0.75rem;
+}
+
+.sample-swatch-name {
+  color: var(--sl-color-white);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.sample-swatch-token {
+  color: var(--sl-color-gray-3);
+  font-size: var(--sl-text-xs);
+  overflow-wrap: anywhere;
+}
+
+.sample-swatch-use {
+  color: var(--sl-color-text);
+  font-size: var(--sl-text-sm);
+  line-height: 1.5;
+}
+
+/* The home page's footer, without the room it leaves above itself. */
+.site-footer.sample-footer {
+  z-index: auto;
+  margin-top: 0;
+  border-radius: 1rem;
+}
+
+/* Only its tokens: a list on the page's own ground. */
+.site-footer.sample-footer-tokens {
+  z-index: auto;
+  margin-top: 1.5rem;
+  background: none;
+  color: inherit;
+}
+
+/* ── Links ──────────────────────────────────────────────────────────────── */
+
+.sample-title-links {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sample-title-links a,
+.sample-onward {
+  color: var(--sl-color-white);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sample-onward {
+  color: var(--sl-color-text);
+}
+
+.sample-title-links a::after {
+  content: " →" / "";
+}
+
+:is(.sample-title-links a, .sample-onward):focus-visible {
+  outline: 2px solid var(--ml-color-link);
+  outline-offset: 2px;
+  color: var(--ml-color-link);
+}
+
+@media (hover: hover) {
+  :is(.sample-title-links a, .sample-onward):hover {
+    color: var(--ml-color-link);
+  }
+}
+
+/* The header's right side, on the header's colour. */
+.sample-header {
+  display: flex;
+  overflow-x: auto;
+  border: 1px solid var(--sl-color-hairline);
+  background: var(--sl-color-bg-nav);
+}
+
+.sample-header .social-icons {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+@media (max-width: 49.99rem) {
+  .sample-header {
+    padding: 0.75rem;
+  }
+}
+
+/* As wide as the sidebar, whose rows run from edge to edge. */
+.sample-sidebar {
+  max-width: var(--sl-sidebar-width);
+  padding-inline: var(--sl-sidebar-pad-x);
+  border: 1px solid var(--sl-color-hairline);
+}
+
+/* ── Type ───────────────────────────────────────────────────────────────── */
+
+.sample-type {
+  display: grid;
+  gap: 0.25rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--sl-color-hairline);
+}
+
+.sample-type:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.sample-display {
+  color: var(--sl-color-white);
+  font-family: var(--ml-font-display);
+  font-weight: 600;
+  line-height: var(--sl-line-height-headings);
+}
+
+/* ── Shape ──────────────────────────────────────────────────────────────── */
+
+/* Its room above is for the section before it on the home page. */
+.sg-panel div.further {
+  margin-top: 0;
+}

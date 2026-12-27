@@ -1,0 +1,93 @@
+---
+// DESIGN.md's Links section, a story for each kind.
+import { LinkButton } from '@astrojs/starlight/components';
+import SidebarSublist from '@astrojs/starlight/components/SidebarSublist.astro';
+import type { StarlightRouteData } from '@astrojs/starlight/route-data';
+import { Group, Story } from 'astro-style-guide-kit';
+import ButtonRow from '../components/ButtonRow.astro';
+import SocialIcons from '../components/SocialIcons.astro';
+
+const link = (label: string, href: string, isCurrent = false) => ({
+  type: 'link' as const,
+  label,
+  href,
+  isCurrent,
+  badge: undefined,
+  attrs: {},
+});
+const sidebar: StarlightRouteData['sidebar'] = [
+  {
+    type: 'group',
+    label: 'Start here',
+    collapsed: false,
+    badge: undefined,
+    entries: [
+      link('Getting started', '/docs/getting-started/', true),
+      link('CLI', '/docs/cli/'),
+      link('Diagram types', '/docs/diagram-types/'),
+    ],
+  },
+];
+---
+
+<Group title="Links">
+  <Story title="In text">
+    <p slot="note">
+      In a sentence, a card’s text or a short list: the text’s colour with a thin underline, which
+      turns pink and thicker under the pointer. Always underlined, because its colour does not mark it.
+    </p>
+    <div class="sl-markdown-content">
+      <p>
+        mermaid-lint checks every diagram with mermaid.js itself. See{' '}
+        <a href="/docs/getting-started/">how to get started</a>, or{' '}
+        <a href="/rules/">browse the rules</a>.
+      </p>
+    </div>
+  </Story>
+
+  <Story title="Title links">
+    <p slot="note">
+      In a list of pages or posts, where every item is a link: ink, then pink under the pointer or with
+      focus, and never underlined. So each needs another sign that it is a link, such as an arrow or a
+      card around it. In a <a href="#post-cards">card</a>, the border turns pink too.
+    </p>
+    <ul class="sample-title-links" role="list">
+      <li><a href="/docs/cli/">CLI</a></li>
+      <li><a href="/docs/diagram-types/">Diagram types</a></li>
+      <li><a href="/rules/">Rules</a></li>
+    </ul>
+  </Story>
+
+  <Story title="Onward links">
+    <p slot="note">
+      One link beside a section’s heading: the text’s colour, semibold, with an arrow. This one is
+      from <a href="#post-cards">Post cards</a>.
+    </p>
+    <a class="sample-onward" href="https://jasonworden.com/blog/" target="_blank" rel="noopener"
+      >All posts <span aria-hidden="true">→</span></a
+    >
+  </Story>
+
+  <Story title="Navigation links">
+    <p slot="note">
+      In the header, sidebar and footers: grey at rest, and ink or pink under the pointer, some with
+      a tint. Playground alone is accent. The header’s links are buttons on a phone, in its menu.
+    </p>
+    <div class="sample-stack">
+      <header class="header sample-header">
+        <div class="right-group sl-flex">
+          <div class="social-icons"><SocialIcons /></div>
+        </div>
+      </header>
+      <div class="sidebar-content sample-sidebar"><SidebarSublist sublist={sidebar} /></div>
+    </div>
+  </Story>
+
+  <Story title="Buttons">
+    <p slot="note">A pill, for an action. One in a group is filled with the accent.</p>
+    <ButtonRow>
+      <LinkButton href="/docs/getting-started/" icon="right-arrow">Go to docs</LinkButton>
+      <LinkButton href="/playground/" variant="secondary">Try it</LinkButton>
+    </ButtonRow>
+  </Story>
+</Group>

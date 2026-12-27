@@ -1,0 +1,58 @@
+---
+// The name as a wordmark: the display font, and the hyphen drawn as a short
+// orange edge between the two words. In the header (SiteTitle.astro) and the
+// style guide.
+import '@fontsource-variable/fredoka';
+
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+const hyphen = title.indexOf('-');
+const [first, second] =
+  hyphen === -1
+    ? [title, '']
+    : [title.slice(0, hyphen), title.slice(hyphen + 1)];
+---
+
+<span class="wordmark" translate="no"
+  >{first}{second && <span class="edge">-</span>}<span class="second">{second}</span></span
+>
+
+<style>
+  @layer starlight.core {
+    .wordmark {
+      overflow: hidden;
+      font-family: var(--ml-font-display);
+      font-size: calc(var(--sl-text-h4) * 1.12);
+      font-weight: 600;
+      letter-spacing: 0.005em;
+      color: var(--sl-color-white);
+    }
+    .second {
+      color: var(--sl-color-text-accent);
+    }
+    /* The hyphen stays in the text; a rounded bar is drawn over it. */
+    .edge {
+      display: inline-block;
+      width: 0.5em;
+      margin-inline: 0.09em;
+      height: 0.17em;
+      border-radius: 999px;
+      background: #f08c00;
+      color: transparent;
+      vertical-align: 0.24em;
+      overflow: hidden;
+      user-select: all;
+    }
+    :global(a:hover) .edge {
+      width: 0.8em;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .edge {
+        transition: width 0.2s ease;
+      }
+    }
+  }
+</style>

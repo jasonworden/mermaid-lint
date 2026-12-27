@@ -454,6 +454,48 @@ describe('mermaid code blocks', () => {
   });
 });
 
+describe('style guide', () => {
+  const page = () =>
+    readFileSync(join(dist, 'style-guide', 'index.html'), 'utf8');
+  const design = readFileSync(
+    fileURLToPath(new URL('../DESIGN.md', import.meta.url)),
+    'utf8',
+  );
+
+  it.skipIf(!built)("has a group for each of DESIGN.md's sections", () => {
+    const sections = [...design.matchAll(/^## (.+)$/gm)].map(([, h]) => h);
+    const groups = [...page().matchAll(/<div data-sg-group="([^"]+)"/g)].map(
+      ([, title]) => title,
+    );
+    expect(groups).toEqual(sections);
+  });
+
+  it.skipIf(!built)("shows each colour in DESIGN.md's table", () => {
+    const html = page();
+    const colour = design.split('\n## ')[1] ?? '';
+    const tokens = colour.match(/--(?:sl|ml)-[\w-]+/g) ?? [];
+    expect(tokens.length).toBeGreaterThan(5);
+    for (const token of tokens)
+      expect(html.includes(`data-hex="${token}"`), token).toBe(true);
+  });
+
+  it.skipIf(!built)("has a story for each kind in DESIGN.md's links", () => {
+    const links = design.split('\n## ')[2] ?? '';
+    const kinds = [...links.matchAll(/^\| (\w[\w ]*?) +\|/gm)]
+      .map(([, kind]) => kind)
+      .filter((kind) => kind !== 'Kind');
+    const stories = [...page().matchAll(/data-sg-story="([^"]+)"/g)].map(
+      ([, title]) => title,
+    );
+    expect(kinds.length).toBeGreaterThan(3);
+    for (const kind of kinds)
+      expect(
+        stories.some((title) => title?.startsWith(kind ?? '')),
+        kind,
+      ).toBe(true);
+  });
+});
+
 describe('llms.txt', () => {
   const read = (file: string) => readFileSync(join(dist, file), 'utf8');
 
@@ -592,6 +634,8 @@ describe('AI discovery', () => {
     () => {
       for (const file of htmlFiles()) {
         if (file.endsWith('404.html')) continue;
+        // It has the style guide kit's own header.
+        if (file === join(dist, 'style-guide', 'index.html')) continue;
         expect(readFileSync(file, 'utf8'), file).toMatch(
           /<a href="\/docs\/ai-tools\/#read-these-docs-from-an-ai-tool"[^>]*class="header-button llms-link/,
         );

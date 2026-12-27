@@ -6,6 +6,7 @@
 // dotted backdrop, and a drawing in the diagram shapes and colours of the
 // favicon. The site's logo itself is not used or redrawn here.
 import { LinkButton } from '@astrojs/starlight/components';
+import ButtonRow from './ButtonRow.astro';
 
 const { data } = Astro.locals.starlightRoute.entry;
 const { title = data.title, tagline, actions = [] } = data.hero || {};
@@ -35,7 +36,7 @@ const external = announcement ? /^https?:/.test(announcement.link) : false;
     {tagline && <div class="tagline" set:html={tagline} />}
     {
       actions.length > 0 && (
-        <div class="actions">
+        <ButtonRow>
           {actions.map(
             ({ attrs: { class: className, ...attrs } = {}, icon, link: href, text, variant }) => (
               <LinkButton {href} {variant} icon={icon?.name} class:list={[className]} {...attrs}>
@@ -44,7 +45,7 @@ const external = announcement ? /^https?:/.test(announcement.link) : false;
               </LinkButton>
             ),
           )}
-        </div>
+        </ButtonRow>
       )
     }
   </div>
@@ -213,41 +214,6 @@ const external = announcement ? /^https?:/.test(announcement.link) : false;
     font-size: clamp(var(--sl-text-base), calc(0.0625rem + 2vw), var(--sl-text-xl));
     color: var(--sl-color-gray-2);
   }
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.75rem 1rem;
-    margin-top: 0.5rem;
-  }
-  /* Starlight's buttons, set in the display font like the headline. Their
-     own styles are in a layer, so these win without extra weight. */
-  .actions :global(.sl-link-button) {
-    font-family: var(--ml-font-display);
-    font-size: var(--sl-text-lg);
-    font-weight: 600;
-    letter-spacing: 0.01em;
-    padding: 0.7rem 1.4rem;
-    border-width: 2px;
-  }
-  /* The outline buttons get the page background, so the hero's dot grid
-     doesn't show through them. */
-  .actions :global(.sl-link-button.secondary) {
-    border-color: var(--sl-color-gray-4);
-    background-color: var(--sl-color-bg);
-  }
-  .actions :global(.sl-link-button.secondary:hover) {
-    border-color: var(--sl-color-white);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .actions :global(.sl-link-button) {
-      transition: transform 0.15s ease;
-    }
-    .actions :global(.sl-link-button:hover) {
-      transform: translateY(-2px);
-    }
-  }
-
   .art {
     width: min(78%, 21rem);
     height: auto;
@@ -332,9 +298,6 @@ const external = announcement ? /^https?:/.test(announcement.link) : false;
     .copy {
       align-items: flex-start;
       text-align: start;
-    }
-    .actions {
-      justify-content: flex-start;
     }
     .art {
       width: min(100%, 27rem);

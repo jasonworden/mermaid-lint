@@ -1,0 +1,73 @@
+---
+// DESIGN.md's Type section.
+import { Group, Story } from 'astro-style-guide-kit';
+import Wordmark from '../components/Wordmark.astro';
+
+const display = [
+  { use: 'A page’s title', size: '--sl-text-h1', text: 'Getting started' },
+  {
+    use: 'A section heading on the home page',
+    size: '--sl-text-h2',
+    text: 'Further reading',
+  },
+  { use: 'A card’s title', size: '--sl-text-h4', text: 'Integrations' },
+];
+---
+
+<Group title="Type">
+  <Story title="Fredoka">
+    <p slot="note">
+      <code>--ml-font-display</code>, for the wordmark, each page’s title, the names in the footers’
+      trees, and the home page’s section headings, card titles, lead post, tabs and buttons. This
+      style guide’s own headings use it too.
+    </p>
+    <div class="sample-stack">
+      <div class="sample-type">
+        <p><Wordmark title="mermaid-lint" /></p>
+        <p class="sample-caption">The wordmark</p>
+      </div>
+      {
+        display.map(({ use, size, text }) => (
+          <div class="sample-type">
+            <p class="sample-display" style={`font-size: var(${size})`}>
+              {text}
+            </p>
+            <p class="sample-caption">
+              {use}, <code>{size}</code>
+            </p>
+          </div>
+        ))
+      }
+    </div>
+  </Story>
+
+  <Story title="Body font">
+    <p slot="note">
+      Starlight’s, the reader’s own system font. Text, and headings inside a docs page, stay in it,
+      because it scans better.
+    </p>
+    <div class="sl-markdown-content">
+      <h4>Which mermaid decides</h4>
+      <p>
+        The bundled mermaid gives the verdict and the position. Set <code>"mermaid": "project"</code> to
+        lint with your project’s own version instead.
+      </p>
+    </div>
+  </Story>
+
+  <Story title="Line length">
+    <p slot="note">
+      Running text on the home page stops at 48rem. Cards and the demo may fill the page’s 67.5rem, in
+      columns.
+    </p>
+    <div data-has-hero>
+      <div class="sl-markdown-content">
+        <p>
+          A Mermaid diagram with a typo still looks fine in review. The mistake shows up later, as a red
+          error box where the picture should be. mermaid-lint reads every diagram in your Markdown before
+          it is published, says which line is wrong and why, and fixes the common mistakes for you.
+        </p>
+      </div>
+    </div>
+  </Story>
+</Group>

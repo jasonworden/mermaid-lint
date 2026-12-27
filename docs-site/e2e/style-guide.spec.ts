@@ -1,0 +1,118 @@
+import { type Page, expect, test } from '@playwright/test';
+
+// The style guide shows both themes at once, which nothing else on the site
+// does: each panel must have its own theme's colours, whichever the page has.
+
+const THEMES = ['light', 'dark'] as const;
+
+async function open(page: Page, path: string, theme: 'light' | 'dark') {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript((t) => {
+    localStorage.setItem('starlight-theme', t);
+  }, theme);
+  await page.goto(path);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+}
+
+type Rgba = [number, number, number, number];
+
+/** Every colour token of the site, as drawn inside an element. */
+const coloursOf = (page: Page, selector: string) =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((el) => {
+      const names = new Set<string>();
+      const read = (rules: CSSRuleList) => {
+        for (const rule of rules) {
+          if (rule instanceof CSSStyleRule && /:root/.test(rule.selectorText))
+            for (const name of rule.style)
+              if (/^--(sl-color|ml-(color|fill|shade|tint))/.test(name))
+                names.add(name);
+          if ('cssRules' in rule) read(rule.cssRules as CSSRuleList);
+        }
+      };
+      for (const sheet of document.styleSheets) read(sheet.cssRules);
+      const ctx = document
+        .createElement('canvas')
+        .getContext('2d', { willReadFrequently: true });
+      if (!ctx) throw new Error('no canvas');
+      const probe = document.createElement('i');
+      el.append(probe);
+      const colours: Record<string, Rgba> = {};
+      for (const name of names) {
+        probe.style.color = `var(${name})`;
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = getComputedStyle(probe).color;
+        ctx.fillRect(0, 0, 1, 1);
+        colours[name] = [...ctx.getImageData(0, 0, 1, 1).data] as Rgba;
+      }
+      probe.remove();
+      return colours;
+    });
+
+/** The tokens that differ by more than rounding: built CSS holds rounded hex. */
+const differing = (a: Record<string, Rgba>, b: Record<string, Rgba>) =>
+  Object.keys(a).filter((name) =>
+    a[name]?.some((v, i) => Math.abs(v - (b[name]?.[i] ?? 999)) > 2),
+  );
+
+for (const theme of THEMES) {
+  test(`each panel has its own theme's colours on a ${theme} page`, async ({
+    page,
+  }) => {
+    await open(page, '/style-guide/', theme);
+    const light = await coloursOf(page, '.sg-panel[data-theme="light"]');
+    const dark = await coloursOf(page, '.sg-panel[data-theme="dark"]');
+    expect(differing(light, dark).length).toBeGreaterThan(20);
+
+    // What a page that is all one theme has on :root.
+    for (const [name, panel] of Object.entries({ light, dark })) {
+      await page.evaluate((t) => {
+        document.documentElement.dataset.theme = t;
+      }, name);
+      expect(differing(panel, await coloursOf(page, 'body')), name).toEqual([]);
+    }
+  });
+
+  test(`every colour has the contrast it needs, ${theme} page`, async ({
+    page,
+  }) => {
+    await open(page, '/style-guide/', theme);
+    const badges = page.locator('.sg-badge');
+    expect(await badges.count()).toBeGreaterThan(20);
+    await expect(page.locator('.sg-badge:not([data-pass])')).toHaveCount(0);
+    await expect(page.locator('.sg-badge[data-pass="false"]')).toHaveCount(0);
+  });
+}
+
+for (const width of [1280, 375]) {
+  test(`no sample is wider than its panel at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await open(page, '/style-guide/', 'dark');
+    const wide = await page
+      .locator('.sg-panel, .sg-main')
+      .evaluateAll((all) =>
+        all
+          .filter((el) => el.scrollWidth > el.clientWidth)
+          .map((el) => el.closest('[data-sg-story]')?.id ?? el.className),
+      );
+    expect(wide).toEqual([]);
+  });
+}
+
+test('the page switch changes the page and leaves the panels alone', async ({
+  page,
+}) => {
+  await open(page, '/style-guide/', 'light');
+  const ground = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+  const before = await ground('.sg-panel[data-theme="light"]');
+  await page.getByRole('switch', { name: 'Dark Theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(await ground('.sg-panel[data-theme="light"]')).toBe(before);
+  expect(await ground('.sg-panel[data-theme="dark"]')).not.toBe(before);
+});

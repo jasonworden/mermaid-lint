@@ -44,39 +44,44 @@ const posts = [
 ];
 ---
 
-<div class="head">
-  <slot />
-  <a href={BLOG} target="_blank" rel="noopener">All posts <span aria-hidden="true">→</span></a>
+<div class="further">
+  <div class="head">
+    <slot />
+    <a href={BLOG} target="_blank" rel="noopener">All posts <span aria-hidden="true">→</span></a>
+  </div>
+  <p>Posts about how mermaid-lint works and why.</p>
+  <ul class="posts not-content" role="list">
+    {
+      posts.map(({ label, title, description, href, banner }) => (
+        <li>
+          <div class="banner">
+            <img src={banner} alt="" width="1200" height="400" loading="lazy" />
+          </div>
+          <div class="text">
+            {label && <span class="label">{label}</span>}
+            <a href={href} target="_blank" rel="noopener">
+              {title}
+            </a>
+            <p>{description}</p>
+          </div>
+        </li>
+      ))
+    }
+  </ul>
 </div>
-<p>Posts about how mermaid-lint works and why.</p>
-<ul class="posts not-content" role="list">
-  {
-    posts.map(({ label, title, description, href, banner }) => (
-      <li>
-        <div class="banner">
-          <img src={banner} alt="" width="1200" height="400" loading="lazy" />
-        </div>
-        <div class="text">
-          {label && <span class="label">{label}</span>}
-          <a href={href} target="_blank" rel="noopener">
-            {title}
-          </a>
-          <p>{description}</p>
-        </div>
-      </li>
-    ))
-  }
-</ul>
 
 <style>
+  .further {
+    container-type: inline-size;
+    /* The room Starlight leaves above an h2 that is not in a box. */
+    margin-top: calc(1.5 * var(--sl-text-h2));
+  }
   .head {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
     gap: 0 1.5rem;
-    /* The room Starlight leaves above an h2 that is not in a box. */
-    margin-top: calc(1.5 * var(--sl-text-h2));
   }
   .head > a {
     color: var(--sl-color-text);
@@ -85,6 +90,10 @@ const posts = [
   }
   .head > a:is(:hover, :focus-visible) {
     color: var(--ml-color-link);
+  }
+  /* As running text on the home page (site.css). */
+  .further > p {
+    max-width: 48rem;
   }
   .posts {
     display: grid;
@@ -168,7 +177,9 @@ const posts = [
     }
   }
 
-  @media (min-width: 50rem) {
+  /* By the room the section has, not the window, so that it fits a style guide
+     panel too. 48rem is what a 50rem window, Starlight's breakpoint, leaves. */
+  @container (min-width: 48rem) {
     .posts {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
@@ -190,7 +201,7 @@ const posts = [
   }
   /* One column: only the lead keeps its banner, or the section is mostly
      pictures to scroll past. */
-  @media (max-width: 49.99rem) {
+  @container (max-width: 47.99rem) {
     li:not(:first-child) .banner {
       display: none;
     }

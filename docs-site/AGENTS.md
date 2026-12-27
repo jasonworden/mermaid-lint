@@ -44,7 +44,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   [docs/docs-site-browser-support.md](../docs/docs-site-browser-support.md).
 - **`pnpm docs-site:lint:baseline` flags features outside it** in `.css` files
   and in browser code (`<script>` blocks, `src/playground/`,
-  `src/mermaid-options.ts`). It is the one thing ESLint does here
+  `src/mermaid-options.ts`, `style-guide-kit/`). It is the one thing ESLint does here
   (`eslint.config.mjs`); Biome still lints and formats. In CSS, write a feature
   that a browser can skip as a plain declaration with a one-line
   `eslint-disable-next-line ... -- reason`, and use `@supports` only when the
@@ -307,6 +307,30 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   because the hero's announcement links it. The banners in `src/home/banners/`
   are copies of the posts' cover images in jasonworden/jasonworden.github.io.
 
+## Style guide
+
+- **[`/style-guide/`](https://mermaidlint.com/style-guide/) shows the pieces
+  [DESIGN.md](DESIGN.md) has rules for**, drawn in a light and a dark panel with
+  the site's own CSS and components. A section of DESIGN.md is a group there
+  and a file in `src/style-guide/`; change both together.
+  `test/built-site.test.ts` checks that the groups, the colour table's tokens
+  and the kinds of link match.
+- **It is a plain Astro page** (`src/pages/style-guide.astro`), because the kit
+  fills the window. So it has no `starlightRoute`: a component that reads it
+  (`Hero`, `SiteTitle`, `Footer`) can't be a sample, and the part to show is a
+  component of its own (`ButtonRow`, `Wordmark`, `FooterTree`).
+- **The panels get their theme from `src/style-guide/panel-tokens.ts`.**
+  Starlight and `site.css` set a page's one theme on `:root`; this reads both
+  stylesheets at build time and repeats their `:root` tokens on the panels. A
+  new token needs nothing. A `:root[data-theme="light"] .thing` rule does not
+  reach a panel, so make the colour that differs a token on `:root`.
+  `e2e/style-guide.spec.ts` compares the panels with a page of each theme.
+- **`style-guide-kit/` is a copy, so don't edit it.** It is
+  `packages/astro-style-guide-kit` from jasonworden/jasonworden.github.io at
+  `bb753b3`, without its tests and example. Make a change there and copy the
+  files again. Biome and `tsc` skip it; the Baseline lint does not, and its
+  exceptions are in `eslint.config.mjs`. A published package is to replace it.
+
 ## llms.txt
 
 - **[starlight-llms-txt](https://delucis.github.io/starlight-llms-txt/)
@@ -439,9 +463,10 @@ must set both attributes; `test/built-site.test.ts` checks every built link.
 - `e2e/` holds the Playwright tests (`pnpm docs-site:e2e`): the playground's,
   the mobile menu's on pages with no sidebar, the header's boxes, the
   theme switch, the sidebar's tabs and list, the header buttons' contrast,
-  links and the contrast axe does not see (`links.spec.ts`),
+  links and the contrast axe does not see (`links.spec.ts`), the style guide's
+  panels,
   and `a11y.spec.ts`, which runs [axe](https://github.com/dequelabs/axe-core)
-  on the home page, a docs page, a rule page and the playground in both
+  on the home page, a docs page, a rule page, the playground and the style guide in both
   themes and fails on any violation. Its exclusions (Starlight's search
   button, Mermaid's unnamed `<svg role="img">`) are commented there; fix
   anything else it finds rather than excluding it. They run
