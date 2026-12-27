@@ -44,9 +44,10 @@ test('a failed copy says so and leaves the clipboard alone', async ({
 
 test('View as Markdown opens the page’s Markdown', async ({ page }) => {
   await page.goto(PAGE);
-  await expect(
-    page.getByRole('link', { name: 'View as Markdown' }),
-  ).toHaveAttribute('href', MARKDOWN);
+  await page.getByRole('link', { name: 'View as Markdown' }).click();
+  await page.waitForURL(`**${MARKDOWN}`);
+  // Shown as text, not downloaded.
+  await expect(page.locator('body')).toContainText('# duplicate-ids');
 });
 
 for (const width of [1280, 320]) {

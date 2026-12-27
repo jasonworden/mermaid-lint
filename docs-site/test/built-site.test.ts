@@ -670,7 +670,7 @@ describe('Markdown pages', () => {
       .sort();
   const read = (file: string) => readFileSync(join(dist, file), 'utf8');
   const fences = (markdown: string) =>
-    markdown.match(/^```mermaid\n[\s\S]*?^```$/gm) ?? [];
+    markdown.match(/^ *```mermaid\n[\s\S]*?^ *```$/gm) ?? [];
 
   it.skipIf(!built)(
     'has one for every page but the hand-written ones, linked from its head and title',
@@ -718,7 +718,10 @@ describe('Markdown pages', () => {
     let links = 0;
     for (const file of filesIn(dist, '.md')) {
       const prose = read(file).replace(/^ *(`{3,})[\s\S]*?^ *\1$/gm, '');
-      for (const [, url = ''] of prose.matchAll(/\]\(([^)\s]+)/g)) {
+      for (const [, url = ''] of prose.matchAll(
+        // Inline links, definitions, and raw HTML's links and images.
+        /(?:\]\(|^\[[^\]]+\]: *|\s(?:href|src)=["'])([^)\s"']+)/gm,
+      )) {
         if (url.startsWith('/')) broken.push(`${file}: ${url}`);
         if (!url.startsWith(`https://${siteHost}/`)) continue;
         links += 1;

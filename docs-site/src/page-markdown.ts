@@ -35,8 +35,9 @@ export function markdownPath(
 /**
  * Makes each link to a page of this site absolute, so it still works once the
  * text is out of the page, and points it at the target's Markdown version when
- * it has one (`markdownPaths`). Edits by source offset, so code that looks
- * like a link is left alone.
+ * it has one (`markdownPaths`). Raw `<a href>` and `<img src>` count too: the
+ * content sync writes site paths into them. Edits by source offset, so code
+ * that looks like a link is left alone.
  */
 export function absoluteLinks(
   markdown: string,
@@ -44,8 +45,31 @@ export function absoluteLinks(
   markdownPaths: ReadonlySet<string>,
 ): string {
   const edits: { start: number; end: number; text: string }[] = [];
+  const retarget = (url: string, start: number) => {
+    const { pathname, search, hash } = new URL(url, site);
+    const twin = `${pathname.replace(/\/$/, '')}.md`;
+    const path = markdownPaths.has(twin) ? twin : pathname;
+    edits.push({
+      start,
+      end: start + url.length,
+      text: new URL(path + search + hash, site).href,
+    });
+  };
   const visit = (node: MdNode) => {
     for (const child of node.children ?? []) visit(child);
+    if (node.type === 'html') {
+      // The source, not the node's value: inside a quote or a list the value
+      // has lost each line's prefix, so its offsets are not the document's.
+      const base = node.position?.start.offset ?? 0;
+      const source = markdown.slice(base, node.position?.end.offset ?? base);
+      for (const m of source.matchAll(
+        /(?<![\w:-])(?:href|src)\s*=\s*(["'])(\/(?!\/).*?)\1/gi,
+      )) {
+        const url = m[2] ?? '';
+        retarget(url, base + m.index + m[0].length - url.length - 1);
+      }
+      return;
+    }
     const { url } = node;
     if (!url?.startsWith('/') || url.startsWith('//')) return;
     // A link's URL comes after its text; a definition's, after its label.
@@ -58,14 +82,7 @@ export function absoluteLinks(
     if (start < 0 || start >= (node.position?.end.offset ?? 0)) {
       throw new Error(`cannot locate the URL ${url} in a page's Markdown`);
     }
-    const { pathname, hash } = new URL(url, site);
-    const twin = `${pathname.replace(/\/$/, '')}.md`;
-    const path = markdownPaths.has(twin) ? twin : pathname;
-    edits.push({
-      start,
-      end: start + url.length,
-      text: new URL(path + hash, site).href,
-    });
+    retarget(url, start);
   };
   visit(
     fromMarkdown(markdown, {

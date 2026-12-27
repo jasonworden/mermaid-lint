@@ -46,6 +46,30 @@ describe('absoluteLinks', () => {
     );
   });
 
+  it('keeps a query string', () => {
+    expect(rewrite('[p](/playground/?a=1#s1=x) [c](/docs/cli/?a=1)')).toBe(
+      `[p](${SITE}/playground/?a=1#s1=x) [c](${SITE}/docs/cli.md?a=1)`,
+    );
+  });
+
+  it('rewrites raw HTML links and images, and no other attribute', () => {
+    expect(
+      rewrite(
+        '<p title="/x"><img src="/repo/x.png" alt=""></p>\n\nSee <a href=\'/docs/cli/#fix\'>it</a> or <a href="//cdn.test/a">that</a>.',
+      ),
+    ).toBe(
+      `<p title="/x"><img src="${SITE}/repo/x.png" alt=""></p>\n\nSee <a href='${SITE}/docs/cli.md#fix'>it</a> or <a href="//cdn.test/a">that</a>.`,
+    );
+  });
+
+  it('rewrites raw HTML in a quote or a list in place', () => {
+    for (const prefix of ['> ', '  ']) {
+      const html = (src: string) =>
+        `${prefix === '  ' ? '- x\n\n' : ''}${prefix}<p>\n${prefix}<img src="${src}">\n${prefix}</p>`;
+      expect(rewrite(html('/x.png'))).toBe(html(`${SITE}/x.png`));
+    }
+  });
+
   it('sends any other site link to the page or file itself', () => {
     expect(rewrite('[home](/), [p](/playground/), ![i](/repo/x.png)')).toBe(
       `[home](${SITE}/), [p](${SITE}/playground/), ![i](${SITE}/repo/x.png)`,
