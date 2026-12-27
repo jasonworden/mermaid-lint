@@ -1,0 +1,51 @@
+---
+// DESIGN.md's Shape section. `data-has-hero` is the home page's own attribute,
+// which its look for tabs and cards is scoped to (site.css).
+import { Card, CardGrid, TabItem, Tabs } from '@astrojs/starlight/components';
+import { Group, Story } from 'astro-style-guide-kit';
+import PostCards from '../components/PostCards.astro';
+---
+
+<Group title="Shape">
+  <Story title="Tabs">
+    <p slot="note">
+      An underlined strip, the selected one in the accent. Pills are for <a href="#buttons">actions</a>:
+      keep the two looking different.
+    </p>
+    <div data-has-hero>
+      <Tabs>
+        <TabItem label="npm" icon="seti:npm"><code>npm install -D @mermaid-lint/cli</code></TabItem>
+        <TabItem label="pnpm" icon="pnpm"><code>pnpm add -D @mermaid-lint/cli</code></TabItem>
+      </Tabs>
+    </div>
+  </Story>
+
+  <Story title="Cards">
+    <p slot="note">For a few main destinations, each with an icon. Not for a long list.</p>
+    <div data-has-hero>
+      <div class="sl-markdown-content">
+        <CardGrid>
+          <Card title="CLI" icon="seti:shell">
+            <p>Scan files and stdin, fix, format and watch. <a href="/docs/cli/">Read the CLI guide</a>.</p>
+          </Card>
+          <Card title="Rules" icon="approve-check-circle">
+            <p>Every semantic check, with examples. <a href="/rules/">Browse the rules</a>.</p>
+          </Card>
+        </CardGrid>
+      </div>
+    </div>
+  </Story>
+
+  <Story title="Post cards" widths>
+    <p slot="note">
+      For a few blog posts: the post’s banner framed inside the card, then its title as a{' '}
+      <a href="#title-links">title link</a>. One leads, wider and with its title in Fredoka, and it
+      alone has a label. In one column only the lead keeps its banner.
+    </p>
+    <div data-has-hero>
+      <div class="sl-markdown-content">
+        <PostCards><h4>Further reading</h4></PostCards>
+      </div>
+    </div>
+  </Story>
+</Group>

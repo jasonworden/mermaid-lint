@@ -20,6 +20,7 @@
     }
   },
   "ignoreIssues": {
-    "packages/markdownlint/index.ts": ["duplicates"]
+    "packages/markdownlint/index.ts": ["duplicates"],
+    "docs-site/style-guide-kit/*.ts": ["exports"]
   }
 }

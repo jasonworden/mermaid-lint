@@ -1,0 +1,12 @@
+{
+  "name": "astro-style-guide-kit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "peerDependencies": {
+    "astro": "^7.0.0"
+  }
+}

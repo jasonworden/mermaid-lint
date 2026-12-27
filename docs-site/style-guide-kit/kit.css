@@ -1,0 +1,1448 @@
+/* The style guide's own look. A site sets the tokens below on .sg-theme and styles its samples and
+   whatever it puts in a slot. The rest is the kit's, and the site's own CSS doesn't reach it. */
+
+/* Defaults. They have no specificity, so a site's own always win. Every text pair passes AA. */
+:where(.sg-theme) {
+  --sg-page: light-dark(#fff, #15171b);
+  --sg-text: light-dark(#24292f, #d5d9df);
+  --sg-muted: light-dark(#57606a, #a0a8b3);
+  --sg-heading: light-dark(#0f1318, #f5f7fa);
+  --sg-accent: light-dark(#0a55c4, #86b4ff); /* what you click */
+  --sg-on-accent: light-dark(#fff, #0f1318);
+  --sg-mark: light-dark(#0b6a51, #58d0a8); /* the current section, a passing badge */
+  --sg-fail: light-dark(#b3201a, #ff938a);
+  --sg-font: system-ui, sans-serif;
+  --sg-font-heading: var(--sg-font);
+  /* By name too, because only Safari knows ui-monospace, and monospace alone is often Courier. */
+  --sg-font-code: ui-monospace, Menlo, Consolas, 'Liberation Mono', monospace;
+  /* A group's banner: its background, its title, and the line under it, which is an image. */
+  --sg-band: color-mix(in srgb, var(--sg-mark) 10%, transparent);
+  --sg-band-text: var(--sg-heading);
+  --sg-band-edge: linear-gradient(var(--sg-mark), var(--sg-mark));
+}
+
+/* The app fills the window, whatever the page's own margins, and the page itself never scrolls, so
+   it needs no room for a scrollbar. The id matches nothing. It lifts these rules above the site's. */
+html:has(.sg-app):not(#sg-raise) {
+  scrollbar-gutter: auto;
+}
+
+:is(html, body):has(.sg-app):not(#sg-raise) {
+  /* A flex or grid parent would shrink the app to fit. Centered items would too, even in a block. */
+  display: block;
+  justify-items: normal;
+  position: static;
+  float: none;
+  columns: auto;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  /* Not `none`: a minifier turns four of those into one transform, which leaves the others alone. */
+  transform: initial;
+  translate: none;
+  rotate: none;
+  scale: none;
+}
+
+:is(html, body):has(.sg-app):not(#sg-raise)::before,
+:is(html, body):has(.sg-app):not(#sg-raise)::after {
+  display: none;
+}
+
+/* The id here matches nothing either. It lifts every rule below above a site's element and state
+   rules, such as `nav a:hover`. */
+:is(.sg-app, #sg-raise) {
+  /* ── Reset: drop what the site's CSS does to the kit's elements ───────── */
+
+  /* Not a path: `d` is a CSS property too, so its shape would go. `:where` keeps this as weak as a
+     class, so that the rules below win. */
+  &,
+  [class^='sg-']:where(:not(path)) {
+    all: revert;
+    box-sizing: border-box;
+  }
+
+  /* Chrome counts this as the page's own style, which the reset drops. */
+  [class^='sg-'][hidden] {
+    display: none;
+  }
+
+  [class^='sg-']::before,
+  [class^='sg-']::after {
+    all: revert;
+  }
+
+  /* Only where the text is the kit's. On a box around a sample, this would undo the sample's own. */
+  /* Not ::first-line: a rule for it here crashes WebKit as the page loads (WebKit PR 81688). */
+  [class^='sg-']:is(p, h2, h3)::first-letter {
+    all: revert;
+  }
+
+  :is(
+    .sg-menu,
+    .sg-choice,
+    .sg-switch,
+    .sg-hex,
+    .sg-badge,
+    .sg-search-field,
+    .sg-search-button,
+    .sg-search-input,
+    .sg-search-close
+  ) {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+  }
+
+  :is(.sg-skip, .sg-logo-link, .sg-brand-link, .sg-nav-group-link, .sg-nav-link, .sg-title-link) {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .sg-nav-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* The kit's own text. These inherit, so without this they'd come from the site's <body>, which is
+     where samples and slots do take them from. */
+  :is(
+    .sg-skip,
+    .sg-brand-text,
+    .sg-nav,
+    .sg-menu,
+    .sg-crumbs,
+    .sg-samples-name,
+    .sg-choice,
+    .sg-switch,
+    .sg-group-title,
+    .sg-title,
+    .sg-panel-label,
+    .sg-hex,
+    .sg-badge,
+    .sg-tip,
+    .sg-search-field,
+    .sg-search-button,
+    .sg-search,
+    .sg-search-input,
+    .sg-search-close
+  ) {
+    font: 400 1rem / 1.6 var(--sg-font);
+    letter-spacing: normal;
+    text-align: start;
+    text-indent: 0;
+    text-transform: none;
+    word-spacing: normal;
+    white-space: normal;
+    text-wrap: wrap;
+    word-break: normal;
+    overflow-wrap: normal;
+    line-break: auto;
+    hyphens: manual;
+    hyphenate-character: auto;
+    text-align-last: auto;
+    text-autospace: initial;
+    tab-size: 8;
+    text-shadow: none;
+    text-emphasis: none;
+    text-underline-offset: auto;
+    text-underline-position: auto;
+    text-decoration-skip-ink: auto;
+    font-palette: normal;
+    font-synthesis: weight style small-caps;
+    -webkit-text-fill-color: currentcolor;
+    -webkit-text-stroke: 0 currentcolor;
+    cursor: auto;
+  }
+
+  /* Part of a link, which has the pointer. */
+  .sg-brand-text {
+    cursor: inherit;
+  }
+
+  /* ── The app: a sidebar and the content, each with its own scroll ─────── */
+
+  & {
+    --sg-toolbar: 4rem;
+    --sg-gutter: 1.25rem;
+
+    display: grid;
+    grid-template: var(--sg-toolbar) minmax(0, 1fr) / minmax(0, 1fr);
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  /* Worked out in both places, so that each uses its own theme's text color. */
+  &,
+  .sg-panel {
+    --sg-line: color-mix(in srgb, var(--sg-text) 14%, transparent);
+
+    background: var(--sg-page);
+    color: var(--sg-text);
+  }
+
+  /* The kit's own controls only: samples show the focus rings they have on the site. */
+  :is(
+    .sg-skip,
+    .sg-logo-link,
+    .sg-brand-link,
+    .sg-nav-group-link,
+    .sg-nav-link,
+    .sg-menu,
+    .sg-choice,
+    .sg-switch,
+    .sg-title-link,
+    .sg-hex,
+    .sg-badge,
+    .sg-search-field,
+    .sg-search-button,
+    .sg-search-close
+  ):focus-visible {
+    outline: 2px solid var(--sg-accent);
+    outline-offset: 2px;
+  }
+
+  /* One that scrolls. Inside its edge, where the panel can't cover it. */
+  .sg-sample:focus-visible {
+    border-radius: 0.75rem;
+    outline: 2px solid var(--sg-accent);
+    outline-offset: -4px;
+  }
+
+  .sg-skip {
+    position: fixed;
+    z-index: 10;
+    inset: 0.5rem auto auto 0.5rem;
+    padding: 0.5rem 1rem;
+    border-radius: 0.5rem;
+    background: var(--sg-accent);
+    color: var(--sg-on-accent);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .sg-skip:not(:focus) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Read out, not seen. */
+  .sg-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* ── Sidebar ──────────────────────────────────────────────────────────── */
+
+  /* The popover styles a browser starts with, undone. */
+  .sg-sidebar {
+    position: static;
+    inset: auto;
+    flex-direction: column;
+    width: auto;
+    height: auto;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-inline-end: 1px solid var(--sg-line);
+    overflow: hidden;
+    background: color-mix(in srgb, var(--sg-text) 4%, var(--sg-page));
+    color: inherit;
+  }
+
+  /* Narrow: a drawer over the content. */
+  .sg-sidebar:popover-open {
+    display: flex;
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(18rem, 85vw);
+    height: 100dvh;
+    box-shadow: 0 0 3rem rgb(0 0 0 / 35%);
+  }
+
+  .sg-sidebar::backdrop {
+    background: rgb(0 0 0 / 45%);
+  }
+
+  .sg-brand {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.75rem;
+    height: var(--sg-toolbar); /* its line meets the toolbar's */
+    padding-inline: 1.25rem;
+    border-bottom: 1px solid var(--sg-line);
+  }
+
+  .sg-brand-link {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    border-radius: 0.5rem;
+  }
+
+  .sg-logo,
+  .sg-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+  }
+
+  .sg-logo-link {
+    border-radius: 0.5rem;
+  }
+
+  .sg-actions {
+    margin-inline-start: auto;
+  }
+
+  .sg-brand-text {
+    line-height: 1.2;
+  }
+
+  .sg-brand-title,
+  .sg-brand-subtitle {
+    display: block;
+  }
+
+  .sg-brand-title {
+    color: var(--sg-heading);
+    font-family: var(--sg-font-heading);
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+
+  .sg-brand-subtitle {
+    color: var(--sg-muted);
+    font-size: 0.8125rem;
+  }
+
+  /* The list has the scroll, so the name above it and the site's links below stay put. */
+  .sg-nav {
+    flex: 1;
+    min-height: 0;
+    padding: 1rem 0.75rem 1.5rem;
+    overflow-y: auto;
+    /* eslint-disable-next-line css/use-baseline -- Not in Baseline 2026; without it, scrolling past an end can bounce the window. */
+    overscroll-behavior: contain;
+  }
+
+  .sg-nav-group {
+    margin: 1.25rem 0 0.25rem;
+    color: var(--sg-heading);
+    font-family: var(--sg-font-heading);
+    font-weight: 700;
+  }
+
+  .sg-nav-group-link {
+    display: block;
+    padding: 0.3125rem 0.75rem;
+  }
+
+  /* The group being read. */
+  .sg-nav-group:has(+ .sg-nav-list [aria-current]) {
+    color: var(--sg-mark);
+  }
+
+  /* A group's sections hang from a line under the start of its name. */
+  .sg-nav-group + .sg-nav-list {
+    margin-inline-start: 0.75rem;
+    padding-inline-start: 0.4375rem;
+    border-inline-start: 1px solid var(--sg-line);
+  }
+
+  .sg-nav-link {
+    display: block;
+    position: relative;
+    padding: 0.3125rem 0.75rem;
+    color: var(--sg-text);
+    font-size: 0.9375rem;
+  }
+
+  :is(.sg-nav-group-link[href], .sg-nav-link):hover {
+    background: color-mix(in srgb, var(--sg-accent) 8%, transparent);
+    color: var(--sg-accent);
+  }
+
+  /* The section being read. Its text isn't in the mark's color, which may be too faint on this
+     tint. */
+  .sg-nav-link[aria-current] {
+    background: color-mix(in srgb, var(--sg-mark) 10%, transparent);
+    color: var(--sg-text);
+    font-weight: 600;
+  }
+
+  .sg-nav-link[aria-current]::before {
+    content: '';
+    position: absolute;
+    inset-block: 0.375rem;
+    inset-inline-start: 0;
+    width: 3px;
+    background: var(--sg-mark);
+  }
+
+  /* Over that line. */
+  .sg-nav-group + .sg-nav-list .sg-nav-link[aria-current]::before {
+    inset-inline-start: calc(-0.4375rem - 2px);
+  }
+
+  .sg-links {
+    display: flex;
+    flex: none;
+    gap: 1.25rem;
+    padding: 0.875rem 1.5rem;
+    border-top: 1px solid var(--sg-line);
+  }
+
+  /* A row of the sidebar, between its lines, rather than a box inside it. */
+  .sg-search-field {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.625rem;
+    height: 3rem;
+    padding-inline: 1.5rem 1.25rem;
+    border-bottom: 1px solid var(--sg-line);
+    background: var(--sg-page);
+    color: var(--sg-muted);
+    font-size: 0.9375rem;
+    cursor: pointer;
+  }
+
+  .sg-search-field:hover {
+    background: color-mix(in srgb, var(--sg-text) 5%, var(--sg-page));
+    color: var(--sg-text);
+  }
+
+  /* Inside the row, since the sidebar would cut it off. */
+  .sg-search-field:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .sg-search-field-name {
+    flex: 1;
+  }
+
+  /* In the system's font, whatever the site's fonts are, because it draws ⌘ and the arrows at the size
+     of its letters. Many code fonts draw them tiny. */
+  .sg-key {
+    display: inline-block;
+    min-width: 1.375rem;
+    padding: 0 0.375rem;
+    border-radius: 0.125rem;
+    background: color-mix(in srgb, var(--sg-text) 10%, var(--sg-page));
+    color: var(--sg-text);
+    font-family: system-ui, sans-serif;
+    font-size: 0.75rem;
+    line-height: 1.375rem;
+    text-align: center;
+    white-space: nowrap;
+
+    @media (forced-colors: active) {
+      outline: 1px solid;
+    }
+  }
+
+  /* No keyboard to press them on. */
+  @media (hover: none) {
+    .sg-key {
+      display: none;
+    }
+  }
+
+  /* ── Toolbar ──────────────────────────────────────────────────────────── */
+
+  /* It keeps room for a scrollbar that takes up space, as the content has, so that the two still line
+     up. Only a box that can scroll keeps that room, which is why it hides its overflow. */
+  .sg-toolbar {
+    min-width: 0;
+    overflow: hidden;
+    border-bottom: 1px solid var(--sg-line);
+    scrollbar-gutter: stable;
+  }
+
+  /* The same column as .sg-content, so that both ends line up with it on a wide window. */
+  .sg-toolbar-content {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    height: 100%;
+    max-width: 76rem;
+    margin-inline: auto;
+    padding-inline: var(--sg-gutter);
+  }
+
+  :is(.sg-menu, .sg-search-button) {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.5rem;
+    color: var(--sg-accent);
+    cursor: pointer;
+  }
+
+  .sg-menu {
+    margin-inline-start: -0.5rem;
+  }
+
+  :is(.sg-menu, .sg-search-button):hover {
+    background: color-mix(in srgb, var(--sg-accent) 10%, transparent);
+  }
+
+  :is(.sg-menu-icon, .sg-search-icon) {
+    display: block;
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  /* The menu, search, sun and moon. Strokes and fills are inherited, so a site can set them on <body>. The
+     rest is for the sun and moon, which are paths: the reset leaves those out, so whatever isn't
+     named here still reaches them. */
+  :is(.sg-menu-line, .sg-search-line, .sg-choice-line) {
+    display: inline;
+    visibility: inherit;
+    color: inherit;
+    fill: none;
+    fill-opacity: 1;
+    paint-order: normal;
+    stroke: currentColor;
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-miterlimit: 4;
+    stroke-opacity: 1;
+    stroke-width: 2;
+    opacity: 1;
+    filter: none;
+    clip-path: none;
+    mask: none;
+    mix-blend-mode: normal;
+    transform: initial; /* As on <body>, for the minifier. */
+    translate: none;
+    rotate: none;
+    scale: none;
+    animation: none;
+    transition: none;
+  }
+
+  .sg-search-lens {
+    cx: 10.5px;
+    cy: 10.5px;
+    r: 6.5px;
+  }
+
+  /* The group's name over the section's, so that they don't share the width. */
+  .sg-crumbs {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    line-height: 1.3;
+  }
+
+  :is(.sg-crumb-group, .sg-crumb-title) {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sg-crumb-group {
+    color: var(--sg-muted);
+    font-size: 0.75rem;
+  }
+
+  .sg-crumb-title {
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  @media (width >= 28rem) {
+    .sg-crumb-title {
+      font-size: 1.0625rem;
+    }
+  }
+
+  .sg-samples {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .sg-samples-name {
+    color: var(--sg-muted);
+    font-size: 0.8125rem;
+  }
+
+  /* Buttons in a row, or one switch that looks like two of them. */
+  :is(.sg-choices, .sg-switch, .sg-widths) {
+    display: flex;
+    padding: 0.1875rem;
+    border: 1px solid var(--sg-line);
+    border-radius: 999px;
+  }
+
+  .sg-switch {
+    cursor: pointer;
+  }
+
+  .sg-choice {
+    padding: 0.25rem 0.8125rem;
+    border-radius: 999px;
+    color: var(--sg-accent);
+    font-family: var(--sg-font-heading);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .sg-choice[aria-pressed='true'],
+  .sg-switch[aria-checked='false'] .sg-choice:first-child,
+  .sg-switch[aria-checked='true'] .sg-choice:last-child {
+    background: var(--sg-accent);
+    color: var(--sg-on-accent);
+
+    /* These would take the fill away. */
+    @media (forced-colors: active) {
+      background: Highlight;
+      color: HighlightText;
+      forced-color-adjust: none;
+    }
+  }
+
+  .sg-choice-icon {
+    display: none;
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
+  /* Phones show a sun and a moon instead of the words, to leave the section's name room. */
+  @media (width < 40rem) {
+    .sg-switch .sg-choice {
+      display: grid;
+      place-items: center;
+      width: 2.125rem;
+      height: 1.75rem;
+      padding: 0;
+    }
+
+    .sg-choice-icon {
+      display: block;
+    }
+
+    .sg-choice-name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
+  /* Phones: only read out, so that the section's name has the room. The sun and moon say what the
+     switch is for. */
+  @media (width < 28rem) {
+    .sg-samples-name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
+  /* The smallest phones: less space between things, so that the section's name still fits. */
+  @media (width < 22rem) {
+    .sg-toolbar-content {
+      gap: 0.5rem;
+    }
+
+    .sg-menu {
+      margin-inline-end: -0.5rem;
+    }
+
+    .sg-switch .sg-choice {
+      width: 1.875rem;
+    }
+  }
+
+  /* A phone with large text. No phone is this narrow at the usual size. */
+  @media (width < 20rem) {
+    & {
+      --sg-gutter: 0.75rem;
+    }
+
+    /* There's one in the drawer. */
+    .sg-search-button {
+      display: none;
+    }
+
+    /* The site's controls go under the title when they don't fit beside it. */
+    .sg-brand {
+      flex-wrap: wrap;
+      row-gap: 0.25rem;
+      height: auto;
+      min-height: var(--sg-toolbar);
+      padding-block: 0.5rem;
+    }
+
+    .sg-brand-link {
+      gap: 0.5rem;
+    }
+
+    .sg-brand-text {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  /* Two panels don't fit side by side. The same width as FITS_BOTH in sample-theme.ts. */
+  @media (width < 70rem) {
+    .sg-choices {
+      display: none;
+    }
+  }
+
+  @media (width >= 70rem) {
+    .sg-switch {
+      display: none;
+    }
+  }
+
+  /* ── Content ──────────────────────────────────────────────────────────── */
+
+  .sg-main {
+    overflow: hidden auto;
+    /* eslint-disable-next-line css/use-baseline -- Not in Baseline 2026; without it, scrolling past an end can bounce the window. */
+    overscroll-behavior: contain;
+  }
+
+  /* It takes focus only so that scrolling keys reach it. */
+  .sg-main:focus {
+    outline: none;
+  }
+
+  /* app.ts sets this once the page has settled, so a page opened at a section jumps to it. */
+  @media (prefers-reduced-motion: no-preference) {
+    &[data-sg-smooth] .sg-main {
+      scroll-behavior: smooth;
+    }
+  }
+
+  .sg-content {
+    /* Where a section lands: close under the toolbar on a small window, where height is scarce. */
+    --sg-landing: 1rem;
+
+    max-width: 76rem;
+    margin-inline: auto;
+    padding: 3rem var(--sg-gutter) 0;
+  }
+
+  /* More than the space above it, so its link goes to the very top. */
+  .sg-intro {
+    scroll-margin-top: 10rem;
+  }
+
+  /* One long scroll, with enough air between sections that each reads as its own page. */
+  .sg-group,
+  .sg-story {
+    margin-top: 7.5rem;
+  }
+
+  /* With no introduction, this is the top of the page. */
+  .sg-group:first-child {
+    margin-top: 0;
+  }
+
+  /* A banner, so that it stands over the headings of the group's sections. It reaches into the margin
+     by its own padding, so that its title lines up with them. On a phone that's the whole width. */
+  .sg-group-title {
+    display: flex;
+    position: relative;
+    align-items: center;
+    min-height: 4.5rem;
+    margin: 0 -1.25rem 2.5rem;
+    padding: 0.75rem 1.25rem;
+    border-bottom: 4px solid var(--sg-mark);
+    border-image: var(--sg-band-edge) 1;
+    background: var(--sg-band);
+    color: var(--sg-band-text);
+    font-family: var(--sg-font-heading);
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  /* A square handle on its line, centered under the title's left edge, as on a selected object in a design
+     tool. */
+  .sg-group-title::before {
+    content: '';
+    position: absolute;
+    bottom: -9px;
+    inset-inline-start: calc(1.25rem - 7px);
+    box-sizing: border-box;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--sg-mark);
+    background: var(--sg-page);
+  }
+
+  /* A contrast theme recolors the title but keeps gradients, so take them away behind it. */
+  @media (forced-colors: active) {
+    .sg-group-title {
+      border-image: none;
+      background: none;
+    }
+  }
+
+  .sg-group-title + .sg-story {
+    margin-top: 0;
+  }
+
+  /* Room to bring the last section's heading to the top, like every other one. When it's alone in
+     its group, the group has the height, because the banner comes to the top with it. */
+  .sg-group:last-child > .sg-story:last-child:not(.sg-group-title + *),
+  .sg-group:last-child:has(> .sg-group-title + .sg-story:last-child) {
+    min-height: calc(100dvh - var(--sg-toolbar) - var(--sg-footer, 0rem));
+  }
+
+  /* The end of the content. The last section leaves room for it, so it's at the bottom of the window
+     there, where its line meets the one above the sidebar's links. */
+  &:has(.sg-footer) {
+    --sg-footer: calc(3.25rem + 1px);
+  }
+
+  .sg-footer {
+    display: grid;
+    align-items: center;
+    min-height: var(--sg-footer);
+    border-top: 1px solid var(--sg-line);
+  }
+
+  .sg-footer-content {
+    width: 100%;
+    max-width: 76rem;
+    margin-inline: auto;
+    padding: 0.875rem var(--sg-gutter);
+  }
+
+  .sg-title {
+    margin: 0 0 0.75rem;
+    scroll-margin-top: var(--sg-landing);
+    color: var(--sg-heading);
+    font-family: var(--sg-font-heading);
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  /* A group's first section brings the banner along: its height and the space under it. */
+  .sg-group-title + .sg-story .sg-title {
+    scroll-margin-top: calc(var(--sg-landing) + 7rem);
+  }
+
+  .sg-note {
+    max-width: 40em;
+    margin: 0 0 1.75rem;
+  }
+
+  /* ── Theme panels ─────────────────────────────────────────────────────── */
+
+  .sg-panels {
+    display: grid;
+    gap: 1.25rem;
+  }
+
+  /* With no note between them. */
+  .sg-title + .sg-panels {
+    margin-top: 1.5rem;
+  }
+
+  &[data-sg-show='light'] .sg-panel[data-sg-panel='dark'],
+  &[data-sg-show='dark'] .sg-panel[data-sg-panel='light'] {
+    display: none;
+  }
+
+  /* A sample with Desktop and Mobile buttons. Its canvas is a container, so the sample's own container
+     queries go by the width that was picked. */
+  .sg-widths {
+    width: fit-content;
+    margin-bottom: 1rem;
+  }
+
+  .sg-canvas {
+    container-type: inline-size;
+  }
+
+  /* About what a phone leaves between its margins. */
+  .sg-story[data-sg-width='mobile'] .sg-canvas {
+    max-width: 22rem;
+  }
+
+  .sg-story[data-sg-width='desktop'] .sg-canvas {
+    min-width: 40rem;
+  }
+
+  /* A narrow panel scrolls to show the whole of it. */
+  .sg-story[data-sg-width='desktop'] .sg-sample {
+    overflow-x: auto;
+  }
+
+  .sg-panel {
+    min-width: 0;
+    border: 1px solid var(--sg-line);
+    border-radius: 0.75rem;
+  }
+
+  .sg-panel[data-sg-panel='light'] {
+    color-scheme: light;
+  }
+
+  .sg-panel[data-sg-panel='dark'] {
+    color-scheme: dark;
+  }
+
+  .sg-panel-label {
+    margin: 0;
+    padding: 0.5rem 1.25rem;
+    border-bottom: 1px solid var(--sg-line);
+    color: var(--sg-muted);
+    font-family: var(--sg-font-code);
+    font-size: 0.75rem;
+  }
+
+  .sg-sample {
+    padding: 1.5rem 1.25rem;
+  }
+
+  /* ── Hex values and contrast badges ───────────────────────────────────── */
+
+  /* A token's computed value. Click to copy. */
+  .sg-hex {
+    /* The negative margin keeps the text in line with what's beside it; the padding only shows as
+       the hover background. */
+    margin-inline: -0.3rem;
+    padding: 0 0.3rem;
+    border-radius: 0.25rem;
+    color: var(--sg-muted);
+    font-family: var(--sg-font-code);
+    font-size: 0.75rem;
+    line-height: 1.35;
+    text-transform: uppercase;
+    cursor: copy;
+    transition:
+      color 0.15s ease,
+      background-color 0.15s ease;
+  }
+
+  /* Straight after a badge, past its tip. Astro can drop the space between them. */
+  .sg-tip + .sg-hex {
+    margin-inline-start: 0.25rem;
+  }
+
+  .sg-hex:hover {
+    background: color-mix(in srgb, var(--sg-text) 8%, transparent);
+    color: var(--sg-text);
+  }
+
+  .sg-hex[data-copied] {
+    color: var(--sg-mark);
+    text-transform: none;
+  }
+
+  .sg-badge {
+    min-width: 4.2em;
+    padding: 0.2em 0.55em;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--sg-text) 12%, transparent);
+    font-family: var(--sg-font-code);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-align: center;
+    cursor: pointer;
+  }
+
+  /* 8%, not more: a deeper tint can drop the small badge text below 4.5:1 in a light theme. */
+  .sg-badge[data-pass='true']:not([data-level='Decorative']) {
+    background: color-mix(in srgb, var(--sg-mark) 8%, transparent);
+    color: var(--sg-mark);
+  }
+
+  .sg-badge[data-pass='true']:not([data-level='Decorative'])::before {
+    content: '✓ ' / '';
+  }
+
+  .sg-badge[data-pass='false'] {
+    background: color-mix(in srgb, var(--sg-fail) 8%, transparent);
+    color: var(--sg-fail);
+  }
+
+  .sg-badge[data-pass='false']::before {
+    content: '✕ ' / '';
+  }
+
+  /* A badge's tip, above it, or below when there's no room. A raised card: light themes get a crisp
+     white card on a soft layered shadow; dark ones get a surface a shade lighter than the page, so
+     it lifts without a glow. */
+  .sg-tip {
+    inset: auto;
+    max-width: min(24rem, calc(100vw - 1rem));
+    margin: 0.6rem 0;
+    padding: 0.85rem 1rem 0.9rem;
+    border: 1px solid
+      light-dark(rgb(0 0 0 / 7%), color-mix(in srgb, var(--sg-text) 16%, transparent));
+    border-radius: 0.875rem;
+    background: light-dark(#fff, color-mix(in oklab, var(--sg-page) 92%, white));
+    color: var(--sg-text);
+    /* Three layers in a light theme, and the last one in a dark theme. */
+    box-shadow:
+      0 1px 2px light-dark(rgb(16 24 40 / 6%), transparent),
+      0 0.5rem 1.5rem -0.25rem light-dark(rgb(16 24 40 / 12%), transparent),
+      0 1.5rem 3rem -1rem light-dark(rgb(16 24 40 / 14%), transparent),
+      0 0.5rem 1.5rem -0.5rem light-dark(transparent, rgb(0 0 0 / 45%));
+    font-size: 0.85rem;
+    line-height: 1.5;
+    position-area: top;
+    position-try-fallbacks: flip-block;
+  }
+
+  /* Chip and title on one line, the sentence under them. */
+  .sg-tip-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5em;
+    margin-bottom: 0.45em;
+  }
+
+  .sg-tip-chip {
+    padding: 0.15em 0.55em;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--sg-mark) 12%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sg-mark) 22%, transparent);
+    color: var(--sg-mark);
+    font-family: var(--sg-font-code);
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .sg-tip-chip--fail {
+    background: color-mix(in srgb, var(--sg-fail) 12%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sg-fail) 22%, transparent);
+    color: var(--sg-fail);
+  }
+
+  .sg-tip-title {
+    color: var(--sg-heading);
+    font-family: var(--sg-font-heading);
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  .sg-tip-body {
+    display: block;
+  }
+
+  /* A small footnote under the sentence, saying what AA means. */
+  .sg-tip-note {
+    display: block;
+    margin-top: 0.7rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid
+      light-dark(rgb(0 0 0 / 7%), color-mix(in srgb, var(--sg-text) 14%, transparent));
+    color: var(--sg-muted);
+    font-size: 0.75rem;
+    line-height: 1.45;
+  }
+
+  .sg-tip-ratio {
+    padding: 0.05em 0.3em;
+    border-radius: 0.3em;
+    background: color-mix(in srgb, var(--sg-mark) 10%, transparent);
+    color: var(--sg-heading);
+    font-family: var(--sg-font-code);
+    font-size: 0.9em;
+    font-weight: 600;
+  }
+
+  /* ── Search ───────────────────────────────────────────────────────────── */
+
+  /* On a phone it's the whole screen, and it goes on behind the keyboard. */
+  .sg-search {
+    --sg-room: var(--sg-search-room, 100dvh); /* set by search-dialog.ts */
+    --sg-search-gutter: 1rem;
+    /* Under the list, so that its end can be scrolled out from behind the keyboard. */
+    --sg-search-end: calc(0.75rem + max(0px, 100dvh - var(--sg-room)));
+
+    inset: 0 0 auto;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    background: var(--sg-page);
+    color: var(--sg-text);
+  }
+
+  /* Only when open: a `display` of its own would undo a closed dialog's `none`. */
+  .sg-search[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sg-search::backdrop {
+    background: rgb(0 0 0 / 60%);
+  }
+
+  .sg-search-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.5rem calc(var(--sg-search-gutter) - 0.5rem) 0.5rem var(--sg-search-gutter);
+    border-bottom: 1px solid var(--sg-line);
+    color: var(--sg-muted);
+  }
+
+  /* The line under the bar is the text box's focus sign. The shadow makes it 2px without moving
+     anything. */
+  .sg-search-bar:has(.sg-search-input:focus) {
+    border-bottom-color: var(--sg-accent);
+    box-shadow: inset 0 -1px var(--sg-accent);
+  }
+
+  .sg-search-icon {
+    flex: none;
+  }
+
+  .sg-search-bar > .sg-search-icon {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+
+  /* In the heading color, since closing is a quiet way out. */
+  .sg-search-close {
+    position: relative; /* holds its hidden label */
+    display: grid;
+    flex: none;
+    place-items: center;
+    min-width: 2.5rem;
+    height: 2.5rem;
+    padding: 0.375rem;
+    border-radius: 999px;
+    color: var(--sg-heading);
+    cursor: pointer;
+  }
+
+  .sg-search-x {
+    display: block;
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  .sg-search-esc {
+    display: none;
+    padding: 0.125rem 0.5rem;
+    border: 1px solid color-mix(in srgb, var(--sg-heading) 40%, transparent);
+    border-radius: 0.25rem;
+    background: none;
+    color: inherit;
+    font: 400 0.875rem / 1.25rem var(--sg-font);
+  }
+
+  @media (hover: hover) {
+    .sg-search-close:hover {
+      background: color-mix(in srgb, var(--sg-heading) 10%, transparent);
+    }
+  }
+
+  /* The key has its own box, so it takes the hover and the focus ring. The button's round ones would
+     clash with its corners. */
+  @media (width >= 40rem) and (hover: hover) and (pointer: fine) {
+    .sg-search-esc {
+      display: block;
+    }
+
+    .sg-search-x {
+      display: none;
+    }
+
+    .sg-search-close:hover {
+      background: none;
+    }
+
+    .sg-search-close:hover .sg-search-esc {
+      border-color: color-mix(in srgb, var(--sg-heading) 75%, transparent);
+      background: color-mix(in srgb, var(--sg-heading) 10%, transparent);
+    }
+
+    .sg-search-close:focus-visible {
+      outline: none;
+    }
+
+    .sg-search-close:focus-visible .sg-search-esc {
+      outline: 2px solid var(--sg-accent);
+      outline-offset: 2px;
+    }
+  }
+
+  .sg-search-input {
+    flex: 1;
+    min-width: 0;
+    height: 2.75rem;
+    outline: none; /* the bar shows focus */
+    color: var(--sg-heading);
+    caret-color: var(--sg-accent);
+    font-size: 1.125rem; /* under 16px, an iPhone zooms in */
+    cursor: text;
+  }
+
+  .sg-search-input::placeholder {
+    color: var(--sg-muted);
+    opacity: 1;
+  }
+
+  .sg-search-list {
+    flex: 1;
+    min-height: 0;
+    padding: 0.5rem calc(var(--sg-search-gutter) - 0.75rem) var(--sg-search-end);
+    scroll-padding-bottom: var(--sg-search-end);
+    overflow-y: auto;
+    /* eslint-disable-next-line css/use-baseline -- Not in Baseline 2026; without it, scrolling past an end can bounce the window. */
+    overscroll-behavior: contain;
+  }
+
+  .sg-search-status:not(.sg-sr) {
+    flex: 1;
+    margin: 0;
+    padding: 2.5rem var(--sg-search-gutter);
+    color: var(--sg-muted);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .sg-search-group-name {
+    padding: 0.875rem 0.75rem 0.25rem;
+    color: var(--sg-mark);
+    font-family: var(--sg-font-heading);
+    font-size: 0.8125rem;
+    font-weight: 700;
+  }
+
+  /* The title and its group on one line, and what matched in the text under them. */
+  .sg-search-option {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0 1rem;
+    /* Tall enough to tap. */
+    padding: 0.5625rem 0.75rem;
+    border-radius: 0.5rem;
+    scroll-margin-block: 0.5rem;
+    cursor: pointer;
+  }
+
+  .sg-search-option[aria-selected='true'] {
+    background: color-mix(in srgb, var(--sg-accent) 8%, transparent);
+
+    /* The tint goes, so this shows it. */
+    @media (forced-colors: active) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+
+  .sg-search-title {
+    color: var(--sg-heading);
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  :is(.sg-search-in, .sg-search-text) {
+    color: var(--sg-muted);
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+
+  /* The quiet color may be too faint on the tint. */
+  .sg-search-option[aria-selected='true'] :is(.sg-search-in, .sg-search-text) {
+    color: var(--sg-text);
+  }
+
+  .sg-search-text {
+    grid-column: 1 / -1;
+    margin-top: 0.125rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sg-search-mark {
+    border-radius: 0.125rem;
+    /* Not see-through, which would turn muddy on the tint of the one picked. */
+    background: color-mix(in srgb, var(--sg-mark) 24%, var(--sg-page));
+    color: var(--sg-heading);
+
+    @media (forced-colors: active) {
+      text-decoration: underline;
+    }
+  }
+
+  .sg-search-keys {
+    display: none;
+  }
+
+  /* A panel over the page, near the top, so that it doesn't move as the list gets shorter. */
+  @media (width >= 40rem) {
+    .sg-search {
+      --sg-search-gutter: 1.5rem;
+      --sg-search-end: 0.75rem;
+      --sg-search-top: 2rem;
+
+      width: min(44rem, 100vw - 4rem);
+      height: fit-content;
+      max-height: min(36rem, var(--sg-room) - 2 * var(--sg-search-top));
+      margin: var(--sg-search-top) auto auto;
+      border: 1px solid var(--sg-line);
+      border-radius: 0.875rem;
+      box-shadow: 0 1.5rem 4rem -1rem rgb(0 0 0 / 45%);
+    }
+  }
+
+  @media (width >= 40rem) and (height >= 30rem) and (hover: hover) {
+    .sg-search-keys {
+      display: flex;
+      flex: none;
+      gap: 1.25rem;
+      margin: 0;
+      padding: 0.625rem var(--sg-search-gutter);
+      border-top: 1px solid var(--sg-line);
+      color: var(--sg-muted);
+      font-size: 0.8125rem;
+    }
+  }
+
+  /* ── Wider windows ────────────────────────────────────────────────────── */
+
+  /* Room in the margin for the headings' #, and then for an introduction whose title hangs marks of
+     its own there. */
+  @media (width >= 40rem) {
+    :is(.sg-content, .sg-footer-content) {
+      padding-inline-start: 2.75rem;
+    }
+
+    /* Ends where the panels do. */
+    .sg-group-title {
+      margin-inline-end: 0;
+    }
+
+    /* The # belongs to the heading's own link, and stays quiet until the heading is hovered. */
+    .sg-title-link {
+      position: relative;
+    }
+
+    .sg-title-link::before {
+      content: '#';
+      position: absolute;
+      inset-inline-end: 100%;
+      padding-inline-end: 0.5rem;
+      color: var(--sg-muted);
+      font-family: var(--sg-font);
+      font-weight: 400;
+      transition: color 0.15s ease;
+    }
+
+    .sg-title:hover .sg-title-link::before,
+    .sg-title-link:focus-visible::before {
+      color: var(--sg-accent);
+    }
+  }
+
+  @media (width >= 54rem) {
+    :is(.sg-content, .sg-footer-content, .sg-toolbar-content) {
+      padding-inline-start: 5rem;
+    }
+
+    /* It hangs in the margin, by its own width and the gap, so that the title is what lines up. */
+    .sg-menu {
+      margin-inline-start: -3rem;
+    }
+  }
+
+  /* Room for the sidebar beside the content. The same width as in app.ts. */
+  @media (width >= 60rem) {
+    & {
+      --sg-gutter: 2rem;
+
+      grid-template: var(--sg-toolbar) minmax(0, 1fr) / 17rem minmax(0, 1fr);
+    }
+
+    .sg-sidebar {
+      display: flex;
+      grid-row: 1 / -1;
+    }
+
+    :is(.sg-menu, .sg-search-button) {
+      display: none;
+    }
+
+    .sg-content {
+      --sg-landing: 3rem;
+    }
+
+    :is(.sg-content, .sg-footer-content, .sg-toolbar-content) {
+      padding-inline-end: 3rem;
+    }
+  }
+
+  @media (width >= 70rem) {
+    &:not([data-sg-show='light'], [data-sg-show='dark']) .sg-panels {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* Side by side, neither would be as wide as a desktop's. */
+    .sg-story[data-sg-width='desktop'] .sg-panels {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* On paper there's one page and no scrolling. */
+  @media print {
+    & {
+      display: block;
+      height: auto;
+      overflow: visible;
+    }
+
+    .sg-main {
+      overflow: visible;
+    }
+
+    .sg-sidebar,
+    .sg-toolbar,
+    .sg-search {
+      display: none;
+    }
+  }
+}

@@ -1,0 +1,11 @@
+---
+// A color token's computed value as hex, which contrast.ts fills in and copies on a click. Without
+// JavaScript it stays hidden.
+interface Props {
+  token: string;
+}
+
+const { token } = Astro.props;
+---
+
+<button class="sg-hex" data-hex={token} type="button" hidden></button>

@@ -50,7 +50,7 @@ describe('brand colours', () => {
     const [dark, light] = css.split(':root[data-theme="light"]');
     expect(GROUNDS.dark.accent).toBe(accentHigh(dark));
     expect(GROUNDS.light.accent).toBe(accentHigh(light));
-    expect(text('docs-site/src/components/SiteTitle.astro')).toContain(
+    expect(text('docs-site/src/components/Wordmark.astro')).toContain(
       `background: ${MARK.amber};`,
     );
   });

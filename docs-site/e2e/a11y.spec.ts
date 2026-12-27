@@ -14,6 +14,8 @@ const PAGES = [
   { path: '/rules/prefer-flowchart/', name: 'rule page' },
   // The playground: the CodeMirror editor, findings and preview.
   { path: '/playground/', name: 'playground' },
+  // Every shared piece, in a light and a dark panel, so each run covers both.
+  { path: '/style-guide/', name: 'style guide' },
 ];
 
 /** Opens a page in a theme and waits until it has settled. */

@@ -1,0 +1,177 @@
+---
+// DESIGN.md's Colour section.
+import { Group, Story } from 'astro-style-guide-kit';
+import FooterTree from '../components/FooterTree.astro';
+import Swatches from './Swatches.astro';
+
+const raised = '--sl-color-bg-nav';
+
+const roles = [
+  {
+    name: 'Link',
+    token: '--ml-color-link',
+    use: 'What a link takes under the pointer or with keyboard focus, and its focus ring.',
+    min: 4.5,
+  },
+  {
+    name: 'Accent',
+    token: '--sl-color-text-accent',
+    use: 'The selected tab or row, the main button’s fill, and the header’s Playground.',
+    min: 4.5,
+  },
+  {
+    name: 'Text on the accent',
+    token: '--sl-color-text-invert',
+    use: 'The main button’s label.',
+    bg: '--sl-color-text-accent',
+    min: 4.5,
+  },
+  {
+    name: 'Ink',
+    token: '--sl-color-white',
+    use: 'Headings, and a link’s title where the accent would be too much.',
+    min: 4.5,
+  },
+  { name: 'Text', token: '--sl-color-text', use: 'Running text.', min: 4.5 },
+  {
+    name: 'Quiet',
+    token: '--sl-color-gray-3',
+    use: 'Descriptions and captions.',
+    min: 4.5,
+  },
+  {
+    name: 'Quiet, on a raised panel',
+    token: '--ml-color-quiet-on-nav',
+    use: 'The same, on a card or the header.',
+    bg: raised,
+    min: 4.5,
+  },
+  {
+    name: 'Hairline',
+    token: '--sl-color-hairline',
+    use: 'Lines between sections, borders of cards and panes.',
+    min: 1,
+    level: 'Decorative',
+  },
+  {
+    name: 'Control',
+    token: '--ml-color-control',
+    use: 'The edge of a field, a switch or an outlined button.',
+    min: 3,
+    level: 'Graphics',
+  },
+  { name: 'Raised panel', token: raised, use: 'Cards and the header.' },
+];
+
+const logo = [
+  {
+    name: 'Pink',
+    token: '--sample-pink',
+    value: '#e23d78',
+    use: 'The duster’s heads.',
+  },
+  {
+    name: 'Amber',
+    token: '--sample-amber',
+    value: '#f08c00',
+    use: 'Its cup, and the hyphen in the name.',
+  },
+  {
+    name: 'Teal',
+    token: '--sample-teal',
+    value: '#0e9f8e',
+    use: 'Its handle.',
+  },
+];
+
+const water = '--water-surface';
+const footer = [
+  {
+    name: 'Ink',
+    token: '--footer-ink',
+    use: 'Names and links.',
+    bg: water,
+    min: 4.5,
+  },
+  {
+    name: 'Quiet',
+    token: '--footer-muted',
+    use: 'The licence and credits.',
+    bg: water,
+    min: 4.5,
+  },
+  {
+    name: 'Lines',
+    token: '--footer-line',
+    use: 'The trees and their labels.',
+    bg: water,
+    min: 4.5,
+  },
+  {
+    name: 'Lit line',
+    token: '--footer-pink',
+    use: 'The path to the link under the pointer.',
+    bg: water,
+    min: 3,
+    level: 'Graphics',
+  },
+  { name: 'Water', token: water, use: 'The ground, at its surface.' },
+];
+---
+
+<Group title="Colour">
+  <Story title="Colour rules" plain>
+    <ul class="sample-rules" role="list">
+      <li>
+        <h4>Pink means “you can click this”</h4>
+        <p>
+          In both themes. A link is in ink or the text’s colour at rest, and pink shows under the
+          pointer or with focus.
+        </p>
+      </li>
+      <li>
+        <h4>The accent is structure</h4>
+        <p>
+          Mint on dark and rose on light. It says what is selected and which button is the main one. On
+          light it is the same rose as the link colour, so check a choice between the two on dark.
+        </p>
+      </li>
+      <li>
+        <h4>Use the tokens, never the hex</h4>
+        <p>Each colour is readable on its own ground only.</p>
+      </li>
+      <li>
+        <h4>Never set text in the accent if it is neither a button nor selected</h4>
+        <p>The wordmark’s “lint” is the one exception.</p>
+      </li>
+    </ul>
+  </Story>
+
+  <Story title="Roles">
+    <p slot="note">
+      Select a hex value to copy it, or a badge for what it means. Each badge is measured on the
+      ground that the colour is used on. <code>--sl-color-white</code> is Starlight’s name for the ink,
+      and is near-black in the light theme.
+    </p>
+    <Swatches swatches={roles} />
+  </Story>
+
+  <Story title="Logo colours">
+    <p slot="note">For shapes, never for text. They are the same in both themes.</p>
+    <div class="sample-stack">
+      <img src="/favicon.svg" alt="The mermaid-lint logo" width="96" height="96" />
+      <Swatches swatches={logo} />
+    </div>
+  </Story>
+
+  <Story title="Footer colours" plain>
+    <p slot="note">
+      The home page’s footer has colours of its own, because it is dark in both themes. They are in{' '}
+      <code>footer.css</code>.
+    </p>
+    <div class="site-footer sample-footer">
+      <div class="footer-column"><FooterTree /></div>
+    </div>
+    <Swatches swatches={footer} class="site-footer sample-footer-tokens" />
+  </Story>
+</Group>

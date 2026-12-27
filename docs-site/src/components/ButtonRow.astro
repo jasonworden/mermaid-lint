@@ -1,0 +1,52 @@
+---
+// A group of Starlight's LinkButtons as the site draws them: pills in the
+// display font. On the home page's hero and in the style guide. DESIGN.md says
+// how many may be filled.
+---
+
+<div class="actions">
+  <slot />
+</div>
+
+<style>
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem 1rem;
+    margin-top: 0.5rem;
+  }
+  /* Starlight's buttons, set in the display font like the headline. Their
+     own styles are in a layer, so these win without extra weight. */
+  .actions :global(.sl-link-button) {
+    font-family: var(--ml-font-display);
+    font-size: var(--sl-text-lg);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    padding: 0.7rem 1.4rem;
+    border-width: 2px;
+  }
+  /* The outline buttons get the page background, so the hero's dot grid
+     doesn't show through them. */
+  .actions :global(.sl-link-button.secondary) {
+    border-color: var(--sl-color-gray-4);
+    background-color: var(--sl-color-bg);
+  }
+  .actions :global(.sl-link-button.secondary:hover) {
+    border-color: var(--sl-color-white);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .actions :global(.sl-link-button) {
+      transition: transform 0.15s ease;
+    }
+    .actions :global(.sl-link-button:hover) {
+      transform: translateY(-2px);
+    }
+  }
+
+  @media (min-width: 50rem) {
+    .actions {
+      justify-content: flex-start;
+    }
+  }
+</style>

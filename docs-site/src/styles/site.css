@@ -32,6 +32,16 @@
   --ml-color-link: var(--sl-color-text-accent);
 }
 
+/* The lines that join the site's parts in the footers and the style guide's
+   sidebar. The footers' labels are text in it, and on white the dark theme's
+   green is too pale to read, so the light one is darker, 5:1. */
+:root {
+  --ml-color-tree: #5dc49b;
+}
+:root[data-theme="light"] {
+  --ml-color-tree: #0b7d70;
+}
+
 /* The edge of a control: a field, a switch or an outlined button. At least
    3:1 on the page and on a raised panel, where a hairline is for lines that
    only divide. */
@@ -95,12 +105,21 @@
 }
 
 /* Shared by the header, the sidebar and the phone menu: the shade of a row,
-   halfway from the header's colour to the page's, and the grey of a filled
-   button, tab or key. */
+   halfway from the header's colour to the page's, the grey of a filled button,
+   tab or key with the colour of an icon on it, and the tint under the pointer
+   in the header. A colour that differs by theme is a token here, not a
+   `:root[data-theme]` rule further down: the style guide shows both themes on
+   one page, and only tokens reach its panels (src/style-guide/panel-tokens.ts). */
 :root {
   --ml-shade: color-mix(in srgb, var(--sl-color-bg-nav), var(--sl-color-bg));
   --ml-fill: var(--sl-color-gray-5);
   --ml-fill-hover: var(--sl-color-gray-4);
+  --ml-fill-icon: var(--sl-color-accent-high);
+  --ml-tint: color-mix(
+    in srgb,
+    var(--sl-color-bg-nav),
+    var(--sl-color-gray-5) 50%
+  );
 }
 :root[data-theme="light"] {
   --ml-fill: color-mix(
@@ -113,6 +132,8 @@
     var(--sl-color-gray-6),
     var(--sl-color-gray-5) 60%
   );
+  --ml-fill-icon: var(--sl-color-accent);
+  --ml-tint: var(--sl-color-gray-6);
 }
 
 /* Mermaid figures: astro-mermaid-kit's stylesheet styles them, with the
@@ -632,10 +653,7 @@ h1#_top {
     background: var(--ml-fill-hover);
   }
   .header-button svg {
-    color: var(--sl-color-accent-high);
-  }
-  :root[data-theme="light"] .header-button svg {
-    color: var(--sl-color-accent);
+    color: var(--ml-fill-icon);
   }
   .header-button.primary {
     background: var(--sl-color-accent);
@@ -644,8 +662,7 @@ h1#_top {
   .header-button.primary:is(:hover, [aria-current="page"]) {
     background: var(--sl-color-accent-high);
   }
-  .header-button.primary svg,
-  :root[data-theme="light"] .header-button.primary svg {
+  .header-button.primary svg {
     color: currentColor;
   }
 }
@@ -1005,14 +1022,6 @@ site-search .search-start li:focus-within {
     --ml-link-pad: var(--ml-box-pad);
     --ml-box-height: calc(var(--sl-nav-height) - 1px);
     --ml-icon: 1.5rem;
-    --ml-tint: color-mix(
-      in srgb,
-      var(--sl-color-bg-nav),
-      var(--sl-color-gray-5) 50%
-    );
-  }
-  :root[data-theme="light"] header.header {
-    --ml-tint: var(--sl-color-gray-6);
   }
   header.header .right-group {
     gap: 0;

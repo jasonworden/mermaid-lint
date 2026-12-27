@@ -1,7 +1,9 @@
 # Design rules: docs site (`docs-site/`)
 
 Read this before a visual change to [mermaidlint.com](https://mermaidlint.com).
-It says which piece to use and why. The values are in
+It says which piece to use and why. The
+[style guide](https://mermaidlint.com/style-guide/) shows each one in both
+themes; change it with this file. The values are in
 [`src/styles/site.css`](src/styles/site.css), how each part is built is in
 [AGENTS.md](AGENTS.md), and the logo and brand colours are in
 [brand/README.md](../brand/README.md).
@@ -59,7 +61,8 @@ It says which piece to use and why. The values are in
 
 - **Fredoka (`--ml-font-display`) is for** the wordmark, each page's `h1`, the
   names in the footers' trees, and the home page's section headings, card
-  titles, the lead post's title and label, tabs and buttons. Text, and headings
+  titles, the lead post's title and label, tabs and buttons. The style guide's
+  own headings use it too. Text, and headings
   inside a docs page, stay in Starlight's body font, which scans better.
 - **Running text stops at 48rem** on the home page. Cards and the demo may
   fill the page's 67.5rem, in columns.

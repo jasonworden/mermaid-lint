@@ -1,0 +1,45 @@
+---
+// Colours by role: a chip, the token, its value and, for a colour that text or
+// an icon is drawn in, its measured contrast.
+import { ContrastBadge, HexValue } from 'astro-style-guide-kit';
+
+export interface Swatch {
+  name: string;
+  token: string;
+  use: string;
+  /** The ground's token; the panel's own background without one. */
+  bg?: string;
+  /** The contrast it needs on that ground. A ground itself has none. */
+  min?: number;
+  /** What the pair is used for, if not text: `Graphics` or `Decorative`. */
+  level?: string;
+  /** For a colour with no token on the site: sets one here. */
+  value?: string;
+}
+
+interface Props {
+  swatches: Swatch[];
+  class?: string;
+}
+
+const { swatches, class: className } = Astro.props;
+---
+
+<ul class:list={['sample-swatches', className]} role="list">
+  {
+    swatches.map(({ name, token, use, bg, min, level, value }) => (
+      <li style={value && `${token}: ${value}`}>
+        <span class="sample-chip" style={`background: var(${token})`} />
+        <div>
+          <p class="sample-swatch-name">{name}</p>
+          {!value && <p class="sample-swatch-token"><code>{token}</code></p>}
+          <p>
+            {min !== undefined && <ContrastBadge fg={token} {bg} {min} {level} />}
+            <HexValue token={token} />
+          </p>
+          <p class="sample-swatch-use">{use}</p>
+        </div>
+      </li>
+    ))
+  }
+</ul>

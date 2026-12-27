@@ -22,6 +22,8 @@ export default [
       'src/**/*.astro/*.ts',
       'src/playground/*.ts',
       'src/mermaid-options.ts',
+      'style-guide-kit/**/*.astro/*.ts',
+      'style-guide-kit/*.ts',
     ],
     ignores: ['src/playground/examples.ts'],
     languageOptions: { parser: tsParser },
@@ -42,11 +44,27 @@ export default [
   // CSS features outside the target, in stylesheets. <style> blocks in .astro
   // files aren't checked: @eslint/css only reads .css files.
   {
-    files: ['src/**/*.css'],
+    files: ['src/**/*.css', 'style-guide-kit/*.css'],
     language: 'css/css',
     plugins: { css },
     rules: {
       'css/use-baseline': ['error', { available: BASELINE }],
+    },
+  },
+  // The style guide's kit is a copy that stays as it is, so its exceptions are
+  // here and not in its files.
+  {
+    files: ['style-guide-kit/kit.css'],
+    rules: {
+      'css/use-baseline': [
+        'error',
+        {
+          available: BASELINE,
+          // They place a contrast badge's tip beside its badge. Without them
+          // it opens where it is in the page's flow, still readable.
+          allowProperties: ['position-area', 'position-try-fallbacks'],
+        },
+      ],
     },
   },
 ];
