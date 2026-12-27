@@ -58,7 +58,7 @@ export function headings(markdown: string): Heading[] {
       if (heading !== undefined) {
         const text = heading
           .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-          .replace(/<[^>]+>|[`*\\]/g, '');
+          .replace(/[`*\\]/g, '');
         found.push({ text, anchor: slugger.slug(text), start });
       }
     }
