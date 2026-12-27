@@ -111,11 +111,11 @@ To take it down, unset the variable and run
 ### Limits
 
 It is built for the Workers Free plan, which allows a request 10 ms of CPU
-time. A test Worker with the same kind of index took 0.5 ms for a typical
-search and 5 ms for the slowest of 2,600 (2026-12-27); the MCP layer on top
-was only measured locally. The Worker refuses bodies over 32 KB, batches and
-subscriptions, and allows each client address (for IPv6, each /64) 60
-requests a minute.
+time. On Cloudflare a typical call takes 1 ms, and the slowest of 148, over three
+fresh deploys, took 2.7 ms (2026-12-27). An earlier version on the MCP SDK took
+up to 27 ms, so `docs-mcp/src/server.ts` speaks the protocol itself. The Worker
+refuses bodies over 32 KB and batches, and allows each client address (for
+IPv6, each /64) 60 requests a minute.
 
 The Free plan also allows **100,000 requests a day for the whole account**,
 shared with its other Workers, `mermaidlint-redirect` among them. Past it they

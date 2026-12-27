@@ -9,7 +9,7 @@ import {
   clientKey,
   createHandler,
 } from '../src/handler.ts';
-import { MAX_QUERY_LENGTH, warmUp } from '../src/server.ts';
+import { MAX_ARGUMENT_LENGTH } from '../src/server.ts';
 import { docs } from './fixture.ts';
 
 const URL_MCP = 'https://mcp.mermaidlint.com/mcp';
@@ -21,8 +21,15 @@ function envThat(success: boolean) {
 }
 const open = envThat(true).env;
 
-async function connect(): Promise<Client> {
-  const client = new Client({ name: 'test', version: '1.0.0' });
+/** The protocol with `initialize`, and the one that has no handshake. */
+const VERSIONS = ['legacy', { pin: '2026-07-28' }] as const;
+type Mode = (typeof VERSIONS)[number];
+
+async function connect(mode: Mode = 'legacy'): Promise<Client> {
+  const client = new Client(
+    { name: 'test', version: '1.0.0' },
+    { versionNegotiation: { mode } },
+  );
   await client.connect(
     new StreamableHTTPClientTransport(new URL(URL_MCP), {
       fetch: (url, init) => handle(new Request(url, init), open),
@@ -31,8 +38,8 @@ async function connect(): Promise<Client> {
   return client;
 }
 
-async function call(name: string, args: Record<string, unknown>) {
-  const client = await connect();
+async function call(name: string, args: Record<string, unknown>, mode?: Mode) {
+  const client = await connect(mode);
   const result = await client.callTool({ name, arguments: args });
   await client.close();
   const [content] = result.content as { type: string; text: string }[];
@@ -52,9 +59,9 @@ function post(body: BodyInit, headers: Record<string, string> = {}): Request {
 }
 const PING = '{"jsonrpc":"2.0","id":1,"method":"ping"}';
 
-describe('the tools, through an MCP client', () => {
+describe.each(VERSIONS)('the tools, through an MCP client (%o)', (mode) => {
   it('lists two read-only tools and says how to use them', async () => {
-    const client = await connect();
+    const client = await connect(mode);
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name)).toEqual(['search_docs', 'get_page']);
     expect(tools.every((tool) => tool.annotations?.readOnlyHint)).toBe(true);
@@ -63,10 +70,14 @@ describe('the tools, through an MCP client', () => {
   });
 
   it('answers a question in two calls: search, then the page it names', async () => {
-    const found = await call('search_docs', { query: 'configure vitest' });
+    const found = await call(
+      'search_docs',
+      { query: 'configure vitest' },
+      mode,
+    );
     const path = /^path: (.+)$/m.exec(found.text)?.[1];
     expect(path).toBe('/docs/integrations/vitest.md');
-    const page = await call('get_page', { path });
+    const page = await call('get_page', { path }, mode);
     expect(page.text).toMatch(/^# Vitest\n/);
     expect(page.text).toContain('defineMermaidTests({ strict: true })');
     expect(page.text).toContain('A second section of the same name.');
@@ -76,7 +87,7 @@ describe('the tools, through an MCP client', () => {
   it.each(['xyzzy', 'what is mermaid-lint'])(
     'says where to start when no page stands out for "%s"',
     async (query) => {
-      const { text, isError } = await call('search_docs', { query });
+      const { text, isError } = await call('search_docs', { query }, mode);
       expect(text).toContain(`No page stands out for "${query}"`);
       expect(text).toContain('/docs/getting-started.md');
       expect(isError).toBe(false);
@@ -84,20 +95,22 @@ describe('the tools, through an MCP client', () => {
   );
 
   it('suggests a page when the path is wrong', async () => {
-    const { text, isError } = await call('get_page', {
-      path: '/guide/vitest.html',
-    });
+    const { text, isError } = await call(
+      'get_page',
+      { path: '/guide/vitest.html' },
+      mode,
+    );
     expect(isError).toBe(true);
     expect(text).toContain('Did you mean /docs/integrations/vitest.md');
   });
 
   it.each([
-    ['search_docs', { query: 'x'.repeat(MAX_QUERY_LENGTH + 1) }],
+    ['search_docs', { query: 'x'.repeat(MAX_ARGUMENT_LENGTH + 1) }],
     ['search_docs', { query: '  ' }],
     ['search_docs', {}],
     ['get_page', { path: 7 }],
   ])('rejects bad input to %s', async (name, args) => {
-    const { text, isError } = await call(name, args);
+    const { text, isError } = await call(name, args, mode);
     expect(isError).toBe(true);
     expect(text).toContain('Input validation error');
   });
@@ -151,30 +164,109 @@ describe('the HTTP endpoint', () => {
     expect(await response.text()).toContain('Batches are not supported');
   });
 
-  it('keeps no stream open for a subscription', async () => {
+  const stateless = (method: string, params: object, version = '2026-07-28') =>
+    JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method,
+      params: {
+        ...params,
+        _meta: { 'io.modelcontextprotocol/protocolVersion': version },
+      },
+    });
+  const answers = async (request: Request) => {
+    const response = await handle(request, open);
+    const { error } = (await response.json()) as { error?: { code: number } };
+    return [response.status, error?.code];
+  };
+
+  it.each([
+    ['not JSON', '{nope', 400, -32700],
+    ['nothing', '', 400, -32700],
+    ['not a message', '{"a":1}', 400, -32600],
+    ['null', 'null', 400, -32600],
+    ['a null id', '{"jsonrpc":"2.0","id":null,"method":"ping"}', 400, -32600],
+    [
+      'an unknown method',
+      '{"jsonrpc":"2.0","id":1,"method":"resources/list"}',
+      200,
+      -32601,
+    ],
+    [
+      'an unknown tool',
+      '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"toString"}}',
+      200,
+      -32602,
+    ],
+    [
+      'no tool name',
+      '{"jsonrpc":"2.0","id":1,"method":"tools/call"}',
+      200,
+      -32602,
+    ],
+  ])('answers %s with an error', async (_, body, status, code) => {
+    expect(await answers(post(body))).toEqual([status, code]);
+  });
+
+  it('answers a notification with no body', async () => {
     const response = await handle(
-      post(
-        JSON.stringify({
-          jsonrpc: '2.0',
-          id: 1,
-          method: 'subscriptions/listen',
-          params: {
-            notifications: { toolsListChanged: true },
-            _meta: {
-              'io.modelcontextprotocol/protocolVersion': '2026-07-28',
-              'io.modelcontextprotocol/clientInfo': { name: 't', version: '1' },
-              'io.modelcontextprotocol/clientCapabilities': {},
-            },
-          },
-        }),
-        {
-          'MCP-Protocol-Version': '2026-07-28',
-          'Mcp-Method': 'subscriptions/listen',
-        },
-      ),
+      post('{"jsonrpc":"2.0","method":"notifications/initialized"}'),
       open,
     );
-    expect(await response.text()).toContain('Subscription limit reached');
+    expect(response.status).toBe(202);
+    expect(await response.text()).toBe('');
+  });
+
+  it('agrees on a version it speaks, whatever the client asks for', async () => {
+    const agreed = async (protocolVersion: string) => {
+      const response = await handle(
+        post(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'initialize',
+            params: { protocolVersion },
+          }),
+        ),
+        open,
+      );
+      const { result } = (await response.json()) as {
+        result: { protocolVersion: string };
+      };
+      return result.protocolVersion;
+    };
+    expect(await agreed('2025-06-18')).toBe('2025-06-18');
+    expect(await agreed('1999-01-01')).toBe('2025-11-25');
+    expect(
+      await answers(post(PING, { 'MCP-Protocol-Version': '1999-01-01' })),
+    ).toEqual([400, -32000]);
+  });
+
+  it('refuses a stateless request whose headers and body disagree', async () => {
+    const body = stateless('tools/call', { name: 'get_page', arguments: {} });
+    const headers = {
+      'MCP-Protocol-Version': '2026-07-28',
+      'Mcp-Method': 'tools/call',
+      'Mcp-Name': 'get_page',
+    };
+    expect(await answers(post(body, headers))).toEqual([200, undefined]);
+    expect(await answers(post(body))).toEqual([400, -32020]);
+    for (const name of Object.keys(headers)) {
+      const wrong = { ...headers, [name]: 'other' };
+      expect(await answers(post(body, wrong))).toEqual([400, -32020]);
+    }
+  });
+
+  it('refuses a stateless version or method it does not have', async () => {
+    const send = (method: string, version?: string) =>
+      answers(
+        post(stateless(method, {}, version), {
+          'MCP-Protocol-Version': version ?? '2026-07-28',
+          'Mcp-Method': method,
+        }),
+      );
+    expect(await send('tools/list', '2099-01-01')).toEqual([400, -32022]);
+    expect(await send('subscriptions/listen')).toEqual([404, -32601]);
   });
 
   it('answers a CORS preflight, and lets any page read a reply', async () => {
@@ -201,13 +293,5 @@ describe('the HTTP endpoint', () => {
     );
     expect((await at('/docs')).status).toBe(404);
     expect((await at('/mcp')).status).toBe(405);
-  });
-});
-
-describe('warmUp', () => {
-  it('runs every tool, and fails when the server cannot answer', async () => {
-    await expect(warmUp(docs)).resolves.toBeUndefined();
-    const broken = { ...docs, terms: undefined as unknown as string[] };
-    await expect(warmUp(broken)).rejects.toThrow();
   });
 });

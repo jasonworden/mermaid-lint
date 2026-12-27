@@ -1,6 +1,5 @@
-import { createMcpHandler } from '@modelcontextprotocol/server';
 import { type Docs, SITE } from './docs.ts';
-import { createServer } from './server.ts';
+import { type Answer, answer, refusal } from './server.ts';
 
 /** The path the server answers on: `https://mcp.mermaidlint.com/mcp`. */
 export const MCP_PATH = '/mcp';
@@ -23,19 +22,14 @@ const CORS = {
 };
 
 /**
- * Serves `docs` over MCP's streamable HTTP. It keeps no session, and refuses
- * what would let one request cost more than one call: a large body, a batch,
- * or a subscription (the docs never change under a running Worker).
+ * Serves `docs` over MCP's streamable HTTP. It keeps no session, opens no
+ * stream, and refuses what would let one request cost more than one call: a
+ * large body or a batch.
  */
 export function createHandler(
   docs: Docs,
 ): (request: Request, env: Env) => Promise<Response> {
-  const mcp = createMcpHandler(() => createServer(docs), {
-    maxSubscriptions: 0,
-    onerror: (error) => console.warn(error.message),
-  });
-
-  async function respond(request: Request, env: Env): Promise<Response> {
+  return async (request, env) => {
     const { pathname } = new URL(request.url);
     if (pathname === '/' && request.method === 'GET') {
       return new Response(null, {
@@ -44,37 +38,44 @@ export function createHandler(
       });
     }
     if (pathname !== MCP_PATH) {
-      return failure(404, `Not found. The MCP server is at ${MCP_PATH}.`);
+      return refuse(404, `Not found. The MCP server is at ${MCP_PATH}.`);
     }
-    if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204 });
+    if (request.method === 'OPTIONS') return send({ status: 204 });
+    if (request.method !== 'POST') {
+      return refuse(405, 'Method not allowed.', { Allow: 'POST, OPTIONS' });
     }
-    if (request.method !== 'POST') return mcp.fetch(request);
 
     const key = clientKey(request.headers.get('CF-Connecting-IP') ?? '');
     const { success } = await env.RATE_LIMITER.limit({ key });
     if (!success) {
-      return failure(429, 'Too many requests. Try again in a minute.', {
+      return refuse(429, 'Too many requests. Try again in a minute.', {
         'Retry-After': '60',
       });
     }
 
     const body = await readBody(request);
-    if (body === undefined) return failure(413, 'The request is too large.');
-    if (body.trimStart().startsWith('[')) {
-      return failure(400, 'Batches are not supported. Send one message.');
-    }
-    const { url, method, headers } = request;
-    return mcp.fetch(new Request(url, { method, headers, body }));
-  }
-
-  return async (request, env) => {
-    const response = await respond(request, env);
-    const headers = new Headers(response.headers);
-    for (const [name, value] of Object.entries(CORS)) headers.set(name, value);
-    const { status, statusText, body } = response;
-    return new Response(body, { status, statusText, headers });
+    if (body === undefined) return refuse(413, 'The request is too large.');
+    return send(answer(docs, body, (name) => request.headers.get(name)));
   };
+}
+
+function send(
+  { status, message }: Answer,
+  headers: Record<string, string> = {},
+): Response {
+  const all = { ...CORS, ...headers };
+  return message
+    ? Response.json(message, { status, headers: all })
+    : new Response(null, { status, headers: all });
+}
+
+/** Refuses a request before its message is read. */
+function refuse(
+  status: number,
+  why: string,
+  headers?: Record<string, string>,
+): Response {
+  return send(refusal(status, null, -32000, why), headers);
 }
 
 /**
@@ -110,16 +111,4 @@ async function readBody(request: Request): Promise<string | undefined> {
     }
     body += decoder.decode(value, { stream: true });
   }
-}
-
-/** A refusal in the JSON-RPC shape an MCP client expects. */
-function failure(
-  status: number,
-  message: string,
-  headers: Record<string, string> = {},
-): Response {
-  return Response.json(
-    { jsonrpc: '2.0', id: null, error: { code: -32000, message } },
-    { status, headers },
-  );
 }

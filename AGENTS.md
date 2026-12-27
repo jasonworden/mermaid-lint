@@ -78,6 +78,11 @@ the local server that checks diagrams.
   at startup instead (`worker.ts`), where Workers allow no I/O, timers or
   random values. It is public, so anything that lets one request cost more
   than one search is refused in `handler.ts`.
+- **No MCP SDK in the Worker.** Its setup for each request took up to 27 ms on
+  Cloudflare, so `server.ts` answers the protocol's few messages itself, for
+  both the versions with an `initialize` handshake and the stateless one. The
+  tests run it through the SDK's client in both; a new protocol version means
+  updating the client and that file together.
 - `test/built-docs.test.ts` holds real questions to the pages that should
   answer them. When a docs change fails it, fix the page's title and headings
   first; change the weights only if the page is right.
