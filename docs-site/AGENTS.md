@@ -201,7 +201,8 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   footer under a wave; see Footer below for both; its script makes a wide table
   a tab stop, `src/scrollable-tables.ts`) and
   `PageTitle` (the default title; on a generated API reference page it adds
-  the package name above and the import line below, from `src/api-symbol.ts`).
+  the package name above and the import line below, from `src/api-symbol.ts`,
+  and on a page with a Markdown version the links to it).
 - **An override replaces Starlight's component outright**, so upstream fixes
   stop arriving. On a Starlight bump, diff each one against
   `node_modules/@astrojs/starlight/components/` and carry over what changed.
@@ -333,6 +334,32 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `bb753b3`, without its tests and example. Make a change there and copy the
   files again. Biome and `tsc` skip it; the Baseline lint does not, and its
   exceptions are in `eslint.config.mjs`. A published package is to replace it.
+
+## Markdown pages
+
+- **Every page built from Markdown has a Markdown version** at its URL with
+  `.md` for the last slash (`/docs/cli/` has `/docs/cli.md`), rule, group and
+  API pages included. `src/pages/[...slug].md.ts` writes them from the same
+  collection entry the page is built from, so nothing is converted back from
+  HTML and each diagram stays its `mermaid` fence. The logic is in
+  `src/page-markdown.ts`: the title, the description and, on an API page, the
+  import line, then the body with its site links made absolute and pointed at
+  the target's `.md`.
+- **MDX pages have none** (the home page, the playground): they are components
+  with no Markdown to give. `markdownPath` decides, and everything below
+  follows it.
+- **Three things point to them**: a `<link rel="alternate">` in the page's
+  head (`src/route-data.ts`), "Copy for LLM" and "View as Markdown" under the
+  title (`src/components/PageActions.astro`, from the `PageTitle` override),
+  and the page lists in `/llms.txt`.
+- **`/llms.txt`'s page lists are added in `src/middleware.ts`**:
+  starlight-llms-txt links only its sets, and reads its options before the API
+  pages exist. A page outside `docs/`, `rules/` and `api/` fails the build
+  there until its folder is in `TOPICS`.
+- **`public/_headers` sends `rel="canonical"`** with each `.md`, naming the
+  page, so a search engine does not list the copy.
+- `test/page-markdown.test.ts`, the "Markdown pages" part of
+  `test/built-site.test.ts` and `e2e/page-actions.spec.ts` cover them.
 
 ## llms.txt
 

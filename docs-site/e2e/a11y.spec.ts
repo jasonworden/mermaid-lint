@@ -10,6 +10,8 @@ const PAGES = [
   { path: '/', name: 'home page' },
   // A docs page with a Mermaid figure.
   { path: '/docs/concepts/how-it-works/', name: 'docs page' },
+  // A generated API reference page, with its import line.
+  { path: '/api/functions/lintdocument/', name: 'API page' },
   // A generated rule page, with its correct and incorrect diagrams.
   { path: '/rules/prefer-flowchart/', name: 'rule page' },
   // The playground: the CodeMirror editor, findings and preview.

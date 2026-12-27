@@ -1,0 +1,116 @@
+---
+// "Copy for LLM" and "View as Markdown", under the title of every page that
+// has a Markdown version (src/page-markdown.ts).
+import { Icon } from '@astrojs/starlight/components';
+
+interface Props {
+  /** The path of the page's Markdown version. */
+  href: string;
+}
+const { href } = Astro.props;
+---
+
+<page-actions class="not-content" data-pagefind-ignore data-href={href}>
+  <button type="button">
+    <Icon name="document" size="1rem" />
+    <span data-label>Copy for LLM</span>
+  </button>
+  <a href={href}>
+    <Icon name="open-book" size="1rem" />
+    View as Markdown
+  </a>
+  <span class="sr-only" role="status"></span>
+</page-actions>
+
+<script>
+  const LABEL = 'Copy for LLM';
+
+  class PageActions extends HTMLElement {
+    #timer = 0;
+
+    connectedCallback() {
+      this.querySelector('button')?.addEventListener('click', () =>
+        this.#copy(),
+      );
+    }
+
+    async #copy() {
+      try {
+        // The item takes the promise, rather than its text once loaded:
+        // Safari allows a clipboard write only in the click itself.
+        const text = fetch(this.dataset.href ?? '').then((response) => {
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return response.text();
+        });
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            'text/plain': text.then(
+              (t) => new Blob([t], { type: 'text/plain' }),
+            ),
+          }),
+        ]);
+        this.#say('Copied');
+      } catch {
+        this.#say('Copy failed');
+      }
+    }
+
+    #say(message: string) {
+      const label = this.querySelector('[data-label]');
+      const status = this.querySelector('[role="status"]');
+      if (!label || !status) return;
+      label.textContent = message;
+      status.textContent = message;
+      clearTimeout(this.#timer);
+      this.#timer = window.setTimeout(() => {
+        label.textContent = LABEL;
+        status.textContent = '';
+      }, 2000);
+    }
+  }
+
+  customElements.define('page-actions', PageActions);
+</script>
+
+<style>
+  page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin-top: 0.75rem;
+    font-size: var(--sl-text-sm);
+  }
+  button,
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.25rem 0;
+    border: 0;
+    background: none;
+    color: var(--sl-color-gray-3);
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  /* As wide as its longest label, so "Copied" does not move the link. */
+  [data-label] {
+    min-width: 6.25rem;
+    text-align: start;
+  }
+  button:focus-visible,
+  a:focus-visible {
+    color: var(--ml-color-link);
+  }
+  @media (hover: hover) {
+    button:hover,
+    a:hover {
+      color: var(--ml-color-link);
+    }
+  }
+  @media print {
+    page-actions {
+      display: none;
+    }
+  }
+</style>

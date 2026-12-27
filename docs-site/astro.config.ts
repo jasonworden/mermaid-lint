@@ -184,6 +184,8 @@ export default defineConfig({
       // The root README ships ```gitignore fences Shiki has no grammar for.
       expressiveCode: { shiki: { langAlias: { gitignore: 'text' } } },
       customCss: ['./src/styles/site.css'],
+      // Links each page's <head> to its Markdown version.
+      routeMiddleware: './src/route-data.ts',
       // Keeps the current page's sidebar link in view; see sidebar-current.ts.
       head: [
         { tag: 'script', content: SIDEBAR_CURRENT_SCRIPT },

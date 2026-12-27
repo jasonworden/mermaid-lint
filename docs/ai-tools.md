@@ -37,15 +37,20 @@ The site publishes its pages as plain text, following the
 
 | File | What it holds |
 |---|---|
-| [`/llms.txt`](https://mermaidlint.com/llms.txt) | The index: what mermaid-lint is, where to start, and links to the files below. |
+| [`/llms.txt`](https://mermaidlint.com/llms.txt) | The index: what mermaid-lint is, where to start, links to the files below, and every page's Markdown version. |
 | [`/llms-full.txt`](https://mermaidlint.com/llms-full.txt) | Every page: these docs, every rule and the core API reference. |
 | [`/llms-small.txt`](https://mermaidlint.com/llms-small.txt) | These docs and the rules, without notes, tips or the API reference, for a small context window. |
 | [`/_llms-txt/docs.txt`](https://mermaidlint.com/_llms-txt/docs.txt) | These docs only: setup, the CLI, integrations and concepts. |
 | [`/_llms-txt/rules.txt`](https://mermaidlint.com/_llms-txt/rules.txt) | Every semantic rule, with an incorrect and a correct example. |
 | [`/_llms-txt/core-api-reference.txt`](https://mermaidlint.com/_llms-txt/core-api-reference.txt) | The `@mermaid-lint/core` API, generated from its types. |
 
-Give an agent `/llms.txt` and let it pick, or paste the one file the task
-needs. Each response from the site also carries a
+Each page also has a Markdown version of its own, at its URL with `.md` in
+place of the last slash: this page's is
+`https://mermaidlint.com/docs/ai-tools.md`. **Copy for LLM** under a page's
+title copies that text, and **View as Markdown** opens it.
+
+Give an agent `/llms.txt` and let it pick, or paste the one page or file the
+task needs. Each response from the site also carries a
 `Link: </llms.txt>; rel="llms-txt"` header, so a tool that fetches any page
 can find the index.
 

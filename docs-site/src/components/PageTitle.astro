@@ -4,11 +4,15 @@
 // starlight-typedoc and name only the symbol, so a reader arriving from a
 // search or a link could not tell which package `DirectiveKind` belongs to.
 // The line above the title names it, and the line below is the import.
+// Then, on every page with a Markdown version, the links to it.
 import Default from '@astrojs/starlight/components/PageTitle.astro';
 import { apiSymbol } from '../api-symbol';
+import { markdownPath } from '../page-markdown';
+import PageActions from './PageActions.astro';
 
 const { id, entry } = Astro.locals.starlightRoute;
 const symbol = apiSymbol(id, entry.data.title);
+const markdown = markdownPath(entry);
 ---
 
 {
@@ -28,6 +32,7 @@ const symbol = apiSymbol(id, entry.data.title);
     </p>
   )
 }
+{markdown && <PageActions href={markdown} />}
 
 <style>
   .api-eyebrow {
