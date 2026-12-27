@@ -1,6 +1,7 @@
 /**
- * What both footers link: the home page's (SiteFooter.astro) and the small
- * one on every other page (Footer.astro).
+ * What the footers link: the home page's (SiteFooter.astro) and the small
+ * one on every other page (Footer.astro). The style guide's own takes only
+ * `newIssue`.
  */
 
 export const author = {

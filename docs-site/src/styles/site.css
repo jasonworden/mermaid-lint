@@ -32,6 +32,16 @@
   --ml-color-link: var(--sl-color-text-accent);
 }
 
+/* The lines that join the site's parts in the footers and the style guide's
+   sidebar. The footers' labels are text in it, and on white the dark theme's
+   green is too pale to read, so the light one is darker, 5:1. */
+:root {
+  --ml-color-tree: #5dc49b;
+}
+:root[data-theme="light"] {
+  --ml-color-tree: #0b7d70;
+}
+
 /* The edge of a control: a field, a switch or an outlined button. At least
    3:1 on the page and on a raised panel, where a hairline is for lines that
    only divide. */

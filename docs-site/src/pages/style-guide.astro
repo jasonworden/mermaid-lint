@@ -15,10 +15,13 @@ import '@astrojs/starlight/style/markdown.css';
 import '@fontsource-variable/fredoka';
 import '../styles/site.css';
 import '../style-guide/style-guide.css';
+import config from 'virtual:starlight/user-config';
+import { Icon } from '@astrojs/starlight/components';
 import ThemeProvider from '@astrojs/starlight/components/ThemeProvider.astro';
 import { StyleGuide } from 'astro-style-guide-kit';
 import starlightProps from '../../node_modules/@astrojs/starlight/dist/style/props.css?raw';
 import ThemeSelect from '../components/ThemeSelect.astro';
+import { newIssue } from '../footer-links';
 import Colour from '../style-guide/Colour.astro';
 import EveryChange from '../style-guide/EveryChange.astro';
 import Links from '../style-guide/Links.astro';
@@ -37,6 +40,8 @@ const links = [
   ['Docs', '/docs/getting-started/'],
   ['Playground', '/playground/'],
 ] as const;
+// The same links as the header's icons (`social` in astro.config.ts).
+const social = config.social || [];
 ---
 
 <!doctype html>
@@ -88,6 +93,23 @@ const links = [
           >.
         </p>
       </Fragment>
+      {/* The last row of the site's footers, on one line. */}
+      <div class="sample-end" slot="footer">
+        <p>MIT licensed.</p>
+        <a href={newIssue} target="_blank" rel="noopener">
+          <Icon name="warning" size="1rem" />
+          Report an issue
+        </a>
+        <ul role="list">
+          {social.map(({ label, href, icon }) => (
+            <li>
+              <a href={href} target="_blank" rel="noopener" aria-label={label}>
+                <Icon name={icon} size="1rem" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
       <Colour />
       <Links />
       <Type />

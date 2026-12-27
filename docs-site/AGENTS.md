@@ -233,9 +233,10 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   then, under a line, the tree at about two thirds of its size with the
   `social` links and Report an issue beside it, and the licence note and
   "Site built with" under them. It is in the page's colours, which change with
-  the theme (`.site-credits` sets them, with a darker green on white). No
-  water, wave, shapes or tree of the site's parts: the sidebar has those
-  links. Each row wraps, so nothing needs a breakpoint.
+  the theme (`.site-credits` sets them; its lines are `--ml-color-tree` in
+  `site.css`, darker on white, as in the style guide's sidebar). No water,
+  wave, shapes or tree of the site's parts: the sidebar has those links. Each
+  row wraps, so nothing needs a breakpoint.
 - **The home page: `src/components/SiteFooter.astro`**, after
   jasonworden.com's and merfolkjs.com's footers; keep the three alike. Two
   trees (what mermaid-lint is, and the site's parts) are over the licence

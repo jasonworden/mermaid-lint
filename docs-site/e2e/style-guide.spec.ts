@@ -122,6 +122,23 @@ test('a sidebar link scrolls the content and leaves the toolbar in place', async
   ).toBe(0);
 });
 
+test("the footer is level with the sidebar's links, each on one line", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await open(page, '/style-guide/', 'dark');
+  await page.locator('.sg-footer').scrollIntoViewIfNeeded();
+  const links = await page.locator('.sg-links').boundingBox();
+  const footer = await page.locator('.sg-footer').boundingBox();
+  expect(footer?.y).toBeCloseTo(links?.y ?? -1, 0);
+  expect(footer?.height).toBeCloseTo(links?.height ?? -1, 0);
+  for (const row of ['.sample-links', '.sample-end'])
+    expect(
+      (await page.locator(row).boundingBox())?.height,
+      row,
+    ).toBeLessThanOrEqual(25);
+});
+
 test('the page switch changes the page and leaves the panels alone', async ({
   page,
 }) => {
