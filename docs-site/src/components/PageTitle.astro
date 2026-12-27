@@ -42,11 +42,11 @@ const symbol = apiSymbol(id, entry.data.title);
   }
   .api-eyebrow a {
     font-family: var(--__sl-font-mono);
-    color: var(--sl-color-text-accent);
+    color: var(--sl-color-text);
     text-decoration: none;
   }
-  .api-eyebrow a:hover {
-    text-decoration: underline;
+  .api-eyebrow a:is(:hover, :focus-visible) {
+    color: var(--ml-color-link);
   }
   .api-import {
     margin-top: 0.75rem;

@@ -10,20 +10,27 @@ It says which piece to use and why. The values are in
 
 | Role | Token | Use it for |
 | --- | --- | --- |
-| Accent | `--sl-color-text-accent` | Links in text, the selected tab or row, the main button's fill, and what is under the pointer |
+| Link | `--ml-color-link` | What a link takes under the pointer or keyboard focus, and focus rings on links |
+| Accent | `--sl-color-text-accent` | The selected tab or row, the main button's fill, and the header's Playground |
 | Ink | `--sl-color-white` | Headings, and a link's title where the accent would be too much |
 | Text | `--sl-color-text` | Running text |
 | Quiet | `--sl-color-gray-3` | Descriptions and captions; on a raised panel, `--ml-color-quiet-on-nav` |
 | Hairline | `--sl-color-hairline` | Lines between sections, borders of cards and panes |
+| Control | `--ml-color-control` | The edge of a field, a switch or an outlined button |
 | Raised panel | `--sl-color-bg-nav` | Cards and the header |
 
-- **The accent is mint on dark and rose on light.** Use the token, never the
-  hex: each colour is readable on its own ground only. `--sl-color-white` is
-  Starlight's name for the ink, and is near-black in the light theme.
-- **The accent picks one thing out of its surroundings.** If most of a block
-  would be accent, as in a list that is all links, set the links in ink and
-  let the accent show on hover and focus.
-- **Never set text in the accent if it is neither a link nor selected.** The
+- **Pink means "you can click this", in both themes.** Links are in ink or the
+  text's colour at rest, and pink shows under the pointer. A page of coloured
+  links has nothing that stands out, and mint is only 1.08:1 against the text
+  around it, so it never marked a link by itself.
+- **The accent is structure:** mint on dark and rose on light. It says what is
+  selected and which button is the main one. In the light theme the link colour
+  and the accent are the same rose, so check a choice between the two in the
+  dark theme.
+- **Use the tokens, never the hex:** each colour is readable on its own ground
+  only. `--sl-color-white` is Starlight's name for the ink, and is near-black in
+  the light theme.
+- **Never set text in the accent if it is neither a button nor selected.** The
   wordmark's "lint" is the one exception.
 - **The logo's pink, amber and teal are for shapes**, never for text.
 - **The home page's footer has colours of its own**
@@ -33,15 +40,20 @@ It says which piece to use and why. The values are in
 
 | Kind | At rest | Pointer or keyboard focus | Where |
 | --- | --- | --- | --- |
-| In text | Accent, underlined | Starlight's | In a sentence, a card's text or a short list |
-| Title | Ink, with no underline | Accent, underlined | A list of pages or posts, where every item is a link |
-| Navigation | Grey; Playground alone is accent | Ink or accent, some with a tint | The header, sidebar and footers |
+| In text | The text's colour, with a thin underline | The underline turns pink and thicker; the text does not change | In a sentence, a card's text or a short list |
+| Title | Ink, with no underline | Pink, with no underline; a card's border turns pink too | A list of pages or posts, where every item is a link |
+| Onward | The text's colour, semibold, with a `→` | Pink | One link beside a section's heading, such as "All posts" |
+| Navigation | Grey; Playground alone is accent | Ink or pink, some with a tint | The header, sidebar and footers |
 | Button | A pill | Per button | An action; one filled with the accent per group |
 
-- **A link in a sentence is always underlined.** Colour alone does not mark it.
+- **A link in a sentence is always underlined.** Its colour does not mark it.
+- **Never underline a title in a card.** The card is the sign that it is a
+  link, and a heading's worth of underline is louder than the title.
 - **A title link needs another sign that it is a link**, such as an arrow or a
   card around it, since it has no underline at rest and a touch screen has no
   hover.
+- **These are jasonworden.com's link rules**, so the two sites feel related. The
+  pinks differ: each is tuned to its own ground.
 
 ## Type
 
@@ -69,6 +81,11 @@ It says which piece to use and why. The values are in
   ring. New hover styles go in `@media (hover: hover)`, so a tap does not leave
   them lit.
 - Motion stops under `prefers-reduced-motion`.
-- Text is at least 4.5:1 against its ground, and icons that carry meaning 3:1.
-  [`e2e/a11y.spec.ts`](e2e/a11y.spec.ts) checks text in both themes.
+- Text is at least 4.5:1 against its ground. Icons that carry meaning and the
+  edges of controls are 3:1. [`e2e/a11y.spec.ts`](e2e/a11y.spec.ts) checks text
+  at rest in both themes, and [`e2e/links.spec.ts`](e2e/links.spec.ts) checks
+  what axe does not see: links under the pointer, control edges and the demo's
+  line numbers.
+- Whatever scrolls can be scrolled by keyboard. Wide tables are tab stops
+  ([`src/scrollable-tables.ts`](src/scrollable-tables.ts)).
 - Look at both themes, at 1280px and 375px wide.

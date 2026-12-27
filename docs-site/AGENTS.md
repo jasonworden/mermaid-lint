@@ -198,7 +198,8 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   a wordmark beside the unchanged logo), `Hero` (the home page's hero),
   `Footer` (Starlight's, plus a small footer on every page but the home
   page) and `PageFrame` (Starlight's, plus the home page's
-  footer under a wave; see Footer below for both) and
+  footer under a wave; see Footer below for both; its script makes a wide table
+  a tab stop, `src/scrollable-tables.ts`) and
   `PageTitle` (the default title; on a generated API reference page it adds
   the package name above and the import line below, from `src/api-symbol.ts`).
 - **An override replaces Starlight's component outright**, so upstream fixes
@@ -438,6 +439,7 @@ must set both attributes; `test/built-site.test.ts` checks every built link.
 - `e2e/` holds the Playwright tests (`pnpm docs-site:e2e`): the playground's,
   the mobile menu's on pages with no sidebar, the header's boxes, the
   theme switch, the sidebar's tabs and list, the header buttons' contrast,
+  links and the contrast axe does not see (`links.spec.ts`),
   and `a11y.spec.ts`, which runs [axe](https://github.com/dequelabs/axe-core)
   on the home page, a docs page, a rule page and the playground in both
   themes and fails on any violation. Its exclusions (Starlight's search

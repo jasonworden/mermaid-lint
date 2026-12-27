@@ -46,7 +46,7 @@ const posts = [
 
 <div class="head">
   <slot />
-  <a href={BLOG} target="_blank" rel="noopener">All posts</a>
+  <a href={BLOG} target="_blank" rel="noopener">All posts <span aria-hidden="true">→</span></a>
 </div>
 <p>Posts about how mermaid-lint works and why.</p>
 <ul class="posts not-content" role="list">
@@ -77,6 +77,14 @@ const posts = [
     gap: 0 1.5rem;
     /* The room Starlight leaves above an h2 that is not in a box. */
     margin-top: calc(1.5 * var(--sl-text-h2));
+  }
+  .head > a {
+    color: var(--sl-color-text);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .head > a:is(:hover, :focus-visible) {
+    color: var(--ml-color-link);
   }
   .posts {
     display: grid;
@@ -145,20 +153,18 @@ const posts = [
 
   .text a:focus-visible {
     outline: none;
-    color: var(--sl-color-text-accent);
-    text-decoration: underline;
+    color: var(--ml-color-link);
   }
   .text a:focus-visible::after {
-    outline: 2px solid var(--sl-color-text-accent);
+    outline: 2px solid var(--ml-color-link);
     outline-offset: 2px;
   }
   @media (hover: hover) {
     li:hover {
-      border-color: var(--sl-color-text-accent);
+      border-color: color-mix(in srgb, var(--ml-color-link) 60%, transparent);
     }
     li:hover a {
-      color: var(--sl-color-text-accent);
-      text-decoration: underline;
+      color: var(--ml-color-link);
     }
   }
 

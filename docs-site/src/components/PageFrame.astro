@@ -4,7 +4,8 @@
 // has the plain footer in its text column (Footer.astro): beside a sidebar
 // and "On this page", the wave is too much. On the home page the content is
 // in a box of its own, so that the footer can go to the bottom of a window
-// taller than the page (footer.css).
+// taller than the page (footer.css). It also makes wide tables scroll by
+// keyboard, on every page.
 import Default from '@astrojs/starlight/components/PageFrame.astro';
 import SiteFooter from './SiteFooter.astro';
 
@@ -27,3 +28,9 @@ const onHome = Astro.url.pathname === '/';
     )
   }
 </Default>
+
+<script>
+  import { watchTables } from '../scrollable-tables';
+
+  watchTables();
+</script>

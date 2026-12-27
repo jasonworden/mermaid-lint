@@ -1,4 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
+import { type Rgb, contrast } from './contrast';
 
 // The header buttons' contrast, by WCAG 2.1's formula, in both themes and on
 // hover: text against the button at 4.5:1 or more (AA for normal text), and
@@ -6,7 +7,6 @@ import { type Page, expect, test } from '@playwright/test';
 // labelled button's fill to stand out from the header, so the hover tint is kept
 // quiet and not checked against it.
 
-type Rgb = [number, number, number];
 interface Button {
   name: string;
   text: Rgb;
@@ -56,19 +56,6 @@ async function colours(page: Page, hover: boolean): Promise<Button[]> {
   }
   await page.mouse.move(0, 400);
   return out;
-}
-
-function luminance([r, g, b]: Rgb): number {
-  const f = (v: number) => {
-    const c = v / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-}
-
-function contrast(a: Rgb, b: Rgb): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
 }
 
 const LAYOUTS = [
