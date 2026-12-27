@@ -88,6 +88,9 @@ is `lint:mermaid`; in a repo whose checks are `check:*`, it is
 }
 ```
 
+Leave `--quiet` off: in a CI log or a pipe the CLI prints only findings and a
+one-line summary, and `--quiet` would also hide warnings.
+
 With no arguments the CLI checks every file it supports that git tracks
 (Markdown, MDX, Markdoc, `.mmd` and `.mermaid`), and skips what git ignores. Prefer that to a glob such as
 `"**/*.md"`, which also matches `node_modules` once dependencies are

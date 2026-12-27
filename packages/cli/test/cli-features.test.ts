@@ -420,10 +420,14 @@ describe('mermaid-lint CLI', () => {
       writeFileSync(join(repo, 'new.md'), VALID);
       const r = run(['--changed'], repo);
       expect(r.status).toBe(0);
-      expect(r.stderr).toContain('scanning ok.md');
-      expect(r.stderr).toContain('scanning new.md');
-      expect(r.stderr).not.toContain('broken.md');
       expect(r.stderr).toContain('checked 2 diagrams in 2 files');
+      const json = JSON.parse(
+        run(['--changed', '--format', 'json'], repo).stdout,
+      );
+      expect(json.files.map((f: { path: string }) => f.path).sort()).toEqual([
+        'new.md',
+        'ok.md',
+      ]);
     });
 
     it('--since <ref> lints files changed on the branch', () => {
