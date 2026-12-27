@@ -101,6 +101,27 @@ for (const width of [1280, 375]) {
   });
 }
 
+test('a sidebar link scrolls the content and leaves the toolbar in place', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await open(page, '/style-guide/', 'dark');
+  const toolbar = page.locator('.sg-toolbar');
+  for (const name of ['Logo colours', 'Navigation links', 'Contrast']) {
+    await page.locator('.sg-nav').getByRole('link', { name }).click();
+    await expect(
+      page.getByRole('heading', { name, level: 3 }),
+    ).toBeInViewport();
+    expect((await toolbar.boundingBox())?.y, name).toBe(0);
+  }
+  // Nothing outside the kit's own scroll area can scroll.
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollHeight - window.innerHeight,
+    ),
+  ).toBe(0);
+});
+
 test('the page switch changes the page and leaves the panels alone', async ({
   page,
 }) => {
