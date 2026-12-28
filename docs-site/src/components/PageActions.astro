@@ -1,8 +1,8 @@
 ---
-// "Copy for LLM" and "View as Markdown", under the title of every page that
-// has a Markdown version (src/page-markdown.ts).
-import { Icon } from '@astrojs/starlight/components';
-
+// "Copy page" and "View Markdown", on every page that has a Markdown version
+// (src/page-markdown.ts): two quiet boxes on the line under the title, divided
+// as the header's are, that end where the page's column does. On a phone they
+// are a row as wide as the page.
 interface Props {
   /** The path of the page's Markdown version. */
   href: string;
@@ -11,19 +11,28 @@ const { href } = Astro.props;
 ---
 
 <page-actions class="not-content" data-pagefind-ignore data-href={href}>
-  <button type="button">
-    <Icon name="document" size="1rem" />
-    <span data-label>Copy for LLM</span>
+  <button type="button" title="Copy this page as Markdown, to paste into an LLM">
+    <svg class="copy" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="9" y="9" width="12" height="12" rx="2"></rect>
+      <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"></path>
+    </svg>
+    <svg class="done" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="m4 12.5 5.5 5.5L20 7"></path>
+    </svg>
+    <span data-label>Copy page</span>
   </button>
   <a href={href}>
-    <Icon name="open-book" size="1rem" />
-    View as Markdown
+    <svg class="markdown" viewBox="0 0 24 16" aria-hidden="true">
+      <rect x="1" y="1" width="22" height="14" rx="2.5"></rect>
+      <path d="M5 11V5l3 3 3-3v6M17 5v6m-2.5-2.5L17 11l2.5-2.5"></path>
+    </svg>
+    View Markdown
   </a>
   <span class="sr-only" role="status"></span>
 </page-actions>
 
 <script>
-  const LABEL = 'Copy for LLM';
+  const LABEL = 'Copy page';
 
   class PageActions extends HTMLElement {
     #timer = 0;
@@ -49,22 +58,24 @@ const { href } = Astro.props;
             ),
           }),
         ]);
-        this.#say('Copied');
+        this.#say('Copied', true);
       } catch {
         this.#say('Copy failed');
       }
     }
 
-    #say(message: string) {
+    #say(message: string, copied = false) {
       const label = this.querySelector('[data-label]');
       const status = this.querySelector('[role="status"]');
       if (!label || !status) return;
       label.textContent = message;
       status.textContent = message;
+      this.toggleAttribute('data-copied', copied);
       clearTimeout(this.#timer);
       this.#timer = window.setTimeout(() => {
         label.textContent = LABEL;
         status.textContent = '';
+        this.removeAttribute('data-copied');
       }, 2000);
     }
   }
@@ -73,39 +84,98 @@ const { href } = Astro.props;
 </script>
 
 <style>
+  /* The boxes stand on the bottom edge of the title's panel, where the line is
+     (site.css), and reach its far side, past the text's column. The panel keeps
+     that much room for them. */
+  @media not print {
+    :global(.content-panel):has(page-actions) {
+      --actions-height: 2.75rem;
+      position: relative;
+      padding-bottom: calc(var(--actions-height) + 1.25rem);
+    }
+  }
   page-actions {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem 1.25rem;
-    margin-top: 0.75rem;
-    font-size: var(--sl-text-sm);
+    height: var(--actions-height);
+    border-top: 1px solid var(--sl-color-hairline);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1;
   }
   button,
   a {
     display: inline-flex;
+    flex: 1;
     align-items: center;
+    justify-content: center;
     gap: 0.4rem;
-    padding: 0.25rem 0;
+    padding: 0 0.875rem;
     border: 0;
     background: none;
     color: var(--sl-color-gray-3);
     font: inherit;
+    white-space: nowrap;
     text-decoration: none;
+    outline-offset: var(--sl-outline-offset-inside);
     cursor: pointer;
   }
-  /* As wide as its longest label, so "Copied" does not move the link. */
+  a {
+    border-inline-start: 1px solid var(--sl-color-hairline);
+  }
+  svg {
+    flex: none;
+    height: 0.8125rem;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .copy,
+  .done {
+    width: 0.8125rem;
+  }
+  .markdown {
+    width: 1.1875rem;
+    stroke-width: 1.8;
+  }
+  page-actions:not([data-copied]) .done,
+  page-actions[data-copied] .copy {
+    display: none;
+  }
+  /* As wide as its longest label, so the box keeps its size while it says
+     "Copied" or "Copy failed". */
   [data-label] {
-    min-width: 6.25rem;
+    min-width: 5.5em;
     text-align: start;
   }
   button:focus-visible,
   a:focus-visible {
-    color: var(--ml-color-link);
+    color: var(--sl-color-white);
   }
   @media (hover: hover) {
     button:hover,
     a:hover {
-      color: var(--ml-color-link);
+      background-color: var(--ml-tint);
+      color: var(--sl-color-white);
+    }
+  }
+  @media screen and (min-width: 50rem) {
+    :global(.content-panel):has(page-actions) {
+      --actions-height: 2rem;
+      padding-bottom: calc(var(--actions-height) + 1rem);
+    }
+    page-actions {
+      inset-inline-start: auto;
+      border-inline-start: 1px solid var(--sl-color-hairline);
+      font-size: 0.75rem;
+    }
+    button,
+    a {
+      flex: none;
     }
   }
   @media print {

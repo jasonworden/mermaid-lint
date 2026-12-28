@@ -686,8 +686,10 @@ svg.footer-name,
 
   display: grid;
   gap: 1.5rem;
+  --credits-pad: 1.75rem;
   margin-top: 3rem;
-  padding-block: 1.75rem 1.5rem;
+  padding-block: var(--credits-pad) 1.5rem;
+  /* Beside a sidebar it is the fading line in site.css instead. */
   border-top: 1px solid var(--sl-color-hairline);
   line-height: 1.5;
 }

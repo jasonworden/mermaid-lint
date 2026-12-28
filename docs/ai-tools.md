@@ -108,8 +108,8 @@ The site publishes its pages as plain text, following the
 
 Each docs, rule and API page also has a Markdown version of its own, at its
 URL with `.md` in place of the last slash: this page's is
-`https://mermaidlint.com/docs/agents.md`. **Copy for LLM** under a page's
-title copies that text, and **View as Markdown** opens it.
+`https://mermaidlint.com/docs/agents.md`. **Copy page** under a page's
+title copies that text, and **View Markdown** opens it.
 
 Give an agent `/llms.txt` and let it pick, or paste the one page or file the
 task needs. Each response from the site also carries a `Link` header that names

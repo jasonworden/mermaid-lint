@@ -231,7 +231,8 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   site. `src/styles/footer.css` draws both and says how.
 - **Every page but the home page: `src/components/Footer.astro`**, the
   `Footer` override. Starlight's own footer (the edit link and pagination),
-  then, under a line, the tree at about two thirds of its size with the
+  then, under a line (beside a sidebar, the one under the page's title:
+  `--ml-fading-line` in `site.css`), the tree at about two thirds of its size with the
   `social` links and Report an issue beside it, and the licence note and
   "Site built with" under them. It is in the page's colours, which change with
   the theme (`.site-credits` sets them; its lines are `--ml-color-tree` in
@@ -351,9 +352,14 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   components, with no Markdown to give. `markdownPath` decides, and everything below
   follows it.
 - **Three things point to them**: a `<link rel="alternate">` in the page's
-  head (`src/route-data.ts`), "Copy for LLM" and "View as Markdown" under the
-  title (`src/components/PageActions.astro`, from the `PageTitle` override),
-  and the page lists in `/llms.txt`.
+  head (`src/route-data.ts`), "Copy page" and "View Markdown" under the title
+  (`src/components/PageActions.astro`, from the `PageTitle` override), and the
+  page lists in `/llms.txt`.
+- **"Copy page" and "View Markdown" are quiet boxes on the line under the
+  title**, divided as the header's are and ending where the page's column does.
+  Few readers need them, so they stay small and grey. They are placed on the
+  bottom edge of the title's panel, which keeps room for them
+  (`--actions-height`). On a phone they are a taller row as wide as the page.
 - **`/llms.txt`'s page lists are added in `src/middleware.ts`**:
   starlight-llms-txt links only its sets, and reads its options before the API
   pages exist. A page outside `docs/`, `rules/` and `api/` fails the build
