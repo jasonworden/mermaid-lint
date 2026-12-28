@@ -3,6 +3,17 @@
   "version": "0.87.0",
   "type": "module",
   "description": "ESLint plugin that lints Mermaid diagrams with mermaid 13: the bundled copy, or the project's",
+  "keywords": [
+    "eslint",
+    "eslintplugin",
+    "eslint-plugin",
+    "mermaid",
+    "mermaid-lint",
+    "lint",
+    "linter",
+    "markdown",
+    "diagram"
+  ],
   "homepage": "https://mermaidlint.com/",
   "repository": {
     "type": "git",

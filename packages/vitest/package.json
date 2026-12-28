@@ -3,6 +3,16 @@
   "version": "0.87.0",
   "type": "module",
   "description": "Vitest adapter for mermaid-lint",
+  "keywords": [
+    "vitest",
+    "testing",
+    "mermaid",
+    "mermaid-lint",
+    "lint",
+    "linter",
+    "markdown",
+    "diagram"
+  ],
   "homepage": "https://mermaidlint.com/",
   "repository": {
     "type": "git",
