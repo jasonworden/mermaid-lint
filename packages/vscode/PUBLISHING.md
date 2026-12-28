@@ -150,10 +150,12 @@ from back when npm was thought to require it. In order:
 2. **Merge the release within 2 days**, before the new trusted publisher
    expires unused. A hand publish is not a use of it.
 
-**A name outside the `@mermaid-lint` scope needs the placeholder.** The scope
-is ours, so nobody else can take a name in it; an unscoped one, such as
-`mermaid-lint`, belongs to whoever publishes it first, and npm can also refuse
-one for being too close to another package's. It then belongs to the account
+**A name outside the `@mermaid-lint` scope needs the placeholder.** For an
+unscoped name that is not on npm yet, `npm trust github` fails with `E404`
+(`mermaid-lint`, 2026-12-27), so publish the placeholder, then create the
+trusted publisher. The scope is ours, so nobody else can take a name in it; an
+unscoped one belongs to whoever publishes it first, and npm can also refuse one
+for being too close to another package's. It then belongs to the account
 that published it, not to the npm organization, until that account grants the
 organization's team access:
 `npm access grant read-write mermaid-lint:developers mermaid-lint`.
