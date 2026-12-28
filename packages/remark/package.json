@@ -60,7 +60,7 @@
   "dependencies": {
     "@mermaid-lint/core": "workspace:*",
     "unified-lint-rule": "^3.0.0",
-    "unist-util-visit": "^5.0.0"
+    "unist-util-visit": "^5.2.0"
   },
   "devDependencies": {
     "@types/node": "catalog:",
