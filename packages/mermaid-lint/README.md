@@ -2,8 +2,12 @@
 
 <img src="https://raw.githubusercontent.com/jasonworden/mermaid-lint/main/packages/core/assets/favicon.svg" alt="" width="64" align="right">
 
-Checks the Mermaid diagrams in your Markdown with mermaid.js itself, so a typo
-fails your build instead of reaching a reader. It also fixes and formats them.
+The command-line tool for linting Mermaid diagrams. It checks the ones in your
+Markdown with mermaid.js itself, so a typo fails your build instead of reaching
+a reader. It also fixes and formats them.
+
+To run the same checks inside ESLint, your tests, your editor or an AI agent,
+install [the package for that](#not-using-the-command-line) instead.
 
 **[Full docs and examples →](https://mermaidlint.com)**
 
@@ -29,12 +33,25 @@ same one. To try it first, `npx mermaid-lint` also works with nothing installed.
 It needs Node.js 22.12 or later. Every command and option is in the
 [CLI guide](https://mermaidlint.com/docs/cli/).
 
+## Not using the command line?
+
+Each of these works on its own, without this package:
+
+| Where you want it | Install |
+|---|---|
+| ESLint | [`@mermaid-lint/eslint-plugin`](https://www.npmjs.com/package/@mermaid-lint/eslint-plugin) |
+| markdownlint | [`@mermaid-lint/markdownlint`](https://www.npmjs.com/package/@mermaid-lint/markdownlint) |
+| remark | [`@mermaid-lint/remark`](https://www.npmjs.com/package/@mermaid-lint/remark) |
+| textlint | [`@mermaid-lint/textlint`](https://www.npmjs.com/package/@mermaid-lint/textlint) |
+| Prettier (formatting only) | [`@mermaid-lint/prettier-plugin`](https://www.npmjs.com/package/@mermaid-lint/prettier-plugin) |
+| Vitest | [`@mermaid-lint/vitest`](https://www.npmjs.com/package/@mermaid-lint/vitest) |
+| Jest | [`@mermaid-lint/jest`](https://www.npmjs.com/package/@mermaid-lint/jest) |
+| AI agents (MCP) | [`@mermaid-lint/mcp`](https://www.npmjs.com/package/@mermaid-lint/mcp) |
+| VS Code | [Mermaid Lint extension](https://marketplace.visualstudio.com/items?itemName=mermaid-lint.mermaid-lint-vscode) |
+
 ## The same tool as `@mermaid-lint/cli`
 
 This package is [`@mermaid-lint/cli`](https://www.npmjs.com/package/@mermaid-lint/cli)
 under a shorter name. It depends on the CLI at exactly its own version, runs it
 and adds nothing, and the two are released together. If you already use
 `@mermaid-lint/cli`, there is no need to switch.
-
-The rule plugins and test adapters are packages of their own: see
-[Packages](https://github.com/jasonworden/mermaid-lint#packages).
