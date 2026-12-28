@@ -1,7 +1,7 @@
 /**
  * Shows "Back to top" (BackToTop.astro) while the page's title is out of view,
  * so a page that fits its window never has it. The style guide has its own,
- * from astro-lookbook.
+ * from astro-lookbooklet.
  */
 export function watchTitle(): void {
   const button = document.querySelector<HTMLElement>('.back-to-top');

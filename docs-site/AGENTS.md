@@ -247,7 +247,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   (`src/back-to-top.ts`). The home page and the playground do not: both are
   short, and the header stays in view. The `Footer` override adds it, because
   that is inside `<main>`.
-- **The style guide's is `astro-lookbook`'s**, so do not add this one there.
+- **The style guide's is `astro-lookbooklet`'s**, so do not add this one there.
 - **It must never cover text at a page's end**, where nothing can be scrolled
   out from under it. `e2e/back-to-top.spec.ts` checks each kind of page, the
   style guide too.
@@ -367,7 +367,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   (`Hero`, `SiteTitle`, `Footer`) can't be a sample, and the part to show is a
   component of its own (`ButtonRow`, `Wordmark`, `FooterTree`).
 - **The app around the samples is
-  [`astro-lookbook`](https://github.com/jasonworden/astro-lookbook)**: the
+  [`astro-lookbooklet`](https://github.com/jasonworden/lookbooklet)**: the
   sidebar, toolbar, search, panels and contrast badges. Fix those there and
   release it, not here. Its Starlight plugin stays last in Starlight's
   `plugins`, so that it reads the styles the others add.
