@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type ResolvedRules, RULE_DEFAULTS } from '../../src/rules.js';
 import { findEmbeddedDiagrams } from '../../src/semantic/embedded.js';
 import { checkSemantics } from '../../src/semantic/index.js';
-import { block, only } from './helpers.js';
+import { block, only, superlinearGrowth, timeGrowth } from './helpers.js';
 
 /**
  * A flowchart with `depth` blocks nested one in another and a pie with a
@@ -439,10 +439,19 @@ describe('the embedded scanners on long adversarial lines', () => {
   // In the dimension that was superlinear: many unclosed openers (each
   // scanned to the end: 8,000 took 1.8 s) and a long flow-style config
   // (re-split on every line). Linear, both take milliseconds.
-  // Without the depth cap, each of thousands of levels would rescan the
-  // levels inside it: quadratic.
-  it('reads thousands of nested blocks quickly', () => {
-    fast(() => checkSemantics(block(nested(6000, '')), RULE_DEFAULTS));
+  // Without the depth cap, each of many nested levels would rescan the
+  // levels inside it: quadratic. This asserts how the time grows with the
+  // depth, not the time: a CI runner once took 1,650 ms against a 1,500 ms
+  // limit for 6,000 levels, on code that had not changed.
+  it('reads many nested blocks in linear time', {
+    timeout: 60_000,
+  }, () => {
+    const growth = timeGrowth(
+      (depth) => block(nested(depth, '')),
+      (b) => checkSemantics(b, RULE_DEFAULTS),
+      200,
+    );
+    expect(growth).toBeLessThan(superlinearGrowth());
   });
 
   it('reads many unclosed openers in linear time', () => {
