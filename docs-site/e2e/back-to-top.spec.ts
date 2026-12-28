@@ -38,7 +38,8 @@ for (const path of PAGES)
     for (const width of [320, 390, 480, 1024, 1440]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(path);
-      await expect(page.locator('.back-to-top')).toHaveCount(1);
+      // The site's or, in the style guide, astro-lookbook's. Never both.
+      await expect(page.locator('.back-to-top, .sg-top')).toHaveCount(1);
       await expect(button, `${width}px, top`).toBeHidden();
       await scrollTo(page, 1e6);
       await expect(button, `${width}px, end`).toBeVisible();
@@ -57,6 +58,7 @@ for (const path of PAGES)
           const text = texts.currentNode as Text;
           if (
             !text.data.trim() ||
+            el.contains(text) ||
             !text.parentElement?.checkVisibility({ visibilityProperty: true })
           )
             continue;
@@ -99,9 +101,9 @@ for (const theme of ['light', 'dark'] as const)
     for (const path of ['/docs/cli/', '/style-guide/']) {
       await page.goto(path);
       await scrollTo(page, 1e6);
-      await expect(page.locator('.back-to-top')).toBeVisible();
+      await expect(page.locator('.back-to-top, .sg-top')).toBeVisible();
       const { violations } = await new AxeBuilder({ page })
-        .include('.back-to-top')
+        .include('main button:is(.back-to-top, .sg-top)')
         .analyze();
       expect(
         violations.map((v) => v.id),

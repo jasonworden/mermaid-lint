@@ -217,15 +217,16 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
 
 ## Back to top
 
-- **Every page with a sidebar has the button**, and the style guide
+- **Every page with a sidebar has the button**
   (`src/components/BackToTop.astro`), as on jasonworden.com: a round arrow that
   slides into the corner once the page's title is out of view
   (`src/back-to-top.ts`). The home page and the playground do not: both are
-  short, and the header stays in view. The `Footer` override adds it, and the
-  style guide's footer slot, because both are inside `<main>`.
+  short, and the header stays in view. The `Footer` override adds it, because
+  that is inside `<main>`.
+- **The style guide's is `astro-lookbook`'s**, so do not add this one there.
 - **It must never cover text at a page's end**, where nothing can be scrolled
-  out from under it. In the style guide it is above the bar at the end.
-  `e2e/back-to-top.spec.ts` checks each kind of page.
+  out from under it. `e2e/back-to-top.spec.ts` checks each kind of page, the
+  style guide too.
 - **`.main-pane` has a `z-index` for it** (`site.css`): Starlight makes that
   column a stacking context, under "On this page".
 
