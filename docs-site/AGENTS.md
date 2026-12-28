@@ -196,8 +196,8 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   astro-mermaid-starter),
   `SocialIcons` and `EditLink` (open in a new tab), `SiteTitle` (the title as
   a wordmark beside the unchanged logo), `Hero` (the home page's hero),
-  `Footer` (Starlight's, plus "Back to top", and a small footer on every page but the home
-  page) and `PageFrame` (Starlight's, plus the home page's
+  `Footer` (Starlight's, plus "Back to top" where there is a sidebar, and a
+  small footer on every page but the home page) and `PageFrame` (Starlight's, plus the home page's
   footer under a wave; see Footer below for both; its script makes a wide table
   a tab stop, `src/scrollable-tables.ts`) and
   `PageTitle` (the default title; on a generated API reference page it adds
@@ -217,17 +217,17 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
 
 ## Back to top
 
-- **Every page has the button** (`src/components/BackToTop.astro`), as on
-  jasonworden.com: a round arrow that slides into the corner once the page's
-  title is out of view (`src/back-to-top.ts`). The `Footer` override adds it,
-  and the style guide's footer slot, because both are inside `<main>`.
+- **Every page with a sidebar has the button**, and the style guide
+  (`src/components/BackToTop.astro`), as on jasonworden.com: a round arrow that
+  slides into the corner once the page's title is out of view
+  (`src/back-to-top.ts`). The home page and the playground do not: both are
+  short, and the header stays in view. The `Footer` override adds it, and the
+  style guide's footer slot, because both are inside `<main>`.
 - **It must never cover text at a page's end**, where nothing can be scrolled
-  out from under it. The footers leave the corner free only at the widths where
-  their text reaches it (`footer.css`, `Playground.astro`), and in the style
-  guide it is above the bar at the end. `e2e/back-to-top.spec.ts` checks each
-  kind of page.
+  out from under it. In the style guide it is above the bar at the end.
+  `e2e/back-to-top.spec.ts` checks each kind of page.
 - **`.main-pane` has a `z-index` for it** (`site.css`): Starlight makes that
-  column a stacking context, under "On this page" and the home page's footer.
+  column a stacking context, under "On this page".
 
 ## Footer
 

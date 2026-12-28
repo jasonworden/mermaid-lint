@@ -1296,10 +1296,9 @@ mobile-starlight-toc details[open] .caret {
   z-index: 1;
   inset: auto 2rem 2rem auto;
 }
-/* Starlight's column is a stacking context, under "On this page" and the home
-   page's footer, and so would the button in it be. Still under the header and
-   the phone menu. */
-.main-pane {
+/* Starlight's column is a stacking context, under "On this page", and so would
+   the button in it be. Still under the header and the phone menu. */
+:root[data-has-sidebar] .main-pane {
   position: relative;
   z-index: 2;
 }

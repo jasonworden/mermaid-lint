@@ -5,11 +5,8 @@
  */
 export function watchTitle(): void {
   const button = document.querySelector<HTMLElement>('.back-to-top');
-  // Starlight's id for a page's title, which the style guide's has too. The
-  // playground's is off screen, so its first row stands in.
-  const title =
-    document.querySelector('.playground .pane > header') ??
-    document.getElementById('_top');
+  // Starlight's id for a page's title, which the style guide's has too.
+  const title = document.getElementById('_top');
   if (!button || !title) return;
 
   new IntersectionObserver((entries) => {

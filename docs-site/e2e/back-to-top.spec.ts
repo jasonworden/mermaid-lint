@@ -6,11 +6,9 @@ import { type Page, expect, test } from '@playwright/test';
 // where nothing can be scrolled out from under it.
 
 const PAGES = [
-  '/',
   '/docs/cli/',
   '/rules/',
   '/api/functions/lintdocument/',
-  '/playground/',
   '/style-guide/',
 ];
 
@@ -35,9 +33,8 @@ for (const path of PAGES)
       name: 'Back to top',
       exact: true,
     });
-    // A phone, where the notes at the end wrap; the widths where the home
-    // page's column and the playground reach the corner; and one where "On this
-    // page" is under it.
+    // Phones, where the notes at the end wrap; a tablet; and a window where
+    // "On this page" is under it.
     for (const width of [320, 390, 480, 1024, 1440]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(path);
@@ -85,6 +82,12 @@ for (const path of PAGES)
     }
   });
 
+for (const path of ['/', '/playground/'])
+  test(`${path} is short, and has none`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.locator('.back-to-top')).toHaveCount(0);
+  });
+
 for (const theme of ['light', 'dark'] as const)
   test(`axe finds no violations with it in view, ${theme} theme`, async ({
     page,
@@ -93,7 +96,7 @@ for (const theme of ['light', 'dark'] as const)
     await page.addInitScript((t) => {
       localStorage.setItem('starlight-theme', t);
     }, theme);
-    for (const path of ['/', '/docs/cli/', '/style-guide/']) {
+    for (const path of ['/docs/cli/', '/style-guide/']) {
       await page.goto(path);
       await scrollTo(page, 1e6);
       await expect(page.locator('.back-to-top')).toBeVisible();
