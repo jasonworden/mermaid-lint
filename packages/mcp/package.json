@@ -3,6 +3,19 @@
   "version": "0.87.0",
   "type": "module",
   "description": "MCP server that validates, fixes and formats Mermaid diagrams, using mermaid.js itself",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "ai",
+    "mermaid",
+    "mermaid-lint",
+    "lint",
+    "linter",
+    "markdown",
+    "diagram",
+    "formatter"
+  ],
   "homepage": "https://mermaidlint.com/",
   "mcpName": "io.github.jasonworden/mermaid-lint",
   "repository": {

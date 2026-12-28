@@ -2,7 +2,19 @@
   "name": "mermaid-lint",
   "version": "0.87.0",
   "type": "module",
-  "description": "Validate Mermaid diagrams in Markdown files",
+  "description": "Linter for Mermaid diagrams in Markdown: checks, fixes and formats them. Start here.",
+  "keywords": [
+    "mermaid",
+    "mermaid-lint",
+    "lint",
+    "linter",
+    "markdown",
+    "diagram",
+    "validator",
+    "formatter",
+    "cli",
+    "mermaidjs"
+  ],
   "homepage": "https://mermaidlint.com/",
   "repository": {
     "type": "git",

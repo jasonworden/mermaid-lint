@@ -3,6 +3,16 @@
   "version": "0.87.0",
   "type": "module",
   "description": "Jest adapter for mermaid-lint",
+  "keywords": [
+    "jest",
+    "testing",
+    "mermaid",
+    "mermaid-lint",
+    "lint",
+    "linter",
+    "markdown",
+    "diagram"
+  ],
   "homepage": "https://mermaidlint.com/",
   "repository": {
     "type": "git",

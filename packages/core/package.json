@@ -2,7 +2,17 @@
   "name": "@mermaid-lint/core",
   "version": "0.87.0",
   "type": "module",
-  "description": "Core extraction, validation, and discovery utilities for mermaid-lint",
+  "description": "The engine behind mermaid-lint, for building integrations. To lint diagrams, install mermaid-lint.",
+  "keywords": [
+    "mermaid",
+    "mermaid-lint",
+    "lint",
+    "linter",
+    "markdown",
+    "diagram",
+    "validator",
+    "mermaidjs"
+  ],
   "homepage": "https://mermaidlint.com/",
   "repository": {
     "type": "git",

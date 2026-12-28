@@ -3,6 +3,17 @@
   "version": "0.87.0",
   "type": "module",
   "description": "textlint rule for Mermaid diagram validation",
+  "keywords": [
+    "textlint",
+    "textlintrule",
+    "textlint-rule",
+    "mermaid",
+    "mermaid-lint",
+    "lint",
+    "linter",
+    "markdown",
+    "diagram"
+  ],
   "homepage": "https://mermaidlint.com/",
   "repository": {
     "type": "git",
