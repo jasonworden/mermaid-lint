@@ -453,7 +453,8 @@ test('the keys are named only with results, a mouse and room', async ({
   await field(page).fill('config');
   await drawn(page, 'config');
   await expect(hints(page)).toBeVisible();
-  await expect(hints(page)).toHaveText('↑ ↓ to move ↵ to open', {
+  // The keys are drawn, so only the words are text.
+  await expect(hints(page)).toHaveText('to move to open', {
     useInnerText: true,
   });
   await expect(hints(page)).toHaveAttribute('aria-hidden', 'true');
@@ -669,6 +670,51 @@ test('the list is named by the template, for a copy to translate', async ({
     .getAttribute('data-results');
   expect(name).toBe('Results');
   await expect(page.getByRole('listbox', { name: name ?? '' })).toBeVisible();
+});
+
+test('each arrow is drawn in the middle of its square key', async ({
+  page,
+}) => {
+  await search(page);
+  await drawn(page, 'config');
+  const keys = await hints(page)
+    .locator('kbd')
+    .evaluateAll((all) =>
+      all.map((key) => {
+        const box = key.getBoundingClientRect();
+        // What is drawn, which may not fill the svg around it.
+        const lines = [...key.querySelectorAll('polyline')].map((line) =>
+          line.getBoundingClientRect(),
+        );
+        const middle = (from: number[], to: number[]) =>
+          (Math.min(...from) + Math.max(...to)) / 2;
+        return {
+          width: box.width,
+          height: box.height,
+          lines: lines.length,
+          x:
+            middle(
+              lines.map((l) => l.left),
+              lines.map((l) => l.right),
+            ) -
+            (box.left + box.width / 2),
+          y:
+            middle(
+              lines.map((l) => l.top),
+              lines.map((l) => l.bottom),
+            ) -
+            (box.top + box.height / 2),
+        };
+      }),
+    );
+  expect(keys).toHaveLength(3);
+  for (const key of keys) {
+    expect(key.width).toBe(22);
+    expect(key.height).toBe(22);
+    expect(key.lines).toBe(2);
+    expect(Math.abs(key.x)).toBeLessThanOrEqual(0.25);
+    expect(Math.abs(key.y)).toBeLessThanOrEqual(0.25);
+  }
 });
 
 test('without a mouse, search is as it was', async ({ browser }) => {

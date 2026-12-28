@@ -174,13 +174,15 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   Down and Up also walk the pages to start from. The script adds the roles to
   Pagefind's markup each time it draws, and relies on its class names. It
   takes the results to be for what the field held when Pagefind last showed its
-  "Searching" line, and reads no wording. A line of hints (the `search-keys`
-  template in `Search.astro`, which also names the list in `data-results`) is
-  the bottom row, only while there are results and the window has room. Without
-  a mouse nothing is added. Another Starlight site can copy it: take
-  `search-keys.ts`, its import and that template in `Search.astro`, and the
-  rules in `site.css` for the highlight and `.search-keys`. The script has no
-  imports, and the pages to start from (`.search-start a`) are optional.
+  "Searching" line. It only compares that line's text, to notice a new search,
+  so a translation without the search term could miss one started during
+  another. A line of hints (the `search-keys` template in `Search.astro`, which
+  also names the list in `data-results`) is the bottom row, only while there
+  are results and the window has room. Without a mouse nothing is added.
+  Another Starlight site can copy it: take `search-keys.ts`, its import and
+  that template in `Search.astro`, and the rules in `site.css` for the
+  highlight and `.search-keys`. The script has no imports, and the pages to
+  start from (`.search-start a`) are optional.
 - **The sidebar scrolls to the current page's link** when that link is out of
   view (`src/sidebar-current.ts`, an inline script in Starlight's `head`). It
   allows for the section's sticky title, which covers the top of the list. It
