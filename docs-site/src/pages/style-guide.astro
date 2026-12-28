@@ -2,7 +2,7 @@
 // The site's shared pieces, drawn with its real CSS and components in both
 // themes. DESIGN.md has the rules; each of its sections is a file in
 // src/style-guide/. The app around them is the
-// astro-lookbook package.
+// astro-lookbooklet package.
 //
 // Not a Starlight page: the kit fills the window, so there is no header,
 // sidebar or footer, and no `starlightRoute` for a component to read.
@@ -10,8 +10,8 @@
 import '../style-guide/style-guide.css';
 import config from 'virtual:starlight/user-config';
 import { Icon } from '@astrojs/starlight/components';
-import { StyleGuide } from 'astro-lookbook';
-import { StarlightHead } from 'astro-lookbook/starlight/components';
+import { StyleGuide } from 'astro-lookbooklet';
+import { StarlightHead } from 'astro-lookbooklet/starlight/components';
 import ThemeSelect from '../components/ThemeSelect.astro';
 import { newIssue } from '../footer-links';
 import Colour from '../style-guide/Colour.astro';
@@ -25,11 +25,6 @@ const description =
   'The colours, links, type and shapes that mermaidlint.com is made of, in both themes.';
 const url = new URL('/style-guide/', Astro.site).href;
 const card = new URL('/og-card.png', Astro.site).href;
-const links = [
-  ['Home', '/'],
-  ['Docs', '/docs/getting-started/'],
-  ['Playground', '/playground/'],
-] as const;
 // The same links as the header's icons (`social` in astro.config.ts).
 const social = config.social || [];
 ---
@@ -61,9 +56,7 @@ const social = config.social || [];
         Page <span class="sr-only">Dark Theme</span>
         <ThemeSelect />
       </label>
-      <ul class="sample-links" role="list" slot="links">
-        {links.map(([label, href]) => <li><a href={href}>{label}</a></li>)}
-      </ul>
+      <a class="sample-home" href="/" slot="links">Home</a>
       <Fragment slot="intro">
         <h1 class="sample-title" id="_top">{title}</h1>
         <p class="sample-lede">

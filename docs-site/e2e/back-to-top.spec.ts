@@ -38,7 +38,7 @@ for (const path of PAGES)
     for (const width of [320, 390, 480, 1024, 1440]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(path);
-      // The site's or, in the style guide, astro-lookbook's. Never both.
+      // The site's or, in the style guide, astro-lookbooklet's. Never both.
       await expect(page.locator('.back-to-top, .sg-top')).toHaveCount(1);
       await expect(button, `${width}px, top`).toBeHidden();
       await scrollTo(page, 1e6);

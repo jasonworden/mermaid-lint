@@ -4,7 +4,7 @@ import { type RehypePlugin, unified } from '@astrojs/markdown-remark';
 import starlight from '@astrojs/starlight';
 import starlightMermaid from '@merfolk-js/starlight-mermaid';
 import { defineConfig } from 'astro/config';
-import starlightLookbook from 'astro-lookbook/starlight';
+import starlightLookbook from 'astro-lookbooklet/starlight';
 import browserslist from 'browserslist';
 import starlightLinksValidator from 'starlight-links-validator';
 import starlightLlmsTxt from 'starlight-llms-txt';
