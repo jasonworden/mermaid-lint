@@ -1015,10 +1015,13 @@ site-search .search-start span {
   color: var(--sl-color-gray-2);
   font-size: var(--sl-text-sm);
 }
-site-search .search-start li:is(:hover, :focus-within) {
-  outline: 1px solid var(--ml-color-link);
-}
-site-search .search-start li:focus-within {
+/* The same tint as a lit result, on one row at most: the one with focus, or
+   else the one under the pointer. */
+site-search .search-start li:focus-within,
+site-search .search-start:not(:focus-within) li:hover {
+  /* Only a high-contrast mode draws it: there the tint is dropped. */
+  outline: 1px solid transparent;
+  outline-offset: -1px;
   background-color: var(--sl-color-accent-low);
 }
 /* With a mouse, the arrow keys move one highlight through the results

@@ -636,7 +636,7 @@ describe('AI discovery', () => {
     () => {
       for (const file of htmlFiles()) {
         if (file.endsWith('404.html')) continue;
-        // It has astro-lookbook's own header.
+        // It has astro-lookbooklet's own header.
         if (file === join(dist, 'style-guide', 'index.html')) continue;
         expect(readFileSync(file, 'utf8'), file).toMatch(
           /<a href="\/docs\/agents\/"[^>]*class="header-button agents-link/,
