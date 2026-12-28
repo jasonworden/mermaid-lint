@@ -34,7 +34,7 @@ export function createHandler(
     if (pathname === '/' && request.method === 'GET') {
       return new Response(null, {
         status: 302,
-        headers: { Location: `${SITE}/docs/ai-tools/` },
+        headers: { Location: `${SITE}/docs/agents/` },
       });
     }
     if (pathname !== MCP_PATH) {

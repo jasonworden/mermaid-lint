@@ -289,7 +289,7 @@ describe('the HTTP endpoint', () => {
     const home = await at('/');
     expect(home.status).toBe(302);
     expect(home.headers.get('Location')).toBe(
-      'https://mermaidlint.com/docs/ai-tools/',
+      'https://mermaidlint.com/docs/agents/',
     );
     expect((await at('/docs')).status).toBe(404);
     expect((await at('/mcp')).status).toBe(405);

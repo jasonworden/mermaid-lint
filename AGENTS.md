@@ -309,14 +309,20 @@ the local server that checks diagrams.
   run without `--render` is in
   [docs/mermaid-version.md](docs/mermaid-version.md#what-differs-from-the-cli-without-the-render-check).
 
-**`skills/` is not a package either.** `skills/add-mermaid-lint/SKILL.md` is an
-agent skill for users: it tells an agent how to add mermaid-lint to one
-repository (dev dependency or action, which CI job, what to ignore). It
-carries YAML frontmatter, which a skill needs, so the plain-GFM rule above
-does not apply to it, and its links to the docs are absolute because the
-folder is copied out of this repo. When a recipe in
-[docs/ci-and-precommit.md](docs/ci-and-precommit.md) changes, check the skill
-still agrees with it.
+**`skills/` is not a package either.** It holds agent skills for users. They
+carry YAML frontmatter, which a skill needs, so the plain-GFM rule above does
+not apply to them, and their links are absolute because the folders are copied
+out of this repo. `packages/mcp/test/skills.test.ts` checks both.
+
+- `skills/add-mermaid-lint/` tells an agent how to add mermaid-lint to one
+  repository (dev dependency or action, which CI job, what to ignore). When a
+  recipe in [docs/ci-and-precommit.md](docs/ci-and-precommit.md) changes, check
+  the skill still agrees with it.
+- `skills/mermaid-lint/` tells an agent how to check, fix and format the
+  diagrams it writes, with the MCP tools or the CLI. The docs site serves the
+  same file at `/skill.md`. The test holds its tool table to the tools
+  `@mermaid-lint/mcp` registers, with their inputs and results, and its
+  commands to the built CLI's `--help`; a new tool needs a row there.
 
 ## Build, test, lint
 

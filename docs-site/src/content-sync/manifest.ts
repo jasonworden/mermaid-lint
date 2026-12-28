@@ -54,7 +54,7 @@ export const PAGES: PageEntry[] = [
     'Start',
   ),
   doc('diagram-types.md', 'docs/diagram-types', 'Diagram types', 'Start'),
-  doc('ai-tools.md', 'docs/ai-tools', 'Use with AI tools', 'Start'),
+  doc('ai-tools.md', 'docs/agents', 'Use with agents', 'Start'),
   doc('cli.md', 'docs/cli', 'CLI', 'CLI'),
   doc(
     'ci-and-precommit.md',

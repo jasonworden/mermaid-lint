@@ -1,4 +1,11 @@
 /*
-  Link: </llms.txt>; rel="llms-txt"
+  Link: </llms.txt>; rel="llms-txt", </AGENTS.md>; rel="agents-md", </skill.md>; rel="skill-md"
 /*.md
   Link: <https://mermaidlint.com/:splat/>; rel="canonical"
+# Not copies of a page, so they name no canonical one.
+/AGENTS.md
+  ! Link
+  Link: </llms.txt>; rel="llms-txt", </skill.md>; rel="skill-md"
+/skill.md
+  ! Link
+  Link: </llms.txt>; rel="llms-txt", </AGENTS.md>; rel="agents-md"

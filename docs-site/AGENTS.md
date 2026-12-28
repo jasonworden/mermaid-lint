@@ -404,10 +404,12 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   the header and in the phone menu.
   The hover tint is quiet by choice: AA does not ask a labelled button's fill
   to stand out from the header.
-- **The header has an `llms.txt` button** next to the Playground button
-  (`src/components/SocialIcons.astro`), linking the AI tools page's list of
-  the files, on every page and in the mobile menu. Their glyphs' viewBoxes are
-  cropped to the drawing, so the padding is even.
+- **The header has an Agents button** next to the Playground button
+  (`src/components/SocialIcons.astro`), linking `/docs/agents/`, on every page
+  and in the mobile menu. Their glyphs' viewBoxes are cropped to the drawing,
+  so the padding is even. That page's source stays `docs/ai-tools.md`: on a
+  Mac, `docs/agents.md` is also `docs/AGENTS.md`, which an agent working in
+  this repo would read as rules.
 - **The pages with no sidebar have their own mobile menu**: the home page,
   the playground, the 404 page, and any page added later without one
   (`src/components/Header.astro`, a `Header` override). Starlight's mobile
@@ -415,18 +417,32 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   no menu and no header buttons. The override adds a ☰ button and a popover
   with the three topics and Starlight's `MobileMenuFooter`, only where the
   page has no sidebar. `e2e/mobile-menu.spec.ts` checks it at phone width.
-- **On a phone, every menu pins its bottom row** (Playground, llms.txt, the
+- **On a phone, every menu pins its bottom row** (Playground, Agents, the
   theme switch) to the bottom of the pane, and the docs pages' menu shows the
   topics as a row of pills (`src/styles/site.css`). GitHub and npm are left
   out of that row: the footer on every page has them.
-- **`public/_headers` adds `Link: </llms.txt>; rel="llms-txt"`** to every
-  response, so a tool that fetches any page can find the index. Cloudflare
-  Pages reads it; `astro dev` does not.
+- **`public/_headers` adds a `Link` to `/llms.txt`, `/AGENTS.md` and
+  `/skill.md`** to every response, so a tool that fetches any page can find
+  them. Cloudflare Pages reads it; `astro dev` does not.
 - **Its `customSelectors` drop `pre.mermaid` and `.sl-anchor-link`**, so each
   diagram comes out once, as its `mermaid` source, without the "Section
   titled" link. A selector there tests one element at a time: no combinators.
 - `test/built-site.test.ts` checks the sets, a section per rule, and those
   two removals.
+
+## Files for agents
+
+- **`/skill.md` is `skills/mermaid-lint/SKILL.md`**, served unchanged by
+  `src/pages/skill.md.ts`. Edit it there; `packages/mcp/test/skills.test.ts`
+  holds it to the MCP server's tools and the CLI.
+- **`/AGENTS.md` is `src/site-agents.md`**, served by `src/pages/AGENTS.md.ts`:
+  how an agent should use the site. It is not called `AGENTS.md` here because
+  an agent working in this repo would read it as rules for the code beside it.
+- **Neither is a copy of a page.** So `/llms.txt` links them by hand
+  (`LLMS_TXT_DETAILS`) and not in its page lists, `public/_headers` takes the
+  `rel="canonical"` for `.md` files off them, and the docs MCP server leaves
+  them out of its index (`docs-mcp/src/read-pages.ts`).
+- `test/built-site.test.ts` ("Files for agents") checks all of that.
 
 ## External links
 
