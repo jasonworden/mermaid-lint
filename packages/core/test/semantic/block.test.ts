@@ -31,7 +31,7 @@ describe('experimental diagram-specific rules', () => {
       'block-beta\n  a(["s"]) b[["sub"]] c[("db")] d>"flag"] e{{"hex"}} f[/"p"/]',
     ],
     [
-      'labelled blocks with an edge',
+      'labeled blocks with an edge',
       'block-beta\n  a["one"] b["two"]\n  a --> b',
     ],
     ['edge endpoints only', 'block-beta\n  a --> b'],
@@ -77,7 +77,7 @@ describe('block-labelled-edge-start rule', () => {
     const w = find('block-beta\n  A B\n  A <-- "x" --> B');
     expect(w.map((x) => [x.line, x.severity])).toEqual([[3, 'warn']]);
     expect(w[0].message).toBe(
-      '`<--` before a quoted label draws no arrowhead: a labelled edge in a block diagram gets only its end arrowhead, so this edge points one way. Drop the `<`, or the label for a two-headed `<-->`.',
+      '`<--` before a quoted label draws no arrowhead: a labeled edge in a block diagram gets only its end arrowhead, so this edge points one way. Drop the `<`, or the label for a two-headed `<-->`.',
     );
     for (const edge of [
       'A <== "x" ==> B',
@@ -95,19 +95,19 @@ describe('block-labelled-edge-start rule', () => {
     }
   });
 
-  it('says a labelled edge with no end arrowhead is drawn with none', () => {
+  it('says a labeled edge with no end arrowhead is drawn with none', () => {
     for (const edge of ['A <-- "x" --- B', 'A <== "x" === B', 'A<-."x".-B']) {
       const w = find(`block-beta\n  A B\n  ${edge}`);
       expect(
         w.map((x) => x.message),
         edge,
       ).toEqual([
-        `\`${edge.match(/<[-=.]+/)?.[0]}\` before a quoted label draws no arrowhead: a labelled edge in a block diagram gets no start arrowhead, and this one has no end arrowhead either, so it is drawn with none. Drop the \`<\`, or end the edge with \`-->\` for one arrowhead.`,
+        `\`${edge.match(/<[-=.]+/)?.[0]}\` before a quoted label draws no arrowhead: a labeled edge in a block diagram gets no start arrowhead, and this one has no end arrowhead either, so it is drawn with none. Drop the \`<\`, or end the edge with \`-->\` for one arrowhead.`,
       ]);
     }
   });
 
-  it('leaves unlabelled two-headed edges, comments and labels alone', () => {
+  it('leaves unlabeled two-headed edges, comments and labels alone', () => {
     for (const body of [
       'block-beta\n  A B\n  A <--> B',
       'block-beta\n  A B\n  A -- "x" --> B',

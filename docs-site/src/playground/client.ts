@@ -1,5 +1,5 @@
 import { indentWithTab } from '@codemirror/commands';
-// The playground page's behaviour. Everything that judges or rewrites the text
+// The playground page's behavior. Everything that judges or rewrites the text
 // is core's (`@mermaid-lint/core/browser`): this file only gathers input,
 // calls it, and shows what came back.
 import {
@@ -34,7 +34,7 @@ import {
 /** The `ruleId` core gives a diagram mermaid.js cannot parse. */
 const SYNTAX_RULE = 'mermaid';
 
-/** The colour mode Starlight's theme switch has set, as the kit reads it. */
+/** The color mode Starlight's theme switch has set, as the kit reads it. */
 const currentMode = (): 'light' | 'dark' =>
   document.documentElement.matches("html[data-theme='dark']")
     ? 'dark'

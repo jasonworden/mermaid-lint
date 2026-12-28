@@ -5,7 +5,7 @@ builds [mermaidlint.com](https://mermaidlint.com). The root
 [AGENTS.md](../AGENTS.md) still applies; this adds to it. Never published, so a
 change here needs no version bump.
 
-**Read [DESIGN.md](DESIGN.md) before a visual change**: which colour, kind of
+**Read [DESIGN.md](DESIGN.md) before a visual change**: which color, kind of
 link, font and shape to use. This file says how the parts are built.
 
 ## Commands (from the repo root)
@@ -67,16 +67,16 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   browser runtime and stylesheet on every page, and re-renders when
   `<html data-theme>` changes. Its options are in its README; a figure bug or
   a missing option is fixed in the kit, not here.
-- **The colours are the kit's `rose-teal` preset** (`src/mermaid-options.ts`),
+- **The colors are the kit's `rose-teal` preset** (`src/mermaid-options.ts`),
   with the dark `page` at slate-900. Starlight's accent in `site.css` repeats
-  two of its colours. The kit writes the palette out as `--mermaid-*` CSS
+  two of its colors. The kit writes the palette out as `--mermaid-*` CSS
   variables on every page.
 - **`validate: 'mermaid-lint'`**: the kit asks core (this workspace's
   `@mermaid-lint/core`) whether each fence parses. A rejected one stays a
   visible code block and the build logs a warning; the docs may show broken
   diagrams on purpose.
 - **`site.css` keeps this site's look where it differs from the kit's
-  stylesheet**: captions in Starlight's grey and the lightbox on Starlight's
+  stylesheet**: captions in Starlight's gray and the lightbox on Starlight's
   background.
 - **The home page demo's diagram is the kit's `<MermaidDiagram>`** with
   `caption={false}` and `sourceView={false}`, so it keeps the Enlarge button.
@@ -146,7 +146,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   set and not as the list's first sections, also once the list scrolls. It
   has no line of its own: the one under the last tab is the only line between
   the tabs and the list. Their labels line up under the logo's name, and each
-  icon is centred under the logo's mark, with no line beside it. On a phone
+  icon is centered under the logo's mark, with no line beside it. On a phone
   they are a row of pills, sticky at the top of the menu.
   `e2e/sidebar-tabs.spec.ts` checks all of this.
 - **The sidebar's list is rows from edge to edge** (`.top-level` in
@@ -155,7 +155,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   and sticky from 50rem up while its links scroll; the line between two
   sections is only as long as the text, so that lines from edge to edge stay
   the tabs' own; and the current page's row is tinted with a bar at its
-  start. A title under the pointer changes colour and is not tinted, and a
+  start. A title under the pointer changes color and is not tinted, and a
   link that is a row of its own (the Rules' index) has no line below it: a
   tint runs from edge to edge, past the ends of those lines.
   `e2e/sidebar-list.spec.ts` checks it.
@@ -235,8 +235,8 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   and astro-mermaid-kit's re-render watches (its default `darkSelector`).
   Don't rename either.
 - **`ThemeSelect`'s icon is one drawing that morphs between sun and moon.** At
-  rest it is the current theme's, in grey; under a mouse (`data-preview`) the
-  other theme's, in colour, until a click makes that the current one. A touch
+  rest it is the current theme's, in gray; under a mouse (`data-preview`) the
+  other theme's, in color, until a click makes that the current one. A touch
   never previews. `e2e/theme-switch.spec.ts` checks it.
 
 ## Back to top
@@ -262,7 +262,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   keep it to the home page. Both have the tree of what mermaid-lint is
   (`src/components/FooterTree.astro`): made by Jason Worden, built on
   mermaid.js (with Mermaid's mark, `MermaidMark.astro`, from its repository,
-  in its own colours) and sibling of merfolk-js (its logo). The mark is drawn
+  in its own colors) and sibling of merfolk-js (its logo). The mark is drawn
   to line up with merfolk-js's logo under it: the two marks from the same left
   edge, and the two names starting level. Keep that if either changes. Both
   footers take their links from `src/footer-links.ts`. The "Site
@@ -272,17 +272,17 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `Footer` override. Starlight's own footer (the edit link and pagination),
   then, under a line (beside a sidebar, the one under the page's title:
   `--ml-fading-line` in `site.css`), the tree at about two thirds of its size with the
-  `social` links and Report an issue beside it, and the licence note and
-  "Site built with" under them. It is in the page's colours, which change with
+  `social` links and Report an issue beside it, and the license note and
+  "Site built with" under them. It is in the page's colors, which change with
   the theme (`.site-credits` sets them; its lines are `--ml-color-tree` in
   `site.css`, darker on white, as in the style guide's sidebar). No water,
   wave, shapes or tree of the site's parts: the sidebar has those links. Each
   row wraps, so nothing needs a breakpoint.
 - **The home page: `src/components/SiteFooter.astro`**, after
   jasonworden.com's and merfolkjs.com's footers; keep the three alike. Two
-  trees (what mermaid-lint is, and the site's parts) are over the licence
+  trees (what mermaid-lint is, and the site's parts) are over the license
   note, the `social` links, Report an issue and the "Site built with" line.
-  Its colours are its own, set on `.site-footer`: Starlight's change with the
+  Its colors are its own, set on `.site-footer`: Starlight's change with the
   theme. The `PageFrame` override adds it after the page's content, outside
   `main`, so it is as wide as the page.
 - **The wave footer is laid out by its own width** (container queries in
@@ -290,7 +290,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   plain row of links, with no lines: a tree takes too much room there, and
   dashes between the links lead nowhere when the row wraps. A tree's branch
   lights up with its link, because it leads there (`e2e/footer.spec.ts`).
-- **Shapes in the logo's colours rise once, then drift**, and the wave drifts
+- **Shapes in the logo's colors rise once, then drift**, and the wave drifts
   into place, when the wave footer is first seen (the script in
   `SiteFooter.astro` sets `data-seen`). They are beside the column where there
   is room, between and under the trees where there is not, and beside the
@@ -318,7 +318,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   repeated tile breaks at every join, and a wave that touches the mask's edge
   leaves dashes along the opposite edge.
 - **The logo is `packages/core/assets/favicon.svg` and stays as it is.** The
-  hero's drawing reuses its colours and diagram shapes; it is not the logo.
+  hero's drawing reuses its colors and diagram shapes; it is not the logo.
 - **The demo's findings are never typed in.** `src/home/demo-examples.ts`
   holds the broken sources and gets the findings from core's `lintMarkdown`
   and the fix from `fixText` at build time; it throws, failing the build, when
@@ -360,7 +360,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   [DESIGN.md](DESIGN.md) has rules for**, drawn in a light and a dark panel with
   the site's own CSS and components. A section of DESIGN.md is a group there
   and a file in `src/style-guide/`; change both together.
-  `test/built-site.test.ts` checks that the groups, the colour table's tokens
+  `test/built-site.test.ts` checks that the groups, the color table's tokens
   and the kinds of link match.
 - **It is a plain Astro page** (`src/pages/style-guide.astro`), because the kit
   fills the window. So it has no `starlightRoute`: a component that reads it
@@ -375,7 +375,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   a page's one theme on `:root`; the plugin reads both stylesheets at build
   time and repeats their `:root` tokens on the panels. A
   new token needs nothing. A `:root[data-theme="light"] .thing` rule does not
-  reach a panel, so make the colour that differs a token on `:root`.
+  reach a panel, so make the color that differs a token on `:root`.
   `e2e/style-guide.spec.ts` compares the panels with a page of each theme.
 
 ## Markdown pages
@@ -397,7 +397,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   page lists in `/llms.txt`.
 - **"Copy page" and "View Markdown" are quiet boxes on the line under the
   title**, divided as the header's are and ending where the page's column does.
-  Few readers need them, so they stay small and grey. They are placed on the
+  Few readers need them, so they stay small and gray. They are placed on the
   bottom edge of the title's panel, which keeps room for them
   (`--actions-height`). On a phone they are a taller row as wide as the page.
 - **`/llms.txt`'s page lists are added in `src/middleware.ts`**:
@@ -434,10 +434,10 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
 - **The header is boxes as tall as it is**, with a line between each (all in
   `src/styles/site.css`): the search, the links (`.header-button` and
   `.icon-link`, shared by Search and SocialIcons) and the theme switch, each
-  evenly padded, grey at rest and tinted under the pointer (the theme switch
-  has no tint: it shows the other theme's icon, in colour). Beside "On this
+  evenly padded, gray at rest and tinted under the pointer (the theme switch
+  has no tint: it shows the other theme's icon, in color). Beside "On this
   page" the links end where the text does and the theme switch's box is over that column.
-  Playground is in the accent colour. As the window narrows npm goes first (the
+  Playground is in the accent color. As the window narrows npm goes first (the
   footer has it), then some padding, then the search's shortcut; labels and
   glyphs stay. On a phone the menu's bottom row keeps rounded, solid buttons.
   `e2e/header-divider.spec.ts` checks the boxes.
@@ -448,7 +448,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
 - **Header button contrast is tested** (`e2e/header-contrast.spec.ts`): text
   at 4.5:1 and icons at 3:1 against the button in both themes and on hover, in
   the header and in the phone menu.
-  The hover tint is quiet by choice: AA does not ask a labelled button's fill
+  The hover tint is quiet by choice: AA does not ask a labeled button's fill
   to stand out from the header.
 - **The header has an Agents button** next to the Playground button
   (`src/components/SocialIcons.astro`), linking `/docs/agents/`, on every page
@@ -566,9 +566,9 @@ must set both attributes; `test/built-site.test.ts` checks every built link.
   anything else it finds rather than excluding it. They run
   in CI's `quality` job after the build. They serve `dist/` with
   `e2e/serve.mjs`, so build first. `playground.spec.ts` covers the page's
-  behaviour, that a hostile diagram runs nothing, that a failed engine never
+  behavior, that a hostile diagram runs nothing, that a failed engine never
   reads as a pass, and that every example gets the findings in the browser
-  that core's Node entry gives. A new playground behaviour needs a test there.
+  that core's Node entry gives. A new playground behavior needs a test there.
 - Look at a UI change in `pnpm docs-site:dev`: both themes and a narrow
   viewport (the mobile menu renders its own copy of the header controls).
 - **Deploy only through `ci.yml`**: its `deploy docs` job calls `docs.yml` on a

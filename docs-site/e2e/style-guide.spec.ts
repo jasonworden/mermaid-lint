@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 // The style guide shows both themes at once, which nothing else on the site
-// does: each panel must have its own theme's colours, whichever the page has.
+// does: each panel must have its own theme's colors, whichever the page has.
 
 const THEMES = ['light', 'dark'] as const;
 
@@ -16,8 +16,8 @@ async function open(page: Page, path: string, theme: 'light' | 'dark') {
 
 type Rgba = [number, number, number, number];
 
-/** Every colour token of the site, as drawn inside an element. */
-const coloursOf = (page: Page, selector: string) =>
+/** Every color token of the site, as drawn inside an element. */
+const colorsOf = (page: Page, selector: string) =>
   page
     .locator(selector)
     .first()
@@ -39,16 +39,16 @@ const coloursOf = (page: Page, selector: string) =>
       if (!ctx) throw new Error('no canvas');
       const probe = document.createElement('i');
       el.append(probe);
-      const colours: Record<string, Rgba> = {};
+      const colors: Record<string, Rgba> = {};
       for (const name of names) {
         probe.style.color = `var(${name})`;
         ctx.clearRect(0, 0, 1, 1);
         ctx.fillStyle = getComputedStyle(probe).color;
         ctx.fillRect(0, 0, 1, 1);
-        colours[name] = [...ctx.getImageData(0, 0, 1, 1).data] as Rgba;
+        colors[name] = [...ctx.getImageData(0, 0, 1, 1).data] as Rgba;
       }
       probe.remove();
-      return colours;
+      return colors;
     });
 
 /** The tokens that differ by more than rounding: built CSS holds rounded hex. */
@@ -58,18 +58,15 @@ const differing = (a: Record<string, Rgba>, b: Record<string, Rgba>) =>
   );
 
 for (const theme of THEMES) {
-  test(`each panel has its own theme's colours on a ${theme} page`, async ({
+  test(`each panel has its own theme's colors on a ${theme} page`, async ({
     page,
   }) => {
     await open(page, '/style-guide/', theme);
-    // A story's panel, not a palette's cell: a token that a theme lacks is read as the text
-    // colour around it, and a palette's heading cell has a quieter one than the page.
-    const story = ':not(.sg-palette-cell)';
-    const light = await coloursOf(
-      page,
-      `.sg-panel[data-theme="light"]${story}`,
-    );
-    const dark = await coloursOf(page, `.sg-panel[data-theme="dark"]${story}`);
+    // A story's panel, not a palette's cell or strip: a token that a theme lacks is read as the text
+    // color around it, and a palette's heading cell has a quieter one than the page.
+    const story = ':not(.sg-palette-cell, .sg-palette-strip)';
+    const light = await colorsOf(page, `.sg-panel[data-theme="light"]${story}`);
+    const dark = await colorsOf(page, `.sg-panel[data-theme="dark"]${story}`);
     expect(differing(light, dark).length).toBeGreaterThan(20);
 
     // What a page that is all one theme has on :root.
@@ -77,11 +74,11 @@ for (const theme of THEMES) {
       await page.evaluate((t) => {
         document.documentElement.dataset.theme = t;
       }, name);
-      expect(differing(panel, await coloursOf(page, 'body')), name).toEqual([]);
+      expect(differing(panel, await colorsOf(page, 'body')), name).toEqual([]);
     }
   });
 
-  test(`every colour has the contrast it needs, ${theme} page`, async ({
+  test(`every color has the contrast it needs, ${theme} page`, async ({
     page,
   }) => {
     await open(page, '/style-guide/', theme);
@@ -135,7 +132,8 @@ for (const width of [1280, 375]) {
     await page.setViewportSize({ width, height: 800 });
     await open(page, '/style-guide/', 'dark');
     const wide = await page
-      .locator('.sg-panel, .sg-main')
+      // Not a palette's theme names, which a narrow palette hides from the eye and clips to a pixel.
+      .locator('.sg-panel:not(.sg-palette-label), .sg-main')
       .evaluateAll((all) =>
         all
           .filter((el) => el.scrollWidth > el.clientWidth)
@@ -151,7 +149,7 @@ test('a sidebar link scrolls the content and leaves the toolbar in place', async
   await page.setViewportSize({ width: 1600, height: 900 });
   await open(page, '/style-guide/', 'dark');
   const toolbar = page.locator('.sg-toolbar');
-  for (const name of ['Logo colours', 'Navigation links', 'Contrast']) {
+  for (const name of ['Logo colors', 'Navigation links', 'Contrast']) {
     await page.locator('.sg-nav').getByRole('link', { name }).click();
     await expect(
       page.getByRole('heading', { name, level: 3 }),

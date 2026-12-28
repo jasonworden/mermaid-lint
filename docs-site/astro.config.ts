@@ -109,7 +109,7 @@ export default defineConfig({
       ],
       plugins: [
         // Mermaid fences become figures drawn in the page's light or dark
-        // colours, with a caption, an Enlarge button and the highlighted
+        // colors, with a caption, an Enlarge button and the highlighted
         // source. The options are in src/mermaid-options.ts, shared with the
         // playground. The plugin also gives Expressive Code a Mermaid grammar
         // that covers the types Shiki's own leaves plain, such as `timeline`.

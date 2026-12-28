@@ -75,7 +75,7 @@ test('a strip of page sets the tabs apart from the list, scrolled or not', async
     if (!tab || !list) throw new Error('sidebar not drawn');
     expect(list.y - (tab.y + tab.height), `at ${scrollTop}`).toBe(16);
   }
-  // The strip is the page's colour and has no line of its own: the one under
+  // The strip is the page's color and has no line of its own: the one under
   // the last tab is the only line between the tabs and the list.
   const strip = await page
     .locator('.sidebar-content > .starlight-sidebar-topics')
@@ -93,7 +93,7 @@ test('a strip of page sets the tabs apart from the list, scrolled or not', async
   expect(strip.image).toBe('none');
 });
 
-test("the tabs' icons are centred under the logo's mark, and their labels start under its name", async ({
+test("the tabs' icons are centered under the logo's mark, and their labels start under its name", async ({
   page,
 }) => {
   await page.goto('/docs/getting-started/');

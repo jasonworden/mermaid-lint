@@ -116,7 +116,7 @@ test('it scrolls smoothly, unless the reader asked for less motion', async ({
   page,
 }) => {
   await page.goto('/docs/cli/');
-  const behaviour = () =>
+  const behavior = () =>
     page.evaluate(() => {
       let asked: ScrollBehavior | undefined;
       const el = document.documentElement;
@@ -127,7 +127,7 @@ test('it scrolls smoothly, unless the reader asked for less motion', async ({
       return asked;
     });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  expect(await behaviour()).toBe('smooth');
+  expect(await behavior()).toBe('smooth');
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  expect(await behaviour()).toBe('instant');
+  expect(await behavior()).toBe('instant');
 });

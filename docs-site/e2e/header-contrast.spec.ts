@@ -4,7 +4,7 @@ import { contrast, type Rgb } from './contrast';
 // The header buttons' contrast, by WCAG 2.1's formula, in both themes and on
 // hover: text against the button at 4.5:1 or more (AA for normal text), and
 // each icon against the button at 3:1 or more (non-text). AA does not ask a
-// labelled button's fill to stand out from the header, so the hover tint is kept
+// labeled button's fill to stand out from the header, so the hover tint is kept
 // quiet and not checked against it.
 
 interface Button {
@@ -14,8 +14,8 @@ interface Button {
   icon: Rgb | null;
 }
 
-/** Every header button's colours, as rgb; `hover` hovers each first. */
-async function colours(page: Page, hover: boolean): Promise<Button[]> {
+/** Every header button's colors, as rgb; `hover` hovers each first. */
+async function colors(page: Page, hover: boolean): Promise<Button[]> {
   const buttons = page.locator('header .header-button:visible');
   const out: Button[] = [];
   for (const button of await buttons.all()) {
@@ -26,7 +26,7 @@ async function colours(page: Page, hover: boolean): Promise<Button[]> {
     );
     out.push(
       await button.evaluate((el) => {
-        // Normalise any CSS colour (color-mix included) to sRGB bytes.
+        // Normalize any CSS color (color-mix included) to sRGB bytes.
         const ctx = document.createElement('canvas').getContext('2d');
         const rgb = (css: string): [number, number, number] => {
           if (!ctx) throw new Error('no canvas');
@@ -79,7 +79,7 @@ for (const theme of ['dark', 'light'] as const) {
         await page.locator('button[popovertarget="mermaid-lint-menu"]').click();
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       for (const hover of [false, true]) {
-        const found = await colours(page, hover);
+        const found = await colors(page, hover);
         expect(found.map((b) => b.name)).toEqual(names);
         for (const { name, text, fill, icon } of found) {
           const label = `${name}${hover ? ' (hover)' : ''}`;

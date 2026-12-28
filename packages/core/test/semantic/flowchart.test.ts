@@ -204,12 +204,12 @@ describe('no-duplicate-edges rule', () => {
     expect(warnings[0].message).toContain('duplicate edge');
   });
 
-  it('fires when both edges are unlabelled (A --> B twice)', () => {
+  it('fires when both edges are unlabeled (A --> B twice)', () => {
     const b = block('flowchart LR\n  A --> B\n  A --> B');
     expect(only(b, 'no-duplicate-edges')).toHaveLength(1);
   });
 
-  it('does NOT fire when one edge is labelled and one is not (A --> B and A -->|x| B)', () => {
+  it('does NOT fire when one edge is labeled and one is not (A --> B and A -->|x| B)', () => {
     const b = block('flowchart LR\n  A --> B\n  A -->|x| B');
     expect(only(b, 'no-duplicate-edges')).toEqual([]);
   });

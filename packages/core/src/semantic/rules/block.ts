@@ -60,12 +60,12 @@ export const blockNoBlocks: Rule = {
 /**
  * A start arrowhead (`<--`, `<==`, `<-.`) before a quoted edge label, with or
  * without a blank before it (`A<--"x"-->B`). In a block diagram that opening
- * only starts the label, as `--` does, so mermaid draws a labelled
+ * only starts the label, as `--` does, so mermaid draws a labeled
  * edge with no start arrowhead: `A <-- "x" --> B` with one arrowhead, at B,
  * and `A <-- "x" --- B` with none. [1]=the opening, [2]=the closing after the
  * label, when there is one.
  */
-const LABELLED_START_RE =
+const LABELED_START_RE =
   /(<(?:-{2,}|={2,}|-\.))[ \t]*"[^"]*"[ \t]*((?:-{2,}|={2,}|\.-)>?)?/g;
 
 export const blockLabelledEdgeStart: Rule = {
@@ -80,15 +80,15 @@ export const blockLabelledEdgeStart: Rule = {
       // match would be quadratic on a long line of openings.
       let quotes = 0;
       let counted = 0;
-      for (const m of line.matchAll(LABELLED_START_RE)) {
+      for (const m of line.matchAll(LABELED_START_RE)) {
         for (; counted < m.index; counted++) {
           if (line.charCodeAt(counted) === 34) quotes++;
         }
         // Skip an opening that sits inside an earlier quoted label.
         if (quotes % 2 === 1) continue;
         const drawn = m[2]?.endsWith('>')
-          ? 'a labelled edge in a block diagram gets only its end arrowhead, so this edge points one way. Drop the `<`, or the label for a two-headed `<-->`.'
-          : 'a labelled edge in a block diagram gets no start arrowhead, and this one has no end arrowhead either, so it is drawn with none. Drop the `<`, or end the edge with `-->` for one arrowhead.';
+          ? 'a labeled edge in a block diagram gets only its end arrowhead, so this edge points one way. Drop the `<`, or the label for a two-headed `<-->`.'
+          : 'a labeled edge in a block diagram gets no start arrowhead, and this one has no end arrowhead either, so it is drawn with none. Drop the `<`, or end the edge with `-->` for one arrowhead.';
         findings.push({
           message: `\`${m[1]}\` before a quoted label draws no arrowhead: ${drawn}`,
           line: i + 1,

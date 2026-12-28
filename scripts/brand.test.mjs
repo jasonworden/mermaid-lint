@@ -1,5 +1,5 @@
 // Holds the brand files to scripts/brand.mjs, and the build to the mark and
-// the docs site it copies colours from.
+// the docs site it copies colors from.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,7 +35,7 @@ describe('brand files', () => {
   });
 });
 
-describe('brand colours', () => {
+describe('brand colors', () => {
   it("are the mark's own", () => {
     const used = new Set(
       text('packages/core/assets/favicon.svg').match(/#[0-9a-f]{6}/g),
@@ -43,7 +43,7 @@ describe('brand colours', () => {
     expect(used).toEqual(new Set(Object.values(MARK)));
   });
 
-  it('give "lint" the docs site\'s text accent and the hyphen its edge colour', () => {
+  it('give "lint" the docs site\'s text accent and the hyphen its edge color', () => {
     const css = text('docs-site/src/styles/site.css');
     const accentHigh = (block) =>
       block.match(/--sl-color-accent-high: (#[0-9a-f]{6})/)[1];

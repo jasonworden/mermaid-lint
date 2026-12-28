@@ -12,7 +12,7 @@
 //   pm          'true' to run the package-manager integration job.
 //   playground  'true' to run the docs site's Playwright tests.
 //
-// It only ever takes jobs away for a change it recognises. A path no list
+// It only ever takes jobs away for a change it recognizes. A path no list
 // here names, a root config, a workflow, the lockfile, or no path at all,
 // runs everything. So a new directory costs CI time until it is listed; it
 // never costs coverage. A push to main does not ask: ci.yml runs it all.

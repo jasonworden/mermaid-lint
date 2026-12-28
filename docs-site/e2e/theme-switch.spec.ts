@@ -2,11 +2,11 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 
 // The theme switch (src/components/ThemeSelect.astro). Its icon is one drawing
 // whose disc is smaller as the sun than as the moon. At rest it is the current
-// theme's icon, in grey; under a mouse it is the other theme's, in colour.
+// theme's icon, in gray; under a mouse it is the other theme's, in color.
 
 const DOCS = '/docs/getting-started/';
 const DISC = { sun: '6px', moon: '9px' };
-const GREY = { light: 'rgb(53, 56, 65)', dark: 'rgb(193, 195, 200)' };
+const GRAY = { light: 'rgb(53, 56, 65)', dark: 'rgb(193, 195, 200)' };
 /** Under the pointer: the light theme shows the moon, the dark one the sun. */
 const HOVERED = { light: 'rgb(179, 64, 95)', dark: 'rgb(255, 179, 71)' };
 
@@ -40,10 +40,10 @@ function contrast(button: Locator): Promise<number> {
     const ctx = document.createElement('canvas').getContext('2d');
     const icon = el.querySelector('svg');
     if (!ctx || !icon) throw new Error('no canvas or icon');
-    // Paints the colours over each other, so see-through ones come out right.
-    const luminance = (colours: string[]) => {
-      for (const colour of colours) {
-        ctx.fillStyle = colour;
+    // Paints the colors over each other, so see-through ones come out right.
+    const luminance = (colors: string[]) => {
+      for (const color of colors) {
+        ctx.fillStyle = color;
         ctx.fillRect(0, 0, 1, 1);
       }
       const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map((v) => {
@@ -75,7 +75,7 @@ for (const at of SWITCHES) {
       const icon = button.locator('svg');
       const disc = icon.locator('.disc');
       await expect(disc).toHaveCSS('r', DISC[own]);
-      await expect(icon).toHaveCSS('color', GREY[theme]);
+      await expect(icon).toHaveCSS('color', GRAY[theme]);
 
       await button.hover();
       await expect(disc).toHaveCSS('r', DISC[other]);
@@ -83,7 +83,7 @@ for (const at of SWITCHES) {
       await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
       expect(await contrast(button)).toBeGreaterThanOrEqual(3);
 
-      // A click makes that icon the new theme's own: grey, however the pointer
+      // A click makes that icon the new theme's own: gray, however the pointer
       // moves on the button, until it has left and come back.
       await button.click();
       await expect(page.locator('html')).toHaveAttribute('data-theme', next);
@@ -93,7 +93,7 @@ for (const at of SWITCHES) {
       await page.mouse.move(middle.x + 4, middle.y, { steps: 3 });
       await expect(button).not.toHaveAttribute('data-preview');
       await expect(disc).toHaveCSS('r', DISC[other]);
-      await expect(icon).toHaveCSS('color', GREY[next]);
+      await expect(icon).toHaveCSS('color', GRAY[next]);
 
       await page.mouse.move(100, 400);
       await button.hover();
@@ -118,7 +118,7 @@ test.describe('on a touch screen', () => {
     await button.tap();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect(button.locator('.disc')).toHaveCSS('r', DISC.moon);
-    await expect(button.locator('svg')).toHaveCSS('color', GREY.dark);
+    await expect(button.locator('svg')).toHaveCSS('color', GRAY.dark);
     await expect(button).not.toHaveAttribute('data-previewed');
   });
 });
@@ -148,7 +148,7 @@ test('the keyboard presses the switch, and the choice is kept', async ({
   await page.keyboard.press('Space');
   await expect(button).toHaveAttribute('aria-checked', 'true');
   await expect(button.locator('.disc')).toHaveCSS('r', DISC.moon);
-  await expect(button.locator('svg')).toHaveCSS('color', GREY.dark);
+  await expect(button.locator('svg')).toHaveCSS('color', GRAY.dark);
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });

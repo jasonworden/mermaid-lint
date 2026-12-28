@@ -10,14 +10,14 @@ function luminance([r, g, b]: Rgb): number {
   return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
 }
 
-/** The contrast of two colours, by WCAG 2.1's formula. */
+/** The contrast of two colors, by WCAG 2.1's formula. */
 export function contrast(a: Rgb, b: Rgb): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
 
 /**
- * The contrast of one of an element's colours with what is behind it, its own
+ * The contrast of one of an element's colors with what is behind it, its own
  * opacity and see-through backgrounds included. A border is measured against
  * the ground outside the element, text against the element's own.
  */

@@ -638,7 +638,7 @@ const CITING_RULES: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     'er-duplicate-entity',
-    'erDiagram\n  CAR {\n    string name\n  }\n  CAR {\n    string colour\n  }',
+    'erDiagram\n  CAR {\n    string name\n  }\n  CAR {\n    string color\n  }',
   ],
   [
     'gantt-duplicate-task-id',

@@ -25,7 +25,7 @@ jobs:
   # Which of the jobs below this change needs. A pull request that changes
   # only prose, or only a package another job never loads, skips the jobs that
   # could not tell: scripts/ci-scope.mjs holds the lists and the reasons. It
-  # only takes jobs away for paths it recognises, and a push to main runs
+  # only takes jobs away for paths it recognizes, and a push to main runs
   # everything. `quality` and one test leg always run.
   changes:
     name: changes

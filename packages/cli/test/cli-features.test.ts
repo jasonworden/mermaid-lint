@@ -49,7 +49,7 @@ describe('mermaid-lint CLI', () => {
       expect(run(['--strict', file], dir).status).toBe(0);
     });
 
-    it('leaves a quadrant colour without # alone on mermaid 13, which draws it', () => {
+    it('leaves a quadrant color without # alone on mermaid 13, which draws it', () => {
       const dir = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
       const file = join(dir, 'test.md');
       const before =

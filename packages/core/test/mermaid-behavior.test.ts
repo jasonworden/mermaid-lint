@@ -1641,7 +1641,7 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
       expect.arrayContaining(['B', '2', 'Bob', '3']),
     );
     expect(await parseWarnings(late)).toEqual([]);
-    // A colour or width on the late declaration, or a declaration below a
+    // A color or width on the late declaration, or a declaration below a
     // comment or title, is applied.
     for (const body of [
       'zenuml\n  A->B: hi\n  B as Bob #f00',
@@ -1652,7 +1652,7 @@ describe('mermaid 13 behavior behind the semantic rules', () => {
     // Several declarations on one line are part of the head, so an alias
     // below them is applied.
     // A bare name below `@Starter(...)` is a message, so an alias below it
-    // is not applied; a name with `as`, a colour or a prefix still declares.
+    // is not applied; a name with `as`, a color or a prefix still declares.
     const afterStarter = await drawnOf(
       'zenuml\n  @Starter(A)\n  B\n  C as Carol\n  A->C: hi',
     );
@@ -2546,7 +2546,7 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
     ).toEqual([1, 3, 4]);
   }, 60_000);
 
-  it('draws a labelled block edge with its end arrowhead only (block-labelled-edge-start)', async () => {
+  it('draws a labeled block edge with its end arrowhead only (block-labelled-edge-start)', async () => {
     const heads = async (b: string) =>
       (await svgOf(b)).match(/class="[^"]*marker"[^>]*\bd="[^"]*"/g)?.length ??
       0;
@@ -2573,7 +2573,7 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
     expect((await first(edge('A <--> B'))).arrowTypeStart).toBe('arrow_point');
   }, 60_000);
 
-  it('draws a quadrant colour without #', async () => {
+  it('draws a quadrant color without #', async () => {
     const body =
       'quadrantChart\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.3, 0.5] color: f00, stroke-color: 0f0';
     // mermaid 12 handed the value to the SVG as written (fill="f00"), which

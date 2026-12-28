@@ -79,7 +79,7 @@ request and on `main`:
   needs, from the files it changes
   ([`scripts/ci-scope.mjs`](scripts/ci-scope.mjs)). A docs-only change keeps
   `quality` and one test leg; a change in one package skips the jobs that
-  never load that package. Anything the script doesn't recognise, and every
+  never load that package. Anything the script doesn't recognize, and every
   push to `main`, runs everything.
 - **`quality`** runs once, on the Node in `.nvmrc`, everything that doesn't
   depend on the Node version: Biome, typos, knip, the docs site's Baseline

@@ -36,7 +36,7 @@ describe('extractMermaidBlocks', () => {
     expect(blocks[1].body).toContain('sequenceDiagram');
   });
 
-  it('normalises CRLF line endings in body', () => {
+  it('normalizes CRLF line endings in body', () => {
     const md = '```mermaid\r\nflowchart LR\r\n  A-->B\r\n```\r\n';
     const blocks = extractMermaidBlocks('test.md', md);
     expect(blocks).toHaveLength(1);

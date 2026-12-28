@@ -289,7 +289,7 @@ describe('home page', () => {
     );
 
     it.skipIf(!built)(
-      'has the licence note, npm, GitHub, the bug form and the credit',
+      'has the license note, npm, GitHub, the bug form and the credit',
       () => {
         const footer = footerOf(page());
         expect(footer).toContain('mermaid-lint is MIT licensed.');
@@ -405,7 +405,7 @@ describe('home page', () => {
     );
 
     it.skipIf(!built)(
-      'has npm, GitHub, the bug form, the licence note and the credit',
+      'has npm, GitHub, the bug form, the license note and the credit',
       () => {
         for (const path of pages) {
           const footer = footerOf(path);
@@ -472,10 +472,10 @@ describe('style guide', () => {
     expect(groups).toEqual(sections);
   });
 
-  it.skipIf(!built)("shows each colour in DESIGN.md's table", () => {
+  it.skipIf(!built)("shows each color in DESIGN.md's table", () => {
     const html = page();
-    const colour = design.split('\n## ')[1] ?? '';
-    const tokens = colour.match(/--(?:sl|ml)-[\w-]+/g) ?? [];
+    const color = design.split('\n## ')[1] ?? '';
+    const tokens = color.match(/--(?:sl|ml)-[\w-]+/g) ?? [];
     expect(tokens.length).toBeGreaterThan(5);
     for (const token of tokens)
       expect(html.includes(`data-hex-text="${token}"`), token).toBe(true);

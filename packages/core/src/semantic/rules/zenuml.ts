@@ -118,7 +118,7 @@ const isDigit = (ch: string | undefined): boolean =>
 /**
  * The tokens of a line that may declare participants, as mermaid's ZenUML
  * lexer reads them (`parser/lexer.ts`): annotators (`@Actor`), stereotypes
- * (`<<svc>>`), names (identifiers, `"strings"`), `as`, colours (`#fff`,
+ * (`<<svc>>`), names (identifiers, `"strings"`), `as`, colors (`#fff`,
  * `#red`) and numbers (a width). `undefined` for a line holding anything
  * else, such as a message. One pass over the line.
  */
@@ -181,7 +181,7 @@ function declarationTokens(text: string): Token[] | undefined {
 interface Declaration {
   name: string;
   alias?: string;
-  /** A colour or width follows it. */
+  /** A color or width follows it. */
   styled: boolean;
   starter: boolean;
   /** Annotators or stereotypes stand before its name. */
@@ -190,8 +190,8 @@ interface Declaration {
   annotator?: string;
   /** Its last stereotype (`db` for `<<db>>`). */
   stereotype?: string;
-  /** Its last colour (`#f00`). */
-  colour?: string;
+  /** Its last color (`#f00`). */
+  color?: string;
   /** Its last width (`200`). */
   width?: string;
 }
@@ -200,7 +200,7 @@ interface Declaration {
  * The participant declarations a line holds, or `undefined` when it is not a
  * line of declarations. ZenUML takes several on one line (`A B C`, `@Actor A
  * @Database B`, `A as X Y`): each is any annotators and stereotypes, a name,
- * an optional `as` and a one-word alias, then any colours and widths
+ * an optional `as` and a one-word alias, then any colors and widths
  * (`parseParticipantDecl` in mermaid 13.0.0's `parser/parser-base.ts`).
  */
 function declarations(text: string): Declaration[] | undefined {
@@ -238,7 +238,7 @@ function declarations(text: string): Declaration[] | undefined {
     while (tokens[i]?.kind === 'style') {
       declaration.styled = true;
       const { text: style } = tokens[i];
-      if (style.startsWith('#')) declaration.colour = style;
+      if (style.startsWith('#')) declaration.color = style;
       else declaration.width = style;
       i++;
     }
@@ -262,13 +262,13 @@ export const zenumlLateAlias: Rule = {
     // The line of the first top-level message, which ends the head.
     let first: number | undefined;
     // mermaid 13 (`startsParticipantDecl` in `parser/parser.ts`) reads a
-    // line that opens with a bare name (no `as`, colour or width after it)
+    // line that opens with a bare name (no `as`, color or width after it)
     // as a declaration only in the head, and only before a `@Starter(...)`
     // call; anywhere else that name is a message (a self call). An
-    // annotator, a stereotype, `as`, a colour or a width always declares.
+    // annotator, a stereotype, `as`, a color or a width always declares.
     let starter = false;
     const flag = (units: readonly Declaration[], line: number, at: number) => {
-      // mermaid applies a late declaration with a colour or width, or one
+      // mermaid applies a late declaration with a color or width, or one
       // that names the starter; only a plain alias is lost.
       for (const { name, alias, styled, starter: named } of units) {
         if (alias === undefined || styled || named) continue;
@@ -413,7 +413,7 @@ interface Placed {
  * Every participant declaration mermaid 13 applies, in source order: those in
  * the head (above the first message, as `zenumlLateAlias` reads it), those in
  * a `group { … }` (at any depth), those below the first message with a
- * colour or width, which mermaid applies too, and those inside a block with
+ * color or width, which mermaid applies too, and those inside a block with
  * anything but a bare name. A plain declaration below the first message is
  * a message, and is left out. Statements split at `;`.
  */
@@ -462,7 +462,7 @@ function placedDeclarations(lines: string[], headerLine: number): Placed[] {
     for (let text of statements(whole)) {
       if (depth > 0) {
         // Inside a block, a declaration with an annotator, a stereotype,
-        // an alias, a colour or a width applies; a bare name is a message.
+        // an alias, a color or a width applies; a bare name is a message.
         const units = declarations(text);
         const lead = units?.[0];
         if (lead?.prefixed || lead?.alias !== undefined || lead?.styled)
@@ -510,7 +510,7 @@ function placedDeclarations(lines: string[], headerLine: number): Placed[] {
 
 /** The attributes `zenumlRedeclaredParticipant` compares, and how it names each. */
 const ATTRIBUTES: readonly {
-  key: 'alias' | 'annotator' | 'stereotype' | 'colour' | 'width';
+  key: 'alias' | 'annotator' | 'stereotype' | 'color' | 'width';
   label: string;
   show: (value: string) => string;
   /** The form two values that draw alike share. */
@@ -530,8 +530,8 @@ const ATTRIBUTES: readonly {
     same: (v) => v,
   },
   {
-    key: 'colour',
-    label: 'colour',
+    key: 'color',
+    label: 'color',
     show: (v) => `\`${v}\``,
     same: (v) => v.toLowerCase(),
   },
