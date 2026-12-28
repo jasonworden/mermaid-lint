@@ -114,7 +114,7 @@ one line; `git grep "use-baseline --"` lists them all. If the rule is wrong
 about a feature, ignore it in `docs-site/eslint.config.mjs` with a comment
 saying why.
 
-The app around the style guide is the `astro-lookbook` package, which this lint
+The app around the style guide is the `astro-lookbooklet` package, which this lint
 does not read. It targets Baseline 2026, a year newer than the site: in a
 browser between the two, a contrast badge's tip opens in the page's flow, not
 beside its badge.

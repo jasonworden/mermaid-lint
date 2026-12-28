@@ -159,17 +159,24 @@ test('a sidebar link scrolls the content and leaves the toolbar in place', async
   ).toBe(0);
 });
 
-test("the footer is level with the sidebar's links, each on one line", async ({
+test('the footer is level with the end of the sidebar, each on one line', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await open(page, '/style-guide/', 'dark');
   await page.locator('.sg-footer').scrollIntoViewIfNeeded();
-  const links = await page.locator('.sg-links').boundingBox();
+  const end = await page.locator('.sg-sidebar-end').boundingBox();
   const footer = await page.locator('.sg-footer').boundingBox();
-  expect(footer?.y).toBeCloseTo(links?.y ?? -1, 0);
-  expect(footer?.height).toBeCloseTo(links?.height ?? -1, 0);
-  for (const row of ['.sample-links', '.sample-end'])
+  expect(footer?.y).toBeCloseTo(end?.y ?? -1, 0);
+  expect(footer?.height).toBeCloseTo(end?.height ?? -1, 0);
+  const [home, word] = await Promise.all(
+    ['.sample-home', '.sample-page-toggle'].map((part) =>
+      page.locator(part).boundingBox(),
+    ),
+  );
+  const middle = (box: typeof home) => (box ? box.y + box.height / 2 : -1);
+  expect(middle(word)).toBeCloseTo(middle(home), 0);
+  for (const row of ['.sample-home', '.sample-end'])
     expect(
       (await page.locator(row).boundingBox())?.height,
       row,
@@ -186,38 +193,13 @@ test('the page switch changes the page and leaves the panels alone', async ({
       .first()
       .evaluate((el) => getComputedStyle(el).backgroundColor);
   const before = await ground('.sg-panel[data-theme="light"]');
-  // By its word, which is under the icon and part of what you press.
+  // By its word, which is before the icon and part of what you press.
   const icon = await page
     .getByRole('switch', { name: 'Page Dark Theme' })
     .boundingBox();
   if (!icon) throw new Error('no page switch');
-  await page.mouse.click(icon.x + icon.width / 2, icon.y + icon.height + 6);
+  await page.mouse.click(icon.x - 8, icon.y + icon.height / 2);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   expect(await ground('.sg-panel[data-theme="light"]')).toBe(before);
   expect(await ground('.sg-panel[data-theme="dark"]')).not.toBe(before);
-});
-
-test("the lines between the sidebar's links stay as they are when a link lights up", async ({
-  page,
-}) => {
-  await open(page, '/style-guide/', 'dark');
-  const link = page.locator('.sample-links').getByRole('link').nth(1);
-  const line = () =>
-    link.evaluate(
-      (el) =>
-        getComputedStyle(el.parentElement as Element, '::before')
-          .borderTopColor,
-    );
-  const colour = () => link.evaluate((el) => getComputedStyle(el).color);
-  const [lineBefore, linkBefore] = [await line(), await colour()];
-  await link.hover();
-  await expect.poll(colour).not.toBe(linkBefore);
-  expect(await line()).toBe(lineBefore);
-  await page.mouse.move(0, 0);
-  await expect.poll(colour).toBe(linkBefore);
-  // By the keyboard, so that it gets its focus ring.
-  await page.locator('.sample-links').getByRole('link').first().focus();
-  await page.keyboard.press('Tab');
-  await expect.poll(colour).not.toBe(linkBefore);
-  expect(await line()).toBe(lineBefore);
 });
