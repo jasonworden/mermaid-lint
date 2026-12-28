@@ -1,7 +1,7 @@
 import {
   type Block,
-  type ExtractOptions,
   bodyLineToFileLine,
+  type ExtractOptions,
   extractMermaidBlocks,
 } from './extract.js';
 import { isDiagramFile } from './fences.js';
@@ -10,18 +10,18 @@ import { typeBelowMisplacedFrontmatter } from './header.js';
 import type { MermaidHandle, MermaidSource } from './mermaid-types.js';
 import {
   REMOVED_RULES,
-  RULE_DEFAULTS,
   type RemovedRule,
   type ResolvedRules,
+  RULE_DEFAULTS,
   type RuleId,
   removedRuleMessage,
 } from './rules.js';
 import {
-  type Directive,
-  SYNTAX_RULE_ID,
-  type SuppressionIndex,
   buildSuppressionIndex,
+  type Directive,
   parseFileDirectives,
+  type SuppressionIndex,
+  SYNTAX_RULE_ID,
   unusedFileDirectives,
 } from './suppress.js';
 import {

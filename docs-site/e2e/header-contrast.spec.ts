@@ -1,5 +1,5 @@
-import { type Page, expect, test } from '@playwright/test';
-import { type Rgb, contrast } from './contrast';
+import { expect, type Page, test } from '@playwright/test';
+import { contrast, type Rgb } from './contrast';
 
 // The header buttons' contrast, by WCAG 2.1's formula, in both themes and on
 // hover: text against the button at 4.5:1 or more (AA for normal text), and

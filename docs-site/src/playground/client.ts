@@ -11,12 +11,12 @@ import { EditorView, keymap } from '@codemirror/view';
 import { resolveMermaidConfig } from '@merfolk-js/starlight-mermaid/mermaid-config';
 import {
   type Diagnostic,
-  type MermaidLintConfig,
   extractMermaidBlocks,
   fixAndFormat,
   fixText,
   formatTextWithReport,
   lintDocument,
+  type MermaidLintConfig,
   resolveRules,
   validateConfig,
 } from '@mermaid-lint/core/browser';
@@ -24,11 +24,11 @@ import { basicSetup } from 'codemirror';
 import { MERMAID_OPTIONS } from '../mermaid-options';
 import type { PlaygroundExample } from './examples';
 import {
+  decodeState,
+  encodeState,
   LONG_LINK,
   type Mode,
   type PlaygroundState,
-  decodeState,
-  encodeState,
 } from './share';
 
 /** The `ruleId` core gives a diagram mermaid.js cannot parse. */

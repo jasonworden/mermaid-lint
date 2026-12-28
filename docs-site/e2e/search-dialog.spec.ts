@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { type Locator, type Page, expect, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 // The search dialog is rows from edge to edge: the field at the top, which
 // stays put, and "Load more results" at the end (src/styles/site.css). Its

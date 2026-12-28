@@ -4,11 +4,11 @@ import { join } from 'node:path';
 import {
   ALL_RULE_IDS,
   type Diagnostic,
-  RULE_GROUPS,
-  type ResolvedRules,
-  type RuleId,
   explainRule,
   lintDocument,
+  type ResolvedRules,
+  RULE_GROUPS,
+  type RuleId,
   resolveRules,
   validateWithMermaidJS,
 } from '@mermaid-lint/core';

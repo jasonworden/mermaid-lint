@@ -14,8 +14,8 @@ so commit `pnpm-lock.yaml` with any dependency change.
 | **Node** | `>=22.12.0` (CI runs the `.nvmrc` LTS, `26`) | `engines.node`; `.nvmrc` (read by `.github/actions/setup`); the matrix in `.github/workflows/ci.yml` |
 | **TypeScript** | `6.0.3` | `catalog` in `pnpm-workspace.yaml` |
 | **Vitest** | `5.1.x` (`^5.1.2`) | `catalog` in `pnpm-workspace.yaml` |
-| **Vite** | `8.4.x` (`^8.4.2`) | `catalog` in `pnpm-workspace.yaml` |
-| **Biome** (lint + format) | `1.9.4` (`^1.9.4`) | root `devDependencies` |
+| **Vite** | `8.4.x` (`^8.4.4`) | `catalog` in `pnpm-workspace.yaml` |
+| **Biome** (lint + format) | `2.6.12` (`^2.6.11`) | root `devDependencies` |
 | **husky** | `9.1.x` | root `devDependencies` (pre-commit → `lint-staged`) |
 | **lint-staged** | `17.0.x` | runs `biome check --write` on staged JS/TS |
 | **knip** | `6.x` | root `devDependencies` (`pnpm lint:unused`) |

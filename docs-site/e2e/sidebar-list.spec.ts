@@ -1,4 +1,4 @@
-import { type Locator, expect, test } from '@playwright/test';
+import { expect, type Locator, test } from '@playwright/test';
 
 // The list under the topics is rows from edge to edge, to match the tabs above
 // it (src/styles/site.css).

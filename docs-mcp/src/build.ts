@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildDocs } from './build-index.ts';
 import type { IndexData } from './docs.ts';
-import { SITE_DIST, readPages } from './read-pages.ts';
+import { readPages, SITE_DIST } from './read-pages.ts';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 

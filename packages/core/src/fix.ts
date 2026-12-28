@@ -9,19 +9,19 @@ import {
 } from './fences.js';
 import { locateFrontmatter } from './header.js';
 import { ID_CHARS } from './id-chars.js';
-import { RULE_DEFAULTS, type ResolvedRules, type RuleId } from './rules.js';
+import { type ResolvedRules, RULE_DEFAULTS, type RuleId } from './rules.js';
 import {
   EMBED_AFTER_SEMICOLON,
   EMBED_HOSTS,
-  MAX_EMBED_DEPTH,
   findEmbeddedDiagrams,
   foldedIds,
+  MAX_EMBED_DEPTH,
 } from './semantic/embedded.js';
 import {
-  type Directive,
-  type SuppressionIndex,
   buildSuppressionIndex,
+  type Directive,
   parseFileDirectives,
+  type SuppressionIndex,
 } from './suppress.js';
 import { detectDiagramType } from './type-detect.js';
 

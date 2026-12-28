@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildDocs } from '../src/build-index.ts';
-import { SITE, findPage, pageText, searchDocs } from '../src/docs.ts';
-import { SITE_DIST, readPages } from '../src/read-pages.ts';
+import { findPage, pageText, SITE, searchDocs } from '../src/docs.ts';
+import { readPages, SITE_DIST } from '../src/read-pages.ts';
 
 // The search over the real docs. Like docs-site/test/built-site.test.ts, it
 // needs `pnpm docs-site:build`, skips without it, and runs in CI's quality job.

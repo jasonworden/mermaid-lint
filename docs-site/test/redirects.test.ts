@@ -2,11 +2,11 @@ import { ALL_RULE_IDS, REMOVED_RULES, RULE_GROUPS } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import { PAGES } from '../src/content-sync/manifest';
 import {
+  legacyRedirects,
   MOVED_PAGES,
+  movedPageRedirects,
   REMOVED_GROUPS,
   REMOVED_RULES_URL,
-  legacyRedirects,
-  movedPageRedirects,
   removedRuleRedirects,
 } from '../src/content-sync/redirects';
 

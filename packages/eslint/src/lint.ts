@@ -1,13 +1,13 @@
 import {
   ALL_RULE_IDS,
+  coversMermaidWarnings,
   type Diagnostic,
   type FenceMarker,
   type LineFix,
-  type ResolvedRules,
-  type RuleId,
-  coversMermaidWarnings,
   lineFixes,
   lintDocumentSync,
+  type ResolvedRules,
+  type RuleId,
   resolveRules,
 } from '@mermaid-lint/core';
 import { injectedComments } from './injected.js';

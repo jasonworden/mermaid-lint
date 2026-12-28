@@ -4,11 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   ALL_RULE_IDS,
-  RULE_DEFAULTS,
-  type ResolvedRules,
   lintDocumentSync,
   mermaidSource,
   preloadMermaid,
+  type ResolvedRules,
+  RULE_DEFAULTS,
   resolveRules,
 } from '@mermaid-lint/core';
 import { ESLint, type Linter } from 'eslint';

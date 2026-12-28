@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  LINK_START_RE,
   blankQuoted,
+  LINK_START_RE,
   scanShapes,
   shapeLabelSpan,
   withCloserCorrected,

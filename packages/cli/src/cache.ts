@@ -9,11 +9,11 @@ import {
 import { dirname, relative, resolve, sep } from 'node:path';
 import {
   type Diagnostic,
+  effectiveRules,
   type FenceMarker,
+  getEngineVersions,
   type MermaidSource,
   type ResolvedRules,
-  effectiveRules,
-  getEngineVersions,
 } from '@mermaid-lint/core';
 import type { SuppressionCounts } from './stats.js';
 

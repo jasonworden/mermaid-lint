@@ -1,4 +1,4 @@
-import { type Page, expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 // On pages with a sidebar, the sidebar's edge carries on up through the header
 // (src/styles/site.css), and the logo has to fit beside it.

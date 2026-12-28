@@ -256,8 +256,10 @@
     animation: wave-drift 4.6s cubic-bezier(0.2, 0.6, 0.3, 1);
   }
   .bubbles[data-seen] .bubble {
-    animation: bubble-rise var(--rise) cubic-bezier(0.2, 0.7, 0.3, 1)
-      var(--wait) backwards, bubble-drift calc(var(--rise) * 4) ease-in-out
+    animation:
+      bubble-rise var(--rise) cubic-bezier(0.2, 0.7, 0.3, 1) var(--wait)
+      backwards,
+      bubble-drift calc(var(--rise) * 4) ease-in-out
       calc(var(--rise) + var(--wait)) infinite;
   }
 }
@@ -637,8 +639,12 @@ svg.footer-name,
   :is(.site-footer, .site-credits)
     :is(a, .footer-role, .footer-name, .footer-lit),
   :is(.site-footer, .site-credits) :is(li, .footer-role)::before {
-    transition: opacity 0.18s, color 0.18s, border-color 0.18s, margin 0.25s
-      cubic-bezier(0.3, 1.7, 0.5, 1), width 0.25s cubic-bezier(0.3, 1.7, 0.5, 1);
+    transition:
+      opacity 0.18s,
+      color 0.18s,
+      border-color 0.18s,
+      margin 0.25s cubic-bezier(0.3, 1.7, 0.5, 1),
+      width 0.25s cubic-bezier(0.3, 1.7, 0.5, 1);
   }
 
   /* The branch grows and takes its link along. */

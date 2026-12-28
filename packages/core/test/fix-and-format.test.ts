@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fixAndFormat } from '../src/fix-and-format.js';
 import { fixText } from '../src/fix.js';
+import { fixAndFormat } from '../src/fix-and-format.js';
 import {
   type FormatChange,
   formatText,

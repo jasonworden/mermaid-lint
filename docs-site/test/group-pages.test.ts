@@ -2,8 +2,8 @@ import { fileURLToPath } from 'node:url';
 import { ALL_RULE_IDS, RULE_GROUPS } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import {
-  CROSS_CUTTING_GROUPS,
   alsoChecking,
+  CROSS_CUTTING_GROUPS,
   groupPage,
   groupPages,
   groupRow,

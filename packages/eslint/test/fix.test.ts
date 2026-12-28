@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import markdown from '@eslint/markdown';
 import {
-  FIXABLE_RULE_IDS,
   explainRule,
+  FIXABLE_RULE_IDS,
   fixText,
   resolveRules,
 } from '@mermaid-lint/core';

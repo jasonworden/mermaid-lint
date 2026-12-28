@@ -1,4 +1,4 @@
-import { type Loader, defaultLoaders, lilconfig } from 'lilconfig';
+import { defaultLoaders, type Loader, lilconfig } from 'lilconfig';
 import type { FenceMarker } from './fences.js';
 import type { MermaidSetting } from './mermaid-types.js';
 import type { RulesConfig } from './rules.js';

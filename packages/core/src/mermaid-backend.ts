@@ -12,16 +12,16 @@ import { withHint } from './hints.js';
 import type { MermaidHandle, MermaidLike } from './mermaid-types.js';
 import {
   type MermaidWarningId,
-  RULE_DEFAULTS,
+  mermaidWarningSeverity,
   type ResolvedRules,
+  RULE_DEFAULTS,
   type RuleId,
   type RuleSeverity,
-  mermaidWarningSeverity,
   resolveRules,
 } from './rules.js';
 import {
-  EMBED_AFTER_SEMICOLON,
   commonIndent,
+  EMBED_AFTER_SEMICOLON,
   findEmbeddedDiagrams,
   isDroppedComment,
 } from './semantic/embedded.js';

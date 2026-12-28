@@ -1,7 +1,7 @@
 import {
-  GANTT_EXCLUDES_RE,
   GANTT_EXCLUDE_FIXES,
   GANTT_EXCLUDE_WORDS,
+  GANTT_EXCLUDES_RE,
 } from '../../fix.js';
 import { ID_CHARS } from '../../id-chars.js';
 import { isGantt } from '../helpers.js';

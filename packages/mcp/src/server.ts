@@ -12,11 +12,11 @@ import { fixMermaid } from './fix.js';
 import { formatMermaid, formatStatus } from './format.js';
 import { TIDY_PROMPT_NAME, tidyPromptText } from './prompt.js';
 import {
-  RULES_INDEX_URI,
   RULE_URI_TEMPLATE,
+  RULES_INDEX_URI,
   ruleDocument,
-  ruleUri,
   rulesIndexDocument,
+  ruleUri,
 } from './resources.js';
 import { tidyMermaid } from './tidy.js';
 import { validateMermaid } from './validate.js';

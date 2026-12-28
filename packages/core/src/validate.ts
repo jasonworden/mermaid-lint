@@ -11,14 +11,14 @@ import {
   type MermaidHandle,
   type MermaidSource,
 } from './mermaid-types.js';
-import { RULE_DEFAULTS, type ResolvedRules } from './rules.js';
+import { type ResolvedRules, RULE_DEFAULTS } from './rules.js';
 import {
-  type SemanticRelated,
-  type SemanticWarning,
   checkSemantics,
   inLineOrder,
+  type SemanticRelated,
+  type SemanticWarning,
 } from './semantic/index.js';
-import { type SuppressionIndex, buildSuppressionIndex } from './suppress.js';
+import { buildSuppressionIndex, type SuppressionIndex } from './suppress.js';
 
 export type { SemanticRelated, SemanticWarning };
 

@@ -31,7 +31,7 @@
 //     --branch mermaid@13.0.0 https://github.com/mermaid-js/mermaid <dir>
 //   git -C <dir> sparse-checkout set packages/docs
 //   node scripts/sync-probe.mjs <dir>/packages/docs
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';

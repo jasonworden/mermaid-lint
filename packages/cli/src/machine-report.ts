@@ -4,16 +4,16 @@ import {
   type Diagnostic,
   type EngineVersions,
   type FenceMarker,
+  getEngineVersions,
   type ResolvedRules,
   SYNTAX_RULE_ID,
-  getEngineVersions,
 } from '@mermaid-lint/core';
 import type { LintCache } from './cache.js';
 import { type Engine, lintContent } from './lint-file.js';
 import {
+  buildSarif,
   type SarifFileInput,
   type SarifReadError,
-  buildSarif,
 } from './sarif.js';
 import type { StdinEntry } from './setup.js';
 

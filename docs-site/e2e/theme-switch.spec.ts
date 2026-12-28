@@ -1,4 +1,4 @@
-import { type Locator, type Page, expect, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 // The theme switch (src/components/ThemeSelect.astro). Its icon is one drawing
 // whose disc is smaller as the sun than as the moon. At rest it is the current

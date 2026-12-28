@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  LOOKALIKE_NAMES,
-  SCRIPT_NAMES,
   block,
+  LOOKALIKE_NAMES,
   only,
   ruleLines,
+  SCRIPT_NAMES,
 } from './helpers.js';
 
 describe('C4Context rules', () => {

@@ -4,10 +4,10 @@ import {
 } from '@modelcontextprotocol/client';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  type Env,
-  MAX_BODY_BYTES,
   clientKey,
   createHandler,
+  type Env,
+  MAX_BODY_BYTES,
 } from '../src/handler.ts';
 import { MAX_ARGUMENT_LENGTH } from '../src/server.ts';
 import { docs } from './fixture.ts';

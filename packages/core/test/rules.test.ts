@@ -5,14 +5,14 @@ import {
 } from '../src/mermaid-backend.js';
 import {
   ALL_RULE_IDS,
-  RULE_DEFAULTS,
-  type ResolvedRules,
   effectiveRules,
   explainRule,
   isMermaidWarningId,
   isRuleId,
   isRuleSeverity,
   mermaidWarningSeverity,
+  type ResolvedRules,
+  RULE_DEFAULTS,
   resolveRules,
   ruleDocsUrl,
 } from '../src/rules.js';

@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import {
-  type MermaidSource,
   getEngineVersions,
   loadMermaid,
+  type MermaidSource,
 } from '@mermaid-lint/core';
 import chalk from 'chalk';
 import { type DoctorFormat, parseArgs } from './args.js';
@@ -11,11 +11,11 @@ import { lintContent } from './lint-file.js';
 import { createProgress } from './progress.js';
 import { prepareRun } from './setup.js';
 import {
-  type LargestDiagram,
-  type Tally,
   addFile,
   addUnreadable,
   createTally,
+  type LargestDiagram,
+  type Tally,
 } from './stats.js';
 
 /**

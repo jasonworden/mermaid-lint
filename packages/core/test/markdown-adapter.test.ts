@@ -2,14 +2,14 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  type Diagnostic,
-  SYNTAX_RULE_ID,
   blockToDiagnostics,
+  type Diagnostic,
   extractMermaidBlocks,
   lineFixes,
   lintDocument,
   lintMarkdown,
   resolveRules,
+  SYNTAX_RULE_ID,
   selectFailures,
 } from '../index.js';
 import { makeMermaidProject } from './helpers/mermaid-project.js';

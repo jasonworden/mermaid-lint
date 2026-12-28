@@ -2,11 +2,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   ALL_RULE_IDS,
+  explainRule,
+  getDiagramTypeInfo,
   RULE_GROUPS,
   type RuleGroup,
   type RuleId,
-  explainRule,
-  getDiagramTypeInfo,
 } from '@mermaid-lint/core';
 import type { GeneratedPage } from './rule-pages.js';
 

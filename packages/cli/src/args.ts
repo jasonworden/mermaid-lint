@@ -1,6 +1,6 @@
 import {
-  type ParseArgsOptionsConfig,
   parseArgs as nodeParseArgs,
+  type ParseArgsOptionsConfig,
 } from 'node:util';
 import fg from 'fast-glob';
 

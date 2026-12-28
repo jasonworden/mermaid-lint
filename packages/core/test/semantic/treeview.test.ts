@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { block } from './helpers.js';
-import { only, superlinearGrowth, timeGrowth } from './helpers.js';
+import { block, only, superlinearGrowth, timeGrowth } from './helpers.js';
 
 function tv(...body: string[]): Block {
   return block(['treeView-beta', ...body].join('\n'), 'treeView-beta');
@@ -298,82 +297,76 @@ describe('treeview-duplicate-sibling rule', () => {
 });
 
 describe('treeView label scanning', () => {
-  it(
-    'scans a quote-less line in linear time (ReDoS regression)',
-    // Same shape and reason as the kanban guard above: only the failing path
-    // is slow, so a passing run costs ~1ms while a regression has to run to
-    // completion before it can be reported.
-    { timeout: 60_000 },
-    () => {
-      // Writing the indent into `TREEVIEW_NAME_RE` as a leading `([ \t]*)`
-      // re-scans the whole whitespace run at every start position it fails
-      // from — quadratic on a line with nothing to anchor it. 80 000 spaces
-      // took ~2.8s that way; counting the run backwards from a match is O(n)
-      // over the line and does the same 80 000 in under a millisecond.
-      // Diagram bodies are user input and `checkSemantics` runs ahead of any
-      // parse, so an unparseable body still reaches this.
-      //
-      // The bare-name alternative added for mermaid 11.16.0 has to preserve
-      // that: it starts on a character class that excludes whitespace, so
-      // every start position in this line still fails on its first character.
-      const b = tv(' '.repeat(80_000));
+  // Same shape and reason as the kanban guard above: only the failing path
+  // is slow, so a passing run costs ~1ms while a regression has to run to
+  // completion before it can be reported.
+  it('scans a quote-less line in linear time (ReDoS regression)', {
+    timeout: 60_000,
+  }, () => {
+    // Writing the indent into `TREEVIEW_NAME_RE` as a leading `([ \t]*)`
+    // re-scans the whole whitespace run at every start position it fails
+    // from — quadratic on a line with nothing to anchor it. 80 000 spaces
+    // took ~2.8s that way; counting the run backwards from a match is O(n)
+    // over the line and does the same 80 000 in under a millisecond.
+    // Diagram bodies are user input and `checkSemantics` runs ahead of any
+    // parse, so an unparseable body still reaches this.
+    //
+    // The bare-name alternative added for mermaid 11.16.0 has to preserve
+    // that: it starts on a character class that excludes whitespace, so
+    // every start position in this line still fails on its first character.
+    const b = tv(' '.repeat(80_000));
 
-      const start = performance.now();
-      const findings = only(b, 'treeview-duplicate-sibling');
-      const elapsed = performance.now() - start;
+    const start = performance.now();
+    const findings = only(b, 'treeview-duplicate-sibling');
+    const elapsed = performance.now() - start;
 
-      // Whitespace alone is not a name in either form, so no node at all.
-      expect(findings).toEqual([]);
-      expect(only(b, 'treeview-no-nodes').map((f) => f.line)).toEqual([1]);
-      expect(elapsed).toBeLessThan(500);
-    },
-  );
+    // Whitespace alone is not a name in either form, so no node at all.
+    expect(findings).toEqual([]);
+    expect(only(b, 'treeview-no-nodes').map((f) => f.line)).toEqual([1]);
+    expect(elapsed).toBeLessThan(500);
+  });
 
-  it(
-    'decides whether an accDescr brace closes in linear time',
-    { timeout: 60_000 },
-    () => {
-      // Each unclosed `accDescr {` asks whether a `}` ever follows it; the
-      // last `}` is found once per body, so that is not a scan per line.
-      // Finding it per line is quadratic: 40 000 lines take half a minute,
-      // not the ~25ms they take here.
-      const body = (lines: number) =>
-        tv(...Array.from({ length: lines }, () => '  accDescr {'));
-      const growth = timeGrowth(
-        body,
-        (b) => expect(only(b, 'treeview-no-nodes')).toEqual([]),
-        5_000,
-      );
-      expect(growth).toBeLessThan(superlinearGrowth());
-    },
-  );
+  it('decides whether an accDescr brace closes in linear time', {
+    timeout: 60_000,
+  }, () => {
+    // Each unclosed `accDescr {` asks whether a `}` ever follows it; the
+    // last `}` is found once per body, so that is not a scan per line.
+    // Finding it per line is quadratic: 40 000 lines take half a minute,
+    // not the ~25ms they take here.
+    const body = (lines: number) =>
+      tv(...Array.from({ length: lines }, () => '  accDescr {'));
+    const growth = timeGrowth(
+      body,
+      (b) => expect(only(b, 'treeview-no-nodes')).toEqual([]),
+      5_000,
+    );
+    expect(growth).toBeLessThan(superlinearGrowth());
+  });
 
-  it(
-    'looks ahead from a bare accDescr in linear time (ReDoS regression)',
-    { timeout: 60_000 },
-    () => {
-      // The bare-`accDescr` branch has to look ahead for the `{` that may open
-      // on a later line. Spelled `lines.slice(i + 1).find(…)` it copies the
-      // whole remaining body once per bare `accDescr` — measured at ~8s for
-      // 128 000 of them, a clean 4x per doubling. Walking an index instead
-      // stops at the first non-blank line, which here is the next `accDescr`.
-      const body = (lines: number) =>
-        tv(...Array.from({ length: lines }, () => '  accDescr'));
+  it('looks ahead from a bare accDescr in linear time (ReDoS regression)', {
+    timeout: 60_000,
+  }, () => {
+    // The bare-`accDescr` branch has to look ahead for the `{` that may open
+    // on a later line. Spelled `lines.slice(i + 1).find(…)` it copies the
+    // whole remaining body once per bare `accDescr` — measured at ~8s for
+    // 128 000 of them, a clean 4x per doubling. Walking an index instead
+    // stops at the first non-blank line, which here is the next `accDescr`.
+    const body = (lines: number) =>
+      tv(...Array.from({ length: lines }, () => '  accDescr'));
 
-      // No `{` ever opens, so no line is an `accDescr` statement — as of
-      // mermaid 11.16.0 each is a bare name instead, and the tree has a node
-      // per line. The lookahead still runs once per line, which is what this
-      // measures; the verdict just changed sides with the grammar.
-      // Every rule's pass over the lines is in both times, 5 000 lines and
-      // 40 000, so it cancels out of the growth as the runner's speed does.
-      const growth = timeGrowth(
-        body,
-        (b) => expect(only(b, 'treeview-no-nodes')).toEqual([]),
-        5_000,
-      );
-      expect(growth).toBeLessThan(superlinearGrowth());
-    },
-  );
+    // No `{` ever opens, so no line is an `accDescr` statement — as of
+    // mermaid 11.16.0 each is a bare name instead, and the tree has a node
+    // per line. The lookahead still runs once per line, which is what this
+    // measures; the verdict just changed sides with the grammar.
+    // Every rule's pass over the lines is in both times, 5 000 lines and
+    // 40 000, so it cancels out of the growth as the runner's speed does.
+    const growth = timeGrowth(
+      body,
+      (b) => expect(only(b, 'treeview-no-nodes')).toEqual([]),
+      5_000,
+    );
+    expect(growth).toBeLessThan(superlinearGrowth());
+  });
 
   it('counts the indent of every label on a line, cheaply', () => {
     // The backwards count must stay correct where the forward capture was:

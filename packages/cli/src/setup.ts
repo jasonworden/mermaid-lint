@@ -2,25 +2,25 @@ import { dirname } from 'node:path';
 import {
   ALL_FENCE_MARKERS,
   ChangedFilesError,
-  type FenceMarker,
-  type LoadedConfig,
-  type MermaidSource,
-  MermaidSourceError,
-  type ResolvedRules,
   detectDiagramType,
   discoverFiles,
   extractMermaidBlocks,
+  type FenceMarker,
   findConfig,
   getEngineVersions,
   installedMermaid,
   isKnownDiagramType,
+  type LoadedConfig,
   loadMermaid,
+  type MermaidSource,
+  MermaidSourceError,
   mermaidSource,
+  type ResolvedRules,
   removedRulesIn,
   resolveRules,
   validateConfig,
 } from '@mermaid-lint/core';
-import { type Args, type LintFormat, expandGlobs } from './args.js';
+import { type Args, expandGlobs, type LintFormat } from './args.js';
 
 /**
  * Stdin, as a run reads it. `path` is how it is reported (`<stdin>`);

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { block } from './helpers.js';
-import { only } from './helpers.js';
+import { block, only } from './helpers.js';
 
 function kb(...body: string[]): Block {
   return block(['kanban', ...body].join('\n'), 'kanban');
@@ -242,36 +241,34 @@ describe('kanban-no-columns rule', () => {
 });
 
 describe('kanban id extraction', () => {
-  it(
-    'reads an unclosed wrapper in linear time (ReDoS regression)',
-    // Same shape as the guard in suppress.test.ts, and for the same reason:
-    // only the failing path is slow, so a passing run costs ~1ms while a
-    // regression has to run to completion before it can be reported. A timeout
-    // would hide which check failed.
-    { timeout: 60_000 },
-    () => {
-      // `kanbanWrappedLabel` is reached for every line opening with one of
-      // `([){}`, and a line of bare `(` never closes — the failing case. The
-      // obvious regex for it, `/^[([){}]+(.*?)[()\]{}]+…$/`, stacks three
-      // quantifiers over overlapping character sets and backtracks cubically:
-      // 4 000 characters took ~25s standalone and ~74s through the rules.
-      // Diagram bodies are user input and `checkSemantics` runs ahead of any
-      // parse, so an unparseable body still reaches this.
-      //
-      // At 20 000 characters the two complexity classes are far enough apart
-      // that this asserts a budget orders of magnitude from both rather than
-      // measuring a growth rate — the scan is sub-millisecond, the cubic regex
-      // would not finish this run.
-      const b = kb('  Todo', `    ${'('.repeat(20_000)}x`);
+  // Same shape as the guard in suppress.test.ts, and for the same reason:
+  // only the failing path is slow, so a passing run costs ~1ms while a
+  // regression has to run to completion before it can be reported. A timeout
+  // would hide which check failed.
+  it('reads an unclosed wrapper in linear time (ReDoS regression)', {
+    timeout: 60_000,
+  }, () => {
+    // `kanbanWrappedLabel` is reached for every line opening with one of
+    // `([){}`, and a line of bare `(` never closes — the failing case. The
+    // obvious regex for it, `/^[([){}]+(.*?)[()\]{}]+…$/`, stacks three
+    // quantifiers over overlapping character sets and backtracks cubically:
+    // 4 000 characters took ~25s standalone and ~74s through the rules.
+    // Diagram bodies are user input and `checkSemantics` runs ahead of any
+    // parse, so an unparseable body still reaches this.
+    //
+    // At 20 000 characters the two complexity classes are far enough apart
+    // that this asserts a budget orders of magnitude from both rather than
+    // measuring a growth rate — the scan is sub-millisecond, the cubic regex
+    // would not finish this run.
+    const b = kb('  Todo', `    ${'('.repeat(20_000)}x`);
 
-      const start = performance.now();
-      const findings = only(b, 'kanban-duplicate-task-id');
-      const elapsed = performance.now() - start;
+    const start = performance.now();
+    const findings = only(b, 'kanban-duplicate-task-id');
+    const elapsed = performance.now() - start;
 
-      // The line closes no wrapper, so it declares no node at all.
-      expect(findings).toEqual([]);
-      expect(only(b, 'kanban-empty-column').map((f) => f.line)).toEqual([2]);
-      expect(elapsed).toBeLessThan(500);
-    },
-  );
+    // The line closes no wrapper, so it declares no node at all.
+    expect(findings).toEqual([]);
+    expect(only(b, 'kanban-empty-column').map((f) => f.line)).toEqual([2]);
+    expect(elapsed).toBeLessThan(500);
+  });
 });

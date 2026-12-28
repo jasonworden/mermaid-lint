@@ -20,10 +20,19 @@
     "url": "git+https://github.com/jasonworden/mermaid-lint.git",
     "directory": "packages/eslint"
   },
-  "author": { "name": "Jason Worden", "url": "https://github.com/jasonworden" },
+  "author": {
+    "name": "Jason Worden",
+    "url": "https://github.com/jasonworden"
+  },
   "funding": [
-    { "type": "github", "url": "https://github.com/sponsors/jasonworden" },
-    { "type": "ko-fi", "url": "https://ko-fi.com/jasonworden" }
+    {
+      "type": "github",
+      "url": "https://github.com/sponsors/jasonworden"
+    },
+    {
+      "type": "ko-fi",
+      "url": "https://ko-fi.com/jasonworden"
+    }
   ],
   "exports": {
     ".": {
@@ -33,7 +42,11 @@
     "./package.json": "./package.json"
   },
   "types": "./dist/index.d.ts",
-  "files": ["dist", "index.ts", "src"],
+  "files": [
+    "dist",
+    "index.ts",
+    "src"
+  ],
   "engines": {
     "node": ">=22.12.0"
   },

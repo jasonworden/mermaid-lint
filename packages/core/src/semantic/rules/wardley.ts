@@ -1,6 +1,9 @@
 import type { Block } from '../../extract.js';
-import { type AccDescrState, scanAccDescr } from '../helpers.js';
-import { stripHeaderColon } from '../helpers.js';
+import {
+  type AccDescrState,
+  scanAccDescr,
+  stripHeaderColon,
+} from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
 
 interface WardleyDeclaration {

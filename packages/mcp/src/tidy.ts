@@ -1,15 +1,15 @@
 import {
   FORMAT_SKIP_REASONS,
   type FormatChange,
+  fixAndFormat,
   type MermaidLintConfig,
   type MermaidSource,
-  fixAndFormat,
 } from '@mermaid-lint/core';
 import type { FormatSkipped } from './format.js';
 import {
-  type ValidateResult,
   configRules,
   documentPath,
+  type ValidateResult,
   validateMermaid,
 } from './validate.js';
 

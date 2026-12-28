@@ -3,6 +3,7 @@ import { ID_CHARS } from '../../id-chars.js';
 
 /** An entity name: quoted, or word characters and `-`, in any script. */
 const ENTITY = `"[^"]*"|[${ID_CHARS}-]+`;
+
 import type { Rule, RuleFinding } from '../types.js';
 
 /**

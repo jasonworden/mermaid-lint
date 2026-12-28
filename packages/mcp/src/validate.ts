@@ -1,10 +1,10 @@
 import {
   type Diagnostic,
+  extractMermaidBlocks,
+  lintDocument,
   type MermaidLintConfig,
   type MermaidSource,
   type ResolvedRules,
-  extractMermaidBlocks,
-  lintDocument,
   resolveRules,
 } from '@mermaid-lint/core';
 

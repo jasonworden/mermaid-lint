@@ -1,12 +1,12 @@
 import {
+  fixText,
   type MermaidLintConfig,
   type MermaidSource,
-  fixText,
 } from '@mermaid-lint/core';
 import {
-  type ValidateResult,
   configRules,
   documentPath,
+  type ValidateResult,
   validateMermaid,
 } from './validate.js';
 

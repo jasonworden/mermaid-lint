@@ -1,5 +1,5 @@
 import { scanFencedBlock } from './fences.js';
-import { ALL_RULE_IDS, REMOVED_RULES, isMermaidWarningId } from './rules.js';
+import { ALL_RULE_IDS, isMermaidWarningId, REMOVED_RULES } from './rules.js';
 
 /**
  * Scope of a suppression directive.
@@ -12,11 +12,7 @@ import { ALL_RULE_IDS, REMOVED_RULES, isMermaidWarningId } from './rules.js';
  * @public
  */
 export type DirectiveKind =
-  | 'range-start'
-  | 'range-end'
-  | 'next-line'
-  | 'diagram'
-  | 'file';
+  'range-start' | 'range-end' | 'next-line' | 'diagram' | 'file';
 
 /** A problem detected while parsing a directive. @public */
 export type DirectiveProblem =

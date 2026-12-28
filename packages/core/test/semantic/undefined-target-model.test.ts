@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { extractMermaidBlocks } from '../../src/extract.js';
@@ -16,13 +16,7 @@ import { block, only } from './helpers.js';
 // the repo's fixtures and the cases that once failed.
 
 type Kind =
-  | 'flow'
-  | 'agentflow'
-  | 'state'
-  | 'class'
-  | 'er'
-  | 'block'
-  | 'quadrant';
+  'flow' | 'agentflow' | 'state' | 'class' | 'er' | 'block' | 'quadrant';
 
 function kindOf(type: string): Kind | null {
   const base = type.replace(/:$/, '').replace(/-beta$/, '');

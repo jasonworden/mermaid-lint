@@ -5,8 +5,8 @@ import markdown from '@eslint/markdown';
 import {
   ALL_RULE_IDS,
   type Diagnostic,
-  type ResolvedRules,
   lintDocumentSync,
+  type ResolvedRules,
 } from '@mermaid-lint/core';
 import { ESLint, type Linter } from 'eslint';
 import { beforeAll, describe, expect, it, vi } from 'vitest';

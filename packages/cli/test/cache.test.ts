@@ -2,8 +2,8 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -12,10 +12,10 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   type CachedFile,
-  LintCache,
   cacheKey,
   canonicalJson,
   hashContent,
+  LintCache,
 } from '../src/cache.js';
 
 const RESULT: CachedFile = {

@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { RULE_DEFAULTS } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
+import { RULE_DEFAULTS } from '../../src/rules.js';
 import { nodeDeclarations } from '../../src/semantic/helpers.js';
 import {
-  LOOKALIKE_NAMES,
-  SCRIPT_NAMES,
   block,
+  LOOKALIKE_NAMES,
   only,
   ruleLines,
   ruleMessages,
+  SCRIPT_NAMES,
 } from './helpers.js';
 
 describe('duplicate-ids rule', () => {

@@ -1,7 +1,7 @@
 import type { Block } from '../../src/extract.js';
 import {
-  RULE_DEFAULTS,
   type ResolvedRules,
+  RULE_DEFAULTS,
   type RuleId,
   resolveRules,
 } from '../../src/rules.js';

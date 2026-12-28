@@ -1,5 +1,8 @@
 import {
   ALL_RULE_IDS,
+  explainRule,
+  isMermaidWarningId,
+  isRuleId,
   type MermaidWarningId,
   REMOVED_RULES,
   type RemovedRule,
@@ -7,11 +10,8 @@ import {
   type RuleExample,
   type RuleId,
   type RuleSeverity,
-  SYNTAX_RULE_ID,
-  explainRule,
-  isMermaidWarningId,
-  isRuleId,
   removedRuleMessage,
+  SYNTAX_RULE_ID,
 } from '@mermaid-lint/core';
 
 /**

@@ -11,7 +11,7 @@
  * @module
  */
 
-import { RULE_EXAMPLES, RULE_EXAMPLE_GROUPS } from './rule-examples/index.js';
+import { RULE_EXAMPLE_GROUPS, RULE_EXAMPLES } from './rule-examples/index.js';
 
 /**
  * Severity a rule can be configured to: `off` disables it, `warn` reports a
@@ -1518,10 +1518,7 @@ export const RULE_DEFAULTS: ResolvedRules = defaultsFromMetadata();
  * @public
  */
 export function resolveRules(
-  opts: {
-    rules?: RulesConfig;
-    semantic?: boolean;
-  } = {},
+  opts: { rules?: RulesConfig; semantic?: boolean } = {},
 ): ResolvedRules {
   if (opts.semantic === false) {
     const allOff = {} as ResolvedRules;

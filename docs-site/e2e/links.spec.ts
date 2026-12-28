@@ -1,4 +1,4 @@
-import { type Page, expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { contrastOf } from './contrast';
 
 // Links and the contrast axe does not see: a link under the pointer, the edge

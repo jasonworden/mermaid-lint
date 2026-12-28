@@ -1,22 +1,13 @@
-import { execFileSync, spawnSync } from 'node:child_process';
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { DIAGRAM_TYPE_INFO } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import {
   makeMermaidProject,
   makeRealMermaidProject,
 } from '../../core/test/helpers/mermaid-project.js';
-import { UNSUFFIXED_DIAGRAMS, run, runWithStdin } from './cli-helpers.js';
+import { run, runWithStdin, UNSUFFIXED_DIAGRAMS } from './cli-helpers.js';
 
 // The CLI suite is split across cli*.test.ts files by topic so vitest can run
 // them in parallel: each test spawns the CLI, and tests within one file run

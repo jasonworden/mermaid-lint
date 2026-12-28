@@ -4,18 +4,18 @@ import { locateFrontmatter, locateHeader } from '../header.js';
 import {
   type EmittedSeverity,
   type MermaidWarningId,
-  RULE_DEFAULTS,
   type ResolvedRules,
+  RULE_DEFAULTS,
   type RuleId,
 } from '../rules.js';
-import { type SuppressionIndex, buildSuppressionIndex } from '../suppress.js';
+import { buildSuppressionIndex, type SuppressionIndex } from '../suppress.js';
 import { detectDiagramType } from '../type-detect.js';
 import {
   EMBED_AFTER_SEMICOLON,
   EMBED_HOSTS,
-  MAX_EMBED_DEPTH,
   findEmbeddedDiagrams,
   foldedIds,
+  MAX_EMBED_DEPTH,
 } from './embedded.js';
 import { RULES } from './registry.js';
 import type { RuleContext } from './types.js';

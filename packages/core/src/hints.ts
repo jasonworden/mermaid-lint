@@ -16,14 +16,14 @@ import {
 } from './shapes.js';
 import {
   ARROW_TO_BARE_END_RE,
-  NOTE_PREFIX_RE,
-  SPACE_IN_ID_RE,
-  TRAILING_END_RE,
-  UNQUOTED_PAREN_LABEL_RE,
   headerOf,
+  NOTE_PREFIX_RE,
   nearestDirection,
   noteParts,
   replaceWord,
+  SPACE_IN_ID_RE,
+  TRAILING_END_RE,
+  UNQUOTED_PAREN_LABEL_RE,
   unclosedBlock,
 } from './suggest.js';
 import { detectDiagramType } from './type-detect.js';

@@ -3,11 +3,11 @@ import type { MermaidSetting, RulesConfig } from '@mermaid-lint/core';
 import * as vscode from 'vscode';
 import { loadCore } from './core.js';
 import {
-  type MermaidDiagnostic,
-  type MermaidRelated,
   computeMermaidDiagnostics,
   configErrorDiagnostics,
   isDiagramFile,
+  type MermaidDiagnostic,
+  type MermaidRelated,
 } from './diagnostics.js';
 import { computeFix } from './fix.js';
 import { computeFormatEdits } from './format.js';

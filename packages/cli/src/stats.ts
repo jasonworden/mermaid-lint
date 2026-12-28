@@ -1,9 +1,9 @@
 import {
   type Diagnostic,
   type Directive,
-  SYNTAX_RULE_ID,
   isMermaidWarningId,
   isRuleId,
+  SYNTAX_RULE_ID,
 } from '@mermaid-lint/core';
 
 export interface LargestDiagram {

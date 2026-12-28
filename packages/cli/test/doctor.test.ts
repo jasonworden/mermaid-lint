@@ -6,9 +6,9 @@ import {
 } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import {
-  type DoctorReport,
   buildReport,
   codeSpan,
+  type DoctorReport,
   factText,
   formatBadge,
   formatJson,
@@ -18,7 +18,7 @@ import {
   funFacts as funFactParts,
 } from '../src/doctor.js';
 import { summarizeDocument } from '../src/lint-file.js';
-import { type Tally, addFile, createTally } from '../src/stats.js';
+import { addFile, createTally, type Tally } from '../src/stats.js';
 
 const rules = resolveRules({});
 

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ALL_RULE_IDS, REMOVED_RULES, explainRule } from '@mermaid-lint/core';
+import { ALL_RULE_IDS, explainRule, REMOVED_RULES } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import {
   exampleOutput,

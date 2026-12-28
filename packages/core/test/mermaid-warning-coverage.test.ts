@@ -19,9 +19,9 @@ import { lintMarkdown } from '../src/markdown-adapter.js';
 import { MERMAID_WARNING_OVERLAPS } from '../src/mermaid-backend.js';
 import {
   ALL_RULE_IDS,
+  isRuleId,
   REMOVED_RULES,
   type RuleId,
-  isRuleId,
   resolveRules,
 } from '../src/rules.js';
 
@@ -232,9 +232,6 @@ describe('mermaid 13 warnings under the default rules', () => {
     );
   }
   const linesOf = (pairs: [string, number][]) => pairs.map(([, l]) => l);
-  /** The distinct lines, in order. */
-  const distinct = (lines: number[]) =>
-    [...new Set(lines)].sort((a, b) => a - b);
   /** Every line, once per finding, in order. */
   const each = (lines: number[]) => [...lines].sort((a, b) => a - b);
 

@@ -2,11 +2,11 @@ import { lintDocument, resolveRules } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import { summarizeDocument } from '../src/lint-file.js';
 import {
-  type Tally,
   addFile,
   createTally,
   formatRollup,
   shouldShowDoctorHint,
+  type Tally,
 } from '../src/stats.js';
 
 const rules = resolveRules({});

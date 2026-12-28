@@ -5,11 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { extractMermaidBlocks } from '../../src/extract.js';
 import { fixBlockBody } from '../../src/fix.js';
 import { locateHeader } from '../../src/header.js';
-import { RULE_DEFAULTS, RULE_METADATA, resolveRules } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
+import { RULE_DEFAULTS, RULE_METADATA, resolveRules } from '../../src/rules.js';
 import { checkSemantics } from '../../src/semantic/index.js';
-import { block } from './helpers.js';
-import { only } from './helpers.js';
+import { block, only } from './helpers.js';
 
 describe('prefer-flowchart rule', () => {
   it('flags the legacy `graph` keyword (warn)', () => {
@@ -795,7 +794,7 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
     `${words} x`,
     `style A ${words}`,
     `style A ${'a-'.repeat(run / 2)} x`,
-    `Person(a, "A", \$${words} x)`,
+    `Person(a, "A", $${words} x)`,
     `excludes ${words} %%`,
     `direction LR${blanks}x`,
     `end${blanks}x`,

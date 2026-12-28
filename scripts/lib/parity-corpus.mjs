@@ -2,7 +2,7 @@
 // fixtures and every Mermaid block in tracked Markdown, each with mutations
 // that usually break it.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const JUNK = [

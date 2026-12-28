@@ -5,10 +5,10 @@ import { isAbsolute, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   BUNDLED,
-  MermaidSourceError,
   installedMermaid,
   isMermaidSetting,
   loadMermaid,
+  MermaidSourceError,
   mermaidSource,
   mermaidVersion,
   preloadMermaid,

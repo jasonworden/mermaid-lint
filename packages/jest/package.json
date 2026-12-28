@@ -19,10 +19,19 @@
     "url": "git+https://github.com/jasonworden/mermaid-lint.git",
     "directory": "packages/jest"
   },
-  "author": { "name": "Jason Worden", "url": "https://github.com/jasonworden" },
+  "author": {
+    "name": "Jason Worden",
+    "url": "https://github.com/jasonworden"
+  },
   "funding": [
-    { "type": "github", "url": "https://github.com/sponsors/jasonworden" },
-    { "type": "ko-fi", "url": "https://ko-fi.com/jasonworden" }
+    {
+      "type": "github",
+      "url": "https://github.com/sponsors/jasonworden"
+    },
+    {
+      "type": "ko-fi",
+      "url": "https://ko-fi.com/jasonworden"
+    }
   ],
   "exports": {
     ".": {
@@ -31,7 +40,10 @@
     }
   },
   "types": "./dist/index.d.ts",
-  "files": ["dist", "index.ts"],
+  "files": [
+    "dist",
+    "index.ts"
+  ],
   "engines": {
     "node": ">=22.12.0"
   },
@@ -47,15 +59,19 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "@jest/globals": "^29.0.0",
-    "jest": "^29.0.0",
-    "jest-environment-node": "^29.0.0",
-    "ts-jest": "^29.0.0"
+    "@jest/globals": "^30.5.2",
+    "jest": "^30.5.2",
+    "jest-environment-node": "^30.5.2",
+    "ts-jest": "^29.4.15"
   },
   "jest": {
-    "testMatch": ["**/test/**/*.test.ts"],
+    "testMatch": [
+      "**/test/**/*.test.ts"
+    ],
     "testEnvironment": "node",
-    "extensionsToTreatAsEsm": [".ts"],
+    "extensionsToTreatAsEsm": [
+      ".ts"
+    ],
     "transform": {
       "^.+\\.ts$": [
         "ts-jest",
