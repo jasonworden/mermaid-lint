@@ -21,7 +21,7 @@ Run the read-only report first. It needs Node.js 22.12 or later and changes
 nothing:
 
 ```bash
-npx @mermaid-lint/cli doctor
+npx mermaid-lint doctor
 ```
 
 Then look at the repo itself:
@@ -42,10 +42,10 @@ The check has to pass on the day it is added. Lint the files you plan to
 cover and fix every failure:
 
 ```bash
-npx @mermaid-lint/cli
+npx mermaid-lint
 ```
 
-- Apply the mechanical fixes with `npx @mermaid-lint/cli --fix`, then fix the
+- Apply the mechanical fixes with `npx mermaid-lint --fix`, then fix the
   rest by hand. Each error names the line and usually the cause.
 - Change syntax, never content. Quote a label, rename a node id, close a
   fence. The text a reader sees should stay the same.
@@ -69,8 +69,10 @@ the CLI version at best and leaves its dependencies floating.
 Install it with the repo's own package manager, so the right lockfile changes:
 
 ```bash
-npm install --save-dev @mermaid-lint/cli
+npm install --save-dev mermaid-lint
 ```
+
+If the repo already has `@mermaid-lint/cli`, keep it: it is the same tool.
 
 With pnpm that is `pnpm add -D`, with Yarn `yarn add -D`, with Bun
 `bun add -d`. Use an exact version if the repo's other dependencies are exact.

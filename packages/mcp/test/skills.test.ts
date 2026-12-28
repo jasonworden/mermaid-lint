@@ -78,7 +78,7 @@ describe.each(SKILLS)('skills/%s', (name) => {
       return run.stdout;
     };
     const commands = [
-      ...skill.matchAll(/npx @mermaid-lint\/cli\b([^`\n]*)/g),
+      ...skill.matchAll(/npx mermaid-lint(?![\w-])([^`\n]*)/g),
     ].map(([, args = '']) => args.trim().split(/\s+/).filter(Boolean));
     expect(commands.length).toBeGreaterThan(0);
     for (const args of commands) {

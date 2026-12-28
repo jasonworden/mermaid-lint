@@ -4,7 +4,7 @@ This repo ships to **three** registries from **two** toolchains:
 
 | Artifact | Registry | Tool | Trigger |
 |---|---|---|---|
-| `@mermaid-lint/{core,cli,eslint-plugin,vitest,jest,remark,markdownlint,textlint,mcp,prettier-plugin}` | npm | `pnpm publish` (GitHub Actions trusted publishing) | version bump merged to `main` |
+| `mermaid-lint` and `@mermaid-lint/{core,cli,eslint-plugin,vitest,jest,remark,markdownlint,textlint,mcp,prettier-plugin}` | npm | `pnpm publish` (GitHub Actions trusted publishing) | version bump merged to `main` |
 | `mermaid-lint-vscode` | VS Code Marketplace | [`vsce`](https://github.com/microsoft/vscode-vsce) (GitHub Actions trusted publishing) | extension version bump merged to `main` |
 | `mermaid-lint-vscode` | [Open VSX](https://open-vsx.org) | [`ovsx`](https://github.com/eclipse/openvsx/tree/master/cli) (GitHub Actions trusted publishing) | extension version bump merged to `main` |
 
@@ -24,7 +24,7 @@ constraint is: **publish `@mermaid-lint/core` to npm before building the
 
 ## 1. Publish the npm libraries (version bump on `main`)
 
-The monorepo publishes `@mermaid-lint/*` from [`.github/workflows/release.yml`](../../.github/workflows/release.yml)
+The monorepo publishes `mermaid-lint` and `@mermaid-lint/*` from [`.github/workflows/release.yml`](../../.github/workflows/release.yml)
 when a commit on `main` bumps the shared package version. The workflow uses npm
 trusted publishing (GitHub Actions OIDC), then creates the matching git tag and
 a GitHub Release with GitHub-generated notes. There is no npm token: see
@@ -53,7 +53,7 @@ npm view @mermaid-lint/core version --registry=https://registry.npmjs.org/
 ```
 
 The workflow runs as four jobs: `build` (read-only; installs, lints, builds,
-tests, and packs every package into a tarball), `publish` (the ten stable
+tests, and packs every package into a tarball), `publish` (the eleven stable
 tarballs), `publish-prerelease` (any prerelease package; none at present) and `github-release` (the
 tag and the GitHub Release, once `publish` has passed). Only the two publish
 jobs can mint the OIDC token npm trades for a publish credential, and they run
@@ -71,7 +71,7 @@ If the `publish` job failed part-way, use **Re-run failed jobs** on that same
 run: the job publishes the tarballs the run's build job made (kept for 7
 days), skipping each version already on npm, so it finishes the release with
 the same bytes. A *new* run instead reports a **partial publish** state (some
-but not all of the nine) and stops, since it would build new tarballs: repair
+but not all of the eleven) and stops, since it would build new tarballs: repair
 that release manually before rerunning it.
 
 ### How the workflow authenticates (trusted publishing)
@@ -90,8 +90,8 @@ Three things have to hold for a publish to succeed, and npm checks none of them
 until a publish is attempted:
 
 1. **Each package has its own trusted publisher on npmjs.com.** It is configured
-   per package, not per scope or organization. For all ten
-   (`@mermaid-lint/core`, `cli`, `eslint-plugin`, `jest`, `markdownlint`, `mcp`,
+   per package, not per scope or organization. For all eleven
+   (`mermaid-lint`, and `@mermaid-lint/core`, `cli`, `eslint-plugin`, `jest`, `markdownlint`, `mcp`,
    `prettier-plugin`, `remark`, `textlint`, `vitest`), under *Package → Settings → Trusted publishing → GitHub Actions*:
 
    | Field | Value |
@@ -149,6 +149,14 @@ from back when npm was thought to require it. In order:
    is in the wrong list.
 2. **Merge the release within 2 days**, before the new trusted publisher
    expires unused. A hand publish is not a use of it.
+
+**A name outside the `@mermaid-lint` scope needs the placeholder.** The scope
+is ours, so nobody else can take a name in it; an unscoped one, such as
+`mermaid-lint`, belongs to whoever publishes it first, and npm can also refuse
+one for being too close to another package's. It then belongs to the account
+that published it, not to the npm organization, until that account grants the
+organization's team access:
+`npm access grant read-write mermaid-lint:developers mermaid-lint`.
 
 If you do hand-publish a placeholder first:
 
@@ -374,7 +382,7 @@ pnpm -r publish --access public --no-git-checks   # add --otp <code> if npm does
 
 To repair a partial publish, publish only the packages that are missing, in
 dependency order (`core` first), with
-`pnpm --filter @mermaid-lint/<name> publish --access public --no-git-checks`.
+`pnpm --filter <package name> publish --access public --no-git-checks`.
 Then re-run `release.yml`: it sees every package published and only creates the
 missing `vX.Y.Z` tag and GitHub Release.
 

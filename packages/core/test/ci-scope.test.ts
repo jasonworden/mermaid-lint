@@ -97,6 +97,11 @@ describe('ci-scope', () => {
       ...ALL,
       e2e: false,
     });
+    expect(run('packages/mermaid-lint/bin/mermaid-lint.js')).toEqual({
+      ...ALL,
+      e2e: false,
+      playground: false,
+    });
     // The extension is not packed by it, and is not the site.
     expect(run('packages/vscode/src/extension.ts')).toEqual({
       ...ALL,

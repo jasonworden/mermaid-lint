@@ -9,10 +9,13 @@ Validate Mermaid diagrams embedded in Markdown files. Uses the official `mermaid
 ## Install
 
 ```bash
-npm install --save-dev @mermaid-lint/cli
-# or use without installing:
+npm install --save-dev mermaid-lint
 npx mermaid-lint
 ```
+
+[`mermaid-lint`](https://www.npmjs.com/package/mermaid-lint) is this package
+under a shorter name: it runs this CLI at the same version, and the two are
+released together. Installing `@mermaid-lint/cli` gives you the same command.
 
 ## Usage
 
@@ -111,7 +114,7 @@ The full reference is in the [configuration reference](https://github.com/jasonw
 ## Pre-commit hook
 
 ```bash
-npm install --save-dev husky lint-staged
+npm install --save-dev mermaid-lint husky lint-staged
 npx husky init
 ```
 

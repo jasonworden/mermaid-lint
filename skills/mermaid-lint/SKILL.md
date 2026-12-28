@@ -19,13 +19,13 @@ skill instead.
 For every diagram you write or edit:
 
 1. **Tidy it.** Pass the text to `tidy_mermaid`, or run
-   `npx @mermaid-lint/cli fix <file>`. This makes the mechanical fixes and
+   `npx mermaid-lint fix <file>`. This makes the mechanical fixes and
    the layout.
 2. **Fix what is left by hand.** Each finding has a line, a column and a
    message, and sometimes a `suggestion`. A suggestion that is not marked
    `fixable` is one reading of what was meant, so check it before you use it.
 3. **Check the result** with `validate_mermaid`, or
-   `npx @mermaid-lint/cli check <file>`. Repeat until it is clean: `ok` and
+   `npx mermaid-lint check <file>`. Repeat until it is clean: `ok` and
    `formatted` both true, or exit code 0. Read the warnings too: they do not
    fail the check unless the project is strict, but each is a likely mistake.
 4. **Make sure something was checked.** With no diagram found, the check
@@ -73,12 +73,12 @@ It needs Node.js 22.12 or later, and nothing installed first.
 
 | Task | Command |
 |---|---|
-| Check syntax, rules and layout | `npx @mermaid-lint/cli check docs/page.md` |
-| The same, as JSON | `npx @mermaid-lint/cli check --format json docs/page.md` |
-| Fix and format, written to the file | `npx @mermaid-lint/cli fix docs/page.md` |
-| Only the mechanical fixes | `npx @mermaid-lint/cli --fix docs/page.md` |
-| Only the layout | `npx @mermaid-lint/cli fmt docs/page.md` |
-| Explain a rule | `npx @mermaid-lint/cli explain no-self-loop` |
+| Check syntax, rules and layout | `npx mermaid-lint check docs/page.md` |
+| The same, as JSON | `npx mermaid-lint check --format json docs/page.md` |
+| Fix and format, written to the file | `npx mermaid-lint fix docs/page.md` |
+| Only the mechanical fixes | `npx mermaid-lint --fix docs/page.md` |
+| Only the layout | `npx mermaid-lint fmt docs/page.md` |
+| Explain a rule | `npx mermaid-lint explain no-self-loop` |
 
 - **Name the files.** With no path, a command covers every git-tracked
   Markdown and Mermaid file, and `fix` and `fmt` would rewrite them.
@@ -91,8 +91,9 @@ It needs Node.js 22.12 or later, and nothing installed first.
   the file. The [JSON reference](https://mermaidlint.com/docs/cli/json-output/)
   has the rest.
 
-If the repository already has `@mermaid-lint/cli` installed, run that version
-through its package manager instead, as its scripts do.
+If the repository already has `mermaid-lint` or `@mermaid-lint/cli` installed
+(they are the same tool), run that version through its package manager instead,
+as its scripts do.
 
 ## Limits
 

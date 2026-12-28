@@ -12,6 +12,7 @@ is the command to put in CI and pre-commit: wiring up `mermaid-lint` alone is
 easy to do and leaves formatting unchecked.
 
 ```bash
+npm install --save-dev mermaid-lint   # once: your lockfile pins the version
 npx mermaid-lint check
 ```
 
@@ -40,7 +41,8 @@ the folder into your agent's skills directory (for Claude Code,
 
 ## Non-JavaScript projects (Python / Go / Rust / …)
 
-mermaid-lint runs via `npx` without adding it to your project's dependencies:
+With no `package.json` to install it in, run mermaid-lint through `npx`, which
+downloads it:
 
 ```bash
 # Validate all Markdown in a docs/ folder
@@ -62,6 +64,10 @@ if out['summary']['errors']:
 "
 ```
 
+That runs the latest release each time. In CI, name a version to keep runs
+the same (`npx mermaid-lint@<version> check`), or use the
+[action](#github-actions).
+
 The JSON schema is documented in [docs/json-output.md](json-output.md).
 
 ## Pre-commit hook (any language)
@@ -73,7 +79,7 @@ repository and pin a release tag:
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/jasonworden/mermaid-lint
-    rev: v0.86.3
+    rev: v0.87.0
     hooks:
       - id: mermaid-lint-check
 ```
@@ -107,7 +113,7 @@ Use one `fmt` hook, not both:
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/jasonworden/mermaid-lint
-    rev: v0.86.3
+    rev: v0.87.0
     hooks:
       - id: mermaid-lint
       - id: mermaid-lint-fmt # or mermaid-lint-fmt-write, to rewrite instead
@@ -126,7 +132,7 @@ repos:
         name: Validate Mermaid diagrams
         language: node
         entry: mermaid-lint
-        additional_dependencies: ['@mermaid-lint/cli@0.86.3']
+        additional_dependencies: ['@mermaid-lint/cli@0.87.0']
         files: \.(md|mdx|markdown|mdoc|markdoc|mmd|mermaid)$
 ```
 
@@ -137,7 +143,7 @@ Use [husky](https://typicode.github.io/husky/) +
 only the staged Markdown files before every commit.
 
 ```bash
-npm install --save-dev husky lint-staged
+npm install --save-dev mermaid-lint husky lint-staged
 npx husky init
 ```
 
@@ -173,6 +179,7 @@ not included:
 - uses: actions/setup-node@v4
   with:
     node-version: 22
+- run: npm ci
 - run: npx mermaid-lint --since origin/main
 ```
 
@@ -205,8 +212,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: npm ci
       - run: npx mermaid-lint check
 ```
+
+`npm ci` installs the mermaid-lint your lockfile pins, so a new release never
+changes a run on its own. Leave it out in a repository with no `package.json`,
+and name the version instead (see
+[Non-JavaScript projects](#non-javascript-projects-python--go--rust--)).
 
 For inline PR annotations, use the action:
 
@@ -273,6 +286,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: npm ci
       - run: npx mermaid-lint fmt --check --diff
 ```
 
@@ -308,6 +322,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: npm ci
       - run: npx mermaid-lint check --format sarif > mermaid-lint.sarif
       - uses: github/codeql-action/upload-sarif@v3
         if: ${{ !cancelled() }}

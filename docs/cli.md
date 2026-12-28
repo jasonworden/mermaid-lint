@@ -1,11 +1,24 @@
 # CLI
 
-`mermaid-lint` runs through `npx`, so projects can validate Mermaid diagrams
-without adding a dependency:
+Install it in your project, then run it from there:
 
 ```bash
+npm install --save-dev mermaid-lint
 npx mermaid-lint
 ```
+
+Your lockfile then pins the version, so CI and every machine run the same one.
+With pnpm, install with `pnpm add -D` and run `pnpm exec mermaid-lint`; with
+Yarn, `yarn add -D` and `yarn mermaid-lint`; with Bun, `bun add -d` and
+`bunx mermaid-lint`.
+
+To try it, or in a repository with no `package.json`, `npx mermaid-lint` works
+with nothing installed: npx downloads the latest release and runs it.
+
+[`mermaid-lint`](https://www.npmjs.com/package/mermaid-lint) and
+[`@mermaid-lint/cli`](https://www.npmjs.com/package/@mermaid-lint/cli) are the
+same tool at the same version. If your project has `@mermaid-lint/cli`, there
+is no need to switch.
 
 By default, the CLI validates git-tracked `.md`, `.mdx`, `.markdown`, `.mdoc`,
 `.markdoc`, `.mmd` and `.mermaid` files. A `.mmd` or `.mermaid` file is one whole diagram; the

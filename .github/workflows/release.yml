@@ -10,6 +10,7 @@ on:
       - 'packages/jest/package.json'
       - 'packages/markdownlint/package.json'
       - 'packages/mcp/package.json'
+      - 'packages/mermaid-lint/package.json'
       - 'packages/prettier/package.json'
       - 'packages/remark/package.json'
       - 'packages/textlint/package.json'
@@ -101,6 +102,7 @@ jobs:
             'packages/jest/package.json',
             'packages/markdownlint/package.json',
             'packages/mcp/package.json',
+            'packages/mermaid-lint/package.json',
             'packages/prettier/package.json',
             'packages/remark/package.json',
             'packages/textlint/package.json',

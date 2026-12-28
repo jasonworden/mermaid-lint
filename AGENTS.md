@@ -26,6 +26,7 @@ and what it reports.
 |---|---|
 | `@mermaid-lint/core` | The engine: extraction, validation, semantic checks, discovery, config, autofix. Everything else depends on it. |
 | `@mermaid-lint/cli` | `mermaid-lint` command — scans files / stdin, `--fix`, `--watch`, text, JSON, or SARIF output, `fmt` (whitespace-only layout: statements indented under the header and blocks by nesting in every type whose indentation mermaid ignores; mindmap, kanban, treeView, ishikawa, treemap, venn, eventmodeling, railroad, json and yaml left alone), `check` (lint then `fmt --check` in one pass, for CI and pre-commit), `fix` (`--fix` then `fmt`, written; CLI-only), and `doctor` (a read-only repo report). |
+| `mermaid-lint` | `@mermaid-lint/cli` under its short name (`packages/mermaid-lint`): a one-line bin that imports the CLI, and an exact dependency on it. It exists so `npm install -D mermaid-lint` and `npx mermaid-lint` work, and so nobody else holds the name. **Nothing else goes in it**: a CLI change goes in `packages/cli`. The docs tell people to install this one. The workspace root is named `mermaid-lint-workspace`, so pnpm never confuses the two. |
 | `@mermaid-lint/markdownlint` | markdownlint async custom rules — one per check (`mermaid-syntax` + `mermaid-<rule-id>`); `recommended`/`all` bundles. `mermaid-syntax` also emits `fixInfo`, so `markdownlint-cli2 --fix` mechanically corrects blocks (arrows, missing colons) via core's `fixBlockBody`; a rule with a fix (`FIXABLE_RULE_IDS`) attaches its own to its own finding, and only when registered. |
 | `@mermaid-lint/remark` | remark-lint plugin (`strict` + per-rule `rules` options). remark has no lint-fixer API, so autofix ships as a **separate transformer** `remarkMermaidFix` (mutates `Code` node values via core's `fixBlockBody`); takes effect on `remark --output`. |
 | `@mermaid-lint/textlint` | textlint rule (`strict` + per-rule `rules` options); also a **fixer** (`{ linter, fixer }`), so `textlint --fix` mechanically corrects blocks via core's `fixBlockBody` (whole-node `replaceText`). |
@@ -372,7 +373,8 @@ CI (`.github/workflows/ci.yml`) has four jobs plus a gate and a deploy:
   `.nvmrc` Node.
 - `e2e (vscode-stable|min)`, the VS Code extension host.
 - `pm-integration (npm|pnpm|yarn-pnp)`, which installs the packed CLI with
-  each package manager and checks `"mermaid": "project"` through it
+  each package manager and checks `"mermaid": "project"` through it, once as
+  `@mermaid-lint/cli` and once as `mermaid-lint` alone
   (`pnpm test:pm <npm|pnpm|yarn-pnp>`; needs a build and the network). It is
   not part of the gate, so a registry outage can't block a merge.
 - `test`, the aggregate gate over `quality`, the matrix and Windows. It is the
@@ -500,7 +502,7 @@ Workflow rules:
   wording), `pnpm probe:sync`, and update the versions quoted in
   [docs/mermaid-version.md](docs/mermaid-version.md),
   [docs/json-output.md](docs/json-output.md) and the MCP README.
-- **Versioning:** the `@mermaid-lint/*` packages move in **lockstep**; bump them
+- **Versioning:** `mermaid-lint` and the `@mermaid-lint/*` packages move in **lockstep**; bump them
   together (minor for features, patch for fixes). `mermaid-lint-vscode` versions
   on its own track. `.github/workflows/release.yml` publishes when a version
   bump lands on `main`, then creates the `v*` tag and GitHub Release itself.
