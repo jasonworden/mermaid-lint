@@ -249,6 +249,37 @@ test('one row at most is tinted, and its title keeps its color', async ({
   expect(await titles()).toHaveLength(1);
 });
 
+test('a page to start from is lit by the tint alone, one at most', async ({
+  page,
+}) => {
+  await open(page);
+  const rows = page.locator('.search-start li');
+  const looks = () =>
+    rows.evaluateAll((all) =>
+      all.map((row) => {
+        const { backgroundColor, outlineColor, outlineStyle } =
+          getComputedStyle(row);
+        return {
+          background: backgroundColor,
+          ring: outlineStyle !== 'none' && outlineColor !== 'rgba(0, 0, 0, 0)',
+        };
+      }),
+    );
+  const rest = (await looks())[0].background;
+  const lit = async () => {
+    const all = await looks();
+    expect(all.some(({ ring }) => ring)).toBe(false);
+    return all.flatMap(({ background }, i) => (background === rest ? [] : [i]));
+  };
+  expect(await lit()).toEqual([]);
+  await rows.nth(2).hover();
+  expect(await lit()).toEqual([2]);
+  // Focus takes it from the pointer.
+  await page.keyboard.press('ArrowDown');
+  await expect(rows.first().locator('a')).toBeFocused();
+  expect(await lit()).toEqual([0]);
+});
+
 test('the highlight is an outline under forced colors', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });
   await search(page);
