@@ -574,6 +574,14 @@ svg.footer-name,
   }
 }
 
+/* One line on a 360px phone, with room for a system font wider than Apple's. */
+@container (width < 24rem) {
+  .footer-nav {
+    column-gap: 0.75rem;
+    font-size: 0.875rem;
+  }
+}
+
 /* Until there is room beside the column for "Back to top", the links end above it. */
 @container (45rem <= width < 79rem) {
   .footer-column {
