@@ -10,6 +10,7 @@
 .sg-theme {
   --sg-accent: var(--ml-color-link);
   --sg-font-heading: var(--ml-font-display);
+  --sg-band-handle: block;
 }
 
 /* ── What fills the kit's slots ─────────────────────────────────────────── */
@@ -20,18 +21,18 @@
   height: 2rem;
 }
 
+/* The word is under its icon, as the kit's is under its control. The icon has
+   space of its own round it, so the button goes that far into the padding, and
+   the icon ends level with the search key under it. */
 .sample-page-toggle {
   display: flex;
+  flex-direction: column-reverse;
   align-items: center;
+  margin-inline-end: -0.375rem;
   color: var(--sl-color-gray-3);
-  font-size: var(--sl-text-xs);
+  font-size: 0.6875rem;
+  line-height: 0.75rem;
   cursor: pointer;
-}
-
-/* The icon has space of its own round it, so the button goes that far into the
-   padding, and the icon ends level with the search key under it. */
-.sample-page-toggle theme-toggle {
-  margin-inline: 0.125rem -0.375rem;
 }
 
 /* As the row of the site's parts in the home page's footer on a phone
