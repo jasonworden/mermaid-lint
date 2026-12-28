@@ -906,10 +906,6 @@ site-search button[data-close-modal] {
   /* Less at the start, or it would cover the edge of the clear button. */
   padding-inline: 0.5rem var(--ml-search-pad);
 }
-/* The room the field and its clear button leave for it. */
-#starlight__search {
-  --sl-search-cancel-space: 5rem;
-}
 #starlight__search .pagefind-ui__drawer {
   min-height: 0;
   margin-block-start: 1px;
@@ -1140,7 +1136,7 @@ site-search .search-close {
 }
 @media (hover: hover) {
   site-search .search-close:hover {
-    background-color: var(--ml-tint);
+    background-color: var(--ml-fill);
     color: var(--sl-color-white);
   }
 }
@@ -1158,7 +1154,8 @@ site-search .search-keys svg {
   }
 }
 @media (min-width: 50rem) {
-  /* More padding makes the button to close wider. */
+  /* The room the field and its clear button leave for the button to close,
+     which more padding makes wider here. */
   #starlight__search {
     --sl-search-cancel-space: 5.5rem;
   }

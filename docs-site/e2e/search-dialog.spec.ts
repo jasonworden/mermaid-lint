@@ -552,6 +552,30 @@ test('pressing on the line of keys keeps focus in the field', async ({
   await expect(field(page)).toHaveValue('configsx');
 });
 
+for (const theme of ['light', 'dark'] as const) {
+  test(`Esc is tinted under the pointer, ${theme} theme`, async ({ page }) => {
+    await page.addInitScript((t) => {
+      localStorage.setItem('starlight-theme', t);
+    }, theme);
+    await search(page);
+    await drawn(page, 'config');
+    await escKey(page).hover();
+    // As pixels: a mixed color and a plain one are written differently.
+    const rgba = (el: Element) => {
+      const canvas = document.createElement('canvas').getContext('2d');
+      if (!canvas) return '';
+      canvas.fillStyle = getComputedStyle(el).backgroundColor;
+      canvas.fillRect(0, 0, 1, 1);
+      return canvas.getImageData(0, 0, 1, 1).data.join();
+    };
+    const hovered = await escKey(page).evaluate(rgba);
+    expect(hovered).not.toBe('0,0,0,0');
+    expect(hovered).not.toBe(
+      await page.locator('site-search dialog').evaluate(rgba),
+    );
+  });
+}
+
 test('Tab reaches Esc after the results, with a ring', async ({ page }) => {
   await search(page);
   await drawn(page, 'config');

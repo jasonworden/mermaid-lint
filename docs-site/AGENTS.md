@@ -183,10 +183,13 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   Starlight's close button, which `site.css` shows wherever the line isn't, at
   every width. Without a mouse the script adds nothing. Another Starlight site
   can copy it: take `search-keys.ts`, its import and that template in
-  `Search.astro`, and the rules in `site.css` for the highlight,
-  `.search-keys`, `.search-close` and Starlight's close button
-  (`button[data-close-modal]` and `--sl-search-cancel-space`). The script has
-  no imports, and the pages to start from (`.search-start a`) are optional.
+  `Search.astro`, and all the `site-search` and `#starlight__search` rules in
+  `site.css`, with the `--ml-*` variables they use (`--ml-search-row` and
+  `--ml-search-pad` come with those rules; `--ml-color-link` and `--ml-fill`
+  are set per theme near the top of the file). The layout rules are needed too:
+  the results must scroll inside the dialog for the line to stay in view, so a
+  site with its own dialog layout must do the same. The script has no imports,
+  and the pages to start from (`.search-start a`) are optional.
 - **The sidebar scrolls to the current page's link** when that link is out of
   view (`src/sidebar-current.ts`, an inline script in Starlight's `head`). It
   allows for the section's sticky title, which covers the top of the list. It
