@@ -91,10 +91,11 @@ for (const theme of ['dark', 'light'] as const) {
           control,
         ).toBeGreaterThanOrEqual(3);
 
+      // A diagram's buttons are icons with no edge, so the icon has to stand out.
       await open(page, '/rules/prefer-flowchart/', theme);
       for (const control of ['.mermaid-enlarge', '.mermaid-source-toggle'])
         expect(
-          await contrastOf(page.locator(control).first(), 'borderTopColor'),
+          await contrastOf(page.locator(control).first(), 'color'),
           control,
         ).toBeGreaterThanOrEqual(3);
     });

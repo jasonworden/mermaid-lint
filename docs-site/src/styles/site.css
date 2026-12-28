@@ -162,11 +162,11 @@ p.mermaid-caption {
   border-color: var(--sl-color-gray-3);
 }
 
-/* The buttons on a diagram: the kit draws them at 70% opacity, so their edge
-   starts from a stronger grey than --ml-color-control to reach 3:1. */
+/* The buttons on a diagram are icons with no edge, which the kit draws at 45%
+   opacity until they're pointed at. This brings the icon to 3:1. */
 .mermaid-enlarge,
 .mermaid-source-toggle {
-  --mermaid-lightbox-border: var(--sl-color-gray-3);
+  --mermaid-lightbox-rest-opacity: 0.6;
 }
 
 /* The home page (the only one with a hero) sets its section headings in the
