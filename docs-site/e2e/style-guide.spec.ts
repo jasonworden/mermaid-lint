@@ -149,7 +149,12 @@ test('the page switch changes the page and leaves the panels alone', async ({
       .first()
       .evaluate((el) => getComputedStyle(el).backgroundColor);
   const before = await ground('.sg-panel[data-theme="light"]');
-  await page.getByRole('switch', { name: 'Dark Theme' }).click();
+  // By its word, which is under the icon and part of what you press.
+  const icon = await page
+    .getByRole('switch', { name: 'Page Dark Theme' })
+    .boundingBox();
+  if (!icon) throw new Error('no page switch');
+  await page.mouse.click(icon.x + icon.width / 2, icon.y + icon.height + 6);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   expect(await ground('.sg-panel[data-theme="light"]')).toBe(before);
   expect(await ground('.sg-panel[data-theme="dark"]')).not.toBe(before);
