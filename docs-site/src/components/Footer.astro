@@ -1,5 +1,5 @@
 ---
-// Starlight's Footer, unchanged, plus the site's footer on every page but the
+// Starlight's Footer, unchanged, plus "Back to top" and the site's footer on every page but the
 // home page: a small version of the home page's (SiteFooter.astro), in the
 // page's own colours and inside the text column, so it never covers "On this
 // page". It keeps the tree of what mermaid-lint is, and drops the water, the
@@ -13,6 +13,7 @@ import config from 'virtual:starlight/user-config';
 import { Icon } from '@astrojs/starlight/components';
 import Default from '@astrojs/starlight/components/Footer.astro';
 import { builtWith, newIssue } from '../footer-links';
+import BackToTop from './BackToTop.astro';
 import FooterTree from './FooterTree.astro';
 
 const onHome = Astro.url.pathname === '/';
@@ -22,6 +23,7 @@ const social = config.social || [];
 ---
 
 <Default />
+<BackToTop />
 {
   !onHome && (
     <div class="site-credits">

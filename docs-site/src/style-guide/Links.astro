@@ -5,6 +5,7 @@ import SidebarSublist from '@astrojs/starlight/components/SidebarSublist.astro';
 import type { StarlightRouteData } from '@astrojs/starlight/route-data';
 import { Group, Story } from 'astro-lookbook';
 import ButtonRow from '../components/ButtonRow.astro';
+import RoundArrow from '../components/RoundArrow.astro';
 import SocialIcons from '../components/SocialIcons.astro';
 
 const link = (label: string, href: string, isCurrent = false) => ({
@@ -89,5 +90,13 @@ const sidebar: StarlightRouteData['sidebar'] = [
       <LinkButton href="/docs/getting-started/" icon="right-arrow">Go to docs</LinkButton>
       <LinkButton href="/playground/" variant="secondary">Try it</LinkButton>
     </ButtonRow>
+  </Story>
+
+  <Story title="Back to top">
+    <p slot="note">
+      A round arrow in a pink ring, which fills under the pointer. It is in the corner of every page
+      once the page’s title is out of view.
+    </p>
+    <RoundArrow label="Back to top, example" />
   </Story>
 </Group>

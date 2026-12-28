@@ -35,10 +35,10 @@
   cursor: pointer;
 }
 
-/* As the row of the site's parts in the home page's footer on a phone
-   (footer.css): each link has a line in front of it, and the clip cuts off the
-   first one of each row, but not a focus ring. The lines keep their colour when
-   a link changes, or they look like part of it. */
+/* A row joined by the lines of the footers' trees (footer.css): each link has
+   one in front of it, and the clip cuts off the first one of each row, but not
+   a focus ring. The lines keep their colour when a link changes, or they look
+   like part of it. */
 .sample-links {
   display: flex;
   flex-wrap: wrap;
@@ -115,6 +115,16 @@
   }
 }
 
+/* Over the bar at the end of the content, which is two rows on a phone. */
+.sg-app .back-to-top {
+  bottom: 4.25rem;
+}
+@media (width < 40rem) {
+  .sg-app .back-to-top {
+    bottom: 6rem;
+  }
+}
+
 /* ── Text outside the samples: the introduction, notes and rules ────────── */
 
 .sample-lede {
@@ -144,6 +154,21 @@
     text-decoration-color: var(--ml-color-link);
     text-decoration-thickness: 2px;
   }
+}
+
+/* As Starlight's in a page's text, which this page is not marked up as.
+   e2e/style-guide.spec.ts holds it to a docs page's. */
+:is(.sample-lede, .sg-note, .sample-rules, .sample-caption) code {
+  margin-block: -0.125rem;
+  padding: 0.125rem 0.375rem;
+  background: var(--sl-color-bg-inline-code);
+  color: var(--sl-color-text);
+  font-size: var(--sl-text-code-sm);
+}
+
+.sample-rules h4 code {
+  color: inherit;
+  font-size: inherit;
 }
 
 .sample-rules {

@@ -1,0 +1,21 @@
+---
+// The ring with an up arrow in it: "Back to top" (BackToTop.astro) and its
+// sample in the style guide, which stays where it is put.
+interface Props {
+  label: string;
+  class?: string;
+}
+const { label, class: className } = Astro.props;
+---
+
+<button type="button" class:list={['round-arrow', className]} aria-label={label}>
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      fill="none"
+      stroke="currentColor"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      stroke-width="2.6"
+      d="M12 19V5M6 11l6-6 6 6"></path>
+  </svg>
+</button>

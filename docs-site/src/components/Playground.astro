@@ -188,6 +188,11 @@ const versions = {
   :global(main:has(.playground)) {
     padding-bottom: 0;
   }
+  /* The page is as wide as the window, so its last line would end under "Back
+     to top". */
+  :global(main:has(.playground) .built-with) {
+    padding-inline-end: 5rem;
+  }
 
   .playground {
     --pg-border: var(--sl-color-gray-5);
