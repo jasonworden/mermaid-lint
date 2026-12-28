@@ -405,9 +405,11 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   The hover tint is quiet by choice: AA does not ask a labelled button's fill
   to stand out from the header.
 - **The header has an Agents button** next to the Playground button
-  (`src/components/SocialIcons.astro`), linking the "Use with AI tools" page,
-  on every page and in the mobile menu. Their glyphs' viewBoxes are cropped to
-  the drawing, so the padding is even.
+  (`src/components/SocialIcons.astro`), linking `/docs/agents/`, on every page
+  and in the mobile menu. Their glyphs' viewBoxes are cropped to the drawing,
+  so the padding is even. That page's source stays `docs/ai-tools.md`: on a
+  Mac, `docs/agents.md` is also `docs/AGENTS.md`, which an agent working in
+  this repo would read as rules.
 - **The pages with no sidebar have their own mobile menu**: the home page,
   the playground, the 404 page, and any page added later without one
   (`src/components/Header.astro`, a `Header` override). Starlight's mobile

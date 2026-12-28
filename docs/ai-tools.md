@@ -1,4 +1,4 @@
-# Use with AI tools
+# Use with agents
 
 mermaid-lint works with AI coding agents in four ways: an agent can set it
 up in a repository, lint the diagrams it writes, search these docs, and read
@@ -14,7 +14,7 @@ the check in the CI job that fits, with a read-only token. Copy the folder
 into your agent's skills directory (for Claude Code, `.claude/skills/`), then
 ask the agent to add mermaid-lint to the repo.
 
-## Lint diagrams from an AI tool
+## Lint diagrams from an agent
 
 | Resource | What it does | Where |
 |---|---|---|
@@ -40,7 +40,7 @@ Claude Code, in the project:
 curl -fsSL --create-dirs -o .claude/skills/mermaid-lint/SKILL.md https://mermaidlint.com/skill.md
 ```
 
-## Search these docs from an AI tool
+## Search these docs from an agent
 
 `https://mcp.mermaidlint.com/mcp` is a remote MCP server for these docs. An
 agent asks it "how do I configure mermaid-lint for vitest" and gets the pages
@@ -89,7 +89,7 @@ It only reads the docs. To check a diagram, use
 the two work side by side. Each client address gets about 60 requests a
 minute.
 
-## Read these docs from an AI tool
+## Read these docs as plain text
 
 The site publishes its pages as plain text, following the
 [llms.txt](https://llmstxt.org/) convention. Every diagram in them is its
@@ -108,7 +108,7 @@ The site publishes its pages as plain text, following the
 
 Each docs, rule and API page also has a Markdown version of its own, at its
 URL with `.md` in place of the last slash: this page's is
-`https://mermaidlint.com/docs/ai-tools.md`. **Copy for LLM** under a page's
+`https://mermaidlint.com/docs/agents.md`. **Copy for LLM** under a page's
 title copies that text, and **View as Markdown** opens it.
 
 Give an agent `/llms.txt` and let it pick, or paste the one page or file the

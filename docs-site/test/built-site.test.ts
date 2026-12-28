@@ -632,14 +632,14 @@ describe('AI discovery', () => {
   );
 
   it.skipIf(!built)(
-    'links the AI tools page from the header of every page',
+    'links the agents page from the header of every page',
     () => {
       for (const file of htmlFiles()) {
         if (file.endsWith('404.html')) continue;
         // It has astro-lookbook's own header.
         if (file === join(dist, 'style-guide', 'index.html')) continue;
         expect(readFileSync(file, 'utf8'), file).toMatch(
-          /<a href="\/docs\/ai-tools\/"[^>]*class="header-button agents-link/,
+          /<a href="\/docs\/agents\/"[^>]*class="header-button agents-link/,
         );
       }
     },
@@ -680,8 +680,8 @@ describe('Files for agents', () => {
     expect(read('AGENTS.md')).toBe(repo('docs-site/src/site-agents.md'));
   });
 
-  it.skipIf(!built)('are linked from llms.txt and the AI tools page', () => {
-    const page = read('docs/ai-tools/index.html');
+  it.skipIf(!built)('are linked from llms.txt and the agents page', () => {
+    const page = read('docs/agents/index.html');
     for (const file of agentFiles) {
       expect(read('llms.txt')).toContain(`(https://${siteHost}/${file})`);
       expect(page).toContain(`href="/${file}"`);

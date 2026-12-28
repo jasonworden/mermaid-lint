@@ -64,17 +64,23 @@ export function removedRuleRedirects(
 export const REMOVED_GROUPS: readonly string[] = ['railroad'];
 
 /**
- * Pages that were folded into another: the old path, without slashes at
- * either end, and where its readers go. `docs/mermaid-13.md` became part of
+ * Pages that moved or were folded into another: the old path, without slashes
+ * at either end, and where its readers go. `docs/mermaid-13.md` became part of
  * `docs/mermaid-version.md` when mermaid 13 became the only major (0.84.0).
+ * `/docs/ai-tools/` moved when the page was retitled "Use with agents"; it
+ * needs its path from before `/docs/` too, since the manifest no longer gives
+ * {@link legacyRedirects} it.
  */
 export const MOVED_PAGES: Readonly<Record<string, string>> = {
   'docs/configuration/mermaid-13': '/docs/configuration/mermaid-version/',
+  'docs/ai-tools': '/docs/agents/',
+  'ai-tools': '/docs/agents/',
 };
 
 /**
  * `_redirects` rules for {@link MOVED_PAGES}: each old path, with and without
- * the trailing slash, goes to the page that holds its content now.
+ * the trailing slash, goes to the page that holds its content now, and its
+ * Markdown version to that page's.
  */
 export function movedPageRedirects(
   moved: Readonly<Record<string, string>> = MOVED_PAGES,
@@ -82,6 +88,7 @@ export function movedPageRedirects(
   const lines = Object.entries(moved).flatMap(([from, to]) => [
     `/${from} ${to} 301`,
     `/${from}/ ${to} 301`,
+    `/${from}.md ${to.replace(/\/$/, '.md')} 301`,
   ]);
   return lines.length === 0 ? '' : `${lines.join('\n')}\n`;
 }

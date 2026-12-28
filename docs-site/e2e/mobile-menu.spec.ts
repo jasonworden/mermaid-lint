@@ -21,7 +21,7 @@ test.describe('mobile menu on pages with no sidebar', () => {
         ['Rules', '/rules/'],
         ['Core API', '/api/'],
         ['Playground', '/playground/'],
-        ['Agents', '/docs/ai-tools/'],
+        ['Agents', '/docs/agents/'],
       ]) {
         await expect(
           menu.getByRole('link', { name, exact: true }),

@@ -23,7 +23,7 @@ const LLMS_TXT_DETAILS = `Every diagram in these files is its \`mermaid\` source
 Start here:
 
 - [Getting started](${site}/docs/getting-started/): install and first run
-- [Use with AI tools](${site}/docs/ai-tools/): the MCP server and these files
+- [Use with agents](${site}/docs/agents/): the MCP server and these files
 - [CLI](${site}/docs/cli/): check, fix, fmt and the flags
 - [Configuration](${site}/docs/configuration/): config files, keys and rule severities
 - [Semantic rules](${site}/rules/): diagrams that parse but render wrong`;

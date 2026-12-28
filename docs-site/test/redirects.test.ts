@@ -104,19 +104,22 @@ describe('movedPageRedirects', () => {
     .split('\n')
     .map((line) => line.split(' '));
 
-  it('sends the mermaid 13 page, with and without a slash, to the page it was folded into', () => {
-    expect(rules).toEqual([
-      [
-        '/docs/configuration/mermaid-13',
-        '/docs/configuration/mermaid-version/',
-        '301',
-      ],
-      [
-        '/docs/configuration/mermaid-13/',
-        '/docs/configuration/mermaid-version/',
-        '301',
-      ],
-    ]);
+  it("sends each old path to the new page, and its Markdown version to that page's", () => {
+    expect(rules.length).toBe(3 * Object.keys(MOVED_PAGES).length);
+    expect(rules).toEqual(
+      expect.arrayContaining([
+        [
+          '/docs/configuration/mermaid-13/',
+          '/docs/configuration/mermaid-version/',
+          '301',
+        ],
+        ['/docs/ai-tools', '/docs/agents/', '301'],
+        ['/docs/ai-tools/', '/docs/agents/', '301'],
+        ['/docs/ai-tools.md', '/docs/agents.md', '301'],
+        // Its address before the Docs pages moved under /docs/.
+        ['/ai-tools/', '/docs/agents/', '301'],
+      ]),
+    );
   });
 
   it('redirects no page the site still builds, to a page it does build', () => {

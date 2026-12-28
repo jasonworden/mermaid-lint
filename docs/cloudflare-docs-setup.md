@@ -68,7 +68,7 @@ live, open `https://mermaidlint.com/`, `/docs/cli/` and `/api/`.
 
 [`docs-mcp/`](../docs-mcp) is a Cloudflare Worker that lets an agent search
 these docs, for `https://mcp.mermaidlint.com/mcp`
-([Use with AI tools](ai-tools.md#search-these-docs-from-an-ai-tool) has the
+([Use with agents](ai-tools.md#search-these-docs-from-an-agent) has the
 setup for users). It holds the built pages and a prebuilt search index, so it
 is deployed with the site: `docs.yml` has a step for it after the Pages
 deploy. That step does nothing until the repository variable

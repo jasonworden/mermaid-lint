@@ -10,7 +10,7 @@ The full documentation is at [mermaidlint.com](https://mermaidlint.com). To try 
 without installing anything, paste a diagram into the
 [playground](https://mermaidlint.com/playground/). For AI tools, the same docs are
 plain text at [mermaidlint.com/llms.txt](https://mermaidlint.com/llms.txt); see
-[Use with AI tools](docs/ai-tools.md).
+[Use with agents](docs/ai-tools.md).
 
 [![npm version](https://img.shields.io/npm/v/@mermaid-lint/cli.svg)](https://www.npmjs.com/package/@mermaid-lint/cli)
 [![npm downloads](https://img.shields.io/npm/dm/@mermaid-lint/cli.svg)](https://www.npmjs.com/package/@mermaid-lint/cli)
