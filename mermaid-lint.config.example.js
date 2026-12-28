@@ -1,5 +1,5 @@
 // mermaid-lint.config.example.js
-// Copy to mermaid-lint.config.js (or .mermaidlintrc.json) and customise.
+// Copy to mermaid-lint.config.js (or .mermaidlintrc.json) and customize.
 // CLI flags always override config values.
 // Docs: https://github.com/jasonworden/mermaid-lint
 

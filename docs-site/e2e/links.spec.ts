@@ -6,7 +6,7 @@ import { contrastOf } from './contrast';
 // DESIGN.md has the rules.
 
 async function open(page: Page, path: string, theme: 'light' | 'dark') {
-  // Colours are read once they have settled.
+  // Colors are read once they have settled.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript((t) => {
     localStorage.setItem('starlight-theme', t);
@@ -16,7 +16,7 @@ async function open(page: Page, path: string, theme: 'light' | 'dark') {
 }
 
 /** --ml-color-link as the browser computes it. */
-const linkColour = (page: Page) =>
+const linkColor = (page: Page) =>
   page.evaluate(() => {
     const probe = document.createElement('i');
     probe.style.color = 'var(--ml-color-link)';
@@ -28,7 +28,7 @@ const linkColour = (page: Page) =>
 
 for (const theme of ['dark', 'light'] as const) {
   test.describe(`${theme} theme`, () => {
-    test('a link in text is in the text colour, and its underline turns pink', async ({
+    test('a link in text is in the text color, and its underline turns pink', async ({
       page,
     }) => {
       await open(page, '/docs/cli/', theme);
@@ -43,7 +43,7 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(link).toHaveCSS('color', text);
       await expect(link).toHaveCSS(
         'text-decoration-color',
-        await linkColour(page),
+        await linkColor(page),
       );
       await expect(link).toHaveCSS('text-decoration-thickness', '2px');
       expect(
@@ -58,7 +58,7 @@ for (const theme of ['dark', 'light'] as const) {
       for (const card of await page.locator('.posts > li').all()) {
         const title = card.getByRole('link');
         await card.hover();
-        await expect(title).toHaveCSS('color', await linkColour(page));
+        await expect(title).toHaveCSS('color', await linkColor(page));
         await expect(title).toHaveCSS('text-decoration-line', 'none');
         expect(await contrastOf(title, 'color')).toBeGreaterThanOrEqual(4.5);
       }

@@ -180,7 +180,7 @@ export const radarDuplicateAxis: Rule = {
  * A `min` above the scale's top: the explicit `max`, else the largest value
  * of any curve, which mermaid uses when `max` is unset. mermaid
  * then draws every value on the rim. A `min` equal to the top is mermaid's
- * own `RADAR_EMPTY_RANGE` (every curve at the centre), so it is not
+ * own `RADAR_EMPTY_RANGE` (every curve at the center), so it is not
  * reported here.
  */
 export const radarMinAboveMax: Rule = {

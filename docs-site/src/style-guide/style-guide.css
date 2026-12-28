@@ -1,4 +1,4 @@
-/* The style guide (src/pages/style-guide.astro): the kit's colours and fonts,
+/* The style guide (src/pages/style-guide.astro): the kit's colors and fonts,
    what fills its slots, and how the samples are laid out. The samples
    themselves are drawn by the site's own CSS.
 
@@ -256,7 +256,7 @@
   }
 }
 
-/* The header's right side, on the header's colour. */
+/* The header's right side, on the header's color. */
 .sample-header {
   display: flex;
   overflow-x: auto;

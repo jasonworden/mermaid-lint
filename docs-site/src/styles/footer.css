@@ -32,7 +32,7 @@
 }
 
 .site-footer {
-  /* Its own colours, whatever the page's theme: Starlight's change with it.
+  /* Its own colors, whatever the page's theme: Starlight's change with it.
      The lines are the dark theme's accent (site.css); --footer-lit is a
      lighter pink, for a link under the pointer. */
   --footer-ink: #e8e9ee;
@@ -66,7 +66,7 @@
   line-height: 1.5;
 }
 
-/* Forced colours (Windows contrast themes) replace the page's colours but not an SVG's, so the
+/* Forced colors (Windows contrast themes) replace the page's colors but not an SVG's, so the
    name in the logo would be lost on the new background. The water goes too: its ground isn't
    drawn. */
 @media (forced-colors: active) {
@@ -113,7 +113,7 @@
 }
 
 /* ── The shapes ──────────────────────────────────────────────────────────
-   Circles, squares and diamonds beside the column, in the logo's colours. They must never be
+   Circles, squares and diamonds beside the column, in the logo's colors. They must never be
    behind text, so the ones with no room, counting their drift, are hidden. */
 .site-footer .bubbles {
   container-type: size; /* for the cqh that each one rests at */
@@ -417,7 +417,7 @@
   left: -1.125rem;
   height: 0.75rem;
   border-left: 0.5625rem solid var(--footer-line);
-  /* Not cut out with clear borders, which forced colours would draw. */
+  /* Not cut out with clear borders, which forced colors would draw. */
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 .footer-role {
@@ -454,7 +454,7 @@ svg.footer-name,
   width: fit-content;
 }
 
-/* Under the trees: the licence note and the links, then what the site is built with. */
+/* Under the trees: the license note and the links, then what the site is built with. */
 .footer-bottom,
 .footer-last {
   display: flex;
@@ -663,9 +663,9 @@ svg.footer-name,
 
 /* ── Every other page ────────────────────────────────────────────────────
    Footer.astro: the first tree again, small, with the links beside it and the
-   notes under it. No water: it's in the page's colours, which change with the
+   notes under it. No water: it's in the page's colors, which change with the
    theme, and in the text column, under a line. Each row wraps, so on a phone
-   the links are under the tree and the credit is under the licence note. */
+   the links are under the tree and the credit is under the license note. */
 .site-credits {
   --footer-ink: var(--sl-color-white);
   --footer-muted: var(--sl-color-gray-3);
@@ -684,7 +684,7 @@ svg.footer-name,
   border-top: 1px solid var(--sl-color-hairline);
   line-height: 1.5;
 }
-/* On white, the link colour for a link under the pointer. */
+/* On white, the link color for a link under the pointer. */
 :root[data-theme="light"] .site-credits {
   --footer-lit: var(--ml-color-link);
 }

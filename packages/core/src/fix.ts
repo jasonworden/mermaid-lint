@@ -438,7 +438,7 @@ interface RuleFix {
 }
 
 /**
- * Each rule-backed fix, with the very recogniser its rule reports with
+ * Each rule-backed fix, with the very recognizer its rule reports with
  * (`sequenceLinkSlip`, `STATE_NOTE_TIGHT_COLON_RE`, `GANTT_EXCLUDES_RE`,
  * `caseSlips`), so a fix never touches a line its rule does not report.
  */
@@ -595,7 +595,7 @@ function fixLines(
   suppressed: IsSuppressed,
 ): string[] {
   // The rules key on one spelling per type (`venn` is `venn-beta`), so the
-  // fixes that share their recognisers do too.
+  // fixes that share their recognizers do too.
   const ruleType = ruleDiagramType(type);
   const embeds = EMBED_HOSTS.has(ruleType)
     ? findEmbeddedDiagrams([...lines], EMBED_AFTER_SEMICOLON.has(ruleType))

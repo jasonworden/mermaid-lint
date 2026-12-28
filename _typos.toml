@@ -19,9 +19,17 @@ extend-exclude = [
 ]
 
 [default]
+# American spelling: color, center, license.
+locale = "en-us"
 extend-ignore-re = [
   # Myers' O(ND) diff algorithm.
   "O\\(ND\\)",
+  # The rule `block-labelled-edge-start`, which shipped under that spelling:
+  # renaming it would break the configs that name it. Its code and its
+  # function are named after it.
+  "(?i)block[-_ ]?labelled[-_ ]?edge[-_ ]?start",
+  # mermaid's own wording in its RADAR_EMPTY_RANGE warning, which tests quote.
+  "drawn at the centre",
 ]
 
 [default.extend-words]
@@ -32,6 +40,9 @@ flowchar = "flowchar"
 duplicat = "duplicat"
 projct = "projct"
 satruday = "satruday"
+# axe, the accessibility checker. American spelling would make it "ax".
+axe = "axe"
+Axe = "Axe"
 # An accepted spelling, used throughout the docs and tests.
 unparseable = "unparseable"
 # Yarn's "PnP" (Plug'n'Play), split by typos into `Pn` + `P`.

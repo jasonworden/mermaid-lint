@@ -249,7 +249,7 @@ to your README, with `OWNER/REPO` replaced. GitHub's own:
 [![mermaid-lint](https://github.com/OWNER/REPO/actions/workflows/mermaid.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/mermaid.yml)
 ```
 
-Or the same result through [shields.io](https://shields.io), labelled
+Or the same result through [shields.io](https://shields.io), labeled
 `mermaid-lint` with the mermaid-lint mark on a dark label. shields.io takes a
 custom logo only inline, which is why the URL is long:
 

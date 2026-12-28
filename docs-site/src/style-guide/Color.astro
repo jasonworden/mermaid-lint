@@ -1,5 +1,5 @@
 ---
-// DESIGN.md's Colour section.
+// DESIGN.md's Color section.
 import { Group, Palette, type PaletteGroup, Story } from 'astro-lookbooklet';
 import FooterTree from '../components/FooterTree.astro';
 import Swatches from './Swatches.astro';
@@ -119,7 +119,7 @@ const footer: PaletteGroup[] = [
         token: '--footer-muted',
         as: 'text',
         level: 'AA',
-        use: 'The licence and credits.',
+        use: 'The license and credits.',
       },
       {
         name: 'Lines',
@@ -141,13 +141,13 @@ const footer: PaletteGroup[] = [
 ];
 ---
 
-<Group title="Colour">
-  <Story title="Colour rules" plain>
+<Group title="Color">
+  <Story title="Color rules" plain>
     <ul class="sample-rules" role="list">
       <li>
         <h4>Pink means “you can click this”</h4>
         <p>
-          In both themes. A link is in ink or the text’s colour at rest, and pink shows under the
+          In both themes. A link is in ink or the text’s color at rest, and pink shows under the
           pointer or with focus.
         </p>
       </li>
@@ -155,12 +155,12 @@ const footer: PaletteGroup[] = [
         <h4>The accent is structure</h4>
         <p>
           Mint on dark and rose on light. It says what is selected and which button is the main one. On
-          light it is the same rose as the link colour, so check a choice between the two on dark.
+          light it is the same rose as the link color, so check a choice between the two on dark.
         </p>
       </li>
       <li>
         <h4>Use the tokens, never the hex</h4>
-        <p>Each colour is readable on its own ground only.</p>
+        <p>Each color is readable on its own ground only.</p>
       </li>
       <li>
         <h4>Never set text in the accent if it is neither a button nor selected</h4>
@@ -171,13 +171,13 @@ const footer: PaletteGroup[] = [
 
   <Story title="Roles" plain>
     <p slot="note">
-      Each number is measured on the ground that the colour is used on. <code>--sl-color-white</code>
+      Each number is measured on the ground that the color is used on. <code>--sl-color-white</code>
       is Starlight’s name for the ink, and is near-black in the light theme.
     </p>
     <Palette groups={roles} label="Roles" />
   </Story>
 
-  <Story title="Logo colours">
+  <Story title="Logo colors">
     <p slot="note">
       For shapes, never for text. They are the same in both themes. Select a hex value to copy it.
     </p>
@@ -187,16 +187,16 @@ const footer: PaletteGroup[] = [
     </div>
   </Story>
 
-  <Story title="Footer colours" plain>
+  <Story title="Footer colors" plain>
     <p slot="note">
-      The home page’s footer has colours of its own, because it is dark in both themes. They are in{' '}
+      The home page’s footer has colors of its own, because it is dark in both themes. They are in{' '}
       <code>footer.css</code>.
     </p>
     <div class="site-footer sample-footer">
       <div class="footer-column"><FooterTree /></div>
     </div>
     <div class="site-footer sample-footer-tokens">
-      <Palette groups={footer} label="Footer colours" ground={water} />
+      <Palette groups={footer} label="Footer colors" ground={water} />
     </div>
   </Story>
 </Group>

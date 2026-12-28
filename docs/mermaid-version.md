@@ -97,8 +97,8 @@ written for 0.83.0 or earlier:
   that names one gets a warning, and a directive that names one is reported;
   [Removed rules](semantic-rules.md#removed-rules) says what reports each
   defect now.
-- **`--fix` no longer adds the `#` to a quadrant colour**: the fix went with
-  `quadrant-color-without-hash`, since mermaid 13 draws the colour.
+- **`--fix` no longer adds the `#` to a quadrant color**: the fix went with
+  `quadrant-color-without-hash`, since mermaid 13 draws the color.
 - **`raw` is gone from a syntax error**, in core's `ValidationError` and
   `Diagnostic`, the CLI's JSON and SARIF, and the MCP server's results. The
   message is mermaid's own, so there is no second text to keep.
@@ -541,7 +541,7 @@ data: nothing in the clone is run.
   preloading. `validate-sync.test.ts` and `lint-document-sync.test.ts`
   hold an embedded diagram on the synchronous path to the async path (inner
   rule findings, inner warnings and a folded block, in `.mmd` and Markdown),
-  and `validate-sync.test.ts` pins the upstream behaviour too: a fresh
+  and `validate-sync.test.ts` pins the upstream behavior too: a fresh
   instance, preloaded without that parse, still rejects one. When that pin
   fails, a mermaid release loads the pass on `preload`, and the warm-up
   parse can go.

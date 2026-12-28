@@ -3,7 +3,7 @@
 <img src="lockup-on-light.svg#gh-light-mode-only" alt="mermaid-lint" width="360">
 <img src="lockup-on-dark.svg#gh-dark-mode-only" alt="mermaid-lint" width="360">
 
-The mark, the name and the colours, for anyone writing about mermaid-lint,
+The mark, the name and the colors, for anyone writing about mermaid-lint,
 linking to it or building on it. Everything here is MIT, like the code.
 
 ## The mark
@@ -16,7 +16,7 @@ on light and dark grounds.
 
 - Leave a quarter of its width clear on every side.
 - Don't show it smaller than 16px. It has no simpler version for small sizes.
-- Don't recolour it, outline it, rotate it, or put it on a busy picture.
+- Don't recolor it, outline it, rotate it, or put it on a busy picture.
 
 [`mark-512.png`](mark-512.png) is the mark at 512px with a transparent
 ground, for a profile picture or anywhere an SVG won't do. The VS Code
@@ -32,7 +32,7 @@ The packages are `@mermaid-lint/*` and the site is
 As a wordmark it is set in [Fredoka](https://fonts.google.com/specimen/Fredoka)
 SemiBold, as the docs site's header sets it:
 
-- "mermaid" in the ground's ink colour;
+- "mermaid" in the ground's ink color;
 - the hyphen drawn as a short rounded bar in amber;
 - "lint" in the accent: mint on dark grounds, rose on light ones.
 
@@ -44,14 +44,14 @@ SemiBold, as the docs site's header sets it:
 | [`wordmark-on-light.svg`](wordmark-on-light.svg) | light grounds |
 
 The text in every file is outlined, so they need no font installed. Their
-grounds are transparent: the colours, not a background, are what make each
+grounds are transparent: the colors, not a background, are what make each
 one right for its ground.
 
-## Colours
+## Colors
 
-The mark's own colours are for shapes. None of them is meant for body text.
+The mark's own colors are for shapes. None of them is meant for body text.
 
-| Colour | Hex | In the mark |
+| Color | Hex | In the mark |
 | --- | --- | --- |
 | Pink | `#e23d78` | the heads |
 | Deep pink | `#a81f55` | the bristles |
@@ -67,7 +67,7 @@ Around the mark:
 | Accent ("lint", links) | `#8fd9bc` | `#b3405f` |
 | Muted text | `#a3a8b5` | `#5b6270` |
 
-The accents are the docs site's (`docs-site/src/styles/site.css`). The greys
+The accents are the docs site's (`docs-site/src/styles/site.css`). The grays
 are the [merfolk-js](https://github.com/merfolk-js/brand) family's, which the
 share card has always used.
 
@@ -85,7 +85,7 @@ pnpm brand
 
 `scripts/brand.mjs` writes every file above from `favicon.svg`, and
 `scripts/brand.test.mjs` (part of `pnpm test`) fails when a committed file is
-not what it writes, or when its colours drift from the mark or the site.
+not what it writes, or when its colors drift from the mark or the site.
 
 ## Elsewhere
 

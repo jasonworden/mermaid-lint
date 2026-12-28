@@ -166,7 +166,7 @@ describe('venn statement scanning', () => {
     // The lexer tries `["…"]` before `[…]` and its body is `[^"]*`, so a `]`
     // is legal inside a quoted label. Cutting at the first `]` would leave the
     // label's tail to be read as a size — mermaid renders this exactly as a
-    // plain two-set diagram, with A labelled `]: -5`.
+    // plain two-set diagram, with A labeled `]: -5`.
     expect(
       only(vn('  set A["]: -5"]', '  set B'), 'venn-non-positive-size'),
     ).toEqual([]);

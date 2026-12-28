@@ -123,7 +123,7 @@ how the defect is reported now, name what reports it now.
 | `xychart-no-series` | 0.84.0 | Mermaid rejects a chart with no series itself. | The syntax error |
 | `sankey-self-loop` | 0.84.0 | Mermaid rejects a link from a node to itself. | The syntax error |
 | `requirement-undefined-reference` | 0.84.0 | Mermaid warns about a relation that names an undefined node itself. | `mermaid/REQUIREMENT_UNKNOWN_NODE` |
-| `quadrant-color-without-hash` | 0.84.0 | Mermaid reads a hex colour written without `#`. | Nothing: it is no defect |
+| `quadrant-color-without-hash` | 0.84.0 | Mermaid reads a hex color written without `#`. | Nothing: it is no defect |
 | `c4-undefined-relationship-endpoint` | 0.84.0 | Mermaid rejects a relationship that names an undeclared element. | The syntax error |
 | `wardley-undefined-component` | 0.84.0 | Mermaid warns about a link or `evolve` that names an undeclared component itself. | `mermaid-warnings` |
 | `eventmodeling-undefined-frame` | 0.84.0 | Mermaid warns about a source frame that no frame declares itself. | `mermaid/EVENTMODELING_UNKNOWN_SOURCE` |

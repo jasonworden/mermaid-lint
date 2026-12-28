@@ -239,7 +239,7 @@ function labelFromOp(op: string): string | undefined {
  * source→target pair, expanding multi-node `&`-groups and chains.
  *
  * Each edge carries an optional {@link Edge.label} — the pipe label or inline
- * text label of its connector, trimmed, or `undefined` for unlabelled edges.
+ * text label of its connector, trimmed, or `undefined` for unlabeled edges.
  *
  * @param lines - Body lines (0-indexed array, 1-indexed for `Edge.line`).
  * @returns All directed edges found in the body.

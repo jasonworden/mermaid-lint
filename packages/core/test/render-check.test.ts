@@ -198,7 +198,7 @@ describe('render check on', () => {
     expect(await lint('r.mmd', body, { render: true })).toEqual([]);
   });
 
-  it('honours mermaid-warnings: off', async () => {
+  it('honors mermaid-warnings: off', async () => {
     expect(
       await lint(
         's.mmd',
@@ -209,7 +209,7 @@ describe('render check on', () => {
     ).toEqual([]);
   });
 
-  it("honours the code's own setting", async () => {
+  it("honors the code's own setting", async () => {
     expect(
       await lint(
         's.mmd',
@@ -233,7 +233,7 @@ describe('render check on', () => {
     ).toEqual(['5:1 mermaid/STYLE_PROPERTY_DROPPED error']);
   });
 
-  it('honours a suppression directive', async () => {
+  it('honors a suppression directive', async () => {
     for (const directive of [
       '%% mermaid-lint-disable-next-line mermaid/STYLE_PROPERTY_DROPPED: renderer keeps it',
       '%% mermaid-lint-disable-diagram mermaid-warnings: renderer keeps it',

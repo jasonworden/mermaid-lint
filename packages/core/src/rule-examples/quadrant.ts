@@ -3,14 +3,14 @@ import type { RuleExample, RuleId } from '../rules.js';
 export const quadrantExamples = {
   'quadrant-duplicate-point': {
     incorrect: `quadrantChart
-    title Feature prioritisation
+    title Feature prioritization
     x-axis Low effort --> High effort
     y-axis Low impact --> High impact
     Dark mode: [0.2, 0.7]
     Offline sync: [0.8, 0.9]
     Dark mode: [0.2, 0.7]`,
     correct: `quadrantChart
-    title Feature prioritisation
+    title Feature prioritization
     x-axis Low effort --> High effort
     y-axis Low impact --> High impact
     Dark mode: [0.2, 0.7]
@@ -18,11 +18,11 @@ export const quadrantExamples = {
   },
   'quadrant-no-points': {
     incorrect: `quadrantChart
-    title Feature prioritisation
+    title Feature prioritization
     x-axis Low effort --> High effort
     y-axis Low impact --> High impact`,
     correct: `quadrantChart
-    title Feature prioritisation
+    title Feature prioritization
     x-axis Low effort --> High effort
     y-axis Low impact --> High impact
     Dark mode: [0.2, 0.7]
@@ -30,12 +30,12 @@ export const quadrantExamples = {
   },
   'quadrant-missing-x-axis': {
     incorrect: `quadrantChart
-    title Feature prioritisation
+    title Feature prioritization
     y-axis Low impact --> High impact
     Dark mode: [0.2, 0.7]
     Offline sync: [0.8, 0.9]`,
     correct: `quadrantChart
-    title Feature prioritisation
+    title Feature prioritization
     x-axis Low effort --> High effort
     y-axis Low impact --> High impact
     Dark mode: [0.2, 0.7]
@@ -43,12 +43,12 @@ export const quadrantExamples = {
   },
   'quadrant-missing-y-axis': {
     incorrect: `quadrantChart
-    title Feature prioritisation
+    title Feature prioritization
     x-axis Low effort --> High effort
     Dark mode: [0.2, 0.7]
     Offline sync: [0.8, 0.9]`,
     correct: `quadrantChart
-    title Feature prioritisation
+    title Feature prioritization
     x-axis Low effort --> High effort
     y-axis Low impact --> High impact
     Dark mode: [0.2, 0.7]
@@ -56,7 +56,7 @@ export const quadrantExamples = {
   },
   'quadrant-duplicate-quadrant': {
     incorrect: `quadrantChart
-    title Feature prioritisation
+    title Feature prioritization
     x-axis Low effort --> High effort
     y-axis Low impact --> High impact
     quadrant-1 Do first
@@ -64,7 +64,7 @@ export const quadrantExamples = {
     quadrant-1 Do now
     Dark mode: [0.2, 0.7]`,
     correct: `quadrantChart
-    title Feature prioritisation
+    title Feature prioritization
     x-axis Low effort --> High effort
     y-axis Low impact --> High impact
     quadrant-1 Do first

@@ -17,7 +17,7 @@ import opentype from 'opentype.js';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 
-/** The mark's own colours, as favicon.svg draws them. For shapes, not text. */
+/** The mark's own colors, as favicon.svg draws them. For shapes, not text. */
 export const MARK = {
   pink: '#e23d78',
   bristle: '#a81f55',
@@ -26,9 +26,9 @@ export const MARK = {
 };
 
 /**
- * The colours around the mark, per ground. `accent` is "lint" in the wordmark:
+ * The colors around the mark, per ground. `accent` is "lint" in the wordmark:
  * the docs site's text accent (docs-site/src/styles/site.css). The rest are
- * the merfolk-js family's greys, which the share card has always used.
+ * the merfolk-js family's grays, which the share card has always used.
  */
 export const GROUNDS = {
   dark: {
@@ -129,7 +129,7 @@ function vertical(size) {
   };
 }
 
-/** The name alone, on a transparent ground, coloured for `ground`. */
+/** The name alone, on a transparent ground, colored for `ground`. */
 export function wordmarkFile(ground) {
   const size = 96;
   const { ascent, descent } = vertical(size);

@@ -211,7 +211,7 @@ interface TreeViewLine {
  * branch prefix, or a prefix with no name after it — this passes the line
  * through instead. Such a body is a syntax error and renders nothing, but
  * `checkSemantics` runs ahead of any parse and these rules are advisory, so the
- * useful behaviour is to keep scanning and let the syntax error be the thing
+ * useful behavior is to keep scanning and let the syntax error be the thing
  * the author is told about, rather than to lose every node on the line and
  * report a tree that "has no nodes" on top of it.
  */

@@ -495,7 +495,7 @@ export interface RuleMetadata {
  * columns and cards both register through `addNode` and both surface their id
  * as a DOM id, `<svg-id>-<node-id>`. A node's id is its explicit id
  * (`t1[Card]`), or the text itself when written bare — never its label, so two
- * columns *labelled* `Todo` under distinct ids do not collide.
+ * columns *labeled* `Todo` under distinct ids do not collide.
  *
  * The two duplicate rules split that namespace by the *offending* declaration
  * rather than by the pair of kinds involved, so all four collision directions
@@ -1286,7 +1286,7 @@ export const RULE_METADATA = {
   'zenuml-redeclared-participant': {
     defaultSeverity: 'warn',
     description:
-      'A ZenUML participant declared again with a different alias, annotator, stereotype, colour or width; mermaid 13 draws only the last, without a warning',
+      'A ZenUML participant declared again with a different alias, annotator, stereotype, color or width; mermaid 13 draws only the last, without a warning',
     docsScope: 'zenuml',
   },
   'zenuml-participant-in-two-groups': {
@@ -1420,7 +1420,7 @@ export const REMOVED_RULES: Readonly<Record<string, RemovedRule>> = {
   },
   'quadrant-color-without-hash': {
     since: '0.84.0',
-    reason: 'mermaid reads a hex colour written without `#`',
+    reason: 'mermaid reads a hex color written without `#`',
   },
   'c4-undefined-relationship-endpoint': {
     since: '0.84.0',

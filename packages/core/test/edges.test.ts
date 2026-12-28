@@ -82,7 +82,7 @@ describe('extractEdges', () => {
       ]);
     });
 
-    it('unlabelled edge has label undefined', () => {
+    it('unlabeled edge has label undefined', () => {
       expect(edges('A --> B')).toEqual([
         { source: 'A', target: 'B', line: 1, label: undefined },
       ]);
@@ -488,7 +488,7 @@ describe('extractEdges', () => {
   });
 
   // -------------------------------------------------------------------------
-  // Pipe-label alignment (regression: bare op before pipe-labelled op)
+  // Pipe-label alignment (regression: bare op before pipe-labeled op)
   // -------------------------------------------------------------------------
   describe('pipe-label alignment', () => {
     it('A --> B -->|y| C — A→B label undefined, B→C label y (regression)', () => {

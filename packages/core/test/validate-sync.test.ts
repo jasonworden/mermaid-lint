@@ -321,7 +321,7 @@ describe('runMermaidSync', () => {
     }
   });
 
-  // Pins mermaid's behaviour, not ours: on 13.0.0, `preload` with every
+  // Pins mermaid's behavior, not ours: on 13.0.0, `preload` with every
   // diagram type does not load the pass embedded diagrams (`mermaid id
   // { ... }` blocks) need, so `renderSync` rejects one as NOT_LOADED until a
   // text with a block has been parsed. `preloadMermaid` parses one to load
@@ -329,7 +329,7 @@ describe('runMermaidSync', () => {
   // runMermaidSync). When this starts failing, a mermaid release
   // loads the pass on `preload`: drop the warm-up parse in `preloadMermaid`
   // and the subsection in docs/mermaid-version.md#embedded-diagrams-after-preload.
-  describe('known upstream behaviour: preload leaves out embedded diagrams', () => {
+  describe('known upstream behavior: preload leaves out embedded diagrams', () => {
     it('renderSync rejects an embedded diagram after preload alone', async () => {
       const mod = (await import('mermaid')) as unknown as {
         createMermaid(): {

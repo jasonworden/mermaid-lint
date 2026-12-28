@@ -7,7 +7,7 @@ import { definePalette } from '@merfolk-js/starlight-mermaid/mermaid-config';
  * `resolveMermaidConfig`, so it draws as the site's figures do.
  *
  * The palette is the kit's `rose-teal` preset, which grew out of this site's
- * own palette (three light colours are a little darker, for contrast), with
+ * own palette (three light colors are a little darker, for contrast), with
  * its dark `page` at Tailwind's slate-900.
  * Validation asks this workspace's `@mermaid-lint/core` whether each fence
  * parses; a rejected one stays an ordinary code block, since the docs may show

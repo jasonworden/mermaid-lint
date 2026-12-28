@@ -122,7 +122,7 @@ describe('withCloserInserted', () => {
     expect(insert('  A[Start')).toBe('  A[Start]');
   });
 
-  // Appending would make one node labelled "Start --- B" — it parses, but it
+  // Appending would make one node labeled "Start --- B" — it parses, but it
   // is not what the author wrote.
   it('closes before a headless link too', () => {
     expect(insert('  A[Start --- B')).toBe('  A[Start] --- B');

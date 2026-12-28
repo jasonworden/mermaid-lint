@@ -602,7 +602,7 @@ Workflow rules:
   markdownlint, remark, and textlint can map fixes back to source correctly.
   The syntax fixes (arrows, missing colons) always apply. A rule-backed fix
   (`RULE_FIXES` in `fix.ts`, listed as `FIXABLE_RULE_IDS`) corrects a
-  semantic rule's finding, so it shares that rule's recogniser and follows
+  semantic rule's finding, so it shares that rule's recognizer and follows
   the rule: it applies only where the rule would report the line, under the
   `rules` the caller passes, the default rule set when none,
   and never on a line a suppression directive covers for that rule. Every
@@ -703,7 +703,7 @@ Workflow rules:
 ([brand/README.md](brand/README.md)). `pnpm brand` (`scripts/brand.mjs`)
 writes them, and the docs site's share card, from
 `packages/core/assets/favicon.svg`, which stays the one drawing of the mark.
-After changing the mark or the site's accent colours, run it and commit the
+After changing the mark or the site's accent colors, run it and commit the
 result; `scripts/brand.test.mjs` fails until you do.
 
 - **Copies outside this repo.** mermaid-lint keeps its own brand, apart from

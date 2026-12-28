@@ -8,7 +8,7 @@ for (const [width, lights] of [
   [1280, true],
   [390, false],
 ] as const)
-  test(`at ${width}px a link in the footer ${lights ? 'lights up its own branch' : 'only changes colour'}`, async ({
+  test(`at ${width}px a link in the footer ${lights ? 'lights up its own branch' : 'only changes color'}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -27,15 +27,15 @@ for (const [width, lights] of [
     await expect.poll(lit).toEqual(none);
     for (let i = 0; i < count; i++) {
       const link = rows.nth(i).getByRole('link');
-      const colour = () => link.evaluate((el) => getComputedStyle(el).color);
-      const rest = await colour();
+      const color = () => link.evaluate((el) => getComputedStyle(el).color);
+      const rest = await color();
       for (const how of ['hover', 'focus'] as const) {
         await link[how]();
-        await expect.poll(colour, how).not.toBe(rest);
+        await expect.poll(color, how).not.toBe(rest);
         expect(await lit(), how).toEqual(lights ? none.with(i, true) : none);
         await page.mouse.move(0, 0);
         await link.blur();
-        await expect.poll(colour).toBe(rest);
+        await expect.poll(color).toBe(rest);
       }
     }
   });

@@ -17,7 +17,7 @@
   --sl-color-accent-low: #fbe4ea;
   --sl-color-accent: #c24c66;
   /* The palette's darker accent: #c24c66 is only 4.1:1 on white, and Starlight
-     colours light-mode links with the accent. */
+     colors light-mode links with the accent. */
   --sl-color-accent-high: #b3405f;
   --sl-color-text-accent: var(--sl-color-accent-high);
 }
@@ -56,7 +56,7 @@
   --ml-color-control: var(--sl-color-gray-4);
 }
 
-/* Links in text keep the text's colour, with a thin underline that turns pink
+/* Links in text keep the text's color, with a thin underline that turns pink
    and thicker under the pointer, as on jasonworden.com. Starlight's rules sit
    in a cascade layer, so these win without raising specificity; a component's
    scoped styles still win over these. */
@@ -105,9 +105,9 @@
 }
 
 /* Shared by the header, the sidebar and the phone menu: the shade of a row,
-   halfway from the header's colour to the page's, the grey of a filled button,
-   tab or key with the colour of an icon on it, and the tint under the pointer
-   in the header. A colour that differs by theme is a token here, not a
+   halfway from the header's color to the page's, the gray of a filled button,
+   tab or key with the color of an icon on it, and the tint under the pointer
+   in the header. A color that differs by theme is a token here, not a
    `:root[data-theme]` rule further down: the style guide shows both themes on
    one page, and only tokens reach its panels. */
 :root {
@@ -137,7 +137,7 @@
 }
 
 /* Mermaid figures: astro-mermaid-kit's stylesheet styles them, with the
-   --mermaid-* colours it writes out for both themes. These rules keep this
+   --mermaid-* colors it writes out for both themes. These rules keep this
    site's look where it differs. What sits behind a diagram is Starlight's page
    background, not the palette's `page`. */
 :root {
@@ -149,8 +149,8 @@
 pre.mermaid svg {
   display: block;
 }
-/* The caption under each diagram, in Starlight's muted grey rather than the
-   palette's line colour; a link in it turns pink on hover. `p.` to
+/* The caption under each diagram, in Starlight's muted gray rather than the
+   palette's line color; a link in it turns pink on hover. `p.` to
    match the kit's selector. */
 p.mermaid-caption {
   color: var(--sl-color-gray-3);
@@ -218,7 +218,7 @@ p.mermaid-caption {
 /* Starlight's only Yarn icon is the old cat (`seti:yarn`), and a TabItem
    takes only Starlight's icons. The Yarn tab, the third, keeps that icon for
    its size and draws Yarn's current ball of yarn (public/icons/yarn.svg,
-   from yarnpkg.com) over it as a mask in the text colour. */
+   from yarnpkg.com) over it as a mask in the text color. */
 [data-has-hero] starlight-tabs .tab:nth-child(3) [role="tab"] svg {
   background-color: currentColor;
   mask: url("/icons/yarn.svg") center / contain no-repeat;
@@ -338,7 +338,7 @@ h1#_top {
   .sidebar-content > ul.starlight-sidebar-topics a:is(:hover, :focus-visible) {
     color: var(--sl-color-white);
   }
-  /* Each icon is centred under the logo's mark: its cell ends where the mark
+  /* Each icon is centered under the logo's mark: its cell ends where the mark
      does (the header's padding, then the mark's 2.5rem) and is padded as the
      header is, so the icon has the mark's width to sit in the middle of. No
      line beside it: the mark has none. The package fills the current and the
@@ -407,7 +407,7 @@ h1#_top {
     background: var(--ml-fading-line);
   }
 }
-/* A high-contrast mode drops the page's colours, and those lines with them. */
+/* A high-contrast mode drops the page's colors, and those lines with them. */
 @media (min-width: 50rem) and (forced-colors: active) {
   :root[data-has-sidebar] .content-panel + .content-panel {
     border-top: 1px solid;
@@ -505,7 +505,7 @@ h1#_top {
     var(--sl-color-gray-5) 35%
   );
 }
-/* Under the pointer a section's title changes colour and keeps its
+/* Under the pointer a section's title changes color and keeps its
    background: a tint from edge to edge would run past the ends of the lines
    above and below it. */
 .sidebar-content .top-level > li > details > summary:hover {
@@ -586,7 +586,7 @@ h1#_top {
   .sidebar-content > .starlight-sidebar-topics a:is(:hover, :focus-visible) {
     color: var(--sl-color-white);
   }
-  /* `:any-link` makes it stronger than the package's own colour. */
+  /* `:any-link` makes it stronger than the package's own color. */
   .sidebar-content
     > .starlight-sidebar-topics
     a.starlight-sidebar-topics-current:any-link {
@@ -616,7 +616,7 @@ h1#_top {
     margin-inline: calc(-1 * var(--sl-sidebar-pad-x));
     padding-inline: var(--sl-sidebar-pad-x);
   }
-  /* One centred row: Starlight pads the buttons' wrapper and not the theme
+  /* One centered row: Starlight pads the buttons' wrapper and not the theme
      switch, which then sits high. The padding below clears a phone's home
      bar. */
   .mobile-preferences {
@@ -661,7 +661,7 @@ h1#_top {
   stroke-linejoin: round;
 }
 /* In the mobile menu's bottom row they are solid and rounded: Playground, the
-   main one, in the accent colour, and Agents grey. */
+   main one, in the accent color, and Agents gray. */
 @media (max-width: 49.99rem) {
   .header-button {
     padding: 0.35rem 0.85rem;
@@ -919,7 +919,7 @@ site-search button[data-close-modal] {
   font-weight: 400;
 }
 /* The words that matched, as if marked with a highlighter: Starlight sets them
-   in bold only, in the same grey as the text around them. */
+   in bold only, in the same gray as the text around them. */
 #starlight__search mark {
   padding-inline: 0.15em;
   border-radius: 0.2em;
@@ -1229,9 +1229,9 @@ site-search .search-keys svg {
     height: var(--ml-icon);
   }
 
-  /* Everything to press is grey at rest and brighter under the pointer, on a
+  /* Everything to press is gray at rest and brighter under the pointer, on a
      tint that fills its box. Not the theme switch: under the pointer it only
-     shows the other theme's icon, in colour (ThemeSelect.astro). */
+     shows the other theme's icon, in color (ThemeSelect.astro). */
   header.header :is(button[data-open-modal], .header-button, .icon-link) {
     outline-offset: var(--sl-outline-offset-inside);
     background: none;
@@ -1245,7 +1245,7 @@ site-search .search-keys svg {
     color: var(--sl-color-white);
     background-color: var(--ml-tint);
   }
-  /* Playground, the main one, keeps the accent colour, hovered or not. */
+  /* Playground, the main one, keeps the accent color, hovered or not. */
   header.header .header-button.primary:any-link {
     color: var(--sl-color-text-accent);
   }
@@ -1310,7 +1310,7 @@ site-search .search-keys svg {
 }
 
 /* Sidebar badges (a manifest entry's `badge`, e.g. Beta): smaller than
-   Starlight's, in the body font, centred on the link's text with a little
+   Starlight's, in the body font, centered on the link's text with a little
    room after it, so they read as a tag on the link rather than a second
    label. */
 .sidebar-content a:has(> .sl-badge) {
@@ -1384,7 +1384,7 @@ mobile-starlight-toc details[open] .caret {
 
 /* Round arrow (RoundArrow.astro): a pink ring with an arrow in it, filled under
    the pointer. The ring grows and the button doesn't, so what is clicked stays
-   put. It has the page's colour behind it, to be read over text. */
+   put. It has the page's color behind it, to be read over text. */
 .round-arrow {
   position: relative;
   display: grid;

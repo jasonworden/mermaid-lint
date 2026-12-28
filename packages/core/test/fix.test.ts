@@ -535,9 +535,9 @@ describe('sequence link @ (via fixBlockBody)', () => {
   });
 });
 
-describe('a quadrant colour without # (via fixBlockBody)', () => {
+describe('a quadrant color without # (via fixBlockBody)', () => {
   it('is left alone: mermaid reads it', () => {
-    // A fix put the `#` in while mermaid 12, which dropped the colour, was
+    // A fix put the `#` in while mermaid 12, which dropped the color, was
     // supported (the removed rule `quadrant-color-without-hash`).
     const body =
       'quadrantChart\n  x-axis Low --> High\n  A: [0.3, 0.5] color: f00';

@@ -14,7 +14,7 @@ import { StyleGuide } from 'astro-lookbooklet';
 import { StarlightHead } from 'astro-lookbooklet/starlight/components';
 import ThemeSelect from '../components/ThemeSelect.astro';
 import { newIssue } from '../footer-links';
-import Colour from '../style-guide/Colour.astro';
+import Color from '../style-guide/Color.astro';
 import EveryChange from '../style-guide/EveryChange.astro';
 import Links from '../style-guide/Links.astro';
 import Shape from '../style-guide/Shape.astro';
@@ -22,7 +22,7 @@ import Type from '../style-guide/Type.astro';
 
 const title = 'Style guide';
 const description =
-  'The colours, links, type and shapes that mermaidlint.com is made of, in both themes.';
+  'The colors, links, type and shapes that mermaidlint.com is made of, in both themes.';
 const url = new URL('/style-guide/', Astro.site).href;
 const card = new URL('/og-card.png', Astro.site).href;
 // The same links as the header's icons (`social` in astro.config.ts).
@@ -60,7 +60,7 @@ const social = config.social || [];
       <Fragment slot="intro">
         <h1 class="sample-title" id="_top">{title}</h1>
         <p class="sample-lede">
-          The colours, links, type and shapes that mermaidlint.com is made of. Everything here is drawn
+          The colors, links, type and shapes that mermaidlint.com is made of. Everything here is drawn
           with the site’s own CSS, in both themes, and each contrast ratio is measured in your browser.
         </p>
         <p class="sample-lede">
@@ -68,7 +68,7 @@ const social = config.social || [];
             href="https://github.com/jasonworden/mermaid-lint/blob/main/docs-site/DESIGN.md"
             target="_blank"
             rel="noopener">DESIGN.md</a
-          >, and the logo and brand colours in the <a
+          >, and the logo and brand colors in the <a
             href="https://github.com/jasonworden/mermaid-lint/blob/main/brand/README.md"
             target="_blank"
             rel="noopener">brand guide</a
@@ -92,7 +92,7 @@ const social = config.social || [];
           ))}
         </ul>
       </div>
-      <Colour />
+      <Color />
       <Links />
       <Type />
       <Shape />

@@ -19,7 +19,7 @@
  * Headed links (`-->`, `==>`, `--x`) come first so they win at a given index,
  * but the headless ones (`---`, `===`, `-.-`) have to be here too: they are
  * real mermaid links, and without them `A[Start --- B` got its closer appended
- * at end of line, yielding `A[Start --- B]` — a single node labelled
+ * at end of line, yielding `A[Start --- B]` — a single node labeled
  * "Start --- B" that parses cleanly and means something the author never wrote.
  *
  * The headless runs require *three* characters, not two. A bare `--` or `==`
@@ -333,7 +333,7 @@ function closesAsymmetricShape(
 /**
  * The line with the missing closer inserted — before the first link if one
  * follows the opener, so `A[Start --> B` becomes `A[Start] --> B` rather than
- * a single node labelled "Start --> B".
+ * a single node labeled "Start --> B".
  *
  * Returns `undefined` rather than a broken guess when the repair is not a
  * single insertion: more than one opener is still unmatched (one `]` would

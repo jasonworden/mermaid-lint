@@ -85,7 +85,7 @@ export function ruleMessages(
  * took 507ms against a 500ms limit for a scan that takes 40ms on a laptop.
  * Both sizes are timed on the same machine in the same moment, so its speed
  * cancels out. Each time is the best of several runs, taken in turns, since
- * noise (a GC pause, a busy neighbour) only ever adds time.
+ * noise (a GC pause, a busy neighbor) only ever adds time.
  *
  * `input` builds the input outside the timing. Pick a `size` whose run takes
  * a few milliseconds, long enough to time and to dwarf any fixed cost.

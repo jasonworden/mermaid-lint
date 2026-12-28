@@ -5,10 +5,10 @@ It says which piece to use and why. The
 [style guide](https://mermaidlint.com/style-guide/) shows each one in both
 themes; change it with this file. The values are in
 [`src/styles/site.css`](src/styles/site.css), how each part is built is in
-[AGENTS.md](AGENTS.md), and the logo and brand colours are in
+[AGENTS.md](AGENTS.md), and the logo and brand colors are in
 [brand/README.md](../brand/README.md).
 
-## Colour
+## Color
 
 | Role | Token | Use it for |
 | --- | --- | --- |
@@ -22,34 +22,34 @@ themes; change it with this file. The values are in
 | Raised panel | `--sl-color-bg-nav` | Cards and the header |
 
 - **Pink means "you can click this", in both themes.** Links are in ink or the
-  text's colour at rest, and pink shows under the pointer. A page of coloured
+  text's color at rest, and pink shows under the pointer. A page of colored
   links has nothing that stands out, and mint is only 1.08:1 against the text
   around it, so it never marked a link by itself.
 - **The accent is structure:** mint on dark and rose on light. It says what is
-  selected and which button is the main one. In the light theme the link colour
+  selected and which button is the main one. In the light theme the link color
   and the accent are the same rose, so check a choice between the two in the
   dark theme.
-- **Use the tokens, never the hex:** each colour is readable on its own ground
+- **Use the tokens, never the hex:** each color is readable on its own ground
   only. `--sl-color-white` is Starlight's name for the ink, and is near-black in
   the light theme.
 - **Never set text in the accent if it is neither a button nor selected.** The
   wordmark's "lint" is the one exception.
 - **The logo's pink, amber and teal are for shapes**, never for text.
-- **The home page's footer has colours of its own**
+- **The home page's footer has colors of its own**
   ([`footer.css`](src/styles/footer.css)), because it is dark in both themes.
 
 ## Links
 
 | Kind | At rest | Pointer or keyboard focus | Where |
 | --- | --- | --- | --- |
-| In text | The text's colour, with a thin underline | The underline turns pink and thicker; the text does not change | In a sentence, a card's text or a short list |
+| In text | The text's color, with a thin underline | The underline turns pink and thicker; the text does not change | In a sentence, a card's text or a short list |
 | Title | Ink, with no underline | Pink, with no underline; a card's border turns pink too | A list of pages or posts, where every item is a link |
-| Onward | The text's colour, semibold, with a `→` | Pink | One link beside a section's heading, such as "All posts" |
-| Navigation | Grey; Playground alone is accent | Ink or pink, some with a tint | The header, sidebar and footers, and the boxes under a page's title (Copy page, View Markdown) |
+| Onward | The text's color, semibold, with a `→` | Pink | One link beside a section's heading, such as "All posts" |
+| Navigation | Gray; Playground alone is accent | Ink or pink, some with a tint | The header, sidebar and footers, and the boxes under a page's title (Copy page, View Markdown) |
 | Button | A pill | Per button | An action; one filled with the accent per group |
 | Back to top | A round arrow in a pink ring | The ring fills with pink | The corner of a page with a sidebar, once its title is out of view |
 
-- **A link in a sentence is always underlined.** Its colour does not mark it.
+- **A link in a sentence is always underlined.** Its color does not mark it.
 - **Never underline a title in a card.** The card is the sign that it is a
   link, and a heading's worth of underline is louder than the title.
 - **A title link needs another sign that it is a link**, such as an arrow or a
