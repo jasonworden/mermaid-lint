@@ -23,6 +23,8 @@ fixes and the layout in one run, and reports what is left to fix by hand. It tak
 selection (`--since`, `--changed`, paths, globs), `--strict`, `--quiet` and
 `--no-semantic`. Add `--diff` to print the layout change `fmt` would make,
 rather than just `would reformat`, so the CI log shows what to change.
+In a CI log it prints findings and a one-line summary, with no line per
+file, so it needs no `--quiet` (which would hide warnings too).
 `--format json` and `--format sarif` report the layout check too (see
 [GitHub code scanning](#github-code-scanning-sarif) below). See
 [cli.md](cli.md#check).
@@ -71,7 +73,7 @@ repository and pin a release tag:
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/jasonworden/mermaid-lint
-    rev: v0.86.2
+    rev: v0.86.3
     hooks:
       - id: mermaid-lint-check
 ```
@@ -105,7 +107,7 @@ Use one `fmt` hook, not both:
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/jasonworden/mermaid-lint
-    rev: v0.86.2
+    rev: v0.86.3
     hooks:
       - id: mermaid-lint
       - id: mermaid-lint-fmt # or mermaid-lint-fmt-write, to rewrite instead
@@ -124,7 +126,7 @@ repos:
         name: Validate Mermaid diagrams
         language: node
         entry: mermaid-lint
-        additional_dependencies: ['@mermaid-lint/cli@0.86.2']
+        additional_dependencies: ['@mermaid-lint/cli@0.86.3']
         files: \.(md|mdx|markdown|mdoc|markdoc|mmd|mermaid)$
 ```
 

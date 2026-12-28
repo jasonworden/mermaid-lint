@@ -217,15 +217,22 @@ describe('mermaid-lint CLI', () => {
     });
   });
 
-  it('--quiet suppresses per-file progress', () => {
+  // The test's child process writes to a pipe, as a CI log does. What a
+  // terminal gets is covered in progress.test.ts.
+  it('prints no per-file progress when stderr is not a terminal', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'mermaid-lint-'));
-    writeFileSync(
-      join(tmp, 'ok.md'),
-      '```mermaid\nflowchart LR\n  A-->B\n```\n',
+    const body = '```mermaid\nflowchart LR\n    A-->B\n```\n';
+    writeFileSync(join(tmp, 'ok.md'), body);
+    writeFileSync(join(tmp, 'also.md'), body);
+    const files = [join(tmp, 'ok.md'), join(tmp, 'also.md')];
+    const plain = run(files, tmp);
+    expect(plain.status).toBe(0);
+    expect(plain.stderr).toBe('checked 2 diagrams in 2 files — all valid\n');
+    expect(run(['--quiet', ...files], tmp).stderr).toBe(plain.stderr);
+    const check = run(['check', ...files], tmp);
+    expect(check.stderr).toBe(
+      'checked 2 diagrams in 2 files — all valid and formatted\n',
     );
-    const noisy = run([join(tmp, 'ok.md')], tmp);
-    const quiet = run(['--quiet', join(tmp, 'ok.md')], tmp);
-    expect(quiet.stderr.length).toBeLessThan(noisy.stderr.length);
   });
 
   it('expands glob patterns', () => {
@@ -270,7 +277,7 @@ describe('mermaid-lint CLI', () => {
     const r = run(['--format', 'json', join(tmp, 'ok.md')], tmp);
     expect(r.status).toBe(0);
     const json = JSON.parse(r.stdout);
-    expect(json.version).toBe('0.86.2');
+    expect(json.version).toBe('0.86.3');
     expect(json.files).toHaveLength(1);
     expect(json.files[0].diagrams[0].ok).toBe(true);
     expect(json.files[0].diagrams[0].type).toBe('flowchart');
@@ -523,7 +530,7 @@ describe('mermaid-lint CLI', () => {
     // An error-severity finding fails the run even though the diagram parses.
     expect(r.status).toBe(1);
     const json = JSON.parse(r.stdout);
-    expect(json.version).toBe('0.86.2');
+    expect(json.version).toBe('0.86.3');
     expect(json.files[0].diagrams[0].ok).toBe(true);
     expect(json.files[0].diagrams[0].warnings).toHaveLength(1);
     expect(json.files[0].diagrams[0].warnings[0].ruleId).toBe('duplicate-ids');
