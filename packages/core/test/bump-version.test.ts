@@ -88,6 +88,7 @@ describe('scripts/bump-version.mjs', () => {
       'packages/cli/package.json',
       'packages/core/package.json',
       'packages/eslint/package.json',
+      'packages/mermaid-lint/package.json',
       'packages/cli/test/cli.test.ts',
       '.pre-commit-hooks.yaml',
       'docs/ci-and-precommit.md',

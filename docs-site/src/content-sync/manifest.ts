@@ -167,4 +167,5 @@ export const EXCLUDED_SOURCES: string[] = [
   'docs/integrations/README.md',
   'docs/integrations/AGENTS.md',
   'packages/cli/README.md',
+  'packages/mermaid-lint/README.md',
 ];

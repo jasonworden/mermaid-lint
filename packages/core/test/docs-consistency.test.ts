@@ -28,6 +28,9 @@ type PackageInfo = {
 
 type MarkdownRow = Record<string, string>;
 
+/** On npm: the `@mermaid-lint/*` packages and `mermaid-lint`, not the extension. */
+const isPublished = (pkg: PackageInfo) => pkg.manifest.private !== true;
+
 /**
  * Packages published as an npm prerelease of the lockstep version
  * (`<base>-<tag>.N`) under the dist-tag `<tag>`, never as `latest`. N is 0 on
@@ -273,12 +276,8 @@ describe('docs consistency', () => {
     expect(actual).toEqual(expected);
   });
 
-  it('keeps public @mermaid-lint package versions in lockstep', () => {
-    const publicPackages = packages.filter(
-      (pkg) =>
-        pkg.manifest.name.startsWith('@mermaid-lint/') &&
-        pkg.manifest.private !== true,
-    );
+  it("keeps every npm package's version in lockstep", () => {
+    const publicPackages = packages.filter(isPublished);
     const stable = publicPackages.filter(
       (pkg) => !(pkg.manifest.name in PRERELEASE_PACKAGES),
     );
@@ -316,14 +315,10 @@ describe('docs consistency', () => {
   // and the manifests its "Inspect release state" step reads (which also
   // give the names and versions it checks npm for). A package missing from
   // either is never released, or is published without being checked.
-  it('lists every public @mermaid-lint package in release.yml', () => {
+  it('lists every npm package in release.yml', () => {
     const release = readRepoFile('.github/workflows/release.yml');
     const lists = `${releaseList(release, 'stable')}${releaseList(release, 'prereleases')}`;
-    const publicPackages = packages.filter(
-      (pkg) =>
-        pkg.manifest.name.startsWith('@mermaid-lint/') &&
-        pkg.manifest.private !== true,
-    );
+    const publicPackages = packages.filter(isPublished);
 
     for (const pkg of publicPackages) {
       expect(release, pkg.manifestPath).toContain(`- '${pkg.manifestPath}'`);
@@ -338,11 +333,7 @@ describe('docs consistency', () => {
     const release = readRepoFile('.github/workflows/release.yml');
     const stable = releaseList(release, 'stable');
     const prereleases = releaseList(release, 'prereleases');
-    const publicPackages = packages.filter(
-      (pkg) =>
-        pkg.manifest.name.startsWith('@mermaid-lint/') &&
-        pkg.manifest.private !== true,
-    );
+    const publicPackages = packages.filter(isPublished);
 
     for (const pkg of publicPackages) {
       const tag = PRERELEASE_PACKAGES[pkg.manifest.name];
@@ -461,12 +452,8 @@ describe('docs consistency', () => {
   // npm trusted publishing checks the published manifest's `repository.url`
   // against the repository in the workflow's OIDC token, and provenance does
   // the same. A package without it cannot be published from release.yml.
-  it('points every public @mermaid-lint package at this repository', () => {
-    const publicPackages = packages.filter(
-      (pkg) =>
-        pkg.manifest.name.startsWith('@mermaid-lint/') &&
-        pkg.manifest.private !== true,
-    );
+  it('points every npm package at this repository', () => {
+    const publicPackages = packages.filter(isPublished);
 
     expect(publicPackages.length).toBeGreaterThan(0);
     for (const pkg of publicPackages) {
@@ -480,12 +467,8 @@ describe('docs consistency', () => {
 
   // npm shows `homepage` as the package's Homepage link, and falls back to
   // the repository's README without one.
-  it('points every public @mermaid-lint package at mermaidlint.com', () => {
-    const publicPackages = packages.filter(
-      (pkg) =>
-        pkg.manifest.name.startsWith('@mermaid-lint/') &&
-        pkg.manifest.private !== true,
-    );
+  it('points every npm package at mermaidlint.com', () => {
+    const publicPackages = packages.filter(isPublished);
 
     expect(publicPackages.length).toBeGreaterThan(0);
     for (const pkg of publicPackages) {

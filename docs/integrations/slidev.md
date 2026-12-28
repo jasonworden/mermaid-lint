@@ -43,6 +43,7 @@ flowchart TD
 If your deck lives in one entry file, this can be enough:
 
 ```bash
+npm install --save-dev mermaid-lint
 npx mermaid-lint slides.md
 ```
 

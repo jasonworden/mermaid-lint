@@ -33,6 +33,7 @@ const NOT_IN_EXTENSION = [
   'jest',
   'markdownlint',
   'mcp',
+  'mermaid-lint',
   'prettier',
   'remark',
   'textlint',
@@ -98,7 +99,7 @@ export function scope(paths, lts) {
     windows: !docsOnly,
     // The extension bundles its own source and loads core.
     e2e: !every((path) => isDocs(path) || inPackages(path, NOT_IN_EXTENSION)),
-    // The job packs core and the CLI and runs the CLI.
+    // The job packs core, the CLI and mermaid-lint, and runs the CLI.
     pm: !every((path) => isDocs(path) || inPackages(path, NOT_PACKED)),
     // The playground is the docs site plus core's browser entry. A package's
     // README is a page of the site, so it counts as the site.

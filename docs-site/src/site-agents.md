@@ -10,7 +10,7 @@ diagram.
   tools, the matching commands, and their limits.
 - **MCP server:** `npx -y @mermaid-lint/mcp`, over stdio. It runs on the user's
   machine. [Setup](https://mermaidlint.com/docs/integrations/mcp.md).
-- **Command line:** `npx @mermaid-lint/cli check <file>`.
+- **Command line:** `npx mermaid-lint check <file>`.
 
 ## Read the docs
 
@@ -40,7 +40,7 @@ diagram.
   mermaid's own warnings, covered by
   [mermaid-warnings](https://mermaidlint.com/rules/mermaid-warnings.md).
 - **The docs describe the latest release.** If the user's version is older,
-  trust `npx @mermaid-lint/cli --help` in their project over a page here.
+  trust `npx mermaid-lint --help` in their project over a page here.
 
 ## Where to start
 

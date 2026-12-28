@@ -28,10 +28,15 @@ Catches real syntax errors as you type — here the [VS Code extension](packages
 ## Quick start
 
 ```bash
+npm install --save-dev mermaid-lint
 npx mermaid-lint            # validate every Mermaid block in your git-tracked Markdown
 ```
 
-No install, no config. mermaid-lint discovers your `.md` / `.mdx` / `.markdown` / `.mdoc` / `.markdoc` / `.mmd` / `.mermaid` files, validates every ` ```mermaid ` block, and reports the precise line and column of any error:
+Installing it pins the version in your lockfile, so CI and your machine run the
+same one. To try it first, `npx mermaid-lint` also works with nothing installed.
+([`@mermaid-lint/cli`](packages/cli) is the same tool under its longer name.)
+
+There is nothing to configure. mermaid-lint discovers your `.md` / `.mdx` / `.markdown` / `.mdoc` / `.markdoc` / `.mmd` / `.mermaid` files, validates every ` ```mermaid ` block, and reports the precise line and column of any error:
 
 ```text
 docs/architecture.md:42:5: error: sequence message is missing a colon (sequenceDiagram)
@@ -66,7 +71,8 @@ and [textlint](packages/textlint/README.md) all gain Mermaid validation via a me
 
 | Package | Published | Description |
 |---|---|---|
-| [`@mermaid-lint/cli`](packages/cli) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/cli.svg)](https://www.npmjs.com/package/@mermaid-lint/cli) | Command-line runner |
+| [`mermaid-lint`](packages/mermaid-lint) | [![npm](https://img.shields.io/npm/v/mermaid-lint.svg)](https://www.npmjs.com/package/mermaid-lint) | The command-line runner, under its short name |
+| [`@mermaid-lint/cli`](packages/cli) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/cli.svg)](https://www.npmjs.com/package/@mermaid-lint/cli) | The command-line runner itself; `mermaid-lint` runs it |
 | [`@mermaid-lint/remark`](packages/remark) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/remark.svg)](https://www.npmjs.com/package/@mermaid-lint/remark) | remark-lint plugin |
 | [`@mermaid-lint/markdownlint`](packages/markdownlint) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/markdownlint.svg)](https://www.npmjs.com/package/@mermaid-lint/markdownlint) | markdownlint async custom rule |
 | [`@mermaid-lint/textlint`](packages/textlint) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/textlint.svg)](https://www.npmjs.com/package/@mermaid-lint/textlint) | textlint rule (async) |
@@ -78,8 +84,8 @@ and [textlint](packages/textlint/README.md) all gain Mermaid validation via a me
 | [`@mermaid-lint/core`](packages/core) | [![npm](https://img.shields.io/npm/v/@mermaid-lint/core.svg)](https://www.npmjs.com/package/@mermaid-lint/core) | Core utilities (extract, validate, discover) — [API docs](https://mermaidlint.com/api/) |
 | [`mermaid-lint-vscode`](packages/vscode) | [![VS Code Marketplace](https://img.shields.io/badge/Marketplace-VS%20Code-007ACC?logo=visualstudiocode)](https://marketplace.visualstudio.com/items?itemName=mermaid-lint.mermaid-lint-vscode) [![Open VSX](https://img.shields.io/open-vsx/v/mermaid-lint/mermaid-lint-vscode.svg?label=Open%20VSX)](https://open-vsx.org/extension/mermaid-lint/mermaid-lint-vscode) | VS Code extension — live squiggles in Markdown (`.md`, `.markdown`) blocks + standalone `.mmd` files |
 
-> **Versioning note:** the published `@mermaid-lint/*` npm packages move in
-> lockstep and share one version. `mermaid-lint-vscode` does **not** mirror that
+> **Versioning note:** `mermaid-lint` and the published `@mermaid-lint/*` npm
+> packages move in lockstep and share one version. `mermaid-lint-vscode` does **not** mirror that
 > numbering: it is versioned independently, may skip npm package version
 > numbers, and may ship a newer published `@mermaid-lint/core` without renaming
 > itself to match. See [`packages/vscode/PUBLISHING.md`](packages/vscode/PUBLISHING.md).
@@ -126,8 +132,8 @@ For a selective project arc instead of a full changelog, see
 
 ### Beyond JavaScript projects
 
-mermaid-lint only requires Node.js ≥22.12 and runs via `npx`, so it works in any
-project regardless of language. See [docs/ci-and-precommit.md](docs/ci-and-precommit.md)
+mermaid-lint only requires Node.js ≥22.12, and `npx` runs it with no
+`package.json`, so it works in any project regardless of language. See [docs/ci-and-precommit.md](docs/ci-and-precommit.md)
 for Python/Go/Rust recipes, pre-commit hooks (`pre-commit`, husky + lint-staged),
 and CI usage.
 

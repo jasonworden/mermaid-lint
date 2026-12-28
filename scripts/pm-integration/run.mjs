@@ -10,6 +10,10 @@
 // that each installed @mermaid-lint/core is the packed build of this checkout,
 // not the registry release with the same version number.
 //
+// Each leg then swaps @mermaid-lint/cli for the `mermaid-lint` package, the
+// CLI's short name, and checks the same again: only that package's own bin
+// can be running.
+//
 //   npm       flat node_modules: the CLI runs and reports the project's
 //             mermaid.
 //   pnpm      isolated node_modules: as npm; then, with mermaid dropped from
@@ -19,7 +23,7 @@
 //             the project's mermaid; a CLI run outside the PnP runtime must
 //             exit 2 and say to run it through yarn.
 //
-// Run `pnpm -r build` first: core and cli are packed from their dist with
+// Run `pnpm -r build` first: core, cli and mermaid-lint are packed with
 // `pnpm pack`, which rewrites `workspace:*` to real versions. Installing needs
 // the network. Every file it writes goes under os.tmpdir().
 //
@@ -121,14 +125,23 @@ function pack(pkg) {
   must('pnpm', ['pack', '--pack-destination', tarballs], {
     cwd: join(ROOT, 'packages', pkg),
   });
+  // @mermaid-lint/cli packs as mermaid-lint-cli-1.2.3.tgz, mermaid-lint as
+  // mermaid-lint-1.2.3.tgz.
+  const prefix = pkg === 'mermaid-lint' ? pkg : `mermaid-lint-${pkg}`;
   const file = readdirSync(tarballs).find((f) =>
-    f.startsWith(`mermaid-lint-${pkg}-`),
+    new RegExp(`^${prefix}-\\d`).test(f),
   );
   if (!file) throw new Failure(`pnpm pack wrote no tarball for ${pkg}`);
   return `file:../tarballs/${file}`;
 }
 
-function writeManifest({ withMermaid }) {
+/**
+ * @param {object} options
+ * @param {boolean} options.withMermaid Whether the project depends on mermaid.
+ * @param {boolean} [options.shortName] Depend on `mermaid-lint` alone, not on
+ *   @mermaid-lint/cli and core.
+ */
+function writeManifest({ withMermaid, shortName = false }) {
   const manifest = JSON.parse(
     readFileSync(join(FIXTURE, 'package.json'), 'utf8'),
   );
@@ -137,11 +150,18 @@ function writeManifest({ withMermaid }) {
   }
   // JSON.stringify drops an undefined entry.
   if (!withMermaid) manifest.dependencies.mermaid = undefined;
-  manifest.dependencies['@mermaid-lint/cli'] = specs.cli;
-  manifest.dependencies['@mermaid-lint/core'] = specs.core;
-  // The packed cli depends on core by version; point that at the tarball too,
-  // never at whatever the registry holds under the same number.
-  const pin = { '@mermaid-lint/core': specs.core };
+  if (shortName) {
+    manifest.dependencies['mermaid-lint'] = specs.short;
+  } else {
+    manifest.dependencies['@mermaid-lint/cli'] = specs.cli;
+    manifest.dependencies['@mermaid-lint/core'] = specs.core;
+  }
+  // The packed packages depend on each other by version; point those at the
+  // tarballs too, never at whatever the registry holds under the same number.
+  const pin = {
+    '@mermaid-lint/cli': specs.cli,
+    '@mermaid-lint/core': specs.core,
+  };
   if (manager === 'npm') manifest.overrides = pin;
   if (manager === 'yarn-pnp') manifest.resolutions = pin;
   writeFileSync(
@@ -310,14 +330,28 @@ let yarnBin;
 
 function main() {
   mkdirSync(tarballs);
-  specs = { core: pack('core'), cli: pack('cli') };
+  specs = {
+    core: pack('core'),
+    cli: pack('cli'),
+    short: pack('mermaid-lint'),
+  };
   cpSync(FIXTURE, project, { recursive: true });
   writeManifest({ withMermaid: true });
 
   if (manager === 'npm') {
-    install('npm', ['install', '--no-audit', '--no-fund']);
+    const npmInstall = ['install', '--no-audit', '--no-fund'];
+    const exec = { cmd: 'npm', args: ['exec', '--no', '--'] };
+    install('npm', npmInstall);
     expectPackedCore();
-    expectProjectMermaid({ cmd: 'npm', args: ['exec', '--no', '--'] });
+    expectProjectMermaid(exec);
+
+    // From nothing: npm would keep the first install's bin link otherwise.
+    rmSync(join(project, 'node_modules'), { recursive: true });
+    rmSync(join(project, 'package-lock.json'));
+    writeManifest({ withMermaid: true, shortName: true });
+    install('npm', npmInstall);
+    expectPackedCore();
+    expectProjectMermaid(exec);
     return;
   }
 
@@ -333,6 +367,7 @@ function main() {
         'nodeLinker: isolated',
         'shamefullyHoist: false',
         'overrides:',
+        `  '@mermaid-lint/cli': '${specs.cli}'`,
         `  '@mermaid-lint/core': '${specs.core}'`,
         '',
       ].join('\n'),
@@ -340,6 +375,14 @@ function main() {
     const pnpmInstall = ['install', '--no-frozen-lockfile'];
     const exec = { cmd: 'pnpm', args: ['exec'] };
     install('pnpm', pnpmInstall);
+    expectPackedCore();
+    expectProjectMermaid(exec);
+
+    writeManifest({ withMermaid: true, shortName: true });
+    install('pnpm', pnpmInstall);
+    if (existsSync(join(project, 'node_modules/@mermaid-lint/cli'))) {
+      throw new Failure('pnpm left @mermaid-lint/cli after it was dropped');
+    }
     expectPackedCore();
     expectProjectMermaid(exec);
 
@@ -382,6 +425,11 @@ function main() {
   if (!existsSync(join(project, '.pnp.cjs'))) {
     throw new Failure('yarn install wrote no .pnp.cjs');
   }
+  expectPackedCore();
+  expectProjectMermaid({ cmd: process.execPath, args: [yarn] });
+
+  writeManifest({ withMermaid: true, shortName: true });
+  install(process.execPath, [yarn, 'install'], { env });
   expectPackedCore();
   expectProjectMermaid({ cmd: process.execPath, args: [yarn] });
 
