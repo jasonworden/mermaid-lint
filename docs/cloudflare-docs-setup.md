@@ -88,13 +88,18 @@ before those pages go live. To turn it on:
    The Free plan has one such rule per zone. It stops a flood before it
    reaches the Worker, where even a refused request counts against the
    account's daily limit (see [Limits](#limits)).
-3. **Let CI's token deploy it.** Give the `CLOUDFLARE_API_TOKEN` secret's token
-   the Workers **Editor** role, scoped to the `mermaidlint-docs-mcp` Worker, so
-   it cannot change the account's other Workers. (A token that also creates
-   the Worker or changes its domain needs Workers **Admin** and
-   **Workers Routes: Edit** on the zone.)
+3. **Let CI's token deploy it.** The `CLOUDFLARE_API_TOKEN` secret's token
+   needs two policies: **Pages: Edit** on the account, and Workers **Editor**
+   on **Specified Workers**, `mermaidlint-docs-mcp` alone, so it cannot change
+   the account's other Workers. Only an account API token (Manage account →
+   Account API tokens) can be limited to one Worker; a user API token cannot.
 4. **Set the variable**, in GitHub → repo Settings → Secrets and variables →
    Actions → Variables: `DOCS_MCP_DEPLOY` = `true`.
+
+CI uploads a new version of the Worker and sends all traffic to it. It does not
+run `wrangler deploy`, which also checks the custom domain and so fails without
+access to the zone. After changing `routes` in `docs-mcp/wrangler.jsonc`, deploy
+by hand as in step 1.
 
 To check it, search the live server:
 

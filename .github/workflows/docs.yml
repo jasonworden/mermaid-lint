@@ -70,6 +70,12 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/docs-mcp-upload.ndjson
+        # Not `wrangler deploy`: that also checks the Worker's custom domain,
+        # which needs access to the zone. These two only replace the code, so
+        # the token can stay limited to this one Worker.
         run: |
           pnpm docs-mcp:build
-          pnpm dlx wrangler@4.99.0 deploy --config docs-mcp/wrangler.jsonc
+          pnpm dlx wrangler@4.99.0 versions upload --config docs-mcp/wrangler.jsonc
+          version="$(jq -er 'select(.type == "version-upload").version_id' "${WRANGLER_OUTPUT_FILE_PATH}")"
+          pnpm dlx wrangler@4.99.0 versions deploy "${version}@100%" --yes --config docs-mcp/wrangler.jsonc
