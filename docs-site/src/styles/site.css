@@ -376,23 +376,48 @@ h1#_top {
     color: var(--sl-color-text-accent);
   }
 }
-/* The line under a page's title runs to the right edge of the page's column and
-   fades out to the left. Starlight's is solid as far as the sidebar, where it
-   would end against the side of the current tab. */
+/* The line under a page's title and the one over the small footer run to the
+   right edge of the page's column and fade out to the left. Starlight's is
+   solid as far as the sidebar, where it would end against the side of the
+   current tab. */
+:root {
+  --ml-fading-line: linear-gradient(
+      to right,
+      transparent,
+      var(--sl-color-hairline) 50%
+    )
+    top / 100% 1px no-repeat;
+}
 @media (min-width: 50rem) {
   :root[data-has-sidebar] .content-panel + .content-panel {
+    /* The footer's line is as wide as this. */
+    position: relative;
     border-top: 0;
-    background: linear-gradient(
-        to right,
-        transparent,
-        var(--sl-color-hairline) 50%
-      )
-      top / 100% 1px no-repeat;
+    background: var(--ml-fading-line);
+  }
+  /* The footer is in the text's column, narrower than the page's, so its line
+     is a box of its own. With no `top` it stays where the footer starts; the
+     margin takes it back over the footer's padding. */
+  :root[data-has-sidebar] .site-credits {
+    border-top: 0;
+  }
+  :root[data-has-sidebar] .site-credits::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    height: 1px;
+    margin-top: calc(-1 * var(--credits-pad));
+    background: var(--ml-fading-line);
   }
 }
-/* A high-contrast mode drops the page's colours, and that line with them. */
+/* A high-contrast mode drops the page's colours, and those lines with them. */
 @media (min-width: 50rem) and (forced-colors: active) {
   :root[data-has-sidebar] .content-panel + .content-panel {
+    border-top: 1px solid;
+    background: none;
+  }
+  :root[data-has-sidebar] .site-credits::before {
+    height: 0;
     border-top: 1px solid;
     background: none;
   }
