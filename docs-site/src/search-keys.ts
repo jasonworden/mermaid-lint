@@ -220,12 +220,13 @@ function searchKeys(dialog: HTMLDialogElement): void {
     more = undefined;
     light(stop);
   });
-  // Keeps focus in the field, also on a press between two rows.
+  // Keeps focus in the field, also on a press between two rows, or on the line
+  // of keys.
   dialog.addEventListener('mousedown', (event) => {
     const target = event.target as Element;
     if (
       event.button === 0 &&
-      target.closest(`.pagefind-ui__results, ${MORE}`)
+      target.closest(`.pagefind-ui__results, ${MORE}, .search-keys`)
     ) {
       event.preventDefault();
     }
@@ -235,6 +236,10 @@ function searchKeys(dialog: HTMLDialogElement): void {
   if (keys instanceof Element) {
     line = keys;
     dialog.querySelector('.dialog-frame')?.append(line);
+    // Starlight tidies up on the dialog's close event, however it closes.
+    keys
+      .querySelector('.search-close')
+      ?.addEventListener('click', () => dialog.close());
   }
   // Pagefind draws once the browser is idle, and again at each search: a search
   // started during another only changes the line's text. Attributes aren't

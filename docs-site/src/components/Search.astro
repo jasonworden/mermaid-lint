@@ -8,7 +8,8 @@
 // Until something is typed, the dialog lists a few pages to start from. The
 // dialog is Starlight's and has no slot, so a script moves the list into it.
 // The arrow keys move through the results (../search-keys.ts), and a line at
-// the bottom says so. Its template also names the list of results.
+// the bottom says so, ending in an Esc button that closes the dialog. Its
+// template also names the list of results.
 import { Icon } from '@astrojs/starlight/components';
 import Default from '@astrojs/starlight/components/Search.astro';
 
@@ -75,8 +76,8 @@ const startPages = [
 
 <!-- The arrows are drawn: as characters, a font puts them off center. -->
 <template id="search-keys" data-results="Results">
-  <p class="search-keys" aria-hidden="true">
-    <span>
+  <div class="search-keys">
+    <span aria-hidden="true">
       <span>
         <kbd>
           <svg
@@ -107,7 +108,7 @@ const startPages = [
       </span>
       to move
     </span>
-    <span>
+    <span aria-hidden="true">
       <kbd>
         <svg
           viewBox="0 0 24 24"
@@ -123,7 +124,11 @@ const startPages = [
       </kbd>
       to open
     </span>
-  </p>
+    <button type="button" class="search-close">
+      <kbd>Esc</kbd>
+      to close
+    </button>
+  </div>
 </template>
 
 <script>

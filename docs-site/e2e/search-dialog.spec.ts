@@ -438,44 +438,188 @@ test('⌘-click opens a result in a new tab', async ({ page, context }) => {
   await expect(page).toHaveURL('/docs/getting-started/');
 });
 
-test('the keys are named only with results, a mouse and room', async ({
-  page,
-}) => {
+const escKey = (page: Page) =>
+  page.getByRole('button', { name: 'Esc to close' });
+/** The hints for the arrow keys and Enter. */
+const moving = (page: Page) => hints(page).locator('[aria-hidden="true"]');
+/** Every button to see that closes the dialog. */
+const closers = (page: Page) =>
+  page
+    .locator('site-search dialog')
+    .getByRole('button', { name: /^(Cancel|Esc to close)$/ });
+
+async function open(page: Page) {
   await page.goto('/docs/getting-started/');
   await expect(field(page)).toBeAttached();
   await page.locator('button[data-open-modal]').click();
-  await expect(hints(page)).toBeAttached();
-  await expect(hints(page)).toBeHidden();
+}
+
+/** Types a search that finds nothing. */
+async function findNothing(page: Page) {
   await field(page).fill('qqqqzzzz');
-  await expect(page.locator('.pagefind-ui__message')).toContainText('qqqqzzzz');
-  await expect(hints(page)).toBeHidden();
+  await expect(page.locator('.pagefind-ui__message')).toHaveText(
+    /No results for qqqqzzzz$/,
+  );
+}
+
+test('the line of keys is the bottom row, whatever the search', async ({
+  page,
+}) => {
+  await open(page);
+  // Where Esc is, from the dialog's end and bottom.
+  const place = async () => {
+    const frame = await boxOf(page.locator('.dialog-frame'));
+    const esc = await boxOf(escKey(page));
+    const line = await boxOf(hints(page));
+    expect(line.y + line.height).toBeCloseTo(frame.y + frame.height, 0);
+    return [
+      frame.x + frame.width - (esc.x + esc.width),
+      frame.y + frame.height - (esc.y + esc.height),
+    ].map(Math.round);
+  };
+  const before = await place();
+  // The button's own padding reaches into the dialog's, so its words don't.
+  expect(before[0]).toBeCloseTo(24 - 6, 0);
+  for (const hint of await moving(page).all()) await expect(hint).toBeVisible();
 
   await field(page).fill('config');
   await drawn(page, 'config');
-  await expect(hints(page)).toBeVisible();
-  // The keys are drawn, so only the words are text.
-  await expect(hints(page)).toHaveText('to move to open', {
-    useInnerText: true,
-  });
-  await expect(hints(page)).toHaveAttribute('aria-hidden', 'true');
-  // Each key is in a small box.
-  await expect(hints(page).locator('kbd')).toHaveCount(3);
-  await expect(hints(page).locator('kbd').first()).not.toHaveCSS(
-    'background-color',
-    'rgba(0, 0, 0, 0)',
-  );
-  // The dialog's bottom row, which stays put while the results scroll.
-  const frame = await boxOf(page.locator('.dialog-frame'));
+  expect(await place()).toEqual(before);
+  for (const hint of await moving(page).all()) await expect(hint).toBeVisible();
+  // It stays put while the results scroll.
   const row = await boxOf(hints(page));
-  expect(row.y + row.height).toBeCloseTo(frame.y + frame.height, 0);
   await page.locator('.pagefind-ui__button').scrollIntoViewIfNeeded();
   expect(await boxOf(hints(page))).toEqual(row);
 
-  await page.setViewportSize({ width: 375, height: 812 });
-  await expect(hints(page)).toBeHidden();
-  await page.setViewportSize({ width: 1280, height: 400 });
-  await expect(hints(page)).toBeHidden();
+  await findNothing(page);
+  expect(await place()).toEqual(before);
+  await expect(moving(page)).toHaveCount(2);
+  for (const hint of await moving(page).all()) await expect(hint).toBeHidden();
 });
+
+test('there is nothing to move through while a search runs', async ({
+  page,
+}) => {
+  await open(page);
+  const release = await hold(page);
+  await field(page).fill('config');
+  await expect(page.locator('.pagefind-ui__message')).toContainText('config');
+  await expect(escKey(page)).toBeVisible();
+  for (const hint of await moving(page).all()) await expect(hint).toBeHidden();
+  release();
+  await drawn(page, 'config');
+  for (const hint of await moving(page).all()) await expect(hint).toBeVisible();
+});
+
+test('Esc in the line closes the dialog and gives focus back', async ({
+  page,
+}) => {
+  await search(page);
+  await drawn(page, 'config');
+  const esc = escKey(page);
+  await expect(esc).toHaveAttribute('type', 'button');
+  const box = await boxOf(esc);
+  expect(box.height).toBeGreaterThanOrEqual(24);
+  const key = await boxOf(esc.locator('kbd'));
+  expect(key.height).toBe(22);
+  expect(key.width).toBeGreaterThanOrEqual(key.height);
+  // In the site's font, not a browser's for keys.
+  const font = (el: Element) => getComputedStyle(el).fontFamily;
+  expect(await esc.locator('kbd').evaluate(font)).toBe(
+    await esc.evaluate(font),
+  );
+  await esc.click();
+  await expect(page.locator('site-search dialog')).toBeHidden();
+  await expect(page.locator('button[data-open-modal]')).toBeFocused();
+  await expect(page.locator('body')).not.toHaveAttribute(
+    'data-search-modal-open',
+  );
+});
+
+test('pressing on the line of keys keeps focus in the field', async ({
+  page,
+}) => {
+  await search(page);
+  await drawn(page, 'config');
+  await moving(page).first().click();
+  await page.keyboard.type('s');
+  await expect(field(page)).toHaveValue('configs');
+  // And on its blank part.
+  const line = await boxOf(hints(page));
+  const esc = await boxOf(escKey(page));
+  await page.mouse.click(esc.x - 40, line.y + line.height / 2);
+  await page.keyboard.type('x');
+  await expect(field(page)).toHaveValue('configsx');
+});
+
+test('Tab reaches Esc after the results, with a ring', async ({ page }) => {
+  await search(page);
+  await drawn(page, 'config');
+  // The field, the clear button, then past the results.
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('Tab');
+    if (await escKey(page).evaluate((el) => el === document.activeElement)) {
+      break;
+    }
+  }
+  await expect(escKey(page)).toBeFocused();
+  await expect(escKey(page)).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('site-search dialog')).toBeHidden();
+});
+
+for (const { name, viewport, touch, line } of [
+  { name: 'a desktop', viewport: { width: 1280, height: 800 }, line: true },
+  {
+    name: 'a narrow desktop',
+    viewport: { width: 700, height: 600 },
+    line: true,
+  },
+  { name: 'a narrow window', viewport: { width: 375, height: 812 } },
+  { name: 'a short wide window', viewport: { width: 1280, height: 400 } },
+  { name: 'a short window', viewport: { width: 1000, height: 320 } },
+  { name: 'a phone', viewport: { width: 375, height: 812 }, touch: true },
+  {
+    name: 'a wide touch screen',
+    viewport: { width: 1280, height: 800 },
+    touch: true,
+  },
+]) {
+  test(`${name} has exactly one button that closes the dialog`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport,
+      hasTouch: !!touch,
+      isMobile: !!touch,
+    });
+    const page = await context.newPage();
+    await open(page);
+    const one = async () => {
+      await expect(closers(page)).toHaveCount(1);
+      await expect(closers(page)).toHaveText(line ? /to close/ : 'Cancel');
+      await expect(closers(page)).toBeInViewport({ ratio: 1 });
+      await expect(hints(page).filter({ visible: true })).toHaveCount(
+        line ? 1 : 0,
+      );
+    };
+    await one();
+    await field(page).fill('config');
+    await drawn(page, 'config');
+    await one();
+    // Clear and close don't overlap.
+    const clear = await boxOf(page.locator('.pagefind-ui__search-clear'));
+    const close = await boxOf(closers(page));
+    expect(
+      clear.x + clear.width <= close.x || close.y >= clear.y + clear.height,
+    ).toBe(true);
+    await findNothing(page);
+    await one();
+    await closers(page).click();
+    await expect(page.locator('site-search dialog')).toBeHidden();
+    await context.close();
+  });
+}
 
 test('the keys and their words are evenly spaced', async ({ page }) => {
   await search(page);
@@ -677,7 +821,7 @@ test('each arrow is drawn in the middle of its square key', async ({
 }) => {
   await search(page);
   await drawn(page, 'config');
-  const keys = await hints(page)
+  const keys = await moving(page)
     .locator('kbd')
     .evaluateAll((all) =>
       all.map((key) => {
@@ -773,6 +917,9 @@ for (const theme of ['light', 'dark'] as const) {
     expect((await axe()).violations).toEqual([]);
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('ArrowUp');
+    expect((await axe()).violations).toEqual([]);
+    // With no results.
+    await findNothing(page);
     expect((await axe()).violations).toEqual([]);
     // And before a search.
     await page.locator('.pagefind-ui__search-clear').click();
