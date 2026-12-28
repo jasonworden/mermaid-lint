@@ -1046,7 +1046,7 @@ site-search .search-start li:focus-within {
   background: none;
   color: var(--sl-color-gray-2);
 }
-#starlight__search .pagefind-ui__button[aria-selected="true"] {
+#starlight__search .pagefind-ui__button[role="option"][aria-selected="true"] {
   outline: 1px solid transparent;
   outline-offset: -1px;
   background-color: var(--sl-color-accent-low);

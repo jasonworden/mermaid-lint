@@ -1,5 +1,5 @@
 ---
-// Starlight's Search (0.43.2) with two additions. On a page with no
+// Starlight's Search (0.43.2) with a few additions. On a page with no
 // sidebar (the home page, the playground, the 404 page) nothing in the header
 // led to the docs, so a Docs button follows the search, first in the row of the
 // header's other buttons and styled like them (.header-button in site.css).
@@ -8,7 +8,7 @@
 // Until something is typed, the dialog lists a few pages to start from. The
 // dialog is Starlight's and has no slot, so a script moves the list into it.
 // The arrow keys move through the results (../search-keys.ts), and a line at
-// the bottom says so.
+// the bottom says so. Its template also names the list of results.
 import { Icon } from '@astrojs/starlight/components';
 import Default from '@astrojs/starlight/components/Search.astro';
 
@@ -73,7 +73,7 @@ const startPages = [
   </nav>
 </template>
 
-<template id="search-keys">
+<template id="search-keys" data-results="Results">
   <p class="search-keys" aria-hidden="true">
     <span><span><kbd>↑</kbd><kbd>↓</kbd></span>to move</span>
     <span><kbd>↵</kbd>to open</span>

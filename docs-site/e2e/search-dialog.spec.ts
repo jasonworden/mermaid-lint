@@ -154,8 +154,8 @@ const hints = (page: Page) => page.locator('site-search .search-keys');
 
 /** Until the results are those of this search, each with its link drawn. */
 async function drawn(page: Page, term: string) {
-  await expect(page.locator('.pagefind-ui__message')).toContainText(
-    `for ${term}`,
+  await expect(page.locator('.pagefind-ui__message')).toHaveText(
+    new RegExp(`for ${term}$`),
   );
   await expect(page.locator('.pagefind-ui__result-link').first()).toBeVisible();
   await expect(page.locator('.pagefind-ui__result:not(:has(a))')).toHaveCount(
@@ -299,7 +299,6 @@ test('Enter before the results arrive opens the first once they do', async ({
   await expect(page).toHaveURL(href);
 });
 
-// "config" is still in the old results' message after letters are deleted.
 test('Enter after deleting letters waits for the new results', async ({
   page,
 }) => {
@@ -509,6 +508,167 @@ test('the keys and their words are evenly spaced', async ({ page }) => {
   // The line above the row is one of the pixels.
   expect(up.y - line.y).toBeCloseTo(13, 0);
   expect(line.y + line.height - (up.y + up.height)).toBeCloseTo(12, 0);
+});
+
+// The old count line has the new text in it: "37 results for config".
+test('Enter never opens a result of an older search', async ({ page }) => {
+  await search(page);
+  const href = await topResult(page, 'result');
+  await field(page).fill('config');
+  await drawn(page, 'config');
+  await field(page).fill('result');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(href);
+});
+
+test('Enter opens a result after a letter is deleted', async ({ page }) => {
+  await search(page);
+  await field(page).fill('results');
+  await drawn(page, 'results');
+  await page.keyboard.press('Backspace');
+  await drawn(page, 'result');
+  const href = await options(page).first().getAttribute('href');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(href ?? 'no href');
+});
+
+test('Enter waits for a search started while a slow one runs', async ({
+  page,
+  context,
+}) => {
+  const other = await context.newPage();
+  await search(other);
+  const href = await topResult(other, 'sarif');
+  await other.close();
+
+  await page.goto('/docs/getting-started/');
+  await expect(field(page)).toBeAttached();
+  await page.locator('button[data-open-modal]').click();
+  const release = await hold(page);
+  const message = page.locator('.pagefind-ui__message');
+  await field(page).fill('config');
+  await expect(message).toContainText('config');
+  await field(page).fill('sarif');
+  await expect(message).toContainText('sarif');
+  await page.keyboard.press('Enter');
+  release();
+  await expect(page).toHaveURL(href);
+});
+
+test('a waiting Enter is dropped once focus leaves the field', async ({
+  page,
+}) => {
+  await page.goto('/docs/getting-started/');
+  await expect(field(page)).toBeAttached();
+  await page.locator('button[data-open-modal]').click();
+  const release = await hold(page);
+  await field(page).fill('sarif');
+  await expect(page.locator('.pagefind-ui__message')).toContainText('sarif');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(field(page)).not.toBeFocused();
+  release();
+  await drawn(page, 'sarif');
+  await expect(page).toHaveURL('/docs/getting-started/');
+});
+
+// Safari ends a composition with an Enter that isn't marked as composing.
+test('an Enter that ends an input method composition opens nothing', async ({
+  page,
+}) => {
+  await search(page);
+  await drawn(page, 'config');
+  await field(page).dispatchEvent('keydown', { key: 'Enter', keyCode: 229 });
+  await expect(page.locator('site-search dialog')).toBeVisible();
+  await expect(page).toHaveURL('/docs/getting-started/');
+});
+
+test('"Load more results" keeps its tint under the pointer', async ({
+  page,
+}) => {
+  await search(page);
+  await drawn(page, 'config');
+  const more = page.locator('.pagefind-ui__button');
+  await page.keyboard.press('ArrowUp');
+  // Past the color's transition.
+  await more.evaluate((el) => {
+    el.style.transition = 'none';
+  });
+  const color = () =>
+    more.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const tint = await color();
+  expect(tint).not.toBe('rgba(0, 0, 0, 0)');
+  await more.hover();
+  await expect(more).toHaveAttribute('aria-selected', 'true');
+  expect(await color()).toBe(tint);
+});
+
+type Spot = { spot: { x: number; y: number } };
+
+// WebKit sends pointermove when rows scroll under a mouse at rest.
+test('a pointermove that did not move leaves the highlight', async ({
+  page,
+}) => {
+  await page.goto('/docs/getting-started/');
+  await expect(field(page)).toBeAttached();
+  // The mouse comes to rest before the dialog opens over it.
+  await page.evaluate(() => {
+    document.addEventListener('pointermove', (event) => {
+      (window as unknown as Spot).spot = {
+        x: event.screenX,
+        y: event.screenY,
+      };
+    });
+  });
+  await page.mouse.move(5, 5);
+  const at = await page.evaluate(() => (window as unknown as Spot).spot);
+  await page.keyboard.press('Control+k');
+  await field(page).fill('config');
+  await drawn(page, 'config');
+  await expectLit(page, 0);
+  // The same place on the screen, now over a row.
+  const move = (by: number) =>
+    options(page)
+      .nth(3)
+      .evaluate(
+        (el, [x, y]) => {
+          el.dispatchEvent(
+            new PointerEvent('pointermove', {
+              bubbles: true,
+              pointerType: 'mouse',
+              screenX: x,
+              screenY: y,
+            }),
+          );
+        },
+        [at.x + by, at.y],
+      );
+  await move(0);
+  await expectLit(page, 0);
+  await move(1);
+  await expectLit(page, 3);
+});
+
+test('the keys are the last row, after the pages to start from', async ({
+  page,
+}) => {
+  await page.goto('/docs/getting-started/');
+  await expect(page.locator('.search-start')).toBeAttached();
+  await expect(page.locator('.dialog-frame > :last-child')).toHaveClass(
+    'search-keys',
+  );
+});
+
+test('the list is named by the template, for a copy to translate', async ({
+  page,
+}) => {
+  await search(page);
+  await drawn(page, 'config');
+  const name = await page
+    .locator('template#search-keys')
+    .getAttribute('data-results');
+  expect(name).toBe('Results');
+  await expect(page.getByRole('listbox', { name: name ?? '' })).toBeVisible();
 });
 
 test('without a mouse, search is as it was', async ({ browser }) => {

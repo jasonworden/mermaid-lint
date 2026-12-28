@@ -26,18 +26,29 @@ function searchKeys(dialog: HTMLDialogElement): void {
   // Where the results asked for with "Load more results" start.
   let more: number | undefined;
   let ids = 0;
-  // What the field has held, to tell an older search's results by.
-  const typed = new Set<string>();
+  // What the field held when the last search started, and the line that showed
+  // it running.
+  let searched: string | undefined;
+  let running: string | undefined;
+  // Where the mouse last was on the screen.
+  let pointer = '';
+  const hints = document.querySelector<HTMLTemplateElement>('#search-keys');
+  let line: Element | null = null;
+
+  // Pagefind waits for a pause in the typing, then searches for what the field
+  // holds, and shows a line with no list until the results are in. Its wording
+  // is no help: "37 results for config" has "result" in it.
+  function noteSearch(): void {
+    const message = dialog.querySelector('.pagefind-ui__message');
+    const now = list() ? undefined : message?.textContent;
+    if (now && now !== running) searched = field()?.value.trim();
+    running = now ?? undefined;
+  }
 
   /** Whether the results drawn are for the text in the field. */
   function current(): boolean {
     const text = field()?.value.trim();
-    const said = dialog.querySelector('.pagefind-ui__message')?.textContent;
-    if (!text || !said?.includes(text)) return false;
-    // "config" also has "conf" in it, after letters are deleted.
-    return ![...typed].some(
-      (old) => old !== text && old.includes(text) && said.includes(old),
-    );
+    return !!text && searched === text;
   }
 
   function light(stop: HTMLElement | undefined, reveal = false): void {
@@ -72,6 +83,9 @@ function searchKeys(dialog: HTMLDialogElement): void {
 
   /** Redoes the roles and the highlight, after Pagefind draws. */
   function update(): void {
+    // The keys are the last row, whatever else is added to the dialog.
+    if (line?.nextElementSibling) line.parentElement?.append(line);
+    noteSearch();
     const input = field();
     if (!input) return;
     const results = list();
@@ -82,7 +96,8 @@ function searchKeys(dialog: HTMLDialogElement): void {
     if (results) {
       results.id = 'search-results';
       results.setAttribute('role', 'listbox');
-      results.setAttribute('aria-label', 'Results');
+      const name = hints?.dataset.results;
+      if (name) results.setAttribute('aria-label', name);
       input.setAttribute('aria-controls', results.id);
       for (const each of results.querySelectorAll(`:not(${RESULT})`)) {
         each.setAttribute('role', 'none');
@@ -141,10 +156,10 @@ function searchKeys(dialog: HTMLDialogElement): void {
   }
 
   dialog.addEventListener('keydown', (event) => {
-    // An input method uses these keys too.
-    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) {
-      return;
-    }
+    // An input method uses these keys too. Safari sends the Enter that ends a
+    // composition after it, and only the old key code tells.
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     const step = ({ ArrowDown: 1, ArrowUp: -1 } as const)[
       event.key as 'ArrowDown' | 'ArrowUp'
     ];
@@ -153,8 +168,6 @@ function searchKeys(dialog: HTMLDialogElement): void {
       event.preventDefault();
       field()?.focus();
       move(step);
-    } else if (event.key === 'Escape') {
-      waiting = false;
     } else if (event.key === 'Enter' && event.target === field()) {
       event.preventDefault();
       if (current() && lit) lit.click();
@@ -167,11 +180,13 @@ function searchKeys(dialog: HTMLDialogElement): void {
     () => {
       waiting = false;
       more = undefined;
-      const text = field()?.value.trim();
-      if (text) typed.add(text);
     },
     true,
   );
+  // Whoever has gone elsewhere isn't waiting to be taken to a result.
+  dialog.addEventListener('focusout', (event) => {
+    if (event.target === field()) waiting = false;
+  });
   dialog.addEventListener('close', () => {
     waiting = false;
   });
@@ -192,11 +207,16 @@ function searchKeys(dialog: HTMLDialogElement): void {
     },
     true,
   );
-  // Only when the pointer moves, not when the list scrolls under it.
-  dialog.addEventListener('pointermove', (event) => {
+  // Only when the mouse moves. WebKit also sends pointermove when rows scroll
+  // under one at rest, so the place on the screen is compared, from before the
+  // dialog opened too.
+  document.addEventListener('pointermove', (event) => {
     if (event.pointerType !== 'mouse') return;
+    const at = `${event.screenX},${event.screenY}`;
+    if (at === pointer) return;
+    pointer = at;
     const stop = (event.target as Element).closest<HTMLElement>(STOP);
-    if (!stop || stop === lit) return;
+    if (!dialog.open || !stop || stop === lit || !dialog.contains(stop)) return;
     more = undefined;
     light(stop);
   });
@@ -211,17 +231,18 @@ function searchKeys(dialog: HTMLDialogElement): void {
     }
   });
 
-  const hints = document.querySelector<HTMLTemplateElement>('#search-keys');
-  if (hints) {
-    dialog
-      .querySelector('.dialog-frame')
-      ?.append(hints.content.cloneNode(true));
+  const keys = hints?.content.firstElementChild?.cloneNode(true);
+  if (keys instanceof Element) {
+    line = keys;
+    dialog.querySelector('.dialog-frame')?.append(line);
   }
-  // Pagefind draws once the browser is idle, and again at each search. Only
-  // elements are watched, so the attributes set here don't set it off.
+  // Pagefind draws once the browser is idle, and again at each search: a search
+  // started during another only changes the line's text. Attributes aren't
+  // watched, so the ones set here don't set it off.
   new MutationObserver(update).observe(dialog, {
     childList: true,
     subtree: true,
+    characterData: true,
   });
   update();
 }
