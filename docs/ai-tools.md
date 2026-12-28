@@ -2,7 +2,8 @@
 
 mermaid-lint works with AI coding agents in four ways: an agent can set it
 up in a repository, lint the diagrams it writes, search these docs, and read
-them as plain text.
+them as plain text. Two [agent skills](https://agentskills.io) cover the first
+two.
 
 ## Have an agent add mermaid-lint to a repository
 
@@ -28,6 +29,16 @@ claude mcp add mermaid-lint -- npx -y @mermaid-lint/mcp
 
 The [MCP server page](../packages/mcp/README.md#setup) has the setup for
 Cursor, VS Code and other clients.
+
+To tell an agent when to check a diagram and how, give it the
+[`skills/mermaid-lint`](https://github.com/jasonworden/mermaid-lint/tree/main/skills/mermaid-lint) skill. It
+covers the MCP tools and the matching commands, so it works with either. Copy
+the folder into your agent's skills directory, or download its one file. For
+Claude Code, in the project:
+
+```bash
+curl -fsSL --create-dirs -o .claude/skills/mermaid-lint/SKILL.md https://mermaidlint.com/skill.md
+```
 
 ## Search these docs from an AI tool
 
@@ -87,6 +98,8 @@ The site publishes its pages as plain text, following the
 | File | What it holds |
 |---|---|
 | [`/llms.txt`](https://mermaidlint.com/llms.txt) | The index: what mermaid-lint is, where to start, links to the files below, and every page's Markdown version. |
+| [`/AGENTS.md`](https://mermaidlint.com/AGENTS.md) | How an agent should use this site: what to read for which question, and what to lint with. |
+| [`/skill.md`](https://mermaidlint.com/skill.md) | The skill above: how to check, fix and format a diagram. |
 | [`/llms-full.txt`](https://mermaidlint.com/llms-full.txt) | Every page: these docs, every rule and the core API reference. |
 | [`/llms-small.txt`](https://mermaidlint.com/llms-small.txt) | These docs and the rules, without notes, tips or the API reference, for a small context window. |
 | [`/_llms-txt/docs.txt`](https://mermaidlint.com/_llms-txt/docs.txt) | These docs only: setup, the CLI, integrations and concepts. |
@@ -99,9 +112,9 @@ URL with `.md` in place of the last slash: this page's is
 title copies that text, and **View as Markdown** opens it.
 
 Give an agent `/llms.txt` and let it pick, or paste the one page or file the
-task needs. Each response from the site also carries a
-`Link: </llms.txt>; rel="llms-txt"` header, so a tool that fetches any page
-can find the index.
+task needs. Each response from the site also carries a `Link` header that names
+`/llms.txt`, `/AGENTS.md` and `/skill.md`, so a tool that fetches any page can
+find them.
 
 A question box on this site is planned.
 [Issue #408](https://github.com/jasonworden/mermaid-lint/issues/408) tracks

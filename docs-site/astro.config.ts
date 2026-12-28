@@ -18,7 +18,7 @@ import { SIDEBAR_CURRENT_SCRIPT } from './src/sidebar-current.js';
 
 const site = 'https://mermaidlint.com';
 
-const LLMS_TXT_DETAILS = `Every diagram in these files is its \`mermaid\` source. To lint diagrams from an agent rather than read about it, use the MCP server: \`claude mcp add mermaid-lint -- npx -y @mermaid-lint/mcp\`. To search these docs from an agent instead of loading them, use the docs MCP server: \`claude mcp add --transport http mermaid-lint-docs https://mcp.mermaidlint.com/mcp\`.
+const LLMS_TXT_DETAILS = `Every diagram in these files is its \`mermaid\` source. To lint diagrams from an agent rather than read about it, use the MCP server: \`claude mcp add mermaid-lint -- npx -y @mermaid-lint/mcp\`. How to use it, and the matching commands, are in [skill.md](${site}/skill.md); how to use this site is in [AGENTS.md](${site}/AGENTS.md). To search these docs from an agent instead of loading them, use the docs MCP server: \`claude mcp add --transport http mermaid-lint-docs https://mcp.mermaidlint.com/mcp\`.
 
 Start here:
 

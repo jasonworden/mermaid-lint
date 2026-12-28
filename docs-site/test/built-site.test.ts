@@ -12,6 +12,8 @@ import { SIDEBAR_CURRENT_SCRIPT } from '../src/sidebar-current';
 const dist = fileURLToPath(new URL('../dist', import.meta.url));
 const built = existsSync(dist);
 const siteHost = 'mermaidlint.com';
+/** Markdown files at the root that are not a page's Markdown version. */
+const agentFiles = ['AGENTS.md', 'skill.md'];
 
 function htmlFiles(): string[] {
   return readdirSync(dist, { recursive: true })
@@ -643,17 +645,70 @@ describe('AI discovery', () => {
     },
   );
 
-  it.skipIf(!built)('points every response at /llms.txt', () => {
+  it.skipIf(!built)('points every response at the files for agents', () => {
     expect(readFileSync(join(dist, '_headers'), 'utf8')).toBe(
       [
         '/*',
-        '  Link: </llms.txt>; rel="llms-txt"',
+        '  Link: </llms.txt>; rel="llms-txt", </AGENTS.md>; rel="agents-md", </skill.md>; rel="skill-md"',
         // A Markdown page names the page it is a copy of, for search engines.
         '/*.md',
         '  Link: <https://mermaidlint.com/:splat/>; rel="canonical"',
+        // `! Link` drops what the rules above set: there is no /skill/ page.
+        '# Not copies of a page, so they name no canonical one.',
+        '/AGENTS.md',
+        '  ! Link',
+        '  Link: </llms.txt>; rel="llms-txt", </skill.md>; rel="skill-md"',
+        '/skill.md',
+        '  ! Link',
+        '  Link: </llms.txt>; rel="llms-txt", </AGENTS.md>; rel="agents-md"',
         '',
       ].join('\n'),
     );
+  });
+});
+
+describe('Files for agents', () => {
+  const read = (file: string) => readFileSync(join(dist, file), 'utf8');
+  const repo = (file: string) =>
+    readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8').replaceAll(
+      '\r\n',
+      '\n',
+    );
+
+  it.skipIf(!built)('serves the skill and the agent guide unchanged', () => {
+    expect(read('skill.md')).toBe(repo('skills/mermaid-lint/SKILL.md'));
+    expect(read('AGENTS.md')).toBe(repo('docs-site/src/site-agents.md'));
+  });
+
+  it.skipIf(!built)('are linked from llms.txt and the AI tools page', () => {
+    const page = read('docs/ai-tools/index.html');
+    for (const file of agentFiles) {
+      expect(read('llms.txt')).toContain(`(https://${siteHost}/${file})`);
+      expect(page).toContain(`href="/${file}"`);
+    }
+  });
+
+  it.skipIf(!built)('link only to files the site has', () => {
+    for (const file of agentFiles) {
+      const links = [
+        ...read(file).matchAll(/https:\/\/mermaidlint\.com(\/[^)>#\s`]*)/g),
+      ].map(([, path = '']) => path);
+      expect(links.length, file).toBeGreaterThan(3);
+      for (const path of links) {
+        const target = path.endsWith('/') ? `${path}index.html` : path;
+        expect(existsSync(join(dist, target)), `${file}: ${path}`).toBe(true);
+      }
+    }
+  });
+
+  it('names the tools the docs MCP server has', () => {
+    const named = repo('docs-site/src/site-agents.md').match(
+      /`[a-z]+_[a-z_]+`/g,
+    );
+    const server = repo('docs-mcp/src/server.ts');
+    const tools = [...server.matchAll(/^ {2}([a-z_]+): tool\($/gm)];
+    expect(tools.length).toBeGreaterThan(0);
+    expect(named?.sort()).toEqual(tools.map(([, t]) => `\`${t}\``).sort());
   });
 });
 
@@ -668,6 +723,8 @@ describe('Markdown pages', () => {
       .map((p) => String(p).replaceAll('\\', '/'))
       .filter((p) => p.endsWith(extension))
       .sort();
+  const markdownPages = () =>
+    filesIn(dist, '.md').filter((file) => !agentFiles.includes(file));
   const read = (file: string) => readFileSync(join(dist, file), 'utf8');
   const fences = (markdown: string) =>
     markdown.match(/^ *```mermaid\n[\s\S]*?^ *```$/gm) ?? [];
@@ -698,7 +755,7 @@ describe('Markdown pages', () => {
         'playground/index.html',
         'style-guide/index.html',
       ]);
-      expect(filesIn(dist, '.md')).toEqual(expected.sort());
+      expect(markdownPages()).toEqual(expected.sort());
     },
   );
 
@@ -717,7 +774,7 @@ describe('Markdown pages', () => {
   it.skipIf(!built)('links only to files the site has, by absolute URL', () => {
     const broken: string[] = [];
     let links = 0;
-    for (const file of filesIn(dist, '.md')) {
+    for (const file of markdownPages()) {
       const prose = read(file).replace(/^ *(`{3,})[\s\S]*?^ *\1$/gm, '');
       for (const [, url = ''] of prose.matchAll(
         // Inline links, definitions, and raw HTML's links and images.
@@ -743,6 +800,6 @@ describe('Markdown pages', () => {
         /^- \[[^\]]+\]\(https:\/\/mermaidlint\.com\/([^)]+\.md)\)/gm,
       ),
     ].map(([, path]) => path);
-    expect(listed.sort()).toEqual(filesIn(dist, '.md'));
+    expect(listed.sort()).toEqual(markdownPages());
   });
 });
