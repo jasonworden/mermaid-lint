@@ -109,8 +109,8 @@ importers:
         specifier: 7.5.0
         version: 7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
       astro-lookbooklet:
-        specifier: 0.6.0
-        version: 0.6.0(@astrojs/starlight@0.43.2(@astrojs/markdown-remark@7.4.0)(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(typescript@6.0.3))(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        specifier: 0.7.0
+        version: 0.7.0(@astrojs/starlight@0.43.2(@astrojs/markdown-remark@7.4.0)(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(typescript@6.0.3))(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       codemirror:
         specifier: 6.0.2
         version: 6.0.2
@@ -3541,8 +3541,8 @@ packages:
     peerDependencies:
       astro: ^4.0.0-beta || ^5.0.0-beta || ^3.3.0 || ^6.0.0-beta || ^7.0.0
 
-  astro-lookbooklet@0.6.0:
-    resolution: {integrity: sha512-GJ1RLptXvn8bQ5G/sdMNr2DKtHo84NIgrMXVZG7cZ/3DRaEZLfggeW22pgjw4duYqqgrLlP1mREdWQM+cqmKRw==}
+  astro-lookbooklet@0.7.0:
+    resolution: {integrity: sha512-SMjJJ6xo5I0NsnsC6+aInfYpnJtxok5j5igsrJMl9BJFcOcfw6BzpNrQvuRuypcu8Gwe0flJDPwKpYzkJjq2vw==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
       '@astrojs/starlight': '>=0.43.0'
@@ -10064,7 +10064,7 @@ snapshots:
       rehype-expressive-code: 0.44.4
       url-extras: 0.1.0
 
-  astro-lookbooklet@0.6.0(@astrojs/starlight@0.43.2(@astrojs/markdown-remark@7.4.0)(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(typescript@6.0.3))(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
+  astro-lookbooklet@0.7.0(@astrojs/starlight@0.43.2(@astrojs/markdown-remark@7.4.0)(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(typescript@6.0.3))(astro@7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
     dependencies:
       astro: 7.5.0(@astrojs/markdown-remark@7.4.0)(@azure/identity@4.14.1)(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
       postcss: 8.5.35

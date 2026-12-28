@@ -1,66 +1,85 @@
 ---
 // DESIGN.md's Colour section.
-import { Group, Story } from 'astro-lookbooklet';
+import { Group, Palette, type PaletteGroup, Story } from 'astro-lookbooklet';
 import FooterTree from '../components/FooterTree.astro';
 import Swatches from './Swatches.astro';
 
 const raised = '--sl-color-bg-nav';
 
-const roles = [
+const roles: PaletteGroup[] = [
   {
-    name: 'Link',
-    token: '--ml-color-link',
-    use: 'What a link takes under the pointer or with keyboard focus, and its focus ring.',
-    min: 4.5,
+    title: 'Links and what is selected',
+    colors: [
+      {
+        name: 'Link',
+        token: '--ml-color-link',
+        as: 'text',
+        level: 'AA',
+        use: 'What a link takes under the pointer or with keyboard focus, and its focus ring.',
+      },
+      {
+        name: 'Accent',
+        token: '--sl-color-text-accent',
+        on: '--sl-color-text-invert',
+        level: 'AA',
+        use: 'The selected tab or row, the main button’s fill under its label, and the header’s Playground.',
+      },
+    ],
   },
   {
-    name: 'Accent',
-    token: '--sl-color-text-accent',
-    use: 'The selected tab or row, the main button’s fill, and the header’s Playground.',
-    min: 4.5,
+    title: 'Text',
+    colors: [
+      {
+        name: 'Ink',
+        token: '--sl-color-white',
+        as: 'text',
+        level: 'AA',
+        use: 'Headings, and a link’s title where the accent would be too much.',
+      },
+      {
+        name: 'Text',
+        token: '--sl-color-text',
+        as: 'text',
+        level: 'AA',
+        use: 'Running text.',
+      },
+      {
+        name: 'Quiet',
+        token: '--sl-color-gray-3',
+        as: 'text',
+        level: 'AA',
+        use: 'Descriptions and captions.',
+      },
+      {
+        name: 'Quiet, on a raised panel',
+        token: '--ml-color-quiet-on-nav',
+        as: 'text',
+        level: 'AA',
+        ground: raised,
+        use: 'The same, on a card or the header.',
+      },
+    ],
   },
   {
-    name: 'Text on the accent',
-    token: '--sl-color-text-invert',
-    use: 'The main button’s label.',
-    bg: '--sl-color-text-accent',
-    min: 4.5,
+    title: 'Lines and grounds',
+    colors: [
+      {
+        name: 'Hairline',
+        token: '--sl-color-hairline',
+        as: 'text',
+        level: 'Decorative',
+        use: 'Lines between sections, borders of cards and panes.',
+      },
+      {
+        name: 'Control',
+        token: '--ml-color-control',
+        as: 'text',
+        level: 'Graphics',
+        use: 'The edge of a field, a switch or an outlined button.',
+      },
+      { name: 'Raised panel', token: raised, use: 'Cards and the header.' },
+    ],
   },
-  {
-    name: 'Ink',
-    token: '--sl-color-white',
-    use: 'Headings, and a link’s title where the accent would be too much.',
-    min: 4.5,
-  },
-  { name: 'Text', token: '--sl-color-text', use: 'Running text.', min: 4.5 },
-  {
-    name: 'Quiet',
-    token: '--sl-color-gray-3',
-    use: 'Descriptions and captions.',
-    min: 4.5,
-  },
-  {
-    name: 'Quiet, on a raised panel',
-    token: '--ml-color-quiet-on-nav',
-    use: 'The same, on a card or the header.',
-    bg: raised,
-    min: 4.5,
-  },
-  {
-    name: 'Hairline',
-    token: '--sl-color-hairline',
-    use: 'Lines between sections, borders of cards and panes.',
-    min: 1,
-    level: 'Decorative',
-  },
-  {
-    name: 'Control',
-    token: '--ml-color-control',
-    use: 'The edge of a field, a switch or an outlined button.',
-    min: 3,
-    level: 'Graphics',
-  },
-  { name: 'Raised panel', token: raised, use: 'Cards and the header.' },
 ];
 
 const logo = [
@@ -85,37 +104,40 @@ const logo = [
 ];
 
 const water = '--water-surface';
-const footer = [
+const footer: PaletteGroup[] = [
   {
-    name: 'Ink',
-    token: '--footer-ink',
-    use: 'Names and links.',
-    bg: water,
-    min: 4.5,
+    colors: [
+      {
+        name: 'Ink',
+        token: '--footer-ink',
+        as: 'text',
+        level: 'AA',
+        use: 'Names and links.',
+      },
+      {
+        name: 'Quiet',
+        token: '--footer-muted',
+        as: 'text',
+        level: 'AA',
+        use: 'The licence and credits.',
+      },
+      {
+        name: 'Lines',
+        token: '--footer-line',
+        as: 'text',
+        level: 'AA',
+        use: 'The trees and their labels.',
+      },
+      {
+        name: 'Lit line',
+        token: '--footer-pink',
+        as: 'text',
+        level: 'Graphics',
+        use: 'The path to the link under the pointer.',
+      },
+      { name: 'Water', token: water, use: 'The ground, at its surface.' },
+    ],
   },
-  {
-    name: 'Quiet',
-    token: '--footer-muted',
-    use: 'The licence and credits.',
-    bg: water,
-    min: 4.5,
-  },
-  {
-    name: 'Lines',
-    token: '--footer-line',
-    use: 'The trees and their labels.',
-    bg: water,
-    min: 4.5,
-  },
-  {
-    name: 'Lit line',
-    token: '--footer-pink',
-    use: 'The path to the link under the pointer.',
-    bg: water,
-    min: 3,
-    level: 'Graphics',
-  },
-  { name: 'Water', token: water, use: 'The ground, at its surface.' },
 ];
 ---
 
@@ -147,17 +169,18 @@ const footer = [
     </ul>
   </Story>
 
-  <Story title="Roles">
+  <Story title="Roles" plain>
     <p slot="note">
-      Select a hex value to copy it, or a badge for what it means. Each badge is measured on the
-      ground that the colour is used on. <code>--sl-color-white</code> is Starlight’s name for the ink,
-      and is near-black in the light theme.
+      Each number is measured on the ground that the colour is used on. <code>--sl-color-white</code>
+      is Starlight’s name for the ink, and is near-black in the light theme.
     </p>
-    <Swatches swatches={roles} />
+    <Palette groups={roles} label="Roles" />
   </Story>
 
   <Story title="Logo colours">
-    <p slot="note">For shapes, never for text. They are the same in both themes.</p>
+    <p slot="note">
+      For shapes, never for text. They are the same in both themes. Select a hex value to copy it.
+    </p>
     <div class="sample-stack">
       <img src="/favicon.svg" alt="The mermaid-lint logo" width="96" height="96" />
       <Swatches swatches={logo} />
@@ -172,6 +195,8 @@ const footer = [
     <div class="site-footer sample-footer">
       <div class="footer-column"><FooterTree /></div>
     </div>
-    <Swatches swatches={footer} class="site-footer sample-footer-tokens" />
+    <div class="site-footer sample-footer-tokens">
+      <Palette groups={footer} label="Footer colours" ground={water} />
+    </div>
   </Story>
 </Group>

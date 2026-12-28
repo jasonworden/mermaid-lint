@@ -1,48 +1,49 @@
 ---
 // DESIGN.md's "Every change" section: what to check, whatever changed.
 import { LinkButton } from '@astrojs/starlight/components';
-import { Group, Story } from 'astro-lookbooklet';
+import { Group, Palette, type PaletteGroup, Story } from 'astro-lookbooklet';
 import ButtonRow from '../components/ButtonRow.astro';
-import Swatches from './Swatches.astro';
 
 const raised = '--sl-color-bg-nav';
-const pairs = [
+const pairs: PaletteGroup[] = [
   {
-    name: 'Ink',
-    token: '--sl-color-white',
-    use: 'Text on a raised panel.',
-    bg: raised,
-    min: 4.5,
-  },
-  {
-    name: 'Text',
-    token: '--sl-color-text',
-    use: 'Text on a raised panel.',
-    bg: raised,
-    min: 4.5,
-  },
-  {
-    name: 'Link',
-    token: '--ml-color-link',
-    use: 'A link under the pointer, on a raised panel.',
-    bg: raised,
-    min: 4.5,
-  },
-  {
-    name: 'Control',
-    token: '--ml-color-control',
-    use: 'The edge of a control on a raised panel.',
-    bg: raised,
-    min: 3,
-    level: 'Graphics',
-  },
-  {
-    name: 'Icon',
-    token: '--sl-color-gray-2',
-    use: 'An icon in the header.',
-    bg: raised,
-    min: 3,
-    level: 'Graphics',
+    colors: [
+      {
+        name: 'Ink',
+        token: '--sl-color-white',
+        as: 'text',
+        level: 'AA',
+        use: 'Headings.',
+      },
+      {
+        name: 'Text',
+        token: '--sl-color-text',
+        as: 'text',
+        level: 'AA',
+        use: 'Running text.',
+      },
+      {
+        name: 'Link',
+        token: '--ml-color-link',
+        as: 'text',
+        level: 'AA',
+        use: 'A link under the pointer.',
+      },
+      {
+        name: 'Control',
+        token: '--ml-color-control',
+        as: 'text',
+        level: 'Graphics',
+        use: 'The edge of a control.',
+      },
+      {
+        name: 'Icon',
+        token: '--sl-color-gray-2',
+        as: 'text',
+        level: 'Graphics',
+        use: 'An icon in the header.',
+      },
+    ],
   },
 ];
 ---
@@ -64,12 +65,12 @@ const pairs = [
     </div>
   </Story>
 
-  <Story title="Contrast">
+  <Story title="Contrast" plain>
     <p slot="note">
       Text is at least 4.5:1 against its ground. Icons that carry meaning and the edges of controls are
       3:1. These are on a raised panel; <a href="#roles">Roles</a> has the page’s own ground.
     </p>
-    <Swatches swatches={pairs} />
+    <Palette groups={pairs} label="On a raised panel" ground={raised} />
   </Story>
 
   <Story title="Before you merge" plain>

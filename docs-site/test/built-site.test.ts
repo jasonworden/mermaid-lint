@@ -478,7 +478,7 @@ describe('style guide', () => {
     const tokens = colour.match(/--(?:sl|ml)-[\w-]+/g) ?? [];
     expect(tokens.length).toBeGreaterThan(5);
     for (const token of tokens)
-      expect(html.includes(`data-hex="${token}"`), token).toBe(true);
+      expect(html.includes(`data-hex-text="${token}"`), token).toBe(true);
   });
 
   it.skipIf(!built)("has a story for each kind in DESIGN.md's links", () => {

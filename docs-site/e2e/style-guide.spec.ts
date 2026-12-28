@@ -62,8 +62,14 @@ for (const theme of THEMES) {
     page,
   }) => {
     await open(page, '/style-guide/', theme);
-    const light = await coloursOf(page, '.sg-panel[data-theme="light"]');
-    const dark = await coloursOf(page, '.sg-panel[data-theme="dark"]');
+    // A story's panel, not a palette's cell: a token that a theme lacks is read as the text
+    // colour around it, and a palette's heading cell has a quieter one than the page.
+    const story = ':not(.sg-palette-cell)';
+    const light = await coloursOf(
+      page,
+      `.sg-panel[data-theme="light"]${story}`,
+    );
+    const dark = await coloursOf(page, `.sg-panel[data-theme="dark"]${story}`);
     expect(differing(light, dark).length).toBeGreaterThan(20);
 
     // What a page that is all one theme has on :root.
@@ -79,10 +85,11 @@ for (const theme of THEMES) {
     page,
   }) => {
     await open(page, '/style-guide/', theme);
-    const badges = page.locator('.sg-badge');
-    expect(await badges.count()).toBeGreaterThan(20);
-    await expect(page.locator('.sg-badge:not([data-pass])')).toHaveCount(0);
-    await expect(page.locator('.sg-badge[data-pass="false"]')).toHaveCount(0);
+    // A badge, or a number in a palette.
+    const measured = ':is(.sg-badge, .sg-ratio)';
+    expect(await page.locator(measured).count()).toBeGreaterThan(20);
+    await expect(page.locator(`${measured}:not([data-pass])`)).toHaveCount(0);
+    await expect(page.locator(`${measured}[data-pass="false"]`)).toHaveCount(0);
   });
 }
 
