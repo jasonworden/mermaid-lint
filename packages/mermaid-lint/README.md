@@ -7,6 +7,8 @@ fails your build instead of reaching a reader. It also fixes and formats them.
 
 **[Full docs and examples →](https://mermaidlint.com)**
 
+[![@mermaid-lint/cli downloads](https://img.shields.io/npm/dm/@mermaid-lint/cli?label=%40mermaid-lint%2Fcli%20downloads)](https://www.npmjs.com/package/@mermaid-lint/cli)
+
 ## Install
 
 ```bash
