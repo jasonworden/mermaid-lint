@@ -1019,6 +1019,82 @@ site-search .search-start li:is(:hover, :focus-within) {
 site-search .search-start li:focus-within {
   background-color: var(--sl-color-accent-low);
 }
+/* With a mouse, the arrow keys move one highlight through the results
+   (src/search-keys.ts). It takes the place of Starlight's look under the
+   pointer and focus, so that one row at most is lit. */
+#starlight__search
+  [role="listbox"]
+  :is(
+    .pagefind-ui__result-title:not(.pagefind-ui__result-nested *),
+    .pagefind-ui__result-nested
+  ) {
+  outline: none;
+  background-color: var(--sl-color-black);
+}
+#starlight__search
+  [role="listbox"]
+  :is(
+    .pagefind-ui__result-title:not(.pagefind-ui__result-nested *),
+    .pagefind-ui__result-nested
+  ):has([aria-selected="true"]) {
+  /* Only a high-contrast mode draws it: there the tint is dropped. */
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  background-color: var(--sl-color-accent-low);
+}
+#starlight__search .pagefind-ui__button[role="option"]:hover {
+  background: none;
+  color: var(--sl-color-gray-2);
+}
+#starlight__search .pagefind-ui__button[aria-selected="true"] {
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  background-color: var(--sl-color-accent-low);
+}
+/* Which keys to use: the bottom row, while there are results. */
+site-search .search-keys {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) and (width >= 40rem) and (
+    height >= 30rem
+  ) {
+  site-search .dialog-frame:has(.pagefind-ui__result) .search-keys {
+    display: flex;
+    flex: none;
+    gap: 1.25rem;
+    margin-block-start: auto;
+    padding: 0.75rem var(--ml-search-pad);
+    border-block-start: 1px solid var(--sl-color-gray-5);
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-xs);
+  }
+}
+site-search .search-keys span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+/* Two keys for one thing sit closer. */
+site-search .search-keys span span {
+  gap: 0.25rem;
+}
+site-search .search-keys kbd {
+  display: inline-block;
+  min-width: 1.375rem;
+  padding-inline: 0.375rem;
+  border-radius: 0.125rem;
+  background-color: var(--sl-color-gray-5);
+  color: var(--sl-color-white);
+  font-family: var(--__sl-font);
+  line-height: 1.375rem;
+  text-align: center;
+}
+/* The tint goes, so this shows the box. */
+@media (forced-colors: active) {
+  site-search .search-keys kbd {
+    outline: 1px solid;
+  }
+}
 @media (min-width: 50rem) {
   site-search dialog {
     --ml-search-pad: 1.5rem;

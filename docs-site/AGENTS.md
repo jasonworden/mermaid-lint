@@ -166,6 +166,18 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   not in the dev server. Until something is typed it lists a few pages to
   start from (`startPages` in `src/components/Search.astro`).
   `e2e/search-dialog.spec.ts` checks it.
+- **With a mouse, the arrow keys move one highlight through the results**
+  (`src/search-keys.ts`), a page's sections and "Load more results" included,
+  while focus stays in the field (the
+  [combobox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/)).
+  Each result's own link is the `option`, so it is still a link to a mouse;
+  Down and Up also walk the pages to start from. The script adds the roles to
+  Pagefind's markup each time it draws, and relies on its class names and on
+  its count line naming the text searched for. A line of hints (the
+  `search-keys` template in `Search.astro`) is the bottom row, only while there
+  are results and the window has room. Without a mouse nothing is added. The
+  script has no imports and nothing of this site's, so other Starlight sites
+  can copy it.
 - **The sidebar scrolls to the current page's link** when that link is out of
   view (`src/sidebar-current.ts`, an inline script in Starlight's `head`). It
   allows for the section's sticky title, which covers the top of the list. It

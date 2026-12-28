@@ -142,6 +142,410 @@ for (const { name, viewport } of [
   });
 }
 
+// The keys (src/search-keys.ts): focus stays in the field, and one highlight
+// moves through the results and "Load more results".
+
+const field = (page: Page) => page.locator('.pagefind-ui__search-input');
+const options = (page: Page) =>
+  page.locator('site-search dialog').getByRole('option');
+const lit = (page: Page) =>
+  page.locator('site-search dialog [aria-selected="true"]');
+const hints = (page: Page) => page.locator('site-search .search-keys');
+
+/** Until the results are those of this search, each with its link drawn. */
+async function drawn(page: Page, term: string) {
+  await expect(page.locator('.pagefind-ui__message')).toContainText(
+    `for ${term}`,
+  );
+  await expect(page.locator('.pagefind-ui__result-link').first()).toBeVisible();
+  await expect(page.locator('.pagefind-ui__result:not(:has(a))')).toHaveCount(
+    0,
+  );
+}
+
+async function expectLit(page: Page, index: number) {
+  const option = options(page).nth(index);
+  await expect(option).toHaveAttribute('aria-selected', 'true');
+  await expect(lit(page)).toHaveCount(1);
+  await expect(field(page)).toHaveAttribute(
+    'aria-activedescendant',
+    (await option.getAttribute('id')) ?? 'no id',
+  );
+}
+
+/** The address of a search's first result, leaving an empty field. */
+async function topResult(page: Page, term: string) {
+  await field(page).fill(term);
+  await drawn(page, term);
+  const href = await options(page).first().getAttribute('href');
+  await field(page).fill('');
+  return href ?? '';
+}
+
+/** Holds back what Pagefind fetches from here on, until the call returned. */
+async function hold(page: Page) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/pagefind/**', async (route) => {
+    await held;
+    await route.continue();
+  });
+  return release;
+}
+
+test('arrow keys move one highlight, and focus stays in the field', async ({
+  page,
+}) => {
+  await search(page);
+  await drawn(page, 'config');
+  const count = await options(page).count();
+  await expect(options(page).last()).toHaveText('Load more results');
+  await expectLit(page, 0);
+  await page.keyboard.press('ArrowDown');
+  await expectLit(page, 1);
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expectLit(page, count - 1);
+  await page.keyboard.press('ArrowDown');
+  await expectLit(page, 0);
+  await expect(field(page)).toBeFocused();
+  await expect(field(page)).toHaveAttribute('role', 'combobox');
+  await expect(field(page)).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('listbox', { name: 'Results' })).toBeVisible();
+});
+
+test('one row at most is tinted, and its title keeps its color', async ({
+  page,
+}) => {
+  await search(page);
+  await drawn(page, 'config');
+  const rows = page.locator(
+    '.pagefind-ui__result-title:not(.pagefind-ui__result-nested *), .pagefind-ui__result-nested',
+  );
+  const tints = () =>
+    rows.evaluateAll((all) =>
+      all.map((row) => getComputedStyle(row).backgroundColor),
+    );
+  const tinted = async () => {
+    const all = await tints();
+    // What most rows have is the color at rest.
+    const rest = all.at(-1);
+    return all.flatMap((color, i) => (color === rest ? [] : [i]));
+  };
+  const titles = () =>
+    page
+      .locator('.pagefind-ui__result-link')
+      .evaluateAll((all) => [
+        ...new Set(all.map((link) => getComputedStyle(link).color)),
+      ]);
+  expect(await tinted()).toEqual([0]);
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(tinted).toEqual([1]);
+  // Also under the pointer, with focus elsewhere in the dialog.
+  await page.locator('.pagefind-ui__search-clear').focus();
+  expect(await tinted()).toEqual([1]);
+  expect(await titles()).toHaveLength(1);
+});
+
+test('the highlight is an outline under forced colors', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await search(page);
+  await drawn(page, 'config');
+  await page.keyboard.press('ArrowUp');
+  const more = page.locator('.pagefind-ui__button');
+  await expect(more).toHaveAttribute('aria-selected', 'true');
+  await expect(more).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('.pagefind-ui__result-title').first()).toHaveCSS(
+    'outline-style',
+    'solid',
+  );
+});
+
+test('Enter opens the highlighted result', async ({ page }) => {
+  await search(page);
+  await drawn(page, 'config');
+  const href = await options(page).nth(1).getAttribute('href');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(href ?? 'no href');
+});
+
+test('typing goes on after moving, and highlights the first result', async ({
+  page,
+}) => {
+  await search(page);
+  await drawn(page, 'config');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.type(' file');
+  await expect(field(page)).toHaveValue('config file');
+  await drawn(page, 'config file');
+  await expectLit(page, 0);
+});
+
+test('Enter before the results arrive opens the first once they do', async ({
+  page,
+}) => {
+  await search(page);
+  const href = await topResult(page, 'sarif');
+  await field(page).fill('config');
+  await drawn(page, 'config');
+  await page.keyboard.press('ArrowDown');
+  await field(page).fill('sarif');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(href);
+});
+
+// "config" is still in the old results' message after letters are deleted.
+test('Enter after deleting letters waits for the new results', async ({
+  page,
+}) => {
+  await search(page);
+  const href = await topResult(page, 'conf');
+  await field(page).fill('config');
+  await drawn(page, 'config');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Enter');
+  // The old highlight is on "Load more results", which Enter would press.
+  await expect(page).toHaveURL(href);
+});
+
+for (const { name, cancel, after } of [
+  { name: 'Escape', cancel: 'Escape', after: '' },
+  { name: 'an edit', cancel: 's', after: 'sarifs' },
+]) {
+  test(`${name} cancels an Enter that is waiting`, async ({ page }) => {
+    await page.goto('/docs/getting-started/');
+    await expect(field(page)).toBeAttached();
+    await page.locator('button[data-open-modal]').click();
+    const release = await hold(page);
+    await field(page).fill('sarif');
+    await expect(page.locator('.pagefind-ui__message')).toContainText('sarif');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press(cancel);
+    release();
+    if (cancel === 'Escape') {
+      await expect(page.locator('site-search dialog')).toBeHidden();
+      await page.locator('button[data-open-modal]').click();
+      await field(page).fill('sarif');
+    }
+    await drawn(page, after || 'sarif');
+    await expect(page).toHaveURL('/docs/getting-started/');
+  });
+}
+
+test('Enter on "Load more results" highlights the first new result', async ({
+  page,
+}) => {
+  await search(page);
+  await drawn(page, 'config');
+  const links = page.locator('.pagefind-ui__result-link');
+  const count = await links.count();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => links.count()).toBeGreaterThan(count);
+  await expectLit(page, count);
+  await expect(options(page).nth(count)).toBeInViewport();
+  await expect(field(page)).toBeFocused();
+});
+
+test('a mouse moves the same highlight', async ({ page }) => {
+  await search(page);
+  await drawn(page, 'config');
+  await options(page).nth(2).hover();
+  await expectLit(page, 2);
+  await page.keyboard.press('ArrowDown');
+  await expectLit(page, 3);
+});
+
+test('pressing on a result keeps focus in the field', async ({ page }) => {
+  await search(page);
+  await drawn(page, 'config');
+  await options(page).nth(1).hover();
+  await page.mouse.down();
+  await expect(field(page)).toBeFocused();
+  await page.mouse.up();
+});
+
+test('a click still opens a result, and loads more', async ({ page }) => {
+  await search(page);
+  await drawn(page, 'config');
+  const links = page.locator('.pagefind-ui__result-link');
+  const count = await links.count();
+  await page.locator('.pagefind-ui__button').click();
+  await expect.poll(() => links.count()).toBeGreaterThan(count);
+  await expectLit(page, count);
+  await expect(field(page)).toBeFocused();
+  const href = await options(page).nth(1).getAttribute('href');
+  await options(page).nth(1).click();
+  await expect(page).toHaveURL(href ?? 'no href');
+});
+
+test('pressing between two rows keeps focus in the field', async ({ page }) => {
+  await search(page);
+  await drawn(page, 'config');
+  const results = page.locator('.pagefind-ui__result');
+  const above = await boxOf(results.first());
+  const below = await boxOf(results.nth(1));
+  const y = (above.y + above.height + below.y) / 2;
+  expect(below.y).toBeGreaterThan(above.y + above.height);
+  await page.mouse.click(above.x + above.width / 2, y);
+  await expect(field(page)).toBeFocused();
+});
+
+test('the highlight stays in view, whatever a resting mouse is over', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await search(page);
+  await drawn(page, 'config');
+  // The mouse rests here from the start, and rows scroll under it.
+  await options(page).nth(1).hover();
+  await expectLit(page, 1);
+  const count = await options(page).count();
+  for (let i = 2; i < count; i++) {
+    await page.keyboard.press('ArrowDown');
+    await expectLit(page, i);
+    await expect(options(page).nth(i)).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test('arrow keys from elsewhere in the dialog go back to the field', async ({
+  page,
+}) => {
+  await search(page);
+  await drawn(page, 'config');
+  await page.locator('.pagefind-ui__search-clear').focus();
+  await expectLit(page, 0);
+  await page.keyboard.press('ArrowDown');
+  await expect(field(page)).toBeFocused();
+  await expectLit(page, 1);
+});
+
+test('⌘-click opens a result in a new tab', async ({ page, context }) => {
+  await search(page);
+  await drawn(page, 'config');
+  const opened = context.waitForEvent('page');
+  await options(page)
+    .nth(1)
+    .click({ modifiers: ['ControlOrMeta'] });
+  await (await opened).close();
+  await expect(page.locator('site-search dialog')).toBeVisible();
+  await expect(page).toHaveURL('/docs/getting-started/');
+});
+
+test('the keys are named only with results, a mouse and room', async ({
+  page,
+}) => {
+  await page.goto('/docs/getting-started/');
+  await expect(field(page)).toBeAttached();
+  await page.locator('button[data-open-modal]').click();
+  await expect(hints(page)).toBeAttached();
+  await expect(hints(page)).toBeHidden();
+  await field(page).fill('qqqqzzzz');
+  await expect(page.locator('.pagefind-ui__message')).toContainText('qqqqzzzz');
+  await expect(hints(page)).toBeHidden();
+
+  await field(page).fill('config');
+  await drawn(page, 'config');
+  await expect(hints(page)).toBeVisible();
+  await expect(hints(page)).toHaveText('↑ ↓ to move ↵ to open', {
+    useInnerText: true,
+  });
+  await expect(hints(page)).toHaveAttribute('aria-hidden', 'true');
+  // Each key is in a small box.
+  await expect(hints(page).locator('kbd')).toHaveCount(3);
+  await expect(hints(page).locator('kbd').first()).not.toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0)',
+  );
+  // The dialog's bottom row, which stays put while the results scroll.
+  const frame = await boxOf(page.locator('.dialog-frame'));
+  const row = await boxOf(hints(page));
+  expect(row.y + row.height).toBeCloseTo(frame.y + frame.height, 0);
+  await page.locator('.pagefind-ui__button').scrollIntoViewIfNeeded();
+  expect(await boxOf(hints(page))).toEqual(row);
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(hints(page)).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await expect(hints(page)).toBeHidden();
+});
+
+test('the keys and their words are evenly spaced', async ({ page }) => {
+  await search(page);
+  await drawn(page, 'config');
+  const [up, down, enter] = await Promise.all(
+    [0, 1, 2].map((i) => boxOf(hints(page).locator('kbd').nth(i))),
+  );
+  for (const key of [up, down, enter]) {
+    expect(key.height).toBe(up.height);
+    expect(key.width).toBeGreaterThanOrEqual(key.height);
+  }
+  expect(down.x - (up.x + up.width)).toBeCloseTo(4, 0);
+  // Where each hint's words start and end.
+  const words = await hints(page).evaluate((line) =>
+    [...line.children].map((hint) => {
+      const range = document.createRange();
+      range.selectNodeContents(hint.lastChild as Node);
+      const { left, right, top, height } = range.getBoundingClientRect();
+      return { left, right, middle: top + height / 2 };
+    }),
+  );
+  expect(words[0].left - (down.x + down.width)).toBeCloseTo(8, 0);
+  expect(enter.x - words[0].right).toBeCloseTo(20, 0);
+  expect(words[1].left - (enter.x + enter.width)).toBeCloseTo(8, 0);
+  expect(Math.abs(words[0].middle - (up.y + up.height / 2))).toBeLessThan(2);
+  const line = await boxOf(hints(page));
+  const pad = await page
+    .locator('.pagefind-ui__message')
+    .evaluate((el) => el.getBoundingClientRect().x);
+  expect(up.x).toBeCloseTo(pad, 0);
+  // The line above the row is one of the pixels.
+  expect(up.y - line.y).toBeCloseTo(13, 0);
+  expect(line.y + line.height - (up.y + up.height)).toBeCloseTo(12, 0);
+});
+
+test('without a mouse, search is as it was', async ({ browser }) => {
+  const context = await browser.newContext({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 1280, height: 800 },
+  });
+  const page = await context.newPage();
+  await search(page);
+  await drawn(page, 'config');
+  await expect(hints(page)).toHaveCount(0);
+  await expect(options(page)).toHaveCount(0);
+  await expect(field(page)).not.toHaveAttribute('role', 'combobox');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(lit(page)).toHaveCount(0);
+  await expect(page).toHaveURL('/docs/getting-started/');
+  await context.close();
+});
+
+test('arrow keys reach the pages to start from', async ({ page }) => {
+  await page.goto('/docs/getting-started/');
+  await expect(field(page)).toBeAttached();
+  await page.locator('button[data-open-modal]').click();
+  const links = page
+    .getByRole('navigation', { name: 'Start here' })
+    .getByRole('link');
+  await page.keyboard.press('ArrowDown');
+  await expect(links.first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(links.nth(1)).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect(field(page)).toBeFocused();
+});
+
 for (const theme of ['light', 'dark'] as const) {
   test(`axe finds no violations in the dialog, ${theme} theme`, async ({
     page,
@@ -156,6 +560,13 @@ for (const theme of ['light', 'dark'] as const) {
         // Pagefind names its field with a title and a placeholder only.
         .disableRules(['label-title-only'])
         .analyze();
+    expect((await axe()).violations).toEqual([]);
+    // With a section highlighted, and "Load more results".
+    await drawn(page, 'config');
+    await page.keyboard.press('ArrowDown');
+    expect((await axe()).violations).toEqual([]);
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
     expect((await axe()).violations).toEqual([]);
     // And before a search.
     await page.locator('.pagefind-ui__search-clear').click();

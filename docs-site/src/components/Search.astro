@@ -7,6 +7,8 @@
 // at its top. The search's own look is in site.css too.
 // Until something is typed, the dialog lists a few pages to start from. The
 // dialog is Starlight's and has no slot, so a script moves the list into it.
+// The arrow keys move through the results (../search-keys.ts), and a line at
+// the bottom says so.
 import { Icon } from '@astrojs/starlight/components';
 import Default from '@astrojs/starlight/components/Search.astro';
 
@@ -71,7 +73,16 @@ const startPages = [
   </nav>
 </template>
 
+<template id="search-keys">
+  <p class="search-keys" aria-hidden="true">
+    <span><span><kbd>↑</kbd><kbd>↓</kbd></span>to move</span>
+    <span><kbd>↵</kbd>to open</span>
+  </p>
+</template>
+
 <script>
+  import '../search-keys';
+
   const start = document.querySelector<HTMLTemplateElement>('#search-start');
   if (start) {
     document
