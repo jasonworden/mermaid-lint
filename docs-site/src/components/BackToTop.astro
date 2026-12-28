@@ -1,0 +1,16 @@
+---
+// A round arrow in the corner of a long page, as on jasonworden.com. It slides
+// in once the page's title is out of view, and goes back to the top
+// (src/back-to-top.ts). Without JavaScript it stays hidden. It is inside
+// <main>, so that a screen reader finds it with the page's content. Styled
+// under "Round arrow" in src/styles/site.css.
+import RoundArrow from './RoundArrow.astro';
+---
+
+<RoundArrow class="back-to-top" label="Back to top" />
+
+<script>
+  import { watchTitle } from '../back-to-top';
+
+  watchTitle();
+</script>

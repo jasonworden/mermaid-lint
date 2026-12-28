@@ -47,6 +47,7 @@ themes; change it with this file. The values are in
 | Onward | The text's colour, semibold, with a `→` | Pink | One link beside a section's heading, such as "All posts" |
 | Navigation | Grey; Playground alone is accent | Ink or pink, some with a tint | The header, sidebar and footers, and the boxes under a page's title (Copy page, View Markdown) |
 | Button | A pill | Per button | An action; one filled with the accent per group |
+| Back to top | A round arrow in a pink ring | The ring fills with pink | The corner of a page with a sidebar, once its title is out of view |
 
 - **A link in a sentence is always underlined.** Its colour does not mark it.
 - **Never underline a title in a card.** The card is the sign that it is a

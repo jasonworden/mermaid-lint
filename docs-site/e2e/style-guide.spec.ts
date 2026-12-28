@@ -86,6 +86,43 @@ for (const theme of THEMES) {
   });
 }
 
+for (const theme of THEMES)
+  test(`its text looks as a docs page's does, ${theme} theme`, async ({
+    page,
+  }) => {
+    const look = (selector: string) =>
+      page
+        .locator(selector)
+        .first()
+        .evaluate((el) => {
+          const s = getComputedStyle(el);
+          return {
+            font: `${s.fontWeight} ${s.fontSize}/${s.lineHeight} ${s.fontFamily}`,
+            color: s.color,
+            background: s.backgroundColor,
+            padding: s.padding,
+            underline: `${s.textDecorationLine} ${s.textDecorationThickness} ${s.textUnderlineOffset}`,
+          };
+        });
+    await open(page, '/docs/cli/', theme);
+    const docs = {
+      text: await look('.sl-markdown-content > p'),
+      code: await look('.sl-markdown-content > p > code'),
+      link: await look('.sl-markdown-content > p > a'),
+    };
+    await page.goto('/style-guide/');
+    expect(await look('.sg-note')).toEqual(docs.text);
+    expect(await look('.sample-rules p')).toEqual(docs.text);
+    expect(await look('.sg-note code')).toEqual(docs.code);
+    expect(await look('.sg-note a')).toEqual(docs.link);
+    // In a heading it is the heading's size, on the same ground.
+    const { background, padding } = docs.code;
+    expect(await look('.sample-rules h4 code')).toMatchObject({
+      background,
+      padding,
+    });
+  });
+
 for (const width of [1280, 375]) {
   test(`no sample is wider than its panel at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });

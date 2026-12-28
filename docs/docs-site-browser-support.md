@@ -30,7 +30,7 @@ newer than it.
 |---|---|
 | `browserslist` in `docs-site/package.json` | The query, `baseline 2025`. `pnpm --filter mermaid-lint-docs-site exec browserslist` lists the browsers |
 | `vite.build.target` in `docs-site/astro.config.ts` | Read from the query. What Vite lowers and prefixes CSS for (`cssTarget` follows it), and lowers `<script>` blocks' own code to. Modules they import, such as `src/playground/`, are built for `esnext` |
-| `baseline-js/use-baseline` (ESLint) | Flags JavaScript features outside the target in the code that runs in the browser: `<script>` blocks in `.astro` files, `src/playground/` and `src/mermaid-options.ts` |
+| `baseline-js/use-baseline` (ESLint) | Flags JavaScript features outside the target in the code that runs in the browser: `<script>` blocks in `.astro` files, `src/playground/`, `src/mermaid-options.ts` and `src/back-to-top.ts` |
 | `css/use-baseline` (ESLint, `@eslint/css`) | Flags CSS features outside the target in `.css` files |
 
 `pnpm docs-site:lint:baseline` runs both rules, from

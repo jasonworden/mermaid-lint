@@ -44,7 +44,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   [docs/docs-site-browser-support.md](../docs/docs-site-browser-support.md).
 - **`pnpm docs-site:lint:baseline` flags features outside it** in `.css` files
   and in browser code (`<script>` blocks, `src/playground/`,
-  `src/mermaid-options.ts`). It is the one thing ESLint does here
+  `src/mermaid-options.ts`, `src/back-to-top.ts`). It is the one thing ESLint does here
   (`eslint.config.mjs`); Biome still lints and formats. In CSS, write a feature
   that a browser can skip as a plain declaration with a one-line
   `eslint-disable-next-line ... -- reason`, and use `@supports` only when the
@@ -196,8 +196,8 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   astro-mermaid-starter),
   `SocialIcons` and `EditLink` (open in a new tab), `SiteTitle` (the title as
   a wordmark beside the unchanged logo), `Hero` (the home page's hero),
-  `Footer` (Starlight's, plus a small footer on every page but the home
-  page) and `PageFrame` (Starlight's, plus the home page's
+  `Footer` (Starlight's, plus "Back to top" where there is a sidebar, and a
+  small footer on every page but the home page) and `PageFrame` (Starlight's, plus the home page's
   footer under a wave; see Footer below for both; its script makes a wide table
   a tab stop, `src/scrollable-tables.ts`) and
   `PageTitle` (the default title; on a generated API reference page it adds
@@ -214,6 +214,20 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   rest it is the current theme's, in grey; under a mouse (`data-preview`) the
   other theme's, in colour, until a click makes that the current one. A touch
   never previews. `e2e/theme-switch.spec.ts` checks it.
+
+## Back to top
+
+- **Every page with a sidebar has the button**, and the style guide
+  (`src/components/BackToTop.astro`), as on jasonworden.com: a round arrow that
+  slides into the corner once the page's title is out of view
+  (`src/back-to-top.ts`). The home page and the playground do not: both are
+  short, and the header stays in view. The `Footer` override adds it, and the
+  style guide's footer slot, because both are inside `<main>`.
+- **It must never cover text at a page's end**, where nothing can be scrolled
+  out from under it. In the style guide it is above the bar at the end.
+  `e2e/back-to-top.spec.ts` checks each kind of page.
+- **`.main-pane` has a `z-index` for it** (`site.css`): Starlight makes that
+  column a stacking context, under "On this page".
 
 ## Footer
 
@@ -247,9 +261,10 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   theme. The `PageFrame` override adds it after the page's content, outside
   `main`, so it is as wide as the page.
 - **The wave footer is laid out by its own width** (container queries in
-  rem): under 45rem one tree is over the other and the site's parts are a row.
-  A tree's branch lights up with its link, because it leads there. The row's
-  dashes only divide it, so they stay green (`e2e/footer.spec.ts`).
+  rem): under 45rem one tree is over the other and the site's parts are a
+  plain row of links, with no lines: a tree takes too much room there, and
+  dashes between the links lead nowhere when the row wraps. A tree's branch
+  lights up with its link, because it leads there (`e2e/footer.spec.ts`).
 - **Shapes in the logo's colours rise once, then drift**, and the wave drifts
   into place, when the wave footer is first seen (the script in
   `SiteFooter.astro` sets `data-seen`). They are beside the column where there
@@ -518,7 +533,7 @@ must set both attributes; `test/built-site.test.ts` checks every built link.
   the mobile menu's on pages with no sidebar, the header's boxes, the
   theme switch, the sidebar's tabs and list, the header buttons' contrast,
   links and the contrast axe does not see (`links.spec.ts`), the style guide's
-  panels,
+  panels, "Back to top",
   and `a11y.spec.ts`, which runs [axe](https://github.com/dequelabs/axe-core)
   on the home page, a docs page, a rule page, the playground and the style guide in both
   themes and fails on any violation. Its exclusions (Starlight's search
