@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { extractMermaidBlocks } from '../../src/extract.js';
 import { ALL_RULE_IDS, type ResolvedRules } from '../../src/rules.js';
 import { checkSemantics } from '../../src/semantic/index.js';
-import { block } from './helpers.js';
-import { only } from './helpers.js';
+import { block, only } from './helpers.js';
 
 describe('header-line anchoring', () => {
   it('anchors prefer-flowchart to the header, not body line 1', () => {
@@ -125,39 +124,33 @@ describe('accDescr block scanning', () => {
   // a valid diagram still reaches this.
   const BARE = Array.from({ length: 60_000 }, () => '  accDescr');
 
-  it(
-    'looks ahead from a bare accDescr in linear time, in wardley',
-    { timeout: 60_000 },
-    () => {
-      const b = block(['wardley-beta', ...BARE].join('\n'), 'wardley-beta');
-      const start = performance.now();
-      // No `{` ever opens, so nothing declares a component.
-      expect(only(b, 'wardley-no-components').map((f) => f.line)).toEqual([1]);
-      expect(performance.now() - start).toBeLessThan(500);
-    },
-  );
+  it('looks ahead from a bare accDescr in linear time, in wardley', {
+    timeout: 60_000,
+  }, () => {
+    const b = block(['wardley-beta', ...BARE].join('\n'), 'wardley-beta');
+    const start = performance.now();
+    // No `{` ever opens, so nothing declares a component.
+    expect(only(b, 'wardley-no-components').map((f) => f.line)).toEqual([1]);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
 
-  it(
-    'looks ahead from a bare accDescr in linear time, in eventmodeling',
-    { timeout: 60_000 },
-    () => {
-      const b = block(['eventmodeling', ...BARE].join('\n'), 'eventmodeling');
-      const start = performance.now();
-      expect(only(b, 'eventmodeling-invalid-flow')).toEqual([]);
-      expect(performance.now() - start).toBeLessThan(500);
-    },
-  );
+  it('looks ahead from a bare accDescr in linear time, in eventmodeling', {
+    timeout: 60_000,
+  }, () => {
+    const b = block(['eventmodeling', ...BARE].join('\n'), 'eventmodeling');
+    const start = performance.now();
+    expect(only(b, 'eventmodeling-invalid-flow')).toEqual([]);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
 
-  it(
-    'looks ahead from a bare accDescr in linear time, in treemap',
-    { timeout: 60_000 },
-    () => {
-      const b = block(['treemap-beta', ...BARE].join('\n'), 'treemap-beta');
-      const start = performance.now();
-      expect(only(b, 'treemap-no-leaves').map((f) => f.line)).toEqual([1]);
-      expect(performance.now() - start).toBeLessThan(500);
-    },
-  );
+  it('looks ahead from a bare accDescr in linear time, in treemap', {
+    timeout: 60_000,
+  }, () => {
+    const b = block(['treemap-beta', ...BARE].join('\n'), 'treemap-beta');
+    const start = performance.now();
+    expect(only(b, 'treemap-no-leaves').map((f) => f.line)).toEqual([1]);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
 });
 
 // #217: mermaid strips frontmatter before parsing, so YAML that happens to

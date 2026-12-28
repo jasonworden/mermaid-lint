@@ -1,10 +1,10 @@
 import { dirname, resolve } from 'node:path';
 import {
-  JavaScriptConfigError,
-  type MermaidLintConfig,
   findConfig,
   formatBlockBody,
   formatText,
+  JavaScriptConfigError,
+  type MermaidLintConfig,
   validateConfig,
 } from '@mermaid-lint/core';
 import type {

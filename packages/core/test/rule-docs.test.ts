@@ -12,7 +12,6 @@ import {
   RULE_GROUPS,
   RULE_METADATA,
   type RuleGroup,
-  type RuleId,
   type RuleMetadata,
   ruleDocsUrl,
 } from '../src/rules.js';

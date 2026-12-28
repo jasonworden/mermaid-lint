@@ -5,9 +5,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   type Diagnostic,
-  type MermaidHandle,
   lintDocumentSync,
   lintMarkdown,
+  type MermaidHandle,
   preloadMermaid,
   resolveRules,
   withRelated,

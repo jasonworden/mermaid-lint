@@ -2206,7 +2206,7 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
     expect((await drawnOf(xy('horizontal'))).slice(2, 4)).toEqual(['1', '1.1']);
 
     const c4 = (name: string) =>
-      `C4Context\n  Person(a, "A", \$${name}="#ff0000")`;
+      `C4Context\n  Person(a, "A", $${name}="#ff0000")`;
     expect(await svgOf(c4('BgColor'))).not.toContain('#ff0000');
     expect(await svgOf(c4('bgColor'))).toContain('#ff0000');
 

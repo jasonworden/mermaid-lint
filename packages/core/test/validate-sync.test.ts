@@ -1,6 +1,6 @@
 // The synchronous mermaid 13 path: preload once, then validate with no await.
 // It is held to the async path on every parity fixture.
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { mkdtemp, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

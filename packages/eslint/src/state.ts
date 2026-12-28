@@ -1,9 +1,9 @@
 import {
+  isMermaidSetting,
   type MermaidHandle,
   type MermaidSetting,
   type MermaidSource,
   MermaidSourceError,
-  isMermaidSetting,
   mermaidSource,
   preloadMermaid,
 } from '@mermaid-lint/core';

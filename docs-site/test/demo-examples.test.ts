@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEMO_SOURCES,
   buildDemoExample,
   buildDemoExamples,
+  DEMO_SOURCES,
 } from '../src/home/demo-examples.js';
 
 describe('home page demo examples', () => {

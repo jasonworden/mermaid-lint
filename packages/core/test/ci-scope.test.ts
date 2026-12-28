@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error a plain .mjs script, with JSDoc types only
-import { NODE_VERSIONS, isDocs, scope } from '../../../scripts/ci-scope.mjs';
+import { isDocs, NODE_VERSIONS, scope } from '../../../scripts/ci-scope.mjs';
 
 // scripts/ci-scope.mjs decides which CI jobs a pull request runs. A wrong
 // "skip" here is a change that merges unchecked, so every list is pinned, and

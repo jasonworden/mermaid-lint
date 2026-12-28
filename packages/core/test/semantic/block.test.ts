@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SCRIPT_NAMES, block, only, ruleLines } from './helpers.js';
+import { block, only, ruleLines, SCRIPT_NAMES } from './helpers.js';
 
 describe('experimental diagram-specific rules', () => {
   it('flags block-beta with no block declarations', () => {

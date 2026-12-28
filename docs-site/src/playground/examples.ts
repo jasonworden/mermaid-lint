@@ -3,10 +3,10 @@
 // changed by the formatter. An example that stops demonstrating anything fails
 // the build rather than shipping.
 import {
-  RULE_GROUPS,
   explainRule,
   formatText,
   lintDocument,
+  RULE_GROUPS,
   resolveRules,
 } from '@mermaid-lint/core';
 import { DEMO_SOURCES } from '../home/demo-examples';

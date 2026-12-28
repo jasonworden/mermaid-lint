@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   DIAGRAM_TYPE_INFO,
-  KNOWN_DIAGRAM_TYPES,
   getDiagramTypeInfo,
   isKnownDiagramType,
+  KNOWN_DIAGRAM_TYPES,
   nearestDiagramType,
 } from '../src/diagram-types.js';
 import { detectDiagramType } from '../src/type-detect.js';

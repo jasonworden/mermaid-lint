@@ -5,7 +5,6 @@ import { pathToFileURL } from 'node:url';
 import { versionAbove } from './engine-versions.js';
 
 import {
-  BUNDLED,
   type LoadedMermaid,
   type MermaidHandle,
   type MermaidSetting,
@@ -13,17 +12,17 @@ import {
   MermaidSourceError,
 } from './mermaid-types.js';
 
-export {
-  BUNDLED,
-  isMermaidSetting,
-  MermaidSourceError,
-} from './mermaid-types.js';
 export type {
   LoadedMermaid,
   MermaidHandle,
   MermaidLike,
   MermaidSetting,
   MermaidSource,
+} from './mermaid-types.js';
+export {
+  BUNDLED,
+  isMermaidSetting,
+  MermaidSourceError,
 } from './mermaid-types.js';
 
 /**

@@ -28,8 +28,7 @@ export function isMermaidSetting(value: unknown): value is MermaidSetting {
  * @public
  */
 export type MermaidSource =
-  | { from: 'bundled' }
-  | { from: 'project'; baseDir: string };
+  { from: 'bundled' } | { from: 'project'; baseDir: string };
 
 /**
  * Thrown when the requested `mermaid` cannot be used: it does not resolve, is

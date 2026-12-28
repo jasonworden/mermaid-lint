@@ -2,10 +2,10 @@ import { REMOVED_RULES } from '@mermaid-lint/core';
 import { describe, expect, it } from 'vitest';
 import { buildPlaygroundExamples } from '../src/playground/examples';
 import {
-  MAX_STATE_BYTES,
-  type PlaygroundState,
   decodeState,
   encodeState,
+  MAX_STATE_BYTES,
+  type PlaygroundState,
 } from '../src/playground/share';
 
 describe('playground share links', () => {

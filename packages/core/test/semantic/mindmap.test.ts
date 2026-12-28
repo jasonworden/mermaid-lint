@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { RULE_DEFAULTS } from '../../src/rules.js';
 import type { ResolvedRules } from '../../src/rules.js';
-import { SCRIPT_NAMES, block, only, ruleLines } from './helpers.js';
+import { RULE_DEFAULTS } from '../../src/rules.js';
+import { block, only, ruleLines, SCRIPT_NAMES } from './helpers.js';
 
 describe('mindmap-duplicate-sibling rule', () => {
   function mindmapBlock(body: string): Block {

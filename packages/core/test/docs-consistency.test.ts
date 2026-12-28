@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, posix, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DIAGRAM_FILE_EXTENSIONS } from '../src/fences.js';
@@ -188,7 +188,7 @@ function escapeRegExp(value: string): string {
 
 function extractInlineMarkdownLinks(markdown: string): string[] {
   const links: string[] = [];
-  const inlineLinkPattern = /!?\[[^\]\n]*(?:\][^\[\]\n]*)*\]\(([^)\n]+)\)/g;
+  const inlineLinkPattern = /!?\[[^\]\n]*(?:\][^[\]\n]*)*\]\(([^)\n]+)\)/g;
 
   for (const match of markdown.matchAll(inlineLinkPattern)) {
     const destination = match[1].trim();

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { type Page, expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 // axe on a page of each kind the site builds, in both themes: any violation
 // fails. header-contrast.spec.ts stays: it checks the header buttons on hover

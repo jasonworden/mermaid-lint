@@ -6,43 +6,44 @@
 //
 // Registers the browser host; must stay the first import.
 import './src/host-browser.js';
-export { bodyLineToFileLine, extractMermaidBlocks } from './src/extract.js';
+
+export type { MermaidLintConfig } from './src/config.js';
+export { validateConfig } from './src/config-validate.js';
 export type { Block, ExtractOptions } from './src/extract.js';
+export { bodyLineToFileLine, extractMermaidBlocks } from './src/extract.js';
+export type { FenceMarker } from './src/fences.js';
 export {
   ALL_FENCE_MARKERS,
   DIAGRAM_FILE_EXTENSIONS,
   isDiagramFile,
   isFenceMarker,
 } from './src/fences.js';
-export type { FenceMarker } from './src/fences.js';
-export type {
-  ValidationError,
-  SemanticRelated,
-  SemanticWarning,
-} from './src/validate.js';
-export {
-  blockToDiagnostics,
-  lintDocument,
-  lintMarkdown,
-} from './src/markdown-adapter.js';
-export type * from './src/markdown-adapter.js';
 export { fixBlockBody, fixText } from './src/fix.js';
-export { fixAndFormat } from './src/fix-and-format.js';
 export type * from './src/fix-and-format.js';
+export { fixAndFormat } from './src/fix-and-format.js';
+export type * from './src/format.js';
 export {
   formatBlockBody,
   formatText,
   formatTextWithReport,
 } from './src/format.js';
-export type * from './src/format.js';
-export { validateConfig } from './src/config-validate.js';
-export type { MermaidLintConfig } from './src/config.js';
+export type * from './src/markdown-adapter.js';
 export {
-  RULE_DEFAULTS,
-  RULE_GROUPS,
+  blockToDiagnostics,
+  lintDocument,
+  lintMarkdown,
+} from './src/markdown-adapter.js';
+export { MermaidSourceError } from './src/mermaid-types.js';
+export type * from './src/rules.js';
+export {
   explainRule,
   isMermaidWarningId,
+  RULE_DEFAULTS,
+  RULE_GROUPS,
   resolveRules,
 } from './src/rules.js';
-export type * from './src/rules.js';
-export { MermaidSourceError } from './src/mermaid-types.js';
+export type {
+  SemanticRelated,
+  SemanticWarning,
+  ValidationError,
+} from './src/validate.js';

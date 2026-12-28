@@ -381,12 +381,9 @@ h1#_top {
    solid as far as the sidebar, where it would end against the side of the
    current tab. */
 :root {
-  --ml-fading-line: linear-gradient(
-      to right,
-      transparent,
-      var(--sl-color-hairline) 50%
-    )
-    top / 100% 1px no-repeat;
+  --ml-fading-line:
+    linear-gradient(to right, transparent, var(--sl-color-hairline) 50%) top /
+    100% 1px no-repeat;
 }
 @media (min-width: 50rem) {
   :root[data-has-sidebar] .content-panel + .content-panel {
@@ -943,7 +940,9 @@ site-search button[data-close-modal] {
   color: var(--sl-color-gray-2);
   font-size: var(--sl-text-sm);
   font-weight: 600;
-  transition: color 0.15s, background-color 0.15s;
+  transition:
+    color 0.15s,
+    background-color 0.15s;
 }
 #starlight__search .pagefind-ui__button:hover {
   background-color: var(--ml-fill);
@@ -1095,7 +1094,10 @@ site-search .search-start li:focus-within {
     outline-offset: var(--sl-outline-offset-inside);
     background: none;
     color: var(--sl-color-gray-2);
-    transition: color 0.15s, background-color 0.15s, box-shadow 0.15s;
+    transition:
+      color 0.15s,
+      background-color 0.15s,
+      box-shadow 0.15s;
   }
   header.header :is(button[data-open-modal], .header-button, .icon-link):hover {
     color: var(--sl-color-white);
@@ -1318,11 +1320,16 @@ mobile-starlight-toc details[open] .caret {
 }
 @media (prefers-reduced-motion: no-preference) {
   .round-arrow {
-    transition: color 0.18s, opacity 0.3s, translate 0.3s, visibility 0.3s;
+    transition:
+      color 0.18s,
+      opacity 0.3s,
+      translate 0.3s,
+      visibility 0.3s;
   }
   .round-arrow::before {
-    transition: background-color 0.18s, scale 0.22s
-      cubic-bezier(0.3, 1.6, 0.5, 1);
+    transition:
+      background-color 0.18s,
+      scale 0.22s cubic-bezier(0.3, 1.6, 0.5, 1);
   }
 }
 @media print {

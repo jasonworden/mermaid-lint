@@ -1,4 +1,4 @@
-import { type RuleExplanation, explainRules } from './explain.js';
+import { explainRules, type RuleExplanation } from './explain.js';
 
 /**
  * URI of the resource that lists every rule.

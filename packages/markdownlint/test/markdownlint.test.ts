@@ -1,6 +1,6 @@
 import { basename } from 'node:path';
-import { applyFixes } from 'markdownlint';
 import type { LintResults, Rule } from 'markdownlint';
+import { applyFixes } from 'markdownlint';
 import { lint } from 'markdownlint/promise';
 import { describe, expect, it, vi } from 'vitest';
 

@@ -26,7 +26,7 @@
 //   node scripts/mermaid-drift.mjs /tmp/drift
 //
 // Exits 1 on any drift, 2 if mermaid can't be loaded from <dir>, else 0.
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';

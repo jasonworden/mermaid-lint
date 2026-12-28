@@ -27,10 +27,10 @@ import {
   duplicateIds,
   noDuplicateEdges,
   noDuplicateNodeDeclarations,
+  nodeInTwoContainers,
   noEmptyLabels,
   noOrphanNodes,
   noSelfLoop,
-  nodeInTwoContainers,
 } from './rules/flowchart.js';
 import {
   ganttDateFormatReplaced,

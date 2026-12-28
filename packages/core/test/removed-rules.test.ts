@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { lintMarkdown } from '../src/markdown-adapter.js';
 import {
   ALL_RULE_IDS,
-  REMOVED_RULES,
   isMermaidWarningId,
   isRuleId,
+  REMOVED_RULES,
   removedRuleMessage,
   removedRulesIn,
   resolveRules,

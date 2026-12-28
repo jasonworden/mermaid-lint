@@ -4,13 +4,12 @@ import { pathToFileURL } from 'node:url';
 import {
   ALL_RULE_IDS,
   type Diagnostic,
-  type MermaidWarningId,
-  type RuleId,
-  type RuleSeverity,
-  SYNTAX_RULE_ID,
   explainRule,
+  type MermaidWarningId,
   mermaidWarningDefault,
+  type RuleSeverity,
   ruleDocsUrl,
+  SYNTAX_RULE_ID,
 } from '@mermaid-lint/core';
 
 /**

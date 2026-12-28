@@ -1,4 +1,4 @@
-import { type Page, expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 // The style guide shows both themes at once, which nothing else on the site
 // does: each panel must have its own theme's colours, whichever the page has.

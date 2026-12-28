@@ -5,12 +5,12 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   type DocumentLintResult,
   type LintOptions,
-  type MermaidHandle,
-  type MermaidSource,
-  type ResolvedRules,
   lintDocument,
   lintDocumentSync,
+  type MermaidHandle,
+  type MermaidSource,
   preloadMermaid,
+  type ResolvedRules,
   resolveRules,
 } from '../index.js';
 import { host, setHost } from '../src/host.js';

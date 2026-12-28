@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RULE_DEFAULTS, type ResolvedRules } from '../../src/rules.js';
+import { type ResolvedRules, RULE_DEFAULTS } from '../../src/rules.js';
 import { findEmbeddedDiagrams } from '../../src/semantic/embedded.js';
 import { checkSemantics } from '../../src/semantic/index.js';
 import { block, only } from './helpers.js';

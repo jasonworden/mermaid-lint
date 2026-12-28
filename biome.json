@@ -1,25 +1,33 @@
 {
-  "$schema": "https://biomejs.dev/schemas/1.9.4/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
   "files": {
-    "ignore": [
-      "**/node_modules",
-      "**/pnpm-lock.yaml",
-      "**/.git",
-      "**/.worktrees",
-      "**/dist",
-      "**/.vscode-test",
-      "docs-site/.astro",
-      "docs-site/test-results",
-      "docs-site/playwright-report",
-      "docs-site/public/repo-assets",
-      "docs-site/src/content/docs",
-      "packages/cli/test/fixtures/sarif-schema-2.1.0.json"
+    "includes": [
+      "**",
+      "!**/node_modules",
+      "!**/pnpm-lock.yaml",
+      "!**/.git",
+      "!**/.worktrees",
+      "!**/dist",
+      "!**/.vscode-test",
+      "!**/docs-site/.astro",
+      "!**/docs-site/test-results",
+      "!**/docs-site/playwright-report",
+      "!**/docs-site/public/repo-assets",
+      "!**/docs-site/src/content/docs",
+      "!**/packages/cli/test/fixtures/sarif-schema-2.1.0.json",
+      "!**/*.md",
+      "!**/*.yml",
+      "!**/*.yaml",
+      "!**/*.svg"
     ]
   },
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true
+      "preset": "recommended",
+      "style": {
+        "noDescendingSpecificity": "off"
+      }
     }
   },
   "formatter": {
@@ -27,13 +35,30 @@
     "indentStyle": "space",
     "indentWidth": 2
   },
-  "organizeImports": {
-    "enabled": true
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
   },
   "javascript": {
     "formatter": {
       "quoteStyle": "single",
       "trailingCommas": "all"
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["**/*.astro"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnusedImports": "off",
+            "noUnusedVariables": "off"
+          }
+        }
+      }
+    }
+  ]
 }

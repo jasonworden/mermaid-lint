@@ -9,12 +9,12 @@ import {
   sep,
 } from 'node:path';
 import {
+  findConfig,
   JavaScriptConfigError,
+  loadMermaid,
   type MermaidLintConfig,
   type MermaidSource,
   MermaidSourceError,
-  findConfig,
-  loadMermaid,
   mermaidSource,
   validateConfig,
 } from '@mermaid-lint/core';

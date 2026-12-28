@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { describe, expect, it } from 'vitest';
-import { MAX_DIAGRAM_LENGTH, createServer } from '../src/server.js';
+import { createServer, MAX_DIAGRAM_LENGTH } from '../src/server.js';
 
 // The agent skills in skills/ are copied into other people's projects, where
 // nothing corrects them. These tests hold what they say to the code.

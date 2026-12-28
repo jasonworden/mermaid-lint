@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { type DiscoverOptions, discoverFiles } from './discover.js';
 import { type Block, extractMermaidBlocks } from './extract.js';
-import { type Diagnostic, blockToDiagnostics } from './markdown-adapter.js';
+import { blockToDiagnostics, type Diagnostic } from './markdown-adapter.js';
 import { type MermaidSetting, mermaidSource } from './mermaid-source.js';
 import { type RulesConfig, resolveRules } from './rules.js';
 

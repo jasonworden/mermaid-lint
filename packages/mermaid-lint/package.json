@@ -21,15 +21,26 @@
     "url": "git+https://github.com/jasonworden/mermaid-lint.git",
     "directory": "packages/mermaid-lint"
   },
-  "author": { "name": "Jason Worden", "url": "https://github.com/jasonworden" },
+  "author": {
+    "name": "Jason Worden",
+    "url": "https://github.com/jasonworden"
+  },
   "funding": [
-    { "type": "github", "url": "https://github.com/sponsors/jasonworden" },
-    { "type": "ko-fi", "url": "https://ko-fi.com/jasonworden" }
+    {
+      "type": "github",
+      "url": "https://github.com/sponsors/jasonworden"
+    },
+    {
+      "type": "ko-fi",
+      "url": "https://ko-fi.com/jasonworden"
+    }
   ],
   "bin": {
     "mermaid-lint": "./bin/mermaid-lint.js"
   },
-  "files": ["bin"],
+  "files": [
+    "bin"
+  ],
   "engines": {
     "node": ">=22.12.0"
   },

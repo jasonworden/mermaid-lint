@@ -15,11 +15,11 @@ import { promisify } from 'node:util';
 import {
   ALL_RULE_IDS,
   type Diagnostic,
-  type MermaidLintConfig,
   explainRule,
   getEngineVersions,
   lintDocument,
   lintMarkdown,
+  type MermaidLintConfig,
 } from '@mermaid-lint/core';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
@@ -34,7 +34,7 @@ import {
   formatMermaid,
 } from '../src/format.js';
 import { ruleDocument } from '../src/resources.js';
-import { MAX_DIAGRAM_LENGTH, createServer } from '../src/server.js';
+import { createServer, MAX_DIAGRAM_LENGTH } from '../src/server.js';
 import { type TidyResult, tidyMermaid } from '../src/tidy.js';
 import { type ValidateResult, validateMermaid } from '../src/validate.js';
 

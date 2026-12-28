@@ -1,25 +1,20 @@
 // The mermaid 13 backend, the default: against the mermaid 13 core bundles,
 // reached both as the bundled copy and as a project's own. It pins what 13
 // reports, so a bump that changes the error shape fails here.
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { host } from '../src/host.js';
 import { lintMarkdown } from '../src/markdown-adapter.js';
 import {
-  MERMAID_WARNING_OVERLAPS,
   lineStarts,
+  MERMAID_WARNING_OVERLAPS,
   mayEmbed,
   positionAt,
   runMermaid,
 } from '../src/mermaid-backend.js';
 import { BUNDLED } from '../src/mermaid-types.js';
-import {
-  RULE_DEFAULTS,
-  type RuleId,
-  explainRule,
-  resolveRules,
-} from '../src/rules.js';
+import { explainRule, type RuleId, resolveRules } from '../src/rules.js';
 import { validateWithMermaidJS } from '../src/validate.js';
 import { makeRealMermaidProject } from './helpers/mermaid-project.js';
 

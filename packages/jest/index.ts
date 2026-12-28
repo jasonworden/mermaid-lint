@@ -1,10 +1,10 @@
 import { describe, expect, test } from '@jest/globals';
 import {
-  type Diagnostic,
-  type LintFilesOptions,
   blockToDiagnostics,
   collectMermaidBlocks,
+  type Diagnostic,
   isMermaidSetting,
+  type LintFilesOptions,
   mermaidSource,
   resolveRules,
   selectFailures,

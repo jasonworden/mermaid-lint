@@ -7,11 +7,11 @@ import type {
 import {
   ALL_RULE_IDS,
   type Diagnostic,
-  FIXABLE_RULE_IDS,
-  type FenceMarker,
-  type RuleId,
   explainRule,
+  type FenceMarker,
+  FIXABLE_RULE_IDS,
   isFenceMarker,
+  type RuleId,
   withRelated,
 } from '@mermaid-lint/core';
 import {

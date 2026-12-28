@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RULE_DEFAULTS, type ResolvedRules } from '../../src/rules.js';
+import { type ResolvedRules, RULE_DEFAULTS } from '../../src/rules.js';
 import {
   contrastRatio,
   parseColor,

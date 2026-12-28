@@ -5,7 +5,7 @@
 import { FLOWCHART_DIRECTIONS } from './directions.js';
 import { locateHeader } from './header.js';
 import { ID_CHARS } from './id-chars.js';
-import { LINK_START_RE, blankQuoted } from './shapes.js';
+import { blankQuoted, LINK_START_RE } from './shapes.js';
 
 /** The body's header: its 1-indexed line, trimmed text, and verbatim source. */
 export function headerOf(

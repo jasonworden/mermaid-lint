@@ -4,10 +4,10 @@
 // needs. The tests run it through the SDK's client.
 import {
   type Docs,
-  SITE,
-  type SearchResult,
   findPage,
   pageText,
+  type SearchResult,
+  SITE,
   searchDocs,
 } from './docs.ts';
 

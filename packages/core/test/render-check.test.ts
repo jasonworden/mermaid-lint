@@ -8,13 +8,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   type Diagnostic,
   type LintOptions,
-  type MermaidHandle,
-  type RulesConfig,
   lintDocument,
   lintDocumentSync,
   lintMarkdown,
   lintMermaidFiles,
+  type MermaidHandle,
   preloadMermaid,
+  type RulesConfig,
   resolveRules,
   validateConfig,
 } from '../index.js';

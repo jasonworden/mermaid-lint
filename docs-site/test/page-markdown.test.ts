@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  type PageSource,
   absoluteLinks,
   markdownPath,
+  type PageSource,
   pageList,
   pageMarkdown,
 } from '../src/page-markdown';

@@ -1,5 +1,5 @@
 import { lintDocument, resolveRules } from '@mermaid-lint/core';
-import { type Page, expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import type { PlaygroundExample } from '../src/playground/examples';
 
 const summary = (page: Page) => page.locator('[data-summary]');

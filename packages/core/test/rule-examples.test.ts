@@ -11,11 +11,11 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { type Diagnostic, lintDocument } from '../src/markdown-adapter.js';
 import {
   ALL_RULE_IDS,
+  explainRule,
+  type ResolvedRules,
   RULE_DEFAULTS,
   RULE_GROUPS,
-  type ResolvedRules,
   type RuleId,
-  explainRule,
   resolveRules,
 } from '../src/rules.js';
 import { validateWithMermaidJS } from '../src/validate.js';

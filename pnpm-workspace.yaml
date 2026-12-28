@@ -24,7 +24,7 @@ minimumReleaseAgeExclude:
 # unanchored vitest peer pulling an old vite) from creeping back into the lock.
 catalog:
   vitest: ^5.1.2
-  vite: ^8.4.2
+  vite: ^8.4.4
   typescript: 6.0.3
   '@types/node': ^22.0.0
 allowBuilds:

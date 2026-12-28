@@ -1,19 +1,14 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import {
-  type Diagnostic,
-  type EngineVersions,
+  explainRule,
   type FenceMarker,
+  fixText,
+  isMermaidWarningId,
+  isRuleId,
   REMOVED_RULES,
   type RemovedRule,
   type ResolvedRules,
-  SYNTAX_RULE_ID,
-  explainRule,
-  fixText,
-  getEngineVersions,
-  isMermaidWarningId,
-  isRuleId,
   removedRuleMessage,
 } from '@mermaid-lint/core';
 import chalk from 'chalk';
@@ -26,7 +21,7 @@ import { runFmt } from './fmt.js';
 import { type Engine, lintContent } from './lint-file.js';
 import { runJsonMode, runSarifMode, version } from './machine-report.js';
 import { createProgress } from './progress.js';
-import { type StdinEntry, prepareRun } from './setup.js';
+import { prepareRun, type StdinEntry } from './setup.js';
 import {
   addFile,
   addUnreadable,

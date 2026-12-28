@@ -2,8 +2,8 @@ import {
   FORMAT_SKIP_REASONS,
   type FormatChange,
   type FormatSkipReason,
-  type MermaidLintConfig,
   formatTextWithReport,
+  type MermaidLintConfig,
 } from '@mermaid-lint/core';
 import { documentPath } from './validate.js';
 

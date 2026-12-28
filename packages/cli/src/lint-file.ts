@@ -1,18 +1,18 @@
 import {
   type DocumentLintResult,
   type FenceMarker,
-  type MermaidSource,
-  type ResolvedRules,
   isDiagramFile,
   lintDocument,
+  type MermaidSource,
   parseBodyDirectives,
   parseFileDirectives,
+  type ResolvedRules,
 } from '@mermaid-lint/core';
 import {
   type CachedBlock,
   type CachedFile,
-  type LintCache,
   hashContent,
+  type LintCache,
 } from './cache.js';
 import { countDirectives } from './stats.js';
 

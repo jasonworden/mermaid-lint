@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { type Page, expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 // "Back to top": hidden at the top of a page, in the corner once its title is
 // out of view, over everything there, and never over text at the page's end,

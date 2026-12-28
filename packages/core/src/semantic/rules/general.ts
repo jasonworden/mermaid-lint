@@ -9,8 +9,8 @@ import {
   mayDeclareNodes,
   nodeDeclarations,
   scanAccDescr,
+  stripHeaderColon,
 } from '../helpers.js';
-import { stripHeaderColon } from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
 
 export const preferFlowchart: Rule = {
