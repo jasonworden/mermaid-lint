@@ -115,16 +115,6 @@
   }
 }
 
-/* Over the bar at the end of the content, which is two rows on a phone. */
-.sg-app .back-to-top {
-  bottom: 4.25rem;
-}
-@media (width < 40rem) {
-  .sg-app .back-to-top {
-    bottom: 6rem;
-  }
-}
-
 /* ── Text outside the samples: the introduction, notes and rules ────────── */
 
 .sample-lede {
