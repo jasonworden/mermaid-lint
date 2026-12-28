@@ -26,7 +26,7 @@ cat diagram.mmd | npx mermaid-lint -    # lint a bare diagram (see Stdin below)
 npx mermaid-lint --no-gitignore         # include gitignored files
 npx mermaid-lint --changed              # only files with uncommitted changes
 npx mermaid-lint --since origin/main    # only files changed on this branch
-npx mermaid-lint --quiet                # print failures only
+npx mermaid-lint --quiet                # failures and the summary only: no warnings
 npx mermaid-lint --format json          # machine-readable output
 npx mermaid-lint --format sarif         # SARIF 2.1.0 for code scanning
 npx mermaid-lint --strict               # treat semantic warnings as errors
@@ -148,6 +148,13 @@ checked 12 diagrams in 5 files — 2 failures, 3 warnings
 
 The rollup goes to stderr and is also shown under `--quiet`. It is omitted when
 only one rule fired.
+
+While it runs, the CLI names each file it reads on stderr (`scanning
+docs/architecture.md`; `checking ...` under `check`). Those lines are for
+someone watching the run, so they are printed only when stderr is a terminal:
+a CI log, a pipe or a redirected file gets the findings and the summary, not a
+line per file. `--quiet` hides them on a terminal too (and hides warnings,
+unless `--strict` is on).
 
 On an interactive terminal, a dim hint points at the full report:
 

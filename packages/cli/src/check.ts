@@ -15,6 +15,7 @@ import {
   runSarifMode,
   version,
 } from './machine-report.js';
+import { createProgress } from './progress.js';
 import { prepareRun } from './setup.js';
 import {
   createFindingCounts,
@@ -173,6 +174,7 @@ export async function runCheck(argv: string[]): Promise<number> {
   const quiet = args.quiet;
   // As in the lint run: under --strict a warning is a failure, so it shows.
   const showWarnings = !quiet || strict;
+  const progress = createProgress(process.stderr, quiet);
   const counts = createFindingCounts();
   let reformat = 0;
   let unformatted = 0;
@@ -219,7 +221,7 @@ export async function runCheck(argv: string[]): Promise<number> {
   }
   // One pass, one file at a time: read it once, lint it, then lay it out.
   for (const file of files) {
-    if (!quiet) process.stderr.write(chalk.dim(`checking ${file}\n`));
+    progress(`checking ${file}`);
     let text: string;
     try {
       text = readFileSync(file, 'utf8');

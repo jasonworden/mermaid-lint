@@ -25,6 +25,7 @@ import { runFix } from './fix.js';
 import { runFmt } from './fmt.js';
 import { type Engine, lintContent } from './lint-file.js';
 import { runJsonMode, runSarifMode, version } from './machine-report.js';
+import { createProgress } from './progress.js';
 import { type StdinEntry, prepareRun } from './setup.js';
 import {
   addFile,
@@ -75,7 +76,8 @@ function printHelp(): void {
   --ext <list>       Extra extensions for discovery, e.g. --ext crv,foo (repeatable;
                      merges with config "extensions"). Files named directly are
                      always linted regardless of extension.
-  --quiet            Suppress per-file progress and warnings; only failures + summary.
+  --quiet            Suppress warnings and per-file progress; only failures + summary.
+                     (Progress is only ever printed to a terminal.)
                      With --strict, warnings fail the run and are still shown.
   --strict           Exit 1 if any warnings are present (in addition to errors).
   --no-semantic      Disable all semantic rule checks (e.g. duplicate node IDs).
@@ -129,6 +131,7 @@ async function runTextMode(
   // reporting too — `--quiet` promises "only failures + summary", so silencing
   // it would exit 1 with nothing to act on.
   const showWarnings = !quiet || strict;
+  const progress = createProgress(process.stderr, quiet);
 
   // `lintPath` decides how the text is read (see StdinEntry); `filePath` is
   // how it is reported.
@@ -151,8 +154,7 @@ async function runTextMode(
   };
 
   if (stdinEntry) {
-    if (!quiet)
-      process.stderr.write(chalk.dim(`scanning ${stdinEntry.path}\n`));
+    progress(`scanning ${stdinEntry.path}`);
     const before = counts.blocks;
     await processContent(
       stdinEntry.path,
@@ -174,7 +176,7 @@ async function runTextMode(
   }
 
   for (const file of files) {
-    if (!quiet) process.stderr.write(chalk.dim(`scanning ${file}\n`));
+    progress(`scanning ${file}`);
     let text: string;
     try {
       text = readFileSync(file, 'utf8');

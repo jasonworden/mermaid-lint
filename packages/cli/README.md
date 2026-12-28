@@ -24,7 +24,7 @@ mermaid-lint --ext crv              # also discover *.crv files (Carve, etc.)
 mermaid-lint docs/page.crv          # explicitly-named files lint regardless of extension
 mermaid-lint --changed              # only files with uncommitted changes
 mermaid-lint --since origin/main    # only files changed on this branch (merge base → working tree)
-mermaid-lint --quiet                # failures only
+mermaid-lint --quiet                # failures and the summary only: no warnings
 mermaid-lint --format json          # machine-readable JSON output
 mermaid-lint --format sarif         # SARIF 2.1.0 for GitHub code scanning
 mermaid-lint --strict               # treat semantic warnings as errors (exit 1)
@@ -43,6 +43,11 @@ mermaid-lint fix                    # --fix, then fmt, written in place: the fix
 ```
 
 **Exit codes:** `0` = all valid · `1` = validation failures (or warnings with `--strict`) · `2` = usage/IO error
+
+A run in CI or a pipe prints findings and a one-line summary. The per-file
+`scanning <file>` lines are shown only when stderr is a terminal, so a script
+such as `"lint:mermaid": "mermaid-lint"` needs no `--quiet` to keep a log
+short; `--quiet` also hides warnings.
 
 `--cache` stores results in `.mermaidlintcache` (override with `--cache-location <path>`) — add it to your `.gitignore`. See [docs/cli.md](https://github.com/jasonworden/mermaid-lint/blob/main/docs/cli.md#caching) for what invalidates it.
 

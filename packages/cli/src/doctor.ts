@@ -8,6 +8,7 @@ import {
 import chalk from 'chalk';
 import { type DoctorFormat, parseArgs } from './args.js';
 import { lintContent } from './lint-file.js';
+import { createProgress } from './progress.js';
 import { prepareRun } from './setup.js';
 import {
   type LargestDiagram,
@@ -436,10 +437,10 @@ export async function runDoctor(
   if (typeof prepared === 'number') return prepared;
   const { files, rules, fences, mermaid, render, installedMermaid } = prepared;
 
-  const progress = format === 'text' && !!process.stderr.isTTY;
+  const progress = createProgress(process.stderr, format !== 'text');
   const tally = createTally();
   for (const file of files) {
-    if (progress) process.stderr.write(chalk.dim(`scanning ${file}\n`));
+    progress(`scanning ${file}`);
     let text: string;
     try {
       text = readFileSync(file, 'utf8');
