@@ -404,10 +404,10 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   the header and in the phone menu.
   The hover tint is quiet by choice: AA does not ask a labelled button's fill
   to stand out from the header.
-- **The header has an `llms.txt` button** next to the Playground button
-  (`src/components/SocialIcons.astro`), linking the AI tools page's list of
-  the files, on every page and in the mobile menu. Their glyphs' viewBoxes are
-  cropped to the drawing, so the padding is even.
+- **The header has an Agents button** next to the Playground button
+  (`src/components/SocialIcons.astro`), linking the "Use with AI tools" page,
+  on every page and in the mobile menu. Their glyphs' viewBoxes are cropped to
+  the drawing, so the padding is even.
 - **The pages with no sidebar have their own mobile menu**: the home page,
   the playground, the 404 page, and any page added later without one
   (`src/components/Header.astro`, a `Header` override). Starlight's mobile
@@ -415,7 +415,7 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   no menu and no header buttons. The override adds a ☰ button and a popover
   with the three topics and Starlight's `MobileMenuFooter`, only where the
   page has no sidebar. `e2e/mobile-menu.spec.ts` checks it at phone width.
-- **On a phone, every menu pins its bottom row** (Playground, llms.txt, the
+- **On a phone, every menu pins its bottom row** (Playground, Agents, the
   theme switch) to the bottom of the pane, and the docs pages' menu shows the
   topics as a row of pills (`src/styles/site.css`). GitHub and npm are left
   out of that row: the footer on every page has them.

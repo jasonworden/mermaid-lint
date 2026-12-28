@@ -60,9 +60,9 @@ async function colours(page: Page, hover: boolean): Promise<Button[]> {
 
 const LAYOUTS = [
   // The home page has every header button.
-  { where: 'header', width: 1280, names: ['Docs', 'Playground', 'llms.txt'] },
+  { where: 'header', width: 1280, names: ['Docs', 'Playground', 'Agents'] },
   // On a phone they are in the menu, solid.
-  { where: 'phone menu', width: 375, names: ['Playground', 'llms.txt'] },
+  { where: 'phone menu', width: 375, names: ['Playground', 'Agents'] },
 ];
 
 for (const theme of ['dark', 'light'] as const) {

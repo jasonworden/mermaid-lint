@@ -535,7 +535,7 @@ h1#_top {
 
 /* On a phone, the topics are a row of tabs at the top of the menu, as on
    Mintlify's docs, instead of a list: the current one is filled like the
-   header's llms.txt button, the rest are plain text, and the icons go.
+   header's Agents button, the rest are plain text, and the icons go.
    The list is starlight-sidebar-topics' (unlayered, so these selectors are a
    step stronger). Header.astro's menu, with no sidebar under it, keeps the
    list with icons. */
@@ -576,7 +576,7 @@ h1#_top {
   }
 }
 
-/* On a phone, the menu's last row (Playground, llms.txt and the theme switch)
+/* On a phone, the menu's last row (Playground, Agents and the theme switch)
    stays pinned to the bottom of the pane, as on Mintlify's
    docs, instead of coming after the whole sidebar. Starlight wraps it in a
    div in the docs pages' menu; Header.astro's menu has it bare. */
@@ -606,7 +606,7 @@ h1#_top {
   }
 }
 
-/* Header buttons: Playground and llms.txt (SocialIcons.astro), and Docs after
+/* Header buttons: Playground and Agents (SocialIcons.astro), and Docs after
    the search on pages with no sidebar (Search.astro). */
 .header-button {
   display: inline-flex;
@@ -639,7 +639,7 @@ h1#_top {
   stroke-linejoin: round;
 }
 /* In the mobile menu's bottom row they are solid and rounded: Playground, the
-   main one, in the accent colour, and llms.txt grey. */
+   main one, in the accent colour, and Agents grey. */
 @media (max-width: 49.99rem) {
   .header-button {
     padding: 0.35rem 0.85rem;
@@ -1012,7 +1012,7 @@ site-search .search-start li:focus-within {
 }
 
 /* The header's right side: the links (Docs where there is no sidebar,
-   Playground, llms.txt, npm and GitHub), then the theme switch, each in a box
+   Playground, Agents, npm and GitHub), then the theme switch, each in a box
    as tall as the header, behind a line like the one beside the logo. A box has
    the same space on both sides of what is in it, and the last reaches the
    window's edge. The mobile menu keeps the rounded buttons above. */

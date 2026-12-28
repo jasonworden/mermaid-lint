@@ -1,11 +1,11 @@
 ---
 // Starlight's SocialIcons (0.43.2) with two changes: the links open in a new
 // tab, so leaving for GitHub doesn't lose the docs page, and two buttons come
-// first, so every page's header has them: the playground, and llms.txt, which
-// links the section of docs/ai-tools.md that lists the plain-text files AI
-// tools read. Their look (.header-button) is in site.css, shared with
+// first, so every page's header has them: the playground, and Agents, which
+// links docs/ai-tools.md: the skills, the MCP servers and the plain-text files
+// an agent can use. Their look (.header-button) is in site.css, shared with
 // Search.astro's Docs button; the gap below is the mobile menu's, since the
-// header sets them side by side. The llms.txt icon is a page with a folded
+// header sets them side by side. The Agents icon is a page with a folded
 // corner and lines of text, with a sparkle where its lower right corner would
 // be.
 import config from 'virtual:starlight/user-config';
@@ -25,12 +25,12 @@ const onPlayground = Astro.url.pathname.replace(/\/$/, '') === '/playground';
     Playground
   </a>
   <a
-    href="/docs/ai-tools/#read-these-docs-from-an-ai-tool"
-    class="header-button llms-link"
-    title="Read these docs from an AI tool"
+    href="/docs/ai-tools/"
+    class="header-button agents-link"
+    title="Use mermaid-lint with agents"
   >
     <svg viewBox="3 2 20.5 21.5" aria-hidden="true" class="outline"><path d="M12 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8l5 5v4M14 3v4a1 1 0 0 0 1 1h4M8 9h1.5M8 13h6M8 17h2.5M18 13.5q.6 3.9 4.5 4.5-3.9.6-4.5 4.5-.6-3.9-4.5-4.5 3.9-.6 4.5-4.5z" /></svg>
-    llms.txt
+    Agents
   </a>
 </span>
 {

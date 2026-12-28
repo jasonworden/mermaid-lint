@@ -632,14 +632,14 @@ describe('AI discovery', () => {
   );
 
   it.skipIf(!built)(
-    'links the llms.txt files from the header of every page',
+    'links the AI tools page from the header of every page',
     () => {
       for (const file of htmlFiles()) {
         if (file.endsWith('404.html')) continue;
         // It has astro-lookbook's own header.
         if (file === join(dist, 'style-guide', 'index.html')) continue;
         expect(readFileSync(file, 'utf8'), file).toMatch(
-          /<a href="\/docs\/ai-tools\/#read-these-docs-from-an-ai-tool"[^>]*class="header-button llms-link/,
+          /<a href="\/docs\/ai-tools\/"[^>]*class="header-button agents-link/,
         );
       }
     },
