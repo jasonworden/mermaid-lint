@@ -23,6 +23,7 @@ export default [
       'src/playground/*.ts',
       'src/mermaid-options.ts',
       'src/back-to-top.ts',
+      'src/search-keys.ts',
     ],
     ignores: ['src/playground/examples.ts'],
     languageOptions: { parser: tsParser },

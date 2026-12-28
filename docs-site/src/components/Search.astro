@@ -1,5 +1,5 @@
 ---
-// Starlight's Search (0.43.2) with two additions. On a page with no
+// Starlight's Search (0.43.2) with a few additions. On a page with no
 // sidebar (the home page, the playground, the 404 page) nothing in the header
 // led to the docs, so a Docs button follows the search, first in the row of the
 // header's other buttons and styled like them (.header-button in site.css).
@@ -7,6 +7,9 @@
 // at its top. The search's own look is in site.css too.
 // Until something is typed, the dialog lists a few pages to start from. The
 // dialog is Starlight's and has no slot, so a script moves the list into it.
+// The arrow keys move through the results (../search-keys.ts), and a line at
+// the bottom says so, ending in an Esc button that closes the dialog. Its
+// template also names the list of results.
 import { Icon } from '@astrojs/starlight/components';
 import Default from '@astrojs/starlight/components/Search.astro';
 
@@ -71,7 +74,66 @@ const startPages = [
   </nav>
 </template>
 
+{/* The arrows are drawn: as characters, a font puts them off center. */}
+<template id="search-keys" data-results="Results">
+  <div class="search-keys">
+    <span aria-hidden="true">
+      <span>
+        <kbd>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <polyline points="12,19 12,5" />
+            <polyline points="6,11 12,5 18,11" />
+          </svg>
+        </kbd>
+        <kbd>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <polyline points="12,5 12,19" />
+            <polyline points="6,13 12,19 18,13" />
+          </svg>
+        </kbd>
+      </span>
+      to move
+    </span>
+    <span aria-hidden="true">
+      <kbd>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <polyline points="19,6 19,13 5,13" />
+          <polyline points="10,8 5,13 10,18" />
+        </svg>
+      </kbd>
+      to open
+    </span>
+    <button type="button" class="search-close">
+      <kbd>Esc</kbd>
+      to close
+    </button>
+  </div>
+</template>
+
 <script>
+  import '../search-keys';
+
   const start = document.querySelector<HTMLTemplateElement>('#search-start');
   if (start) {
     document

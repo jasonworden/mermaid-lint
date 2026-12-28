@@ -166,6 +166,30 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   not in the dev server. Until something is typed it lists a few pages to
   start from (`startPages` in `src/components/Search.astro`).
   `e2e/search-dialog.spec.ts` checks it.
+- **With a mouse, the arrow keys move one highlight through the results**
+  (`src/search-keys.ts`), a page's sections and "Load more results" included,
+  while focus stays in the field (the
+  [combobox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/)).
+  Each result's own link is the `option`, so it is still a link to a mouse;
+  Down and Up also walk the pages to start from. The script adds the roles to
+  Pagefind's markup each time it draws, and relies on its class names. It
+  takes the results to be for what the field held when Pagefind last showed its
+  "Searching" line. It only compares that line's text, to notice a new search,
+  so a translation without the search term could miss one started during
+  another. A line of keys (the `search-keys` template in `Search.astro`, which
+  also names the list in `data-results`) is the bottom row with a mouse and a
+  window of 40rem by 30rem: "to move" and "to open" while there is something to
+  move through, and an Esc button that closes the dialog. It takes the place of
+  Starlight's close button, which `site.css` shows wherever the line isn't, at
+  every width. Without a mouse the script adds nothing. Another Starlight site
+  can copy it: take `search-keys.ts`, its import and that template in
+  `Search.astro`, and all the `site-search` and `#starlight__search` rules in
+  `site.css`, with the `--ml-*` variables they use (`--ml-search-row` and
+  `--ml-search-pad` come with those rules; `--ml-color-link` and `--ml-fill`
+  are set per theme near the top of the file). The layout rules are needed too:
+  the results must scroll inside the dialog for the line to stay in view, so a
+  site with its own dialog layout must do the same. The script has no imports,
+  and the pages to start from (`.search-start a`) are optional.
 - **The sidebar scrolls to the current page's link** when that link is out of
   view (`src/sidebar-current.ts`, an inline script in Starlight's `head`). It
   allows for the section's sticky title, which covers the top of the list. It
