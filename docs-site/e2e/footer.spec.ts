@@ -1,14 +1,14 @@
 import { expect, test } from '@playwright/test';
 
 // The home page's footer. Where it's wide, its links are a tree, and a link
-// lights up with the branch that leads to it. On a phone they're a row, and the
-// dashes between them only divide it.
+// lights up with the branch that leads to it. On a phone they're a plain row,
+// with no lines.
 
 for (const [width, lights] of [
   [1280, true],
   [390, false],
 ] as const)
-  test(`at ${width}px a link in the footer ${lights ? 'lights up its own branch' : 'leaves the dashes as they are'}`, async ({
+  test(`at ${width}px a link in the footer ${lights ? 'lights up its own branch' : 'only changes colour'}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -38,6 +38,31 @@ for (const [width, lights] of [
         await expect.poll(colour).toBe(rest);
       }
     }
+  });
+
+for (const width of [360, 390, 719])
+  test(`at ${width}px the footer's links are on one line, with none drawn between them`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const bottoms = await page
+      .locator('.footer-nav a')
+      .evaluateAll((links) =>
+        links.map((link) => Math.round(link.getBoundingClientRect().bottom)),
+      );
+    expect(bottoms).toHaveLength(5);
+    expect(new Set(bottoms).size).toBe(1);
+    const drawn = await page
+      .locator('.footer-nav li')
+      .evaluateAll((rows) =>
+        rows.flatMap((row) =>
+          ['::before', '::after'].map(
+            (part) => getComputedStyle(row, part).content,
+          ),
+        ),
+      );
+    expect(new Set(drawn)).toEqual(new Set(['none']));
   });
 
 // The small footer's line is the one under the page's title: from edge to edge

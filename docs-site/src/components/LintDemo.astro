@@ -298,13 +298,14 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
     color: var(--sl-color-gray-3);
     font-variant-numeric: tabular-nums;
   }
+  /* The ring and its arrow are as thick as "Back to top"'s (site.css). */
   .step {
     display: grid;
     place-items: center;
     width: 2.25rem;
     height: 2.25rem;
     padding: 0;
-    border: 1.5px solid var(--ml-color-control);
+    border: 2.5px solid var(--ml-color-control);
     border-radius: 999px;
     background: var(--demo-surface);
     color: var(--sl-color-gray-2);
@@ -318,7 +319,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
     width: 1.1rem;
     fill: none;
     stroke: currentColor;
-    stroke-width: 2.5;
+    stroke-width: 3.25;
     stroke-linecap: round;
     stroke-linejoin: round;
   }

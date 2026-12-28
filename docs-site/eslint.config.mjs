@@ -22,6 +22,7 @@ export default [
       'src/**/*.astro/*.ts',
       'src/playground/*.ts',
       'src/mermaid-options.ts',
+      'src/back-to-top.ts',
     ],
     ignores: ['src/playground/examples.ts'],
     languageOptions: { parser: tsParser },

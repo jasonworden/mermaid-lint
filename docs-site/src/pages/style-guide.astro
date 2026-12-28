@@ -12,6 +12,7 @@ import config from 'virtual:starlight/user-config';
 import { Icon } from '@astrojs/starlight/components';
 import { StyleGuide } from 'astro-lookbook';
 import { StarlightHead } from 'astro-lookbook/starlight/components';
+import BackToTop from '../components/BackToTop.astro';
 import ThemeSelect from '../components/ThemeSelect.astro';
 import { newIssue } from '../footer-links';
 import Colour from '../style-guide/Colour.astro';
@@ -84,6 +85,8 @@ const social = config.social || [];
       </Fragment>
       {/* The last row of the site's footers, on one line. */}
       <div class="sample-end" slot="footer">
+        {/* In this slot because it is inside <main>. */}
+        <BackToTop />
         <p>MIT licensed.</p>
         <a href={newIssue} target="_blank" rel="noopener">
           <Icon name="warning" size="1rem" />

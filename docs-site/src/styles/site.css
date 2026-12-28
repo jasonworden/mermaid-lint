@@ -33,8 +33,8 @@
 }
 
 /* The lines that join the site's parts in the footers and the style guide's
-   sidebar. The footers' labels are text in it, and on white the dark theme's
-   green is too pale to read, so the light one is darker, 5:1. */
+   sidebar. On white the dark theme's green is too pale to see, so the light
+   one is darker, 5:1. */
 :root {
   --ml-color-tree: #5dc49b;
 }
@@ -1236,4 +1236,97 @@ mobile-starlight-toc .caret {
 }
 mobile-starlight-toc details[open] .caret {
   transform: rotateZ(-90deg);
+}
+
+/* Round arrow (RoundArrow.astro): a pink ring with an arrow in it, filled under
+   the pointer. The ring grows and the button doesn't, so what is clicked stays
+   put. It has the page's colour behind it, to be read over text. */
+.round-arrow {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ml-color-link);
+  cursor: pointer;
+}
+.round-arrow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2.5px solid var(--ml-color-link);
+  border-radius: 50%;
+  background: var(--sl-color-bg);
+}
+.round-arrow svg {
+  position: relative; /* over the ring */
+  width: 1.375rem;
+  height: 1.375rem;
+}
+.round-arrow:focus-visible {
+  outline: 2px solid var(--ml-color-link);
+  outline-offset: 0.375rem; /* clear of the ring, which grows */
+}
+.round-arrow:focus-visible,
+.round-arrow:active {
+  color: var(--sl-color-bg);
+}
+.round-arrow:focus-visible::before,
+.round-arrow:active::before {
+  background: var(--ml-color-link);
+}
+@media (hover: hover) {
+  .round-arrow:hover {
+    color: var(--sl-color-bg);
+  }
+  .round-arrow:hover::before {
+    background: var(--ml-color-link);
+    scale: 1.1;
+  }
+}
+
+/* "Back to top" (BackToTop.astro) is one in the corner of the window. Hidden, it
+   is no tab stop. src/back-to-top.ts sets data-show. */
+.back-to-top {
+  position: fixed;
+  z-index: 1;
+  inset: auto 2rem 2rem auto;
+}
+/* Starlight's column is a stacking context, under "On this page", and so would
+   the button in it be. Still under the header and the phone menu. */
+:root[data-has-sidebar] .main-pane {
+  position: relative;
+  z-index: 2;
+}
+.back-to-top:not([data-show]) {
+  visibility: hidden;
+  opacity: 0;
+  translate: 0 7rem;
+}
+/* Smaller on a phone, where it covers more of the text. */
+@media (width < 50rem) {
+  .back-to-top {
+    right: 1rem;
+    bottom: 1rem;
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .round-arrow {
+    transition: color 0.18s, opacity 0.3s, translate 0.3s, visibility 0.3s;
+  }
+  .round-arrow::before {
+    transition: background-color 0.18s, scale 0.22s
+      cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+}
+@media print {
+  .back-to-top {
+    display: none;
+  }
 }
