@@ -23,6 +23,11 @@ updates:
       # Tracks the engines.node floor (Node 22), not the latest Node.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # TypeScript 7 has no JavaScript compiler API, which ts-jest, typedoc and
+      # @typescript-eslint/parser are built on. Drop this when all three, and
+      # @astrojs/check, accept it.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
     groups:
       # mermaid decides every verdict: review a bump (AGENTS.md), not as a
       # refresh.
