@@ -12,7 +12,7 @@ import type { Rule, RuleFinding } from '../types.js';
  * [3]=label (the text after `:`, trimmed; `undefined` when absent).
  */
 const STATE_TRANSITION_RE = new RegExp(
-  String.raw`^\s*(\[\*\]|[${ID_CHARS}]+)\s*-->\s*(\[\*\]|[${ID_CHARS}]+)\s*(?::\s*(.*\S))?\s*$`,
+  String.raw`^\s*(\[\*\]|[${ID_CHARS}]+)\s*-->\s*(\[\*\]|[${ID_CHARS}]+)\s*(?::\s*(\S(?:.*\S)?)\s*)?$`,
 );
 
 /**

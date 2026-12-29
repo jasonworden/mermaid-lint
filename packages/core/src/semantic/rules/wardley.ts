@@ -45,25 +45,33 @@ const WARDLEY_NUMBER = String.raw`[0-9]+\.[0-9]+`;
 /** Mermaid's `CoordinateValue`: annotations additionally accept a bare integer. */
 const WARDLEY_COORD = String.raw`[0-9]+(?:\.[0-9]+)?`;
 
+/**
+ * The name after a row's keyword: up to the first place where what the row
+ * needs next follows. It starts and ends on a character that is not a blank,
+ * so the blanks around it are read once each, not again from every place in
+ * them. Captures the name, or nothing for a name of blanks alone.
+ */
+const WARDLEY_NAME = String.raw`(?:\s+(\S(?:.*?\S)??)|\s[\r\u2028\u2029]*[^\S\r\u2028\u2029])`;
+
 // Each coordinate pattern anchors on the *first* bracket group only. A
 // component row may carry a trailing `label [10, -20]`, and `size [800, 600]`
 // is a canvas dimension — neither passes through `toPercent`, so neither is a
 // coordinate.
 const WARDLEY_COMPONENT_RE = new RegExp(
-  `^component\\s+(.+?)\\s*\\[\\s*(${WARDLEY_NUMBER})\\s*,\\s*(${WARDLEY_NUMBER})\\s*\\]`,
+  `^component${WARDLEY_NAME}\\s*\\[\\s*(${WARDLEY_NUMBER})\\s*,\\s*(${WARDLEY_NUMBER})\\s*\\]`,
 );
 /** Inside a pipeline a component carries only its evolution. */
 const WARDLEY_PIPELINE_MEMBER_RE = new RegExp(
-  `^component\\s+(.+?)\\s*\\[\\s*(${WARDLEY_NUMBER})\\s*\\]`,
+  `^component${WARDLEY_NAME}\\s*\\[\\s*(${WARDLEY_NUMBER})\\s*\\]`,
 );
 const WARDLEY_ANCHOR_RE = new RegExp(
-  `^anchor\\s+(.+?)\\s*\\[\\s*(${WARDLEY_NUMBER})\\s*,\\s*(${WARDLEY_NUMBER})\\s*\\]`,
+  `^anchor${WARDLEY_NAME}\\s*\\[\\s*(${WARDLEY_NUMBER})\\s*,\\s*(${WARDLEY_NUMBER})\\s*\\]`,
 );
 const WARDLEY_NOTE_RE = new RegExp(
-  `^note\\s+(.+?)\\s*\\[\\s*(${WARDLEY_NUMBER})\\s*,\\s*(${WARDLEY_NUMBER})\\s*\\]`,
+  `^note${WARDLEY_NAME}\\s*\\[\\s*(${WARDLEY_NUMBER})\\s*,\\s*(${WARDLEY_NUMBER})\\s*\\]`,
 );
 const WARDLEY_ACCELERATOR_RE = new RegExp(
-  `^(?:de)?accelerator\\s+(.+?)\\s*\\[\\s*(${WARDLEY_NUMBER})\\s*,\\s*(${WARDLEY_NUMBER})\\s*\\]`,
+  `^(?:de)?accelerator${WARDLEY_NAME}\\s*\\[\\s*(${WARDLEY_NUMBER})\\s*,\\s*(${WARDLEY_NUMBER})\\s*\\]`,
 );
 const WARDLEY_ANNOTATIONS_RE = new RegExp(
   `^annotations\\s*\\[\\s*(${WARDLEY_COORD})\\s*,\\s*(${WARDLEY_COORD})\\s*\\]`,
@@ -73,9 +81,9 @@ const WARDLEY_ANNOTATION_RE = new RegExp(
   `^annotation\\s+[0-9]+\\s*,\\s*\\[\\s*(${WARDLEY_COORD})\\s*,\\s*(${WARDLEY_COORD})\\s*\\]`,
 );
 const WARDLEY_EVOLVE_RE = new RegExp(
-  `^evolve\\s+(.+?)\\s+(${WARDLEY_NUMBER})\\s*$`,
+  `^evolve${WARDLEY_NAME}\\s+(${WARDLEY_NUMBER})\\s*$`,
 );
-const WARDLEY_PIPELINE_RE = /^pipeline\s+(.+?)\s*\{/;
+const WARDLEY_PIPELINE_RE = new RegExp(`^pipeline${WARDLEY_NAME}\\s*\\{`);
 // Any row opening with a keyword is a statement, never a link. This is what
 // keeps `evolution Genesis -> Custom` from being read as a link to `Custom`.
 const WARDLEY_KEYWORD_RE =
@@ -224,7 +232,7 @@ export function parseWardley(lines: string[]): ParsedWardley {
       }
       const member = WARDLEY_PIPELINE_MEMBER_RE.exec(trimmed);
       if (member === null) continue;
-      const name = wardleyName(member[1]);
+      const name = wardleyName(member[1] ?? '');
       // A pipeline member is registered under the synthetic id alone, with the
       // bare name kept only as its label. Links run through `resolveNodeId`,
       // which falls back to a label scan, so both spellings reach it; an
@@ -241,7 +249,7 @@ export function parseWardley(lines: string[]): ParsedWardley {
 
     const pipeline = WARDLEY_PIPELINE_RE.exec(trimmed);
     if (pipeline !== null) {
-      pipelineParent = wardleyName(pipeline[1]);
+      pipelineParent = wardleyName(pipeline[1] ?? '');
       // Recorded as a reference for the orphan rule. mermaid rejects a
       // pipeline whose parent does not exist.
       parsed.referenced.add(pipelineParent);
@@ -250,7 +258,7 @@ export function parseWardley(lines: string[]): ParsedWardley {
 
     const component = WARDLEY_COMPONENT_RE.exec(trimmed);
     if (component !== null) {
-      const name = wardleyName(component[1]);
+      const name = wardleyName(component[1] ?? '');
       parsed.components.push({ name, line });
       parsed.nodeIds.add(name);
       parsed.resolvableNames.add(name);
@@ -263,7 +271,7 @@ export function parseWardley(lines: string[]): ParsedWardley {
 
     const anchor = WARDLEY_ANCHOR_RE.exec(trimmed);
     if (anchor !== null) {
-      const name = wardleyName(anchor[1]);
+      const name = wardleyName(anchor[1] ?? '');
       parsed.anchors.push({ name, line });
       parsed.nodeIds.add(name);
       parsed.resolvableNames.add(name);
@@ -276,7 +284,7 @@ export function parseWardley(lines: string[]): ParsedWardley {
 
     const evolve = WARDLEY_EVOLVE_RE.exec(trimmed);
     if (evolve !== null) {
-      const name = wardleyName(evolve[1]);
+      const name = wardleyName(evolve[1] ?? '');
       parsed.references.push({ name, line, kind: 'evolve target' });
       parsed.referenced.add(name);
       parsed.coordinates.push({ value: Number(evolve[2]), line });

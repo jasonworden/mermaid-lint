@@ -21,14 +21,17 @@ interface ParsedRequirementDiagram {
  * The opening line of a declaration block. mermaid's requirement grammar has
  * six requirement keywords — plain `requirement` plus five typed variants
  * that only change the rendered stereotype — and `element`. Its lexer is
- * case-insensitive, so this is too. Captures [1]=keyword, [2]=raw name.
+ * case-insensitive, so this is too. Captures [1]=keyword, [2]=raw name, or
+ * nothing for a name of blanks alone.
  */
 const REQUIREMENT_OPEN_RE =
-  /^\s*(requirement|functionalRequirement|interfaceRequirement|performanceRequirement|physicalRequirement|designConstraint|element)\s+(.+?)\s*\{\s*$/i;
-const REQUIREMENT_ID_RE = /^\s*id\s*:\s*(.+?)\s*$/;
+  /^\s*(requirement|functionalRequirement|interfaceRequirement|performanceRequirement|physicalRequirement|designConstraint|element)(?:\s+(\S(?:.*\S)?)|\s[\r\u2028\u2029]*[^\S\r\u2028\u2029])\s*\{\s*$/i;
+/** An `id: value` row. Captures [1]=the value, or nothing for blanks alone. */
+const REQUIREMENT_ID_RE =
+  /^\s*id\s*:(?:\s*(\S(?:.*\S)?)|[\r\u2028\u2029]*[^\S\r\u2028\u2029])\s*$/;
 
 function normalizeRequirementName(raw: string): string {
-  const withoutClass = raw.replace(/\s*:::[A-Za-z0-9_-]+\s*$/, '').trim();
+  const withoutClass = raw.replace(/:::[A-Za-z0-9_-]+\s*$/, '').trim();
   if (
     withoutClass.startsWith('"') &&
     withoutClass.endsWith('"') &&
@@ -93,7 +96,7 @@ function parseRequirementDiagram(lines: string[]): ParsedRequirementDiagram {
     if (opening !== null) {
       const kind: RequirementDefinition['kind'] =
         opening[1].toLowerCase() === 'element' ? 'element' : 'requirement';
-      const name = normalizeRequirementName(opening[2]);
+      const name = normalizeRequirementName(opening[2] ?? '');
       definitions.push({ kind, line: bodyLine, name });
       openBlock = kind;
       continue;
@@ -102,7 +105,7 @@ function parseRequirementDiagram(lines: string[]): ParsedRequirementDiagram {
     if (openBlock === 'requirement') {
       const id = REQUIREMENT_ID_RE.exec(line);
       if (id !== null) {
-        ids.push({ line: bodyLine, value: id[1].trim() });
+        ids.push({ line: bodyLine, value: id[1] ?? '' });
       }
     }
 

@@ -143,10 +143,12 @@ function scanTreeViewMeta(
  * ~2.8s. Diagram bodies are user input and `checkSemantics` runs ahead of any
  * parse, so an unparseable body still reaches this. The bare alternative keeps
  * that property: its first character class rejects whitespace outright, so a
- * run of spaces fails all three alternatives on their first character.
+ * run of spaces fails all three alternatives on their first character. Inside
+ * a name, an annotation is looked for only where a run of blanks starts, not
+ * again from each blank in it.
  */
 const TREEVIEW_NAME_RE =
-  /"([^"]*)"|'([^']*)'|((?!:::|icon\(|##)[^ \t\r\n"'](?:(?![ \t]+:::[ \t]*[A-Za-z_]|[ \t]+icon\(|[ \t]+##)[^\r\n])*)/g;
+  /"([^"]*)"|'([^']*)'|((?!:::|icon\(|##)[^ \t\r\n"'](?:(?!(?<![ \t])[ \t]+(?::::[ \t]*[A-Za-z_]|icon\(|##))[^\r\n])*)/g;
 
 /**
  * The annotations that may trail a node name: a CSS class, an icon, and a

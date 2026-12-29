@@ -23,10 +23,12 @@ const ER_RELATIONSHIP_RE = new RegExp(
  * `CUSTOMER one to zero or more ORDER : places` (equivalent to `||--o{`). The
  * `to` keyword separates the two cardinality phrases; `[^:]*` keeps the match
  * on the relationship's own line and anchors to the first `:` (the label).
+ * Only the first `to` is tried: any later one leaves less of the line for the
+ * right entity, so trying them all made a line of them quadratic.
  * Captures [1]=left entity, [2]=right entity.
  */
 const ER_PROSE_RELATIONSHIP_RE = new RegExp(
-  String.raw`^\s*(${ENTITY})\s+[^:]*\bto\b[^:]*\s+(${ENTITY})\s*:`,
+  String.raw`^\s*(${ENTITY})\s(?:(?!\bto\b)[^:])*\bto\b[^:]*\s(${ENTITY})\s*:`,
 );
 
 /**

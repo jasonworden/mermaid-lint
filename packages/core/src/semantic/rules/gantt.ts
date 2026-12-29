@@ -20,8 +20,8 @@ const GANTT_KEYWORD_RE =
 /** A task id: word characters and `-`, in any script. */
 const GANTT_TASK_ID_RE = new RegExp(`^[${ID_CHARS}-]+$`);
 
-/** A `section Name` line. Captures [1]=section name (trimmed). */
-const GANTT_SECTION_RE = /^section\s+(.+?)\s*$/;
+/** A trimmed `section Name` line. Captures [1]=section name. */
+const GANTT_SECTION_RE = /^section\s+(\S.*)$/;
 
 /**
  * Status tags that may precede a task's positional metadata fields. Mermaid
@@ -31,7 +31,7 @@ const GANTT_SECTION_RE = /^section\s+(.+?)\s*$/;
 const GANTT_TAGS = new Set(['active', 'done', 'crit', 'milestone', 'vert']);
 
 /** A task field that references other tasks: `after <ids>` or `until <ids>`. */
-const GANTT_DEP_RE = /^(?:after|until)\s+(.+)$/;
+const GANTT_DEP_RE = /^(?:after|until)\s+(\S.*)$/;
 
 interface GanttTask {
   /** Explicit task id, or `null` when Mermaid auto-generates one. */
