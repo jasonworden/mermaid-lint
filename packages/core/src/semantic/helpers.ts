@@ -198,9 +198,11 @@ export interface AccDescrState {
 
 /** The opening line of an `accDescr { … }` block. */
 const ACC_DESCR_OPEN_RE = /^accDescr\s*\{/;
+const ACC_DESCR_OPEN_ANY_CASE_RE = /^accDescr\s*\{/i;
 
 /** A bare `accDescr` whose `{` opens on a later line. */
 export const ACC_DESCR_BARE_RE = /^accDescr$/;
+const ACC_DESCR_BARE_ANY_CASE_RE = /^accDescr$/i;
 
 /**
  * What a caller should do with a line, once the `accDescr` scan has seen it.
@@ -227,12 +229,15 @@ export const CONSUME_LINE = -1;
  * `lines.slice(i + 1).find(…)`: the slice copies the whole remaining body, so a
  * body of nothing but bare `accDescr` lines re-copies it once per line —
  * quadratic, and reachable, since `checkSemantics` runs ahead of any parse.
+ *
+ * `anyCase` is for a type whose lexer reads `ACCDESCR {` too.
  */
 export function scanAccDescr(
   state: AccDescrState,
   lines: string[],
   i: number,
   statementMayFollow: boolean,
+  anyCase = false,
 ): number | null {
   const raw = lines[i];
   const trimmed = raw.trim();
@@ -250,7 +255,9 @@ export function scanAccDescr(
     return resumeAfter(close);
   }
 
-  if (ACC_DESCR_OPEN_RE.test(trimmed)) {
+  if (
+    (anyCase ? ACC_DESCR_OPEN_ANY_CASE_RE : ACC_DESCR_OPEN_RE).test(trimmed)
+  ) {
     const close = trimmed.indexOf('}', trimmed.indexOf('{'));
     if (close === -1) {
       state.open = true;
@@ -259,7 +266,9 @@ export function scanAccDescr(
     return resumeAfter(close);
   }
 
-  if (ACC_DESCR_BARE_RE.test(trimmed)) {
+  if (
+    (anyCase ? ACC_DESCR_BARE_ANY_CASE_RE : ACC_DESCR_BARE_RE).test(trimmed)
+  ) {
     // Only whitespace may separate the keyword from its brace, so anything
     // else on the next non-blank line means this never lexed as an `accDescr`
     // and the lines after it are ordinary statements.
@@ -272,6 +281,20 @@ export function scanAccDescr(
   }
 
   return null;
+}
+
+/** The most of a name that a message quotes when it stands elsewhere. */
+const QUOTED_NAME_MAX = 60;
+
+/**
+ * A name from another line, cut to a readable length. One long name that many
+ * findings quote would otherwise make their messages grow with the square of
+ * the body.
+ */
+export function clipName(name: string): string {
+  return name.length > QUOTED_NAME_MAX
+    ? `${name.slice(0, QUOTED_NAME_MAX)}…`
+    : name;
 }
 
 export function parseCsvCells(raw: string): string[] | null {

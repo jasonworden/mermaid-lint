@@ -3,6 +3,7 @@ import { host } from '../../host.js';
 import { ID_CHARS, ID_START_CHARS } from '../../id-chars.js';
 import {
   type AccDescrState,
+  clipName,
   DIRECTION_RE,
   isFlowchartOrGraph,
   isGantt,
@@ -846,7 +847,7 @@ export const undefinedTarget: Rule = {
     const findings: RuleFinding[] = [];
     for (const { line, form, ids } of refs) {
       const known = form.creates ? words : withCreated;
-      for (const written of ids) {
+      for (const written of new Set(ids)) {
         const id = written.trim();
         if (!PLAIN_ID_RE.test(id)) continue;
         const spaced = form.keyword === 'cssClass' && written !== id;
@@ -855,9 +856,9 @@ export const undefinedTarget: Rule = {
         if (bodies === 'flow' && LINK_ID_RE.test(id)) continue;
         const alias = aliases.get(id);
         const fix = known.has(id)
-          ? `mermaid reads the space as part of the id: write the list without spaces, "${ids.map((x) => x.trim()).join(',')}".`
+          ? 'mermaid reads the space as part of the id: write the list without spaces.'
           : alias !== undefined
-            ? `"${id}" is the alias of \`${alias}\`: name the entity by its id.`
+            ? `"${id}" is the alias of \`${clipName(alias)}\`: name the entity by its id.`
             : 'Check the spelling, or declare it.';
         const name = known.has(id) ? written : id;
         findings.push({
@@ -1253,7 +1254,7 @@ export const settingReplaced: Rule = {
           }
         }
       }
-      if (scanAccDescr(accState, lines, i, false) !== null) continue;
+      if (scanAccDescr(accState, lines, i, false, anyCase) !== null) continue;
       if (flow || agentflow) {
         const quotes = countQuotes(raw);
         if (inString) {

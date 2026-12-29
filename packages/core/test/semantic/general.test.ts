@@ -931,9 +931,16 @@ describe('undefined-target rule', () => {
     ).toEqual([
       [
         4,
-        '`cssClass` names no class " B", so it is applied to nothing. Mermaid reads the space as part of the id: write the list without spaces, "A,B".',
+        '`cssClass` names no class " B", so it is applied to nothing. Mermaid reads the space as part of the id: write the list without spaces.',
       ],
     ]);
+    // One finding per id, and a long name is cut.
+    const long = 'x'.repeat(500);
+    const [only1, ...rest] = found(
+      `erDiagram\n  "${long}"[P]\n  style P,P,P fill:#f00`,
+    );
+    expect(rest).toEqual([]);
+    expect(String(only1[1]).length).toBeLessThan(250);
     // mermaid trims the list of an ER or state `class`.
     for (const body of [
       'classDiagram\n  class A\n  class B\n  cssClass "A,B" hot',
@@ -1456,6 +1463,21 @@ describe('setting-replaced rule', () => {
       );
       expect(growth, row).toBeLessThan(superlinearGrowth());
     }
+  });
+
+  it('stays linear on a body of upper-case accDescr blocks', () => {
+    const growth = timeGrowth(
+      (n) => `stateDiagram-v2\n${'  ACCDESCR {\n'.repeat(n)}`,
+      (body) => find(body),
+      2_000,
+    );
+    expect(growth).toBeLessThan(superlinearGrowth());
+    // A block's own lines are text, in any case of the keyword.
+    expect(
+      find(
+        'stateDiagram-v2\n  direction LR\n  ACCDESCR {\n    direction TB\n  }\n  A --> B',
+      ),
+    ).toEqual([]);
   });
 
   it('leaves one of each, the same text twice and similar lines alone', () => {
