@@ -3002,6 +3002,35 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
     expect(await nodes('sankey-beta\nGrid, ,104')).toBe(2);
   }, 60_000);
 
+  it('draws a pipe label, an x or o before an edge and ~~~ as blocks (block-stray-node)', async () => {
+    const drawn = async (edge: string) => {
+      const svg = await svgOf(`block\n  ${edge}`);
+      const ids = [...svg.matchAll(/data-ast="block:([^"]+)"/g)];
+      const heads = svg.match(/class="[^"]*marker"[^>]*\bd="[^"]*"/g) ?? [];
+      return { blocks: ids.map((m) => m[1]), heads: heads.length };
+    };
+    const blocks = async (edge: string) => (await drawn(edge)).blocks;
+    expect(await blocks('A -->|x| B')).toEqual(['A', '|x|', 'B']);
+    expect(await blocks('A -->|x y| B')).toEqual(['A', '|x', 'y|', 'B']);
+    expect(await blocks('A -->|x|B')).toEqual(['A', '|x|B']);
+    expect(await blocks('A x--x B')).toEqual(['A', 'x', 'B']);
+    expect(await blocks('A o-- "l" --o B')).toEqual(['A', 'o', 'B']);
+    expect(await blocks('A ~~~ B')).toEqual(['A', '~~~', 'B']);
+    expect(await blocks('A --x B')).toEqual(['A', 'B']);
+    expect(await parseWarnings('block\n  A -->|x| B')).toEqual([]);
+    // The fix keeps the arrow: the label moves inside, the edge is the same.
+    for (const [plain, labeled] of [
+      ['A --> B', 'A -- "x" --> B'],
+      ['A --- B', 'A -- "x" --- B'],
+      ['A ==> B', 'A == "x" ==> B'],
+      ['A -.-> B', 'A -. "x" -.-> B'],
+      ['A --x B', 'A -- "x" --x B'],
+      ['A ----> B', 'A -- "x" ----> B'],
+    ]) {
+      expect(await drawn(labeled), labeled).toEqual(await drawn(plain));
+    }
+  }, 60_000);
+
   it('draws a labeled block edge with its end arrowhead only (block-labelled-edge-start)', async () => {
     const heads = async (b: string) =>
       (await svgOf(b)).match(/class="[^"]*marker"[^>]*\bd="[^"]*"/g)?.length ??

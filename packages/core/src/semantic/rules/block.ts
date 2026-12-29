@@ -1,5 +1,15 @@
+import {
+  type BlockStray,
+  labeledEdge,
+  readBlockLine,
+} from '../../block-edges.js';
 import { ID_CHARS } from '../../id-chars.js';
-import { TRAILING_COMMENT_RE } from '../helpers.js';
+import {
+  type AccDescrState,
+  clipName,
+  scanAccDescr,
+  TRAILING_COMMENT_RE,
+} from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
 
 /** Lines that only style blocks; the ids they name declare nothing. */
@@ -169,6 +179,54 @@ export const blockDuplicateBlock: Rule = {
           line: i + 1,
         });
       }
+    }
+    return findings;
+  },
+};
+
+function strayMessage(s: BlockStray): string {
+  if (s.kind === 'pipe') {
+    const label = clipName(s.label);
+    const inside =
+      label === ''
+        ? `Drop it: \`${labeledEdge(s.link, '')}\``
+        : `Write the label inside the edge: \`${labeledEdge(s.link, label)}\``;
+    const note = s.link.startsWith('<')
+      ? ' (a labeled edge gets no start arrowhead)'
+      : '';
+    return `\`|${label}|\` is not an edge label in a block diagram: mermaid draws it as a block and joins the edge to that. ${inside}${note}.`;
+  }
+  if (s.kind === 'tip') {
+    return `the \`${s.char}\` before \`${clipName(s.link)}\` is not an edge end in a block diagram: mermaid draws it as a block of its own and starts the edge there. Only the far end takes one: drop this \`${s.char}\`.`;
+  }
+  return `\`${clipName(s.text)}\` is not an edge in a block diagram: mermaid draws it as a block. Use \`space\` for a gap, or delete it.`;
+}
+
+/**
+ * Flowchart edge syntax a block diagram does not have, which mermaid reads as
+ * the id of a block: a pipe label (`A -->|x| B`), an edge that starts with an
+ * `x` or `o` (`A x--x B`), and `~~~`. An `x` or `o` the diagram names as a
+ * block somewhere else is that block.
+ */
+export const blockStrayNode: Rule = {
+  id: 'block-stray-node',
+  appliesTo: (block) => /^block(?:-beta)?$/.test(block.type),
+  evaluate: ({ lines, headerLine }) => {
+    const acc: AccDescrState = { open: false };
+    const names = new Set<string>();
+    const found: { strays: BlockStray[]; line: number }[] = [];
+    for (let i = Math.max(headerLine - 1, 0); i < lines.length; i++) {
+      if (scanAccDescr(acc, lines, i, false) !== null) continue;
+      const read = readBlockLine(lines[i]);
+      for (const name of read.names) names.add(name);
+      if (read.strays.length > 0) {
+        found.push({ strays: read.strays, line: i + 1 });
+      }
+    }
+    const findings: RuleFinding[] = [];
+    for (const { strays, line } of found) {
+      const stray = strays.find((s) => s.kind !== 'tip' || !names.has(s.char));
+      if (stray) findings.push({ message: strayMessage(stray), line });
     }
     return findings;
   },

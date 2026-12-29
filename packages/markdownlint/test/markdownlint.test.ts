@@ -444,6 +444,11 @@ describe('@mermaid-lint/markdownlint — autofix (--fix)', () => {
   // registered it applies, with the syntax rule alone it does not.
   const RULE_FIXES: [string, string, string][] = [
     [
+      'block-stray-node',
+      '```mermaid\nblock\n  A -->|x| B\n```\n',
+      '```mermaid\nblock\n  A -- "x" --> B\n```\n',
+    ],
+    [
       'gantt-ignored-exclude',
       '```mermaid\ngantt\n  excludes weekend\n  T : 2024-01-04, 4d\n```\n',
       '```mermaid\ngantt\n  excludes weekends\n  T : 2024-01-04, 4d\n```\n',

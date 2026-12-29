@@ -206,7 +206,7 @@ const SLOW_LINES: SlowLine[] = [
     end: '\r!',
   },
   {
-    rules: ['block-duplicate-block'],
+    rules: ['block-duplicate-block', 'block-stray-node'],
     type: 'block-beta',
     start: 'a ',
     run: '%%',

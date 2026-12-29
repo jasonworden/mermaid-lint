@@ -271,6 +271,8 @@ directive covers for it:
   one case only (`%%{INIT:` → `%%{init:`, `xychart Horizontal` → `xychart horizontal`)
 - `mermaid-sequence-link-label-cut`: put the `@` into a sequence `link`
   (`link A: Docs https://x.io` → `link A: Docs @ https://x.io`)
+- `mermaid-block-stray-node`: move a pipe label in a block diagram inside its
+  edge (`A -->|x| B` → `A -- "x" --> B`)
 
 Other semantic checks (self-loops, duplicate ids, …) are reported but never
 auto-changed, and closing an unclosed fence stays CLI-only (use

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { block, only, ruleLines, SCRIPT_NAMES } from './helpers.js';
+import {
+  block,
+  only,
+  ruleLines,
+  SCRIPT_NAMES,
+  superlinearGrowth,
+  timeGrowth,
+} from './helpers.js';
 
 describe('experimental diagram-specific rules', () => {
   it('flags block-beta with no block declarations', () => {
@@ -199,5 +206,108 @@ describe('block-duplicate-block rule', () => {
   it.each(SCRIPT_NAMES)('reads the id %s whole', (name) => {
     expect(at(`block\n  ${name} A B`.replace('A B', 'Q R'))).toEqual([]);
     expect(at(`block\n  ${name} Q ${name}`)).toEqual([2]);
+  });
+});
+
+describe('block-stray-node rule', () => {
+  const find = (body: string) =>
+    only(block(body, body.split(/\s/)[0]), 'block-stray-node');
+  const at = (body: string) => find(body).map((w) => w.line);
+
+  it('reports a pipe label, with the way to write it (warn)', () => {
+    const w = find('block\n  A B\n  A -->|two words| B');
+    expect(w.map((x) => [x.line, x.severity])).toEqual([[3, 'warn']]);
+    expect(w[0].message).toBe(
+      '`|two words|` is not an edge label in a block diagram: mermaid draws it as a block and joins the edge to that. Write the label inside the edge: `-- "two words" -->`.',
+    );
+    for (const [edge, fixed] of [
+      ['---|x|', '-- "x" ---'],
+      ['==>|x|', '== "x" ==>'],
+      ['-.->|x|', '-. "x" -.->'],
+      ['--x|x|', '-- "x" --x'],
+      ['--> |"x"|', '-- "x" -->'],
+      ['---->|x|', '-- "x" ---->'],
+    ]) {
+      const [found] = find(`block\n  A ${edge} B`);
+      expect(found?.message, edge).toContain(`\`${fixed}\``);
+    }
+  });
+
+  it('says a labeled two-headed edge loses its start arrowhead', () => {
+    expect(find('block\n  A <-->|x| B')[0].message).toContain(
+      'Write the label inside the edge: `-- "x" -->` (a labeled edge gets no start arrowhead).',
+    );
+  });
+
+  it('reports an x or o before an edge, and ~~~', () => {
+    expect(find('block\n  A x--x B')[0].message).toBe(
+      'the `x` before `--x` is not an edge end in a block diagram: mermaid draws it as a block of its own and starts the edge there. Only the far end takes one: drop this `x`.',
+    );
+    expect(find('block\n  A ~~~ B')[0].message).toBe(
+      '`~~~` is not an edge in a block diagram: mermaid draws it as a block. Use `space` for a gap, or delete it.',
+    );
+  });
+
+  it('reads shapes, groups, labels and the header line', () => {
+    for (const [body, lines] of [
+      ['block A -->|x| B', [1]],
+      ['block-beta columns 2 A o--o B', [1]],
+      ['block\n  A["a (1)"] x-- "l" --x B(("b"))', [2]],
+      ['block\n  A["a"]x--x B', [2]],
+      ['block\n  block:g\n    A o==o B\n  end', [3]],
+      ['block\n  A -->|x|B', [2]],
+      ['block\n  A --> B -->|x| C', [2]],
+      ['block\n  A -->|x| B -->|y| C\n  C x-.-x D', [2, 3]],
+      ['block\n  A x--x B\n  C x--x D', [2, 3]],
+    ] as const) {
+      expect(at(body), body).toEqual(lines);
+    }
+  });
+
+  it('leaves drawn edges, real x and o blocks and other text alone', () => {
+    for (const body of [
+      'block\n  A --> B --x C --o D <--> E\n  A -- "x" --> B',
+      'block\n  x--x B',
+      'block\n  A --> x--x B',
+      'block\n  x["X"] A\n  A x--x B',
+      'block\n  A x --> B',
+      'block\n  Ax--xB\n  box--o B',
+      'block\n  A["a -->|x| b"] B\n  A -- "|x| x--x" --> B',
+      'block\n  A B %% A -->|x| B\n  %% A x--x B',
+      'block\n  accDescr {\n    A -->|x| B\n  }\n  A B',
+      'block\n  accTitle: A -->|x| B\n  A B',
+      'block\n  A B\n  classDef x fill:#f00\n  class A x',
+      // mermaid rejects these itself.
+      'block\n  A -->|a-b| B',
+      'block\n  A -->|a (b)| B',
+    ]) {
+      expect(at(body), body).toEqual([]);
+    }
+  });
+
+  it.each(SCRIPT_NAMES)('reads the id %s whole', (name) => {
+    expect(at(`block\n  ${name} -->|x| B`)).toEqual([2]);
+    expect(at(`block\n  ${name} --> B`)).toEqual([]);
+  });
+
+  it('stays linear on long lines', () => {
+    for (const run of [
+      'A -->|x| ',
+      'x--x ',
+      '|',
+      '-',
+      '=',
+      '.',
+      '~',
+      '"',
+      '<',
+    ]) {
+      const growth = timeGrowth(
+        (n) => `block\n  A ${run.repeat(n)}`,
+        find,
+        4_000,
+      );
+      expect(growth, run).toBeLessThan(superlinearGrowth());
+    }
   });
 });

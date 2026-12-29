@@ -26,4 +26,14 @@ export const blockExamples = {
     columns 3
     Web API Mobile`,
   },
+  'block-stray-node': {
+    incorrect: `block
+  columns 3
+  api["API"] space db[("Database")]
+  api -->|queries| db`,
+    correct: `block
+  columns 3
+  api["API"] space db[("Database")]
+  api -- "queries" --> db`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;

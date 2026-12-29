@@ -1,3 +1,4 @@
+import { fixBlockPipeLabels } from './block-edges.js';
 import { ruleDiagramType } from './diagram-types.js';
 import {
   ALL_FENCE_MARKERS,
@@ -17,6 +18,7 @@ import {
   foldedIds,
   MAX_EMBED_DEPTH,
 } from './semantic/embedded.js';
+import { type AccDescrState, scanAccDescr } from './semantic/helpers.js';
 import {
   buildSuppressionIndex,
   type Directive,
@@ -436,14 +438,23 @@ interface RuleFix {
   fixLine(line: string, type: string): string;
   /** Whether it reads `%%` lines too (a `%%{init}%%` directive's key). */
   readsComments?: boolean;
+  /** Whether it leaves the text of an `accDescr { … }` block alone. */
+  skipsDescription?: boolean;
 }
 
 /**
  * Each rule-backed fix, with the very recognizer its rule reports with
- * (`sequenceLinkSlip`, `STATE_NOTE_TIGHT_COLON_RE`, `GANTT_EXCLUDES_RE`,
- * `caseSlips`), so a fix never touches a line its rule does not report.
+ * (`readBlockLine`, `sequenceLinkSlip`, `STATE_NOTE_TIGHT_COLON_RE`,
+ * `GANTT_EXCLUDES_RE`, `caseSlips`), so a fix never touches a line its rule
+ * does not report.
  */
 const RULE_FIXES: readonly RuleFix[] = [
+  {
+    rule: 'block-stray-node',
+    appliesTo: (type) => type === 'block' || type === 'block-beta',
+    fixLine: fixBlockPipeLabels,
+    skipsDescription: true,
+  },
   {
     rule: 'sequence-link-label-cut',
     appliesTo: (type) => type === 'sequenceDiagram',
@@ -552,14 +563,18 @@ function applyRuleFixes(
     (f) => f.appliesTo(type) && ruleReports(ctx, f.rule),
   );
   if (fixes.length === 0) return [...lines];
+  const body = [...lines];
   const frontmatter = locateFrontmatter([...lines]);
   const bodyStart = frontmatter ? frontmatter.end + 1 : 0;
+  const acc: AccDescrState = { open: false };
   return lines.map((line, i) => {
     if (i < bodyStart) return line;
+    const description = scanAccDescr(acc, body, i, false) !== null;
     const comment = line.trimStart().startsWith('%%');
     let out = line;
     for (const fix of fixes) {
       if (comment && !fix.readsComments) continue;
+      if (description && fix.skipsDescription) continue;
       const next = fix.fixLine(out, type);
       if (next !== out && !suppressed(fix.rule, i + 1)) out = next;
     }
