@@ -173,8 +173,8 @@ a time, and nothing else:
   line of that diagram: one run fixes them all.
 - **A rule with a fix of its own** corrects its own finding, and only when
   that rule is on: `mermaid-lint/sequence-link-label-cut`,
-  `mermaid-lint/state-truncated-text`, `mermaid-lint/gantt-ignored-exclude`
-  and `mermaid-lint/keyword-case-ignored`. A suppression directive holds the
+  `mermaid-lint/state-truncated-text`, `mermaid-lint/gantt-ignored-exclude`,
+  `mermaid-lint/keyword-case-ignored` and `mermaid-lint/block-stray-node`. A suppression directive holds the
   fix back where it holds the finding back.
 
 Where mermaid-lint has a corrected line that is one reading of what you meant

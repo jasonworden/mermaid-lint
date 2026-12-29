@@ -546,12 +546,39 @@ describe('a quadrant color without # (via fixBlockBody)', () => {
   });
 });
 
+describe('a pipe label in a block diagram (via fixBlockBody)', () => {
+  it.each([
+    ['A -->|x| B', 'A -- "x" --> B'],
+    ['A -->|two words| B', 'A -- "two words" --> B'],
+    ['A-->|"x"|B', 'A-- "x" --> B'],
+    ['A ==>|x| B ---|y| C', 'A == "x" ==> B -- "y" --- C'],
+    ['A -.->|x| B', 'A -. "x" -.-> B'],
+    ['A -->|| B', 'A --> B'],
+    ['A["|x|"] -->|x| B %% -->|x|', 'A["|x|"] -- "x" --> B %% -->|x|'],
+  ])('rewrites %s', (from, to) => {
+    expect(fixBlockBody(`block\n  ${from}`)).toBe(`block\n  ${to}`);
+  });
+
+  it('leaves what it cannot mend without a choice, and text', () => {
+    for (const body of [
+      'block\n  A <-->|x| B',
+      'block\n  A x--x B',
+      'block\n  A ~~~ B',
+      'block\n  accDescr {\n    A -->|x| B\n  }\n  A B',
+      'flowchart LR\n  A -->|x| B',
+    ]) {
+      expect(fixBlockBody(body), body).toBe(body);
+    }
+  });
+});
+
 describe('rule-backed fixes follow their rule', () => {
   const INIT = '%%{INIT: {"theme":"forest"}}%%\nflowchart LR\n  A -> B';
   const NOTE = 'stateDiagram-v2\n  A --> B\n  note left of A:hi';
 
   it('names the rules with a fix', () => {
     expect([...FIXABLE_RULE_IDS].sort()).toEqual([
+      'block-stray-node',
       'gantt-ignored-exclude',
       'keyword-case-ignored',
       'sequence-link-label-cut',

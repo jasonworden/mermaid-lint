@@ -12,6 +12,7 @@ import {
   blockDuplicateBlock,
   blockLabelledEdgeStart,
   blockNoBlocks,
+  blockStrayNode,
 } from './rules/block.js';
 import {
   c4DuplicateId,
@@ -284,6 +285,7 @@ export const RULES: Rule[] = [
   styleReplaced,
   redeclarationIgnored,
   blockDuplicateBlock,
+  blockStrayNode,
   classBareName,
   journeyExtraText,
   sankeyEmptyNode,
