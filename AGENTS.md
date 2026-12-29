@@ -388,12 +388,17 @@ CI (`.github/workflows/ci.yml`) has four jobs plus a gate and a deploy:
   package-manager job never packs skips `pm-integration`, and one that touches
   neither the site nor core skips the Playwright step. It only takes jobs
   away for paths its lists name: anything else, a root config, a workflow or
-  the lockfile included, runs everything, and so does a push to `main`. **A
+  the lockfile included, runs everything, and so does a push to `main`. The
+  exception on both is a change to contributor guides alone (`GUIDES` in the
+  script: this file, `CONTRIBUTING.md` and the like), which are on no page
+  and in no package: `quality` skips the site, runs only the tests that read
+  them (`GUIDE_TESTS`), and the test matrix and the deploy are skipped. A new
+  test that reads one goes in that list and in `ci.yml`'s step. **A
   new package or top-level directory runs everything until it is listed
   there; list it only in the sets whose job cannot read it.** Never use a
   workflow-level `paths:` filter instead: the required `test` check would
   never report, and the PR could not merge. The gate accepts a skipped
-  Windows job only when `changes` succeeded and asked for the skip.
+  Windows job or Node matrix only when `changes` succeeded and asked for it.
 - `deploy docs`, on a push to `main` only: calls `docs.yml` (a reusable
   workflow, also runnable by hand) to build and deploy the docs site to
   mermaidlint.com once `test` and `e2e` pass, so a commit that fails CI
