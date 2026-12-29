@@ -531,6 +531,14 @@ Workflow rules:
   commit them as the release PR. pre-commit installs
   this repo's root as an npm git dependency, so keep the root `prepare` script
   as `husky || true`: npm runs it there without the dev dependencies.
+- **Who bumps depends on how many open PRs need a release.** Before bumping,
+  check `gh pr list`. A lone PR carries its own bump. When several separate
+  PRs that each need a release are open at once, none of them bumps (take out
+  a bump already made): they would all conflict on the same version lines.
+  Once they have merged, one release PR (`chore(release): x.y.z`) runs
+  `pnpm bump` with the highest bump any of them needs, and ships them
+  together. PRs that need no release (docs, CI, most Dependabot updates) don't
+  count, and a stack counts as one PR.
 - **A stack of PRs (`gh stack`) that will merge together bumps the version
   once, on its top PR.** The lower PRs leave every version line and pin alone,
   so the stack is one release and its branches do not all conflict on the same
