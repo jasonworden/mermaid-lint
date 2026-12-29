@@ -1,6 +1,6 @@
 {
   "name": "@mermaid-lint/core",
-  "version": "0.87.0",
+  "version": "0.88.0",
   "type": "module",
   "description": "The engine behind mermaid-lint, for building integrations. To lint diagrams, install mermaid-lint.",
   "keywords": [
