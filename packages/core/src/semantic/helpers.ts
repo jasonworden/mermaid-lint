@@ -190,6 +190,29 @@ export function precedingIndent(line: string, start: number): number {
   return start - n;
 }
 
+/** An `accTitle:` or `accDescr:` with no text on its line; [1]=the keyword. */
+export const BLANK_ACC_RE = /^\s*(accTitle|accDescr)[ \t]*:[ \t]*\r?$/;
+
+/**
+ * The index of the line mermaid reads as the text of a blank `accTitle:` or
+ * `accDescr:` at `from`: the next one, past blank lines, directives and
+ * comments. `undefined` when there is none, or when `commentIsText` (an
+ * agentflow, whose lexer keeps comments) and a comment comes first.
+ */
+export function blankTextLine(
+  lines: string[],
+  from: number,
+  commentIsText: boolean,
+): number | undefined {
+  for (let i = from + 1; i < lines.length; i++) {
+    const text = lines[i].trimStart();
+    if (text === '' || text.startsWith('%%{')) continue;
+    if (!text.startsWith('%%')) return i;
+    if (commentIsText) return undefined;
+  }
+  return undefined;
+}
+
 /** Mutable cursor for {@link scanAccDescr}, one per body scan. */
 export interface AccDescrState {
   /** True while inside a block whose `}` has not arrived yet. */

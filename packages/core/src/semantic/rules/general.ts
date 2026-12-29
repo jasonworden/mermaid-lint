@@ -3,6 +3,8 @@ import { host } from '../../host.js';
 import { ID_CHARS, ID_START_CHARS } from '../../id-chars.js';
 import {
   type AccDescrState,
+  BLANK_ACC_RE,
+  blankTextLine,
   clipName,
   DIRECTION_RE,
   isFlowchartOrGraph,
@@ -1381,6 +1383,499 @@ export const settingReplaced: Rule = {
           });
         }
       }
+    }
+    return findings;
+  },
+};
+
+/**
+ * The lines that start a statement, below the header. Left out, as
+ * `direction-text-drops-line` leaves them out: a comment, an `accDescr`
+ * block, and a line mermaid reads in another lexer state (a flowchart
+ * label's second line, a class or namespace body, an ER entity's
+ * attributes, a state note that runs to `end note`).
+ */
+function* statementLines(
+  type: string,
+  lines: string[],
+  headerLine: number,
+): Generator<{ raw: string; line: number }> {
+  const base = stripHeaderColon(type).replace(/-beta$/, '');
+  const bodies = base === 'flowchart-elk' ? 'flow' : bodyFamily(type);
+  const anyCase = ACC_ANY_CASE.has(base);
+  const acc: AccDescrState = { open: false };
+  let inString = false;
+  let braceDepth = 0;
+  let inNote = false;
+  for (let i = headerLine; i < lines.length; i++) {
+    const raw = lines[i];
+    if (raw.trimStart().startsWith('%%')) continue;
+    if (scanAccDescr(acc, lines, i, false, anyCase) !== null) continue;
+    if (!inString && braceDepth === 0 && !inNote) yield { raw, line: i + 1 };
+    if (bodies === 'flow') {
+      if (countQuotes(raw) % 2 === 1) inString = !inString;
+    } else if (bodies === 'class') {
+      braceDepth = Math.max(0, braceDepth + braceDelta(raw));
+    } else if (bodies === 'er') {
+      braceDepth = Math.max(0, braceDepth + erBraceDelta(raw));
+    } else if (bodies === 'state') {
+      if (inNote) inNote = !STATE_NOTE_END_RE.test(raw);
+      else inNote = STATE_NOTE_OPEN_RE.test(raw);
+    }
+  }
+}
+
+const BLANK_ACC_ANY_CASE_RE = new RegExp(BLANK_ACC_RE.source, 'i');
+/**
+ * A `title` with nothing after it, not even a blank, in the types whose lexer
+ * then reads the next line as its text. With a blank after it, the title is
+ * empty.
+ */
+const BLANK_TITLE_RE: Record<string, RegExp> = {
+  sequenceDiagram: /^\s*title:?\r?$/i,
+  gantt: /^\s*title\r?$/i,
+  journey: /^\s*title\r?$/i,
+  timeline: /^\s*title\r?$/i,
+};
+
+/**
+ * An `accTitle:` or `accDescr:` with no text, and in four types a bare
+ * `title`. The lexer skips blanks, line breaks included, before it reads the
+ * text, so the next statement becomes the text and is not drawn. Comments
+ * between the two change nothing, and nor do blank lines, bar after a
+ * `title`: it takes the line below it or none. An agentflow takes a comment
+ * as the text, which loses nothing.
+ */
+export const blankTextTakesLine: Rule = {
+  id: 'blank-text-takes-line',
+  appliesTo: () => true,
+  evaluate: ({ block, lines, headerLine, fileLine }) => {
+    const base = stripHeaderColon(block.type).replace(/-beta$/, '');
+    const acc = base.startsWith('C4') || ACC_NEVER_EMPTY.has(base);
+    if (!acc) return [];
+    const accRe = ACC_ANY_CASE.has(base) ? BLANK_ACC_ANY_CASE_RE : BLANK_ACC_RE;
+    const titleRe = BLANK_TITLE_RE[base];
+    const findings: RuleFinding[] = [];
+    let taken = 0;
+    for (const { raw, line } of statementLines(block.type, lines, headerLine)) {
+      if (line <= taken) continue;
+      const m = accRe.exec(raw);
+      if (m === null && !titleRe?.test(raw)) continue;
+      const at = blankTextLine(lines, line - 1, base === 'agentflow');
+      if (at === undefined) continue;
+      const next = at + 1;
+      // A directive line reads as a blank one.
+      const apart = next > line + 1 && /^\s*(?:%%\{|$)/.test(lines[next - 2]);
+      if (m === null && apart) continue;
+      taken = next;
+      const keyword = m === null ? raw.trim() : `${m[1]}:`;
+      findings.push({
+        message: `\`${keyword}\` has no text, so mermaid takes the next statement, on line ${fileLine(next)}, as its text and does not draw it. Write the text after \`${keyword}\`, or delete the line.`,
+        line,
+      });
+    }
+    return findings;
+  },
+};
+
+/** One option of an item, as written: `fill:#f00`, `id: "a"`, `$bgColor="red"`. */
+interface Option {
+  key: string;
+  value: string;
+}
+
+/**
+ * A `style`, `classDef` or `linkStyle` statement. Captures [1]=the keyword,
+ * [2]=what it styles, comma-separated, [3]=the properties.
+ */
+const STYLE_STATEMENT_RE =
+  /^\s*(style|classDef|linkStyle)[ \t]+([^\s,]+(?:[ \t]*,[ \t]*[^\s,]+)*)[ \t]+([^\r]*)/;
+/** `linkStyle`'s curve, before the properties; [1]=its name. */
+const INTERPOLATE_RE = /^interpolate[ \t]+([^\s,]+)[ \t]*/;
+
+/**
+ * The `name:value` pairs of a comma-separated list. A comma inside
+ * parentheses or after a `\` belongs to its value (`rgb(1,2,3)`).
+ */
+function styleOptions(text: string): Option[] {
+  const options: Option[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i <= text.length; i++) {
+    const c = text[i];
+    if (c === '\\') i++;
+    else if (c === '(') depth++;
+    else if (c === ')') depth--;
+    if (i < text.length && (c !== ',' || depth > 0)) continue;
+    const part = text.slice(start, i);
+    start = i + 1;
+    const colon = part.indexOf(':');
+    if (colon === -1) continue;
+    const key = part.slice(0, colon).trim();
+    if (!/^[\w-]+$/.test(key)) continue;
+    options.push({
+      key,
+      value: part
+        .slice(colon + 1)
+        .trim()
+        .replace(/;$/, '')
+        .trimEnd(),
+    });
+  }
+  return options;
+}
+
+const unquoted = (text: string) => text.trim().replace(/^(["'])(.*)\1$/, '$2');
+
+const GIT_COMMIT_RE = /^\s*(?:commit|merge|cherry-pick)(?=\s)/;
+/** A quoted string, a comment, or an option; [1]=its key, [2]=its value. */
+const GIT_OPTION_RE =
+  /"[^"]*"|'[^']*'|%%.*|(?<![\w-])(id|msg|type)[ \t]*:[ \t]*("[^"]*"|'[^']*'|[^\s"']+)/g;
+/** A quadrant point's own styles; [1]=what follows its coordinates. */
+const QUADRANT_POINT_STYLE_RE = /^[^[\]]*:[ \t]*\[[^\]]*\]([^\r]*)/;
+const TREEVIEW_DECORATION_RE = /"[^"]*"|##.*|(:::)([\w-]+)|(icon)\(([^()]*)\)/g;
+/** A usecase element's metadata on one line; [1]=what the braces hold. */
+const USECASE_META_RE = /@\{([^{}]*)\}/;
+/** A quoted string, or a C4 argument by name; [1]=its name, [2]=its value. */
+const C4_NAMED_ARG_RE = /(\$\w+)\s*=\s*("[^"]*"|[^\s",)]+)|"[^"]*"/g;
+
+/** The options on one line of a type, in order. */
+function lineOptions(base: string, raw: string): Option[] {
+  const pairs = (re: RegExp, text: string): Option[] =>
+    [...text.matchAll(re)]
+      .map((m) => m.slice(1).filter((g) => g !== undefined))
+      .filter((g) => g.length === 2)
+      .map(([key, value]) => ({ key, value: unquoted(value) }));
+  if (base.startsWith('C4')) return pairs(C4_NAMED_ARG_RE, raw);
+  if (base === 'gitGraph') {
+    return GIT_COMMIT_RE.test(raw)
+      ? pairs(GIT_OPTION_RE, raw).map((o) => ({ ...o, key: `${o.key}:` }))
+      : [];
+  }
+  if (base === 'treeView') {
+    return pairs(TREEVIEW_DECORATION_RE, raw).map((o) =>
+      o.key === 'icon' ? { ...o, key: 'icon(...)' } : o,
+    );
+  }
+  const statement = STYLE_STATEMENT_RE.exec(raw);
+  if (statement !== null) {
+    if (!STYLED_TYPES.has(base)) return [];
+    return styleOptions(statement[3].replace(INTERPOLATE_RE, ''));
+  }
+  if (base === 'quadrantChart') {
+    return styleOptions(QUADRANT_POINT_STYLE_RE.exec(raw)?.[1] ?? '');
+  }
+  if (base === 'usecase') {
+    return styleOptions(
+      USECASE_META_RE.exec(raw)?.[1].replace(/["']/g, '') ?? '',
+    );
+  }
+  return [];
+}
+
+/** Types whose `style`, `classDef` or `linkStyle` properties mermaid draws. */
+const STYLED_TYPES = new Set([
+  'flowchart',
+  'flowchart-elk',
+  'graph',
+  'swimlane',
+  'agentflow',
+  'classDiagram',
+  'classDiagram-v2',
+  'stateDiagram',
+  'stateDiagram-v2',
+  'erDiagram',
+  'requirementDiagram',
+  'block',
+  'treemap',
+  'quadrantChart',
+  'usecase',
+  'venn',
+]);
+
+const REQUIREMENT_OPEN_RE = /^\s*\w+[ \t][^{}]*\{[ \t]*\r?$/;
+const REQUIREMENT_FIELD_RE =
+  /^\s*(id|text|risk|verifymethod|type|docref)[ \t]*:([^\r]*)/i;
+/** A mindmap line that decorates the node above it: `:::hot`, `::icon(x)`. */
+const MINDMAP_DECORATION_RE = /^\s*(:::|::icon(?=\())([^\r]*)/;
+
+/**
+ * An option written twice on one item with two values. mermaid keeps one and
+ * says nothing: the last of a git commit's `id:`, `msg:` or `type:` (its
+ * `tag:`s add up), of a property in a `style`, `classDef`, `linkStyle` or
+ * quadrant point, of a C4 `$argument`, of a tree view or mindmap node's
+ * class or icon and of a key in a usecase `@{ ... }`; the first of a
+ * requirement's or element's fields.
+ */
+export const repeatedOption: Rule = {
+  id: 'repeated-option',
+  appliesTo: () => true,
+  evaluate: ({ block, lines, headerLine, fileLine }) => {
+    const base = stripHeaderColon(block.type).replace(/-beta$/, '');
+    const findings: RuleFinding[] = [];
+    // Of the requirement block or mindmap node the scan is in.
+    const written = new Map<string, { line: number; value: string }>();
+    for (const { raw, line } of statementLines(block.type, lines, headerLine)) {
+      if (base === 'requirementDiagram') {
+        const field = REQUIREMENT_FIELD_RE.exec(raw);
+        if (field === null) {
+          if (REQUIREMENT_OPEN_RE.test(raw)) written.clear();
+        } else {
+          const key = field[1].toLowerCase();
+          const value = unquoted(field[2]);
+          const first = written.get(key);
+          if (first === undefined) written.set(key, { line, value });
+          else if (first.value !== value) {
+            findings.push({
+              message: `\`${field[1]}\` is set again in this block (before on line ${fileLine(first.line)}): mermaid keeps only the first one, so this one is ignored. Keep one.`,
+              line,
+            });
+          }
+          continue;
+        }
+      } else if (base === 'mindmap') {
+        const decoration = MINDMAP_DECORATION_RE.exec(raw);
+        if (decoration === null) {
+          if (raw.trim() !== '') written.clear();
+          continue;
+        }
+        const value = decoration[2].trim();
+        const before = written.get(decoration[1]);
+        written.set(decoration[1], { line, value });
+        if (before !== undefined && before.value !== value) {
+          findings.push({
+            message: `\`${decoration[1]}\` is written again for the same node (before on line ${fileLine(before.line)}): mermaid keeps only the last one, so the earlier one is ignored. Keep one${decoration[1] === ':::' ? ', with every class in it' : ''}.`,
+            line,
+          });
+        }
+        continue;
+      }
+      const seen = new Map<string, string>();
+      const reported = new Set<string>();
+      for (const { key, value } of lineOptions(base, raw)) {
+        const before = seen.get(key);
+        seen.set(key, value);
+        if (before === undefined || before === value || reported.has(key)) {
+          continue;
+        }
+        reported.add(key);
+        findings.push({
+          message: `\`${key}\` is written twice in this statement: mermaid keeps only the last one, so the first is ignored. Keep one.`,
+          line,
+        });
+      }
+    }
+    return findings;
+  },
+};
+
+/**
+ * The statements whose second use for one target replaces the first whole,
+ * by type. In every other type, and for the other statements, mermaid merges
+ * the two.
+ */
+const REPLACED_STYLES: Record<string, string> = {
+  flowchart: 'linkStyle',
+  'flowchart-elk': 'linkStyle',
+  graph: 'linkStyle',
+  swimlane: 'linkStyle',
+  agentflow: 'linkStyle',
+  block: 'style',
+  stateDiagram: 'style',
+  'stateDiagram-v2': 'style',
+  quadrantChart: 'classDef',
+  usecase: 'classDef',
+};
+
+/** The most properties a message lists. */
+const LISTED_MAX = 3;
+
+/** `a`, `b` and `c`, each in code style, cut after a few. */
+function codeList(names: string[]): string {
+  const shown = names.slice(0, LISTED_MAX).map((n) => `\`${clipName(n)}\``);
+  if (names.length > shown.length) return `${shown.join(', ')} and more`;
+  const last = shown.pop() ?? '';
+  return shown.length === 0 ? last : `${shown.join(', ')} and ${last}`;
+}
+
+/**
+ * A `linkStyle` for a link that has one (a block or state `style`, a quadrant
+ * or usecase `classDef`), where the later statement replaces the earlier one
+ * whole: a property only the earlier one sets is not applied. A later one
+ * that sets them all loses nothing and is left alone. A `linkStyle` with
+ * `interpolate` and no property changes the curve and keeps the rest.
+ */
+export const styleReplaced: Rule = {
+  id: 'style-replaced',
+  appliesTo: (block) =>
+    stripHeaderColon(block.type).replace(/-beta$/, '') in REPLACED_STYLES,
+  evaluate: ({ block, lines, headerLine, fileLine }) => {
+    const base = stripHeaderColon(block.type).replace(/-beta$/, '');
+    const keyword = REPLACED_STYLES[base];
+    const findings: RuleFinding[] = [];
+    interface Styled {
+      line: number;
+      names: Set<string>;
+      curve: boolean;
+    }
+    const styled = new Map<string, Styled>();
+    for (const { raw, line } of statementLines(block.type, lines, headerLine)) {
+      const m = STYLE_STATEMENT_RE.exec(raw);
+      if (m === null || m[1] !== keyword) continue;
+      const curve = keyword === 'linkStyle' && INTERPOLATE_RE.test(m[3]);
+      const names = new Set(
+        styleOptions(curve ? m[3].replace(INTERPOLATE_RE, '') : m[3]).map(
+          (o) => o.key,
+        ),
+      );
+      const now: Styled = { line, names, curve };
+      // A curve alone keeps the properties: one shared entry for each earlier
+      // statement, since a copy for each link would cost links times names.
+      const curved = new Map<Styled, Styled>();
+      let reported = false;
+      const compared = new Set<Styled>();
+      for (const id of new Set(m[2].split(',').map((t) => t.trim()))) {
+        const before = styled.get(id);
+        if (curve && names.size === 0 && before !== undefined) {
+          const kept = curved.get(before) ?? { ...before, curve };
+          curved.set(before, kept);
+          styled.set(id, kept);
+          continue;
+        }
+        styled.set(id, now);
+        // One finding per statement, and one look at each earlier statement:
+        // a list of links would otherwise cost its length times theirs.
+        if (before === undefined || reported || compared.has(before)) continue;
+        compared.add(before);
+        // Stops once it has more than a message lists: a long statement is
+        // then not read again in full for each later one that restyles a link
+        // of it.
+        const lost: string[] = [];
+        for (const name of before.names) {
+          if (!names.has(name)) lost.push(name);
+          if (lost.length > LISTED_MAX) break;
+        }
+        if (before.curve && !curve) lost.push('interpolate');
+        if (lost.length === 0) continue;
+        reported = true;
+        findings.push({
+          message: `\`${keyword} ${clipName(id)}\` is written again (before on line ${fileLine(before.line)}): mermaid keeps only the last statement, so ${codeList(lost)} from the earlier one ${lost.length === 1 ? 'is' : 'are'} not applied. Put every property in one statement.`,
+          line,
+        });
+      }
+    }
+    return findings;
+  },
+};
+
+/** A subgraph or flow with an id; [1]=the id, [2]=its title, if any. */
+const TITLED_CONTAINER_RE = new RegExp(
+  String.raw`^\s*(?:subgraph|flow)[ \t]+([${ID_CHARS}][${ID_CHARS}-]*)[ \t]*(?:\[([^\]]*)\][ \t]*)?(?:;[ \t]*)?\r?$`,
+);
+/** An event model's data block; [1]=its name. */
+const EVENT_DATA_RE =
+  /^\s*data[ \t]+([^\s{`]+)[ \t]*(?:`[^`]*`[ \t]*)?\{[ \t]*\r?$/;
+
+/**
+ * A name, title or data block given again to something that has one, where
+ * mermaid keeps the first and says nothing: an ER entity's alias, a
+ * subgraph's title (its id, when the first header gives no title) and an
+ * event model's `data` block. An agentflow flow keeps the last title instead.
+ * The same text again loses nothing and is left alone.
+ */
+export const redeclarationIgnored: Rule = {
+  id: 'redeclaration-ignored',
+  appliesTo: () => true,
+  evaluate: ({ block, lines, headerLine, fileLine }) => {
+    const base = stripHeaderColon(block.type).replace(/-beta$/, '');
+    const er = base === 'erDiagram';
+    const agentflow = base === 'agentflow';
+    const flow =
+      agentflow ||
+      base === 'flowchart' ||
+      base === 'flowchart-elk' ||
+      base === 'graph' ||
+      base === 'swimlane';
+    const findings: RuleFinding[] = [];
+    const first = new Map<string, { line: number; value: string }>();
+    const open: string[] = [];
+    const again = (what: string, line: number, before: number, kept: string) =>
+      findings.push({
+        message: `${what} again (before on line ${fileLine(before)}): mermaid keeps only the ${kept}. Keep one.`,
+        line,
+      });
+    if (base === 'eventmodeling') {
+      for (let i = headerLine; i < lines.length; i++) {
+        const m = EVENT_DATA_RE.exec(lines[i]);
+        if (m === null) continue;
+        const line = i + 1;
+        const start = i + 1;
+        while (i + 1 < lines.length && !/^\s*\}/.test(lines[i + 1])) i++;
+        const value = lines.slice(start, i + 1).join('\n');
+        // An empty one gives way to the next.
+        if (value.trim() === '') continue;
+        const before = first.get(m[1]);
+        if (before === undefined) first.set(m[1], { line, value });
+        else if (before.value !== value) {
+          again(
+            `the data block \`${m[1]}\` is written`,
+            line,
+            before.line,
+            'first one, so this one is ignored',
+          );
+        }
+      }
+      return findings;
+    }
+    if (!er && !flow) return [];
+    for (const { raw, line } of statementLines(block.type, lines, headerLine)) {
+      if (er) {
+        const m = ER_ALIAS_RE.exec(raw);
+        if (m === null) continue;
+        const id = unquoted(m[1]);
+        const value = unquoted(m[2]);
+        const before = first.get(id);
+        if (before === undefined) first.set(id, { line, value });
+        else if (before.value !== value) {
+          again(
+            `the entity \`${id}\` is given an alias`,
+            line,
+            before.line,
+            'first one, so this one is ignored',
+          );
+        }
+        continue;
+      }
+      if (END_RE.test(raw)) {
+        open.pop();
+        continue;
+      }
+      if (!(agentflow ? FLOW_OPEN_RE : SUBGRAPH_OPEN_RE).test(raw)) continue;
+      const m = TITLED_CONTAINER_RE.exec(raw);
+      open.push(m?.[1] ?? '');
+      if (m === null) continue;
+      const id = m[1];
+      const given = m[2] === undefined ? undefined : unquoted(m[2]);
+      const before = first.get(id);
+      if (before === undefined) {
+        // An agentflow flow takes a later title, so none is lost before it.
+        if (given !== undefined || !agentflow) {
+          first.set(id, { line, value: given ?? id });
+        }
+        continue;
+      }
+      if (given === undefined || given === before.value) continue;
+      // Inside itself: mermaid makes one container of the two.
+      if (open.indexOf(id) !== open.length - 1) continue;
+      again(
+        `the ${agentflow ? 'flow' : 'subgraph'} \`${id}\` is given a title`,
+        line,
+        before.line,
+        agentflow
+          ? 'last one, so the earlier title is not drawn'
+          : 'first one, so this title is not drawn',
+      );
+      if (agentflow) first.set(id, { line, value: given });
     }
     return findings;
   },

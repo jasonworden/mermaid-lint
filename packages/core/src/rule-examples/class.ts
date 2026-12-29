@@ -30,4 +30,12 @@ export const classExamples = {
         +applyDiscount(code) float
     }`,
   },
+  'class-bare-name': {
+    incorrect: `classDiagram
+    class Order
+    Invoice`,
+    correct: `classDiagram
+    class Order
+    class Invoice`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;

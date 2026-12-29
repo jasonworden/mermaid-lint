@@ -84,4 +84,13 @@ export const flowchartExamples = {
     end
     cart --> pay --> pick`,
   },
+  'direction-ignored': {
+    incorrect: `flowchart TD
+    direction LR
+    Cart --> Payment
+    Payment --> Receipt`,
+    correct: `flowchart LR
+    Cart --> Payment
+    Payment --> Receipt`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;

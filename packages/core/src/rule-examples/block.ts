@@ -18,4 +18,12 @@ export const blockExamples = {
   api["API"] db[("Database")]
   api -- "queries" --> db`,
   },
+  'block-duplicate-block': {
+    incorrect: `block
+    columns 3
+    Web API Web`,
+    correct: `block
+    columns 3
+    Web API Mobile`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;

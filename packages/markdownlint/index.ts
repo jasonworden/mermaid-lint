@@ -342,9 +342,12 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'sankey-non-positive-value':
     'Mermaid: a sankey link has a non-positive value',
   'sankey-duplicate-link': 'Mermaid: a sankey link is defined more than once',
+  'sankey-empty-node':
+    'Mermaid: a sankey link has a source or target with no name',
   'block-no-blocks': 'Mermaid: a block diagram has no block declarations',
   'block-labelled-edge-start':
     'Mermaid: a block edge with a start arrowhead before its label draws only the end arrowhead',
+  'block-duplicate-block': 'Mermaid: a block is placed twice and drawn once',
   'packet-no-fields': 'Mermaid: a packet diagram has no fields',
   'packet-empty-labels': 'Mermaid: a packet field has an empty label',
   'architecture-no-elements':
@@ -363,6 +366,7 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
     "Mermaid: an agentflow node shares a flow's id and is not drawn",
   'node-in-two-containers':
     'Mermaid: a node listed again in a later subgraph stays in the first one',
+  'direction-ignored': 'Mermaid: a direction outside a subgraph is ignored',
   'no-activate-without-deactivate':
     'Mermaid: activation without a matching deactivation',
   'prefer-explicit-participants':
@@ -373,6 +377,7 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
     'Mermaid: a sequence link has no @, or no blank before it',
   'class-duplicate-class': 'Mermaid: a class is declared more than once',
   'no-duplicate-methods': 'Mermaid: a class declares a duplicate method',
+  'class-bare-name': 'Mermaid: a class name on its own declares nothing',
   'pie-duplicate-label': 'Mermaid: a pie slice label is defined more than once',
   'pie-zero-value': 'Mermaid: a pie slice has a value of 0',
   'pie-no-data': 'Mermaid: a pie chart has no data slices',
@@ -406,6 +411,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
     'Mermaid: a journey task score is outside the 1-5 range',
   'journey-task-without-actor': 'Mermaid: a journey task has no actor',
   'journey-no-tasks': 'Mermaid: a journey has no tasks',
+  'journey-extra-text':
+    "Mermaid: text after a journey task's third colon is dropped",
   'mindmap-duplicate-sibling':
     'Mermaid: a mindmap node duplicates a sibling under the same parent',
   'mindmap-no-nodes': 'Mermaid: a mindmap has no nodes',
@@ -470,6 +477,14 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
     'Mermaid: a note, style, class or click names an id the diagram does not have',
   'setting-replaced':
     'Mermaid: a setting is written again and mermaid keeps only one',
+  'blank-text-takes-line':
+    'Mermaid: an empty accTitle, accDescr or title takes the next line as its text',
+  'repeated-option':
+    'Mermaid: an option is written twice on one item and mermaid keeps only one',
+  'style-replaced':
+    'Mermaid: a later style statement drops properties an earlier one set',
+  'redeclaration-ignored':
+    'Mermaid: a name, title or data block is given twice and mermaid keeps only one',
   'trailing-comment-drawn':
     'Mermaid: a trailing %% comment is drawn as part of the statement',
   'keyword-case-ignored':

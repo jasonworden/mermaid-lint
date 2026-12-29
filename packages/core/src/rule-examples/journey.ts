@@ -46,4 +46,16 @@ export const journeyExamples = {
     section Pay
       Enter card details: 3: Customer`,
   },
+  'journey-extra-text': {
+    incorrect: `journey
+    title Checkout
+    section Pay
+      Enter card details: 3: Customer: Bank
+      Confirm order: 4: Customer`,
+    correct: `journey
+    title Checkout
+    section Pay
+      Enter card details: 3: Customer, Bank
+      Confirm order: 4: Customer`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;

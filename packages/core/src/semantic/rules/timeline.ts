@@ -7,6 +7,8 @@ import type { Rule, RuleFinding } from '../types.js';
  * continuation line) is a period entry.
  */
 const TIMELINE_KEYWORD_RE = /^(?:timeline|title|section)\b/;
+/** An accessible title or description, which mermaid reads in any case. */
+const TIMELINE_ACC_RE = /^acc(?:title|descr)\s*[:{]/i;
 
 /** A `section Name` line. Captures [1]=section name (trimmed). */
 const TIMELINE_SECTION_RE = /^section\s+(.+?)\s*$/;
@@ -18,7 +20,7 @@ function isTimeline(block: Block): boolean {
 /** True when a trimmed line is a time-period entry (not a keyword/comment). */
 function isTimelineEntry(trimmed: string): boolean {
   if (trimmed.length === 0 || trimmed.startsWith('%%')) return false;
-  return !TIMELINE_KEYWORD_RE.test(trimmed);
+  return !TIMELINE_KEYWORD_RE.test(trimmed) && !TIMELINE_ACC_RE.test(trimmed);
 }
 
 export const timelineEmptySection: Rule = {

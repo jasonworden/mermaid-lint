@@ -1,4 +1,10 @@
 import { ID_CHARS, ID_START_CHARS } from '../../id-chars.js';
+import {
+  type AccDescrState,
+  BLANK_ACC_RE,
+  blankTextLine,
+  scanAccDescr,
+} from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
 
 /** A class or member name: a letter or `_`, then word characters, in any script. */
@@ -111,6 +117,75 @@ export const noDuplicateMethods: Rule = {
       }
     }
 
+    return findings;
+  },
+};
+
+/** A line with a class name and nothing else; [1]=the name. */
+const BARE_CLASS_RE = new RegExp(
+  '^\\s*(`[^`]+`|' +
+    String.raw`[${ID_START_CHARS}][${ID_CHARS}.-]*(?:~[^~\s]*~)?)[ \t]*(?:%%(?!\{).*)?\r?$`,
+);
+/** Words that open a statement: alone, they are one cut short, not a name. */
+const CLASS_KEYWORDS = new Set([
+  'class',
+  'namespace',
+  'note',
+  'end',
+  'direction',
+  'title',
+  'style',
+  'classDef',
+  'cssClass',
+  'click',
+  'link',
+  'callback',
+  'call',
+  'href',
+  'accTitle',
+  'accDescr',
+]);
+
+/**
+ * A class name alone on its line. A flowchart declares a node that way, but a
+ * class diagram reads it and draws nothing: a class needs the `class`
+ * keyword, a relationship or a member. One the diagram declares elsewhere is
+ * reported too, since the line does nothing there either.
+ */
+export const classBareName: Rule = {
+  id: 'class-bare-name',
+  appliesTo: (block) => /^classDiagram(?:-v2)?$/.test(block.type),
+  evaluate: ({ lines, headerLine }) => {
+    const findings: RuleFinding[] = [];
+    const acc: AccDescrState = { open: false };
+    let depth = 0;
+    let joined = false;
+    for (let i = headerLine; i < lines.length; i++) {
+      const raw = lines[i];
+      if (/^\s*(?:%%|$)/.test(raw)) continue;
+      if (scanAccDescr(acc, lines, i, false) !== null) continue;
+      if (BLANK_ACC_RE.test(raw)) {
+        i = blankTextLine(lines, i, false) ?? i;
+        continue;
+      }
+      // mermaid drops a trailing comment with its line break, so this line
+      // goes on from the one before: `A <|-- %% x` above `B`.
+      const follows = joined;
+      joined = /\S[ \t]*%%(?!\{)/.test(raw);
+      if (depth === 0 && !follows) {
+        const name = BARE_CLASS_RE.exec(raw)?.[1];
+        if (name !== undefined && !CLASS_KEYWORDS.has(name)) {
+          findings.push({
+            message: `\`${name}\` on its own declares no class, so mermaid draws nothing for this line. Write \`class ${name}\`.`,
+            line: i + 1,
+          });
+        }
+      }
+      for (const c of raw.replace(/"[^"]*"/g, '')) {
+        if (c === '{') depth++;
+        else if (c === '}') depth = Math.max(0, depth - 1);
+      }
+    }
     return findings;
   },
 };
