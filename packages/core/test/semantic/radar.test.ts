@@ -167,6 +167,14 @@ describe('radar-min-above-max rule', () => {
     ).toHaveLength(1);
   });
 
+  it('reads several options on one line', () => {
+    const w = find(`${base}\n  ticks 3, min 10, max 5`);
+    expect(w.map((x) => x.line)).toEqual([4]);
+    expect(w[0].message).toContain('`min 10` is not below `max 5`, so');
+    expect(find(`${base}\n  min 0, max 5`)).toEqual([]);
+    expect(find(`${base}\n  min 10, max 5\n  min 0`)).toEqual([]);
+  });
+
   it('leaves a min equal to max to mermaid, which rejects it', () => {
     expect(find(`${base}\n  max 3\n  min 3`)).toEqual([]);
     expect(find(`${base}\n  min 3`)).toEqual([]);

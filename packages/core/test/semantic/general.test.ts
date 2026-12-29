@@ -8,7 +8,7 @@ import { locateHeader } from '../../src/header.js';
 import type { ResolvedRules } from '../../src/rules.js';
 import { RULE_DEFAULTS, RULE_METADATA, resolveRules } from '../../src/rules.js';
 import { checkSemantics } from '../../src/semantic/index.js';
-import { block, only } from './helpers.js';
+import { block, only, superlinearGrowth, timeGrowth } from './helpers.js';
 
 describe('prefer-flowchart rule', () => {
   it('flags the legacy `graph` keyword (warn)', () => {
@@ -902,6 +902,55 @@ describe('undefined-target rule', () => {
       rule,
     );
 
+  it("reports an ER entity's alias, and an id after a space in a cssClass list", () => {
+    const found = (body: string) =>
+      only(block(body, body.split('\n')[0]), 'undefined-target').map((w) => [
+        w.line,
+        w.message,
+      ]);
+    expect(
+      found(
+        'erDiagram\n  p[Person]\n  p ||--o{ o : has\n  style Person fill:#f00',
+      ),
+    ).toEqual([
+      [
+        4,
+        '`style` names no entity "Person", so it is applied to nothing. "Person" is the alias of `p`: name the entity by its id.',
+      ],
+    ]);
+    expect(
+      found(
+        'erDiagram\n  p["Person"]\n  Person ||--o{ o : has\n  style Person fill:#f00',
+      ),
+    ).toEqual([]);
+    expect(
+      found('erDiagram\n  p[Person] {\n    int id\n  }\n  style p fill:#f00'),
+    ).toEqual([]);
+    expect(
+      found('classDiagram\n  class A\n  class B\n  cssClass "A, B" hot'),
+    ).toEqual([
+      [
+        4,
+        '`cssClass` names no class " B", so it is applied to nothing. Mermaid reads the space as part of the id: write the list without spaces.',
+      ],
+    ]);
+    // One finding per id, and a long name is cut.
+    const long = 'x'.repeat(500);
+    const [only1, ...rest] = found(
+      `erDiagram\n  "${long}"[P]\n  style P,P,P fill:#f00`,
+    );
+    expect(rest).toEqual([]);
+    expect(String(only1[1]).length).toBeLessThan(250);
+    // mermaid trims the list of an ER or state `class`.
+    for (const body of [
+      'classDiagram\n  class A\n  class B\n  cssClass "A,B" hot',
+      'erDiagram\n  A\n  B\n  class A,B hot',
+      'agentflow\n  A --> B\n  class L_A_B_0 hot',
+    ]) {
+      expect(found(body), body).toEqual([]);
+    }
+  });
+
   it('reports a state note on no state, which mermaid creates (warn)', () => {
     const w = find('stateDiagram-v2\n  A --> B\n  note left of Bb : typo');
     expect(w.map((x) => [x.line, x.severity])).toEqual([[3, 'warn']]);
@@ -1231,8 +1280,222 @@ describe('setting-replaced rule', () => {
     ]);
   });
 
+  it('reports the settings each type reads once', () => {
+    const cases: [string, number, string][] = [
+      [
+        'gantt\n  tickInterval 1day\n  TICKINTERVAL 1week',
+        3,
+        '`tickInterval` is set again',
+      ],
+      [
+        'gantt\n  todayMarker off\n  todayMarker stroke:red',
+        3,
+        'the earlier marker style is not used',
+      ],
+      [
+        'gantt\n  weekday monday\n  weekday friday',
+        3,
+        'the earlier day is not used',
+      ],
+      [
+        'gantt\n  weekend friday\n  weekend saturday',
+        3,
+        '`weekend` is set again',
+      ],
+      [
+        'radar-beta\n  axis a, b\n  ticks 2, ticks 3',
+        3,
+        '`ticks` is set again',
+      ],
+      [
+        'radar-beta\n  graticule circle\n  min 0, graticule polygon',
+        3,
+        '`graticule` is set again',
+      ],
+      [
+        'wardley-beta\n  size [1100, 600]\n  size [800, 1000]',
+        3,
+        'the earlier size is not used',
+      ],
+      [
+        'wardley-beta\n  evolution A -> B\n  evolution C -> D',
+        3,
+        'the earlier stages are not drawn',
+      ],
+      [
+        'stateDiagram-v2\n  direction LR\n  A --> B\n  direction BT',
+        4,
+        '`direction` is set again',
+      ],
+      [
+        'stateDiagram-v2\n  state C {\n    direction LR\n    direction TB\n    A --> B\n  }',
+        4,
+        '`direction` is set again',
+      ],
+      [
+        'requirementDiagram\n  direction LR\n  direction BT',
+        3,
+        '`direction` is set again',
+      ],
+      [
+        'usecase-beta\n  direction LR\n  direction TB\n  actor A',
+        3,
+        '`direction` is set again',
+      ],
+      [
+        'erDiagram\n  subgraph S\n    direction LR\n    direction TB\n    A\n  end',
+        4,
+        '`direction` is set again',
+      ],
+      ['cynefin-beta\n  title A\n  title B', 3, '`title` is set again'],
+      ['zenuml\n  title A\n  title B\n  A.b()', 3, '`title` is set again'],
+      [
+        'treeView-beta\n  accTitle: A\n  accTitle: B\n  x',
+        3,
+        '`accTitle` is set again',
+      ],
+      [
+        'railroad-ebnf-beta\n  accDescr: A\n  accDescr: B\n  w = "a";',
+        3,
+        '`accDescr` is set again',
+      ],
+      [
+        'C4Container\n  accTitle: A\n  accTitle: B\n  Person(a, "A")',
+        3,
+        '`accTitle` is set again',
+      ],
+      // An empty text clears the one before it in these.
+      [
+        'pie\n  accDescr: A\n  accDescr {}\n  "a" : 1',
+        3,
+        '`accDescr` is set again',
+      ],
+      [
+        'packet\n  accTitle: A\n  accTitle:\n  0-7: "a"',
+        3,
+        '`accTitle` is set again',
+      ],
+      // These read the keyword in any case.
+      [
+        'requirementDiagram\n  accTitle: A\n  ACCTITLE: B',
+        3,
+        '`accTitle` is set again',
+      ],
+      // One per diagram, wherever they stand.
+      [
+        'flowchart TD\n  subgraph S\n    accTitle: A\n    B\n  end\n  accTitle: C',
+        6,
+        '`accTitle` is set again',
+      ],
+    ];
+    for (const [body, line, message] of cases) {
+      const w = find(body);
+      expect(
+        w.map((x) => x.line),
+        body,
+      ).toEqual([line]);
+      expect(w[0].message, body).toContain(message);
+    }
+  });
+
+  it('says that a wardley map keeps the first annotations box', () => {
+    const w = find(
+      'wardley-beta\n  annotations [0.1, 0.2]\n  annotations [0.3, 0.4]\n  annotations [0.1,0.2]',
+    );
+    expect(w.map((x) => [x.line, x.message])).toEqual([
+      [
+        3,
+        '`annotations` is set again (before on line 2): mermaid keeps only the first one, so this one is ignored. Keep one.',
+      ],
+    ]);
+  });
+
+  it('compares the parts of an axis that mermaid keeps apart', () => {
+    const xy = (...axes: string[]) =>
+      find(`xychart\n  ${axes.join('\n  ')}\n  bar [1, 2]`).map((x) => [
+        x.line,
+        /the earlier (?:text|axis)/.exec(x.message)?.[0],
+      ]);
+    // A title alone replaces the title alone.
+    expect(xy('x-axis [a, b]', 'x-axis "T"')).toEqual([]);
+    expect(xy('y-axis 0 --> 10', 'y-axis T')).toEqual([]);
+    expect(xy('x-axis "T" [a, b]', 'x-axis "U"')).toEqual([
+      [3, 'the earlier text'],
+    ]);
+    // Data replaces the whole axis.
+    expect(xy('x-axis "T" [a, b]', 'x-axis [a, b]')).toEqual([
+      [3, 'the earlier axis'],
+    ]);
+    expect(xy('y-axis "a [b] --> c" 0 --> 5', 'y-axis 1 --> 5')).toEqual([
+      [3, 'the earlier axis'],
+    ]);
+    // What a later title left alone can still be replaced.
+    expect(xy('x-axis [a, b]', 'x-axis "T"', 'x-axis "T" [c, d]')).toEqual([
+      [4, 'the earlier axis'],
+    ]);
+    const quadrant = (...axes: string[]) =>
+      find(`quadrantChart\n  ${axes.join('\n  ')}\n  P: [0.3, 0.5]`).map(
+        (x) => x.line,
+      );
+    expect(quadrant('x-axis L --> R', 'x-axis L')).toEqual([]);
+    expect(quadrant('x-axis L', 'x-axis L --> R')).toEqual([]);
+    expect(quadrant('x-axis L --> R', 'x-axis M')).toEqual([3]);
+    expect(quadrant('x-axis L --> R', 'x-axis L ----> S')).toEqual([3]);
+  });
+
+  it('reads the single quotes of an init directive as double ones', () => {
+    expect(
+      find(
+        "%%{init: {'theme': 'dark', 'theme': 'forest'}}%%\nflowchart TD\n  A --> B",
+      ).map((x) => x.line),
+    ).toEqual([1]);
+    expect(
+      find('%%{init: {"a": "it\'s", "b": "it\'s"}}%%\nflowchart TD\n  A --> B'),
+    ).toEqual([]);
+  });
+
+  it('stays linear on a body of accDescr lines', () => {
+    for (const row of ['  accDescr\n', '  accDescr {\n', '  accDescr {}\n']) {
+      const growth = timeGrowth(
+        (n) => `flowchart TD\n${row.repeat(n)}`,
+        (body) => find(body),
+        2_000,
+      );
+      expect(growth, row).toBeLessThan(superlinearGrowth());
+    }
+  });
+
+  it('stays linear on a body of upper-case accDescr blocks', () => {
+    const growth = timeGrowth(
+      (n) => `stateDiagram-v2\n${'  ACCDESCR {\n'.repeat(n)}`,
+      (body) => find(body),
+      2_000,
+    );
+    expect(growth).toBeLessThan(superlinearGrowth());
+    // A block's own lines are text, in any case of the keyword.
+    expect(
+      find(
+        'stateDiagram-v2\n  direction LR\n  ACCDESCR {\n    direction TB\n  }\n  A --> B',
+      ),
+    ).toEqual([]);
+  });
+
   it('leaves one of each, the same text twice and similar lines alone', () => {
     for (const body of [
+      // An empty description replaces nothing in these.
+      'flowchart TD\n  accDescr: One\n  accDescr {}\n  A --> B',
+      'erDiagram\n  accDescr { One }\n  accDescr {\n    %% later\n  }\n  A',
+      // The same text in the two forms.
+      'pie\n  accDescr: One\n  accDescr {\n    One\n  }\n  "a" : 1',
+      // Each scope has a direction of its own.
+      'erDiagram\n  direction LR\n  subgraph S\n    direction TB\n    A\n  end',
+      'stateDiagram-v2\n  direction LR\n  state C {\n    direction TB\n    A --> B\n  }',
+      'stateDiagram-v2\n  state C {\n    direction LR\n    A --> B\n    --\n    direction TB\n    E --> F\n  }',
+      'stateDiagram-v2\n  direction LR\n  A --> B\n  note right of A\n    direction TB\n  end note',
+      // These add to the ones before them.
+      'gantt\n  excludes 2024-01-07\n  excludes 2024-01-08\n  includes 2024-01-07\n  includes 2024-01-08',
+      'radar-beta\n  axis a, b, c\n  curve min{1, 2, 3}\n  curve max{1, 2, 3}\n  min 0, max 5',
+      'wardley-beta\n  size [1100, 600]\n  size [1100,600]',
       'flowchart TD\n  accTitle: One\n  A --> B',
       'flowchart TD\n  accTitle: One\n  A --> B\n  accTitle: One',
       'pie\n  title T\n  "a" : 1\n  title T',

@@ -482,8 +482,8 @@ const NAMED_COLORS = new Map<string, number>(
  * reads the lines up to a later block's `}` as description text. Where the
  * block is never closed, the flowchart family, sequence and state diagrams
  * draw nothing after it (`unclosed: true`), and the description is lost too;
- * requirement and radar diagrams, like every other type with `accDescr`,
- * reject it. So does xychart, as a warning
+ * every other type with `accDescr` rejects it, the ones listed with
+ * `unclosed: false` among them. So does xychart, as a warning
  * (`XYCHART_UNCLOSED_DESCRIPTION`), so it is not checked.
  */
 const ACC_DESCR_TYPES = new Map<string, { unclosed: boolean }>([
@@ -498,9 +498,22 @@ const ACC_DESCR_TYPES = new Map<string, { unclosed: boolean }>([
     'stateDiagram',
     'stateDiagram-v2',
   ].map((t): [string, { unclosed: boolean }] => [t, { unclosed: true }]),
-  ...['requirementDiagram', 'radar-beta', 'radar'].map(
-    (t): [string, { unclosed: boolean }] => [t, { unclosed: false }],
-  ),
+  ...[
+    'requirementDiagram',
+    'radar-beta',
+    'radar',
+    'classDiagram',
+    'classDiagram-v2',
+    'erDiagram',
+    'wardley-beta',
+    'wardley',
+    'zenuml',
+    'C4Context',
+    'C4Container',
+    'C4Component',
+    'C4Dynamic',
+    'C4Deployment',
+  ].map((t): [string, { unclosed: boolean }] => [t, { unclosed: false }]),
 ]);
 
 const ACC_DESCR_BRACE_RE = /^\s*accDescr\s*\{/;
@@ -511,7 +524,7 @@ const ACC_DESCR_ALONE_RE = /^\s*accDescr\s*\r?$/;
  * a `}` that closes another block. Its lexer takes everything up to the
  * first `}` as the description, so a missing `}` takes every later line, and
  * a block opened inside it (a line ending in `{`: a composite state, a
- * requirement, flowchart shape data) gives the description its `}`, and the
+ * requirement, a class, an entity, a C4 boundary, flowchart shape data) gives the description its `}`, and the
  * lines in between with it.
  */
 export const unclosedAccDescr: Rule = {

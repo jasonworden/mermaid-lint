@@ -426,9 +426,9 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
     'Mermaid: a quadrantChart region is labeled more than once',
   'c4-duplicate-id': 'Mermaid: a C4 element or boundary id is reused',
   'c4-undefined-element-style':
-    'Mermaid: a C4 element style references an undefined id',
+    'Mermaid: a C4 element style references an id not declared above it',
   'c4-undefined-relationship-style-endpoint':
-    'Mermaid: a C4 relationship style references an undefined endpoint',
+    'Mermaid: a C4 relationship style matches no relationship above it',
   'wardley-orphan-component':
     'Mermaid: a Wardley component is never referenced',
   'wardley-no-components': 'Mermaid: a Wardley map has no components',
@@ -469,7 +469,7 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'undefined-target':
     'Mermaid: a note, style, class or click names an id the diagram does not have',
   'setting-replaced':
-    'Mermaid: a setting is written again and mermaid keeps only the last one',
+    'Mermaid: a setting is written again and mermaid keeps only one',
   'trailing-comment-drawn':
     'Mermaid: a trailing %% comment is drawn as part of the statement',
   'keyword-case-ignored':

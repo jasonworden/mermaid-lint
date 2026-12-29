@@ -320,6 +320,27 @@ describe('unclosed-acc-descr rule', () => {
     ).toEqual([]);
   });
 
+  it('reports one that a class, entity or boundary closes', () => {
+    for (const body of [
+      'classDiagram\n  accDescr { Shop\n  class A {\n    +int id\n  }\n  class B',
+      'erDiagram\n  accDescr {\n  Shop\n  A {\n    int id\n  }\n  B',
+      'C4Context\n  accDescr { Shop\n  Boundary(b, "B") {\n    Person(a, "A")\n  }',
+      'C4Deployment\n  accDescr { Shop\n  Deployment_Node(n, "N") {\n    Container(a, "A")\n  }',
+      'wardley-beta\n  accDescr { Shop\n  pipeline K {\n    component P [0.4]\n  }',
+      'zenuml\n  accDescr { Shop\n  A.b() {\n    C.d()\n  }',
+    ]) {
+      expect(
+        found(body).map(([l]) => l),
+        body,
+      ).toEqual([2]);
+    }
+    expect(
+      found(
+        'classDiagram\n  accDescr {\n    Shop\n  }\n  class A {\n    +int id\n  }',
+      ),
+    ).toEqual([]);
+  });
+
   it('reports a description that a later block closes, naming both lines', () => {
     const [[line, message]] = found(
       'stateDiagram-v2\n  accDescr { Order flow\n  A --> B\n  state X {\n    C --> D\n  }\n  X --> Y',
