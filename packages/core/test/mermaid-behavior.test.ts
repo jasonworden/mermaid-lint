@@ -1840,6 +1840,26 @@ describe('mermaid behavior behind four rule messages', () => {
     expect(await warningCodes(body)).toEqual(['PIE_DUPLICATE_SLICE']);
   }, 30_000);
 
+  it('reads a pie slice on the header line, before a comment and with an escaped or broken label (pie-no-data)', async () => {
+    const sections = async (body: string) =>
+      (
+        await modelOf<{ sections: { label: string; value: number }[] }>(body)
+      ).sections.map((s) => s.value);
+    for (const body of [
+      'pie "a" : 1',
+      'pie showData "a" : 1',
+      'pie\n  "a" : 1 %% note',
+      'pie\n  "a\\"b" : 1',
+      "pie\n  'it\\'s' : 1",
+      'pie\n  "a\nb" : 1',
+    ]) {
+      expect(await sections(body), body).toEqual([1]);
+    }
+    for (const body of ['pie title x "a" : 1', 'pie %% "a" : 1']) {
+      expect(await sections(body), body).toEqual([]);
+    }
+  }, 30_000);
+
   it('draws no radar-beta curve whose length differs from the axes (radar-curve-length-mismatch)', async () => {
     // "the curve is not drawn; mermaid 13 only warns about it". The model
     // keeps the short curve as written; the renderer skips it.

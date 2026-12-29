@@ -68,6 +68,7 @@ function formatArchitectureEdge(edge: ArchitectureEdge): string {
 
 export const architectureNoElements: Rule = {
   id: 'architecture-no-elements',
+  absence: true,
   appliesTo: isArchitecture,
   evaluate: ({ lines, headerLine }) => {
     if (collectArchitectureDeclarations(lines).length > 0) return [];
@@ -83,6 +84,7 @@ export const architectureNoElements: Rule = {
 
 export const architectureNoEdges: Rule = {
   id: 'architecture-no-edges',
+  absence: true,
   appliesTo: isArchitecture,
   evaluate: ({ lines, headerLine }) => {
     if (collectArchitectureDeclarations(lines).length === 0) return [];

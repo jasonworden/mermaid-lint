@@ -33,6 +33,13 @@ export interface RuleFinding {
 
 export interface Rule {
   id: RuleId;
+  /**
+   * Set for a rule whose finding is that something is not there (a pie with no
+   * slices, a section with no tasks). A line mermaid rejects can hold the very
+   * thing, unread, so the finding is dropped when the diagram does not parse
+   * (see `ABSENCE_RULES`).
+   */
+  absence?: true;
   appliesTo(block: Block): boolean;
   evaluate(ctx: RuleContext): RuleFinding[];
 }

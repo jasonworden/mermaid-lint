@@ -402,6 +402,7 @@ function parseTreeViewNodes(
 
 export const treeviewNoNodes: Rule = {
   id: 'treeview-no-nodes',
+  absence: true,
   appliesTo: isTreeView,
   evaluate: ({ lines, headerLine }) => {
     if (parseTreeViewNodes(lines, headerLine).length > 0) return [];

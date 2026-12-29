@@ -372,14 +372,14 @@
     "name": "trailing %% comment on the repeated slice",
     "body": "pie\n  \"a\": 1 %% c\n  \"a\": 2\n",
     "mermaid": [["PIE_DUPLICATE_SLICE", 3]],
-    "ours": []
+    "ours": [3]
   },
   {
     "rule": "pie-duplicate-label",
     "name": "trailing %% comment on the repeat, first clean",
     "body": "pie\n  \"a\": 1\n  \"a\": 2 %% trailing\n",
     "mermaid": [["PIE_DUPLICATE_SLICE", 3]],
-    "ours": []
+    "ours": [3]
   },
   {
     "rule": "pie-duplicate-label",
@@ -393,7 +393,7 @@
     "name": "label with escaped quote repeated",
     "body": "pie\n  \"a\\\"b\": 1\n  \"a\\\"b\": 2\n",
     "mermaid": [["PIE_DUPLICATE_SLICE", 3]],
-    "ours": []
+    "ours": [3]
   },
   {
     "rule": "pie-duplicate-label",

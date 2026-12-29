@@ -24,6 +24,11 @@ did repeat one were removed, and are listed under
 `sankey-non-positive-value` report a zero alone, since mermaid warns about
 every other value they once reported.
 
+A diagram with a syntax error still gets its other findings, except those that
+say something is missing, such as `pie-no-data` or `gantt-empty-section`. The
+line mermaid rejected may be the very row the rule looked for, so they wait
+until the diagram parses.
+
 A flowchart or state diagram can embed whole diagrams of any
 type (`mermaid <id> { ... }`). Each embedded diagram is checked with its own
 type's rules, and its findings are reported at their lines in the file; the

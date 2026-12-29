@@ -32,6 +32,7 @@ function collectPacketFields(lines: string[]): PacketField[] {
 
 export const packetNoFields: Rule = {
   id: 'packet-no-fields',
+  absence: true,
   appliesTo: isPacket,
   evaluate: ({ lines, headerLine }) => {
     if (collectPacketFields(lines).length > 0) return [];

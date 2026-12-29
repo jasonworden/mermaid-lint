@@ -47,6 +47,7 @@ function declaresBlock(lines: string[], headerLine: number): boolean {
 
 export const blockNoBlocks: Rule = {
   id: 'block-no-blocks',
+  absence: true,
   appliesTo: (block) => block.type === 'block-beta',
   evaluate: ({ lines, headerLine }) => {
     if (declaresBlock(lines, headerLine)) return [];

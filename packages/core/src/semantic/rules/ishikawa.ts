@@ -131,6 +131,7 @@ function ishikawaParentLines(nodes: IshikawaNode[]): Set<number> {
 
 export const ishikawaNoCauses: Rule = {
   id: 'ishikawa-no-causes',
+  absence: true,
   appliesTo: isIshikawa,
   evaluate: (ctx) => {
     const nodes = parseIshikawaNodes(ctx);
@@ -152,6 +153,7 @@ export const ishikawaNoCauses: Rule = {
 
 export const ishikawaEmptyCategory: Rule = {
   id: 'ishikawa-empty-category',
+  absence: true,
   appliesTo: isIshikawa,
   evaluate: (ctx) => {
     const nodes = parseIshikawaNodes(ctx);
