@@ -1840,6 +1840,26 @@ describe('mermaid behavior behind four rule messages', () => {
     expect(await warningCodes(body)).toEqual(['PIE_DUPLICATE_SLICE']);
   }, 30_000);
 
+  it('reads a pie slice on the header line, before a comment and with an escaped or broken label (pie-no-data)', async () => {
+    const sections = async (body: string) =>
+      (
+        await modelOf<{ sections: { label: string; value: number }[] }>(body)
+      ).sections.map((s) => s.value);
+    for (const body of [
+      'pie "a" : 1',
+      'pie showData "a" : 1',
+      'pie\n  "a" : 1 %% note',
+      'pie\n  "a\\"b" : 1',
+      "pie\n  'it\\'s' : 1",
+      'pie\n  "a\nb" : 1',
+    ]) {
+      expect(await sections(body), body).toEqual([1]);
+    }
+    for (const body of ['pie title x "a" : 1', 'pie %% "a" : 1']) {
+      expect(await sections(body), body).toEqual([]);
+    }
+  }, 30_000);
+
   it('draws no radar-beta curve whose length differs from the axes (radar-curve-length-mismatch)', async () => {
     // "the curve is not drawn; mermaid 13 only warns about it". The model
     // keeps the short curve as written; the renderer skips it.
@@ -2980,6 +3000,35 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
       (await svgOf(b)).match(/class="node"/g)?.length;
     expect(await parseWarnings('sankey-beta\nGrid, ,104')).toEqual([]);
     expect(await nodes('sankey-beta\nGrid, ,104')).toBe(2);
+  }, 60_000);
+
+  it('draws a pipe label, an x or o before an edge and ~~~ as blocks (block-stray-node)', async () => {
+    const drawn = async (edge: string) => {
+      const svg = await svgOf(`block\n  ${edge}`);
+      const ids = [...svg.matchAll(/data-ast="block:([^"]+)"/g)];
+      const heads = svg.match(/class="[^"]*marker"[^>]*\bd="[^"]*"/g) ?? [];
+      return { blocks: ids.map((m) => m[1]), heads: heads.length };
+    };
+    const blocks = async (edge: string) => (await drawn(edge)).blocks;
+    expect(await blocks('A -->|x| B')).toEqual(['A', '|x|', 'B']);
+    expect(await blocks('A -->|x y| B')).toEqual(['A', '|x', 'y|', 'B']);
+    expect(await blocks('A -->|x|B')).toEqual(['A', '|x|B']);
+    expect(await blocks('A x--x B')).toEqual(['A', 'x', 'B']);
+    expect(await blocks('A o-- "l" --o B')).toEqual(['A', 'o', 'B']);
+    expect(await blocks('A ~~~ B')).toEqual(['A', '~~~', 'B']);
+    expect(await blocks('A --x B')).toEqual(['A', 'B']);
+    expect(await parseWarnings('block\n  A -->|x| B')).toEqual([]);
+    // The fix keeps the arrow: the label moves inside, the edge is the same.
+    for (const [plain, labeled] of [
+      ['A --> B', 'A -- "x" --> B'],
+      ['A --- B', 'A -- "x" --- B'],
+      ['A ==> B', 'A == "x" ==> B'],
+      ['A -.-> B', 'A -. "x" -.-> B'],
+      ['A --x B', 'A -- "x" --x B'],
+      ['A ----> B', 'A -- "x" ----> B'],
+    ]) {
+      expect(await drawn(labeled), labeled).toEqual(await drawn(plain));
+    }
   }, 60_000);
 
   it('draws a labeled block edge with its end arrowhead only (block-labelled-edge-start)', async () => {

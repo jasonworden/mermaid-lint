@@ -378,6 +378,9 @@ is never cached.
   [`keyword-case-ignored`](semantic-rules.md)).
 - Put the `@` into a sequence `link` that has none, or a blank before it,
   where the address is plain ([`sequence-link-label-cut`](semantic-rules.md)).
+- Move a pipe label in a block diagram inside its edge (`A -->|x| B` becomes
+  `A -- "x" --> B`), except on a two-headed edge, which would lose an arrowhead
+  ([`block-stray-node`](semantic-rules.md)).
 - Close unclosed Markdown code fences when the CLI owns the file rewrite.
 
 The arrows, colons and fences are syntax fixes and always apply. The other

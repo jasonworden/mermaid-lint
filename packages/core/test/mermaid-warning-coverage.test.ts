@@ -166,7 +166,7 @@ function outcome(c: Pick<Case, 'mermaid' | 'ours'>): Outcome {
 const EXPECTED: Record<string, Partial<Record<Outcome, number>>> = {
   'eventmodeling-invalid-flow': { oursOnly: 1 },
   'gitgraph-duplicate-commit-id': { mermaidOnly: 1, oursOnly: 1 },
-  'pie-duplicate-label': { mermaidOnly: 3, oursOnly: 1 },
+  'pie-duplicate-label': { oursOnly: 1 },
   'radar-curve-length-mismatch': { mermaidOnly: 5, oursOnMoreLines: 2 },
   'requirement-duplicate-name': { oursOnly: 1 },
   'sankey-non-positive-value': {

@@ -24,6 +24,11 @@ did repeat one were removed, and are listed under
 `sankey-non-positive-value` report a zero alone, since mermaid warns about
 every other value they once reported.
 
+A diagram with a syntax error still gets its other findings, except those that
+say something is missing, such as `pie-no-data` or `gantt-empty-section`. The
+line mermaid rejected may be the very row the rule looked for, so they wait
+until the diagram parses.
+
 A flowchart or state diagram can embed whole diagrams of any
 type (`mermaid <id> { ... }`). Each embedded diagram is checked with its own
 type's rules, and its findings are reported at their lines in the file; the
@@ -90,7 +95,7 @@ when this table and it differ. A group named as a type in
 | [C4 diagram](https://mermaidlint.com/rules/c4/) | [`c4-duplicate-id`](https://mermaidlint.com/rules/c4-duplicate-id/), [`c4-undefined-element-style`](https://mermaidlint.com/rules/c4-undefined-element-style/), [`c4-undefined-relationship-style-endpoint`](https://mermaidlint.com/rules/c4-undefined-relationship-style-endpoint/) |
 | [Sankey diagram](https://mermaidlint.com/rules/sankey/) | [`sankey-non-positive-value`](https://mermaidlint.com/rules/sankey-non-positive-value/), [`sankey-duplicate-link`](https://mermaidlint.com/rules/sankey-duplicate-link/), [`sankey-empty-node`](https://mermaidlint.com/rules/sankey-empty-node/) |
 | [XY chart](https://mermaidlint.com/rules/xychart/) | [`xychart-missing-x-axis`](https://mermaidlint.com/rules/xychart-missing-x-axis/), [`xychart-missing-y-axis`](https://mermaidlint.com/rules/xychart-missing-y-axis/), [`xychart-series-length-mismatch`](https://mermaidlint.com/rules/xychart-series-length-mismatch/) |
-| [Block diagram](https://mermaidlint.com/rules/block/) | [`block-no-blocks`](https://mermaidlint.com/rules/block-no-blocks/), [`block-labelled-edge-start`](https://mermaidlint.com/rules/block-labelled-edge-start/), [`block-duplicate-block`](https://mermaidlint.com/rules/block-duplicate-block/) |
+| [Block diagram](https://mermaidlint.com/rules/block/) | [`block-no-blocks`](https://mermaidlint.com/rules/block-no-blocks/), [`block-labelled-edge-start`](https://mermaidlint.com/rules/block-labelled-edge-start/), [`block-duplicate-block`](https://mermaidlint.com/rules/block-duplicate-block/), [`block-stray-node`](https://mermaidlint.com/rules/block-stray-node/) |
 | [Packet diagram](https://mermaidlint.com/rules/packet/) | [`packet-no-fields`](https://mermaidlint.com/rules/packet-no-fields/), [`packet-empty-labels`](https://mermaidlint.com/rules/packet-empty-labels/) |
 | [Architecture diagram](https://mermaidlint.com/rules/architecture/) | [`architecture-no-elements`](https://mermaidlint.com/rules/architecture-no-elements/), [`architecture-no-edges`](https://mermaidlint.com/rules/architecture-no-edges/), [`architecture-duplicate-edge`](https://mermaidlint.com/rules/architecture-duplicate-edge/) |
 | [Kanban board](https://mermaidlint.com/rules/kanban/) | [`kanban-duplicate-column`](https://mermaidlint.com/rules/kanban-duplicate-column/), [`kanban-duplicate-task-id`](https://mermaidlint.com/rules/kanban-duplicate-task-id/), [`kanban-empty-column`](https://mermaidlint.com/rules/kanban-empty-column/), [`kanban-no-columns`](https://mermaidlint.com/rules/kanban-no-columns/) |

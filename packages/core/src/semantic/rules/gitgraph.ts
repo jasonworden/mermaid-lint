@@ -75,6 +75,7 @@ export const gitgraphDuplicateTag: Rule = {
 
 export const gitgraphNoCommits: Rule = {
   id: 'gitgraph-no-commits',
+  absence: true,
   appliesTo: isGitGraph,
   evaluate: ({ lines, headerLine }) => {
     const hasCommit = lines.some((l) => /^commit\b/.test(l.trim()));

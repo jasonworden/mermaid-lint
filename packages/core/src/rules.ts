@@ -57,6 +57,7 @@ export type RuleId =
   | 'block-no-blocks'
   | 'block-labelled-edge-start'
   | 'block-duplicate-block'
+  | 'block-stray-node'
   | 'packet-no-fields'
   | 'packet-empty-labels'
   | 'architecture-no-elements'
@@ -786,6 +787,12 @@ export const RULE_METADATA = {
     defaultSeverity: 'warn',
     description:
       'A block id written again on its own where the block has a place already (`A B A`): mermaid draws a block once, where it first stands. One written with a shape gives the block its label and is not reported',
+    docsScope: 'block-beta',
+  },
+  'block-stray-node': {
+    defaultSeverity: 'warn',
+    description:
+      'Flowchart edge syntax that a block diagram draws as a block of its own: a pipe label (`A -->|x| B`), an `x` or `o` that starts an edge (`A x--x B`), or `~~~`',
     docsScope: 'block-beta',
   },
   'packet-no-fields': {

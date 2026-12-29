@@ -18,6 +18,7 @@ import {
   type SemanticRelated,
   type SemanticWarning,
 } from './semantic/index.js';
+import { ABSENCE_RULES } from './semantic/registry.js';
 import { buildSuppressionIndex, type SuppressionIndex } from './suppress.js';
 
 export type { SemanticRelated, SemanticWarning };
@@ -335,14 +336,13 @@ function afterParse(prepared: Prepared, verdict: Verdict): ValidationResult {
       ]),
     };
   }
-  // A malformed slice can look like a missing one to the line-based check.
-  // Only diagnose an empty pie once the parser has accepted its rows.
+  // To a rule that reads lines, a malformed slice looks like a missing one, so
+  // a finding that something is missing counts only once mermaid has read the
+  // whole diagram. By rule, not by `block.type`: an embedded diagram's findings
+  // are here too.
   return {
     ok: false,
     error: withinBody(body, verdict.error),
-    warnings:
-      block.type === 'pie'
-        ? warnings.filter((w) => w.rule !== 'pie-no-data')
-        : warnings,
+    warnings: warnings.filter((w) => !ABSENCE_RULES.has(w.rule)),
   };
 }

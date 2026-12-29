@@ -90,9 +90,10 @@ It applies the same meaning-preserving corrections as the CLI's `--fix`:
 - normalize flowchart/graph arrows (`->` → `-->`)
 - insert a missing sequence-message colon (`A->>B msg` → `A->>B: msg`)
 - put a space after a state note's `:`, rewrite a gantt `excludes` word
-  mermaid ignores, rewrite a keyword's case, and put the `@` into a sequence
-  `link`: the fixes of `state-truncated-text`, `gantt-ignored-exclude`,
-  `keyword-case-ignored` and `sequence-link-label-cut`
+  mermaid ignores, rewrite a keyword's case, put the `@` into a sequence
+  `link`, and move a block diagram's pipe label inside its edge: the fixes of
+  `state-truncated-text`, `gantt-ignored-exclude`, `keyword-case-ignored`,
+  `sequence-link-label-cut` and `block-stray-node`
 
 The first two always apply. Each of the others applies only where the rule
 reports its finding with the same options: the rule is not `off` in `rules`,

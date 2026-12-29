@@ -85,6 +85,7 @@ function isJourneyTaskLine(trimmed: string): boolean {
 
 export const journeyEmptySection: Rule = {
   id: 'journey-empty-section',
+  absence: true,
   appliesTo: isJourney,
   evaluate: ({ lines }) => {
     interface Section {
@@ -149,6 +150,7 @@ export const journeyTaskWithoutActor: Rule = {
 
 export const journeyNoTasks: Rule = {
   id: 'journey-no-tasks',
+  absence: true,
   appliesTo: isJourney,
   evaluate: ({ lines, headerLine }) => {
     if (parseJourneyTasks(lines).length > 0) return [];

@@ -145,6 +145,7 @@ export const ganttUndefinedDependency: Rule = {
 
 export const ganttEmptySection: Rule = {
   id: 'gantt-empty-section',
+  absence: true,
   appliesTo: isGantt,
   evaluate: ({ lines }) => {
     interface Section {

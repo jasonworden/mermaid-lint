@@ -348,6 +348,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'block-labelled-edge-start':
     'Mermaid: a block edge with a start arrowhead before its label draws only the end arrowhead',
   'block-duplicate-block': 'Mermaid: a block is placed twice and drawn once',
+  'block-stray-node':
+    'Mermaid: flowchart edge syntax in a block diagram is drawn as a block',
   'packet-no-fields': 'Mermaid: a packet diagram has no fields',
   'packet-empty-labels': 'Mermaid: a packet field has an empty label',
   'architecture-no-elements':

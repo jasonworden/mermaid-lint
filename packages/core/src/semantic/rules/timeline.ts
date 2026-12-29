@@ -25,6 +25,7 @@ function isTimelineEntry(trimmed: string): boolean {
 
 export const timelineEmptySection: Rule = {
   id: 'timeline-empty-section',
+  absence: true,
   appliesTo: isTimeline,
   evaluate: ({ lines }) => {
     interface Section {
@@ -149,6 +150,7 @@ export const timelineEmptyEvent: Rule = {
 
 export const timelineNoEntries: Rule = {
   id: 'timeline-no-entries',
+  absence: true,
   appliesTo: isTimeline,
   evaluate: ({ lines, headerLine }) => {
     let hasSection = false;

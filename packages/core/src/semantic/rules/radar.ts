@@ -105,6 +105,7 @@ function parseRadar(lines: string[]): ParsedRadar {
 
 export const radarNoCurves: Rule = {
   id: 'radar-no-curves',
+  absence: true,
   appliesTo: isRadar,
   evaluate: ({ lines, headerLine }) => {
     if (parseRadar(lines).curves.length > 0) return [];

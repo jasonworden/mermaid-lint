@@ -35,7 +35,7 @@ none yet. Agentflow and Swimlane are flowchart syntax, so the
 | [Agentflow](https://mermaid.js.org/syntax/agentflow.html) | `agentflow` / `agentflow-beta` | Stable, [note](#agentflow) | [Flowchart](https://mermaidlint.com/rules/flowchart/) |
 | [XY chart](https://mermaid.js.org/syntax/xyChart.html) | `xychart-beta` | Experimental | [3 rules](https://mermaidlint.com/rules/xychart/) |
 | [Sankey diagram](https://mermaid.js.org/syntax/sankey.html) | `sankey-beta` | Experimental, [note](#sankey) | [3 rules](https://mermaidlint.com/rules/sankey/) |
-| [Block diagram](https://mermaid.js.org/syntax/block.html) | `block-beta` | Experimental | [3 rules](https://mermaidlint.com/rules/block/) |
+| [Block diagram](https://mermaid.js.org/syntax/block.html) | `block-beta` | Experimental | [4 rules](https://mermaidlint.com/rules/block/) |
 | [Packet diagram](https://mermaid.js.org/syntax/packet.html) | `packet-beta` | Experimental | [2 rules](https://mermaidlint.com/rules/packet/) |
 | [Architecture diagram](https://mermaid.js.org/syntax/architecture.html) | `architecture-beta` | Experimental | [3 rules](https://mermaidlint.com/rules/architecture/) |
 | [Radar chart](https://mermaid.js.org/syntax/radar.html) | `radar-beta` | Experimental | [4 rules](https://mermaidlint.com/rules/radar/) |

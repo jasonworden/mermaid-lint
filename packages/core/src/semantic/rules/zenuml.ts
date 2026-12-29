@@ -335,6 +335,7 @@ function groupLine(text: string): { name: string; inside: string } | undefined {
 
 export const zenumlEmptyGroup: Rule = {
   id: 'zenuml-empty-group',
+  absence: true,
   appliesTo: isZenuml,
   evaluate: ({ lines }) => {
     const findings: RuleFinding[] = [];
