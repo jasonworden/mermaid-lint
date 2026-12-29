@@ -1,4 +1,5 @@
 import { ID_CHARS } from '../../id-chars.js';
+import { TRAILING_COMMENT_RE } from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
 
 /** Lines that only style blocks; the ids they name declare nothing. */
@@ -135,7 +136,7 @@ export const blockDuplicateBlock: Rule = {
       if (line.trimStart().startsWith('%%')) continue;
       line = line
         .replace(STRING_RE, '""')
-        .replace(/%%.*$/, '')
+        .replace(TRAILING_COMMENT_RE, '')
         .replace(COLUMNS_RE, ' ')
         .trim();
       if (line === '') continue;

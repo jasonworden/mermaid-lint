@@ -1,15 +1,30 @@
 import type { Block } from '../extract.js';
+import { forwardIndexOf } from '../forward-index.js';
 import { ID_CHARS } from '../id-chars.js';
 
-// Covers the seven most common flowchart node shapes (most-specific first).
-// Groups: [1]=id, then exactly one of [2]-[8] contains the label text.
-// An id may start with a digit (e.g. 1[Start]) and be in any script
-// (`可见的世界A[…]`): `ID_CHARS`, never `\w`, which reads that node as `A`.
-// Sticky: `nodeDeclarations` tries it at each place it has not skipped.
-const NODE_DECL_RE = new RegExp(
-  String.raw`(?<![${ID_CHARS}])([${ID_CHARS}][${ID_CHARS}-]*)(?:\[\[([^\]]*)\]\]|\(\(([^)]*)\)\)|\(\[([^\]]*)\]\)|\{\{([^}]*)\}\}|\[([^\]]*)\]|\(([^)]*)\)|\{([^}]*)\})`,
+/**
+ * A flowchart node id. It may start with a digit (e.g. 1[Start]) and be in any
+ * script (`可见的世界A[…]`): `ID_CHARS`, never `\w`, which reads that node as
+ * `A`. Sticky: `nodeDeclarations` tries it at each place it has not skipped.
+ */
+const NODE_ID_RE = new RegExp(
+  `(?<![${ID_CHARS}])[${ID_CHARS}][${ID_CHARS}-]*`,
   'y',
 );
+
+/**
+ * The seven most common flowchart node shapes, most specific first: what
+ * opens each, the character its label cannot hold, and what closes it there.
+ */
+const NODE_SHAPES: ReadonlyArray<readonly [string, string, string]> = [
+  ['[[', ']', ']]'],
+  ['((', ')', '))'],
+  ['([', ']', '])'],
+  ['{{', '}', '}}'],
+  ['[', ']', ']'],
+  ['(', ')', ')'],
+  ['{', '}', '}'],
+];
 
 // Mermaid flowchart direction tokens that may follow `flowchart`/`graph`.
 export const DIRECTION_RE = /^(?:flowchart|graph)\s+(?:TB|TD|BT|RL|LR)\b/;
@@ -59,26 +74,49 @@ export function* nodeDeclarations(
     QUOTED_RE,
     (s) => `"${' '.repeat(s.length - 2)}"`,
   );
-  const re = new RegExp(NODE_DECL_RE);
+  const next = forwardIndexOf(masked);
   const unclosed = new Set<string>();
+  // An id with no shape after it has none from any later place in it either,
+  // so ids are not looked for again before this.
+  let noShapeBefore = 0;
   let at = 0;
   while (at < masked.length) {
-    re.lastIndex = at;
-    const m = re.exec(masked);
-    if (m === null) {
-      const end = inlineLinkTextEnd(masked, at, unclosed);
-      at = end === -1 ? at + 1 : end;
-      continue;
+    NODE_ID_RE.lastIndex = at;
+    if (at >= noShapeBefore && NODE_ID_RE.test(masked)) {
+      const idEnd = NODE_ID_RE.lastIndex;
+      const shape = nodeShapeAt(masked, idEnd, next);
+      if (shape !== null) {
+        const id = line.slice(at, idEnd);
+        at = shape.end;
+        yield { id, label: line.slice(...shape.label).trim() };
+        continue;
+      }
+      noShapeBefore = idEnd;
     }
-    at = re.lastIndex;
-    const id = m[1];
-    // Every shape's opener and closer are the same length, so the label sits
-    // centered between them.
-    const delim = (m[0].length - id.length - rawLabel(m).length) / 2;
-    const start = m.index + id.length + delim;
-    const end = m.index + m[0].length - delim;
-    yield { id, label: line.slice(start, end).trim() };
+    const end = inlineLinkTextEnd(masked, at, unclosed);
+    at = end === -1 ? at + 1 : end;
   }
+}
+
+/**
+ * The node shape that opens at `at`: where its label stands and where the
+ * shape ends, or `null`. `next` finds the closer, so that a line of shapes
+ * that never close costs one search, not one each.
+ */
+function nodeShapeAt(
+  line: string,
+  at: number,
+  next: (text: string, from: number) => number,
+): { label: [number, number]; end: number } | null {
+  for (const [open, stop, close] of NODE_SHAPES) {
+    if (!line.startsWith(open, at)) continue;
+    const start = at + open.length;
+    const end = next(stop, start);
+    if (end !== -1 && line.startsWith(close, end)) {
+      return { label: [start, end], end: end + close.length };
+    }
+  }
+  return null;
 }
 
 /**
@@ -127,13 +165,6 @@ function inlineLinkTextEnd(
   while (line[end] === run) end++;
   if (line[end] === '>' || line[end] === 'x' || line[end] === 'o') end++;
   return end;
-}
-
-function rawLabel(m: RegExpExecArray): string {
-  for (let i = 2; i < m.length; i++) {
-    if (m[i] !== undefined) return m[i];
-  }
-  return '';
 }
 
 export function isFlowchartOrGraph(block: Block): boolean {
@@ -189,6 +220,13 @@ export function precedingIndent(line: string, start: number): number {
   while (n > 0 && (line[n - 1] === ' ' || line[n - 1] === '\t')) n--;
   return start - n;
 }
+
+/**
+ * A `%%` comment, through the end of its line. The lookbehind takes the first
+ * `%%` only: the ones after it are inside the comment, and trying each of them
+ * is quadratic on a line of `%%` that `.*$` cannot reach the end of.
+ */
+export const TRAILING_COMMENT_RE = /%%(?<!%%.*?%%).*$/;
 
 /** An `accTitle:` or `accDescr:` with no text on its line; [1]=the keyword. */
 export const BLANK_ACC_RE = /^\s*(accTitle|accDescr)[ \t]*:[ \t]*\r?$/;

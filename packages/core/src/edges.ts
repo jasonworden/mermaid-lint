@@ -8,6 +8,7 @@
  * @module edges
  */
 
+import { forwardIndexOf } from './forward-index.js';
 import { ID_CHARS } from './id-chars.js';
 
 // ---------------------------------------------------------------------------
@@ -61,83 +62,56 @@ const SKIP_KEYWORDS = new Set([
 /** An `accTitle:` or one-line `accDescr:` statement. */
 const ACC_LINE_RE = /^acc(?:Title|Descr)\s*:/;
 
-/**
- * Optional trailing pipe label: `|...|` that may follow a connector operator.
- * Appended to each connector alternative in LINK_OP_RE so the full token —
- * connector plus its pipe label (if any) — is consumed as a single delimiter
- * by `split`. This gives every operator token its own label without any
- * cross-operator ordering assumption.
- */
-const PIPE_SUFFIX = '(?:\\s*\\|[^|]*\\|)?';
+/** The characters a link can start with. */
+const LINK_START = 'ox<-=~';
 
 /**
- * Link-operator regex with a capturing group so `split` interleaves the full
- * matched operator text (including inline labels and an optional trailing pipe
- * label) between node-group tokens.
- *
- * Each alternative matches the connector PLUS `PIPE_SUFFIX` so that a
- * following `|label|` is consumed as part of the delimiter rather than left
- * as a node-group fragment. This means:
- *   - `line.split(LINK_OP_RE)` yields clean node-group segments at even indices.
- *   - Each odd-index token is the full operator string, which may include the
- *     pipe label (extracted by `labelFromOp`).
- *
- * Alternation order (most-specific first to avoid partial matches):
+ * A link whose first characters settle it, tried before any other:
  *   1. Circle/cross both-ends:  `o--+o` `x--+x`
  *   2. Bidirectional:           `<--+>`
  *   3. Left arrow:              `<--+`  (must come before plain dashes)
  *   4. Circle/cross one-end:    `--+o` `--+x` `o--+` `x--+`
- *   5. Dotted with text:        `-. text .->` or `-. text .-`
- *   6. Dotted extended:         `-..+->` `-..+-`
- *   7. Dotted plain:            `-.->` `-.-`
- *   8. Thick with text:         `== text ==>` or `== text ===`
- *   9. Thick plain:             `={3,}` `={2,}>`
- *  10. Invisible:               `~~~`
- *  11. Dashed with text:        `-- text --->` or `-- text ---`
- *  12. Dashed plain:            `-{2,}>` `-{3,}` (longest first)
  *
- * The `g` flag is required so callers can use `split` (which interleaves
- * capture groups) or `test` in a guard.
+ * Sticky, like the patterns below: {@link linkAt} tries each at one place.
+ */
+const HEADED_LINK_RE =
+  /o-{2,}o|x-{2,}x|<-{2,}>|<-{2,}|-{2,}o|-{2,}x|o-{2,}|x-{2,}/y;
+
+/**
+ * The opening of a link with inline text, through the text's first character:
+ * `-- text`, `-. text`, `== text`. Captures [1]=the opener, [2]=the blanks
+ * after it, which only `-.` can do without.
+ */
+const INLINE_LINK_RE = /(-{2}|={2}|-\.)(\s*)\S/y;
+
+/**
+ * What closes a link's inline text, by its opener: the arrow, and the plain
+ * link that closes it only when no arrow follows.
+ */
+const INLINE_CLOSERS: Record<string, readonly [string, string]> = {
+  '--': ['-->', '---'],
+  '-.': ['.->', '.-'],
+  '==': ['==>', '==='],
+};
+
+/** The characters `.` does not match, which end a link's inline text. */
+const LINE_BREAKS = ['\r', '\u2028', '\u2029'];
+
+/**
+ * A link with no inline text, longest first:
+ *   1. Dotted extended:  `-..+->` `-..+-`
+ *   2. Dotted plain:     `-.->` `-.-`
+ *   3. Thick:            `={3,}` `={2,}>`
+ *   4. Invisible:        `~~~`
+ *   5. Dashed:           `-{2,}>` `-{3,}`
  *
  * Note: bare `==` is intentionally omitted (not a valid Mermaid flowchart link).
  */
-const LINK_OP_RE = new RegExp(
-  `(${[
-    `o--+o${PIPE_SUFFIX}`,
-    `x--+x${PIPE_SUFFIX}`,
-    `<--+>${PIPE_SUFFIX}`,
-    `<--+${PIPE_SUFFIX}`,
-    `--+o${PIPE_SUFFIX}`,
-    `--+x${PIPE_SUFFIX}`,
-    `o--+${PIPE_SUFFIX}`,
-    `x--+${PIPE_SUFFIX}`,
-    // Dotted with inline text
-    `-\\.\\s*\\S.*?\\.->${PIPE_SUFFIX}`,
-    `-\\.\\s*\\S.*?\\.-(?!>)${PIPE_SUFFIX}`,
-    // Extended dotted (must come before plain dotted): `-..->`, `-...->` etc.
-    `-\\.\\.+->${PIPE_SUFFIX}`,
-    `-\\.\\.+(?!>)${PIPE_SUFFIX}`,
-    // Plain dotted
-    `-\\.->${PIPE_SUFFIX}`,
-    `-\\.-${PIPE_SUFFIX}`,
-    // Thick with inline text
-    `==\\s+\\S.*?==>${PIPE_SUFFIX}`,
-    `==\\s+\\S.*?===${PIPE_SUFFIX}`,
-    // Thick plain (longest first)
-    `={3,}>${PIPE_SUFFIX}`,
-    `={3,}${PIPE_SUFFIX}`,
-    `==>${PIPE_SUFFIX}`,
-    // Invisible
-    `~~~${PIPE_SUFFIX}`,
-    // Dashed with inline text
-    `--\\s+\\S.*?-{2,}>${PIPE_SUFFIX}`,
-    `--\\s+\\S.*?-{3,}(?!>)${PIPE_SUFFIX}`,
-    // Dashed plain (longest first)
-    `-{2,}>${PIPE_SUFFIX}`,
-    `-{3,}${PIPE_SUFFIX}`,
-  ].join('|')})`,
-  'g',
-);
+const PLAIN_LINK_RE =
+  /-\.\.+->|-\.\.+(?!>)|-\.->|-\.-|={3,}>|={3,}|==>|~~~|-{2,}>|-{3,}/y;
+
+/** The pipe label `|...|` that may follow any link. Captures [1]=its text. */
+const PIPE_LABEL_RE = /\s*\|([^|]*)\|/y;
 
 /**
  * A node id is word characters and hyphens, in any script (`ID_CHARS`).  After
@@ -149,6 +123,38 @@ const ID_RE = new RegExp(`^[${ID_CHARS}][${ID_CHARS}-]*`);
 // ---------------------------------------------------------------------------
 // Bracket stripping
 // ---------------------------------------------------------------------------
+
+/**
+ * How deep brackets inside a label are stripped. Each pass can take off as
+ * little as one level, so without a limit a line of nested brackets costs one
+ * pass over the line per level. No real label comes near it.
+ */
+const MAX_NESTING = 100;
+
+/**
+ * `open`, text without the character `stop`, then `close`. An opener that
+ * another one precedes with no `stop` between them is skipped: both would run
+ * to the same `stop`, so the first has already failed there. Without that, a
+ * line of brackets that never close costs one scan to its end for each.
+ */
+function shapeRe(open: string, stop: string, close: string): RegExp {
+  return new RegExp(
+    `${open}(?<!${open}[^${stop}]*?${open})[^${stop}]*${close}`,
+    'g',
+  );
+}
+
+const SHAPE_RES = [
+  // double brackets first (most specific)
+  shapeRe('\\[\\[', '\\]', '\\]\\]'),
+  shapeRe('\\(\\(', ')', '\\)\\)'),
+  shapeRe('\\(\\[', '\\]', '\\]\\)'),
+  shapeRe('\\{\\{', '}', '\\}\\}'),
+  // single brackets
+  shapeRe('\\[', '\\]', '\\]'),
+  /\([^()]*\)/g,
+  /\{[^{}]*\}/g,
+];
 
 /**
  * Remove all shape-bracket contents from `line`, keeping only the bare node
@@ -171,17 +177,8 @@ const ID_RE = new RegExp(`^[${ID_CHARS}][${ID_CHARS}-]*`);
 function stripBrackets(line: string): string {
   // Iterate until stable — handles nesting like `A([ Stadium ])`.
   let current = line;
-  for (;;) {
-    const next = current
-      // double brackets first (most specific)
-      .replace(/\[\[[^\]]*\]\]/g, '')
-      .replace(/\(\([^)]*\)\)/g, '')
-      .replace(/\(\[[^\]]*\]\)/g, '')
-      .replace(/\{\{[^}]*\}\}/g, '')
-      // single brackets
-      .replace(/\[[^\]]*\]/g, '')
-      .replace(/\([^()]*\)/g, '')
-      .replace(/\{[^{}]*\}/g, '');
+  for (let pass = 0; pass < MAX_NESTING; pass++) {
+    const next = SHAPE_RES.reduce((text, re) => text.replace(re, ''), current);
     if (next === current) break;
     current = next;
   }
@@ -189,42 +186,103 @@ function stripBrackets(line: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// Label extraction helpers
+// Link scanning
 // ---------------------------------------------------------------------------
 
+/** One link on a line: where it stands, its pipe label included, and its label. */
+interface Link {
+  start: number;
+  end: number;
+  /**
+   * The pipe label `|...|`, or else the inline text of `-- text -->`,
+   * `-. text .->` or `== text ==>`, trimmed. `undefined` with neither.
+   */
+  label?: string;
+}
+
+/** Where a sticky pattern's match at `at` ends, or -1. */
+function matchEnd(re: RegExp, line: string, at: number): number {
+  re.lastIndex = at;
+  return re.test(line) ? re.lastIndex : -1;
+}
+
 /**
- * Extract the label from a single operator token (which may include a trailing
- * pipe label captured by LINK_OP_RE).
+ * The links on a line, in order, over a line with its brackets stripped. The
+ * text between two of them is a node group.
  *
- * Priority:
- *   1. Trailing pipe label `|...|` at the end of the token — this is the
- *      per-operator pipe label consumed by LINK_OP_RE's PIPE_SUFFIX.
- *   2. Inline-text label embedded in the connector itself:
- *      `-- text -->` / `-- text ---+`  → `text`
- *      `-. text .->` / `-. text .-`    → `text`
- *      `== text ==>` / `== text ===`   → `text`
- *   3. `undefined` if the operator has no label.
- *
- * Returns the trimmed label text, or `undefined`.
+ * One pass, with a link's closer looked up rather than searched for: a single
+ * pattern for the whole link runs to the end of the line from every `--` that
+ * nothing closes, which is quadratic on a line of them. Diagram bodies are
+ * user input, and this reads them ahead of any parse.
  */
-function labelFromOp(op: string): string | undefined {
-  // Trailing pipe label (added by PIPE_SUFFIX in LINK_OP_RE).
-  const pipe = /\|([^|]*)\|\s*$/.exec(op);
-  if (pipe) return pipe[1].trim();
+function findLinks(line: string): Link[] {
+  const links: Link[] = [];
+  const next = forwardIndexOf(line);
+  let at = 0;
+  while (at < line.length) {
+    const link = LINK_START.includes(line[at]) ? linkAt(line, at, next) : null;
+    if (link === null) {
+      at++;
+      continue;
+    }
+    PIPE_LABEL_RE.lastIndex = link.end;
+    const pipe = PIPE_LABEL_RE.exec(line);
+    if (pipe !== null) {
+      link.end = PIPE_LABEL_RE.lastIndex;
+      link.label = pipe[1].trim();
+    }
+    links.push(link);
+    at = link.end;
+  }
+  return links;
+}
 
-  // Dashed inline: `-- <label> -->` or `-- <label> ---+` (directed or undirected).
-  let m = /^--\s+(.+?)\s*-{2,}>?$/.exec(op);
-  if (m) return m[1].trim();
+/** The link that starts at `at`, without its pipe label, or `null`. */
+function linkAt(
+  line: string,
+  at: number,
+  next: (text: string, from: number) => number,
+): Link | null {
+  const headed = matchEnd(HEADED_LINK_RE, line, at);
+  if (headed !== -1) return { start: at, end: headed };
+  const inline = inlineLinkAt(line, at, next);
+  if (inline !== null) return inline;
+  const plain = matchEnd(PLAIN_LINK_RE, line, at);
+  return plain === -1 ? null : { start: at, end: plain };
+}
 
-  // Dotted inline: `-. <label> .->` or `-. <label> .-`.
-  m = /^-\.\s+(.+?)\s*\.-(?:>)?$/.exec(op);
-  if (m) return m[1].trim();
+/** The link with inline text that starts at `at`, or `null`. */
+function inlineLinkAt(
+  line: string,
+  at: number,
+  next: (text: string, from: number) => number,
+): Link | null {
+  INLINE_LINK_RE.lastIndex = at;
+  const opening = INLINE_LINK_RE.exec(line);
+  if (opening === null) return null;
+  const [, opener, blanks] = opening;
+  if (blanks === '' && opener !== '-.') return null;
+  // The text's first character is never part of the closer.
+  const from = INLINE_LINK_RE.lastIndex;
 
-  // Thick inline: `== <label> ==>` or `== <label> ===`.
-  m = /^==\s+(.+?)\s*={2,}>?$/.exec(op);
-  if (m) return m[1].trim();
-
-  return undefined;
+  for (const closer of INLINE_CLOSERS[opener]) {
+    let close = next(closer, from);
+    if (close === -1) continue;
+    const broken = LINE_BREAKS.some((br) => {
+      const brokenAt = next(br, from);
+      return brokenAt !== -1 && brokenAt < close;
+    });
+    if (broken) continue;
+    let end = close + closer.length;
+    // A dashed or thick closer is a run: `-- text ---->`, `-- text ----`.
+    const dash = opener[1];
+    if (dash !== '.') while (close > from && line[close - 1] === dash) close--;
+    if (closer === '---') while (line[end] === dash) end++;
+    // Text written against `-.` is not read as a label.
+    if (blanks === '') return { start: at, end };
+    return { start: at, end, label: line.slice(from - 1, close).trim() };
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -266,18 +324,18 @@ export function extractEdges(lines: string[]): Edge[] {
     // This MUST happen before any pipe-label or operator scanning.
     const bracketStripped = stripBrackets(trimmed);
 
-    // Check whether any link operator is present; if not, nothing to do.
-    LINK_OP_RE.lastIndex = 0;
-    if (!LINK_OP_RE.test(bracketStripped)) continue;
+    // Find the links; with none, there is nothing to do.
+    const links = findLinks(bracketStripped);
+    if (links.length === 0) continue;
 
-    // Split on link operators to get interleaved [group, op, group, op, group, …].
-    // Each operator token already includes its trailing pipe label (if any) via
-    // PIPE_SUFFIX, so no separate pipe-label pass is needed.
-    LINK_OP_RE.lastIndex = 0;
-    const parts = bracketStripped.split(LINK_OP_RE);
-    // Even indices (0, 2, 4, …) are node-group tokens; odd indices are matched operators.
-    const groups = parts.filter((_, idx) => idx % 2 === 0);
-    const ops = parts.filter((_, idx) => idx % 2 === 1);
+    // The node groups are the text before, between and after the links.
+    const groups: string[] = [];
+    let from = 0;
+    for (const link of links) {
+      groups.push(bracketStripped.slice(from, link.start));
+      from = link.end;
+    }
+    groups.push(bracketStripped.slice(from));
 
     // Parse each group token into its constituent ids (split on `&`).
     const groupIds: string[][] = groups.map((seg) =>
@@ -291,11 +349,11 @@ export function extractEdges(lines: string[]): Edge[] {
     );
 
     // Emit cartesian product edges for each consecutive pair of groups.
-    // Each operator carries its own label (pipe or inline), derived independently.
+    // Each link carries its own label (pipe or inline).
     for (let g = 0; g + 1 < groupIds.length; g++) {
       const sources = groupIds[g];
       const targets = groupIds[g + 1];
-      const label = labelFromOp(ops[g]);
+      const { label } = links[g];
       for (const source of sources) {
         for (const target of targets) {
           result.push({ source, target, line: lineNum, label });

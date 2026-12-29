@@ -135,7 +135,7 @@ const STYLED_TYPES = new Set([
  * line. Like every rule here, it assumes one statement per line, so a styling
  * statement after a `;` is not read.
  */
-const STYLE_STATEMENT_RE = /^\s*(classDef|style)\s+(\S+)\s+(.+)$/;
+const STYLE_STATEMENT_RE = /^\s*(classDef|style)\s+(\S+)\s+(\S.*)$/;
 
 /** WCAG 2 AA minimum for normal-size text; mermaid labels default to 16px. */
 const MIN_CONTRAST = 4.5;
@@ -174,7 +174,7 @@ function fillAndColor(value: string): { fill?: string; color?: string } {
     const raw = prop
       .slice(colon + 1)
       .replace(/!important/i, '')
-      .replace(/;+\s*$/, '')
+      .replace(/(?<!;);+\s*$/, '')
       .trim();
     if (key === 'fill') out.fill = raw;
     else if (key === 'color') out.color = raw;

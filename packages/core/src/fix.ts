@@ -155,7 +155,8 @@ export const STATE_NOTE_TIGHT_COLON_RE =
  *
  * @internal — shared with the `gantt-ignored-exclude` rule.
  */
-export const GANTT_EXCLUDES_RE = /^(\s*excludes[ \t]+)(.*?)((?:%%.*)?\r?)$/i;
+export const GANTT_EXCLUDES_RE =
+  /^(\s*excludes[ \t]+(?![ \t]))((?:(?!%%).)*)((?:%%.*)?\r?)$/i;
 
 const WEEKDAY_NAMES = [
   'monday',
@@ -342,7 +343,7 @@ export function caseSlips(
  * [2]=the text, [3]=a CRLF line's `\r`.
  */
 const SEQUENCE_LINK_RE =
-  /^(\s*link[ \t]+[^\s/\\+()<>:,;-][^:\r]*:[ \t]*)([^\r]*)(\r?)$/i;
+  /^(\s*link[ \t]+[^\s/\\+()<>:,;-][^:\r]*:[ \t]*(?![ \t]))([^\r]*)(\r?)$/i;
 
 /** An address mermaid can open: a scheme (`https:`, `mailto:`) or a path. */
 const ADDRESS_RE = /^(?:[a-z][a-z0-9+.-]*:|\/)/i;

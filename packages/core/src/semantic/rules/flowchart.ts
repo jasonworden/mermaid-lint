@@ -47,13 +47,22 @@ function splitFlowHeader(line: string): { header: string; rest: string } {
 }
 
 /**
- * A node declared with mermaid's shape syntax, `id@{ … }`, in a line with
- * its quoted strings blanked. Captures [1]=the id, [2]=the braces' body.
+ * A node declared with mermaid's shape syntax, `id@{ … }`. Captures [1]=the
+ * id, [2]=the braces' body, [3]=the `}`, or `''` when none follows.
  */
 const SHAPE_DECL_RE = new RegExp(
-  String.raw`(?<![${ID_CHARS}-])([${ID_CHARS}][${ID_CHARS}-]*)@\{([^}]*)\}`,
+  String.raw`(?<![${ID_CHARS}-])([${ID_CHARS}][${ID_CHARS}-]*)@\{([^}]*)(\}?)`,
   'g',
 );
+
+/**
+ * The `id@{ … }` declarations in a line with its quoted strings blanked. A
+ * `@{` that never closes takes the rest of the line, so a line of them is read
+ * once, and it declares nothing.
+ */
+function shapeDeclarations(masked: string): RegExpExecArray[] {
+  return [...masked.matchAll(SHAPE_DECL_RE)].filter((m) => m[3] !== '');
+}
 
 export const duplicateIds: Rule = {
   id: 'duplicate-ids',
@@ -278,7 +287,7 @@ export const agentflowNodeSharesFlowId: Rule = {
         /"[^"]*"/g,
         (s) => `"${' '.repeat(s.length - 2)}"`,
       );
-      for (const m of masked.matchAll(SHAPE_DECL_RE)) {
+      for (const m of shapeDeclarations(masked)) {
         const at = (m.index ?? 0) + m[0].length - m[2].length - 1;
         const body = rest.slice(at, at + m[2].length);
         declared.push({
@@ -344,9 +353,8 @@ function containerName(kind: 'subgraph' | 'flow', header: string): string {
 }
 
 /**
- * The node ids among `wanted` that a flowchart statement names. Edges are
- * read only when one of those ids is a word on the line: `extractEdges` is
- * slow on a long run of dashes, and most lines name none of them.
+ * The node ids among `wanted` that a flowchart statement names. The line is
+ * read only when one of those ids is a word on it, and most name none of them.
  */
 function namedNodes(text: string, wanted: Set<string>): string[] {
   const masked = text.replace(
@@ -356,7 +364,7 @@ function namedNodes(text: string, wanted: Set<string>): string[] {
   if (!(masked.match(ID_WORD_RE) ?? []).some((w) => wanted.has(w))) return [];
   const ids = [...nodeDeclarations(text)].map((d) => d.id);
   for (const e of extractEdges([text])) ids.push(e.source, e.target);
-  for (const m of masked.matchAll(SHAPE_DECL_RE)) ids.push(m[1]);
+  for (const m of shapeDeclarations(masked)) ids.push(m[1]);
   const bare = BARE_NODES_RE.exec(text);
   if (bare !== null) ids.push(...bareIds(bare[1]));
   return ids.filter((id) => wanted.has(id));

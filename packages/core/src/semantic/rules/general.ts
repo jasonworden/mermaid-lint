@@ -13,6 +13,7 @@ import {
   nodeDeclarations,
   scanAccDescr,
   stripHeaderColon,
+  TRAILING_COMMENT_RE,
 } from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
 
@@ -219,10 +220,10 @@ const BARE_DIRECTION_ANY_CASE_RE = new RegExp(BARE_DIRECTION_RE.source, 'i');
 const SUBGRAPH_OPEN_RE = /^\s*subgraph\b/;
 const FLOW_OPEN_RE = /^\s*flow\b/;
 const FLOW_END_RE = /^\s*end[ \t]*(?:;[ \t]*)?(?:%%.*)?\r?$/;
-const STATE_OPEN_RE = /^\s*state\s+.*\{\s*(?:%%.*)?\r?$/;
+const STATE_OPEN_RE = /^\s*state\s+(?!\s).*\{\s*(?:%%(?<!\{\s*%%.*?%%).*)?\r?$/;
 const BLOCK_CLOSE_RE = /^\s*\}/;
 /** A state note whose text runs on to `end note`. */
-const STATE_NOTE_OPEN_RE = /^\s*note\s+(?:left|right)\s+of\s+[^:]+$/;
+const STATE_NOTE_OPEN_RE = /^\s*note\s+(?:left|right)\s+of\s[^:]+$/;
 const STATE_NOTE_END_RE = /^\s*end\s+note\b/;
 
 /**
@@ -346,7 +347,7 @@ function braceDelta(line: string): number {
 function erBraceDelta(line: string): number {
   const code = line
     .replace(/"[^"]*"/g, '""')
-    .replace(/%%.*$/, '')
+    .replace(TRAILING_COMMENT_RE, '')
     .trim();
   if (code.startsWith('}')) return -1;
   return code.endsWith('{') ? 1 : 0;
@@ -458,7 +459,7 @@ function trailingCommentAt(line: string): number {
 }
 
 /** A class relation with no label: two classes joined by `--` or `..`. */
-const CLASS_RELATION_RE = /^\s*\S.*(?:-{2}|\.{2}).*\S\s*$/;
+const CLASS_RELATION_RE = /^\s*\S(?:(?!-{2}|\.{2}).)*(?:-{2}|\.{2}).*\S\s*$/;
 /** A class member line, `Name : member`. */
 const CLASS_MEMBER_LINE_RE = new RegExp(
   String.raw`^\s*([${ID_START_CHARS}][${ID_CHARS}-]*)\s*:`,
@@ -834,8 +835,8 @@ export const undefinedTarget: Rule = {
       }
     }
     if (bodies === 'flow') {
-      // Not `extractEdges`: it is slow on a long line of dashes, and the
-      // test against mermaid's model finds every id in `idWords` already.
+      // Not `extractEdges`: the test against mermaid's model finds every id
+      // in `idWords` already.
       for (const raw of lines) {
         if (!mayDeclareNodes(raw)) continue;
         for (const { id } of nodeDeclarations(raw)) words.add(id);

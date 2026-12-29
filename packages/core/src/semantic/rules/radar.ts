@@ -30,12 +30,13 @@ interface ParsedRadar {
   max?: { value: number; line: number };
 }
 
-const RADAR_AXIS_RE = /^axis\s+(.+)$/;
+const RADAR_AXIS_RE = /^axis\s+(\S.*)$/;
 const RADAR_CURVE_RE = /^curve\b[^{]*\{(.*)\}\s*$/;
 /** One option of a line that may hold several: `ticks 5, min 0, max 10`. */
 const RADAR_OPTION_RE = /^(min|max)[ \t]+(-?\d+(?:\.\d+)?)$/;
 const RADAR_OPTIONS_LINE_RE = /^(?:ticks|min|max|graticule|showLegend)[ \t]/;
-const RADAR_ENTRY_KEY_RE = /^\s*"?([^":,]+?)"?\s*:/;
+/** A curve entry's key, quoted or not, with the blanks around it. */
+const RADAR_ENTRY_KEY_RE = /^(?:\s*")?([^":,]+)(?:"\s*)?:/;
 /** `m[Math]` — quotes are already stripped by {@link parseCsvCells}. */
 const RADAR_AXIS_LABEL_RE = /^[^[\]]*\[(.*)\]$/;
 

@@ -147,8 +147,9 @@ function eventModelingDataEnd(
 }
 
 /**
- * First comment opener that begins outside an inline data payload, or `null`
- * when every opener on the line sits inside one.
+ * First comment opener at or after `from` that begins outside an inline data
+ * payload, or `null` when every opener there sits inside one. `ends` comes from
+ * `eventModelingDataEnds` for this same line.
  *
  * Both failure directions were measured against mermaid 11.15.0, which accepts
  * each of them: a `/` `*` inside a payload silenced every frame below it, and a
@@ -163,9 +164,12 @@ function eventModelingDataEnd(
  * same line, a rule that would be wrong for wardley's newline-free `STRING`.
  * Folding both into one helper would take more parameters than it saves lines.
  */
-function execOutsideEventModelingData(raw: string): RegExpExecArray | null {
-  const ends = eventModelingDataEnds(raw);
-  for (let i = 0; i < raw.length; i++) {
+function execOutsideEventModelingData(
+  raw: string,
+  from: number,
+  ends: ReadonlyMap<string, number>,
+): RegExpExecArray | null {
+  for (let i = from; i < raw.length; i++) {
     EVENTMODELING_COMMENT_OPEN_RE.lastIndex = i;
     const match = EVENTMODELING_COMMENT_OPEN_RE.exec(raw);
     if (match !== null) return match;
@@ -272,29 +276,31 @@ function stripEventModelingComments(
       continue;
     }
 
-    let rest = lines[i];
+    const raw = lines[i];
+    const ends = eventModelingDataEnds(raw);
+    let at = 0;
     let kept = '';
 
-    while (rest !== '') {
+    while (at < raw.length) {
       if (inBlockComment) {
-        const close = rest.indexOf('*/');
+        const close = raw.indexOf('*/', at);
         if (close === -1) break;
         inBlockComment = false;
-        rest = rest.slice(close + 2);
+        at = close + 2;
         continue;
       }
 
-      const open = execOutsideEventModelingData(rest);
+      const open = execOutsideEventModelingData(raw, at, ends);
       if (open === null) {
-        kept += rest;
+        kept += raw.slice(at);
         break;
       }
-      kept += rest.slice(0, open.index);
+      kept += raw.slice(at, open.index);
       // `%%` and `//` swallow the rest of the line; only the block form can
       // hand code back after it closes.
       if (open[0] !== '/*') break;
       inBlockComment = true;
-      rest = rest.slice(open.index + 2);
+      at = open.index + 2;
     }
 
     stripped.push(kept);

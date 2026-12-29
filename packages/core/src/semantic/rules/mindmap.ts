@@ -10,7 +10,7 @@ import type { Rule, RuleFinding } from '../types.js';
 const MINDMAP_MAX_DEPTH = 5;
 
 /** A trailing `:::className` decorator on a mindmap node. */
-const MINDMAP_CLASS_RE = /\s*:::[\w-]+\s*$/;
+const MINDMAP_CLASS_RE = /:::[\w-]+\s*$/;
 
 /** A node's leading id, before its shape: word characters and `-`, in any script. */
 const MINDMAP_ID_RE = new RegExp(`^[${ID_CHARS}-]+`);

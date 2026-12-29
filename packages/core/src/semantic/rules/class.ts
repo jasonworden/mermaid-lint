@@ -16,7 +16,15 @@ const CLASS_INLINE_RE = new RegExp(String.raw`^\s*(${NAME})\s*:`);
 const CLASS_DECL_RE = new RegExp(
   String.raw`^\s*class\s+(${NAME})(?![${ID_CHARS}])`,
 );
-const METHOD_RE = new RegExp(String.raw`(${NAME})\s*\(([^)]*)\)`);
+/**
+ * The first `name(` on a member line. Captures [1]=the name, [2]=what the
+ * parentheses hold, [3]=the `)`, or `''` when none follows: then no later
+ * `name(` has one either. A name is only looked for at the start of a run of
+ * word characters, past any digits it cannot start with.
+ */
+const METHOD_RE = new RegExp(
+  String.raw`(?<![${ID_CHARS}])\d*(${NAME})\s*\(([^)]*)(\)?)`,
+);
 
 export const classDuplicateClass: Rule = {
   id: 'class-duplicate-class',
@@ -66,7 +74,7 @@ export const noDuplicateMethods: Rule = {
 
     const checkMember = (cls: string, memberLine: string, bodyLine: number) => {
       const mMethod = METHOD_RE.exec(memberLine);
-      if (mMethod === null) return; // attribute, not a method
+      if (mMethod === null || mMethod[3] === '') return; // attribute, not a method
       const name = mMethod[1];
       const params = mMethod[2].trim().replace(/\s+/g, ' ');
       const key = `${name}(${params})`;

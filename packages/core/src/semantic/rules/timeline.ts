@@ -10,8 +10,8 @@ const TIMELINE_KEYWORD_RE = /^(?:timeline|title|section)\b/;
 /** An accessible title or description, which mermaid reads in any case. */
 const TIMELINE_ACC_RE = /^acc(?:title|descr)\s*[:{]/i;
 
-/** A `section Name` line. Captures [1]=section name (trimmed). */
-const TIMELINE_SECTION_RE = /^section\s+(.+?)\s*$/;
+/** A trimmed `section Name` line. Captures [1]=section name. */
+const TIMELINE_SECTION_RE = /^section\s+(\S.*)$/;
 
 function isTimeline(block: Block): boolean {
   return block.type === 'timeline';
