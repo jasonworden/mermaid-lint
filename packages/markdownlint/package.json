@@ -59,6 +59,6 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "markdownlint": "^0.42.2",
-    "markdownlint-cli2": "^0.24.2"
+    "markdownlint-cli2": "^0.25.0"
   }
 }

@@ -6,7 +6,7 @@
     "docs-mcp:build": "node src/build.ts"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "2.5.0",
+    "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "catalog:",
     "github-slugger": "2.0.0"
   }
