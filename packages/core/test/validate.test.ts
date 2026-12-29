@@ -2,11 +2,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Block } from '../src/extract.js';
-import { MermaidSourceError } from '../src/mermaid-source.js';
+import { MermaidSourceError, preloadMermaid } from '../src/mermaid-source.js';
+import { RULE_DEFAULTS } from '../src/rules.js';
+import { checkSemantics } from '../src/semantic/index.js';
 import { detectDiagramType } from '../src/type-detect.js';
 // The entry points every caller uses, on the bundled mermaid. What mermaid
 // itself reports (messages, positions, warnings) is in validate-*.test.ts.
-import { validateBlock, validateWithMermaidJS } from '../src/validate.js';
+import {
+  validateBlock,
+  validateBlockSync,
+  validateWithMermaidJS,
+} from '../src/validate.js';
 
 function makeBlock(body: string): Block {
   return {
@@ -81,6 +87,50 @@ describe('validateBlock', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.line).toBe(2);
     expect(result.warnings.map((w) => w.rule)).not.toContain('pie-no-data');
+  });
+
+  // Each body has the thing its rule says is missing, on a line mermaid
+  // rejects, so the advice to add one would be wrong.
+  it.each([
+    ['radar-no-curves', 'radar-beta\n  axis a, b\n  curve c{1 2'],
+    ['wardley-no-components', 'wardley-beta\n  component X 0.5, 0.3]'],
+    ['treemap-no-leaves', 'treemap-beta\n"a" 1'],
+    ['packet-no-fields', 'packet\n  0-7 "x"'],
+    ['quadrant-no-points', 'quadrantChart\n  A: 0.1, 0.2]'],
+    ['gitgraph-no-commits', 'gitGraph\n  commits'],
+    ['journey-no-tasks', 'journey\n  section S\n  Tea 5 Me'],
+    ['journey-empty-section', 'journey\n  section S\n  Tea 5 Me'],
+    ['gantt-empty-section', 'gantt\n  section S\n  A 2024'],
+    [
+      'architecture-no-edges',
+      'architecture-beta\n  service a(server)[A]\n  service b(server)[B]\n  a:R - L:b',
+    ],
+    // An embedded diagram's finding goes too, whatever the host's type.
+    [
+      'pie-no-data',
+      'flowchart LR\n  A --> p\n  mermaid p {\n    pie\n      "Quotes" 30\n  }',
+    ],
+    [
+      'pie-no-data',
+      'stateDiagram-v2\n  [*] --> p\n  mermaid p {\n    pie\n      "Quotes" 30\n  }',
+    ],
+  ])('leaves %s out when mermaid rejects the diagram', async (rule, body) => {
+    const block = makeBlock(body);
+    expect(checkSemantics(block).map((w) => w.rule)).toContain(rule);
+    const handle = await preloadMermaid({ from: 'bundled' });
+    for (const result of [
+      await validateBlock(block),
+      validateBlockSync(block, RULE_DEFAULTS, undefined, handle),
+    ]) {
+      expect(result.ok).toBe(false);
+      expect(result.warnings.map((w) => w.rule)).not.toContain(rule);
+    }
+  });
+
+  it('keeps the other findings of a rejected diagram', async () => {
+    const result = await validateBlock(makeBlock('pie\n  "a" : 0\n  "b" 2'));
+    expect(result.ok).toBe(false);
+    expect(result.warnings.map((w) => w.rule)).toContain('pie-zero-value');
   });
 
   it('still reports an empty pie that parses', async () => {

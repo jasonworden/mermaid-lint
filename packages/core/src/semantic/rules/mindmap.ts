@@ -124,6 +124,7 @@ export const mindmapDuplicateSibling: Rule = {
 
 export const mindmapNoNodes: Rule = {
   id: 'mindmap-no-nodes',
+  absence: true,
   appliesTo: isMindmap,
   evaluate: ({ lines, headerLine }) => {
     if (parseMindmapNodes(lines).length > 0) return [];

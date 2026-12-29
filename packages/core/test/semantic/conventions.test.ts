@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { ALL_RULE_IDS } from '../../src/rules.js';
+import { ABSENCE_RULES } from '../../src/semantic/registry.js';
 
 describe('line citations in rule messages', () => {
   // Every rule module, not one file: the rules live in `src/semantic/rules/`,
@@ -45,5 +47,23 @@ describe('line citations in rule messages', () => {
   // passing over nothing at all.
   it('scans every rule module', () => {
     expect(ruleFiles.length).toBeGreaterThanOrEqual(28);
+  });
+});
+
+describe('rules that report something missing', () => {
+  // A line mermaid rejects may hold what such a rule looks for, so its finding
+  // is dropped on a rejected diagram (`Rule.absence`). A new one must say so.
+  it('marks every one', () => {
+    // These judge text that is there: a label, a cell or an event left blank.
+    const present = new Set([
+      'no-empty-labels',
+      'packet-empty-labels',
+      'sankey-empty-node',
+      'timeline-empty-event',
+    ]);
+    const missing = ALL_RULE_IDS.filter(
+      (id) => /^[a-z0-9]+-(?:no|empty)-/.test(id) && !present.has(id),
+    );
+    expect([...ABSENCE_RULES].sort()).toEqual(missing.sort());
   });
 });

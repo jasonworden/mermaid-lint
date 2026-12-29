@@ -347,6 +347,7 @@ export const wardleyOrphanComponent: Rule = {
 
 export const wardleyNoComponents: Rule = {
   id: 'wardley-no-components',
+  absence: true,
   appliesTo: isWardley,
   evaluate: ({ lines, headerLine }) => {
     const parsed = parseWardley(lines);

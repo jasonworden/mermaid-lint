@@ -245,6 +245,7 @@ export const kanbanDuplicateTaskId: Rule = {
 
 export const kanbanEmptyColumn: Rule = {
   id: 'kanban-empty-column',
+  absence: true,
   appliesTo: isKanban,
   evaluate: ({ lines, headerLine }) =>
     parseKanban(lines, headerLine)
@@ -257,6 +258,7 @@ export const kanbanEmptyColumn: Rule = {
 
 export const kanbanNoColumns: Rule = {
   id: 'kanban-no-columns',
+  absence: true,
   appliesTo: isKanban,
   evaluate: ({ lines, headerLine }) => {
     if (parseKanban(lines, headerLine).length > 0) return [];

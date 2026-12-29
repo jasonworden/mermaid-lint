@@ -115,6 +115,7 @@ export const stateDuplicateTransition: Rule = {
 // counts as content for its parent.
 export const stateEmptyComposite: Rule = {
   id: 'state-empty-composite',
+  absence: true,
   appliesTo: isState,
   evaluate: ({ lines }) => {
     interface Frame {

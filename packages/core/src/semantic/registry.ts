@@ -288,3 +288,8 @@ export const RULES: Rule[] = [
   journeyExtraText,
   sankeyEmptyNode,
 ];
+
+/** The rules that report something missing (see `Rule.absence`). */
+export const ABSENCE_RULES: ReadonlySet<string> = new Set(
+  RULES.filter((rule) => rule.absence).map((rule) => rule.id),
+);

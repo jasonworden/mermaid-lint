@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ResolvedRules } from '../../src/rules.js';
 import { RULE_DEFAULTS } from '../../src/rules.js';
-import { block, only } from './helpers.js';
+import { block, only, superlinearGrowth, timeGrowth } from './helpers.js';
 
 describe('pie-duplicate-label rule', () => {
   function pieBlock(body: string): Block {
@@ -100,6 +100,53 @@ describe('pie-no-data rule', () => {
   it('returns [] when the chart has at least one slice', () => {
     const b = pieBlock('pie title Pets\n  "Dogs" : 10');
     expect(only(b, 'pie-no-data')).toEqual([]);
+  });
+
+  // mermaid 13 draws a slice for each (pinned in mermaid-behavior.test.ts).
+  it.each([
+    ['on the header line', 'pie "a" : 1'],
+    ['after showData', 'pie showData "a" : 1'],
+    ['before a comment', 'pie\n  "a" : 1 %% note'],
+    ['with an escaped quote', 'pie\n  "a\\"b" : 1'],
+    ['with an escaped single quote', "pie\n  'it\\'s' : 1"],
+    ['whose label runs over a line break', 'pie\n  "a\nb" : 1'],
+    ['after a stray quote', "pie\n  accDescr {\n  \"a\n  }\n  'b' : 1"],
+  ])('counts a slice %s', (_, body) => {
+    expect(only(pieBlock(body), 'pie-no-data')).toEqual([]);
+  });
+
+  it.each([
+    'pie title x "a" : 1',
+    'pie\n  title "a" : 1',
+    'pie %% "a" : 1',
+    'pie showData',
+  ])('still fires on text that is no slice: %s', (body) => {
+    expect(only(pieBlock(body), 'pie-no-data')).toHaveLength(1);
+  });
+
+  it('reads the same rows for the other pie rules', () => {
+    const zero = pieBlock('pie "a" : 0\n  "b" : 0 %% note\n  "c\nd" : 0');
+    expect(only(zero, 'pie-zero-value').map((w) => w.line)).toEqual([1, 2, 3]);
+    expect(only(zero, 'pie-zero-value')[2].message).toContain('"c d"');
+    // mermaid keeps both: the labels differ by a blank.
+    const near = pieBlock('pie\n  "a" : 1\n  "a " : 2');
+    expect(only(near, 'pie-duplicate-label')).toEqual([]);
+    const twice = pieBlock('pie "a" : 1\n  "a" : 2 %% note');
+    expect(only(twice, 'pie-duplicate-label').map((w) => w.line)).toEqual([2]);
+  });
+
+  it('stays linear on unclosed, escaped and long labels', () => {
+    const run = (body: string) => only(pieBlock(body), 'pie-no-data');
+    for (const body of [
+      (n: number) => `pie\n${'"a\\"\n'.repeat(n)}`,
+      (n: number) => `pie\n${`"a\n'b\n`.repeat(n)}`,
+      (n: number) => `pie\n"${'\\"'.repeat(n * 4)}`,
+      (n: number) => `pie\n"${'a\n'.repeat(n * 4)}" : 1`,
+      (n: number) => `pie\n"a" :${' '.repeat(n * 8)}x`,
+    ]) {
+      const growth = timeGrowth(body, run, 2_000);
+      expect(growth, String(body)).toBeLessThan(superlinearGrowth());
+    }
   });
 
   it('fires when a pie has no data rows (warn)', () => {

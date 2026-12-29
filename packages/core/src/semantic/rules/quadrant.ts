@@ -71,6 +71,7 @@ export const quadrantDuplicatePoint: Rule = {
 
 export const quadrantNoPoints: Rule = {
   id: 'quadrant-no-points',
+  absence: true,
   appliesTo: isQuadrantChart,
   evaluate: ({ lines, headerLine }) => {
     if (lines.some((l) => isQuadrantPointLine(l.trim()))) return [];

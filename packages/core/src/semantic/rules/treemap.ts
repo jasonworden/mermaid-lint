@@ -137,6 +137,7 @@ export const treemapZeroValue: Rule = {
 
 export const treemapNoLeaves: Rule = {
   id: 'treemap-no-leaves',
+  absence: true,
   appliesTo: isTreemap,
   evaluate: ({ lines, headerLine }) => {
     const rows = parseTreemapRows(lines, headerLine);
