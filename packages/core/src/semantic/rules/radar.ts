@@ -30,10 +30,13 @@ interface ParsedRadar {
   max?: { value: number; line: number };
 }
 
-const RADAR_AXIS_RE = /^axis\s+(.+)$/;
+const RADAR_AXIS_RE = /^axis\s+(\S.*)$/;
 const RADAR_CURVE_RE = /^curve\b[^{]*\{(.*)\}\s*$/;
+/** One option of a line that may hold several: `ticks 5, min 0, max 10`. */
 const RADAR_OPTION_RE = /^(min|max)[ \t]+(-?\d+(?:\.\d+)?)$/;
-const RADAR_ENTRY_KEY_RE = /^\s*"?([^":,]+?)"?\s*:/;
+const RADAR_OPTIONS_LINE_RE = /^(?:ticks|min|max|graticule|showLegend)[ \t]/;
+/** A curve entry's key, quoted or not, with the blanks around it. */
+const RADAR_ENTRY_KEY_RE = /^(?:\s*")?([^":,]+)(?:"\s*)?:/;
 /** `m[Math]` — quotes are already stripped by {@link parseCsvCells}. */
 const RADAR_AXIS_LABEL_RE = /^[^[\]]*\[(.*)\]$/;
 
@@ -68,12 +71,15 @@ function parseRadar(lines: string[]): ParsedRadar {
       continue;
     }
 
-    const option = RADAR_OPTION_RE.exec(trimmed);
-    if (option !== null) {
-      parsed[option[1] as 'min' | 'max'] = {
-        value: Number(option[2]),
-        line: i + 1,
-      };
+    if (RADAR_OPTIONS_LINE_RE.test(trimmed)) {
+      for (const text of trimmed.split(',')) {
+        const option = RADAR_OPTION_RE.exec(text.trim());
+        if (option === null) continue;
+        parsed[option[1] as 'min' | 'max'] = {
+          value: Number(option[2]),
+          line: i + 1,
+        };
+      }
       continue;
     }
 
@@ -199,7 +205,9 @@ export const radarMinAboveMax: Rule = {
     const what =
       max === undefined
         ? `the largest value, ${top}, which sets the scale's top when \`max\` is unset`
-        : `\`max ${max.value}\` (line ${fileLine(max.line)})`;
+        : max.line === min.line
+          ? `\`max ${max.value}\``
+          : `\`max ${max.value}\` (line ${fileLine(max.line)})`;
     return [
       {
         message: `radar-beta \`min ${min.value}\` is not below ${what}, so mermaid draws every value on the rim, so the curves show nothing. Make \`min\` smaller than \`max\`.`,

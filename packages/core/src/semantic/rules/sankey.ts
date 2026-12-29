@@ -81,3 +81,28 @@ export const sankeyDuplicateLink: Rule = {
     return findings;
   },
 };
+
+/**
+ * A link whose source or target is only blanks. mermaid rejects an empty
+ * field, but takes this one as a node and draws it with no name.
+ */
+export const sankeyEmptyNode: Rule = {
+  id: 'sankey-empty-node',
+  appliesTo: isSankey,
+  evaluate: ({ lines, headerLine }) => {
+    const findings: RuleFinding[] = [];
+    for (let i = headerLine; i < lines.length; i++) {
+      if (lines[i].trimStart().startsWith('%%')) continue;
+      const cells = parseCsvCells(lines[i]);
+      if (cells === null || cells.length !== 3) continue;
+      const blank = (cell: string) => cell !== '' && cell.trim() === '';
+      const end = blank(cells[0]) ? 'source' : blank(cells[1]) ? 'target' : '';
+      if (end === '') continue;
+      findings.push({
+        message: `this sankey link has no ${end}: the field holds only blanks, so mermaid draws a node with no name. Name the ${end}.`,
+        line: i + 1,
+      });
+    }
+    return findings;
+  },
+};

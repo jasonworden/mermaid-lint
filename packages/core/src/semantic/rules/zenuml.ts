@@ -28,6 +28,9 @@ function zenLines(lines: string[]): ZenLine[] {
   for (let n = 0; n < lines.length; n++) {
     const raw = lines[n];
     let text = '';
+    // The last character of `text`, which costs a copy of it to read back
+    // while it is still being built.
+    let last = '';
     let counting = true;
     // An async message's text and a title run to the end of the line, so a
     // brace after their `:` is text, not a block. Decided as the line is
@@ -55,14 +58,16 @@ function zenLines(lines: string[]): ZenLine[] {
         let j = i + 1;
         while (j < raw.length && raw[j] !== '"') j += raw[j] === '\\' ? 2 : 1;
         text += raw.slice(i, j + 1);
+        last = '"';
         i = j;
         continue;
       }
-      if (ch === '>' && text.endsWith('-')) arrow = true;
+      if (ch === '>' && last === '-') arrow = true;
       if (ch === ':' && (arrow || title)) counting = false;
       if (counting && ch === '{') depth++;
       if (counting && ch === '}') depth = Math.max(0, depth - 1);
       text += ch;
+      last = ch;
     }
     out.push({ line: n + 1, text: text.trim(), depth: start });
   }

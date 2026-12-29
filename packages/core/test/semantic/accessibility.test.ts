@@ -79,17 +79,41 @@ describe('require-acc-title rule', () => {
   it('skips types where accTitle cannot render a title', () => {
     for (const [type, body] of [
       ['mindmap', 'mindmap\n  root((r))'],
-      ['timeline', 'timeline\n  2002 : Item'],
-      ['kanban', 'kanban\n  Todo\n    task[A]'],
       ['block-beta', 'block-beta\n  columns 1\n  A'],
       ['sankey-beta', 'sankey-beta\nA,B,10'],
       ['eventmodeling', 'eventmodeling\n  tf 1\n  ui Screen ->> 1'],
       ['venn-beta', 'venn-beta\n  set A\n  set B'],
       ['ishikawa-beta', 'ishikawa-beta\n  Problem\n    Cause A'],
-      ['C4Container', 'C4Container\n  Person(a, "A")'],
     ]) {
       expect(find(body, type), type).toEqual([]);
     }
+  });
+
+  it('applies to the types that render accTitle since mermaid 13', () => {
+    for (const [type, row] of [
+      ['timeline', '2002 : Item'],
+      ['kanban', 'Todo\n    task[A]'],
+      ['C4Container', 'Person(a, "A")'],
+      ['C4Component', 'Person(a, "A")'],
+      ['C4Dynamic', 'Person(a, "A")'],
+      ['C4Deployment', 'Node(n, "N") {\n    Container(a, "A")\n  }'],
+      ['zenuml', 'A.b()'],
+    ]) {
+      expect(find(`${type}\n  ${row}`, type), type).toHaveLength(1);
+      expect(find(`${type}\n  accTitle: T\n  ${row}`, type), type).toEqual([]);
+    }
+  });
+
+  it('accepts accTitle in any case where mermaid does', () => {
+    for (const [body, type] of [
+      ['timeline\n  ACCTITLE: T\n  2002 : Item', 'timeline'],
+      ['kanban\n  acctitle: T\n  Todo', 'kanban'],
+      ['sequenceDiagram\n  AccTitle: T\n  A->>B: x', 'sequenceDiagram'],
+    ]) {
+      expect(find(body, type), type).toEqual([]);
+    }
+    // Drawn as a participant here, so it names nothing.
+    expect(find('zenuml\n  ACCTITLE: T\n  A.b()', 'zenuml')).toHaveLength(1);
   });
 
   it('applies to the beta types that render accTitle', () => {
@@ -316,6 +340,27 @@ describe('unclosed-acc-descr rule', () => {
     expect(
       found(
         'radar-beta\n  axis x, y\n  curve a{1, 2}\n  accDescr { x\n  max 10',
+      ),
+    ).toEqual([]);
+  });
+
+  it('reports one that a class, entity or boundary closes', () => {
+    for (const body of [
+      'classDiagram\n  accDescr { Shop\n  class A {\n    +int id\n  }\n  class B',
+      'erDiagram\n  accDescr {\n  Shop\n  A {\n    int id\n  }\n  B',
+      'C4Context\n  accDescr { Shop\n  Boundary(b, "B") {\n    Person(a, "A")\n  }',
+      'C4Deployment\n  accDescr { Shop\n  Deployment_Node(n, "N") {\n    Container(a, "A")\n  }',
+      'wardley-beta\n  accDescr { Shop\n  pipeline K {\n    component P [0.4]\n  }',
+      'zenuml\n  accDescr { Shop\n  A.b() {\n    C.d()\n  }',
+    ]) {
+      expect(
+        found(body).map(([l]) => l),
+        body,
+      ).toEqual([2]);
+    }
+    expect(
+      found(
+        'classDiagram\n  accDescr {\n    Shop\n  }\n  class A {\n    +int id\n  }',
       ),
     ).toEqual([]);
   });

@@ -338,6 +338,7 @@ pnpm lint:mermaid                               # our own CLI on the repo's diag
 pnpm lint:spelling                              # typos (config: _typos.toml)
 pnpm lint:unused                                # knip: unused files, dependencies, exports (config: knip.json)
 pnpm lint:workflows                             # actionlint + zizmor on .github (config: .github/zizmor.yml)
+pnpm docs-site:check                            # astro check: types in the docs site's .astro and .ts files (needs build)
 pnpm docs-site:lint:baseline                    # ESLint: the docs site's CSS and browser code against Baseline 2025
 brew bundle                                     # installs typos, actionlint and zizmor (not on npm; see Brewfile)
 ```
@@ -357,8 +358,8 @@ CI (`.github/workflows/ci.yml`) has four jobs plus a gate and a deploy:
   depend on the Node version, one step each: Biome (`pnpm lint`), typos,
   knip, the docs site's Baseline check (`pnpm docs-site:lint:baseline`),
   actionlint + zizmor, build, `lint:mermaid`, and the docs site step
-  (build, then type-check, because the build generates the types the check
-  needs; then the Cloudflare safety check, and `docs-site/test/built-site.test.ts`,
+  (build, then `pnpm docs-site:check`, which is `astro check` and type-checks
+  the site's `.astro` and `.ts` files; then the Cloudflare safety check, and `docs-site/test/built-site.test.ts`,
   which needs the built site and so runs nowhere else), then the docs MCP
   server (`docs-mcp/`: type-check, tests, build, and one search in the Workers
   runtime), then the playground's

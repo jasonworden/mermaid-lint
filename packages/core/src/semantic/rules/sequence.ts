@@ -13,7 +13,7 @@ import type { Rule, RuleFinding } from '../types.js';
  * intentionally not captured (not needed).
  */
 const SEQ_MSG_RE = new RegExp(
-  String.raw`^\s*([${ID_CHARS}]+)\s*(-{1,2}>>?|-{1,2}x|-{1,2}\))\s*([+-])?\s*([${ID_CHARS}]+)\s*:`,
+  String.raw`^\s*([${ID_CHARS}]+)\s*(-{1,2}>>?|-{1,2}x|-{1,2}\))\s*(?:([+-])\s*)?([${ID_CHARS}]+)\s*:`,
 );
 
 /** Explicit `activate X` / `deactivate X` line (possibly indented). */

@@ -11,6 +11,7 @@ describe('docs-site package', () => {
     expect(pkg.name).toBe('mermaid-lint-docs-site');
     expect(Object.keys(pkg.scripts).sort()).toEqual([
       'docs-site:build',
+      'docs-site:check',
       'docs-site:dev',
       'docs-site:e2e',
       'docs-site:lint:baseline',

@@ -59,7 +59,7 @@ Run all of these before pushing. Each one is a step in CI, named as below.
 | Workflows ([actionlint](https://github.com/rhysd/actionlint), [zizmor](https://docs.zizmor.sh)) | `pnpm lint:workflows` | `quality` → Workflows (actionlint, zizmor) |
 | Build and typecheck | `pnpm -r build` | `quality` → Build; also every test job |
 | The repo's own diagrams | `pnpm lint:mermaid` (needs the build) | `quality` → Lint and fmt-check the repo's own diagrams |
-| Docs site | `pnpm docs-site:build` (needs the build), then `pnpm exec tsc --noEmit -p docs-site` and `pnpm vitest run docs-site/test/built-site.test.ts` | `quality` → Docs site build + Cloudflare Pages safety check |
+| Docs site | `pnpm docs-site:build` (needs the build), then `pnpm docs-site:check` (types, in `.astro` and `.ts` files) and `pnpm vitest run docs-site/test/built-site.test.ts` | `quality` → Docs site build + Cloudflare Pages safety check |
 | Docs MCP server | `pnpm docs-mcp:build` (needs the docs site build), `pnpm exec tsc --noEmit -p docs-mcp` and `pnpm vitest run docs-mcp`; try it with `pnpm dlx wrangler@4.99.0 dev --config docs-mcp/wrangler.jsonc` | `quality` → Docs MCP server |
 | Playground (browser) | `pnpm docs-site:e2e` (needs the docs site build; once, `pnpm --filter mermaid-lint-docs-site exec playwright install chromium`) | `quality` → Playground end-to-end tests (Playwright) |
 | Tests (vitest: core, cli, adapters) | `pnpm test` | `test (node-22)`, `test (node-24)`, `test (node-26)`, `test (windows, 1/2)` and `(2/2)` |

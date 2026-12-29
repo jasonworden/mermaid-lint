@@ -151,3 +151,53 @@ describe('block ids outside ASCII', () => {
     ).toEqual([1]);
   });
 });
+
+describe('block-duplicate-block rule', () => {
+  const find = (body: string) =>
+    only(block(body, body.split(/\s/)[0]), 'block-duplicate-block');
+  const at = (body: string) => find(body).map((w) => w.line);
+
+  it('reports a bare id that has a place already (warn)', () => {
+    const w = find('block\n  columns 3\n  A B A');
+    expect(w.map((x) => [x.line, x.severity])).toEqual([[3, 'warn']]);
+    expect(w[0].message).toBe(
+      'block `A` already has a place (on this line): mermaid draws a block once, so this one is not drawn. Give the second block an id of its own, or delete it.',
+    );
+    expect(find('block\n  A B\n  C A')[0].message).toContain('(on line 2)');
+  });
+
+  it('reads groups, shapes, widths and the header line', () => {
+    for (const [body, lines] of [
+      ['block\n  A\n  block:g\n    A\n    B\n  end', [4]],
+      ['block\n  block:g\n    A\n  end\n  g', [5]],
+      ['block\n  A["one"] B\n  A:2', [3]],
+      ['block columns 2 A B A', [1]],
+      [
+        'block\n  A(("x")) B{{"y"}} C>"z"] D[/"w"/] E<["go"]>(right) A E',
+        [2, 2],
+      ],
+      ['block-beta\n  A B %% A\n  %% A\n  A %% again', [4]],
+    ] as const) {
+      expect(at(body), body).toEqual(lines);
+    }
+  });
+
+  it('leaves labels, edges, styles and other ids alone', () => {
+    for (const body of [
+      'block\n  A B\n  A["Start"]',
+      'block\n  A B\n  A --> B\n  B -- "x" --> A',
+      'block\n  A --> B\n  A\n  B',
+      'block\n  A space B space:2 C\n  space',
+      'block\n  A B\n  classDef hot fill:#f00\n  class A,\n  B hot\n  style A fill:#f00',
+      'block\n  A B class A hot',
+      'block\n  A["B"] B["A"]',
+    ]) {
+      expect(at(body), body).toEqual([]);
+    }
+  });
+
+  it.each(SCRIPT_NAMES)('reads the id %s whole', (name) => {
+    expect(at(`block\n  ${name} A B`.replace('A B', 'Q R'))).toEqual([]);
+    expect(at(`block\n  ${name} Q ${name}`)).toEqual([2]);
+  });
+});

@@ -87,4 +87,49 @@ export const generalExamples = {
     Client->>Shop: placeOrder()
     Shop-->>Client: confirmation`,
   },
+  'blank-text-takes-line': {
+    incorrect: `flowchart LR
+    accTitle:
+    Cart --> Payment
+    Payment --> Receipt`,
+    correct: `flowchart LR
+    accTitle: Checkout flow
+    Cart --> Payment
+    Payment --> Receipt`,
+  },
+  'repeated-option': {
+    incorrect: `requirementDiagram
+    requirement login {
+      id: 1
+      text: Users sign in with a passkey
+      risk: high
+      risk: medium
+    }`,
+    correct: `requirementDiagram
+    requirement login {
+      id: 1
+      text: Users sign in with a passkey
+      risk: medium
+    }`,
+  },
+  'style-replaced': {
+    incorrect: `flowchart LR
+    Cart --> Payment
+    linkStyle 0 stroke:#c2410c
+    linkStyle 0 stroke-width:4px`,
+    correct: `flowchart LR
+    Cart --> Payment
+    linkStyle 0 stroke:#c2410c,stroke-width:4px`,
+  },
+  'redeclaration-ignored': {
+    incorrect: `erDiagram
+    c[Customer]
+    o[Order]
+    c ||--o{ o : places
+    c[Account]`,
+    correct: `erDiagram
+    c[Account]
+    o[Order]
+    c ||--o{ o : places`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;

@@ -3,6 +3,8 @@ import type { Block } from '../../extract.js';
 import { ID_CHARS } from '../../id-chars.js';
 import {
   type AccDescrState,
+  BLANK_ACC_RE,
+  blankTextLine,
   mayDeclareNodes,
   nodeDeclarations,
   scanAccDescr,
@@ -45,13 +47,22 @@ function splitFlowHeader(line: string): { header: string; rest: string } {
 }
 
 /**
- * A node declared with mermaid's shape syntax, `id@{ … }`, in a line with
- * its quoted strings blanked. Captures [1]=the id, [2]=the braces' body.
+ * A node declared with mermaid's shape syntax, `id@{ … }`. Captures [1]=the
+ * id, [2]=the braces' body, [3]=the `}`, or `''` when none follows.
  */
 const SHAPE_DECL_RE = new RegExp(
-  String.raw`(?<![${ID_CHARS}-])([${ID_CHARS}][${ID_CHARS}-]*)@\{([^}]*)\}`,
+  String.raw`(?<![${ID_CHARS}-])([${ID_CHARS}][${ID_CHARS}-]*)@\{([^}]*)(\}?)`,
   'g',
 );
+
+/**
+ * The `id@{ … }` declarations in a line with its quoted strings blanked. A
+ * `@{` that never closes takes the rest of the line, so a line of them is read
+ * once, and it declares nothing.
+ */
+function shapeDeclarations(masked: string): RegExpExecArray[] {
+  return [...masked.matchAll(SHAPE_DECL_RE)].filter((m) => m[3] !== '');
+}
 
 export const duplicateIds: Rule = {
   id: 'duplicate-ids',
@@ -276,7 +287,7 @@ export const agentflowNodeSharesFlowId: Rule = {
         /"[^"]*"/g,
         (s) => `"${' '.repeat(s.length - 2)}"`,
       );
-      for (const m of masked.matchAll(SHAPE_DECL_RE)) {
+      for (const m of shapeDeclarations(masked)) {
         const at = (m.index ?? 0) + m[0].length - m[2].length - 1;
         const body = rest.slice(at, at + m[2].length);
         declared.push({
@@ -342,9 +353,8 @@ function containerName(kind: 'subgraph' | 'flow', header: string): string {
 }
 
 /**
- * The node ids among `wanted` that a flowchart statement names. Edges are
- * read only when one of those ids is a word on the line: `extractEdges` is
- * slow on a long run of dashes, and most lines name none of them.
+ * The node ids among `wanted` that a flowchart statement names. The line is
+ * read only when one of those ids is a word on it, and most name none of them.
  */
 function namedNodes(text: string, wanted: Set<string>): string[] {
   const masked = text.replace(
@@ -354,7 +364,7 @@ function namedNodes(text: string, wanted: Set<string>): string[] {
   if (!(masked.match(ID_WORD_RE) ?? []).some((w) => wanted.has(w))) return [];
   const ids = [...nodeDeclarations(text)].map((d) => d.id);
   for (const e of extractEdges([text])) ids.push(e.source, e.target);
-  for (const m of masked.matchAll(SHAPE_DECL_RE)) ids.push(m[1]);
+  for (const m of shapeDeclarations(masked)) ids.push(m[1]);
   const bare = BARE_NODES_RE.exec(text);
   if (bare !== null) ids.push(...bareIds(bare[1]));
   return ids.filter((id) => wanted.has(id));
@@ -465,6 +475,68 @@ export const nodeInTwoContainers: Rule = {
       for (const id of namedNodes(text, wanted)) {
         if (!owner.has(id)) owner.set(id, { container: here, line: i + 1 });
       }
+    }
+    return findings;
+  },
+};
+
+/** A whole-line `direction` statement; [1]=the direction. */
+const DIRECTION_LINE_RE =
+  /^\s*direction[ \t]+(TB|TD|BT|RL|LR)[ \t]*(?:;[ \t]*)?(?:%%.*)?\r?$/;
+/** The header's own direction, by name or by arrow; [1]=either. */
+const HEADER_DIRECTION_RE = /^\S+[ \t]+(TB|TD|BT|RL|LR|[<>^v])(?=[\s;]|$)/;
+/** What each spelling draws, for the ones that name another. */
+const SAME_DIRECTION: Record<string, string> = {
+  TD: 'TB',
+  v: 'TB',
+  '^': 'BT',
+  '<': 'RL',
+  '>': 'LR',
+};
+
+/**
+ * A `direction` outside every subgraph (or agentflow flow). A flowchart takes
+ * its direction from the header alone, `TB` when that gives none, and mermaid
+ * passes over the statement. One that asks for the direction the diagram has
+ * loses nothing and is left alone.
+ */
+export const directionIgnored: Rule = {
+  id: 'direction-ignored',
+  appliesTo: (block) =>
+    usesFlowchartSyntax(block) || block.type === 'flowchart-elk',
+  evaluate: ({ block, lines, headerLine, headerText }) => {
+    const agentflow = isAgentflow(block);
+    const written = HEADER_DIRECTION_RE.exec(headerText)?.[1] ?? 'TB';
+    const drawn = SAME_DIRECTION[written] ?? written;
+    const findings: RuleFinding[] = [];
+    const acc: AccDescrState = { open: false };
+    let depth = 0;
+    let inString = false;
+    for (let i = headerLine; i < lines.length; i++) {
+      const raw = lines[i];
+      if (raw.trimStart().startsWith('%%')) continue;
+      if (scanAccDescr(acc, lines, i, false) !== null) continue;
+      if (BLANK_ACC_RE.test(raw)) {
+        i = blankTextLine(lines, i, agentflow) ?? i;
+        continue;
+      }
+      const odd = (raw.match(/"/g) ?? []).length % 2 === 1;
+      if (inString) {
+        if (odd) inString = false;
+        continue;
+      }
+      if (odd) inString = true;
+      if ((agentflow ? FLOW_HEADER_RE : SUBGRAPH_HEADER_RE).test(raw)) depth++;
+      else if (CONTAINER_END_RE.test(raw)) depth = Math.max(0, depth - 1);
+      if (depth > 0) continue;
+      const m = DIRECTION_LINE_RE.exec(raw);
+      if (m === null || (SAME_DIRECTION[m[1]] ?? m[1]) === drawn) continue;
+      const kind = agentflow ? 'flow' : 'subgraph';
+      const keyword = /^[^\s;]+/.exec(headerText)?.[0] ?? 'flowchart';
+      findings.push({
+        message: `\`direction ${m[1]}\` outside a ${kind} does nothing: mermaid takes the diagram's direction from its header, so it is drawn \`${drawn}\`. Write \`${keyword} ${m[1]}\` as the header, or move the line into a ${kind}.`,
+        line: i + 1,
+      });
     }
     return findings;
   },

@@ -966,3 +966,54 @@ describe('flowchart ids outside ASCII', () => {
     ).toEqual([5]);
   });
 });
+
+describe('direction-ignored rule', () => {
+  const rule = 'direction-ignored';
+  const at = (body: string) => ruleLines(body, body.split(/\s/)[0], rule);
+
+  it('reports a direction outside every subgraph', () => {
+    expect(
+      ruleMessages(
+        'flowchart TD\n  direction LR\n  A --> B',
+        'flowchart',
+        rule,
+      ),
+    ).toEqual([
+      "`direction LR` outside a subgraph does nothing: mermaid takes the diagram's direction from its header, so it is drawn `TB`. Write `flowchart LR` as the header, or move the line into a subgraph.",
+    ]);
+    for (const [body, lines] of [
+      ['graph LR\n  A --> B\n  direction RL;', [3]],
+      ['flowchart\n  direction LR %% wide\n  A --> B', [2]],
+      ['swimlane-beta TB\n  direction BT\n  A --> B', [2]],
+      ['flowchart-elk LR\n  direction TB\n  A --> B', [2]],
+      ['flowchart TB\n  subgraph S\n    A\n  end\n  direction LR', [5]],
+      ['flowchart > \n  direction TB\n  A', [2]],
+    ] as const) {
+      expect(at(body), body).toEqual(lines);
+    }
+    expect(
+      ruleMessages(
+        'agentflow-beta TB\n  direction LR\n  A["x"]',
+        'agentflow-beta',
+        rule,
+      )[0],
+    ).toContain('outside a flow');
+  });
+
+  it("leaves the header's own direction, subgraphs and text alone", () => {
+    for (const body of [
+      'flowchart TD\n  direction TB\n  A --> B',
+      'flowchart\n  direction TD\n  A --> B',
+      'flowchart v\n  direction TB\n  A',
+      'flowchart TD\n  subgraph S\n    direction LR\n    A\n  end',
+      'flowchart TD\n  subgraph S\n    subgraph T\n      A\n    end\n    direction LR\n  end',
+      'agentflow-beta TB\n  flow S\n    direction LR\n    A["x"]\n  end',
+      'flowchart TD\n  accDescr {\n    direction LR\n  }\n  A',
+      'flowchart TD\n  A["one\n  direction LR\n  two"]',
+      'flowchart TD\n  %% direction LR\n  A',
+      'flowchart TD\n  accTitle:\n  direction LR\n  A',
+    ]) {
+      expect(at(body), body).toEqual([]);
+    }
+  });
+});

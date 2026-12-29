@@ -17,8 +17,9 @@ interface ParsedXychart {
 
 const XYCHART_X_AXIS_RE = /^\s*x-axis\b/;
 const XYCHART_Y_AXIS_RE = /^\s*y-axis\b/;
+/** An `x-axis` with categories, after a title that may be quoted. */
 const XYCHART_CATEGORICAL_X_AXIS_RE =
-  /^\s*x-axis(?:\s+(?:"[^"]+"|[^[\n]+?))?\s*\[(.*)\]\s*$/;
+  /^\s*x-axis(?:\s+"[^"]+"\s*|\s[^[\n]*)?\[(.*)\]\s*$/;
 const XYCHART_SERIES_RE = /^\s*(line|bar)\s*\[(.*)\]\s*$/;
 
 function isXychart(block: Block): boolean {

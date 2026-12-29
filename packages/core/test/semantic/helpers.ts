@@ -61,6 +61,17 @@ export const LOOKALIKE_NAMES: [string, string][] = [
 
 const on = (rule: RuleId) => resolveRules({ rules: { [rule]: 'warn' } });
 
+/** One rule on and the rest off, to time a rule by itself. */
+export const alone = (rule: RuleId) =>
+  resolveRules({
+    rules: Object.fromEntries(
+      Object.keys(RULE_DEFAULTS).map((id) => [
+        id,
+        id === rule ? 'warn' : 'off',
+      ]),
+    ),
+  });
+
 /** The lines one rule reports for a body, with the rule turned on. */
 export function ruleLines(body: string, type: string, rule: RuleId): number[] {
   return only(block(body, type), rule, on(rule)).map((w) => w.line ?? 0);

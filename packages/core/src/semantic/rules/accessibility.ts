@@ -1,5 +1,5 @@
 import type { Block } from '../../extract.js';
-import { stripHeaderColon } from '../helpers.js';
+import { ACC_ANY_CASE, stripHeaderColon } from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
 
 /**
@@ -14,15 +14,12 @@ import type { Rule, RuleFinding } from '../types.js';
 
 /**
  * Diagram types in which `accTitle: …` becomes the SVG's `<title>` (and
- * `aria-labelledby`), probed by rendering each type on mermaid 12.4.1.
+ * `aria-labelledby`), probed by rendering each type on mermaid 13.0.0.
  *
  * Left out, because the author has no way to fix the finding:
  * - mindmap, block-beta, sankey-beta, eventmodeling and venn-beta reject
  *   `accTitle` outright;
- * - timeline, kanban and ishikawa-beta accept the line but render no title —
- *   kanban and ishikawa read it as node text;
- * - C4Container, C4Component, C4Dynamic and C4Deployment parse it but render
- *   no title.
+ * - ishikawa-beta reads the line as node text.
  *
  * `packet`, `xychart`, `treemap` and `flowchart-elk` are mermaid's aliases of
  * listed types and accept `accTitle` the same way.
@@ -44,7 +41,14 @@ const ACC_TITLE_TYPES = new Set([
   'gantt',
   'quadrantChart',
   'requirementDiagram',
+  'timeline',
+  'kanban',
   'C4Context',
+  'C4Container',
+  'C4Component',
+  'C4Dynamic',
+  'C4Deployment',
+  'zenuml',
   'xychart-beta',
   'xychart',
   'architecture-beta',
@@ -71,6 +75,7 @@ const ACC_TITLE_TYPES = new Set([
  * shared with another statement.
  */
 const ACC_TITLE_RE = /(?:^|;)\s*accTitle\s*:/;
+const ACC_TITLE_ANY_CASE_RE = new RegExp(ACC_TITLE_RE.source, 'i');
 
 /**
  * A diagram with no `accTitle`. mermaid writes `accTitle` into the SVG as its
@@ -89,9 +94,11 @@ export const requireAccTitle: Rule = {
   id: 'require-acc-title',
   appliesTo: (block: Block) =>
     ACC_TITLE_TYPES.has(stripHeaderColon(block.type)),
-  evaluate: ({ lines, headerLine }) => {
+  evaluate: ({ block, lines, headerLine }) => {
+    const base = stripHeaderColon(block.type).replace(/-beta$/, '');
+    const re = ACC_ANY_CASE.has(base) ? ACC_TITLE_ANY_CASE_RE : ACC_TITLE_RE;
     const found = lines.some(
-      (raw) => !raw.trimStart().startsWith('%%') && ACC_TITLE_RE.test(raw),
+      (raw) => !raw.trimStart().startsWith('%%') && re.test(raw),
     );
     if (found) return [];
     return [
@@ -135,7 +142,7 @@ const STYLED_TYPES = new Set([
  * line. Like every rule here, it assumes one statement per line, so a styling
  * statement after a `;` is not read.
  */
-const STYLE_STATEMENT_RE = /^\s*(classDef|style)\s+(\S+)\s+(.+)$/;
+const STYLE_STATEMENT_RE = /^\s*(classDef|style)\s+(\S+)\s+(\S.*)$/;
 
 /** WCAG 2 AA minimum for normal-size text; mermaid labels default to 16px. */
 const MIN_CONTRAST = 4.5;
@@ -174,7 +181,7 @@ function fillAndColor(value: string): { fill?: string; color?: string } {
     const raw = prop
       .slice(colon + 1)
       .replace(/!important/i, '')
-      .replace(/;+\s*$/, '')
+      .replace(/(?<!;);+\s*$/, '')
       .trim();
     if (key === 'fill') out.fill = raw;
     else if (key === 'color') out.color = raw;
@@ -482,8 +489,8 @@ const NAMED_COLORS = new Map<string, number>(
  * reads the lines up to a later block's `}` as description text. Where the
  * block is never closed, the flowchart family, sequence and state diagrams
  * draw nothing after it (`unclosed: true`), and the description is lost too;
- * requirement and radar diagrams, like every other type with `accDescr`,
- * reject it. So does xychart, as a warning
+ * every other type with `accDescr` rejects it, the ones listed with
+ * `unclosed: false` among them. So does xychart, as a warning
  * (`XYCHART_UNCLOSED_DESCRIPTION`), so it is not checked.
  */
 const ACC_DESCR_TYPES = new Map<string, { unclosed: boolean }>([
@@ -498,9 +505,22 @@ const ACC_DESCR_TYPES = new Map<string, { unclosed: boolean }>([
     'stateDiagram',
     'stateDiagram-v2',
   ].map((t): [string, { unclosed: boolean }] => [t, { unclosed: true }]),
-  ...['requirementDiagram', 'radar-beta', 'radar'].map(
-    (t): [string, { unclosed: boolean }] => [t, { unclosed: false }],
-  ),
+  ...[
+    'requirementDiagram',
+    'radar-beta',
+    'radar',
+    'classDiagram',
+    'classDiagram-v2',
+    'erDiagram',
+    'wardley-beta',
+    'wardley',
+    'zenuml',
+    'C4Context',
+    'C4Container',
+    'C4Component',
+    'C4Dynamic',
+    'C4Deployment',
+  ].map((t): [string, { unclosed: boolean }] => [t, { unclosed: false }]),
 ]);
 
 const ACC_DESCR_BRACE_RE = /^\s*accDescr\s*\{/;
@@ -511,7 +531,7 @@ const ACC_DESCR_ALONE_RE = /^\s*accDescr\s*\r?$/;
  * a `}` that closes another block. Its lexer takes everything up to the
  * first `}` as the description, so a missing `}` takes every later line, and
  * a block opened inside it (a line ending in `{`: a composite state, a
- * requirement, flowchart shape data) gives the description its `}`, and the
+ * requirement, a class, an entity, a C4 boundary, flowchart shape data) gives the description its `}`, and the
  * lines in between with it.
  */
 export const unclosedAccDescr: Rule = {

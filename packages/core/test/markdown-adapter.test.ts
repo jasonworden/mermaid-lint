@@ -667,10 +667,42 @@ const CITING_RULES: ReadonlyArray<readonly [string, string]> = [
   ],
   ['c4-duplicate-id', 'C4Context\n  Person(a, "A")\n  Person(a, "B")'],
   [
+    'c4-undefined-element-style',
+    'C4Context\n  UpdateElementStyle(a, $bgColor="red")\n  Person(a, "A")',
+  ],
+  [
+    'c4-undefined-relationship-style-endpoint',
+    'C4Context\n  Person(a, "A")\n  Person(b, "B")\n  UpdateRelStyle(a, b, $textColor="red")\n  Rel(a, b, "x")',
+  ],
+  [
     'radar-min-above-max',
     'radar-beta\n  axis a, b, c\n  curve c1{1, 2, 3}\n  max 1\n  min 5',
   ],
   ['setting-replaced', 'pie\n  title T1\n  "a" : 1\n  title T2'],
+  ['blank-text-takes-line', 'flowchart LR\n  accTitle:\n  A --> B\n  C --> D'],
+  [
+    'repeated-option',
+    'requirementDiagram\n  requirement r {\n    id: 1\n    id: 2\n  }',
+  ],
+  [
+    'repeated-option',
+    'mindmap\n  Plans\n    Write\n    :::urgent\n    :::large',
+  ],
+  [
+    'style-replaced',
+    'flowchart LR\n  A --> B\n  linkStyle 0 stroke:#f00\n  linkStyle 0 color:red',
+  ],
+  ['redeclaration-ignored', 'erDiagram\n  p[Person]\n  p[Human]'],
+  ['redeclaration-ignored', 'block\n  A["one"] B\n  A["two"]'],
+  [
+    'redeclaration-ignored',
+    'classDiagram\n  namespace N["one"] {\n    class X\n  }\n  namespace N["two"] {\n    class Y\n  }',
+  ],
+  [
+    'setting-replaced',
+    'wardley-beta\n  component X [0.5, 0.3]\n  evolve X 0.6\n  evolve X 0.9',
+  ],
+  ['block-duplicate-block', 'block\n  A B\n  C A'],
   [
     'gantt-date-format-replaced',
     'gantt\n  dateFormat DD-MM-YYYY\n  A : 01-02-2024, 1d\n  dateFormat YYYY-MM-DD',

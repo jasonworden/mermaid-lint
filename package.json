@@ -14,6 +14,7 @@
     "test:watch": "vitest",
     "docs-site:dev": "pnpm --filter mermaid-lint-docs-site docs-site:dev",
     "docs-site:build": "pnpm --filter mermaid-lint-docs-site docs-site:build",
+    "docs-site:check": "pnpm --filter mermaid-lint-docs-site docs-site:check",
     "docs-site:e2e": "pnpm --filter mermaid-lint-docs-site docs-site:e2e",
     "docs-site:lint:baseline": "pnpm --filter mermaid-lint-docs-site docs-site:lint:baseline",
     "docs-mcp:build": "pnpm --filter mermaid-lint-docs-mcp docs-mcp:build",
