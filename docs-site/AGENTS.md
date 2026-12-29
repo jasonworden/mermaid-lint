@@ -14,7 +14,7 @@ link, font and shape to use. This file says how the parts are built.
 pnpm -r build                        # first: the site validates diagrams with the built core
 pnpm docs-site:dev                   # dev server
 pnpm docs-site:build                 # build into docs-site/dist/
-pnpm exec tsc --noEmit -p docs-site  # type-check; needs the .astro/ types a build or dev run makes
+pnpm docs-site:check                 # astro check: types in .astro and .ts files, tests included; needs no site build
 pnpm vitest run docs-site/test       # tests; built-site.test.ts skips without dist/
 pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm --filter mermaid-lint-docs-site exec playwright install chromium
 ```
@@ -34,6 +34,15 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
 - **`mermaid` stays on core's exact version**, so the site renders what core
   validated. Dependabot bumps it in its own group; the rest of the toolchain
   moves in the `docs-site` group.
+
+## Types
+
+- **`src/env.d.ts` declares the `virtual:starlight/*` modules the site
+  imports**, since Starlight ships no types for them. Importing another one
+  needs its declaration there, written from what Starlight's
+  `integrations/vite-virtual-modules.js` generates.
+- **`astro check` reads `.astro` files; `tsc` cannot**, so `tsc -p docs-site`
+  passing says nothing about them.
 
 ## Browser support
 
