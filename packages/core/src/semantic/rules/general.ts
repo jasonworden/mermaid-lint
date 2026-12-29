@@ -687,6 +687,8 @@ function targetFamily(
  */
 const ID_WORD_RE = new RegExp(`[${ID_CHARS}][${ID_CHARS}-]*`, 'g');
 const PLAIN_ID_RE = new RegExp(`^[${ID_CHARS}][${ID_CHARS}-]*$`);
+/** The id mermaid gives a link (`L_A_B_0`), which `class` may name. */
+const LINK_ID_RE = /^L_.*_\d+$/;
 /** An arrow head's `o` or `x` written against the id after it (`--oB`). */
 const ARROW_HEAD_ID_RE = new RegExp(`^[ox][${ID_CHARS}]`);
 
@@ -729,6 +731,11 @@ function bodyFamily(type: string): 'flow' | 'class' | 'er' | 'state' | null {
   return null;
 }
 
+/** An ER entity given an alias (`p[Person]`); [1]=its id, [2]=the alias. */
+const ER_ALIAS_RE = new RegExp(
+  String.raw`^(\s*(?:"[^"]*"|[${ID_CHARS}-]+)\s*)\[([^\]]*)\]`,
+);
+
 /** A quadrant point with a class (`P:::hot: [x, y]`); [1]=the class. */
 const QUADRANT_POINT_CLASS_RE = /^[^:\r]*:::([\w-]+)[ \t]*:/;
 /** A quadrant `classDef`; [1]=its name. */
@@ -753,6 +760,10 @@ const QUADRANT_CLASSDEF_RE = /^\s*classDef[ \t]+([\w-]+)/i;
  * note` and an `accDescr { ... }` block, as `direction-text-drops-line`
  * reads them. `class default ...` names mermaid's reserved class, never a
  * node.
+ *
+ * Two names look declared and are not: an ER entity's alias (`style Person`
+ * for `p[Person]`; mermaid knows the entity as `p` only), and an id after a
+ * space in a `cssClass` list (`"A, B"`; mermaid looks for " B").
  */
 export const undefinedTarget: Rule = {
   id: 'undefined-target',
@@ -766,8 +777,10 @@ export const undefinedTarget: Rule = {
     const family = targetFamily(block.type);
     if (family === null) return [];
     const bodies = bodyFamily(block.type);
+    // `ids` as mermaid reads them, their spaces included.
     const refs: { line: number; form: TargetForm; ids: string[] }[] = [];
     const words = new Set<string>();
+    const aliases = new Map<string, string>(); // ER alias -> entity id
     const acc: AccDescrState = { open: false };
     let inString = false;
     let braceDepth = 0;
@@ -789,13 +802,22 @@ export const undefinedTarget: Rule = {
           ref = {
             line: i + 1,
             form,
-            ids: m[1].split(',').map((id) => id.trim()),
+            ids: m[1].split(','),
           };
           break;
         }
       }
       if (ref !== undefined) refs.push(ref);
-      else for (const w of idWords(raw)) words.add(w);
+      else {
+        let text = raw;
+        const alias = bodies === 'er' && !asText ? ER_ALIAS_RE.exec(raw) : null;
+        if (alias !== null) {
+          const unquote = (t: string) => t.trim().replace(/^"|"$/g, '');
+          aliases.set(unquote(alias[2]), unquote(alias[1]));
+          text = alias[1] + raw.slice(alias[0].length);
+        }
+        for (const w of idWords(text)) words.add(w);
+      }
       // Where the next line starts, as `direction-text-drops-line` tracks it.
       if (bodies === 'flow') {
         if (countQuotes(raw) % 2 === 1) inString = !inString;
@@ -819,16 +841,27 @@ export const undefinedTarget: Rule = {
     // A target mermaid creates is there for every other statement.
     const withCreated = new Set(words);
     for (const r of refs) {
-      if (r.form.creates) for (const id of r.ids) withCreated.add(id);
+      if (r.form.creates) for (const id of r.ids) withCreated.add(id.trim());
     }
     const findings: RuleFinding[] = [];
     for (const { line, form, ids } of refs) {
       const known = form.creates ? words : withCreated;
-      for (const id of ids) {
-        if (!PLAIN_ID_RE.test(id) || known.has(id)) continue;
+      for (const written of ids) {
+        const id = written.trim();
+        if (!PLAIN_ID_RE.test(id)) continue;
+        const spaced = form.keyword === 'cssClass' && written !== id;
+        if (known.has(id) && !spaced) continue;
         if (form.keyword === 'class' && id === 'default') continue;
+        if (bodies === 'flow' && LINK_ID_RE.test(id)) continue;
+        const alias = aliases.get(id);
+        const fix = known.has(id)
+          ? `mermaid reads the space as part of the id: write the list without spaces, "${ids.map((x) => x.trim()).join(',')}".`
+          : alias !== undefined
+            ? `"${id}" is the alias of \`${alias}\`: name the entity by its id.`
+            : 'Check the spelling, or declare it.';
+        const name = known.has(id) ? written : id;
         findings.push({
-          message: `\`${form.keyword}\` names no ${family.noun} "${id}"${form.effect(family.noun, id)}. Check the spelling, or declare it.`,
+          message: `\`${form.keyword}\` names no ${family.noun} "${name}"${form.effect(family.noun, id)}. ${fix[0].toUpperCase()}${fix.slice(1)}`,
           line,
         });
       }
@@ -860,6 +893,7 @@ function quadrantUndefinedClasses(lines: string[]): RuleFinding[] {
 /** Types whose `accTitle` and `accDescr` mermaid reads, last one winning. */
 const ACC_TYPES = new Set([
   'flowchart',
+  'flowchart-elk',
   'graph',
   'swimlane',
   'agentflow',
@@ -883,6 +917,56 @@ const ACC_TYPES = new Set([
   'architecture',
   'treemap',
   'wardley',
+  'treeView',
+  'cynefin',
+  'usecase',
+  'railroad',
+  'railroad-ebnf',
+  'railroad-abnf',
+  'railroad-peg',
+  'zenuml',
+]);
+
+/** The {@link ACC_TYPES} whose lexer reads `ACCTITLE` as `accTitle` too. */
+const ACC_ANY_CASE = new Set([
+  'stateDiagram',
+  'stateDiagram-v2',
+  'erDiagram',
+  'sequenceDiagram',
+  'gantt',
+  'journey',
+  'timeline',
+  'quadrantChart',
+  'xychart',
+  'requirementDiagram',
+  'kanban',
+]);
+
+/**
+ * The {@link ACC_TYPES} (bar C4, which belongs here too) whose lexer never
+ * reads an empty text. There an empty `accDescr {}` is passed over, so it
+ * replaces nothing, and an `accTitle:` or `accDescr:` with nothing after it
+ * takes the next line as its text. In the other types either one is empty,
+ * and clears the text before it.
+ */
+const ACC_NEVER_EMPTY = new Set([
+  'flowchart',
+  'flowchart-elk',
+  'graph',
+  'swimlane',
+  'agentflow',
+  'stateDiagram',
+  'stateDiagram-v2',
+  'classDiagram',
+  'classDiagram-v2',
+  'erDiagram',
+  'sequenceDiagram',
+  'gantt',
+  'journey',
+  'timeline',
+  'quadrantChart',
+  'xychart',
+  'requirementDiagram',
 ]);
 
 /** Types with a `title` statement that mermaid draws, last one winning. */
@@ -900,10 +984,14 @@ const TITLE_TYPES = new Set([
   'treemap',
   'venn',
   'wardley',
+  'cynefin',
+  'zenuml',
 ]);
 
 const ACC_TITLE_RE = /^\s*accTitle[ \t]*:([^\r]*)/;
 const ACC_DESCR_RE = /^\s*accDescr(?=[ \t]*[:{]|[ \t]*\r?$)([^\r]*)/;
+const ACC_TITLE_ANY_CASE_RE = new RegExp(ACC_TITLE_RE.source, 'i');
+const ACC_DESCR_ANY_CASE_RE = new RegExp(ACC_DESCR_RE.source, 'i');
 const TITLE_RE = /^\s*title(?=[ \t]|\r?$)([^\r]*)/;
 /**
  * The title forms other than `title Text`, by type, as mermaid reads
@@ -920,30 +1008,114 @@ const DIRECTION_STATEMENT_RE =
 const COLUMNS_RE = /^\s*columns[ \t]+([^\s;]+)/;
 const BLOCK_OPEN_RE = /^\s*block(?::|[ \t]*\r?$)/;
 const AXIS_RE = /^\s*([xy]-axis)(?![\w-])([^\r]*)/;
-const AXIS_FORMAT_RE = /^\s*axisFormat(?![\w-])([^\r]*)/i;
+/** A gantt setting that a later one replaces; [1]=its keyword, [2]=its value. */
+const GANTT_SETTING_RE =
+  /^\s*(axisFormat|tickInterval|todayMarker|weekday|weekend)(?![\w-])([^\r]*)/i;
+/** Each gantt setting as mermaid documents it, and what a repeat loses. */
+const GANTT_SETTINGS: Record<string, [name: string, lost: string]> = {
+  axisformat: ['axisFormat', 'the earlier format is not used'],
+  tickinterval: ['tickInterval', 'the earlier interval is not used'],
+  todaymarker: ['todayMarker', 'the earlier marker style is not used'],
+  weekday: ['weekday', 'the earlier day is not used'],
+  weekend: ['weekend', 'the earlier day is not used'],
+};
+/** A line of radar options, one or several: `ticks 5` or `min 0, max 10`. */
+const RADAR_OPTIONS_RE =
+  /^\s*(?:ticks|min|max|graticule|showLegend)[ \t]+[^\s,]+[ \t]*(?:,|\r?$)/;
+const RADAR_OPTION_RE = /^(ticks|min|max|graticule|showLegend)[ \t]+([^\s,]+)$/;
+/** A wardley setting that is read once; [1]=its keyword, [2]=its value. */
+const WARDLEY_SETTING_RE = /^\s*(size|evolution|annotations)[ \t]+([^\r]*)/;
 const INIT_DIRECTIVE_RE = /^\s*%%\{\s*(?:init|initialize)\s*:/;
+/** A state diagram's concurrency divider: each region has its own settings. */
+const STATE_REGION_RE = /^\s*--[ \t]*\r?$/;
 const END_RE = /^\s*end[ \t]*(?:;[ \t]*)?\r?$/;
 
 /**
- * An `accDescr`'s text, to compare two: what follows the keyword, and for a
- * `{` block every line up to its `}`.
+ * An `accDescr`'s text, to compare two: what follows the `:`, or what stands
+ * between the braces of a block, bar its `%%` lines.
  */
 function accDescrText(lines: string[], i: number, rest: string): string {
-  let text = rest.trim();
-  const block =
-    text.includes('{') ||
-    (text === '' && (lines[i + 1] ?? '').trim().startsWith('{'));
-  if (!block) return text;
-  for (let n = i + 1; n < lines.length && !text.includes('}'); n++) {
-    text += `\n${lines[n].trim()}`;
+  const first = rest.trim();
+  if (first.startsWith(':')) return first.slice(1).trim();
+  // The `{` stands on this line or the next. Anything else is no block, and
+  // is not scanned for a `}`: a body of bare `accDescr` lines would be read
+  // to its end once per line.
+  let n = i + 1;
+  let text = first;
+  if (!text.includes('{')) {
+    text = (lines[n++] ?? '').trim();
+    if (!text.startsWith('{')) return '';
   }
-  return text;
+  const open = text.indexOf('{') + 1;
+  const parts = [text.slice(open)];
+  while (n < lines.length && !parts[parts.length - 1].includes('}')) {
+    const line = lines[n++].trim();
+    if (!line.startsWith('%%')) parts.push(line);
+  }
+  const close = parts[parts.length - 1].indexOf('}');
+  if (close !== -1) parts.push((parts.pop() ?? '').slice(0, close));
+  return parts.join('\n').trim();
+}
+
+/** An axis statement's two parts, which mermaid keeps apart. */
+interface AxisParts {
+  first: string;
+  second: string;
+}
+
+/**
+ * A quadrant axis: `Low --> High` sets both ends, `Low` the first alone. An
+ * arrow may be longer than `-->`.
+ */
+function quadrantAxisParts(rest: string): AxisParts {
+  const arrow = rest.indexOf('-->');
+  if (arrow === -1) return { first: rest.trim(), second: '' };
+  return {
+    first: rest.slice(0, arrow).trim(),
+    second: rest.slice(rest.indexOf('>', arrow) + 1).trim(),
+  };
+}
+
+/**
+ * An xychart axis: its title, and its data, a band (`[a, b]`) or a range
+ * (`0 --> 10`). Either may stand alone.
+ */
+function xyAxisParts(rest: string): AxisParts {
+  let quoted = false;
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === '"') quoted = !quoted;
+    if (quoted) continue;
+    let at = -1;
+    if (rest[i] === '[') at = i;
+    else if (rest.startsWith('-->', i)) {
+      // Back to the start of the number before the arrow.
+      const head = rest.slice(0, i).trimEnd();
+      at = Math.max(head.lastIndexOf(' '), head.lastIndexOf('\t')) + 1;
+    }
+    if (at === -1) continue;
+    return { first: rest.slice(0, at).trim(), second: rest.slice(at).trim() };
+  }
+  return { first: rest.trim(), second: '' };
+}
+
+/**
+ * Whether `now` drops anything `before` set. An xychart axis with data
+ * replaces the whole axis, and one with a title alone only the title. Each
+ * end of a quadrant axis is replaced on its own.
+ */
+function axisLoses(xychart: boolean, before: AxisParts, now: AxisParts) {
+  const differs = (part: keyof AxisParts) =>
+    before[part] !== '' && before[part] !== now[part];
+  if (xychart && now.second !== '')
+    return differs('first') || differs('second');
+  return differs('first') || (now.second !== '' && differs('second'));
 }
 
 /**
  * The keys that appear twice in one object of a JSON text, in order, with
  * where the second one starts. A scan of strings and braces, not a parser:
- * it stops at the first thing it cannot read.
+ * it stops at the first thing it cannot read. mermaid reads a directive's
+ * single quotes as double ones, so a string opens and closes with either.
  */
 function duplicateJsonKeys(text: string): { key: string; at: number }[] {
   const out: { key: string; at: number }[] = [];
@@ -951,10 +1123,10 @@ function duplicateJsonKeys(text: string): { key: string; at: number }[] {
   let pending: { key: string; at: number } | null = null;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
-    if (c === '"') {
+    if (c === '"' || c === "'") {
       const start = i;
       let s = '';
-      for (i++; i < text.length && text[i] !== '"'; i++) {
+      for (i++; i < text.length && text[i] !== c; i++) {
         if (text[i] === '\\') i++;
         s += text[i] ?? '';
       }
@@ -976,39 +1148,64 @@ function duplicateJsonKeys(text: string): { key: string; at: number }[] {
 }
 
 /**
- * A statement written twice where mermaid keeps only the last one,
- * silently: `accTitle`, `accDescr` and a drawn `title`; a second `direction`
- * in one subgraph or agentflow flow, or at the top of a class or ER
- * diagram; a second `columns` in one block; a second xychart or quadrant
- * `x-axis`/`y-axis`; a second gantt `axisFormat`; and a key written twice in
- * one object of an `%%{init: ...}%%` directive (JSON keeps the last). The
- * same text twice loses nothing and is left alone. A gantt `dateFormat` has
- * a rule of its own, `gantt-date-format-replaced`: it re-reads every task.
+ * A statement written twice where mermaid keeps only one, silently:
+ * `accTitle`, `accDescr` and a drawn `title`; a second `direction` in one
+ * subgraph, agentflow flow or composite state, or at the top of a class, ER,
+ * state, requirement or usecase diagram; a second `columns` in one block; a
+ * second xychart or quadrant `x-axis`/`y-axis`; a second gantt `axisFormat`,
+ * `tickInterval`, `todayMarker`, `weekday` or `weekend`; a second radar
+ * option; a second wardley `size`, `evolution` or `annotations`; and a key
+ * written twice in one object of an `%%{init: ...}%%` directive (JSON keeps
+ * the last). mermaid keeps the last of each, bar a wardley `annotations`,
+ * where it keeps the first. The same text twice loses nothing and is left
+ * alone. A gantt `dateFormat` has a rule of its own,
+ * `gantt-date-format-replaced`: it re-reads every task. A gantt `excludes`
+ * or `includes` adds to the ones before it, so neither is checked.
  */
 export const settingReplaced: Rule = {
   id: 'setting-replaced',
   appliesTo: () => true,
   evaluate: ({ block, lines, headerLine, fileLine }) => {
     const base = stripHeaderColon(block.type).replace(/-beta$/, '');
-    const acc = ACC_TYPES.has(base);
-    const title = TITLE_TYPES.has(base) || base.startsWith('C4');
+    const c4 = base.startsWith('C4');
+    const acc = c4 || ACC_TYPES.has(base);
+    const neverEmpty = c4 || ACC_NEVER_EMPTY.has(base);
+    const anyCase = ACC_ANY_CASE.has(base);
+    const accTitleRe = anyCase ? ACC_TITLE_ANY_CASE_RE : ACC_TITLE_RE;
+    const accDescrRe = anyCase ? ACC_DESCR_ANY_CASE_RE : ACC_DESCR_RE;
+    const title = c4 || TITLE_TYPES.has(base);
     const flow =
-      base === 'flowchart' || base === 'graph' || base === 'swimlane';
+      base === 'flowchart' ||
+      base === 'flowchart-elk' ||
+      base === 'graph' ||
+      base === 'swimlane';
     const agentflow = base === 'agentflow';
+    const state = base === 'stateDiagram' || base === 'stateDiagram-v2';
+    const er = base === 'erDiagram';
     const topDirection =
+      er ||
       base === 'classDiagram' ||
       base === 'classDiagram-v2' ||
-      base === 'erDiagram';
+      base === 'requirementDiagram' ||
+      base === 'usecase';
     const axes = base === 'xychart' || base === 'quadrantChart';
     const findings: RuleFinding[] = [];
     // Per scope: the setting's first line and value. Scope 0 is the diagram.
-    const scopes: Map<string, { line: number; value: string }>[] = [new Map()];
+    type Scope = Map<string, { line: number; value: string }>;
+    const scopes: Scope[] = [new Map()];
     const accState: AccDescrState = { open: false };
+    const axisBefore = new Map<string, { line: number; parts: AxisParts }>();
     let braces = 0;
     let inString = false;
+    let inNote = false;
 
-    const seen = (key: string, value: string, line: number, lost: string) => {
-      const scope = scopes[scopes.length - 1];
+    const seen = (
+      key: string,
+      value: string,
+      line: number,
+      lost: string,
+      scope: Scope = scopes[scopes.length - 1],
+    ) => {
       const before = scope.get(key);
       scope.set(key, { line, value });
       if (before === undefined || before.value === value) return;
@@ -1016,6 +1213,11 @@ export const settingReplaced: Rule = {
         message: `\`${key}\` is set again (before on line ${fileLine(before.line)}): mermaid keeps only the last one, so ${lost}. Keep one.`,
         line,
       });
+    };
+    /** A `direction` line, in the scope it stands in. */
+    const direction = (raw: string, line: number, lost: string) => {
+      const d = DIRECTION_STATEMENT_RE.exec(raw);
+      if (d !== null) seen('direction', d[1], line, lost);
     };
 
     for (let i = 0; i < lines.length; i++) {
@@ -1033,24 +1235,22 @@ export const settingReplaced: Rule = {
       }
       if (line <= headerLine || raw.trimStart().startsWith('%%')) continue;
       if (acc && !accState.open) {
-        const at = ACC_TITLE_RE.exec(raw);
+        // One per diagram, wherever they stand: not the subgraph's own.
+        const lost = 'the earlier one is never read out';
+        const at = accTitleRe.exec(raw);
         if (at !== null) {
-          seen(
-            'accTitle',
-            at[1].trim(),
-            line,
-            'the earlier one is never read out',
-          );
+          const text = at[1].trim();
+          if (text !== '' || !neverEmpty) {
+            seen('accTitle', text, line, lost, scopes[0]);
+          }
           continue;
         }
-        const ad = ACC_DESCR_RE.exec(raw);
+        const ad = accDescrRe.exec(raw);
         if (ad !== null) {
-          seen(
-            'accDescr',
-            accDescrText(lines, i, ad[1]),
-            line,
-            'the earlier one is never read out',
-          );
+          const text = accDescrText(lines, i, ad[1]);
+          if (text !== '' || !neverEmpty) {
+            seen('accDescr', text, line, lost, scopes[0]);
+          }
         }
       }
       if (scanAccDescr(accState, lines, i, false) !== null) continue;
@@ -1078,24 +1278,32 @@ export const settingReplaced: Rule = {
         } else if (END_RE.test(raw)) {
           if (scopes.length > 1) scopes.pop();
         } else if (scopes.length > 1) {
-          const d = DIRECTION_STATEMENT_RE.exec(raw);
           const where = flow ? 'subgraph' : 'flow';
-          if (d !== null) {
-            seen(
-              'direction',
-              d[1],
-              line,
-              `the earlier one is ignored for this ${where}`,
-            );
-          }
+          direction(raw, line, `the earlier one is ignored for this ${where}`);
+        }
+      } else if (state) {
+        if (inNote) {
+          inNote = !STATE_NOTE_END_RE.test(raw);
+        } else if (STATE_NOTE_OPEN_RE.test(raw)) {
+          inNote = true;
+        } else if (STATE_OPEN_RE.test(raw)) {
+          scopes.push(new Map());
+        } else if (BLOCK_CLOSE_RE.test(raw)) {
+          if (scopes.length > 1) scopes.pop();
+        } else if (STATE_REGION_RE.test(raw)) {
+          scopes[scopes.length - 1].delete('direction');
+        } else {
+          direction(raw, line, 'the earlier one is ignored');
         }
       } else if (topDirection) {
-        const d = braces === 0 ? DIRECTION_STATEMENT_RE.exec(raw) : null;
-        if (d !== null) {
-          seen('direction', d[1], line, 'the earlier one is ignored');
+        if (er && SUBGRAPH_OPEN_RE.test(raw)) scopes.push(new Map());
+        else if (er && END_RE.test(raw)) {
+          if (scopes.length > 1) scopes.pop();
+        } else if (braces === 0) {
+          direction(raw, line, 'the earlier one is ignored');
         }
         // An ER relationship's cardinality (`||--o{`) is not a block.
-        const relationship = base === 'erDiagram' && /--|\.\./.test(raw);
+        const relationship = er && /--|\.\./.test(raw);
         if (!relationship) braces = Math.max(0, braces + braceDelta(raw));
       } else if (base === 'block') {
         if (BLOCK_OPEN_RE.test(raw)) scopes.push(new Map());
@@ -1114,18 +1322,62 @@ export const settingReplaced: Rule = {
         }
       } else if (axes) {
         const a = AXIS_RE.exec(raw);
-        if (a !== null) {
-          seen(a[1], a[2].trim(), line, 'the earlier axis is not drawn');
+        if (a === null) continue;
+        const xychart = base === 'xychart';
+        const parts = (xychart ? xyAxisParts : quadrantAxisParts)(a[2]);
+        const before = axisBefore.get(a[1]);
+        if (before === undefined) {
+          axisBefore.set(a[1], { line, parts });
+          continue;
         }
-      } else if (base === 'gantt') {
-        const f = AXIS_FORMAT_RE.exec(raw);
-        if (f !== null) {
-          seen(
-            'axisFormat',
-            f[1].trim(),
+        if (axisLoses(xychart, before.parts, parts)) {
+          findings.push({
+            message: `\`${a[1]}\` is set again (before on line ${fileLine(before.line)}): mermaid keeps only the last one, so ${parts.second === '' ? 'the earlier text' : 'the earlier axis'} is not drawn. Keep one.`,
             line,
-            'the earlier format is not used',
+          });
+        }
+        // What the earlier one set and this one leaves alone still stands.
+        axisBefore.set(a[1], {
+          line,
+          parts:
+            parts.second === ''
+              ? { ...parts, second: before.parts.second }
+              : parts,
+        });
+      } else if (base === 'gantt') {
+        const g = GANTT_SETTING_RE.exec(raw);
+        const setting = GANTT_SETTINGS[g?.[1].toLowerCase() ?? ''];
+        if (g !== null && setting !== undefined) {
+          seen(setting[0], g[2].trim(), line, setting[1]);
+        }
+      } else if (base === 'radar') {
+        if (!RADAR_OPTIONS_RE.test(raw)) continue;
+        for (const option of raw.split(',')) {
+          const o = RADAR_OPTION_RE.exec(option.trim());
+          if (o !== null) seen(o[1], o[2], line, 'the earlier one is not used');
+        }
+      } else if (base === 'wardley') {
+        const w = WARDLEY_SETTING_RE.exec(raw);
+        if (w === null) continue;
+        const value = w[2].replace(/\s+/g, '');
+        if (w[1] !== 'annotations') {
+          seen(
+            w[1],
+            value,
+            line,
+            w[1] === 'size'
+              ? 'the earlier size is not used'
+              : 'the earlier stages are not drawn',
           );
+          continue;
+        }
+        const first = scopes[0].get('annotations');
+        if (first === undefined) scopes[0].set('annotations', { line, value });
+        else if (first.value !== value) {
+          findings.push({
+            message: `\`annotations\` is set again (before on line ${fileLine(first.line)}): mermaid keeps only the first one, so this one is ignored. Keep one.`,
+            line,
+          });
         }
       }
     }

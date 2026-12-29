@@ -5,8 +5,19 @@ import type { Rule, RuleFinding } from '../types.js';
 /** An element's id (its alias): word characters and `-`, in any script. */
 const ID = `[${ID_CHARS}][${ID_CHARS}-]*`;
 
+/**
+ * An element, a boundary or a deployment node; [1]=its id. The label may be
+ * left out (`Boundary(b1) {`).
+ */
 const C4_DECL_RE = new RegExp(
-  String.raw`^\s*(?:Person|Person_Ext|System|System_Ext|SystemDb|SystemDb_Ext|Container|Container_Ext|ContainerDb|ContainerDb_Ext|ContainerQueue|ContainerQueue_Ext|Component|Component_Ext|ComponentDb|ComponentDb_Ext|ComponentQueue|ComponentQueue_Ext|Boundary|Enterprise_Boundary|System_Boundary|Container_Boundary)\s*\(\s*(${ID})\s*,`,
+  String.raw`^\s*(?:(?:Person|System|SystemDb|SystemQueue|Container|ContainerDb|ContainerQueue|Component|ComponentDb|ComponentQueue)(?:_Ext)?|Boundary|Enterprise_Boundary|System_Boundary|Container_Boundary|Deployment_Node|Node|Node_L|Node_R)\s*\(\s*(${ID})\s*[,)]`,
+);
+/**
+ * A relationship, in any of its forms (`Rel`, `BiRel`, `Rel_Back`, `Rel_U`,
+ * ..., and `RelIndex`, whose first argument is its number); [1]=from, [2]=to.
+ */
+const C4_REL_RE = new RegExp(
+  String.raw`^\s*(?:RelIndex\s*\([^,]*,|(?:Bi)?Rel(?:_[A-Za-z]+)?\s*\()\s*(${ID})\s*,\s*(${ID})\s*[,)]`,
 );
 const C4_UPDATE_ELEMENT_STYLE_RE = new RegExp(
   String.raw`^\s*UpdateElementStyle\s*\(\s*(${ID})\s*,`,
@@ -14,6 +25,11 @@ const C4_UPDATE_ELEMENT_STYLE_RE = new RegExp(
 const C4_UPDATE_REL_STYLE_RE = new RegExp(
   String.raw`^\s*UpdateRelStyle\s*\(\s*(${ID})\s*,\s*(${ID})\s*,`,
 );
+
+/** An argument that gives an element another id: `$alias="b"`. */
+const C4_ALIAS_RE = /\$alias\s*=\s*"([^"]*)"/;
+/** An argument that gives a relationship another end: `$from="c"`. */
+const C4_END_RE = /\$(?:from|to)\s*=/;
 
 interface C4Declaration {
   id: string;
@@ -26,8 +42,17 @@ interface C4EndpointReference {
   line: number;
 }
 
-function isC4Context(block: Block): boolean {
-  return block.type === 'C4Context';
+/** The C4 types, which share one grammar and one model. */
+const C4_TYPES = new Set([
+  'C4Context',
+  'C4Container',
+  'C4Component',
+  'C4Dynamic',
+  'C4Deployment',
+]);
+
+function isC4(block: Block): boolean {
+  return C4_TYPES.has(block.type);
 }
 
 function collectC4Declarations(lines: string[]): C4Declaration[] {
@@ -42,27 +67,38 @@ function collectC4Declarations(lines: string[]): C4Declaration[] {
   return declarations;
 }
 
-function collectC4Ids(lines: string[]): Set<string> {
-  return new Set(collectC4Declarations(lines).map((decl) => decl.id));
+/**
+ * Each declared id, with the line of its first declaration, or of the
+ * `$alias` that gives it.
+ */
+function firstC4Declarations(lines: string[]): Map<string, number> {
+  const first = new Map<string, number>();
+  for (let i = 0; i < lines.length; i++) {
+    const alias = C4_ALIAS_RE.exec(lines[i])?.[1];
+    if (alias !== undefined && !first.has(alias)) first.set(alias, i + 1);
+  }
+  for (const { id, line } of collectC4Declarations(lines)) {
+    if (!first.has(id)) first.set(id, line);
+  }
+  return first;
 }
 
-function collectC4RelationshipStyleEndpoints(
-  lines: string[],
-): C4EndpointReference[] {
-  const references: C4EndpointReference[] = [];
+/** Every line `re` matches that names a source and a target. */
+function collectC4Pairs(lines: string[], re: RegExp): C4EndpointReference[] {
+  const pairs: C4EndpointReference[] = [];
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i];
     if (raw.trimStart().startsWith('%%')) continue;
-    const rel = C4_UPDATE_REL_STYLE_RE.exec(raw);
-    if (rel === null) continue;
-    references.push({ source: rel[1], target: rel[2], line: i + 1 });
+    const m = re.exec(raw);
+    if (m === null) continue;
+    pairs.push({ source: m[1], target: m[2], line: i + 1 });
   }
-  return references;
+  return pairs;
 }
 
 export const c4DuplicateId: Rule = {
   id: 'c4-duplicate-id',
-  appliesTo: isC4Context,
+  appliesTo: isC4,
   evaluate: ({ lines, fileLine }) => {
     const seen = new Map<string, number>();
     const findings: RuleFinding[] = [];
@@ -83,11 +119,16 @@ export const c4DuplicateId: Rule = {
   },
 };
 
+/**
+ * An `UpdateElementStyle` that styles nothing: its id is declared nowhere, or
+ * only below it. mermaid applies a style as it reads it, to what is already
+ * there.
+ */
 export const c4UndefinedElementStyle: Rule = {
   id: 'c4-undefined-element-style',
-  appliesTo: isC4Context,
-  evaluate: ({ lines }) => {
-    const ids = collectC4Ids(lines);
+  appliesTo: isC4,
+  evaluate: ({ lines, fileLine }) => {
+    const declared = firstC4Declarations(lines);
     const findings: RuleFinding[] = [];
 
     for (let i = 0; i < lines.length; i++) {
@@ -96,9 +137,13 @@ export const c4UndefinedElementStyle: Rule = {
       const style = C4_UPDATE_ELEMENT_STYLE_RE.exec(raw);
       if (style === null) continue;
       const id = style[1];
-      if (ids.has(id)) continue;
+      const at = declared.get(id);
+      if (at !== undefined && at <= i + 1) continue;
       findings.push({
-        message: `C4 UpdateElementStyle references undefined id \`${id}\`; declare the element or boundary before styling it.`,
+        message:
+          at === undefined
+            ? `C4 UpdateElementStyle references undefined id \`${id}\`; declare the element or boundary before styling it.`
+            : `C4 UpdateElementStyle styles \`${id}\` before it is declared (on line ${fileLine(at)}): mermaid applies a style only to what is already there, so this one does nothing. Move it below the declaration.`,
         line: i + 1,
       });
     }
@@ -107,26 +152,58 @@ export const c4UndefinedElementStyle: Rule = {
   },
 };
 
+/**
+ * An `UpdateRelStyle` that styles nothing: an endpoint is not declared, no
+ * relationship runs from its source to its target (mermaid does not match
+ * one written the other way round, a `BiRel` included), or that relationship
+ * comes only below it.
+ */
 export const c4UndefinedRelationshipStyleEndpoint: Rule = {
   id: 'c4-undefined-relationship-style-endpoint',
-  appliesTo: isC4Context,
-  evaluate: ({ lines }) => {
-    const ids = collectC4Ids(lines);
+  appliesTo: isC4,
+  evaluate: ({ lines, fileLine }) => {
+    const declared = firstC4Declarations(lines);
     const findings: RuleFinding[] = [];
+    // A renamed end or element makes the ids as written no guide.
+    const renamed = lines.some(
+      (raw) => C4_END_RE.test(raw) || C4_ALIAS_RE.test(raw),
+    );
+    // `source target` -> the line of the first such relationship.
+    const relationships = new Map<string, number>();
+    for (const r of collectC4Pairs(lines, C4_REL_RE)) {
+      const key = `${r.source} ${r.target}`;
+      if (!relationships.has(key)) relationships.set(key, r.line);
+    }
 
-    for (const ref of collectC4RelationshipStyleEndpoints(lines)) {
-      if (!ids.has(ref.source)) {
+    for (const ref of collectC4Pairs(lines, C4_UPDATE_REL_STYLE_RE)) {
+      const { source, target, line } = ref;
+      const undeclared = [
+        ['source', source],
+        ['target', target],
+      ].filter(([, id]) => !declared.has(id));
+      for (const [end, id] of undeclared) {
         findings.push({
-          message: `C4 UpdateRelStyle references undefined source id \`${ref.source}\`; declare the element before styling its relationship.`,
-          line: ref.line,
+          message: `C4 UpdateRelStyle references undefined ${end} id \`${id}\`; declare the element before styling its relationship.`,
+          line,
         });
       }
-      if (!ids.has(ref.target)) {
+      if (undeclared.length > 0 || renamed) continue;
+      const at = relationships.get(`${source} ${target}`);
+      if (at !== undefined && at <= line) continue;
+      if (at !== undefined) {
         findings.push({
-          message: `C4 UpdateRelStyle references undefined target id \`${ref.target}\`; declare the element before styling its relationship.`,
-          line: ref.line,
+          message: `C4 UpdateRelStyle styles the relationship from \`${source}\` to \`${target}\` before it is declared (on line ${fileLine(at)}): mermaid applies a style only to what is already there, so this one does nothing. Move it below the relationship.`,
+          line,
         });
+        continue;
       }
+      const hint = relationships.has(`${target} ${source}`)
+        ? `The one there is runs from \`${target}\` to \`${source}\`: name the ids in that order.`
+        : 'Check the ids, or declare the relationship.';
+      findings.push({
+        message: `C4 UpdateRelStyle names no relationship: none runs from \`${source}\` to \`${target}\`, so it is applied to nothing. ${hint}`,
+        line,
+      });
     }
 
     return findings;

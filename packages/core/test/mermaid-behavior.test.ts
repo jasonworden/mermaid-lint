@@ -2506,6 +2506,166 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
     );
   }, 60_000);
 
+  /** What mermaid draws, without the numbers it gives repeated statements. */
+  const drawing = async (body: string) =>
+    (await svgOf(body)).replace(/ data-(?:ast|id)="[^"]*"/g, '');
+  /** Two bodies mermaid accepts without a warning and draws alike. */
+  const expectSame = async (body: string, other: string) => {
+    expect(await parseWarnings(body), body).toEqual([]);
+    expect(await drawing(body), body).toBe(await drawing(other));
+  };
+
+  it('keeps one of each setting a type reads once (setting-replaced)', async () => {
+    const gantt = (...rows: string[]) =>
+      ['gantt', ...rows, 'A : 2024-01-01, 20d'].join('\n');
+    const radar = (options: string) =>
+      `radar-beta\n  axis a, b, c\n  curve s{1, 2, 3}\n  ${options}`;
+    const wardley = (...rows: string[]) =>
+      ['wardley-beta', ...rows, 'component X [0.5, 0.5]'].join('\n');
+    const state = (...rows: string[]) =>
+      ['stateDiagram-v2', ...rows, 'A --> B'].join('\n');
+    const last: [string, string][] = [
+      [
+        gantt('tickInterval 1day', 'TICKINTERVAL 1week'),
+        gantt('tickInterval 1week'),
+      ],
+      [
+        gantt('todayMarker off', 'todayMarker stroke:red'),
+        gantt('todayMarker stroke:red'),
+      ],
+      [
+        gantt('tickInterval 1week', 'weekday monday', 'weekday friday'),
+        gantt('tickInterval 1week', 'weekday friday'),
+      ],
+      [
+        gantt('excludes weekends', 'weekend friday', 'weekend saturday'),
+        gantt('excludes weekends', 'weekend saturday'),
+      ],
+      [radar('max 10, min 0, max 5'), radar('min 0, max 5')],
+      [
+        radar('graticule circle\n  graticule polygon'),
+        radar('graticule polygon'),
+      ],
+      [
+        wardley('size [1100, 600]', 'size [800, 1000]'),
+        wardley('size [800, 1000]'),
+      ],
+      [
+        wardley('evolution A -> B -> C', 'evolution D -> E'),
+        wardley('evolution D -> E'),
+      ],
+      [state('direction LR', 'direction BT'), state('direction BT')],
+      [
+        'requirementDiagram\n  direction LR\n  direction BT\n  element e {\n  type: x\n  }',
+        'requirementDiagram\n  direction BT\n  element e {\n  type: x\n  }',
+      ],
+      ['cynefin-beta\n  title A\n  title B', 'cynefin-beta\n  title B'],
+      [
+        'zenuml\n  accTitle: A\n  accTitle: B\n  A.b()',
+        'zenuml\n  accTitle: B\n  A.b()',
+      ],
+      [
+        'requirementDiagram\n  accTitle: A\n  ACCTITLE: B\n  element e {\n  type: x\n  }',
+        'requirementDiagram\n  accTitle: B\n  element e {\n  type: x\n  }',
+      ],
+      // The first annotations box stays.
+      [
+        wardley(
+          'annotations [0.1, 0.2]',
+          'annotations [0.6, 0.7]',
+          'annotation 1, [0.6, 0.7] "R"',
+        ),
+        wardley('annotations [0.1, 0.2]', 'annotation 1, [0.6, 0.7] "R"'),
+      ],
+      // An empty description is passed over in some types, and clears the
+      // earlier one in others.
+      [
+        'erDiagram\n  accDescr: x\n  accDescr {}\n  A',
+        'erDiagram\n  accDescr: x\n  A',
+      ],
+      ['pie\n  accDescr: x\n  accDescr {}\n  "a" : 1', 'pie\n  "a" : 1'],
+    ];
+    for (const [body, same] of last) await expectSame(body, same);
+    // An xychart title alone leaves the band, and a band takes the title too.
+    const axis = async (...rows: string[]) =>
+      drawnOf(['xychart', ...rows, 'line [1, 2]'].join('\n'));
+    expect(await axis('x-axis [a, b]', 'x-axis "T"')).toEqual(
+      expect.arrayContaining(['a', 'b', 'T']),
+    );
+    expect(await axis('x-axis "T" [a, b]', 'x-axis [c, d]')).not.toContain('T');
+    // Each end of a quadrant axis is replaced on its own.
+    const quadrant = await drawnOf(
+      'quadrantChart\n  x-axis L --> R\n  x-axis M\n  A: [0.1, 0.2]',
+    );
+    expect(quadrant).toEqual(expect.arrayContaining(['M', 'R']));
+    expect(quadrant).not.toContain('L');
+    // An ER subgraph has a direction of its own.
+    const er = (...rows: string[]) =>
+      ['erDiagram', ...rows, 'A', 'B', 'end', 'C'].join('\n');
+    expect(
+      await drawing(er('direction LR', 'subgraph S', 'direction TB')),
+    ).not.toBe(await drawing(er('subgraph S', 'direction TB')));
+  }, 60_000);
+
+  it('applies a C4 style only to what stands above it (c4-undefined-*)', async () => {
+    const c4 = (...rows: string[]) => ['C4Context', ...rows].join('\n');
+    const people = ['Person(a, "A")', 'Person(b, "B")'];
+    const rel = 'Rel(a, b, "x")';
+    const plain = c4(...people, rel);
+    const element = 'UpdateElementStyle(a, $bgColor="red")';
+    await expectSame(c4(element, ...people, rel), plain);
+    expect(await drawing(c4(...people, element, rel))).not.toBe(
+      await drawing(plain),
+    );
+    const style = (from: string, to: string) =>
+      `UpdateRelStyle(${from}, ${to}, $textColor="red")`;
+    await expectSame(c4(...people, style('a', 'b'), rel), plain);
+    await expectSame(c4(...people, rel, style('b', 'a')), plain);
+    await expectSame(
+      c4(...people, 'BiRel(a, b, "x")', style('b', 'a')),
+      c4(...people, 'BiRel(a, b, "x")'),
+    );
+    expect(await drawing(c4(...people, rel, style('a', 'b')))).not.toBe(
+      await drawing(plain),
+    );
+  }, 60_000);
+
+  it('knows an ER entity by its id, and a cssClass list by its commas (undefined-target)', async () => {
+    const er = 'erDiagram\n  p[Person]';
+    await expectSame(`${er}\n  style Person fill:#f00`, er);
+    expect(await drawing(`${er}\n  style p fill:#f00`)).not.toBe(
+      await drawing(er),
+    );
+    const styled = (list: string) =>
+      `classDiagram\n  class A\n  class B\n  classDef hot fill:#f00\n  cssClass "${list}" hot`;
+    await expectSame(styled('A, B'), styled('A'));
+    expect(await drawing(styled('A, B'))).not.toBe(
+      await drawing(styled('A,B')),
+    );
+  }, 60_000);
+
+  it('reads a class, an entity or a boundary into an open accDescr (unclosed-acc-descr)', async () => {
+    for (const [body, lost, kept] of [
+      [
+        'classDiagram\n  accDescr { x\n  class A {\n    int y\n  }\n  class B',
+        'A',
+        'B',
+      ],
+      ['erDiagram\n  accDescr { x\n  A {\n    int y\n  }\n  B', 'A', 'B'],
+      [
+        'C4Context\n  accDescr { x\n  Boundary(q, "Q") {\n    Person(a, "A")\n  }\n  Person(b, "B")',
+        'A',
+        'B',
+      ],
+      ['zenuml\n  accDescr { x\n  A.c() {\n    C.d()\n  }\n  B.e()', 'A', 'B'],
+    ]) {
+      const drawn = await drawnOf(body);
+      expect(drawn, body).toContain(kept);
+      expect(drawn, body).not.toContain(lost);
+      expect(await parseWarnings(body), body).toEqual([]);
+    }
+  }, 60_000);
+
   it('draws a radar curve at one radius when min is not below max (radar-min-above-max, radar-duplicate-axis)', async () => {
     const curve = async (b: string) =>
       /<path[^>]*radarCurve[^>]*\bd="([^"]*)"/.exec(await svgOf(b))?.[1];

@@ -226,7 +226,7 @@ export type RuleDocsScope =
   | 'flowchart / graph / swimlane-beta / agentflow'
   | 'all (`%%{init}%%`) / xychart-beta / C4Context / venn-beta'
   | 'sequenceDiagram / classDiagram / stateDiagram / mindmap / kanban / journey / timeline / ishikawa-beta / block-beta / gantt / quadrantChart / C4Context / requirementDiagram / zenuml'
-  | 'flowchart / graph / swimlane-beta / agentflow / sequenceDiagram / stateDiagram / requirementDiagram / radar-beta / xychart-beta'
+  | 'flowchart / graph / swimlane-beta / agentflow / sequenceDiagram / stateDiagram / classDiagram / erDiagram / requirementDiagram / radar-beta / wardley-beta / zenuml / C4Context'
   | 'flowchart / graph / swimlane-beta / agentflow / classDiagram / stateDiagram / erDiagram'
   | 'gantt'
   | 'gitGraph'
@@ -1094,13 +1094,13 @@ export const RULE_METADATA = {
   'c4-undefined-element-style': {
     defaultSeverity: 'warn',
     description:
-      'An `UpdateElementStyle` override that references an undeclared C4 element or boundary id',
+      'An `UpdateElementStyle` override whose C4 element or boundary id is not declared, or is declared only below it; mermaid applies a style only to what is already there',
     docsScope: 'C4Context',
   },
   'c4-undefined-relationship-style-endpoint': {
     defaultSeverity: 'warn',
     description:
-      'An `UpdateRelStyle` override whose source or target id is not declared',
+      'An `UpdateRelStyle` override whose source or target id is not declared, or whose relationship runs the other way, comes only below it or does not exist; mermaid applies it to nothing',
     docsScope: 'C4Context',
   },
   'wardley-orphan-component': {
@@ -1260,14 +1260,14 @@ export const RULE_METADATA = {
   'undefined-target': {
     defaultSeverity: 'warn',
     description:
-      "A statement that names an id the diagram does not have, where mermaid 13 does not warn: a state note (mermaid creates the state), an agentflow `style` (mermaid creates the node), a flowchart `class` or `click`, a class diagram `cssClass`, `click`, `link`, `callback`, `note for` or `style`, a state or ER `style`/`class`, a block `class` (not a block `style`, which mermaid 13 warns about), a quadrant point's `:::class` with no `classDef`",
+      "A statement that names an id the diagram does not have, where mermaid 13 does not warn: a state note (mermaid creates the state), an agentflow `style` (mermaid creates the node), a flowchart `class` or `click`, a class diagram `cssClass` (an id after a space in its list too), `click`, `link`, `callback`, `note for` or `style`, a state or ER `style`/`class` (an ER entity's alias is not its id), a block `class` (not a block `style`, which mermaid 13 warns about), a quadrant point's `:::class` with no `classDef`",
     docsScope:
       'flowchart / graph / swimlane-beta / agentflow / stateDiagram / classDiagram / erDiagram / block-beta / quadrantChart',
   },
   'setting-replaced': {
     defaultSeverity: 'warn',
     description:
-      'A statement written again with another value where mermaid keeps only the last one, silently: `accTitle`, `accDescr`, a drawn `title`, a `direction` in one subgraph or flow (or at the top of a class or ER diagram), a block `columns`, an xychart or quadrant `x-axis`/`y-axis`, a gantt `axisFormat`, or a key written twice in an `%%{init: ...}%%` directive',
+      'A statement written again with another value where mermaid keeps only one, silently: `accTitle`, `accDescr`, a drawn `title`, a `direction` in one subgraph, flow or composite state (or at the top of a class, ER, state, requirement or usecase diagram), a block `columns`, an xychart or quadrant `x-axis`/`y-axis`, a gantt `axisFormat`, `tickInterval`, `todayMarker`, `weekday` or `weekend`, a radar option, a wardley `size`, `evolution` or `annotations` (the first is kept), or a key written twice in an `%%{init: ...}%%` directive',
     docsScope: 'all',
   },
   // ZenUML, which mermaid bundles since 13.
@@ -1329,7 +1329,7 @@ export const RULE_METADATA = {
     description:
       "An `accDescr {` that a later block's `}` closes, or (flowchart, sequence, state) that is never closed; mermaid reads the lines up to that `}` as description text, or draws nothing after the block. An xychart reports the unclosed block itself (`mermaid/XYCHART_UNCLOSED_DESCRIPTION`), so it is not checked",
     docsScope:
-      'flowchart / graph / swimlane-beta / agentflow / sequenceDiagram / stateDiagram / requirementDiagram / radar-beta / xychart-beta',
+      'flowchart / graph / swimlane-beta / agentflow / sequenceDiagram / stateDiagram / classDiagram / erDiagram / requirementDiagram / radar-beta / wardley-beta / zenuml / C4Context',
   },
   // Raised by `mermaid-backend.ts` from what mermaid itself returns, not by a
   // rule under `semantic/rules/`.
