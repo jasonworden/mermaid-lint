@@ -1,14 +1,16 @@
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error a plain .mjs script, with JSDoc types only
-import { isDocs, NODE_VERSIONS, scope } from '../../../scripts/ci-scope.mjs';
+import * as ciScope from '../../../scripts/ci-scope.mjs';
 
 // scripts/ci-scope.mjs decides which CI jobs a pull request runs. A wrong
 // "skip" here is a change that merges unchecked, so every list is pinned, and
 // the default for a path nothing names is everything.
 
+const { GUIDE_TESTS, GUIDES, isDocs, NODE_VERSIONS, pushScope, scope } =
+  ciScope;
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const ALL = {
   nodes: NODE_VERSIONS,
@@ -16,6 +18,7 @@ const ALL = {
   e2e: true,
   pm: true,
   playground: true,
+  full: true,
 };
 const run = (...paths: string[]) => scope(paths, '26');
 
@@ -66,6 +69,83 @@ describe('ci-scope', () => {
       e2e: false,
       pm: false,
       playground: true,
+      full: true,
+    });
+  });
+
+  describe('contributor guides', () => {
+    const GUIDES_ONLY = {
+      nodes: ['26'],
+      windows: false,
+      e2e: false,
+      pm: false,
+      playground: false,
+      full: false,
+    };
+
+    it('skip the test matrix and the site build when nothing else changed', () => {
+      expect(run('AGENTS.md')).toEqual(GUIDES_ONLY);
+      expect(run(...GUIDES)).toEqual(GUIDES_ONLY);
+    });
+
+    it('take nothing away from a change that has anything else in it', () => {
+      expect(run('AGENTS.md', 'docs/cli.md')).toEqual(run('docs/cli.md'));
+      expect(run('AGENTS.md', 'packages/core/src/fix.ts')).toEqual(ALL);
+      // Pages of the site, and an AGENTS.md nobody has listed.
+      for (const path of ['README.md', 'packages/cli/README.md', 'x/AGENTS.md'])
+        expect(run(path).full, path).toBe(true);
+    });
+
+    it('are the only change that shortens a push to main', () => {
+      expect(pushScope(['AGENTS.md'], '26')).toEqual(GUIDES_ONLY);
+      for (const paths of [['docs/cli.md'], ['AGENTS.md', 'README.md'], []])
+        expect(pushScope(paths, '26'), paths.join()).toEqual(ALL);
+    });
+
+    it('exist, and are on no page of the docs site', () => {
+      const manifest = readFileSync(
+        join(repoRoot, 'docs-site/src/content-sync/manifest.ts'),
+        'utf8',
+      );
+      const pages = manifest.slice(0, manifest.indexOf('EXCLUDED_SOURCES'));
+      for (const path of GUIDES) {
+        expect(existsSync(join(repoRoot, path)), path).toBe(true);
+        expect(pages, path).not.toContain(`'${path}'`);
+      }
+    });
+
+    // A test that reads a guide and is not run for a change to it would let
+    // that change break main. This sees a guide's path written in quotes.
+    it('are read by no test the short run leaves out', () => {
+      const notReaders = [
+        'packages/core/test/ci-scope.test.ts',
+        // The built site's own /AGENTS.md, from docs-site/src/site-agents.md.
+        'docs-site/test/built-site.test.ts',
+      ];
+      const { stdout } = spawnSync(
+        'git',
+        ['ls-files', '*.test.ts', '*.test.mjs'],
+        { cwd: repoRoot, encoding: 'utf8' },
+      );
+      const tests = stdout.trim().split('\n');
+      expect(tests).toEqual(expect.arrayContaining(GUIDE_TESTS));
+      const readers = tests.filter((file) => {
+        const source = readFileSync(join(repoRoot, file), 'utf8');
+        return GUIDES.some((path: string) => source.includes(`'${path}'`));
+      });
+      for (const file of readers)
+        expect([...GUIDE_TESTS, ...notReaders]).toContain(file);
+    });
+
+    it('run the same tests in the workflow as the script lists', () => {
+      const workflow = readFileSync(
+        join(repoRoot, '.github/workflows/ci.yml'),
+        'utf8',
+      );
+      const step = workflow
+        .split('- name: Tests that read the contributor guides')[1]
+        .split('\n\n')[0];
+      expect(step.match(/\S+\.test\.ts/g)).toEqual(GUIDE_TESTS);
     });
   });
 
@@ -147,6 +227,7 @@ describe('ci-scope', () => {
       'e2e=false',
       'pm=false',
       'playground=true',
+      'full=true',
     ]);
     const all = spawnSync(process.execPath, [script, '--all'], {
       cwd: repoRoot,
