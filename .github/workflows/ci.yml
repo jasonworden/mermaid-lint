@@ -172,8 +172,9 @@ jobs:
       # Prove the docs site (including the @mermaid-lint/core API reference)
       # still builds. The deploy-docs job below deploys this output to
       # Cloudflare Pages on a push to main, once CI passes. astro build does
-      # not type-check and the recursive build skips the site, so type-check it
-      # after the build, which generates the types the check needs. Then fail
+      # not type-check and the recursive build skips the site, so `astro check`
+      # does: the .astro files, which tsc cannot read, and every .ts file, tests
+      # included. It generates the types it needs itself. Then fail
       # if the output gains a Cloudflare Pages reserved path (e.g. a top-level
       # functions/ dir) that would break the deploy, and run the API test, which needs the built site and so never
       # runs in the test jobs.
@@ -184,7 +185,7 @@ jobs:
           ASTRO_TELEMETRY_DISABLED: 1
         run: |
           pnpm docs-site:build
-          pnpm exec tsc --noEmit -p docs-site
+          pnpm docs-site:check
           node scripts/check-docs-cloudflare-safe.mjs docs-site/dist
           pnpm vitest run docs-site/test/built-site.test.ts
 
