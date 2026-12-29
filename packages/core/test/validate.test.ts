@@ -76,6 +76,19 @@ describe('validateBlock', () => {
     expect(result.warnings).toEqual([]);
   });
 
+  it('reports the malformed pie row without suggesting that the chart is empty', async () => {
+    const result = await validateBlock(makeBlock('pie\n  "Quotes" 30'));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.line).toBe(2);
+    expect(result.warnings.map((w) => w.rule)).not.toContain('pie-no-data');
+  });
+
+  it('still reports an empty pie that parses', async () => {
+    const result = await validateBlock(makeBlock('pie title Empty'));
+    expect(result.ok).toBe(true);
+    expect(result.warnings.map((w) => w.rule)).toContain('pie-no-data');
+  });
+
   it('returns semantic findings on a valid diagram with conflicting node labels', async () => {
     const result = await validateBlock(
       makeBlock('flowchart LR\n  A[Start] --> B\n  A[Begin] --> C'),
