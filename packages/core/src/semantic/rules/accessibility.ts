@@ -1,5 +1,5 @@
 import type { Block } from '../../extract.js';
-import { stripHeaderColon } from '../helpers.js';
+import { ACC_ANY_CASE, stripHeaderColon } from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
 
 /**
@@ -14,15 +14,12 @@ import type { Rule, RuleFinding } from '../types.js';
 
 /**
  * Diagram types in which `accTitle: …` becomes the SVG's `<title>` (and
- * `aria-labelledby`), probed by rendering each type on mermaid 12.4.1.
+ * `aria-labelledby`), probed by rendering each type on mermaid 13.0.0.
  *
  * Left out, because the author has no way to fix the finding:
  * - mindmap, block-beta, sankey-beta, eventmodeling and venn-beta reject
  *   `accTitle` outright;
- * - timeline, kanban and ishikawa-beta accept the line but render no title —
- *   kanban and ishikawa read it as node text;
- * - C4Container, C4Component, C4Dynamic and C4Deployment parse it but render
- *   no title.
+ * - ishikawa-beta reads the line as node text.
  *
  * `packet`, `xychart`, `treemap` and `flowchart-elk` are mermaid's aliases of
  * listed types and accept `accTitle` the same way.
@@ -44,7 +41,14 @@ const ACC_TITLE_TYPES = new Set([
   'gantt',
   'quadrantChart',
   'requirementDiagram',
+  'timeline',
+  'kanban',
   'C4Context',
+  'C4Container',
+  'C4Component',
+  'C4Dynamic',
+  'C4Deployment',
+  'zenuml',
   'xychart-beta',
   'xychart',
   'architecture-beta',
@@ -71,6 +75,7 @@ const ACC_TITLE_TYPES = new Set([
  * shared with another statement.
  */
 const ACC_TITLE_RE = /(?:^|;)\s*accTitle\s*:/;
+const ACC_TITLE_ANY_CASE_RE = new RegExp(ACC_TITLE_RE.source, 'i');
 
 /**
  * A diagram with no `accTitle`. mermaid writes `accTitle` into the SVG as its
@@ -89,9 +94,11 @@ export const requireAccTitle: Rule = {
   id: 'require-acc-title',
   appliesTo: (block: Block) =>
     ACC_TITLE_TYPES.has(stripHeaderColon(block.type)),
-  evaluate: ({ lines, headerLine }) => {
+  evaluate: ({ block, lines, headerLine }) => {
+    const base = stripHeaderColon(block.type).replace(/-beta$/, '');
+    const re = ACC_ANY_CASE.has(base) ? ACC_TITLE_ANY_CASE_RE : ACC_TITLE_RE;
     const found = lines.some(
-      (raw) => !raw.trimStart().startsWith('%%') && ACC_TITLE_RE.test(raw),
+      (raw) => !raw.trimStart().startsWith('%%') && re.test(raw),
     );
     if (found) return [];
     return [

@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { ResolvedRules } from '../../src/rules.js';
 import { RULE_DEFAULTS } from '../../src/rules.js';
 import {
+  alone,
   block,
   LOOKALIKE_NAMES,
   only,
   ruleLines,
   ruleMessages,
   SCRIPT_NAMES,
+  superlinearGrowth,
+  timeGrowth,
 } from './helpers.js';
 
 describe('no-duplicate-methods rule', () => {
@@ -200,6 +203,74 @@ describe('class-bare-name rule', () => {
     ]);
     for (const name of ['`Foo Bar`', 'List~int~', 'a.Foo', 'Foo %% later']) {
       expect(at(`classDiagram-v2\n  A <|-- B\n  ${name}`), name).toEqual([3]);
+    }
+  });
+
+  it('reports a line of words with no colon', () => {
+    const say = (line: string) =>
+      ruleMessages(
+        `classDiagram\n  class A\n  ${line}`,
+        'classDiagram',
+        'class-bare-name',
+      );
+    expect(say('A int x')).toEqual([
+      '`A int x` is no statement mermaid knows, so it draws nothing for this line. Write a class as `class Name`, and a member as `Name : member`.',
+    ]);
+    expect(say('Class Foo')).toEqual([
+      '`Class Foo` is no statement mermaid knows, so it draws nothing for this line. Keywords are case-sensitive: write `class`.',
+    ]);
+    expect(say('title My Diagram')).toEqual([
+      '`title My Diagram` is no statement mermaid knows, so it draws nothing for this line. A class diagram takes its title from the front matter: `title: My Diagram`.',
+    ]);
+    expect(say('accTitle My Diagram')).toEqual([
+      '`accTitle My Diagram` is no statement mermaid knows, so it draws nothing for this line. Put a colon after the keyword: `accTitle: My Diagram`.',
+    ]);
+    for (const line of [
+      'interface Foo',
+      'Foo\tBar',
+      'Foo Bar  ',
+      'Foo Bar %% later',
+      'Foo Bar~int~',
+      'A B C D',
+      'Direction LR',
+    ]) {
+      expect(at(`classDiagram\n  class A\n  ${line}`), line).toEqual([3]);
+    }
+  });
+
+  it('leaves a line another rule or mermaid itself reports alone', () => {
+    for (const line of [
+      'direction LR x',
+      'foo direction LR',
+      'Adirection LR',
+      // Goes on to a value on the next line.
+      'LR direction',
+      'Foo Bar : x',
+      // Links written tight: mermaid draws each one.
+      'A--B',
+      'A..B',
+      'A x--B',
+      'A--o B',
+    ]) {
+      expect(at(`classDiagram\n  class A\n  ${line}`), line).toEqual([]);
+    }
+    expect(at('classDiagram\n  A <|-- %% ducks\n  Foo Bar')).toEqual([]);
+    expect(at('classDiagram\n  class A {\n    int x\n  }')).toEqual([]);
+  });
+
+  it('stays linear on a long line of words', () => {
+    for (const unit of ['a ', 'a', 'a-', ' ', 'a~']) {
+      const growth = timeGrowth(
+        (n) => `classDiagram\n  class A\n  Foo ${unit.repeat(n)}!`,
+        (body) =>
+          only(
+            block(body, 'classDiagram'),
+            'class-bare-name',
+            alone('class-bare-name'),
+          ),
+        5_000,
+      );
+      expect(growth, unit).toBeLessThan(superlinearGrowth());
     }
   });
 

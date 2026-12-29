@@ -2849,8 +2849,76 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
         'eventmodeling\ntf 01 evt Bought [[P]]\ndata P {\n  a\n}\ndata P {\n  b\n}',
         'eventmodeling\ntf 01 evt Bought [[P]]\ndata P {\n  a\n}',
       ],
+      // The last label for a block and a class namespace.
+      ['block\n  A["one"] B\n  A["two"]', 'block\n  A["two"] B'],
+      ['block\n  A["one"] B\n  A["A"]', 'block\n  A["one"] B'],
+      [
+        'block\n  A["one"] B\n  A["two"] --> B',
+        'block\n  A["two"] B\n  A --> B',
+      ],
+      [
+        'classDiagram\n  namespace A {\n    namespace B["one"] {\n      class X\n    }\n  }\n  namespace A.B["two"] {\n    class Y\n  }',
+        'classDiagram\n  namespace A {\n    namespace B["two"] {\n      class X\n    }\n  }\n  namespace A.B {\n    class Y\n  }',
+      ],
     ];
     for (const [twice, kept] of pairs) await expectSame(twice, kept);
+  }, 60_000);
+
+  it('reads `title` in any case in seven types (setting-replaced)', async () => {
+    for (const [type, row] of [
+      ['gantt', 'A: 2024-01-01, 1d'],
+      ['sequenceDiagram', 'A->>B: x'],
+      ['journey', 'A: 5: Me'],
+      ['timeline', '2001 : a'],
+      ['quadrantChart', 'A: [0.1, 0.2]'],
+      ['xychart', 'bar [1, 2]'],
+      ['venn-beta', 'set A'],
+    ]) {
+      await expectSame(
+        `${type}\n  title One\n  TITLE Two\n  ${row}`,
+        `${type}\n  title Two\n  ${row}`,
+      );
+    }
+  }, 60_000);
+
+  it('keeps the last evolve of a wardley component (setting-replaced)', async () => {
+    const map = 'wardley-beta\n  component X [0.5, 0.3]\n  ';
+    await expectSame(
+      `${map}evolve X 0.6\n  evolve X 0.9`,
+      `${map}evolve X 0.9`,
+    );
+    await expectSame(
+      `${map}evolve "X" 0.6\n  evolve X 0.9`,
+      `${map}evolve X 0.9`,
+    );
+  }, 60_000);
+
+  it('ends a class list at a space before a comma (undefined-target)', async () => {
+    const red = async (body: string) =>
+      ((await drawing(body)).match(/#f00/g) ?? []).length;
+    for (const head of ['block\n  A B', 'stateDiagram-v2\n  A --> B']) {
+      const styled = `${head}\n  classDef c fill:#f00\n  class`;
+      expect(await red(`${styled} A, B c`), head).toBeGreaterThan(
+        await red(`${styled} A ,B c`),
+      );
+    }
+  }, 60_000);
+
+  it('writes accTitle as the SVG title (require-acc-title)', async () => {
+    for (const [type, row] of [
+      ['timeline', '2002 : Item'],
+      ['kanban', 'Todo\n    task[A]'],
+      ['C4Container', 'Person(a, "A")'],
+      ['C4Component', 'Person(a, "A")'],
+      ['C4Dynamic', 'Person(a, "A")'],
+      ['C4Deployment', 'Node(n, "N") {\n    Container(a, "A")\n  }'],
+      ['zenuml', 'A.b()'],
+    ]) {
+      expect(
+        await drawing(`${type}\n  accTitle: Named\n  ${row}`),
+        type,
+      ).toMatch(/<title[^>]*>Named</);
+    }
   }, 60_000);
 
   it('takes the direction from the header alone (direction-ignored)', async () => {
@@ -2875,7 +2943,15 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
 
   it('draws nothing for a bare name, a second place or text past the people', async () => {
     // class-bare-name
-    for (const name of ['Foo', '`Foo Bar`', 'List~int~', 'Foo %% later']) {
+    for (const name of [
+      'Foo',
+      '`Foo Bar`',
+      'List~int~',
+      'Foo %% later',
+      'A int x',
+      'Class Foo',
+      'title My Diagram',
+    ]) {
       await expectSame(
         `classDiagram\n  class A\n  ${name}`,
         'classDiagram\n  class A',

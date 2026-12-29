@@ -220,7 +220,7 @@ export type ResolvedRules = Record<RuleId, RuleSeverity> & {
  */
 export type RuleDocsScope =
   | 'all'
-  | 'all but mindmap / timeline / kanban / block-beta / sankey-beta / eventmodeling / venn-beta / ishikawa-beta'
+  | 'all but mindmap / block-beta / sankey-beta / eventmodeling / venn-beta / ishikawa-beta'
   | 'architecture-beta'
   | 'block-beta'
   | 'classDiagram'
@@ -240,7 +240,7 @@ export type RuleDocsScope =
   | 'flowchart / graph / swimlane-beta / agentflow / stateDiagram / classDiagram / erDiagram / sequenceDiagram / gantt / journey / timeline / quadrantChart / xychart-beta / C4Context / requirementDiagram'
   | 'flowchart / graph / swimlane-beta / agentflow / classDiagram / stateDiagram / erDiagram / requirementDiagram / block-beta / treemap-beta / quadrantChart / usecase-beta / venn-beta / gitGraph / mindmap / treeView-beta / C4Context'
   | 'flowchart / graph / swimlane-beta / agentflow / stateDiagram / block-beta / quadrantChart / usecase-beta'
-  | 'flowchart / graph / swimlane-beta / agentflow / erDiagram / eventmodeling'
+  | 'flowchart / graph / swimlane-beta / agentflow / erDiagram / eventmodeling / block-beta / classDiagram'
   | 'gantt'
   | 'gitGraph'
   | 'graph'
@@ -654,7 +654,7 @@ export interface RuleMetadata {
  * defaults to `off`: almost no diagram in the wild carries an `accTitle`, so
  * requiring one is a policy a repository opts into, not a defect. Its scope is
  * every type where `accTitle` renders an SVG `<title>`, probed on mermaid
- * 12.4.1 (C4 diagrams other than `C4Context` render none, so are out too).
+ * 13.0.0.
  * `low-contrast-style` is `warn`: a `classDef` or `style` that sets both
  * `fill` and `color` below WCAG AA's 4.5:1 makes the label hard to read for
  * anyone, and the statement is the one place to fix it.
@@ -904,7 +904,7 @@ export const RULE_METADATA = {
   'class-bare-name': {
     defaultSeverity: 'warn',
     description:
-      'A class name alone on its line (`Foo`), without the `class` keyword: mermaid accepts the line and draws nothing for it',
+      'A class name alone on its line (`Foo`), without the `class` keyword, or a line of words that is no statement (`Class Foo`, `A int x` with no colon, `title Orders`): mermaid accepts the line and draws nothing for it',
     docsScope: 'classDiagram',
   },
   'pie-duplicate-label': {
@@ -1303,14 +1303,14 @@ export const RULE_METADATA = {
   'undefined-target': {
     defaultSeverity: 'warn',
     description:
-      "A statement that names an id the diagram does not have, where mermaid 13 does not warn: a state note (mermaid creates the state), an agentflow `style` (mermaid creates the node), a flowchart `class` or `click`, a class diagram `cssClass` (an id after a space in its list too), `click`, `link`, `callback`, `note for` or `style`, a state or ER `style`/`class` (an ER entity's alias is not its id), a block `class` (not a block `style`, which mermaid 13 warns about), a quadrant point's `:::class` with no `classDef`",
+      "A statement that names an id the diagram does not have, where mermaid 13 does not warn: a state note (mermaid creates the state), an agentflow `style` (mermaid creates the node), a flowchart `class` or `click`, a class diagram `cssClass` (an id after a space in its list too), `click`, `link`, `callback`, `note for` or `style`, a state or ER `style`/`class` (an ER entity's alias is not its id), a block `class` (not a block `style`, which mermaid 13 warns about), a block or state `class` list cut short by a space before a comma (`class A ,B hot`), a quadrant point's `:::class` with no `classDef`",
     docsScope:
       'flowchart / graph / swimlane-beta / agentflow / stateDiagram / classDiagram / erDiagram / block-beta / quadrantChart',
   },
   'setting-replaced': {
     defaultSeverity: 'warn',
     description:
-      'A statement written again with another value where mermaid keeps only one, silently: `accTitle`, `accDescr`, a drawn `title`, a `direction` in one subgraph, flow or composite state (or at the top of a class, ER, state, requirement or usecase diagram), a block `columns`, an xychart or quadrant `x-axis`/`y-axis`, a gantt `axisFormat`, `tickInterval`, `todayMarker`, `weekday` or `weekend`, a radar option, a wardley `size`, `evolution` or `annotations` (the first is kept), or a key written twice in an `%%{init: ...}%%` directive',
+      'A statement written again with another value where mermaid keeps only one, silently: `accTitle`, `accDescr`, a drawn `title`, a `direction` in one subgraph, flow or composite state (or at the top of a class, ER, state, requirement or usecase diagram), a block `columns`, an xychart or quadrant `x-axis`/`y-axis`, a gantt `axisFormat`, `tickInterval`, `todayMarker`, `weekday` or `weekend`, a radar option, a wardley `size`, `evolution` or `annotations` (the first is kept), a wardley `evolve` for one component, or a key written twice in an `%%{init: ...}%%` directive',
     docsScope: 'all',
   },
   'blank-text-takes-line': {
@@ -1337,9 +1337,9 @@ export const RULE_METADATA = {
   'redeclaration-ignored': {
     defaultSeverity: 'warn',
     description:
-      'A second, different alias for an ER entity, title for a subgraph or `data` block for one event model name: mermaid keeps the first and ignores the later one. An agentflow flow keeps the last title instead',
+      'A second, different alias for an ER entity, title for a subgraph or `data` block for one event model name: mermaid keeps the first and ignores the later one. An agentflow flow keeps the last title instead, and a block or a class diagram namespace the last label',
     docsScope:
-      'flowchart / graph / swimlane-beta / agentflow / erDiagram / eventmodeling',
+      'flowchart / graph / swimlane-beta / agentflow / erDiagram / eventmodeling / block-beta / classDiagram',
   },
   // ZenUML, which mermaid bundles since 13.
   'zenuml-late-alias': {
@@ -1386,7 +1386,7 @@ export const RULE_METADATA = {
     description:
       'A diagram with no `accTitle`; screen readers announce it with no name. A visible `title` does not count',
     docsScope:
-      'all but mindmap / timeline / kanban / block-beta / sankey-beta / eventmodeling / venn-beta / ishikawa-beta',
+      'all but mindmap / block-beta / sankey-beta / eventmodeling / venn-beta / ishikawa-beta',
   },
   'low-contrast-style': {
     defaultSeverity: 'warn',

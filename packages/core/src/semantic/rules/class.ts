@@ -3,6 +3,7 @@ import {
   type AccDescrState,
   BLANK_ACC_RE,
   blankTextLine,
+  clipName,
   scanAccDescr,
 } from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
@@ -129,10 +130,18 @@ export const noDuplicateMethods: Rule = {
   },
 };
 
+/** The rest of a name. `--` and `..` are links: `A--B` is a statement. */
+const NAME_REST = String.raw`(?:[${ID_CHARS}]|-(?!-)|\.(?!\.))*`;
+/** Blanks and a comment to the end of the line. */
+const LINE_REST = String.raw`[ \t]*(?:%%(?!\{).*)?\r?$`;
 /** A line with a class name and nothing else; [1]=the name. */
 const BARE_CLASS_RE = new RegExp(
   '^\\s*(`[^`]+`|' +
-    String.raw`[${ID_START_CHARS}][${ID_CHARS}.-]*(?:~[^~\s]*~)?)[ \t]*(?:%%(?!\{).*)?\r?$`,
+    String.raw`[${ID_START_CHARS}]${NAME_REST}(?:~[^~\s]*~)?)${LINE_REST}`,
+);
+/** A line of two or more words and nothing else; [1]=the words, [2]=the first. */
+const BARE_WORDS_RE = new RegExp(
+  String.raw`^\s*(([${ID_START_CHARS}]${NAME_REST})(?:[ \t]+[${ID_CHARS}]${NAME_REST})+(?:~[^~\s]*~)?)${LINE_REST}`,
 );
 /** Words that open a statement: alone, they are one cut short, not a name. */
 const CLASS_KEYWORDS = new Set([
@@ -154,11 +163,32 @@ const CLASS_KEYWORDS = new Set([
   'accDescr',
 ]);
 
+/** Those that open no statement as `<keyword> text`, whatever follows. */
+const TITLE_KEYWORDS = new Set(['title', 'accTitle', 'accDescr']);
+
+/** What to write in place of a line of words, by its first word. */
+function wordsHint(first: string, words: string): string {
+  const rest = clipName(words.slice(first.length).trim());
+  if (first === 'title') {
+    return `A class diagram takes its title from the front matter: \`title: ${rest}\`.`;
+  }
+  if (first === 'accTitle' || first === 'accDescr') {
+    return `Put a colon after the keyword: \`${first}: ${rest}\`.`;
+  }
+  const lower = first.toLowerCase();
+  if (first !== lower && CLASS_KEYWORDS.has(lower)) {
+    return `Keywords are case-sensitive: write \`${lower}\`.`;
+  }
+  return 'Write a class as `class Name`, and a member as `Name : member`.';
+}
+
 /**
  * A class name alone on its line. A flowchart declares a node that way, but a
  * class diagram reads it and draws nothing: a class needs the `class`
  * keyword, a relationship or a member. One the diagram declares elsewhere is
- * reported too, since the line does nothing there either.
+ * reported too, since the line does nothing there either. So is a line of
+ * several words (`Class Foo`, `A int x`, `title Orders`), which mermaid reads
+ * and drops the same way.
  */
 export const classBareName: Rule = {
   id: 'class-bare-name',
@@ -185,6 +215,20 @@ export const classBareName: Rule = {
         if (name !== undefined && !CLASS_KEYWORDS.has(name)) {
           findings.push({
             message: `\`${name}\` on its own declares no class, so mermaid draws nothing for this line. Write \`class ${name}\`.`,
+            line: i + 1,
+          });
+        }
+        // mermaid finds `direction` anywhere on a line, and its value on the
+        // next one too: `direction-text-drops-line` reports the text around.
+        const words = raw.includes('direction')
+          ? null
+          : BARE_WORDS_RE.exec(raw);
+        if (
+          words !== null &&
+          (!CLASS_KEYWORDS.has(words[2]) || TITLE_KEYWORDS.has(words[2]))
+        ) {
+          findings.push({
+            message: `\`${clipName(words[1])}\` is no statement mermaid knows, so it draws nothing for this line. ${wordsHint(words[2], words[1])}`,
             line: i + 1,
           });
         }
