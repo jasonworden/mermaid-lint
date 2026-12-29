@@ -11,14 +11,20 @@
 //   e2e         'true' to run the VS Code extension-host job.
 //   pm          'true' to run the package-manager integration job.
 //   playground  'true' to run the docs site's Playwright tests.
+//   full        'false' when only contributor guides changed: `quality` then
+//               runs the few tests that read them in place of the site
+//               build, and the test matrix is skipped.
 //
 // It only ever takes jobs away for a change it recognizes. A path no list
 // here names, a root config, a workflow, the lockfile, or no path at all,
 // runs everything. So a new directory costs CI time until it is listed; it
-// never costs coverage. A push to main does not ask: ci.yml runs it all.
+// never costs coverage. A push to main runs everything too, unless it changed
+// only contributor guides (`--push`): a pull request must be up to date to
+// merge, so its own run already checked the same files.
 //
-// `quality` and one test leg always run: the docs feed the docs site, the
-// repo's own diagrams and the docs-consistency tests, so no change is free.
+// `quality` always runs, and so does one test leg for anything but the
+// guides: the docs feed the docs site, the repo's own diagrams and the
+// docs-consistency tests, so no change is free.
 
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -76,6 +82,30 @@ export function isDocs(path) {
 }
 
 /**
+ * Prose for people and agents working in this repo. It is on no page of the
+ * site and in no package, and only the tests in GUIDE_TESTS read it. Named one
+ * by one, not by pattern, so a new file runs the docs checks until it is
+ * known to be the same.
+ */
+export const GUIDES = [
+  '.github/PULL_REQUEST_TEMPLATE.md',
+  'AGENTS.md',
+  'CODE_OF_CONDUCT.md',
+  'CONTRIBUTING.md',
+  'SECURITY.md',
+  'docs-site/AGENTS.md',
+  'docs/integrations/AGENTS.md',
+  'packages/vscode/AGENTS.md',
+];
+
+/** The tests that read a guide, or list the files one is among. */
+export const GUIDE_TESTS = [
+  'packages/core/test/breaking-changes.test.ts',
+  'packages/core/test/docs-consistency.test.ts',
+  'docs-site/test/manifest.test.ts',
+];
+
+/**
  * @param {string} path
  * @param {string[]} packages
  */
@@ -94,6 +124,7 @@ export function scope(paths, lts) {
     files.length > 0 && files.every(test);
 
   const docsOnly = every(isDocs);
+  const guidesOnly = every((path) => GUIDES.includes(path));
   return {
     nodes: docsOnly ? [lts] : NODE_VERSIONS,
     windows: !docsOnly,
@@ -105,15 +136,27 @@ export function scope(paths, lts) {
     // README is a page of the site, so it counts as the site.
     playground: !every(
       (path) =>
-        inPackages(path, [...NOT_IN_EXTENSION, 'vscode']) &&
-        !path.endsWith('.md'),
+        GUIDES.includes(path) ||
+        (inPackages(path, [...NOT_IN_EXTENSION, 'vscode']) &&
+          !path.endsWith('.md')),
     ),
+    full: !guidesOnly,
   };
 }
 
-/** Everything: what a push to main, or an unreadable diff, gets. */
+/** Everything: what an unreadable diff gets, and nearly every push to main. */
 export function everything() {
   return scope(['package.json'], '');
+}
+
+/**
+ * The jobs a push to main needs: everything, unless only guides changed.
+ * @param {string[]} paths
+ * @param {string} lts
+ */
+export function pushScope(paths, lts) {
+  const result = scope(paths, lts);
+  return result.full ? everything() : result;
 }
 
 /** @param {ReturnType<typeof scope>} result */
@@ -131,9 +174,13 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     );
     process.exit(1);
   }
+  const mode = process.argv[2];
   const result =
-    process.argv[2] === '--all'
+    mode === '--all'
       ? everything()
-      : scope(readFileSync(0, 'utf8').split('\n'), lts);
+      : (mode === '--push' ? pushScope : scope)(
+          readFileSync(0, 'utf8').split('\n'),
+          lts,
+        );
   console.log(outputs(result));
 }

@@ -26,7 +26,8 @@ jobs:
   # only prose, or only a package another job never loads, skips the jobs that
   # could not tell: scripts/ci-scope.mjs holds the lists and the reasons. It
   # only takes jobs away for paths it recognizes, and a push to main runs
-  # everything. `quality` and one test leg always run.
+  # everything unless it changed only contributor guides (AGENTS.md and the
+  # like). `quality` always runs, and one test leg for all but the guides.
   changes:
     name: changes
     runs-on: ubuntu-latest
@@ -38,9 +39,11 @@ jobs:
       e2e: ${{ steps.scope.outputs.e2e }}
       pm: ${{ steps.scope.outputs.pm }}
       playground: ${{ steps.scope.outputs.playground }}
+      full: ${{ steps.scope.outputs.full }}
     steps:
       # A pull request is checked out as its merge commit, whose first parent
-      # is the base branch: two commits are enough to list what it changes.
+      # is the base branch, and a push of one squashed pull request has the
+      # last push as its parent: two commits are enough to list the changes.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -54,13 +57,18 @@ jobs:
         id: scope
         env:
           EVENT_NAME: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
         run: |
+          # A push of several commits (a merged stack) has more to list than
+          # its last commit, so it runs everything.
+          mode=--all
           if [ "${EVENT_NAME}" = "pull_request" ]; then
-            git diff --name-only --no-renames HEAD^1 HEAD > "${RUNNER_TEMP}/changed.txt"
-            node scripts/ci-scope.mjs < "${RUNNER_TEMP}/changed.txt" | tee -a "${GITHUB_OUTPUT}"
-          else
-            node scripts/ci-scope.mjs --all | tee -a "${GITHUB_OUTPUT}"
+            mode=--pull-request
+          elif [ "$(git rev-parse HEAD^1)" = "${BEFORE}" ]; then
+            mode=--push
           fi
+          git diff --name-only --no-renames HEAD^1 HEAD > "${RUNNER_TEMP}/changed.txt"
+          node scripts/ci-scope.mjs "${mode}" < "${RUNNER_TEMP}/changed.txt" | tee -a "${GITHUB_OUTPUT}"
 
   # Version-independent quality gates. These don't depend on the Node runtime,
   # so they run once on the latest LTS (.nvmrc) rather than once per matrix
@@ -150,6 +158,17 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pnpm lint:mermaid
 
+      # In place of the test matrix and the site build below, for a change to
+      # contributor guides alone: GUIDE_TESTS in scripts/ci-scope.mjs, the only
+      # tests that read them.
+      - name: Tests that read the contributor guides
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && needs.changes.outputs.full == 'false' }}
+        run: >-
+          pnpm vitest run
+          packages/core/test/breaking-changes.test.ts
+          packages/core/test/docs-consistency.test.ts
+          docs-site/test/manifest.test.ts
+
       # Prove the docs site (including the @mermaid-lint/core API reference)
       # still builds. The deploy-docs job below deploys this output to
       # Cloudflare Pages on a push to main, once CI passes. astro build does
@@ -160,7 +179,7 @@ jobs:
       # runs in the test jobs.
       - name: Docs site build + Cloudflare Pages safety check
         id: docs
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && needs.changes.outputs.full != 'false' }}
         env:
           ASTRO_TELEMETRY_DISABLED: 1
         run: |
@@ -210,6 +229,7 @@ jobs:
     # branch protection targets the stable gate instead of the legs).
     name: test (node-${{ matrix.node-version }})
     needs: changes
+    if: needs.changes.outputs.full != 'false'
     runs-on: ubuntu-latest
     # A leg normally finishes in ~1 min; the vitest step has been seen to hang
     # (test run completes but the process never exits), which without a bound
@@ -300,8 +320,8 @@ jobs:
   # this job provides that stable context and passes only if the quality gate,
   # every Node matrix leg, and every Windows shard succeeded. `needs.<job>.result`
   # is "success" only when all of a matrix job's legs pass, so one check covers
-  # the whole matrix. Windows may be skipped, but only when the `changes` job
-  # succeeded and said so: a job skipped because something upstream failed
+  # the whole matrix. Windows, or the Node matrix for a change to contributor
+  # guides alone, may be skipped, but only when `changes` succeeded and said so: a job skipped because something upstream failed
   # does not pass.
   # if: always() ensures it runs (and can fail) even when a dependency fails,
   # instead of being skipped.
@@ -317,18 +337,21 @@ jobs:
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
           WANT_WINDOWS: ${{ needs.changes.outputs.windows }}
+          WANT_FULL: ${{ needs.changes.outputs.full }}
           QUALITY_RESULT: ${{ needs.quality.result }}
           TEST_MATRIX_RESULT: ${{ needs.test-matrix.result }}
           TEST_WINDOWS_RESULT: ${{ needs.test-windows.result }}
         run: |
-          echo "changes:      $CHANGES_RESULT (windows wanted: $WANT_WINDOWS)"
+          echo "changes:      $CHANGES_RESULT (windows wanted: $WANT_WINDOWS, full: $WANT_FULL)"
           echo "quality:      $QUALITY_RESULT"
           echo "test-matrix:  $TEST_MATRIX_RESULT"
           echo "test-windows: $TEST_WINDOWS_RESULT"
           windows_ok=success
           if [ "$WANT_WINDOWS" = "false" ]; then windows_ok=skipped; fi
+          matrix_ok=success
+          if [ "$WANT_FULL" = "false" ]; then matrix_ok=skipped; fi
           if [ "$CHANGES_RESULT" != "success" ] || [ "$QUALITY_RESULT" != "success" ] \
-            || [ "$TEST_MATRIX_RESULT" != "success" ] || [ "$TEST_WINDOWS_RESULT" != "$windows_ok" ]; then
+            || [ "$TEST_MATRIX_RESULT" != "$matrix_ok" ] || [ "$TEST_WINDOWS_RESULT" != "$windows_ok" ]; then
             exit 1
           fi
 
@@ -405,7 +428,8 @@ jobs:
 
   # Deploys the @mermaid-lint/core API reference to mermaidlint.com
   # through docs.yml, on a push to main only, and only once the `test` gate
-  # and both e2e legs pass, so a commit that fails CI never ships its docs.
+  # and both e2e legs pass, so a commit that fails CI never ships its docs. A
+  # push of contributor guides alone skips e2e, and so this: none is on the site.
   # pm-integration is left out for the reason it is left out of the gate: a
   # registry outage should not hold back a deploy either.
   deploy-docs:

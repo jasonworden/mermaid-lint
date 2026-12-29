@@ -79,8 +79,10 @@ request and on `main`:
   needs, from the files it changes
   ([`scripts/ci-scope.mjs`](scripts/ci-scope.mjs)). A docs-only change keeps
   `quality` and one test leg; a change in one package skips the jobs that
-  never load that package. Anything the script doesn't recognize, and every
-  push to `main`, runs everything.
+  never load that package. A change to contributor guides alone (this file,
+  `AGENTS.md`) runs a short `quality` and no test leg, on `main` too. Anything
+  the script doesn't recognize, and every other push to `main`, runs
+  everything.
 - **`quality`** runs once, on the Node in `.nvmrc`, everything that doesn't
   depend on the Node version: Biome, typos, knip, the docs site's Baseline
   check, actionlint and zizmor, the build, `lint:mermaid` and the docs site
