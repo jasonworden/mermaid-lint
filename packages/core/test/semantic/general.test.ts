@@ -2014,6 +2014,17 @@ describe('redeclaration-ignored rule', () => {
     }
   });
 
+  it('stays linear on deep namespaces and a long outer name', () => {
+    const nested = (n: number) =>
+      `classDiagram\n${'namespace Outer["one"] {\n'.repeat(n)}`;
+    const long = (n: number) =>
+      `classDiagram\nnamespace ${'a'.repeat(n * 20)} {\n${'namespace N["one"] {\n}\n'.repeat(n)}`;
+    for (const body of [nested, long]) {
+      const growth = timeGrowth(body, time, 2_000);
+      expect(growth, body.name).toBeLessThan(superlinearGrowth());
+    }
+  });
+
   it('leaves the same text, a first one and other names alone', () => {
     for (const body of [
       'block\n  A["one"] B\n  A["one"] --> B\n  A --> B',

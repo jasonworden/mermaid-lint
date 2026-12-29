@@ -1854,7 +1854,13 @@ const BLOCK_LABEL_RE = new RegExp(
 const NAMESPACE_RE =
   /^\s*namespace[ \t]+(`[^`]*`|[^\s{[`]+)[ \t]*(?:\[[ \t]*"([^"]*)"[ \t]*\][ \t]*)?\{/;
 
-type Label = { id: string; label: string; line: number };
+/** A label given to `name`; `key` tells what it names from the rest. */
+type Label = {
+  key: string | number;
+  name: string;
+  label: string;
+  line: number;
+};
 
 /** Every label a block diagram gives a block, in order. */
 function* blockLabels(lines: string[], headerLine: number): Generator<Label> {
@@ -1870,34 +1876,53 @@ function* blockLabels(lines: string[], headerLine: number): Generator<Label> {
     for (const m of raw.matchAll(BLOCK_LABEL_RE)) {
       // mermaid takes a label that is the id for none.
       if (m[1] === undefined || m[1] === m[2]) continue;
-      yield { id: m[1], label: m[2], line: i + 1 };
+      yield { key: m[1], name: m[1], label: m[2], line: i + 1 };
     }
   }
 }
 
-/** Every label a class diagram gives a namespace, by its full name (`A.B`). */
+/**
+ * Every label a class diagram gives a namespace. `A.B` and a `B` inside `A`
+ * are one namespace, so each gets a number, found by its parent's number and
+ * its own name: the full name, spelled out at every depth, is quadratic.
+ */
 function* namespaceLabels(
   lines: string[],
   headerLine: number,
 ): Generator<Label> {
   const acc: AccDescrState = { open: false };
-  // The open braces: a namespace's name, or null for a class body.
-  const open: (string | null)[] = [];
+  const numbers = new Map<string, number>();
+  const numberOf = (parent: number, name: string) => {
+    let at = parent;
+    for (const part of name.split('.')) {
+      const key = `${at} ${part}`;
+      const known = numbers.get(key) ?? numbers.size + 1;
+      numbers.set(key, known);
+      at = known;
+    }
+    return at;
+  };
+  // The namespace each open brace stands in; 0 is the diagram.
+  const open = [0];
   for (let i = headerLine; i < lines.length; i++) {
     const raw = lines[i];
     if (raw.trimStart().startsWith('%%')) continue;
     if (scanAccDescr(acc, lines, i, false) !== null) continue;
     const m = NAMESPACE_RE.exec(raw);
-    let name = m?.[1].replace(/`/g, '') ?? null;
-    if (name !== null && m?.[2] !== undefined) {
-      const path = open.filter((outer) => outer !== null);
-      yield { id: [...path, name].join('.'), label: m[2], line: i + 1 };
+    let inside = open[open.length - 1];
+    if (m !== null) {
+      const name = m[1].replace(/`/g, '');
+      inside = numberOf(inside, name);
+      if (m[2] !== undefined) {
+        yield { key: inside, name, label: m[2], line: i + 1 };
+      }
     }
     for (const c of raw.replace(/"[^"]*"/g, '')) {
-      if (c === '{') {
-        open.push(name);
-        name = null;
-      } else if (c === '}') open.pop();
+      if (c === '{') open.push(inside);
+      else if (c === '}' && open.length > 1) {
+        open.pop();
+        inside = open[open.length - 1];
+      }
     }
   }
 }
@@ -1965,14 +1990,15 @@ export const redeclarationIgnored: Rule = {
           ? namespaceLabels(lines, headerLine)
           : null;
     if (labels !== null) {
-      for (const { id, label, line } of labels) {
-        const before = first.get(id);
-        first.set(id, { line, value: label });
+      const given = new Map<Label['key'], { line: number; value: string }>();
+      for (const { key, name, label, line } of labels) {
+        const before = given.get(key);
+        given.set(key, { line, value: label });
         // A blank label is no text to lose.
         if (before === undefined || before.value.trim() === '') continue;
         if (before.value === label) continue;
         again(
-          `the ${base === 'block' ? 'block' : 'namespace'} \`${clipName(id)}\` is given a label`,
+          `the ${base === 'block' ? 'block' : 'namespace'} \`${clipName(name)}\` is given a label`,
           line,
           before.line,
           'last one, so the earlier label is not drawn',
