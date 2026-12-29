@@ -87,6 +87,12 @@ export function ruleMessages(
 }
 
 /**
+ * The least time one measurement of `timeGrowth` takes. A shorter one is at
+ * the mercy of any hiccup: a scan that takes 0.04ms once failed a release.
+ */
+const MIN_SAMPLE_MS = 1;
+
+/**
  * How many times longer `work` takes on an input `factor` times the size of
  * the `size` one: about `factor` for a linear scan, `factor` squared for a
  * quadratic one.
@@ -98,8 +104,10 @@ export function ruleMessages(
  * cancels out. Each time is the best of several runs, taken in turns, since
  * noise (a GC pause, a busy neighbor) only ever adds time.
  *
- * `input` builds the input outside the timing. Pick a `size` whose run takes
- * a few milliseconds, long enough to time and to dwarf any fixed cost.
+ * `input` builds the input outside the timing. A run may be short: it is
+ * repeated until it takes long enough to time, as often for both sizes, so a
+ * slow scan still runs once. Pick a `size` large enough that the scan, and not
+ * a fixed cost, is most of what `work` does.
  */
 export function timeGrowth<T>(
   input: (size: number) => T,
@@ -109,13 +117,16 @@ export function timeGrowth<T>(
 ): number {
   const small = input(size);
   const large = input(size * factor);
+  let repeats = 1;
   const time = (value: T) => {
     const start = performance.now();
-    work(value);
+    for (let i = 0; i < repeats; i++) work(value);
     return performance.now() - start;
   };
   // Not timed: the first run pays for compiling the code under test.
   work(small);
+  // The better of two, or one hiccup would end this too early.
+  while (Math.min(time(small), time(small)) < MIN_SAMPLE_MS) repeats *= 2;
 
   let bestSmall = Number.POSITIVE_INFINITY;
   let bestLarge = Number.POSITIVE_INFINITY;
