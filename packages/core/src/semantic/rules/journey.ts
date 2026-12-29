@@ -1,4 +1,5 @@
 import type { Block } from '../../extract.js';
+import { clipName } from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
 
 /**
@@ -12,8 +13,11 @@ const JOURNEY_KEYWORD_RE =
 /** A `section Name` line. Captures [1]=section name (trimmed). */
 const JOURNEY_SECTION_RE = /^section\s+(.+?)\s*$/;
 
-/** A journey task line. Captures [1]=task name, [2]=happiness score, [3]=actors. */
-const JOURNEY_TASK_RE = /^(.+?)\s*:\s*(-?\d+(?:\.\d+)?)(?:\s*:\s*(.*))?$/;
+/**
+ * A journey task line. Captures [1]=task name, with the blanks before its
+ * colon, [2]=happiness score, [3]=actors.
+ */
+const JOURNEY_TASK_RE = /^(.+?):\s*(-?\d+(?:\.\d+)?)(?:\s*:\s*(.*))?$/;
 
 interface JourneyTask {
   name: string;
@@ -35,7 +39,7 @@ function parseJourneyTasks(lines: string[]): JourneyTask[] {
     const m = JOURNEY_TASK_RE.exec(trimmed);
     if (m === null) continue;
     tasks.push({
-      name: m[1].trim(),
+      name: m[1].trimEnd(),
       score: Number(m[2]),
       actors:
         m[3] === undefined
@@ -132,5 +136,31 @@ export const journeyNoTasks: Rule = {
         line: headerLine,
       },
     ];
+  },
+};
+
+/**
+ * A task with a third colon and text after it. mermaid splits a task at its
+ * colons and reads three parts, name, score and people, so the rest is
+ * dropped. A colon in the task's name causes it too: `Wake at 7:30: 5: Me` is
+ * the task "Wake at 7" with the score 30.
+ */
+export const journeyExtraText: Rule = {
+  id: 'journey-extra-text',
+  appliesTo: isJourney,
+  evaluate: ({ lines, headerLine }) => {
+    const findings: RuleFinding[] = [];
+    for (let i = headerLine; i < lines.length; i++) {
+      const trimmed = lines[i].trim();
+      if (!isJourneyTaskLine(trimmed)) continue;
+      const extra = trimmed.split(':').slice(3).join(':').trim();
+      // A comment there is dropped too, as it should be.
+      if (extra === '' || extra.startsWith('%%')) continue;
+      findings.push({
+        message: `mermaid reads a task as \`name: score: people\`, so \`${clipName(extra)}\`, after the third colon, is dropped. Separate people with commas, and write the task's name without a colon.`,
+        line: i + 1,
+      });
+    }
+    return findings;
   },
 };

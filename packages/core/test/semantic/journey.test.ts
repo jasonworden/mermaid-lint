@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { ResolvedRules } from '../../src/rules.js';
 import { RULE_DEFAULTS } from '../../src/rules.js';
-import { block, only } from './helpers.js';
+import {
+  alone,
+  block,
+  only,
+  superlinearGrowth,
+  timeGrowth,
+} from './helpers.js';
 
 describe('journey-empty-section rule', () => {
   function journeyBlock(body: string, type = 'journey'): Block {
@@ -143,5 +149,44 @@ describe('journey-no-tasks rule', () => {
     expect(only(journeyBlock('journey'), 'journey-no-tasks', rules)).toEqual(
       [],
     );
+  });
+});
+
+describe('journey-extra-text rule', () => {
+  const find = (rows: string) =>
+    only(block(`journey\n${rows}`, 'journey'), 'journey-extra-text');
+
+  it('reports text after the third colon (warn)', () => {
+    const w = find('  Make tea: 5: Me: Cat, Dog');
+    expect(w.map((x) => [x.line, x.severity])).toEqual([[2, 'warn']]);
+    expect(w[0].message).toBe(
+      "mermaid reads a task as `name: score: people`, so `Cat, Dog`, after the third colon, is dropped. Separate people with commas, and write the task's name without a colon.",
+    );
+    expect(find('  Wake at 7:30: 5: Me')).toHaveLength(1);
+  });
+
+  it('leaves whole tasks, an empty rest and other statements alone', () => {
+    expect(
+      find(
+        '  title A: 1: b: c\n  accTitle: a: 1: b: c\n  section Work\n  Tea: 5: Me, Cat\n  Tea: 5\n  Tea: 5: Me:\n  Tea: 5: Me: %% later\n  %% Tea: 5: Me: Cat',
+      ),
+    ).toEqual([]);
+  });
+
+  it('stays linear on a long run of blanks, and quotes a long text cut', () => {
+    const growth = timeGrowth(
+      (n) => `  Tea${' '.repeat(n)}!`,
+      (rows) =>
+        only(
+          block(`journey\n${rows}`, 'journey'),
+          'journey-extra-text',
+          alone('journey-extra-text'),
+        ),
+      5_000,
+    );
+    expect(growth).toBeLessThan(superlinearGrowth());
+    expect(
+      find(`  Tea: 5: Me: ${'x'.repeat(5_000)}`)[0].message.length,
+    ).toBeLessThan(300);
   });
 });

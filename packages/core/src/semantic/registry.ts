@@ -8,13 +8,21 @@ import {
   architectureNoEdges,
   architectureNoElements,
 } from './rules/architecture.js';
-import { blockLabelledEdgeStart, blockNoBlocks } from './rules/block.js';
+import {
+  blockDuplicateBlock,
+  blockLabelledEdgeStart,
+  blockNoBlocks,
+} from './rules/block.js';
 import {
   c4DuplicateId,
   c4UndefinedElementStyle,
   c4UndefinedRelationshipStyleEndpoint,
 } from './rules/c4.js';
-import { classDuplicateClass, noDuplicateMethods } from './rules/class.js';
+import {
+  classBareName,
+  classDuplicateClass,
+  noDuplicateMethods,
+} from './rules/class.js';
 import { embeddedConfigIgnored } from './rules/embedded.js';
 import {
   erDuplicateAttribute,
@@ -24,6 +32,7 @@ import {
 import { eventmodelingInvalidFlow } from './rules/eventmodeling.js';
 import {
   agentflowNodeSharesFlowId,
+  directionIgnored,
   duplicateIds,
   noDuplicateEdges,
   noDuplicateNodeDeclarations,
@@ -40,13 +49,17 @@ import {
   ganttUndefinedDependency,
 } from './rules/gantt.js';
 import {
+  blankTextTakesLine,
   clickTargetNotFound,
   directionTextDropsLine,
   keywordCaseIgnored,
   noExperimental,
   preferFlowchart,
+  redeclarationIgnored,
+  repeatedOption,
   requireDirection,
   settingReplaced,
+  styleReplaced,
   trailingCommentDrawn,
   undefinedTarget,
 } from './rules/general.js';
@@ -63,6 +76,7 @@ import {
 } from './rules/ishikawa.js';
 import {
   journeyEmptySection,
+  journeyExtraText,
   journeyNoTasks,
   journeyScoreOutOfRange,
   journeyTaskWithoutActor,
@@ -97,7 +111,11 @@ import {
   requirementDuplicateId,
   requirementDuplicateName,
 } from './rules/requirement.js';
-import { sankeyDuplicateLink, sankeyNonPositiveValue } from './rules/sankey.js';
+import {
+  sankeyDuplicateLink,
+  sankeyEmptyNode,
+  sankeyNonPositiveValue,
+} from './rules/sankey.js';
 import {
   noActivateWithoutDeactivate,
   preferExplicitParticipants,
@@ -260,4 +278,13 @@ export const RULES: Rule[] = [
   settingReplaced,
   radarMinAboveMax,
   blockLabelledEdgeStart,
+  blankTextTakesLine,
+  directionIgnored,
+  repeatedOption,
+  styleReplaced,
+  redeclarationIgnored,
+  blockDuplicateBlock,
+  classBareName,
+  journeyExtraText,
+  sankeyEmptyNode,
 ];

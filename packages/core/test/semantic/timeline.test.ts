@@ -161,3 +161,17 @@ describe('timeline-no-entries rule', () => {
     expect(warnings[0].line).toBe(1);
   });
 });
+
+describe('timeline accessible text', () => {
+  it('is no time period: a blank one is not an empty event', () => {
+    for (const keyword of ['accTitle', 'accDescr', 'ACCDESCR']) {
+      const b = block(
+        `timeline\n  ${keyword}:\n  2001: a\n  2002: b`,
+        'timeline',
+      );
+      expect(only(b, 'timeline-empty-event'), keyword).toEqual([]);
+    }
+    const b = block('timeline\n  section A\n  accTitle: x', 'timeline');
+    expect(only(b, 'timeline-empty-section')).toHaveLength(1);
+  });
+});

@@ -53,8 +53,10 @@ export type RuleId =
   | 'treemap-branch-with-value'
   | 'sankey-non-positive-value'
   | 'sankey-duplicate-link'
+  | 'sankey-empty-node'
   | 'block-no-blocks'
   | 'block-labelled-edge-start'
+  | 'block-duplicate-block'
   | 'packet-no-fields'
   | 'packet-empty-labels'
   | 'architecture-no-elements'
@@ -67,12 +69,14 @@ export type RuleId =
   | 'no-duplicate-node-declarations'
   | 'agentflow-node-shares-flow-id'
   | 'node-in-two-containers'
+  | 'direction-ignored'
   | 'no-activate-without-deactivate'
   | 'prefer-explicit-participants'
   | 'sequence-duplicate-participant'
   | 'sequence-link-label-cut'
   | 'class-duplicate-class'
   | 'no-duplicate-methods'
+  | 'class-bare-name'
   | 'pie-duplicate-label'
   | 'pie-zero-value'
   | 'pie-no-data'
@@ -95,6 +99,7 @@ export type RuleId =
   | 'journey-score-out-of-range'
   | 'journey-task-without-actor'
   | 'journey-no-tasks'
+  | 'journey-extra-text'
   | 'mindmap-duplicate-sibling'
   | 'mindmap-no-nodes'
   | 'mindmap-deep-nesting'
@@ -139,6 +144,10 @@ export type RuleId =
   | 'keyword-case-ignored'
   | 'undefined-target'
   | 'setting-replaced'
+  | 'blank-text-takes-line'
+  | 'repeated-option'
+  | 'style-replaced'
+  | 'redeclaration-ignored'
   | 'zenuml-late-alias'
   | 'zenuml-empty-group'
   | 'zenuml-redeclared-participant'
@@ -228,6 +237,10 @@ export type RuleDocsScope =
   | 'sequenceDiagram / classDiagram / stateDiagram / mindmap / kanban / journey / timeline / ishikawa-beta / block-beta / gantt / quadrantChart / C4Context / requirementDiagram / zenuml'
   | 'flowchart / graph / swimlane-beta / agentflow / sequenceDiagram / stateDiagram / classDiagram / erDiagram / requirementDiagram / radar-beta / wardley-beta / zenuml / C4Context'
   | 'flowchart / graph / swimlane-beta / agentflow / classDiagram / stateDiagram / erDiagram'
+  | 'flowchart / graph / swimlane-beta / agentflow / stateDiagram / classDiagram / erDiagram / sequenceDiagram / gantt / journey / timeline / quadrantChart / xychart-beta / C4Context / requirementDiagram'
+  | 'flowchart / graph / swimlane-beta / agentflow / classDiagram / stateDiagram / erDiagram / requirementDiagram / block-beta / treemap-beta / quadrantChart / usecase-beta / venn-beta / gitGraph / mindmap / treeView-beta / C4Context'
+  | 'flowchart / graph / swimlane-beta / agentflow / stateDiagram / block-beta / quadrantChart / usecase-beta'
+  | 'flowchart / graph / swimlane-beta / agentflow / erDiagram / eventmodeling'
   | 'gantt'
   | 'gitGraph'
   | 'graph'
@@ -751,6 +764,12 @@ export const RULE_METADATA = {
       'The same `source,target` pair repeated, even with a different value; links stack and the duplicate is usually accidental',
     docsScope: 'sankey-beta',
   },
+  'sankey-empty-node': {
+    defaultSeverity: 'warn',
+    description:
+      'A `sankey-beta` link whose source or target holds only blanks (`Grid, ,104`); mermaid draws a node with no name',
+    docsScope: 'sankey-beta',
+  },
   'block-no-blocks': {
     defaultSeverity: 'warn',
     description:
@@ -761,6 +780,12 @@ export const RULE_METADATA = {
     defaultSeverity: 'warn',
     description:
       'A block-diagram edge with a start arrowhead before a quoted label (`A <-- "x" --> B`): mermaid draws no start arrowhead, so only the end one, or none for an open end (`A <-- "x" --- B`)',
+    docsScope: 'block-beta',
+  },
+  'block-duplicate-block': {
+    defaultSeverity: 'warn',
+    description:
+      'A block id written again on its own where the block has a place already (`A B A`): mermaid draws a block once, where it first stands. One written with a shape gives the block its label and is not reported',
     docsScope: 'block-beta',
   },
   'packet-no-fields': {
@@ -834,6 +859,12 @@ export const RULE_METADATA = {
       'A node written again, alone on its line, in a later subgraph (or agentflow flow) than the one that first lists it; mermaid keeps it in the first, so the later one does not contain it',
     docsScope: 'flowchart / graph / swimlane-beta / agentflow',
   },
+  'direction-ignored': {
+    defaultSeverity: 'warn',
+    description:
+      "A `direction` outside every subgraph (or agentflow flow) that differs from the header's: mermaid takes a flowchart's direction from its header alone",
+    docsScope: 'flowchart / graph / swimlane-beta / agentflow',
+  },
   'no-activate-without-deactivate': {
     defaultSeverity: 'warn',
     description:
@@ -868,6 +899,12 @@ export const RULE_METADATA = {
     defaultSeverity: 'warn',
     description:
       'The same method signature declared twice on one class; renders both',
+    docsScope: 'classDiagram',
+  },
+  'class-bare-name': {
+    defaultSeverity: 'warn',
+    description:
+      'A class name alone on its line (`Foo`), without the `class` keyword: mermaid accepts the line and draws nothing for it',
     docsScope: 'classDiagram',
   },
   'pie-duplicate-label': {
@@ -999,6 +1036,12 @@ export const RULE_METADATA = {
     defaultSeverity: 'warn',
     description:
       'A `journey` with no tasks; parses but renders an empty diagram',
+    docsScope: 'journey',
+  },
+  'journey-extra-text': {
+    defaultSeverity: 'warn',
+    description:
+      "Text after a journey task's third colon (`Tea: 5: Me: Cat`), which mermaid drops; a colon in the task's name (`Wake at 7:30: 5: Me`) causes it too",
     docsScope: 'journey',
   },
   'mindmap-duplicate-sibling': {
@@ -1269,6 +1312,34 @@ export const RULE_METADATA = {
     description:
       'A statement written again with another value where mermaid keeps only one, silently: `accTitle`, `accDescr`, a drawn `title`, a `direction` in one subgraph, flow or composite state (or at the top of a class, ER, state, requirement or usecase diagram), a block `columns`, an xychart or quadrant `x-axis`/`y-axis`, a gantt `axisFormat`, `tickInterval`, `todayMarker`, `weekday` or `weekend`, a radar option, a wardley `size`, `evolution` or `annotations` (the first is kept), or a key written twice in an `%%{init: ...}%%` directive',
     docsScope: 'all',
+  },
+  'blank-text-takes-line': {
+    defaultSeverity: 'error',
+    description:
+      'An `accTitle:` or `accDescr:` with no text (or, in a sequence diagram, gantt, journey or timeline, a bare `title`): mermaid takes the next statement as the text, so it is not drawn',
+    docsScope:
+      'flowchart / graph / swimlane-beta / agentflow / stateDiagram / classDiagram / erDiagram / sequenceDiagram / gantt / journey / timeline / quadrantChart / xychart-beta / C4Context / requirementDiagram',
+  },
+  'repeated-option': {
+    defaultSeverity: 'warn',
+    description:
+      "An option written twice on one item with two values, where mermaid silently keeps one: a property in a `style`, `classDef`, `linkStyle` or quadrant point, a git commit's `id:`, `msg:` or `type:`, a C4 `$argument`, a mindmap or tree view node's class or icon and a usecase `@{ ... }` key (the last is kept), and a requirement's or element's field (the first is kept)",
+    docsScope:
+      'flowchart / graph / swimlane-beta / agentflow / classDiagram / stateDiagram / erDiagram / requirementDiagram / block-beta / treemap-beta / quadrantChart / usecase-beta / venn-beta / gitGraph / mindmap / treeView-beta / C4Context',
+  },
+  'style-replaced': {
+    defaultSeverity: 'warn',
+    description:
+      'A second `linkStyle` for one link, block or state `style` for one id, or quadrant or usecase `classDef` for one class, which leaves out a property the first one sets: mermaid replaces the first statement whole, so that property is not applied',
+    docsScope:
+      'flowchart / graph / swimlane-beta / agentflow / stateDiagram / block-beta / quadrantChart / usecase-beta',
+  },
+  'redeclaration-ignored': {
+    defaultSeverity: 'warn',
+    description:
+      'A second, different alias for an ER entity, title for a subgraph or `data` block for one event model name: mermaid keeps the first and ignores the later one. An agentflow flow keeps the last title instead',
+    docsScope:
+      'flowchart / graph / swimlane-beta / agentflow / erDiagram / eventmodeling',
   },
   // ZenUML, which mermaid bundles since 13.
   'zenuml-late-alias': {

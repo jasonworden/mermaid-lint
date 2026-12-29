@@ -75,3 +75,26 @@ describe('sankey-beta rules', () => {
     expect(only(b, 'sankey-duplicate-link', rules)).toEqual([]);
   });
 });
+
+describe('sankey-empty-node rule', () => {
+  const find = (rows: string) =>
+    only(block(`sankey-beta\n${rows}`, 'sankey-beta'), 'sankey-empty-node');
+
+  it('reports a source or target of blanks (warn)', () => {
+    const w = find('Grid, ,104\n ,Heat,3\nGrid," ",1');
+    expect(w.map((x) => [x.line, x.severity])).toEqual([
+      [2, 'warn'],
+      [3, 'warn'],
+      [4, 'warn'],
+    ]);
+    expect(w[0].message).toBe(
+      'this sankey link has no target: the field holds only blanks, so mermaid draws a node with no name. Name the target.',
+    );
+    expect(w[1].message).toContain('has no source');
+  });
+
+  it('leaves named nodes, a blank value and an empty field alone', () => {
+    // mermaid rejects an empty field, and warns about a blank value.
+    expect(find('Grid,Heat,104\nGrid, Heat , \nGrid,,3\n%% a, ,1')).toEqual([]);
+  });
+});

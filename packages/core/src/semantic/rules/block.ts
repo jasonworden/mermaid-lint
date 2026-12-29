@@ -3,6 +3,8 @@ import type { Rule, RuleFinding } from '../types.js';
 
 /** Lines that only style blocks; the ids they name declare nothing. */
 const STYLE_LINE_RE = /^(?:classDef|class|style)\b/;
+/** A style statement after a block on its line: `A B class A hot`. */
+const STYLE_WORD_RE = /\s(?:classDef|class|style)\s/;
 /** Quoted labels, on shapes and edges alike; their words are not ids. */
 const STRING_RE = /"[^"]*"/g;
 /** `columns 3` / `columns auto`: a layout setting, not a block. */
@@ -94,6 +96,76 @@ export const blockLabelledEdgeStart: Rule = {
           line: i + 1,
         });
         break;
+      }
+    }
+    return findings;
+  },
+};
+
+/** An edge, labeled or not: a line with one names its ends, and places none. */
+const EDGE_RE = /-{2}|={2}|-\.|~{3}/;
+/**
+ * One item of a block line whose strings are blanked: a group header, or an
+ * id with its shape and width. Captures [1]=the group's id, [2]=the id,
+ * [3]=its shape.
+ */
+const ITEM_RE = new RegExp(
+  String.raw`\s*(?:block(?::([${ID_CHARS}]+))?(?![${ID_CHARS}])|([${ID_CHARS}]+)(<\[[^\]]*\]>\([^)]*\)|[[({>][^\])}]*[\])}]+)?)(?::\d+)?(?=\s|$)`,
+  'y',
+);
+
+/**
+ * A bare block id where the block has a place already (`A B A`, or an `A`
+ * inside a group after one outside). mermaid keeps the block where it first
+ * stands and draws nothing for the second. One written with a shape gives the
+ * block its label, so `A B` and then `A["Start"]` is left alone, and so is an
+ * id on a line with an edge.
+ */
+export const blockDuplicateBlock: Rule = {
+  id: 'block-duplicate-block',
+  appliesTo: (block) => /^block(?:-beta)?$/.test(block.type),
+  evaluate: ({ lines, headerLine, fileLine }) => {
+    const placed = new Map<string, number>();
+    // A `class A,` whose list goes on below.
+    let styling = false;
+    const findings: RuleFinding[] = [];
+    for (let i = Math.max(headerLine - 1, 0); i < lines.length; i++) {
+      let line = lines[i];
+      if (i === headerLine - 1) line = line.replace(/^\s*\S+/, '');
+      if (line.trimStart().startsWith('%%')) continue;
+      line = line
+        .replace(STRING_RE, '""')
+        .replace(/%%.*$/, '')
+        .replace(COLUMNS_RE, ' ')
+        .trim();
+      if (line === '') continue;
+      if (styling || STYLE_LINE_RE.test(line)) {
+        styling = /^\w+$|,$/.test(line);
+        continue;
+      }
+      if (EDGE_RE.test(line) || STYLE_WORD_RE.test(line)) continue;
+      ITEM_RE.lastIndex = 0;
+      const again = new Map<string, number>();
+      let read = 0;
+      for (let m = ITEM_RE.exec(line); m !== null; m = ITEM_RE.exec(line)) {
+        read = ITEM_RE.lastIndex;
+        const id = m[1] ?? m[2];
+        if (id === undefined || KEYWORDS.has(id)) continue;
+        const first = placed.get(id);
+        if (first === undefined) placed.set(id, i + 1);
+        else if (m[2] !== undefined && m[3] === undefined && !again.has(id)) {
+          again.set(id, first);
+        }
+      }
+      // A line this does not read to its end is not one it can judge.
+      if (read < line.length) continue;
+      for (const [id, first] of again) {
+        const where =
+          first === i + 1 ? 'on this line' : `on line ${fileLine(first)}`;
+        findings.push({
+          message: `block \`${id}\` already has a place (${where}): mermaid draws a block once, so this one is not drawn. Give the second block an id of its own, or delete it.`,
+          line: i + 1,
+        });
       }
     }
     return findings;

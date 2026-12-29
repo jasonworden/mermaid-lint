@@ -16,15 +16,15 @@ none yet. Agentflow and Swimlane are flowchart syntax, so the
 
 | Type | Keyword | Status | Rules |
 |---|---|---|---|
-| [Flowchart](https://mermaid.js.org/syntax/flowchart.html) | `flowchart` / `graph` | Stable | [8 rules](https://mermaidlint.com/rules/flowchart/) |
+| [Flowchart](https://mermaid.js.org/syntax/flowchart.html) | `flowchart` / `graph` | Stable | [9 rules](https://mermaidlint.com/rules/flowchart/) |
 | [Sequence diagram](https://mermaid.js.org/syntax/sequenceDiagram.html) | `sequenceDiagram` | Stable | [4 rules](https://mermaidlint.com/rules/sequence/) |
-| [Class diagram](https://mermaid.js.org/syntax/classDiagram.html) | `classDiagram` | Stable | [2 rules](https://mermaidlint.com/rules/class/) |
+| [Class diagram](https://mermaid.js.org/syntax/classDiagram.html) | `classDiagram` | Stable | [3 rules](https://mermaidlint.com/rules/class/) |
 | [State diagram](https://mermaid.js.org/syntax/stateDiagram.html) | `stateDiagram-v2` | Stable | [5 rules](https://mermaidlint.com/rules/state/) |
 | [Entity relationship diagram](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) | `erDiagram` | Stable | [3 rules](https://mermaidlint.com/rules/er/) |
 | [Pie chart](https://mermaid.js.org/syntax/pie.html) | `pie` | Stable | [3 rules](https://mermaidlint.com/rules/pie/) |
 | [Gantt chart](https://mermaid.js.org/syntax/gantt.html) | `gantt` | Stable | [5 rules](https://mermaidlint.com/rules/gantt/) |
 | [Git graph](https://mermaid.js.org/syntax/gitgraph.html) | `gitGraph` | Stable | [3 rules](https://mermaidlint.com/rules/gitgraph/) |
-| [User journey](https://mermaid.js.org/syntax/userJourney.html) | `journey` | Stable | [4 rules](https://mermaidlint.com/rules/journey/) |
+| [User journey](https://mermaid.js.org/syntax/userJourney.html) | `journey` | Stable | [5 rules](https://mermaidlint.com/rules/journey/) |
 | [Mindmap](https://mermaid.js.org/syntax/mindmap.html) | `mindmap` | Stable | [3 rules](https://mermaidlint.com/rules/mindmap/) |
 | [Quadrant chart](https://mermaid.js.org/syntax/quadrantChart.html) | `quadrantChart` | Stable | [5 rules](https://mermaidlint.com/rules/quadrant/) |
 | [Requirement diagram](https://mermaid.js.org/syntax/requirementDiagram.html) | `requirementDiagram` | Stable | [2 rules](https://mermaidlint.com/rules/requirement/) |
@@ -34,8 +34,8 @@ none yet. Agentflow and Swimlane are flowchart syntax, so the
 | [Event modeling](https://mermaid.js.org/syntax/eventmodeling.html) | `eventmodeling` | Stable | [1 rule](https://mermaidlint.com/rules/eventmodeling/) |
 | [Agentflow](https://mermaid.js.org/syntax/agentflow.html) | `agentflow` / `agentflow-beta` | Stable, [note](#agentflow) | [Flowchart](https://mermaidlint.com/rules/flowchart/) |
 | [XY chart](https://mermaid.js.org/syntax/xyChart.html) | `xychart-beta` | Experimental | [3 rules](https://mermaidlint.com/rules/xychart/) |
-| [Sankey diagram](https://mermaid.js.org/syntax/sankey.html) | `sankey-beta` | Experimental, [note](#sankey) | [2 rules](https://mermaidlint.com/rules/sankey/) |
-| [Block diagram](https://mermaid.js.org/syntax/block.html) | `block-beta` | Experimental | [2 rules](https://mermaidlint.com/rules/block/) |
+| [Sankey diagram](https://mermaid.js.org/syntax/sankey.html) | `sankey-beta` | Experimental, [note](#sankey) | [3 rules](https://mermaidlint.com/rules/sankey/) |
+| [Block diagram](https://mermaid.js.org/syntax/block.html) | `block-beta` | Experimental | [3 rules](https://mermaidlint.com/rules/block/) |
 | [Packet diagram](https://mermaid.js.org/syntax/packet.html) | `packet-beta` | Experimental | [2 rules](https://mermaidlint.com/rules/packet/) |
 | [Architecture diagram](https://mermaid.js.org/syntax/architecture.html) | `architecture-beta` | Experimental | [3 rules](https://mermaidlint.com/rules/architecture/) |
 | [Radar chart](https://mermaid.js.org/syntax/radar.html) | `radar-beta` | Experimental | [4 rules](https://mermaidlint.com/rules/radar/) |

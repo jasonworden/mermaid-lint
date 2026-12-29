@@ -2706,6 +2706,206 @@ describe('mermaid behavior behind the rules for statements mermaid reads differe
     ).toEqual([1, 3, 4]);
   }, 60_000);
 
+  it('takes the next statement as a blank text (blank-text-takes-line)', async () => {
+    const types: [string, string, string][] = [
+      ['flowchart LR', 'A', 'B'],
+      ['classDiagram', 'class A', 'class B'],
+      ['stateDiagram-v2', 'A', 'B'],
+      ['erDiagram', 'A', 'B'],
+      ['sequenceDiagram', 'participant A', 'participant B'],
+      ['gantt', 'A: 2024-01-01, 1d', 'B: 2024-01-03, 1d'],
+      ['journey', 'A: 5: Me', 'B: 5: Me'],
+      ['timeline', '2001: a', '2002: b'],
+      ['C4Context', 'Person(a, "A")', 'Person(b, "B")'],
+      ['agentflow-beta TB', 'A["x"]', 'B["y"]'],
+    ];
+    for (const [head, one, two] of types) {
+      const taken = `${head}\n  accTitle: ${one}\n  ${two}`;
+      await expectSame(`${head}\n  accTitle:\n  ${one}\n  ${two}`, taken);
+      await expectSame(`${head}\n  accTitle:\n\n  ${one}\n  ${two}`, taken);
+      const comment = `${head}\n  accTitle:\n  %% x\n  ${one}\n  ${two}`;
+      if (head.startsWith('agentflow')) {
+        // Its lexer keeps the comment, which becomes the text.
+        expect(await drawing(comment)).toContain('%% x');
+      } else await expectSame(comment, taken);
+    }
+    for (const [head, one, two] of types) {
+      if (!/^(?:sequence|gantt|journey|timeline)/.test(head)) continue;
+      const taken = `${head}\n  title ${one}\n  ${two}`;
+      await expectSame(`${head}\n  title\n  ${one}\n  ${two}`, taken);
+      await expectSame(`${head}\n  title\n  %% x\n  ${one}\n  ${two}`, taken);
+      // A blank after the word makes an empty title, which takes nothing.
+      expect(await drawing(`${head}\n  title  \n  ${one}\n  ${two}`)).not.toBe(
+        await drawing(taken),
+      );
+    }
+  }, 60_000);
+
+  it('keeps one of an option written twice (repeated-option)', async () => {
+    const req = (...rows: string[]) =>
+      `requirementDiagram\n  requirement r {\n${rows.map((r) => `    ${r}\n`).join('')}  }`;
+    const pairs: [string, string][] = [
+      [
+        'flowchart LR\n  A\n  style A fill:#f00,fill:#0f0',
+        'flowchart LR\n  A\n  style A fill:#0f0',
+      ],
+      [
+        'quadrantChart\n  A: [0.1, 0.2] radius: 5, radius: 9',
+        'quadrantChart\n  A: [0.1, 0.2] radius: 9',
+      ],
+      [
+        'gitGraph\n  commit id: "a" type: REVERSE id: "b" type: HIGHLIGHT',
+        'gitGraph\n  commit id: "b" type: HIGHLIGHT',
+      ],
+      [
+        'C4Context\n  Person(a, "A")\n  UpdateElementStyle(a, $bgColor="red", $bgColor="blue")',
+        'C4Context\n  Person(a, "A")\n  UpdateElementStyle(a, $bgColor="blue")',
+      ],
+      [
+        'mindmap\n  Plans\n    Write\n    :::urgent\n    :::large',
+        'mindmap\n  Plans\n    Write\n    :::large',
+      ],
+      // A requirement's fields are the other way round.
+      [
+        req('id: 1', 'id: 2', 'risk: low', 'Risk: high'),
+        req('id: 1', 'risk: low'),
+      ],
+    ];
+    for (const [twice, kept] of pairs) await expectSame(twice, kept);
+    // A commit's tags add up.
+    expect(await drawing('gitGraph\n  commit tag: "x" tag: "y"')).not.toBe(
+      await drawing('gitGraph\n  commit tag: "y"'),
+    );
+  }, 60_000);
+
+  it('replaces some styles whole and merges the rest (style-replaced)', async () => {
+    const link = (...rows: string[]) =>
+      `flowchart LR\n  A --> B\n${rows.map((r) => `  linkStyle 0 ${r}\n`).join('')}`;
+    const replaced: [string, string][] = [
+      [link('stroke:#f00', 'color:red'), link('color:red')],
+      [link('interpolate basis', 'color:red'), link('color:red')],
+      // A curve alone keeps the properties.
+      [
+        link('stroke:#f00', 'interpolate basis'),
+        link('interpolate basis stroke:#f00'),
+      ],
+      [
+        'block\n  A\n  style A fill:#f00\n  style A color:#fff',
+        'block\n  A\n  style A color:#fff',
+      ],
+      [
+        'stateDiagram-v2\n  A --> B\n  style A fill:#f00\n  style A color:#fff',
+        'stateDiagram-v2\n  A --> B\n  style A color:#fff',
+      ],
+      [
+        'quadrantChart\n  classDef c radius: 9\n  classDef c color: #f00\n  A:::c: [0.3, 0.5]',
+        'quadrantChart\n  classDef c color: #f00\n  A:::c: [0.3, 0.5]',
+      ],
+      [
+        'usecase-beta\n  actor A:::c\n  classDef c fill:#f00\n  classDef c color:#fff',
+        'usecase-beta\n  actor A:::c\n  classDef c color:#fff',
+      ],
+    ];
+    for (const [twice, kept] of replaced) await expectSame(twice, kept);
+    const merged: [string, string][] = [
+      [
+        'flowchart LR\n  A\n  style A fill:#f00\n  style A color:#fff',
+        'flowchart LR\n  A\n  style A color:#fff',
+      ],
+      [
+        'classDiagram\n  class A\n  style A fill:#f00\n  style A color:#fff',
+        'classDiagram\n  class A\n  style A color:#fff',
+      ],
+      [
+        'stateDiagram-v2\n  A:::c --> B\n  classDef c fill:#f00\n  classDef c color:#fff',
+        'stateDiagram-v2\n  A:::c --> B\n  classDef c color:#fff',
+      ],
+    ];
+    for (const [twice, last] of merged) {
+      expect(await drawing(twice), twice).not.toBe(await drawing(last));
+    }
+  }, 60_000);
+
+  it('keeps one name, title or data block (redeclaration-ignored)', async () => {
+    const pairs: [string, string][] = [
+      [
+        'erDiagram\n  p[Person]\n  p[Human]\n  p ||--o{ o : has',
+        'erDiagram\n  p[Person]\n  p ||--o{ o : has',
+      ],
+      [
+        'flowchart LR\n  subgraph S [One]\n    A\n  end\n  subgraph S [Two]\n    B\n  end',
+        'flowchart LR\n  subgraph S [One]\n    A\n  end\n  subgraph S\n    B\n  end',
+      ],
+      [
+        'flowchart LR\n  subgraph S\n    A\n  end\n  subgraph S [Two]\n    B\n  end',
+        'flowchart LR\n  subgraph S\n    A\n  end\n  subgraph S\n    B\n  end',
+      ],
+      // The other way round in an agentflow.
+      [
+        'agentflow-beta TB\n  flow S [One]\n    A["x"]\n  end\n  flow S [Two]\n    B["y"]\n  end',
+        'agentflow-beta TB\n  flow S\n    A["x"]\n  end\n  flow S [Two]\n    B["y"]\n  end',
+      ],
+      [
+        'eventmodeling\ntf 01 evt Bought [[P]]\ndata P {\n  a\n}\ndata P {\n  b\n}',
+        'eventmodeling\ntf 01 evt Bought [[P]]\ndata P {\n  a\n}',
+      ],
+    ];
+    for (const [twice, kept] of pairs) await expectSame(twice, kept);
+  }, 60_000);
+
+  it('takes the direction from the header alone (direction-ignored)', async () => {
+    for (const [head, row] of [
+      ['flowchart LR', 'A --> B'],
+      ['flowchart', 'A --> B'],
+      ['swimlane-beta TB', 'A --> B'],
+      ['agentflow-beta TB', 'A["x"]'],
+    ]) {
+      for (const dir of ['BT', 'RL']) {
+        await expectSame(
+          `${head}\n  direction ${dir}\n  ${row}`,
+          `${head}\n  ${row}`,
+        );
+      }
+    }
+    // The default, and the arrows a header may use for it.
+    for (const head of ['flowchart TB', 'flowchart v']) {
+      await expectSame(`${head}\n  A --> B`, 'flowchart\n  A --> B');
+    }
+  }, 60_000);
+
+  it('draws nothing for a bare name, a second place or text past the people', async () => {
+    // class-bare-name
+    for (const name of ['Foo', '`Foo Bar`', 'List~int~', 'Foo %% later']) {
+      await expectSame(
+        `classDiagram\n  class A\n  ${name}`,
+        'classDiagram\n  class A',
+      );
+    }
+    // A trailing comment goes with its line break.
+    await expectSame(
+      'classDiagram\n  A <|-- %% x\n  B',
+      'classDiagram\n  A <|-- B',
+    );
+    // block-duplicate-block
+    await expectSame('block\n  A B\n  C A', 'block\n  A B\n  C');
+    await expectSame('block\n  A B\n  C A:2', 'block\n  A B\n  C');
+    await expectSame(
+      'block\n  A\n  block:g\n    A\n    B\n  end',
+      'block\n  A\n  block:g\n    B\n  end',
+    );
+    expect(await drawing('block\n  A B\n  A["Start"]')).toContain('Start');
+    // journey-extra-text
+    await expectSame(
+      'journey\n  Make tea: 5: Me: Cat, Dog',
+      'journey\n  Make tea: 5: Me',
+    );
+    // sankey-empty-node: a node is drawn, with a blank name.
+    const nodes = async (b: string) =>
+      (await svgOf(b)).match(/class="node"/g)?.length;
+    expect(await parseWarnings('sankey-beta\nGrid, ,104')).toEqual([]);
+    expect(await nodes('sankey-beta\nGrid, ,104')).toBe(2);
+  }, 60_000);
+
   it('draws a labeled block edge with its end arrowhead only (block-labelled-edge-start)', async () => {
     const heads = async (b: string) =>
       (await svgOf(b)).match(/class="[^"]*marker"[^>]*\bd="[^"]*"/g)?.length ??

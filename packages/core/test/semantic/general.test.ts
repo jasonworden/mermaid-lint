@@ -8,7 +8,13 @@ import { locateHeader } from '../../src/header.js';
 import type { ResolvedRules } from '../../src/rules.js';
 import { RULE_DEFAULTS, RULE_METADATA, resolveRules } from '../../src/rules.js';
 import { checkSemantics } from '../../src/semantic/index.js';
-import { block, only, superlinearGrowth, timeGrowth } from './helpers.js';
+import {
+  alone,
+  block,
+  only,
+  superlinearGrowth,
+  timeGrowth,
+} from './helpers.js';
 
 describe('prefer-flowchart rule', () => {
   it('flags the legacy `graph` keyword (warn)', () => {
@@ -1530,5 +1536,352 @@ describe('setting-replaced rule', () => {
         (x) => x.line,
       ),
     ).toEqual([7]);
+  });
+});
+
+describe('blank-text-takes-line rule', () => {
+  const rule = 'blank-text-takes-line';
+  const find = (body: string) => only(block(body, body.split(/\s/)[0]), rule);
+  const time = (body: string) =>
+    only(block(body, body.split(/\s/)[0]), rule, alone(rule));
+  const at = (body: string) => find(body).map((w) => w.line);
+
+  it('reports a blank accTitle or accDescr, naming the line it takes (error)', () => {
+    const w = find('flowchart LR\n  accTitle:\n  A --> B\n  C --> D');
+    expect(w.map((x) => [x.line, x.severity])).toEqual([[2, 'error']]);
+    expect(w[0].message).toBe(
+      '`accTitle:` has no text, so mermaid takes the next statement, on line 3, as its text and does not draw it. Write the text after `accTitle:`, or delete the line.',
+    );
+    for (const [body, lines] of [
+      ['stateDiagram-v2\n  ACCDESCR :  \n\n  %% x\n  A --> B', [2]],
+      ['classDiagram\n  class A\n  accDescr:\n  class B', [3]],
+      ['C4Dynamic\n  accTitle:\n  Person(a, "A")', [2]],
+      ['xychart\n  accTitle:\n  bar [1]\n  bar [2]', [2]],
+      // The second one is the first one's text.
+      ['erDiagram\n  accTitle:\n  accDescr:\n  A\n  B', [2]],
+      ['agentflow-beta TB\n  accTitle:\n%%{init: {}}%%\n  A["x"]', [2]],
+    ] as const) {
+      expect(at(body), body).toEqual(lines);
+    }
+  });
+
+  it('reports a bare title with the statement right below it', () => {
+    for (const [type, row] of [
+      ['sequenceDiagram', 'A->>B: x'],
+      ['gantt', 'A: 2024-01-01, 1d'],
+      ['journey', 'Tea: 5: Me'],
+      ['timeline', '2001: a'],
+    ]) {
+      expect(at(`${type}\n  title\n  ${row}\n  ${row}`), type).toEqual([2]);
+      expect(at(`${type}\n  title\n  %% x\n  ${row}`), type).toEqual([2]);
+      expect(at(`${type}\n  title\r\n  ${row}\r\n`), type).toEqual([2]);
+      // Mermaid reads these as an empty title, or rejects them.
+      expect(at(`${type}\n  title  \n  ${row}`), type).toEqual([]);
+      expect(at(`${type}\n  title\n\n  ${row}`), type).toEqual([]);
+      expect(at(`${type}\n  title\n%%{init: {}}%%\n  ${row}`)).toEqual([]);
+    }
+    expect(at('sequenceDiagram\n  title:\n  A->>B: x\n  B->>A: y')).toEqual([
+      2,
+    ]);
+  });
+
+  it('leaves text, a last line and types with an empty text alone', () => {
+    for (const body of [
+      'flowchart LR\n  accTitle: x\n  accDescr { y }\n  A --> B',
+      'flowchart LR\n  A --> B\n  accTitle:\n\n  %% end',
+      'pie\n  title\n  accTitle:\n  "a" : 1',
+      // An agentflow takes the comment as the text.
+      'agentflow-beta TB\n  accTitle:\n  %% x\n  A["x"]',
+      'gitGraph\n  accDescr:\n  commit',
+      'radar-beta\n  accTitle:\n  title\n  axis a, b',
+      'quadrantChart\n  title\n  A: [0.1, 0.2]',
+      'flowchart LR\n  ACCTITLE:\n  A --> B',
+      'classDiagram\n  class A {\n    title\n  accTitle:\n  }',
+    ]) {
+      expect(at(body), body).toEqual([]);
+    }
+  });
+
+  it('stays linear on a body of blank texts', () => {
+    const growth = timeGrowth(
+      (n) => `flowchart TD\n${'  accTitle:\n\n'.repeat(n)}`,
+      (body) => time(body),
+      2_000,
+    );
+    expect(growth).toBeLessThan(superlinearGrowth());
+  });
+});
+
+describe('repeated-option rule', () => {
+  const rule = 'repeated-option';
+  const find = (body: string) => only(block(body, body.split(/\s/)[0]), rule);
+  const time = (body: string) =>
+    only(block(body, body.split(/\s/)[0]), rule, alone(rule));
+  const keys = (body: string) =>
+    find(body).map((w) => [w.line, /^`([^`]+)`/.exec(w.message)?.[1]]);
+
+  it('reports an option written twice in one statement (warn)', () => {
+    const w = find(
+      'flowchart LR\n  A\n  style A fill:#f00,color:#fff,fill:#0f0',
+    );
+    expect(w.map((x) => [x.line, x.severity])).toEqual([[3, 'warn']]);
+    expect(w[0].message).toBe(
+      '`fill` is written twice in this statement: mermaid keeps only the last one, so the first is ignored. Keep one.',
+    );
+    for (const [body, expected] of [
+      ['classDiagram\n  classDef c fill:#f00, fill:#0f0', [[2, 'fill']]],
+      [
+        'flowchart LR\n  A --> B\n  linkStyle 0 interpolate basis stroke:red,stroke:blue',
+        [[3, 'stroke']],
+      ],
+      [
+        'quadrantChart\n  A: [0.1, 0.2] radius: 5, color: #f00, radius: 9',
+        [[2, 'radius']],
+      ],
+      ['venn-beta\n  set A\n  style A fill:#f00, fill:#0f0', [[3, 'fill']]],
+      ['usecase-beta\n  actor U\n  U@{ "type": "a", type: b }', [[3, 'type']]],
+      [
+        'gitGraph\n  commit id: "a" type: REVERSE id: "b" type: HIGHLIGHT',
+        [
+          [2, 'id:'],
+          [2, 'type:'],
+        ],
+      ],
+      [
+        'C4Context\n  Person(a, "A")\n  UpdateElementStyle(a, $bgColor="red", $bgColor="blue")',
+        [[3, '$bgColor']],
+      ],
+      [
+        'treeView-beta\n  file :::a icon(x) :::b icon(y)',
+        [
+          [2, ':::'],
+          [2, 'icon(...)'],
+        ],
+      ],
+    ] as const) {
+      expect(keys(body), body).toEqual(expected);
+    }
+  });
+
+  it('reports a requirement field set again: the first is kept', () => {
+    const w = find(
+      'requirementDiagram\n  requirement r {\n    id: 1\n    Risk: high\n    risk: low\n  }\n  element e {\n    type: a\n    type: b\n  }',
+    );
+    expect(w.map((x) => [x.line, x.message])).toEqual([
+      [
+        5,
+        '`risk` is set again in this block (before on line 4): mermaid keeps only the first one, so this one is ignored. Keep one.',
+      ],
+      [
+        9,
+        '`type` is set again in this block (before on line 8): mermaid keeps only the first one, so this one is ignored. Keep one.',
+      ],
+    ]);
+  });
+
+  it("reports a mindmap node's second class or icon", () => {
+    const w = find(
+      'mindmap\n  Plans\n    Write\n    :::urgent\n    ::icon(fa fa-book)\n    %% x\n    :::large\n    Read\n    :::large',
+    );
+    expect(w.map((x) => [x.line, x.message])).toEqual([
+      [
+        7,
+        '`:::` is written again for the same node (before on line 4): mermaid keeps only the last one, so the earlier one is ignored. Keep one, with every class in it.',
+      ],
+    ]);
+  });
+
+  it('leaves the same value twice, options that add up and text alone', () => {
+    for (const body of [
+      'flowchart LR\n  A\n  style A fill:#f00,fill:#f00,stroke:#000,stroke-width:2px',
+      'flowchart LR\n  A\n  style A fill:rgb(1,2,3),stroke:rgb(4,5,6)',
+      'gitGraph\n  commit id: "a" tag: "x" tag: "y"',
+      'gitGraph\n  commit id: "a" msg: "id: b"',
+      'C4Context\n  Person(a, "costs $x=1, $x=2", $sprite="p", $tags="q")',
+      'treeView-beta\n  "file :::a" :::b ## see :::c',
+      'requirementDiagram\n  requirement r {\n    id: 1\n  }\n  requirement s {\n    id: 2\n  }',
+      'mindmap\n  Plans\n    Write\n    :::a\n    ::icon(x)\n    Read\n    :::b\n    ::icon(y)',
+      'flowchart LR\n  A["style A fill:#f00,\n  style A fill:#f00,fill:#0f0"]',
+      'classDiagram\n  class A {\n    style A fill:#f00,fill:#0f0\n  }',
+      'sequenceDiagram\n  style A fill:#f00,fill:#0f0',
+    ]) {
+      expect(keys(body), body).toEqual([]);
+    }
+  });
+
+  it('stays linear on long statements', () => {
+    for (const [head, part] of [
+      ['flowchart LR\n  style A ', 'fill:rgb(1,'],
+      ['flowchart LR\n  style A fill:rgb(1', '  '],
+      ['requirementDiagram\n  requirement r', '  '],
+      ['flowchart LR\n  style A', ' ,A'],
+      ['gitGraph\n  commit ', 'id: '],
+      ['C4Context\n  Person(a', ', $x='],
+      ['treeView-beta\n  a ', 'icon('],
+      ['quadrantChart\n  A: ', '[0.1'],
+      ['usecase-beta\n  A', '@{ '],
+      ['requirementDiagram\n  r ', 'a '],
+    ]) {
+      const growth = timeGrowth(
+        (n) => head + part.repeat(n),
+        (body) => time(body),
+        2_000,
+      );
+      expect(growth, head).toBeLessThan(superlinearGrowth());
+    }
+  });
+});
+
+describe('style-replaced rule', () => {
+  const rule = 'style-replaced';
+  const find = (body: string) => only(block(body, body.split(/\s/)[0]), rule);
+  const time = (body: string) =>
+    only(block(body, body.split(/\s/)[0]), rule, alone(rule));
+  const at = (body: string) => find(body).map((w) => w.line);
+
+  it('reports the properties a later statement drops (warn)', () => {
+    const w = find(
+      'flowchart LR\n  A --> B\n  linkStyle 0 stroke:#f00,color:red\n  linkStyle 0 stroke-width:4px',
+    );
+    expect(w.map((x) => [x.line, x.severity])).toEqual([[4, 'warn']]);
+    expect(w[0].message).toBe(
+      '`linkStyle 0` is written again (before on line 3): mermaid keeps only the last statement, so `stroke` and `color` from the earlier one are not applied. Put every property in one statement.',
+    );
+    for (const [body, lines] of [
+      [
+        'flowchart LR\n  A --> B --> C\n  linkStyle 0,1 stroke:#f00\n  linkStyle 1 color:red',
+        [4],
+      ],
+      [
+        'flowchart LR\n  A --> B\n  linkStyle default stroke:#f00\n  linkStyle default color:red',
+        [4],
+      ],
+      [
+        'flowchart LR\n  A --> B\n  linkStyle 0 interpolate basis\n  linkStyle 0 color:red',
+        [4],
+      ],
+      ['block\n  A B\n  style A,B fill:#f00\n  style A color:#fff', [4]],
+      [
+        'stateDiagram-v2\n  A --> B\n  style A fill:#f00\n  style A color:#fff',
+        [4],
+      ],
+      ['quadrantChart\n  classDef c radius: 9\n  classDef c color: #f00', [3]],
+      [
+        'usecase-beta\n  actor A:::c\n  classDef c fill:#f00\n  classDef c color:#fff',
+        [4],
+      ],
+    ] as const) {
+      expect(at(body), body).toEqual(lines);
+    }
+  });
+
+  it('leaves a full replacement, other targets and merging types alone', () => {
+    for (const body of [
+      'flowchart LR\n  A --> B\n  linkStyle 0 stroke:#f00\n  linkStyle 0 stroke:#00f,color:red',
+      'flowchart LR\n  A --> B --> C\n  linkStyle default color:red\n  linkStyle 0 stroke:#f00\n  linkStyle 1 color:red',
+      // The curve alone changes, the rest stays.
+      'flowchart LR\n  A --> B\n  linkStyle 0 stroke:#f00\n  linkStyle 0 interpolate basis',
+      'flowchart LR\n  A\n  style A fill:#f00\n  style A color:#fff\n  classDef c fill:#f00\n  classDef c color:#fff',
+      'classDiagram\n  class A\n  style A fill:#f00\n  style A color:#fff',
+      'stateDiagram-v2\n  A --> B\n  classDef c fill:#f00\n  classDef c color:#fff',
+      'block\n  A\n  classDef c fill:#f00\n  classDef c color:#fff',
+    ]) {
+      expect(at(body), body).toEqual([]);
+    }
+  });
+
+  it('stays linear, in time and in what it says', () => {
+    const many = (n: number) =>
+      `flowchart LR\n  linkStyle ${Array.from({ length: n }, (_, i) => i).join(',')} ${Array.from({ length: n }, (_, i) => `p${i}:1`).join(',')}\n${Array.from({ length: n }, (_, i) => `  linkStyle ${i} a:1\n`).join('')}`;
+    const growth = timeGrowth(many, (body) => time(body), 500);
+    expect(growth).toBeLessThan(superlinearGrowth());
+    const curves = (n: number) =>
+      `${many(n).split('\n').slice(0, 2).join('\n')}\n  linkStyle ${Array.from({ length: n }, (_, i) => i).join(',')} interpolate basis\n`;
+    expect(timeGrowth(curves, (body) => time(body), 1_000)).toBeLessThan(
+      superlinearGrowth(),
+    );
+    for (const w of find(many(50))) {
+      expect(w.message.length).toBeLessThan(400);
+    }
+  });
+});
+
+describe('redeclaration-ignored rule', () => {
+  const rule = 'redeclaration-ignored';
+  const find = (body: string) => only(block(body, body.split(/\s/)[0]), rule);
+  const time = (body: string) =>
+    only(block(body, body.split(/\s/)[0]), rule, alone(rule));
+  const found = (body: string) => find(body).map((w) => [w.line, w.message]);
+
+  it('reports a second, different name, title or data block (warn)', () => {
+    expect(
+      find('erDiagram\n  p[Person]\n  p[Human]').map((w) => w.severity),
+    ).toEqual(['warn']);
+    expect(
+      found('erDiagram\n  p[Person]\n  p["Human"] {\n    int id\n  }'),
+    ).toEqual([
+      [
+        3,
+        'the entity `p` is given an alias again (before on line 2): mermaid keeps only the first one, so this one is ignored. Keep one.',
+      ],
+    ]);
+    expect(
+      found(
+        'flowchart LR\n  subgraph S [One]\n    A\n  end\n  subgraph S ["Two"]\n    B\n  end',
+      ),
+    ).toEqual([
+      [
+        5,
+        'the subgraph `S` is given a title again (before on line 2): mermaid keeps only the first one, so this title is not drawn. Keep one.',
+      ],
+    ]);
+    // The first header's title is its id.
+    expect(
+      found(
+        'flowchart LR\n  subgraph S\n    A\n  end\n  subgraph S [Two]\n    B\n  end',
+      ).map(([line]) => line),
+    ).toEqual([5]);
+    expect(
+      found(
+        'agentflow-beta TB\n  flow S [One]\n    A["x"]\n  end\n  flow S [Two]\n    B["y"]\n  end',
+      ).map(([, message]) => message),
+    ).toEqual([
+      'the flow `S` is given a title again (before on line 2): mermaid keeps only the last one, so the earlier title is not drawn. Keep one.',
+    ]);
+    expect(
+      found(
+        'eventmodeling\ntf 01 evt Bought [[P]]\ndata P {\n  a\n}\ndata P {\n  b\n}',
+      ).map(([line, message]) => [line, String(message).slice(0, 44)]),
+    ).toEqual([[6, 'the data block `P` is written again (before ']]);
+  });
+
+  it('leaves the same text, a first one and other names alone', () => {
+    for (const body of [
+      'erDiagram\n  p[Person]\n  p["Person"]\n  o[Order]\n  p ||--o{ o : has',
+      'erDiagram\n  p ||--o{ o : has\n  p[Person]',
+      'erDiagram\n  p {\n    int id\n  }\n  p[Person]',
+      'flowchart LR\n  subgraph S [One]\n    A\n  end\n  subgraph S ["One"]\n    B\n  end\n  subgraph S\n    C\n  end',
+      'flowchart LR\n  subgraph S [One]\n    subgraph S [Two]\n      A\n    end\n  end',
+      'agentflow-beta TB\n  flow S\n    A["x"]\n  end\n  flow S [Two]\n    B["y"]\n  end',
+      'eventmodeling\ndata P {\n}\ndata P {\n  b\n}\ndata P {\n  b\n}',
+    ]) {
+      expect(found(body), body).toEqual([]);
+    }
+  });
+
+  it('stays linear on a long run of blanks', () => {
+    for (const head of [
+      'flowchart LR\n  subgraph S',
+      'agentflow-beta TB\n  flow S',
+      'eventmodeling\ndata P',
+      'erDiagram\n  p',
+    ]) {
+      const growth = timeGrowth(
+        (n) => `${head}${' '.repeat(n)}!`,
+        (body) => time(body),
+        5_000,
+      );
+      expect(growth, head).toBeLessThan(superlinearGrowth());
+    }
   });
 });

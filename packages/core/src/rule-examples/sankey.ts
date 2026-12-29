@@ -20,4 +20,14 @@ Salary,Rent,1200`,
 Salary,Rent,1200
 Salary,Savings,600`,
   },
+  'sankey-empty-node': {
+    incorrect: `sankey-beta
+Salary,Rent,1200
+Salary, ,400
+Salary,Savings,600`,
+    correct: `sankey-beta
+Salary,Rent,1200
+Salary,Groceries,400
+Salary,Savings,600`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;
