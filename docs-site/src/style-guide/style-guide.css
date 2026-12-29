@@ -158,50 +158,29 @@
   gap: 1.5rem;
 }
 
-.sample-caption {
-  color: var(--sl-color-gray-3);
-  font-size: var(--sl-text-sm);
-}
-
-.sample-swatches {
+/* The logo on the two grounds that brand/README.md gives it, whatever the page's theme. */
+.sample-grounds {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
-  gap: 1.25rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.sample-swatches li {
-  display: grid;
-  grid-template-columns: 3rem minmax(0, 1fr);
-  gap: 0 0.875rem;
-  align-items: start;
-}
-
-.sample-chip {
-  width: 3rem;
-  height: 3rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: hidden;
   border: 1px solid var(--sl-color-hairline);
   border-radius: 0.75rem;
 }
 
-.sample-swatch-name {
-  color: var(--sl-color-white);
-  font-weight: 600;
-  line-height: 1.4;
+.sample-grounds span {
+  display: grid;
+  place-items: center;
+  padding: 2rem 1rem;
+  background: #ffffff;
 }
 
-.sample-swatch-token {
+.sample-grounds span + span {
+  background: #14161f;
+}
+
+.sample-caption {
   color: var(--sl-color-gray-3);
-  font-size: var(--sl-text-xs);
-  overflow-wrap: anywhere;
-}
-
-.sample-swatch-use {
-  color: var(--sl-color-text);
   font-size: var(--sl-text-sm);
-  line-height: 1.5;
 }
 
 /* The home page's footer, without the room it leaves above itself. */
