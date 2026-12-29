@@ -1,8 +1,13 @@
 ---
 // DESIGN.md's Color section.
-import { Group, Palette, type PaletteGroup, Story } from 'astro-lookbooklet';
+import {
+  ColorTable,
+  Group,
+  Palette,
+  type PaletteGroup,
+  Story,
+} from 'astro-lookbooklet';
 import FooterTree from '../components/FooterTree.astro';
-import Swatches from './Swatches.astro';
 
 const raised = '--sl-color-bg-nav';
 
@@ -82,25 +87,31 @@ const roles: PaletteGroup[] = [
   },
 ];
 
-const logo = [
+const logo: PaletteGroup[] = [
   {
-    name: 'Pink',
-    token: '--sample-pink',
-    value: '#e23d78',
-    use: 'The duster’s heads.',
+    colors: [
+      { name: 'Pink', token: '--ml-logo-pink', use: 'The duster’s heads.' },
+      { name: 'Deep pink', token: '--ml-logo-deep-pink', use: 'Its bristles.' },
+      {
+        name: 'Amber',
+        token: '--ml-logo-amber',
+        use: 'Its cup, and the hyphen in the name.',
+      },
+      { name: 'Teal', token: '--ml-logo-teal', use: 'Its handle.' },
+    ],
   },
+];
+
+const palette: PaletteGroup[] = [
   {
-    name: 'Amber',
-    token: '--sample-amber',
-    value: '#f08c00',
-    use: 'Its cup, and the hyphen in the name.',
+    title: 'Logo',
+    colors: [
+      { name: 'Pink', token: '--ml-logo-pink' },
+      { name: 'Amber', token: '--ml-logo-amber' },
+      { name: 'Teal', token: '--ml-logo-teal' },
+    ],
   },
-  {
-    name: 'Teal',
-    token: '--sample-teal',
-    value: '#0e9f8e',
-    use: 'Its handle.',
-  },
+  ...roles,
 ];
 
 const water = '--water-surface';
@@ -133,7 +144,14 @@ const footer: PaletteGroup[] = [
         token: '--footer-pink',
         as: 'text',
         level: 'Graphics',
-        use: 'The path to the link under the pointer.',
+        use: 'The path to the link under the pointer, and the ring around one with keyboard focus.',
+      },
+      {
+        name: 'Lit link',
+        token: '--footer-lit',
+        as: 'text',
+        level: 'AA',
+        use: 'The text of the link under the pointer.',
       },
       { name: 'Water', token: water, use: 'The ground, at its surface.' },
     ],
@@ -169,21 +187,29 @@ const footer: PaletteGroup[] = [
     </ul>
   </Story>
 
-  <Story title="Roles" plain>
-    <p slot="note">
-      Each number is measured on the ground that the color is used on. <code>--sl-color-white</code>
-      is Starlight’s name for the ink, and is near-black in the light theme.
-    </p>
-    <Palette groups={roles} label="Roles" />
+  <Story title="Palette" plain>
+    <p slot="note">The site’s colors at a glance, in light and dark.</p>
+    <Palette groups={palette} />
   </Story>
 
-  <Story title="Logo colors">
+  <Story title="Color tokens" plain>
     <p slot="note">
-      For shapes, never for text. They are the same in both themes. Select a hex value to copy it.
+      What to use in CSS, with each color’s contrast measured where it’s used. <code>--sl-color-white</code>
+      is Starlight’s name for the ink, and is near-black in the light theme.
+    </p>
+    <ColorTable groups={roles} />
+  </Story>
+
+  <Story title="Logo colors" plain>
+    <p slot="note">
+      For shapes, never for text. The logo has no background, so it works on light and on dark.
     </p>
     <div class="sample-stack">
-      <img src="/favicon.svg" alt="The mermaid-lint logo" width="96" height="96" />
-      <Swatches swatches={logo} />
+      <div class="sample-grounds">
+        <span><img src="/favicon.svg" alt="The mermaid-lint logo on white" width="112" height="112" /></span>
+        <span><img src="/favicon.svg" alt="The logo on a dark ground" width="112" height="112" /></span>
+      </div>
+      <div><ColorTable groups={logo} label="Logo colors" theme="dark" /></div>
     </div>
   </Story>
 
@@ -196,7 +222,7 @@ const footer: PaletteGroup[] = [
       <div class="footer-column"><FooterTree /></div>
     </div>
     <div class="site-footer sample-footer-tokens">
-      <Palette groups={footer} label="Footer colors" ground={water} />
+      <ColorTable groups={footer} label="Footer colors" ground={water} theme="dark" />
     </div>
   </Story>
 </Group>

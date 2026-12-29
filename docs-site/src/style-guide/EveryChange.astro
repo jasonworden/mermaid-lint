@@ -1,7 +1,7 @@
 ---
 // DESIGN.md's "Every change" section: what to check, whatever changed.
 import { LinkButton } from '@astrojs/starlight/components';
-import { Group, Palette, type PaletteGroup, Story } from 'astro-lookbooklet';
+import { ColorTable, Group, type PaletteGroup, Story } from 'astro-lookbooklet';
 import ButtonRow from '../components/ButtonRow.astro';
 
 const raised = '--sl-color-bg-nav';
@@ -68,9 +68,9 @@ const pairs: PaletteGroup[] = [
   <Story title="Contrast" plain>
     <p slot="note">
       Text is at least 4.5:1 against its ground. Icons that carry meaning and the edges of controls are
-      3:1. These are on a raised panel; <a href="#roles">Roles</a> has the page’s own ground.
+      3:1. These are on a raised panel; <a href="#color-tokens">Color tokens</a> has the page’s own ground.
     </p>
-    <Palette groups={pairs} label="On a raised panel" ground={raised} />
+    <ColorTable groups={pairs} label="On a raised panel" ground={raised} />
   </Story>
 
   <Story title="Before you merge" plain>

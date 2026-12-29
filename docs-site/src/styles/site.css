@@ -42,6 +42,15 @@
   --ml-color-tree: #0b7d70;
 }
 
+/* The logo's colors (../brand/README.md), the same in both themes. For shapes,
+   never for text. */
+:root {
+  --ml-logo-pink: #e23d78;
+  --ml-logo-deep-pink: #a81f55;
+  --ml-logo-amber: #f08c00;
+  --ml-logo-teal: #0e9f8e;
+}
+
 /* The edge of a control: a field, a switch or an outlined button. At least
    3:1 on the page and on a raised panel, where a hairline is for lines that
    only divide. */

@@ -34,7 +34,8 @@ themes; change it with this file. The values are in
   the light theme.
 - **Never set text in the accent if it is neither a button nor selected.** The
   wordmark's "lint" is the one exception.
-- **The logo's pink, amber and teal are for shapes**, never for text.
+- **The logo's colors are for shapes**, never for text: `--ml-logo-pink`,
+  `--ml-logo-deep-pink`, `--ml-logo-amber` and `--ml-logo-teal`.
 - **The home page's footer has colors of its own**
   ([`footer.css`](src/styles/footer.css)), because it is dark in both themes.
 
