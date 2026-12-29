@@ -908,6 +908,46 @@ describe('undefined-target rule', () => {
       rule,
     );
 
+  it('reports a class list cut at a space before its comma', () => {
+    const say = (body: string) => find(body).map((w) => [w.line, w.message]);
+    expect(say('block\n  A B\n  class A ,B hot')).toEqual([
+      [
+        3,
+        '`class` ends its list at the space before a comma, so mermaid takes the rest of the line for the class name and styles none of these blocks. Write the list without that space: `A,B`.',
+      ],
+    ]);
+    for (const line of [
+      'class A , B hot',
+      'class A,B ,C hot',
+      'class A, B ,C hot',
+    ]) {
+      expect(say(`block\n  A B C\n  ${line}`), line).toHaveLength(1);
+    }
+    expect(
+      say('stateDiagram-v2\n  A --> B\n  CLASS A ,B hot').map(([l]) => l),
+    ).toEqual([3]);
+    for (const body of [
+      'block\n  A B\n  class A,B hot',
+      'block\n  A B\n  class A, B hot',
+      'stateDiagram-v2\n  A --> B\n  class A, B hot',
+      // These read the whole list.
+      'erDiagram\n  A ||--o{ B : x\n  class A ,B hot',
+    ]) {
+      expect(say(body), body).toEqual([]);
+    }
+  });
+
+  it('stays linear on a long class list', () => {
+    for (const unit of [' ', 'a', ',a', ', ', 'a ']) {
+      const growth = timeGrowth(
+        (n) => `block\n  A B\n  class A${unit.repeat(n)}`,
+        (body) => only(block(body, 'block'), rule, alone(rule)),
+        5_000,
+      );
+      expect(growth, unit).toBeLessThan(superlinearGrowth());
+    }
+  });
+
   it("reports an ER entity's alias, and an id after a space in a cssClass list", () => {
     const found = (body: string) =>
       only(block(body, body.split('\n')[0]), 'undefined-target').map((w) => [
@@ -1284,6 +1324,83 @@ describe('setting-replaced rule', () => {
       [1, 'the key `a` is written twice in this directive: me'],
       [1, 'the key `theme` is written twice in this directive'],
     ]);
+  });
+
+  it('reads `title` in any case where mermaid does', () => {
+    for (const [type, row] of [
+      ['gantt', 'A: 2024-01-01, 1d'],
+      ['sequenceDiagram', 'A->>B: x'],
+      ['journey', 'A: 5: Me'],
+      ['timeline', '2001 : a'],
+      ['quadrantChart', 'A: [0.1, 0.2]'],
+      ['xychart', 'bar [1, 2]'],
+      ['venn-beta', 'set A'],
+    ]) {
+      const w = find(`${type}\n  title One\n  TITLE Two\n  ${row}`);
+      expect(
+        w.map((x) => [x.line, x.message.slice(0, 21)]),
+        type,
+      ).toEqual([[3, '`title` is set again ']]);
+    }
+    // A name here, not a title: mermaid reads the keyword in lower case only.
+    expect(find('treeView-beta\n  title One\n  TITLE Two\n  a')).toEqual([]);
+  });
+
+  it('reports a second evolve target for one wardley component', () => {
+    const at = (...rows: string[]) =>
+      find(
+        ['wardley-beta', 'component X [0.5, 0.3]', ...rows].join('\n  '),
+      ).map((w) => [w.line, w.message]);
+    expect(at('evolve X 0.6', 'evolve X 0.9')).toEqual([
+      [
+        4,
+        '`evolve X` is set again (before on line 3): mermaid keeps only the last one, so the earlier target is not drawn. Keep one.',
+      ],
+    ]);
+    expect(at('evolve "X" 0.6', 'evolve X 0.9')).toHaveLength(1);
+    expect(
+      at(
+        'anchor Hot Tea [0.9, 0.5]',
+        'evolve Hot Tea 0.6',
+        'evolve Hot Tea 0.9',
+      ),
+    ).toHaveLength(1);
+    for (const rows of [
+      ['evolve X 0.6', 'evolve X 0.60'],
+      ['component Y [0.4, 0.4]', 'evolve X 0.6', 'evolve Y 0.9'],
+      // Alike as far as a message quotes a name.
+      ['1', '2'].flatMap((n) => [
+        `component ${'Long name '.repeat(30)}${n} [0.4, 0.4]`,
+        `evolve ${'Long name '.repeat(30)}${n} 0.${n}`,
+      ]),
+      // mermaid warns about each of these itself.
+      ['evolve Z 0.6', 'evolve Z 0.9'],
+      [
+        'pipeline X {',
+        '  component F [0.6]',
+        '}',
+        'evolve F 0.6',
+        'evolve F 0.9',
+      ],
+    ]) {
+      expect(at(...rows), rows.join()).toEqual([]);
+    }
+  });
+
+  it('stays linear on a long evolve or component line', () => {
+    for (const head of ['evolve X', 'component X']) {
+      const growth = timeGrowth(
+        (n) => `wardley-beta\n  ${head}${' '.repeat(n)}!`,
+        (body) =>
+          only(
+            block(body, 'wardley-beta'),
+            'setting-replaced',
+            alone('setting-replaced'),
+          ),
+        5_000,
+      );
+      expect(growth, head).toBeLessThan(superlinearGrowth());
+    }
   });
 
   it('reports the settings each type reads once', () => {
@@ -1855,8 +1972,60 @@ describe('redeclaration-ignored rule', () => {
     ).toEqual([[6, 'the data block `P` is written again (before ']]);
   });
 
+  it('reports a second label for a block', () => {
+    expect(found('block\n  A["one"] B\n  A["two"]')).toEqual([
+      [
+        3,
+        'the block `A` is given a label again (before on line 2): mermaid keeps only the last one, so the earlier label is not drawn. Keep one.',
+      ],
+    ]);
+    for (const body of [
+      'block-beta\n  A["one"] B\n  A["two"] --> B',
+      'block\n  A B["one"]\n  A-->B(("two"))',
+      'block\n  block:g["one"]\n    A\n  end\n  g["two"]',
+      'block\n  B<["one"]>(right)\n  B<["two"]>(right)',
+      'block\n  A["one"] A["two"]',
+      // No comment here: mermaid reads the rest of the line.
+      'block\n  A["one"] %% A["two"]',
+      'block A["one"]\n  A["two"]',
+    ]) {
+      expect(found(body), body).toHaveLength(1);
+    }
+  });
+
+  it('reports a second label for a class namespace', () => {
+    expect(
+      found(
+        'classDiagram\n  namespace N["one"] {\n    class X\n  }\n  namespace N["two"] {\n    class Y\n  }',
+      ),
+    ).toEqual([
+      [
+        5,
+        'the namespace `N` is given a label again (before on line 2): mermaid keeps only the last one, so the earlier label is not drawn. Keep one.',
+      ],
+    ]);
+    for (const body of [
+      // `A.B` and a `B` inside `A` are one namespace.
+      'classDiagram\n  namespace A {\n    namespace B["one"] {\n      class X\n    }\n  }\n  namespace A.B["two"] {\n    class Y\n  }',
+      'classDiagram\n  namespace N["a } b"] {\n    class X {\n      +int a\n    }\n  }\n  namespace N["two"]{\n    class Y\n  }',
+      'classDiagram\n  namespace `a b`["one"] { class X }\n  namespace `a b`["two"] { class Y }',
+    ]) {
+      expect(found(body), body).toHaveLength(1);
+    }
+  });
+
   it('leaves the same text, a first one and other names alone', () => {
     for (const body of [
+      'block\n  A["one"] B\n  A["one"] --> B\n  A --> B',
+      'block\n  A[" "] B\n  A["two"]',
+      // A label that is the id is none: mermaid keeps the other.
+      'block\n  A["one"] B\n  A["A"]',
+      'block\n  A["A"] B\n  A["two"]',
+      'block\n  A["one"] B["two"]\n  A -- "two" --> B',
+      'block\n  A["one"] B\n  %% A["two"]',
+      'block\n  A["see A[\'two\'] and\n  A[two] x"] B',
+      'classDiagram\n  namespace N["one"] {\n    class X\n  }\n  namespace N["one"] {\n    class Y\n  }\n  namespace N {\n    class Z\n  }',
+      'classDiagram\n  namespace A {\n    namespace N["one"] {\n      class X\n    }\n  }\n  namespace N["two"] {\n    class Y\n  }',
       'erDiagram\n  p[Person]\n  p["Person"]\n  o[Order]\n  p ||--o{ o : has',
       'erDiagram\n  p ||--o{ o : has\n  p[Person]',
       'erDiagram\n  p {\n    int id\n  }\n  p[Person]',
@@ -1875,6 +2044,8 @@ describe('redeclaration-ignored rule', () => {
       'agentflow-beta TB\n  flow S',
       'eventmodeling\ndata P',
       'erDiagram\n  p',
+      'classDiagram\n  namespace N',
+      'block\n  A',
     ]) {
       const growth = timeGrowth(
         (n) => `${head}${' '.repeat(n)}!`,

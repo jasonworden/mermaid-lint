@@ -693,6 +693,15 @@ const CITING_RULES: ReadonlyArray<readonly [string, string]> = [
     'flowchart LR\n  A --> B\n  linkStyle 0 stroke:#f00\n  linkStyle 0 color:red',
   ],
   ['redeclaration-ignored', 'erDiagram\n  p[Person]\n  p[Human]'],
+  ['redeclaration-ignored', 'block\n  A["one"] B\n  A["two"]'],
+  [
+    'redeclaration-ignored',
+    'classDiagram\n  namespace N["one"] {\n    class X\n  }\n  namespace N["two"] {\n    class Y\n  }',
+  ],
+  [
+    'setting-replaced',
+    'wardley-beta\n  component X [0.5, 0.3]\n  evolve X 0.6\n  evolve X 0.9',
+  ],
   ['block-duplicate-block', 'block\n  A B\n  C A'],
   [
     'gantt-date-format-replaced',

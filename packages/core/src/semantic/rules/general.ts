@@ -2,6 +2,7 @@ import { caseSlips } from '../../fix.js';
 import { host } from '../../host.js';
 import { ID_CHARS, ID_START_CHARS } from '../../id-chars.js';
 import {
+  ACC_ANY_CASE,
   type AccDescrState,
   BLANK_ACC_RE,
   blankTextLine,
@@ -691,6 +692,13 @@ function targetFamily(
  */
 const ID_WORD_RE = new RegExp(`[${ID_CHARS}][${ID_CHARS}-]*`, 'g');
 const PLAIN_ID_RE = new RegExp(`^[${ID_CHARS}][${ID_CHARS}-]*$`);
+/**
+ * A block or state `class` whose list has a blank before a comma
+ * (`class A ,B hot`); [1]=the list as far as mermaid reads it.
+ */
+const CUT_CLASS_LIST_RE =
+  /^\s*class[ \t]+([^\s,]+(?:,[ \t]*[^\s,]+)*)[ \t]+,[ \t]*([^\s,]*)/;
+const CUT_CLASS_LIST_ANY_CASE_RE = new RegExp(CUT_CLASS_LIST_RE.source, 'i');
 /** The id mermaid gives a link (`L_A_B_0`), which `class` may name. */
 const LINK_ID_RE = /^L_.*_\d+$/;
 /** An arrow head's `o` or `x` written against the id after it (`--oB`). */
@@ -767,7 +775,9 @@ const QUADRANT_CLASSDEF_RE = /^\s*classDef[ \t]+([\w-]+)/i;
  *
  * Two names look declared and are not: an ER entity's alias (`style Person`
  * for `p[Person]`; mermaid knows the entity as `p` only), and an id after a
- * space in a `cssClass` list (`"A, B"`; mermaid looks for " B").
+ * space in a `cssClass` list (`"A, B"`; mermaid looks for " B"). And a
+ * block or state `class` list ends at a blank before a comma
+ * (`class A ,B hot`), so mermaid looks for a class named `,B hot`.
  */
 export const undefinedTarget: Rule = {
   id: 'undefined-target',
@@ -848,7 +858,22 @@ export const undefinedTarget: Rule = {
       if (r.form.creates) for (const id of r.ids) withCreated.add(id.trim());
     }
     const findings: RuleFinding[] = [];
+    const cutRe =
+      family.noun === 'block'
+        ? CUT_CLASS_LIST_RE
+        : family.noun === 'state'
+          ? CUT_CLASS_LIST_ANY_CASE_RE
+          : null;
     for (const { line, form, ids } of refs) {
+      const cut =
+        form.keyword === 'class' ? cutRe?.exec(lines[line - 1]) : null;
+      if (cut) {
+        const list = `${cut[1].replace(/\s+/g, '')},${cut[2]}`;
+        findings.push({
+          message: `\`class\` ends its list at the space before a comma, so mermaid takes the rest of the line for the class name and styles none of these ${family.noun}s. Write the list without that space: \`${clipName(list)}\`.`,
+          line,
+        });
+      }
       const known = form.creates ? words : withCreated;
       for (const written of new Set(ids)) {
         const id = written.trim();
@@ -931,21 +956,6 @@ const ACC_TYPES = new Set([
   'zenuml',
 ]);
 
-/** The {@link ACC_TYPES} whose lexer reads `ACCTITLE` as `accTitle` too. */
-const ACC_ANY_CASE = new Set([
-  'stateDiagram',
-  'stateDiagram-v2',
-  'erDiagram',
-  'sequenceDiagram',
-  'gantt',
-  'journey',
-  'timeline',
-  'quadrantChart',
-  'xychart',
-  'requirementDiagram',
-  'kanban',
-]);
-
 /**
  * The {@link ACC_TYPES} (bar C4, which belongs here too) whose lexer never
  * reads an empty text. There an empty `accDescr {}` is passed over, so it
@@ -997,6 +1007,15 @@ const ACC_DESCR_RE = /^\s*accDescr(?=[ \t]*[:{]|[ \t]*\r?$)([^\r]*)/;
 const ACC_TITLE_ANY_CASE_RE = new RegExp(ACC_TITLE_RE.source, 'i');
 const ACC_DESCR_ANY_CASE_RE = new RegExp(ACC_DESCR_RE.source, 'i');
 const TITLE_RE = /^\s*title(?=[ \t]|\r?$)([^\r]*)/;
+const TITLE_ANY_CASE_RE = new RegExp(TITLE_RE.source, 'i');
+/** The {@link TITLE_TYPES} whose lexer reads `TITLE` as `title` too. */
+const TITLE_ANY_CASE = new Set([
+  'gantt',
+  'journey',
+  'timeline',
+  'xychart',
+  'venn',
+]);
 /**
  * The title forms other than `title Text`, by type, as mermaid reads
  * them: a sequence diagram's `title: Text` draws "Text", and a quadrant
@@ -1004,8 +1023,8 @@ const TITLE_RE = /^\s*title(?=[ \t]|\r?$)([^\r]*)/;
  * `title:` is something else (a journey task, a timeline period) or rejected.
  */
 const TITLE_FORMS: Record<string, RegExp> = {
-  sequenceDiagram: /^\s*title(?=[ \t:]|\r?$):?([^\r]*)/,
-  quadrantChart: /^\s*title(?=[ \t:]|\r?$)([^\r]*)/,
+  sequenceDiagram: /^\s*title(?=[ \t:]|\r?$):?([^\r]*)/i,
+  quadrantChart: /^\s*title(?=[ \t:]|\r?$)([^\r]*)/i,
 };
 const DIRECTION_STATEMENT_RE =
   /^\s*direction[ \t]+(TB|TD|BT|RL|LR)[ \t]*(?:;[ \t]*)?\r?$/;
@@ -1029,6 +1048,43 @@ const RADAR_OPTIONS_RE =
 const RADAR_OPTION_RE = /^(ticks|min|max|graticule|showLegend)[ \t]+([^\s,]+)$/;
 /** A wardley setting that is read once; [1]=its keyword, [2]=its value. */
 const WARDLEY_SETTING_RE = /^\s*(size|evolution|annotations)[ \t]+([^\r]*)/;
+/** A wardley component or anchor; [1]=its name, in quotes or not. */
+const WARDLEY_NODE_RE =
+  /^\s*(?:component|anchor)[ \t]([^["\r]*|[ \t]*"[^"]*"[ \t]*)\[/;
+const WARDLEY_PIPELINE_OPEN_RE = /^\s*pipeline\b[^{\r]*\{/;
+
+/**
+ * The names an `evolve` can move. mermaid warns about the rest, a pipeline's
+ * components among them (`WARDLEY_UNKNOWN_TARGET`,
+ * `WARDLEY_EVOLVE_PIPELINE_COMPONENT`).
+ */
+function wardleyNodes(lines: string[]): Set<string> {
+  const names = new Set<string>();
+  let inPipeline = false;
+  for (const raw of lines) {
+    if (inPipeline) {
+      if (BLOCK_CLOSE_RE.test(raw)) inPipeline = false;
+      continue;
+    }
+    inPipeline = WARDLEY_PIPELINE_OPEN_RE.test(raw);
+    const m = WARDLEY_NODE_RE.exec(raw);
+    if (m !== null) names.add(unquoted(m[1]));
+  }
+  return names;
+}
+
+/** An `evolve <name> <target>` line, its target as a number's text. */
+function wardleyEvolve(raw: string): { name: string; target: string } | null {
+  if (!/^\s*evolve[ \t]/.test(raw)) return null;
+  const text = raw.replace(TRAILING_COMMENT_RE, '').trim();
+  const cut = Math.max(text.lastIndexOf(' '), text.lastIndexOf('\t'));
+  const target = Number(text.slice(cut + 1));
+  if (Number.isNaN(target)) return null;
+  return {
+    name: unquoted(text.slice('evolve'.length, cut)),
+    target: String(target),
+  };
+}
 const INIT_DIRECTIVE_RE = /^\s*%%\{\s*(?:init|initialize)\s*:/;
 /** A state diagram's concurrency divider: each region has its own settings. */
 const STATE_REGION_RE = /^\s*--[ \t]*\r?$/;
@@ -1158,7 +1214,8 @@ function duplicateJsonKeys(text: string): { key: string; at: number }[] {
  * state, requirement or usecase diagram; a second `columns` in one block; a
  * second xychart or quadrant `x-axis`/`y-axis`; a second gantt `axisFormat`,
  * `tickInterval`, `todayMarker`, `weekday` or `weekend`; a second radar
- * option; a second wardley `size`, `evolution` or `annotations`; and a key
+ * option; a second wardley `size`, `evolution` or `annotations`, or a second
+ * `evolve` for one component; and a key
  * written twice in one object of an `%%{init: ...}%%` directive (JSON keeps
  * the last). mermaid keeps the last of each, bar a wardley `annotations`,
  * where it keeps the first. The same text twice loses nothing and is left
@@ -1178,6 +1235,10 @@ export const settingReplaced: Rule = {
     const accTitleRe = anyCase ? ACC_TITLE_ANY_CASE_RE : ACC_TITLE_RE;
     const accDescrRe = anyCase ? ACC_DESCR_ANY_CASE_RE : ACC_DESCR_RE;
     const title = c4 || TITLE_TYPES.has(base);
+    const titleRe =
+      TITLE_FORMS[base] ??
+      (TITLE_ANY_CASE.has(base) ? TITLE_ANY_CASE_RE : TITLE_RE);
+    const evolvable = base === 'wardley' ? wardleyNodes(lines) : null;
     const flow =
       base === 'flowchart' ||
       base === 'flowchart-elk' ||
@@ -1214,7 +1275,7 @@ export const settingReplaced: Rule = {
       scope.set(key, { line, value });
       if (before === undefined || before.value === value) return;
       findings.push({
-        message: `\`${key}\` is set again (before on line ${fileLine(before.line)}): mermaid keeps only the last one, so ${lost}. Keep one.`,
+        message: `\`${clipName(key)}\` is set again (before on line ${fileLine(before.line)}): mermaid keeps only the last one, so ${lost}. Keep one.`,
         line,
       });
     };
@@ -1267,7 +1328,7 @@ export const settingReplaced: Rule = {
         if (quotes % 2 === 1) inString = true;
       }
       if (title) {
-        const t = (TITLE_FORMS[base] ?? TITLE_RE).exec(raw);
+        const t = titleRe.exec(raw);
         if (t !== null) {
           seen('title', t[1].trim(), line, 'the earlier title is not drawn');
           continue;
@@ -1361,6 +1422,15 @@ export const settingReplaced: Rule = {
           if (o !== null) seen(o[1], o[2], line, 'the earlier one is not used');
         }
       } else if (base === 'wardley') {
+        const evolve = wardleyEvolve(raw);
+        if (evolve !== null) {
+          const { name, target } = evolve;
+          if (evolvable?.has(name)) {
+            const lost = 'the earlier target is not drawn';
+            seen(`evolve ${name}`, target, line, lost);
+          }
+          continue;
+        }
         const w = WARDLEY_SETTING_RE.exec(raw);
         if (w === null) continue;
         const value = w[2].replace(/\s+/g, '');
@@ -1773,6 +1843,65 @@ export const styleReplaced: Rule = {
 const TITLED_CONTAINER_RE = new RegExp(
   String.raw`^\s*(?:subgraph|flow)[ \t]+([${ID_CHARS}][${ID_CHARS}-]*)[ \t]*(?:\[([^\]]*)\][ \t]*)?(?:;[ \t]*)?\r?$`,
 );
+/** A block diagram's styling lines, which hold no label. */
+const BLOCK_STYLE_RE = /^\s*(?:classDef|class|style)\b/;
+/** Any other text in quotes, or a block with a label; [1]=its id, [2]=the label. */
+const BLOCK_LABEL_RE = new RegExp(
+  String.raw`"[^"]*"|(?<![${ID_CHARS}])([${ID_CHARS}]+)(?:<\[|>|[[({]{1,3}[/\\]?)[ \t]*"([^"]*)"`,
+  'g',
+);
+/** A class diagram's namespace; [1]=its name, [2]=its label, if any. */
+const NAMESPACE_RE =
+  /^\s*namespace[ \t]+(`[^`]*`|[^\s{[`]+)[ \t]*(?:\[[ \t]*"([^"]*)"[ \t]*\][ \t]*)?\{/;
+
+type Label = { id: string; label: string; line: number };
+
+/** Every label a block diagram gives a block, in order. */
+function* blockLabels(lines: string[], headerLine: number): Generator<Label> {
+  let inString = false;
+  for (let i = Math.max(headerLine - 1, 0); i < lines.length; i++) {
+    const raw = lines[i];
+    if (raw.trimStart().startsWith('%%')) continue;
+    // A label that runs over the line break is passed over.
+    const runsOn = countQuotes(raw) % 2 === 1;
+    const whole = !inString && !runsOn;
+    if (runsOn) inString = !inString;
+    if (!whole || BLOCK_STYLE_RE.test(raw)) continue;
+    for (const m of raw.matchAll(BLOCK_LABEL_RE)) {
+      // mermaid takes a label that is the id for none.
+      if (m[1] === undefined || m[1] === m[2]) continue;
+      yield { id: m[1], label: m[2], line: i + 1 };
+    }
+  }
+}
+
+/** Every label a class diagram gives a namespace, by its full name (`A.B`). */
+function* namespaceLabels(
+  lines: string[],
+  headerLine: number,
+): Generator<Label> {
+  const acc: AccDescrState = { open: false };
+  // The open braces: a namespace's name, or null for a class body.
+  const open: (string | null)[] = [];
+  for (let i = headerLine; i < lines.length; i++) {
+    const raw = lines[i];
+    if (raw.trimStart().startsWith('%%')) continue;
+    if (scanAccDescr(acc, lines, i, false) !== null) continue;
+    const m = NAMESPACE_RE.exec(raw);
+    let name = m?.[1].replace(/`/g, '') ?? null;
+    if (name !== null && m?.[2] !== undefined) {
+      const path = open.filter((outer) => outer !== null);
+      yield { id: [...path, name].join('.'), label: m[2], line: i + 1 };
+    }
+    for (const c of raw.replace(/"[^"]*"/g, '')) {
+      if (c === '{') {
+        open.push(name);
+        name = null;
+      } else if (c === '}') open.pop();
+    }
+  }
+}
+
 /** An event model's data block; [1]=its name. */
 const EVENT_DATA_RE =
   /^\s*data[ \t]+([^\s{`]+)[ \t]*(?:`[^`]*`[ \t]*)?\{[ \t]*\r?$/;
@@ -1781,7 +1910,8 @@ const EVENT_DATA_RE =
  * A name, title or data block given again to something that has one, where
  * mermaid keeps the first and says nothing: an ER entity's alias, a
  * subgraph's title (its id, when the first header gives no title) and an
- * event model's `data` block. An agentflow flow keeps the last title instead.
+ * event model's `data` block. An agentflow flow keeps the last title instead,
+ * and so do a block and a class diagram's namespace with their labels.
  * The same text again loses nothing and is left alone.
  */
 export const redeclarationIgnored: Rule = {
@@ -1825,6 +1955,28 @@ export const redeclarationIgnored: Rule = {
             'first one, so this one is ignored',
           );
         }
+      }
+      return findings;
+    }
+    const labels =
+      base === 'block'
+        ? blockLabels(lines, headerLine)
+        : base === 'classDiagram' || base === 'classDiagram-v2'
+          ? namespaceLabels(lines, headerLine)
+          : null;
+    if (labels !== null) {
+      for (const { id, label, line } of labels) {
+        const before = first.get(id);
+        first.set(id, { line, value: label });
+        // A blank label is no text to lose.
+        if (before === undefined || before.value.trim() === '') continue;
+        if (before.value === label) continue;
+        again(
+          `the ${base === 'block' ? 'block' : 'namespace'} \`${clipName(id)}\` is given a label`,
+          line,
+          before.line,
+          'last one, so the earlier label is not drawn',
+        );
       }
       return findings;
     }

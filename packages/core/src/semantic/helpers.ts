@@ -228,6 +228,21 @@ export function precedingIndent(line: string, start: number): number {
  */
 export const TRAILING_COMMENT_RE = /%%(?<!%%.*?%%).*$/;
 
+/** The types whose lexer reads `ACCTITLE` as `accTitle` too, bar `-beta`. */
+export const ACC_ANY_CASE = new Set([
+  'stateDiagram',
+  'stateDiagram-v2',
+  'erDiagram',
+  'sequenceDiagram',
+  'gantt',
+  'journey',
+  'timeline',
+  'quadrantChart',
+  'xychart',
+  'requirementDiagram',
+  'kanban',
+]);
+
 /** An `accTitle:` or `accDescr:` with no text on its line; [1]=the keyword. */
 export const BLANK_ACC_RE = /^\s*(accTitle|accDescr)[ \t]*:[ \t]*\r?$/;
 

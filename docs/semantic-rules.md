@@ -161,9 +161,8 @@ mermaid writes `accTitle` into the SVG as its `<title>`. A visible `title`
 statement or frontmatter `title:` does not produce one, so it does not satisfy
 the rule. The rule only asks for `accTitle`; `accDescr` is recommended in the
 message but not required. It skips the types where `accTitle` cannot work:
-mindmap, block-beta, sankey-beta, eventmodeling and venn-beta reject it;
-timeline, kanban and ishikawa-beta accept the line but render no title; and C4
-diagrams other than `C4Context` render none either.
+mindmap, block-beta, sankey-beta, eventmodeling and venn-beta reject it, and
+ishikawa-beta reads the line as text.
 
 **`low-contrast-style`** computes the WCAG 2 contrast ratio between the `fill`
 and `color` of a `classDef` or `style` statement, and warns below 4.5:1, the
