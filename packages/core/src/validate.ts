@@ -335,5 +335,14 @@ function afterParse(prepared: Prepared, verdict: Verdict): ValidationResult {
       ]),
     };
   }
-  return { ok: false, error: withinBody(body, verdict.error), warnings };
+  // A malformed slice can look like a missing one to the line-based check.
+  // Only diagnose an empty pie once the parser has accepted its rows.
+  return {
+    ok: false,
+    error: withinBody(body, verdict.error),
+    warnings:
+      block.type === 'pie'
+        ? warnings.filter((w) => w.rule !== 'pie-no-data')
+        : warnings,
+  };
 }
