@@ -325,6 +325,13 @@ out of this repo. `packages/mcp/test/skills.test.ts` checks both.
   `@mermaid-lint/mcp` registers, with their inputs and results, and its
   commands to the built CLI's `--help`; a new tool needs a row there.
 
+**`.agents/skills/` is for work on this repo**, and `skills/` is for users: a
+skill that only helps here goes in `.agents/skills/`. `review-pr` reviews a
+pull request and gives the maintainer a verdict (Approve, Not ready, or Needs
+maintainer decision). It points to this file for the rules, so a rule changes
+here and not in the skill. `.claude/skills/review-pr` is a symlink to it,
+since Claude Code reads only that folder.
+
 ## Build, test, lint
 
 ```sh
