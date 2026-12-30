@@ -2186,6 +2186,78 @@ describe('mermaid behavior behind the rules for text mermaid drops or misreads',
       expect((await validateWithMermaidJS(body)).ok, body).toBe(false);
     }
   }, 60_000);
+  it('ends state text and names states at a `;` (state-semicolon)', async () => {
+    const states = async (line: string) => {
+      const body = `stateDiagram-v2\n  A --> B\n  ${line}`;
+      expect(await parseWarnings(body), body).toEqual([]);
+      return drawnOf(body);
+    };
+    // "mermaid ends this text at the `;`" and reads the rest as new states.
+    for (const line of [
+      'A --> B: one; two',
+      'A : one; two',
+      'note right of A: one; two',
+    ]) {
+      const drawn = await states(line);
+      expect(drawn, line).toEqual(expect.arrayContaining(['one', ';', 'two']));
+      // What `--fix` writes draws the whole text, and nothing else.
+      const fixed = await states(line.replace(';', '#59;'));
+      expect(fixed, line).toContain('one; two');
+      expect(fixed, line).not.toContain(';');
+    }
+    expect(await states('A --> B: a &amp; b')).toContain(';');
+    expect(await states('A --> B: a #amp; b')).toContain('a &amp; b');
+    // "it draws a state named ..."
+    for (const [line, state] of [
+      ['A --> B: ok;', ';'],
+      ['A --> B: ok; %% why', ';'],
+      ['B --> C; C --> D', 'C;'],
+      ['A --> B ;', ';'],
+      ['A --> [*];', ';'],
+      ['A;', 'A;'],
+      ['state C <<choice>>;', ';'],
+      ['hide empty description;', ';'],
+    ]) {
+      expect(await states(line), line).toContain(state);
+    }
+    expect(
+      (
+        await modelOf<{ states: { id: string }[] }>(
+          'stateDiagram-v2\n  state "Sea" as C;\n  C --> D',
+        )
+      ).states.map((s) => s.id),
+    ).toEqual(expect.arrayContaining(['C;', 'C']));
+    // A statement after the `;` is read as one, so no fix is offered there.
+    expect(await states('A --> B: x; C --> D: y')).toEqual(
+      expect.arrayContaining(['x', 'y', 'C', 'D', ';']),
+    );
+    expect(await states('A --> B: x#59; as is: y')).toContain('x; as is: y');
+    // Read as written, so the rule leaves them alone.
+    for (const line of [
+      'state "a; b" as A',
+      'state "a" as A : x; y',
+      'note right of A\n    x; y\n  end note',
+      'classDef hot fill:red;',
+      'class A hot;',
+      'style A fill:red; stroke:blue',
+      'direction LR;',
+      'accTitle: a; b',
+      'accDescr {\n    a; b\n  }',
+      'click A "u; v" "t"',
+      'A --> B %% x; y',
+      'A --> B # x; y',
+      '# A : x; y',
+      'A%% x; y',
+      'A --> B%% x : a; b',
+      'A --> [*]# x; y',
+      'A --> B:::hot;',
+    ]) {
+      const drawn = await states(line);
+      for (const stray of [';', 'y', 'b', 'B;']) {
+        expect(drawn, line).not.toContain(stray);
+      }
+    }
+  }, 60_000);
   it('ignores gantt excludes words other than weekends, day names and dates (gantt-ignored-exclude)', async () => {
     // "mermaid ignores `weekend` in this `excludes` list, so the schedule
     // runs through that day", and the fixed words take effect.

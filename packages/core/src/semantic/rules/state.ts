@@ -1,6 +1,13 @@
 import type { Block } from '../../extract.js';
 import { STATE_NOTE_TIGHT_COLON_RE } from '../../fix.js';
 import { ID_CHARS } from '../../id-chars.js';
+import {
+  type StateNoteState,
+  type StateSemicolon,
+  scanStateNote,
+  stateSemicolon,
+} from '../../state-semicolon.js';
+import { type AccDescrState, scanAccDescr } from '../helpers.js';
 import type { Rule, RuleFinding } from '../types.js';
 
 /**
@@ -213,6 +220,53 @@ export const stateTruncatedText: Rule = {
           message: `mermaid ends this state's text at the second \`:\`: it draws "${alias[1].trim()}" and drops \`${rest}\`. Write the colon as \`#58;\` to draw it.`,
           line: i + 1,
         });
+      }
+    }
+    return findings;
+  },
+};
+
+function semicolonMessage(slip: StateSemicolon): string {
+  switch (slip.kind) {
+    case 'end':
+      return 'mermaid does not end a statement at a `;`: it draws a state named `;` after this one. Remove the `;`, or write `#59;` to draw it in the text.';
+    case 'between':
+      return `mermaid does not end a statement at a \`;\`: it draws a state named \`${slip.state}\`. Remove the \`;\` and put each statement on its own line.`;
+    case 'text': {
+      const drawn = slip.drawn === '' ? 'nothing' : `"${slip.drawn}"`;
+      const write =
+        slip.entity === undefined
+          ? 'the semicolon as `#59;`'
+          : `\`&${slip.entity};\` as \`#${slip.entity};\``;
+      const split =
+        slip.fixed === undefined
+          ? ', or put the next statement on its own line'
+          : '';
+      return `mermaid ends this text at the \`;\`: it draws ${drawn} and reads \`${slip.rest}\` as new states. Write ${write} to draw it${split}.`;
+    }
+  }
+}
+
+/**
+ * A `;` where mermaid reads none: it ends a transition's, a state's or a
+ * one-line note's text, and the rest becomes states of its own; between
+ * statements it is part of a state's name. `--fix` writes the `;` of a text
+ * as `#59;`, unless a statement may follow it.
+ */
+export const stateSemicolonRule: Rule = {
+  id: 'state-semicolon',
+  appliesTo: isState,
+  evaluate: ({ lines }) => {
+    const findings: RuleFinding[] = [];
+    const description: AccDescrState = { open: false };
+    const note: StateNoteState = { open: false };
+    for (let i = 0; i < lines.length; i++) {
+      if (scanAccDescr(description, lines, i, false) !== null) continue;
+      if (lines[i].trimStart().startsWith('%%')) continue;
+      if (scanStateNote(note, lines[i])) continue;
+      const slip = stateSemicolon(lines[i]);
+      if (slip !== null) {
+        findings.push({ message: semicolonMessage(slip), line: i + 1 });
       }
     }
     return findings;

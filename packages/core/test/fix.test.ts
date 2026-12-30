@@ -582,6 +582,7 @@ describe('rule-backed fixes follow their rule', () => {
       'gantt-ignored-exclude',
       'keyword-case-ignored',
       'sequence-link-label-cut',
+      'state-semicolon',
       'state-truncated-text',
     ]);
   });
@@ -694,5 +695,74 @@ describe('rule-backed fixes read the type and the lines their rule reads', () =>
     );
     const folded = `${host('    stateDiagram-v2\n      note left of X:hi')}  chart@{ view: collapsed }\n`;
     expect(fixBlockBody(folded)).toBe(folded.replace('B -> C', 'B --> C'));
+  });
+});
+
+describe('state-semicolon fix', () => {
+  const fix = (line: string) =>
+    fixBlockBody(`stateDiagram-v2\n  A --> B\n  ${line}`)
+      .split('\n')
+      .slice(2)
+      .join('\n')
+      .trimStart();
+
+  it('writes the `;` in a text as `#59;`', () => {
+    for (const [from, to] of [
+      ['A --> B: x; y z', 'A --> B: x#59; y z'],
+      ['A : x; y', 'A : x#59; y'],
+      ['note right of A: x; y', 'note right of A: x#59; y'],
+      ['A --> B: a;b; c', 'A --> B: a#59;b#59; c'],
+      ['A --> B: a#59; b; c', 'A --> B: a#59; b#59; c'],
+      // A `:` after two words opens no statement.
+      ['A --> B: x; as is: y', 'A --> B: x#59; as is: y'],
+      // An HTML entity keeps its character.
+      ['A --> B: a &amp; b', 'A --> B: a #amp; b'],
+      ['A --> B: a &lt;b&gt;', 'A --> B: a #lt;b#gt;'],
+      // Both of the note's fixes.
+      ['note right of A:x; y', 'note right of A: x#59; y'],
+      ['A --> B: x; y\r', 'A --> B: x#59; y\r'],
+    ]) {
+      expect(fix(from), from).toBe(to);
+    }
+  });
+
+  it('leaves a `;` that ends a statement, and one before a statement or a comment', () => {
+    for (const line of [
+      'A --> B: ok;',
+      'A --> B;',
+      '[*] --> A; A --> B',
+      'A --> B: x; C --> D: y',
+      'A --> B: x; C --> D',
+      'A --> B: x; C : y',
+      'A --> B: x; class A hot',
+      'A --> B: x; }',
+      'A --> B: x; y %% z',
+      'A --> B: x; y; C : z',
+      // The text could not hold these colons.
+      'note right of A: x; as is: y',
+      'A --> B: x; as is:: y',
+      'A --> B: x; as is:',
+      'note right of A\n    x: y; z\n  end note',
+      'accDescr {\n    A : a; b\n  }',
+    ]) {
+      expect(fix(line), line).toBe(line);
+    }
+    // The one that ends the text stays, for the rule to report.
+    expect(fix('A --> B: x; y;')).toBe('A --> B: x#59; y;');
+  });
+
+  it('follows its rule', () => {
+    const body = 'stateDiagram-v2\n  A --> B: x; y';
+    const rules = resolveRules({ rules: { 'state-semicolon': 'off' } });
+    expect(fixBlockBody(body, { rules })).toBe(body);
+    expect(fixBlockBody(body, { errorsOnly: true })).toBe(
+      body.replace('x;', 'x#59;'),
+    );
+    const held =
+      'stateDiagram-v2\n  %% mermaid-lint-disable-next-line state-semicolon: meant\n  A --> B: x; y';
+    expect(fixBlockBody(held)).toBe(held);
+    expect(fixText(`# T\n\n\`\`\`mermaid\n${body}\n\`\`\`\n`)).toBe(
+      `# T\n\n\`\`\`mermaid\n${body.replace('x;', 'x#59;')}\n\`\`\`\n`,
+    );
   });
 });

@@ -19,7 +19,7 @@ none yet. Agentflow and Swimlane are flowchart syntax, so the
 | [Flowchart](https://mermaid.js.org/syntax/flowchart.html) | `flowchart` / `graph` | Stable | [9 rules](https://mermaidlint.com/rules/flowchart/) |
 | [Sequence diagram](https://mermaid.js.org/syntax/sequenceDiagram.html) | `sequenceDiagram` | Stable | [4 rules](https://mermaidlint.com/rules/sequence/) |
 | [Class diagram](https://mermaid.js.org/syntax/classDiagram.html) | `classDiagram` | Stable | [3 rules](https://mermaidlint.com/rules/class/) |
-| [State diagram](https://mermaid.js.org/syntax/stateDiagram.html) | `stateDiagram-v2` | Stable | [5 rules](https://mermaidlint.com/rules/state/) |
+| [State diagram](https://mermaid.js.org/syntax/stateDiagram.html) | `stateDiagram-v2` | Stable | [6 rules](https://mermaidlint.com/rules/state/) |
 | [Entity relationship diagram](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) | `erDiagram` | Stable | [3 rules](https://mermaidlint.com/rules/er/) |
 | [Pie chart](https://mermaid.js.org/syntax/pie.html) | `pie` | Stable | [3 rules](https://mermaidlint.com/rules/pie/) |
 | [Gantt chart](https://mermaid.js.org/syntax/gantt.html) | `gantt` | Stable | [5 rules](https://mermaidlint.com/rules/gantt/) |

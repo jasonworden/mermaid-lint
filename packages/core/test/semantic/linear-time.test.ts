@@ -178,6 +178,20 @@ const SLOW_LINES: SlowLine[] = [
     end: '!',
   },
   {
+    rules: ['state-semicolon'],
+    type: 'stateDiagram-v2',
+    start: 'A --> B: x',
+    run: '; ',
+    end: '!',
+  },
+  {
+    rules: ['state-semicolon'],
+    type: 'stateDiagram-v2',
+    start: 'A',
+    run: ' ',
+    end: ';',
+  },
+  {
     rules: ['sequence-link-label-cut'],
     type: 'sequenceDiagram',
     start: 'link A:',

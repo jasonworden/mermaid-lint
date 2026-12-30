@@ -65,7 +65,7 @@ It returns `{ ok, errors, warnings, diagramCount, diagrams, engine, formatted }`
   "warnings": [],
   "diagramCount": 1,
   "diagrams": [{ "type": "sequenceDiagram", "line": 1 }],
-  "engine": { "core": "0.88.0", "mermaid": "13.0.0" },
+  "engine": { "core": "0.89.0", "mermaid": "13.0.0" },
   "formatted": true
 }
 ```
@@ -121,7 +121,7 @@ Applies mermaid-lint's autofixer and returns the corrected text. It makes exactl
 - flowchart `->` arrows become `-->`;
 - a sequence message missing its colon gets one (`Alice->>Bob hello` becomes `Alice->>Bob: hello`);
 - a `mermaid` fence left open is closed at the end of the document;
-- the fixes of five semantic rules (`state-truncated-text`, `gantt-ignored-exclude`, `keyword-case-ignored`, `sequence-link-label-cut`, `block-stray-node`), each only where its rule would report: not where the config sets the rule `off`, and not on a line a suppression directive covers for it.
+- the fixes of six semantic rules (`state-truncated-text`, `state-semicolon`, `gantt-ignored-exclude`, `keyword-case-ignored`, `sequence-link-label-cut`, `block-stray-node`), each only where its rule would report: not where the config sets the rule `off`, and not on a line a suppression directive covers for it.
 
 `%%` comments and frontmatter are left alone. The first three are the errors `validate_mermaid` marks `fixable: true`; a rule-backed fix is reported with its rule's warning.
 
