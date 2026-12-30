@@ -128,6 +128,7 @@ import {
   stateDuplicateTransition,
   stateEmptyComposite,
   stateSelfTransition,
+  stateSemicolonRule,
   stateTruncatedText,
 } from './rules/state.js';
 import {
@@ -289,6 +290,7 @@ export const RULES: Rule[] = [
   classBareName,
   journeyExtraText,
   sankeyEmptyNode,
+  stateSemicolonRule,
 ];
 
 /** The rules that report something missing (see `Rule.absence`). */

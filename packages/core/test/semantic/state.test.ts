@@ -304,3 +304,146 @@ describe('state ids outside ASCII', () => {
     },
   );
 });
+
+describe('state-semicolon rule', () => {
+  const rule = 'state-semicolon';
+  const found = (line: string, type = 'stateDiagram-v2') =>
+    only(block(`${type}\n  A --> B\n  ${line}`, type), rule);
+
+  it('reports text cut at a `;` (error)', () => {
+    for (const line of [
+      'A --> B: ordinary error; retry same identity',
+      'A : ordinary error; retry same identity',
+      'note right of A: ordinary error; retry same identity',
+      'A:::hot --> B:::hot : ordinary error; retry same identity',
+      '[*] --> A: ordinary error; retry same identity',
+    ]) {
+      const w = found(line);
+      expect(
+        w.map((x) => [x.line, x.severity]),
+        line,
+      ).toEqual([[3, 'error']]);
+      expect(w[0].message, line).toBe(
+        'mermaid ends this text at the `;`: it draws "ordinary error" and reads `; retry same identity` as new states. Write the semicolon as `#59;` to draw it.',
+      );
+    }
+  });
+
+  it('offers a line of its own where a statement follows the `;`', () => {
+    expect(found('A --> B: x; C --> D: y')[0].message).toContain(
+      'Write the semicolon as `#59;` to draw it, or put the next statement on its own line.',
+    );
+  });
+
+  it('says what is left of a text that a `;` starts, or a tight note', () => {
+    expect(found('A --> B: ;x')[0].message).toContain('it draws nothing and');
+    expect(found('note right of A:xy; z')[0].message).toContain(
+      'it draws "y" and',
+    );
+  });
+
+  it('names the mermaid form of an HTML entity', () => {
+    expect(found('A --> B: a &amp; b')[0].message).toBe(
+      'mermaid ends this text at the `;`: it draws "a &amp" and reads `; b` as new states. Write `&amp;` as `#amp;` to draw it.',
+    );
+  });
+
+  it('reports a `;` that ends a text', () => {
+    for (const line of [
+      'A --> B: ok;',
+      'A : ok;  ',
+      'note left of A: ok;',
+      'A --> B: ok; %% why',
+    ]) {
+      const w = found(line);
+      expect(
+        w.map((x) => x.line),
+        line,
+      ).toEqual([3]);
+      expect(w[0].message, line).toBe(
+        'mermaid does not end a statement at a `;`: it draws a state named `;` after this one. Remove the `;`, or write `#59;` to draw it in the text.',
+      );
+    }
+  });
+
+  it('reports a `;` between statements, by the state it names', () => {
+    for (const [line, state] of [
+      ['[*] --> A; A --> B', 'A;'],
+      ['A --> B;', 'B;'],
+      ['A --> B ;', ';'],
+      ['A --> [*];', ';'],
+      ['A;', 'A;'],
+      ['state C <<choice>>;', ';'],
+      ['state "Sea" as C;', 'C;'],
+      ['hide empty description;', ';'],
+      ['B:::hot; A --> B;', 'B;'],
+    ]) {
+      const w = found(line);
+      expect(w, line).toHaveLength(1);
+      expect(w[0].message, line).toBe(
+        `mermaid does not end a statement at a \`;\`: it draws a state named \`${state}\`. Remove the \`;\` and put each statement on its own line.`,
+      );
+    }
+    expect(
+      ruleLines(
+        'stateDiagram-v2\n  state F {\n    A --> B\n  };',
+        'stateDiagram-v2',
+        rule,
+      ),
+    ).toEqual([4]);
+  });
+
+  it('leaves a `;` mermaid reads as written alone', () => {
+    for (const line of [
+      'A --> B: ordinary error#59; retry',
+      'A --> B: a #lt;b#gt; #amp; #35;1',
+      'state "a; b" as C',
+      'state "a" as C : x; y',
+      'note right of A\n    x: y; z\n  end note',
+      'note right of A:\n    x: y; z\n  end note',
+      'note right of A hello\n    x --> y; z\n  End Note',
+      'classDef hot fill:red;',
+      'classDef hot fill:red;stroke:blue',
+      'class A hot;',
+      'style A fill:red; stroke:blue',
+      'direction LR;',
+      'accTitle: a; b',
+      'accDescr: a; b',
+      'accDescr {\n    A : a; b\n  }',
+      'click A "u; v" "t"',
+      '%% A --> B: x; y',
+      'A --> B %% x; y',
+      'A --> B # x; y',
+      '# A : x; y',
+      'A%% x; y',
+      'A --> B%% x : a; b',
+      'A --> [*]# x; y',
+      'A --> B:::hot;',
+    ]) {
+      expect(found(line), line).toEqual([]);
+    }
+  });
+
+  it('reads on after a note or a description closes', () => {
+    expect(
+      ruleLines(
+        'stateDiagram-v2\n  note right of A\n    x; y\n  end note\n  accDescr {\n    a; b\n  }\n  A --> B: x; y',
+        'stateDiagram-v2',
+        rule,
+      ),
+    ).toEqual([8]);
+  });
+
+  it('reads stateDiagram, CRLF and ids in any script', () => {
+    expect(found('A --> B: x; y', 'stateDiagram')).toHaveLength(1);
+    const crlf = only(
+      block('stateDiagram-v2\r\n  A --> B: x; y\r\n', 'stateDiagram-v2'),
+      rule,
+    );
+    expect(crlf[0].message).toContain('reads `; y` as');
+    for (const name of SCRIPT_NAMES) {
+      expect(found(`${name} --> B: x; y`), name).toHaveLength(1);
+    }
+    expect(only(block('flowchart LR\n  A --> B; B --> C'), rule)).toEqual([]);
+  });
+});

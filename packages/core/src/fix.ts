@@ -20,6 +20,11 @@ import {
 } from './semantic/embedded.js';
 import { type AccDescrState, scanAccDescr } from './semantic/helpers.js';
 import {
+  type StateNoteState,
+  scanStateNote,
+  stateSemicolon,
+} from './state-semicolon.js';
+import {
   buildSuppressionIndex,
   type Directive,
   parseFileDirectives,
@@ -424,6 +429,11 @@ function fixStateNoteColon(line: string): string {
   return line.replace(STATE_NOTE_TIGHT_COLON_RE, '$1 $2$3');
 }
 
+function fixStateSemicolon(line: string): string {
+  const slip = stateSemicolon(line);
+  return slip?.kind === 'text' ? (slip.fixed ?? line) : line;
+}
+
 /**
  * A correction a semantic rule names. Unlike the syntax fixes above it fixes
  * a diagram mermaid draws, so it is applied only where its rule would report
@@ -440,13 +450,15 @@ interface RuleFix {
   readsComments?: boolean;
   /** Whether it leaves the text of an `accDescr { … }` block alone. */
   skipsDescription?: boolean;
+  /** Whether it leaves the text of a state's `note … end note` alone. */
+  skipsStateNote?: boolean;
 }
 
 /**
  * Each rule-backed fix, with the very recognizer its rule reports with
  * (`readBlockLine`, `sequenceLinkSlip`, `STATE_NOTE_TIGHT_COLON_RE`,
- * `GANTT_EXCLUDES_RE`, `caseSlips`), so a fix never touches a line its rule
- * does not report.
+ * `stateSemicolon`, `GANTT_EXCLUDES_RE`, `caseSlips`), so a fix never touches
+ * a line its rule does not report.
  */
 const RULE_FIXES: readonly RuleFix[] = [
   {
@@ -464,6 +476,13 @@ const RULE_FIXES: readonly RuleFix[] = [
     rule: 'state-truncated-text',
     appliesTo: (type) => type === 'stateDiagram' || type === 'stateDiagram-v2',
     fixLine: fixStateNoteColon,
+  },
+  {
+    rule: 'state-semicolon',
+    appliesTo: (type) => type === 'stateDiagram' || type === 'stateDiagram-v2',
+    fixLine: fixStateSemicolon,
+    skipsDescription: true,
+    skipsStateNote: true,
   },
   {
     rule: 'gantt-ignored-exclude',
@@ -567,14 +586,19 @@ function applyRuleFixes(
   const frontmatter = locateFrontmatter([...lines]);
   const bodyStart = frontmatter ? frontmatter.end + 1 : 0;
   const acc: AccDescrState = { open: false };
+  const note: StateNoteState = { open: false };
+  const readsNotes = fixes.some((f) => f.skipsStateNote);
   return lines.map((line, i) => {
     if (i < bodyStart) return line;
     const description = scanAccDescr(acc, body, i, false) !== null;
     const comment = line.trimStart().startsWith('%%');
+    const inNote =
+      readsNotes && !description && !comment && scanStateNote(note, line);
     let out = line;
     for (const fix of fixes) {
       if (comment && !fix.readsComments) continue;
       if (description && fix.skipsDescription) continue;
+      if (inNote && fix.skipsStateNote) continue;
       const next = fix.fixLine(out, type);
       if (next !== out && !suppressed(fix.rule, i + 1)) out = next;
     }
@@ -749,10 +773,10 @@ function fixMmd(src: string, ctx: FixContext): string {
  * stabilizes (max 10 passes). The syntax fixes — normalizing flowchart arrows
  * (`->` to `-->`) and inserting missing sequence-message colons — always
  * apply (unless `opts.syntax` is false). The rule-backed fixes — a blank
- * after a state note's `:`, a gantt `excludes` word mermaid ignores that can
- * mean one day only, a word mermaid reads in one case only, a sequence
- * `link`'s missing `@` ({@link
- * FIXABLE_RULE_IDS}) — apply only where their
+ * after a state note's `:`, a `;` in a state diagram's text written `#59;`,
+ * a gantt `excludes` word mermaid ignores that can mean one day only, a word
+ * mermaid reads in one case only, a sequence `link`'s missing `@`
+ * ({@link FIXABLE_RULE_IDS}) — apply only where their
  * rule would report the line: the rule is not `off` in `opts.rules` (the
  * default rule set when omitted), and no directive
  * suppresses it there. `%%` comments and a leading YAML frontmatter block are

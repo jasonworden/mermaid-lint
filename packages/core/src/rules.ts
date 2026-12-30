@@ -86,6 +86,7 @@ export type RuleId =
   | 'state-empty-composite'
   | 'state-self-transition'
   | 'state-truncated-text'
+  | 'state-semicolon'
   | 'er-duplicate-attribute'
   | 'er-duplicate-entity'
   | 'er-standalone-entity'
@@ -959,6 +960,12 @@ export const RULE_METADATA = {
     defaultSeverity: 'error',
     description:
       'Text mermaid cuts from a state diagram: the first character of `note left of A:text` (no blank after the `:`; `--fix` adds one), or what follows a second `:` in `state "d" as A : x : y`',
+    docsScope: 'stateDiagram',
+  },
+  'state-semicolon': {
+    defaultSeverity: 'error',
+    description:
+      'A `;` in a state diagram. It ends the text of a transition, a state or a one-line note, and the words after it are drawn as states (`--fix` writes it as `#59;`); between statements it is drawn as part of a state',
     docsScope: 'stateDiagram',
   },
   'er-duplicate-attribute': {

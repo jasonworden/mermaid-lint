@@ -56,4 +56,14 @@ export const stateExamples = {
     Pending --> Paid
     note right of Pending: awaiting card`,
   },
+  'state-semicolon': {
+    incorrect: `stateDiagram-v2
+    [*] --> Pending
+    Pending --> Paid: card accepted; receipt sent
+    Paid --> [*]`,
+    correct: `stateDiagram-v2
+    [*] --> Pending
+    Pending --> Paid: card accepted#59; receipt sent
+    Paid --> [*]`,
+  },
 } satisfies Partial<Record<RuleId, RuleExample>>;

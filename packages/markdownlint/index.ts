@@ -390,6 +390,8 @@ const RULE_DESCRIPTIONS: Record<RuleId, string> = {
   'state-self-transition': 'Mermaid: a state has a transition to itself',
   'state-truncated-text':
     'Mermaid: mermaid cuts text from a state note or a described state',
+  'state-semicolon':
+    'Mermaid: a `;` in a state diagram cuts a text or is drawn as a state',
   'er-duplicate-attribute':
     'Mermaid: an entity declares a duplicate attribute name',
   'er-duplicate-entity':

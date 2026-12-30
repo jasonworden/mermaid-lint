@@ -89,16 +89,17 @@ It applies the same meaning-preserving corrections as the CLI's `--fix`:
 
 - normalize flowchart/graph arrows (`->` → `-->`)
 - insert a missing sequence-message colon (`A->>B msg` → `A->>B: msg`)
-- put a space after a state note's `:`, rewrite a gantt `excludes` word
+- put a space after a state note's `:`, write a `;` in a state diagram's text
+  as `#59;`, rewrite a gantt `excludes` word
   mermaid ignores, rewrite a keyword's case, put the `@` into a sequence
   `link`, and move a block diagram's pipe label inside its edge: the fixes of
-  `state-truncated-text`, `gantt-ignored-exclude`, `keyword-case-ignored`,
+  `state-truncated-text`, `state-semicolon`, `gantt-ignored-exclude`, `keyword-case-ignored`,
   `sequence-link-label-cut` and `block-stray-node`
 
 The first two always apply. Each of the others applies only where the rule
 reports its finding with the same options: the rule is not `off` in `rules`,
 a warning needs `strict: true` (without it only errors are reported, so only
-`state-truncated-text`'s fix applies), and no suppression directive covers
+the fixes of `state-truncated-text` and `state-semicolon` apply), and no suppression directive covers
 the line. Other semantic findings (self-loops, duplicate ids, …) are reported
 but never auto-changed. List-indented fences are a no-op (textlint de-indents the block
 body, so it can't be matched back to source) — use

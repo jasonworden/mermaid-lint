@@ -867,6 +867,7 @@ describe('the rules and fixes for dropped or misread text on long lines', () => 
         'unclosed-acc-descr',
         'trailing-comment-drawn',
         'state-truncated-text',
+        'state-semicolon',
         'gantt-ignored-exclude',
         'keyword-case-ignored',
         'sequence-link-label-cut',

@@ -92,15 +92,16 @@ a block's line count. Run `mermaid-lint fmt` to lay the diagram out.
 remark has no lint-fixer API, so fixing is a **separate transformer**,
 `remarkMermaidFix`, rather than part of the lint rule. It mechanically corrects
 Mermaid blocks — normalizing flowchart/graph arrows (`->` → `-->`) and inserting
-missing sequence-message colons, always, plus the fixes of five semantic rules
-(`state-truncated-text`, `gantt-ignored-exclude`, `keyword-case-ignored`,
-`sequence-link-label-cut`, `block-stray-node`), the same set `mermaid-lint --fix` applies — and
+missing sequence-message colons, always, plus the fixes of six semantic rules
+(`state-truncated-text`, `state-semicolon`, `gantt-ignored-exclude`,
+`keyword-case-ignored`, `sequence-link-label-cut`, `block-stray-node`), the same set `mermaid-lint --fix` applies — and
 never changes diagram meaning.
 
 Each rule-backed fix applies only where the lint rule would report it, so pass
 the transformer the lint rule's `strict` and `rules`: the rule must
 not be `off`, a warning needs `strict: true` (without it the lint rule reports
-only errors, so only `state-truncated-text`'s fix applies), and a suppression
+only errors, so only the fixes of `state-truncated-text` and
+`state-semicolon` apply), and a suppression
 directive covering the line holds the fix back too.
 
 ```js

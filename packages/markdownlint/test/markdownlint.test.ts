@@ -464,6 +464,11 @@ describe('@mermaid-lint/markdownlint — autofix (--fix)', () => {
       '```mermaid\nsequenceDiagram\n  participant A\n  link A: Docs @ https://x.io\n```\n',
     ],
     [
+      'state-semicolon',
+      '```mermaid\nstateDiagram-v2\n  A --> B: failed; retry\n```\n',
+      '```mermaid\nstateDiagram-v2\n  A --> B: failed#59; retry\n```\n',
+    ],
+    [
       'state-truncated-text',
       '```mermaid\nstateDiagram-v2\n  A --> B\n  note left of A:hello\n```\n',
       '```mermaid\nstateDiagram-v2\n  A --> B\n  note left of A: hello\n```\n',

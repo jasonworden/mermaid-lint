@@ -371,6 +371,10 @@ is never cached.
 - Insert missing sequence-message colons.
 - Put a space after the `:` of a state note mermaid would cut
   (`note left of A:text`, [`state-truncated-text`](semantic-rules.md)).
+- Write a `;` in a state diagram's text as `#59;`, where mermaid would cut the
+  text and draw the rest as states (`A --> B: x; y`,
+  [`state-semicolon`](semantic-rules.md)). A `;` that ends a statement, or has
+  a statement after it, is reported and left alone.
 - Rewrite a gantt `excludes` word mermaid ignores that can mean one day only
   (`weekend`, `sat`, `sundays`; [`gantt-ignored-exclude`](semantic-rules.md)).
 - Rewrite the case of a word mermaid reads in one case only (`%%{INIT:`,
@@ -384,7 +388,7 @@ is never cached.
 - Close unclosed Markdown code fences when the CLI owns the file rewrite.
 
 The arrows, colons and fences are syntax fixes and always apply. The other
-five correct a semantic rule's finding, so each follows that rule: it applies
+six correct a semantic rule's finding, so each follows that rule: it applies
 only where the rule would report the line, never where the rule is `off` in
 your config (or `--no-semantic` / `semantic: false` turns every rule off), and
 never on a line a suppression directive covers for that rule. Other semantic

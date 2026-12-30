@@ -257,13 +257,16 @@ It applies the same meaning-preserving corrections as the CLI's `--fix`.
 - normalize flowchart/graph arrows (`->` → `-->`)
 - insert a missing sequence-message colon (`A->>B msg` → `A->>B: msg`)
 
-Five semantic rules offer a fix on their own finding, so each applies only
+Six semantic rules offer a fix on their own finding, so each applies only
 when that rule is registered and enabled, and never on a line a suppression
 directive covers for it:
 
 - `mermaid-state-truncated-text`: put a space after a state note's `:`
   (`note left of A:text` → `note left of A: text`), which mermaid would
   otherwise cut
+- `mermaid-state-semicolon`: write a `;` in a state diagram's text as `#59;`
+  (`A --> B: x; y` → `A --> B: x#59; y`), which mermaid would otherwise cut
+  there
 - `mermaid-gantt-ignored-exclude`: rewrite a gantt `excludes` word mermaid
   ignores that can mean one day only (`excludes weekend` → `excludes weekends`,
   `sat` → `saturday`)
