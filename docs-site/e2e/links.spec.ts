@@ -15,11 +15,11 @@ async function open(page: Page, path: string, theme: 'light' | 'dark') {
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }
 
-/** --ml-color-link as the browser computes it. */
+/** The accent as the browser computes it. */
 const linkColor = (page: Page) =>
   page.evaluate(() => {
     const probe = document.createElement('i');
-    probe.style.color = 'var(--ml-color-link)';
+    probe.style.color = 'var(--sl-color-text-accent)';
     document.body.append(probe);
     const { color } = getComputedStyle(probe);
     probe.remove();
@@ -28,7 +28,7 @@ const linkColor = (page: Page) =>
 
 for (const theme of ['dark', 'light'] as const) {
   test.describe(`${theme} theme`, () => {
-    test('a link in text is in the text color, and its underline turns pink', async ({
+    test('a link in text is in the text color, and its underline turns green', async ({
       page,
     }) => {
       await open(page, '/docs/cli/', theme);
@@ -51,7 +51,7 @@ for (const theme of ['dark', 'light'] as const) {
       ).toBeGreaterThanOrEqual(3);
     });
 
-    test("a post card's title turns pink, with no underline", async ({
+    test("a post card's title turns green, with no underline", async ({
       page,
     }) => {
       await open(page, '/', theme);
@@ -62,6 +62,21 @@ for (const theme of ['dark', 'light'] as const) {
         await expect(title).toHaveCSS('text-decoration-line', 'none');
         expect(await contrastOf(title, 'color')).toBeGreaterThanOrEqual(4.5);
       }
+    });
+
+    test('a sidebar link turns green, and it and the current one can be read', async ({
+      page,
+    }) => {
+      await open(page, '/docs/cli/', theme);
+      const list = page.locator('.sidebar-content .top-level');
+      const current = list.locator('a[aria-current="page"]');
+      expect(await contrastOf(current, 'color')).toBeGreaterThanOrEqual(4.5);
+      const link = list.getByRole('link', { name: 'Diagram types' });
+      const green = await linkColor(page);
+      await expect(link).not.toHaveCSS('color', green);
+      await link.hover();
+      await expect(link).toHaveCSS('color', green);
+      expect(await contrastOf(link, 'color')).toBeGreaterThanOrEqual(4.5);
     });
 
     test("the demo's line numbers can be read", async ({ page }) => {

@@ -35,7 +35,7 @@ const sidebar: StarlightRouteData['sidebar'] = [
   <Story title="In text">
     <p slot="note">
       In a sentence, a card’s text or a short list: the text’s color with a thin underline, which
-      turns pink and thicker under the pointer. Always underlined, because its color does not mark it.
+      turns green and thicker under the pointer. Always underlined, because its color does not mark it.
     </p>
     <div class="sl-markdown-content">
       <p>
@@ -48,9 +48,10 @@ const sidebar: StarlightRouteData['sidebar'] = [
 
   <Story title="Title links">
     <p slot="note">
-      In a list of pages or posts, where every item is a link: ink, then pink under the pointer or with
-      focus, and never underlined. So each needs another sign that it is a link, such as an arrow or a
-      card around it. In a <a href="#post-cards">card</a>, the border turns pink too.
+      In a list of pages or posts, where every item is a link: ink, then green with an underline
+      under the pointer or with focus. With no underline at rest, each needs another sign that it is a
+      link, such as an arrow or a card around it. In a <a href="#post-cards">card</a>, the border turns
+      green instead of the underline.
     </p>
     <ul class="sample-title-links" role="list">
       <li><a href="/docs/cli/">CLI</a></li>
@@ -61,7 +62,7 @@ const sidebar: StarlightRouteData['sidebar'] = [
 
   <Story title="Onward links">
     <p slot="note">
-      One link beside a section’s heading: the text’s color, semibold, with an arrow. This one is
+      One link beside a section’s heading: the text’s color, semibold, with an arrow, then as a title link. This one is
       from <a href="#post-cards">Post cards</a>.
     </p>
     <a class="sample-onward" href="https://jasonworden.com/blog/" target="_blank" rel="noopener"
@@ -71,7 +72,7 @@ const sidebar: StarlightRouteData['sidebar'] = [
 
   <Story title="Navigation links">
     <p slot="note">
-      In the header, sidebar and footers, and under a page’s title: gray at rest, and ink or pink under the pointer, some with
+      In the header, sidebar and footers, and under a page’s title: gray at rest, and ink or green under the pointer, some with
       a tint. Playground alone is accent. The header’s links are buttons on a phone, in its menu.
     </p>
     <div class="sample-stack">
@@ -94,7 +95,7 @@ const sidebar: StarlightRouteData['sidebar'] = [
 
   <Story title="Back to top">
     <p slot="note">
-      A round arrow in a pink ring, which fills under the pointer. It is in the corner of a docs
+      A round arrow in a gray ring, which fills with green under the pointer. It is in the corner of a docs
       page once the page’s title is out of view.
     </p>
     <RoundArrow label="Back to top, example" />

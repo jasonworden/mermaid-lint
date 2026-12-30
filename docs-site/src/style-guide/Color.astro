@@ -13,21 +13,14 @@ const raised = '--sl-color-bg-nav';
 
 const roles: PaletteGroup[] = [
   {
-    title: 'Links and what is selected',
+    title: 'Accent',
     colors: [
-      {
-        name: 'Link',
-        token: '--ml-color-link',
-        as: 'text',
-        level: 'AA',
-        use: 'What a link takes under the pointer or with keyboard focus, and its focus ring.',
-      },
       {
         name: 'Accent',
         token: '--sl-color-text-accent',
         on: '--sl-color-text-invert',
         level: 'AA',
-        use: 'The selected tab or row, the main button’s fill under its label, and the header’s Playground.',
+        use: 'What is selected, the main button’s fill under its label, the header’s Playground, and a link under the pointer or with keyboard focus.',
       },
     ],
   },
@@ -39,7 +32,7 @@ const roles: PaletteGroup[] = [
         token: '--sl-color-white',
         as: 'text',
         level: 'AA',
-        use: 'Headings, and a link’s title where the accent would be too much.',
+        use: 'Headings, and a link’s title at rest.',
       },
       {
         name: 'Text',
@@ -123,7 +116,7 @@ const footer: PaletteGroup[] = [
         token: '--footer-ink',
         as: 'text',
         level: 'AA',
-        use: 'Names and links.',
+        use: 'Names and links, and the path to the link under the pointer.',
       },
       {
         name: 'Quiet',
@@ -140,18 +133,11 @@ const footer: PaletteGroup[] = [
         use: 'The trees and their labels.',
       },
       {
-        name: 'Lit line',
-        token: '--footer-pink',
-        as: 'text',
-        level: 'Graphics',
-        use: 'The path to the link under the pointer, and the ring around one with keyboard focus.',
-      },
-      {
         name: 'Lit link',
         token: '--footer-lit',
         as: 'text',
         level: 'AA',
-        use: 'The text of the link under the pointer.',
+        use: 'The text of the link under the pointer, and the ring around one with keyboard focus.',
       },
       { name: 'Water', token: water, use: 'The ground, at its surface.' },
     ],
@@ -163,17 +149,17 @@ const footer: PaletteGroup[] = [
   <Story title="Color rules" plain>
     <ul class="sample-rules" role="list">
       <li>
-        <h4>Pink means “you can click this”</h4>
+        <h4>One accent, and it is green</h4>
         <p>
-          In both themes. A link is in ink or the text’s color at rest, and pink shows under the
-          pointer or with focus.
+          In both themes. It marks what is selected, the main action, and the link under the pointer or
+          with focus.
         </p>
       </li>
       <li>
-        <h4>The accent is structure</h4>
+        <h4>Everything else is neutral</h4>
         <p>
-          Mint on dark and rose on light. It says what is selected and which button is the main one. On
-          light it is the same rose as the link color, so check a choice between the two on dark.
+          Links at rest too. Red, orange and green text in results means an error, a warning and a pass,
+          and pink is only for the logo and illustrations.
         </p>
       </li>
       <li>
@@ -181,8 +167,8 @@ const footer: PaletteGroup[] = [
         <p>Each color is readable on its own ground only.</p>
       </li>
       <li>
-        <h4>Never set text in the accent if it is neither a button nor selected</h4>
-        <p>The wordmark’s “lint” is the one exception.</p>
+        <h4>Never set other text in the accent</h4>
+        <p>The wordmark’s “lint” has a color of its own, the brand’s.</p>
       </li>
     </ul>
   </Story>

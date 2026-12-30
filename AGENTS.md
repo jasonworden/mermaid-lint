@@ -717,8 +717,9 @@ Workflow rules:
 ([brand/README.md](brand/README.md)). `pnpm brand` (`scripts/brand.mjs`)
 writes them, and the docs site's share card, from
 `packages/core/assets/favicon.svg`, which stays the one drawing of the mark.
-After changing the mark or the site's accent colors, run it and commit the
-result; `scripts/brand.test.mjs` fails until you do.
+After changing the mark or the wordmark's colors (`--ml-color-wordmark` in the
+site's `site.css`), run it and commit the result; `scripts/brand.test.mjs`
+fails until you do.
 
 - **Copies outside this repo.** mermaid-lint keeps its own brand, apart from
   the merfolk-js org's. merfolk-js/brand copies two things from here for its

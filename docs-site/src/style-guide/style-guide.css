@@ -8,7 +8,7 @@
 
 /* The rest are Starlight's, which the kit takes by itself. */
 .sg-theme {
-  --sg-accent: var(--ml-color-link);
+  --sg-accent: var(--sl-color-text-accent);
   --sg-font-heading: var(--ml-font-display);
   --sg-band-handle: block;
 }
@@ -78,14 +78,14 @@
 
 :is(.sample-home, .sample-end a):focus-visible {
   border-radius: 0.25rem;
-  outline: 2px solid var(--ml-color-link);
+  outline: 2px solid var(--sl-color-text-accent);
   outline-offset: 2px;
-  color: var(--ml-color-link);
+  color: var(--sl-color-text-accent);
 }
 
 @media (hover: hover) {
   :is(.sample-home, .sample-end a):hover {
-    color: var(--ml-color-link);
+    color: var(--sl-color-text-accent);
   }
 }
 
@@ -109,13 +109,13 @@
 }
 
 :is(.sample-lede, .sg-note, .sample-rules) a:focus-visible {
-  outline: 2px solid var(--ml-color-link);
+  outline: 2px solid var(--sl-color-text-accent);
   outline-offset: 2px;
 }
 
 @media (hover: hover) {
   :is(.sample-lede, .sg-note, .sample-rules) a:hover {
-    text-decoration-color: var(--ml-color-link);
+    text-decoration-color: var(--sl-color-text-accent);
     text-decoration-thickness: 2px;
   }
 }
@@ -224,14 +224,18 @@
 }
 
 :is(.sample-title-links a, .sample-onward):focus-visible {
-  outline: 2px solid var(--ml-color-link);
+  outline: 2px solid var(--sl-color-text-accent);
   outline-offset: 2px;
-  color: var(--ml-color-link);
+  color: var(--sl-color-text-accent);
+  text-decoration: underline 2px;
+  text-underline-offset: 0.18em;
 }
 
 @media (hover: hover) {
   :is(.sample-title-links a, .sample-onward):hover {
-    color: var(--ml-color-link);
+    color: var(--sl-color-text-accent);
+    text-decoration: underline 2px;
+    text-underline-offset: 0.18em;
   }
 }
 
