@@ -27,7 +27,7 @@ export const MARK = {
 
 /**
  * The colors around the mark, per ground. `accent` is "lint" in the wordmark:
- * the docs site's text accent (docs-site/src/styles/site.css). The rest are
+ * --ml-color-wordmark in docs-site/src/styles/site.css. The rest are
  * the merfolk-js family's grays, which the share card has always used.
  */
 export const GROUNDS = {

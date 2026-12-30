@@ -137,7 +137,7 @@ const external = announcement ? /^https?:/.test(announcement.link) : false;
     text-decoration: none;
   }
   .announcement:hover {
-    border-color: var(--ml-color-link);
+    border-color: var(--sl-color-text-accent);
   }
   .announcement .label {
     flex: none;
@@ -149,7 +149,7 @@ const external = announcement ? /^https?:/.test(announcement.link) : false;
     font-weight: 600;
   }
   .announcement:is(:hover, :focus-visible) .arrow {
-    color: var(--ml-color-link);
+    color: var(--sl-color-text-accent);
   }
   @media (prefers-reduced-motion: no-preference) {
     .announcement .arrow {

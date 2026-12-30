@@ -43,13 +43,13 @@ describe('brand colors', () => {
     expect(used).toEqual(new Set(Object.values(MARK)));
   });
 
-  it('give "lint" the docs site\'s text accent and the hyphen its edge color', () => {
+  it('give "lint" the docs site\'s wordmark color and the hyphen its edge color', () => {
     const css = text('docs-site/src/styles/site.css');
-    const accentHigh = (block) =>
-      block.match(/--sl-color-accent-high: (#[0-9a-f]{6})/)[1];
-    const [dark, light] = css.split(':root[data-theme="light"]');
-    expect(GROUNDS.dark.accent).toBe(accentHigh(dark));
-    expect(GROUNDS.light.accent).toBe(accentHigh(light));
+    const wordmark = (block) =>
+      block.match(/--ml-color-wordmark: (#[0-9a-f]{6})/)[1];
+    const [dark, light] = css.match(/--ml-color-wordmark: #[0-9a-f]{6}/g);
+    expect(GROUNDS.dark.accent).toBe(wordmark(dark));
+    expect(GROUNDS.light.accent).toBe(wordmark(light));
     expect(text('docs-site/src/components/Wordmark.astro')).toContain(
       `background: ${MARK.amber};`,
     );

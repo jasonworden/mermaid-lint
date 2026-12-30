@@ -4,9 +4,10 @@
   --ml-font-display: "Fredoka Variable", var(--__sl-font);
 }
 
-/* Starlight's accent is the diagram palette's accent (astro-mermaid-kit's
-   rose-teal preset, src/mermaid-options.ts): the
-   pink one in light mode, the green one in dark mode. */
+/* The one accent: green in both themes. It is what is selected, the main
+   button, and a link under the pointer or keyboard focus (DESIGN.md). The dark
+   one is the diagram palette's (rose-teal, src/mermaid-options.ts), whose light
+   accent is rose. */
 :root {
   --sl-color-accent-low: #17352b;
   --sl-color-accent: #5dc49b;
@@ -14,22 +15,20 @@
 }
 
 :root[data-theme="light"] {
-  --sl-color-accent-low: #fbe4ea;
-  --sl-color-accent: #c24c66;
-  /* The palette's darker accent: #c24c66 is only 4.1:1 on white, and Starlight
-     colors light-mode links with the accent. */
-  --sl-color-accent-high: #b3405f;
+  --sl-color-accent-low: #dcf2ed;
+  --sl-color-accent: #0b7d70;
+  /* For text: #0b7d70 is only 4.1:1 on the tint of the sidebar's current row. */
+  --sl-color-accent-high: #096b60;
   --sl-color-text-accent: var(--sl-color-accent-high);
 }
 
-/* What a link takes under the pointer or keyboard focus: pink in both themes,
-   where the accent is green in the dark one. The dark pink is the footers'
-   (footer.css). At least 5:1 on the page and on a raised panel. */
+/* "lint" in the wordmark: the brand's color (../brand/README.md), not the
+   accent, though the dark one is the same green. scripts/brand.mjs has both. */
 :root {
-  --ml-color-link: #f2789f;
+  --ml-color-wordmark: #8fd9bc;
 }
 :root[data-theme="light"] {
-  --ml-color-link: var(--sl-color-text-accent);
+  --ml-color-wordmark: #b3405f;
 }
 
 /* The lines that join the site's parts in the footers and the style guide's
@@ -65,8 +64,8 @@
   --ml-color-control: var(--sl-color-gray-4);
 }
 
-/* Links in text keep the text's color, with a thin underline that turns pink
-   and thicker under the pointer, as on jasonworden.com. Starlight's rules sit
+/* Links in text keep the text's color, with a thin underline that turns
+   green and thicker under the pointer, as on jasonworden.com. Starlight's rules sit
    in a cascade layer, so these win without raising specificity; a component's
    scoped styles still win over these. */
 .sl-markdown-content
@@ -79,7 +78,7 @@
 .sl-markdown-content
   a:where(:not(.sl-anchor-link, .not-content, .not-content *)):focus-visible,
 .playground .note a:focus-visible {
-  outline: 2px solid var(--ml-color-link);
+  outline: 2px solid var(--sl-color-text-accent);
   outline-offset: 2px;
 }
 @media (hover: hover) {
@@ -87,14 +86,14 @@
     a:where(:not(.sl-anchor-link, .not-content, .not-content *)):hover,
   .playground .note a:hover {
     color: inherit;
-    text-decoration-color: var(--ml-color-link);
+    text-decoration-color: var(--sl-color-text-accent);
     text-decoration-thickness: 2px;
   }
 }
 
 /* A wide table is a tab stop (scrollable-tables.ts). */
 .sl-markdown-content table:focus-visible {
-  outline: 2px solid var(--ml-color-link);
+  outline: 2px solid var(--sl-color-text-accent);
   outline-offset: 2px;
 }
 
@@ -159,13 +158,13 @@ pre.mermaid svg {
   display: block;
 }
 /* The caption under each diagram, in Starlight's muted gray rather than the
-   palette's line color; a link in it turns pink on hover. `p.` to
+   palette's line color; a link in it turns green on hover. `p.` to
    match the kit's selector. */
 p.mermaid-caption {
   color: var(--sl-color-gray-3);
 }
 .mermaid-caption a:hover {
-  color: var(--ml-color-link);
+  color: var(--sl-color-text-accent);
 }
 .mermaid-caption code {
   border-color: var(--sl-color-gray-3);
@@ -520,8 +519,15 @@ h1#_top {
 .sidebar-content .top-level > li > details > summary:hover {
   background-color: var(--sl-color-bg);
 }
-.sidebar-content .top-level > li > details > summary:hover :is(.large, .caret) {
-  color: var(--ml-color-link);
+.sidebar-content .top-level summary:focus-visible :is(.large, .caret),
+.sidebar-content .top-level a:focus-visible {
+  color: var(--sl-color-text-accent);
+}
+@media (hover: hover) {
+  .sidebar-content .top-level summary:hover :is(.large, .caret),
+  .sidebar-content .top-level a:hover {
+    color: var(--sl-color-text-accent);
+  }
 }
 .sidebar-content .top-level > li > details > ul {
   padding-block: 0 0.75rem;
@@ -1152,7 +1158,7 @@ site-search .search-close {
   }
 }
 site-search .search-close:focus-visible {
-  outline: 2px solid var(--ml-color-link);
+  outline: 2px solid var(--sl-color-text-accent);
 }
 site-search .search-keys svg {
   width: 0.875rem;
@@ -1391,8 +1397,8 @@ mobile-starlight-toc details[open] .caret {
   transform: rotateZ(-90deg);
 }
 
-/* Round arrow (RoundArrow.astro): a pink ring with an arrow in it, filled under
-   the pointer. The ring grows and the button doesn't, so what is clicked stays
+/* Round arrow (RoundArrow.astro): a gray ring with an arrow in it, filled with
+   the accent under the pointer. The ring grows and the button doesn't, so what is clicked stays
    put. It has the page's color behind it, to be read over text. */
 .round-arrow {
   position: relative;
@@ -1404,14 +1410,14 @@ mobile-starlight-toc details[open] .caret {
   border: 0;
   border-radius: 50%;
   background: none;
-  color: var(--ml-color-link);
+  color: var(--sl-color-white);
   cursor: pointer;
 }
 .round-arrow::before {
   content: "";
   position: absolute;
   inset: 0;
-  border: 2.5px solid var(--ml-color-link);
+  border: 2.5px solid var(--ml-color-control);
   border-radius: 50%;
   background: var(--sl-color-bg);
 }
@@ -1421,7 +1427,7 @@ mobile-starlight-toc details[open] .caret {
   height: 1.375rem;
 }
 .round-arrow:focus-visible {
-  outline: 2px solid var(--ml-color-link);
+  outline: 2px solid var(--sl-color-text-accent);
   outline-offset: 0.375rem; /* clear of the ring, which grows */
 }
 .round-arrow:focus-visible,
@@ -1430,14 +1436,16 @@ mobile-starlight-toc details[open] .caret {
 }
 .round-arrow:focus-visible::before,
 .round-arrow:active::before {
-  background: var(--ml-color-link);
+  border-color: var(--sl-color-text-accent);
+  background: var(--sl-color-text-accent);
 }
 @media (hover: hover) {
   .round-arrow:hover {
     color: var(--sl-color-bg);
   }
   .round-arrow:hover::before {
-    background: var(--ml-color-link);
+    border-color: var(--sl-color-text-accent);
+    background: var(--sl-color-text-accent);
     scale: 1.1;
   }
 }

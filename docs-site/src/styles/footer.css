@@ -11,8 +11,8 @@
      li::after            the trunk past this row, over that one and on to the
                           next
      .footer-lit          all of the way to the link, from the top of the tree,
-                          in pink. It's one shape over the green ones, so that
-                          it fades in and out as one
+                          in the ink. It's one shape over the green ones, so
+                          that it fades in and out as one
      .footer-role::before the arrowhead, on the credits only
      a::before            nothing to see: it makes the branch part of the link
 
@@ -33,13 +33,12 @@
 
 .site-footer {
   /* Its own colors, whatever the page's theme: Starlight's change with it.
-     The lines are the dark theme's accent (site.css); --footer-lit is a
-     lighter pink, for a link under the pointer. */
+     The lines are the dark theme's --ml-color-tree (site.css), and
+     --footer-lit, for a link under the pointer, is its accent. */
   --footer-ink: #e8e9ee;
   --footer-muted: #a3a8b5;
   --footer-line: #5dc49b;
-  --footer-pink: #f2789f;
-  --footer-lit: #f9a8c2;
+  --footer-lit: #8fd9bc;
   /* The water, from its surface down, and the names in merfolk-js's logo on a
      dark ground. */
   --water-surface: #133832;
@@ -312,7 +311,7 @@
   text-decoration: none;
 }
 :is(.site-footer, .site-credits) :focus-visible {
-  outline: 2px solid var(--footer-pink);
+  outline: 2px solid var(--footer-lit);
   outline-offset: 4px;
 }
 
@@ -332,7 +331,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  /* Cuts each pink path at the top of the trunk, and nothing at the other sides. */
+  /* Cuts each lit path at the top of the trunk, and nothing at the other sides. */
   clip-path: inset(var(--cut) -100vw -100vh);
 }
 .footer-tree > li {
@@ -366,7 +365,9 @@
 .footer-lit {
   z-index: 1;
   height: 100rem;
-  border-color: var(--footer-pink);
+  border-color: var(
+    --footer-ink
+  ); /* a green would not show over the green lines */
   opacity: 0;
   pointer-events: none;
 }
@@ -613,9 +614,8 @@ svg.footer-name,
   }
 }
 
-/* Hover and focus: a link turns pink, and so does the line to it, from the top of the trunk.
-   The text takes the lighter pink, which reads better near the surface. Not on touch screens, which
-   keep the last link tapped hovered. */
+/* Hover and focus: a link turns the accent's green, and the line to it, from the top of the
+   trunk, turns the ink's color. Not on touch screens, which keep the last link tapped hovered. */
 @media (hover: hover) {
   :is(.site-footer, .site-credits) a:is(:hover, :focus-visible),
   :is(.site-footer, .site-credits)
@@ -627,7 +627,7 @@ svg.footer-name,
     opacity: 1;
   }
   .footer-credits a:is(:hover, :focus-visible) .footer-role::before {
-    border-left-color: var(--footer-pink);
+    border-left-color: var(--footer-ink);
   }
   .built-with a:hover {
     text-decoration-color: currentcolor;
@@ -670,8 +670,7 @@ svg.footer-name,
   --footer-ink: var(--sl-color-white);
   --footer-muted: var(--sl-color-gray-3);
   --footer-line: var(--ml-color-tree);
-  --footer-pink: var(--ml-color-link);
-  --footer-lit: #f9a8c2;
+  --footer-lit: var(--sl-color-text-accent);
   --logo-name: var(--sl-color-white);
   --logo-js: var(--sl-color-gray-3);
 
@@ -683,10 +682,6 @@ svg.footer-name,
   /* Beside a sidebar it is the fading line in site.css instead. */
   border-top: 1px solid var(--sl-color-hairline);
   line-height: 1.5;
-}
-/* On white, the link color for a link under the pointer. */
-:root[data-theme="light"] .site-credits {
-  --footer-lit: var(--ml-color-link);
 }
 @media (forced-colors: active) {
   .site-credits {

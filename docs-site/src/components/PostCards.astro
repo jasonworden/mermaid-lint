@@ -89,7 +89,9 @@ const posts = [
     text-decoration: none;
   }
   .head > a:is(:hover, :focus-visible) {
-    color: var(--ml-color-link);
+    color: var(--sl-color-text-accent);
+    text-decoration: underline 2px;
+    text-underline-offset: 0.18em;
   }
   /* As running text on the home page (site.css). */
   .further > p {
@@ -162,18 +164,18 @@ const posts = [
 
   .text a:focus-visible {
     outline: none;
-    color: var(--ml-color-link);
+    color: var(--sl-color-text-accent);
   }
   .text a:focus-visible::after {
-    outline: 2px solid var(--ml-color-link);
+    outline: 2px solid var(--sl-color-text-accent);
     outline-offset: 2px;
   }
   @media (hover: hover) {
     li:hover {
-      border-color: color-mix(in srgb, var(--ml-color-link) 60%, transparent);
+      border-color: color-mix(in srgb, var(--sl-color-text-accent) 60%, transparent);
     }
     li:hover a {
-      color: var(--ml-color-link);
+      color: var(--sl-color-text-accent);
     }
   }
 

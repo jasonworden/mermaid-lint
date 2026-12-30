@@ -8,7 +8,7 @@ const DOCS = '/docs/getting-started/';
 const DISC = { sun: '6px', moon: '9px' };
 const GRAY = { light: 'rgb(53, 56, 65)', dark: 'rgb(193, 195, 200)' };
 /** Under the pointer: the light theme shows the moon, the dark one the sun. */
-const HOVERED = { light: 'rgb(179, 64, 95)', dark: 'rgb(255, 179, 71)' };
+const HOVERED = { light: 'rgb(9, 107, 96)', dark: 'rgb(255, 179, 71)' };
 
 const SWITCHES = [
   { where: 'header', width: 1280, selector: 'header theme-toggle button' },

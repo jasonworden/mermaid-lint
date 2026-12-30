@@ -12,28 +12,28 @@ themes; change it with this file. The values are in
 
 | Role | Token | Use it for |
 | --- | --- | --- |
-| Link | `--ml-color-link` | What a link takes under the pointer or keyboard focus, and focus rings on links |
-| Accent | `--sl-color-text-accent` | The selected tab or row, the main button's fill, and the header's Playground |
-| Ink | `--sl-color-white` | Headings, and a link's title where the accent would be too much |
+| Accent | `--sl-color-text-accent` | What is selected, the main button's fill, the header's Playground, a link under the pointer or keyboard focus, and focus rings on links |
+| Ink | `--sl-color-white` | Headings, and a link's title at rest |
 | Text | `--sl-color-text` | Running text |
 | Quiet | `--sl-color-gray-3` | Descriptions and captions; on a raised panel, `--ml-color-quiet-on-nav` |
 | Hairline | `--sl-color-hairline` | Lines between sections, borders of cards and panes |
 | Control | `--ml-color-control` | The edge of a field, a switch or an outlined button |
 | Raised panel | `--sl-color-bg-nav` | Cards and the header |
 
-- **Pink means "you can click this", in both themes.** Links are in ink or the
-  text's color at rest, and pink shows under the pointer. A page of colored
-  links has nothing that stands out, and mint is only 1.08:1 against the text
-  around it, so it never marked a link by itself.
-- **The accent is structure:** mint on dark and rose on light. It says what is
-  selected and which button is the main one. In the light theme the link color
-  and the accent are the same rose, so check a choice between the two in the
-  dark theme.
+- **One accent, green in both themes.** It marks what is selected, the main
+  action, and the link you are on.
+- **Everything else is neutral**, links at rest included: a page of colored
+  links has nothing that stands out. Red, orange and green text in results means
+  an error, a warning and a pass. Pink is only for the logo and illustrations:
+  as an accent it was too close to the red of an error.
+- **On dark, the accent alone is a weak sign on text:** it is 1.08:1 against the
+  text's color and 1.64:1 against the ink. A link that changes color under the
+  pointer changes something else too, such as an underline, a tint or a border.
 - **Use the tokens, never the hex:** each color is readable on its own ground
   only. `--sl-color-white` is Starlight's name for the ink, and is near-black in
   the light theme.
-- **Never set text in the accent if it is neither a button nor selected.** The
-  wordmark's "lint" is the one exception.
+- **Never set other text in the accent.** The wordmark's "lint" has a color of
+  its own, the [brand's](../brand/README.md): mint on dark and rose on light.
 - **The logo's colors are for shapes**, never for text: `--ml-logo-pink`,
   `--ml-logo-deep-pink`, `--ml-logo-amber` and `--ml-logo-teal`.
 - **The home page's footer has colors of its own**
@@ -43,12 +43,12 @@ themes; change it with this file. The values are in
 
 | Kind | At rest | Pointer or keyboard focus | Where |
 | --- | --- | --- | --- |
-| In text | The text's color, with a thin underline | The underline turns pink and thicker; the text does not change | In a sentence, a card's text or a short list |
-| Title | Ink, with no underline | Pink, with no underline; a card's border turns pink too | A list of pages or posts, where every item is a link |
-| Onward | The text's color, semibold, with a `→` | Pink | One link beside a section's heading, such as "All posts" |
-| Navigation | Gray; Playground alone is accent | Ink or pink, some with a tint | The header, sidebar and footers, and the boxes under a page's title (Copy page, View Markdown) |
+| In text | The text's color, with a thin underline | The underline turns green and thicker; the text does not change | In a sentence, a card's text or a short list |
+| Title | Ink, with no underline | Green, with an underline; in a card, no underline, and the card's border turns green | A list of pages or posts, where every item is a link |
+| Onward | The text's color, semibold, with a `→` | Green, with an underline | One link beside a section's heading, such as "All posts" |
+| Navigation | Gray; Playground alone is accent | Ink or green, some with a tint | The header, sidebar and footers, and the boxes under a page's title (Copy page, View Markdown) |
 | Button | A pill | Per button | An action; one filled with the accent per group |
-| Back to top | A round arrow in a pink ring | The ring fills with pink | The corner of a page with a sidebar, once its title is out of view |
+| Back to top | A round arrow in a gray ring | The ring fills with green | The corner of a page with a sidebar, once its title is out of view |
 
 - **A link in a sentence is always underlined.** Its color does not mark it.
 - **Never underline a title in a card.** The card is the sign that it is a
@@ -56,8 +56,7 @@ themes; change it with this file. The values are in
 - **A title link needs another sign that it is a link**, such as an arrow or a
   card around it, since it has no underline at rest and a touch screen has no
   hover.
-- **These are jasonworden.com's link rules**, so the two sites feel related. The
-  pinks differ: each is tuned to its own ground.
+- **These started as jasonworden.com's link rules**, whose accent is pink.
 
 ## Type
 

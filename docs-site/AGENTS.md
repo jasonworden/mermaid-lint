@@ -77,8 +77,8 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   `<html data-theme>` changes. Its options are in its README; a figure bug or
   a missing option is fixed in the kit, not here.
 - **The colors are the kit's `rose-teal` preset** (`src/mermaid-options.ts`),
-  with the dark `page` at slate-900. Starlight's accent in `site.css` repeats
-  two of its colors. The kit writes the palette out as `--mermaid-*` CSS
+  with the dark `page` at slate-900. Starlight's dark accent in `site.css`
+  repeats one of its colors; the light one is green, where the preset's is rose. The kit writes the palette out as `--mermaid-*` CSS
   variables on every page.
 - **`validate: 'mermaid-lint'`**: the kit asks core (this workspace's
   `@mermaid-lint/core`) whether each fence parses. A rejected one stays a
@@ -164,9 +164,10 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   and sticky from 50rem up while its links scroll; the line between two
   sections is only as long as the text, so that lines from edge to edge stay
   the tabs' own; and the current page's row is tinted with a bar at its
-  start. A title under the pointer changes color and is not tinted, and a
-  link that is a row of its own (the Rules' index) has no line below it: a
-  tint runs from edge to edge, past the ends of those lines.
+  start. Links and titles under the pointer turn the accent's color. A
+  title is not tinted, and a link that is a row of its own (the Rules' index)
+  has no line below it: a tint runs from edge to edge, past the ends of those
+  lines.
   `e2e/sidebar-list.spec.ts` checks it.
 - **The search dialog is rows too** (`site-search dialog` in
   `src/styles/site.css`): the field is the top row and stays put while the
@@ -194,8 +195,8 @@ pnpm docs-site:e2e                   # Playwright, on the built site; once: pnpm
   can copy it: take `search-keys.ts`, its import and that template in
   `Search.astro`, and all the `site-search` and `#starlight__search` rules in
   `site.css`, with the `--ml-*` variables they use (`--ml-search-row` and
-  `--ml-search-pad` come with those rules; `--ml-color-link` and `--ml-fill`
-  are set per theme near the top of the file). The layout rules are needed too:
+  `--ml-search-pad` come with those rules; `--ml-fill` is set per
+  theme near the top of the file). The layout rules are needed too:
   the results must scroll inside the dialog for the line to stay in view, so a
   site with its own dialog layout must do the same. The script has no imports,
   and the pages to start from (`.search-start a`) are optional.
