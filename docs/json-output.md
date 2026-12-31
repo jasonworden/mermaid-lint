@@ -12,8 +12,8 @@ npx mermaid-lint --format json --all
 
 ```json
 {
-  "version": "0.89.0",
-  "versions": { "core": "0.89.0", "mermaid": "13.0.0" },
+  "version": "0.90.0",
+  "versions": { "core": "0.90.0", "mermaid": "13.0.0" },
   "files": [
     {
       "path": "docs/api.md",
@@ -114,6 +114,33 @@ that is deliberately exempt: it quotes the author's source line verbatim, and
 running the same mapping over it would risk rewriting a number the author
 actually typed.
 
+## TypeScript types
+
+`@mermaid-lint/cli` publishes this report's type, so a script that reads the
+report need not copy it:
+
+```ts
+import type { JsonOutput } from '@mermaid-lint/cli';
+
+const report = JSON.parse(stdout) as JsonOutput;
+```
+
+In JavaScript, use JSDoc:
+
+```js
+/** @type {import('@mermaid-lint/cli').JsonOutput} */
+const report = JSON.parse(stdout);
+```
+
+`FileResult` (an entry of `files[]`) and `DiagramResult` (an entry of
+`diagrams[]`) are exported too. The package exports types only: there is
+nothing to import at run time. `mermaid-lint` depends on `@mermaid-lint/cli`,
+but add `@mermaid-lint/cli` to your own dev dependencies to import from it.
+
+The type describes the report of the version you install; an older CLI may
+write an older shape. It covers `check --format json` as well, whose two extra
+fields are optional, and not the [`doctor` report](#doctor---format-json).
+
 ## Changed in 0.84.0
 
 0.84.0 removed the mermaid 12 pipeline, and two fields that only it filled.
@@ -196,7 +223,7 @@ if out['summary']['errors']:
 
 ```json
 {
-  "version": "0.89.0",
+  "version": "0.90.0",
   "files": { "scanned": 18, "withDiagrams": 4, "unreadable": 0 },
   "diagrams": 5,
   "types": { "flowchart": 3, "graph": 1, "timeline": 1 },
