@@ -46,6 +46,21 @@ Don't bump package versions unless you're preparing a release: see
 command, `pnpm bump <patch|minor|major|x.y.z>` (`--dry-run` to preview), which
 rewrites every version and pin the tests check.
 
+### Why the rules live in core
+
+The semantic rules ship inside `@mermaid-lint/core`, not as a package of their
+own. Core's fixer, validator and suppression code import rule code, and the
+rules import core's helpers, so a split would need a third package or a cycle.
+Each rule also covers a gap in the mermaid version core pins, so a rules
+package could only be released in lockstep with it. An integration gets what
+it needs from core's exports: `ALL_RULE_IDS`, `explainRule`, `resolveRules`.
+
+Rules written by users are a separate question, and not supported today. They
+would need a public rule API (a rule now reads the diagram's raw text lines,
+which is not a contract to freeze), ids that can't collide with the built-in
+ones, and an opt-in wherever the MCP server and the Prettier plugin decline to
+run a project's JavaScript. If you have a use for them, open an issue.
+
 ## Checks
 
 Run all of these before pushing. Each one is a step in CI, named as below.
