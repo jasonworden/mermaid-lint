@@ -69,6 +69,7 @@
       "**/test/**/*.test.ts"
     ],
     "testEnvironment": "node",
+    "globalSetup": "../../scripts/test-tmp.mjs",
     "extensionsToTreatAsEsm": [
       ".ts"
     ],
