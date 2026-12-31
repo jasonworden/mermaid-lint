@@ -29,6 +29,8 @@ export default defineConfig({
       'scripts/*.test.mjs',
     ],
     exclude: ['packages/jest/**'],
+    // One temp folder per run, deleted at the end; see scripts/test-tmp.mjs.
+    globalSetup: ['./scripts/test-tmp.mjs'],
     // Core's tests import its internals directly, without the entry point
     // that registers the platform host (see packages/core/src/host.ts).
     setupFiles: ['./packages/core/src/host-node.ts'],
