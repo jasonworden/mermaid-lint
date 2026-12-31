@@ -1,6 +1,6 @@
 {
   "name": "@mermaid-lint/cli",
-  "version": "0.89.0",
+  "version": "0.90.0",
   "type": "module",
   "description": "The command-line tool behind mermaid-lint",
   "keywords": [
@@ -38,6 +38,7 @@
   "bin": {
     "mermaid-lint": "./dist/cli.js"
   },
+  "types": "./dist/json-output.d.ts",
   "files": [
     "dist",
     "src"

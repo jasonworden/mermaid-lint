@@ -1,6 +1,6 @@
 {
   "name": "mermaid-lint",
-  "version": "0.89.0",
+  "version": "0.90.0",
   "type": "module",
   "description": "Linter for Mermaid diagrams in Markdown: checks, fixes and formats them. Start here.",
   "keywords": [

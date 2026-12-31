@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import {
   type Diagnostic,
-  type EngineVersions,
   type FenceMarker,
   getEngineVersions,
   type ResolvedRules,
   SYNTAX_RULE_ID,
 } from '@mermaid-lint/core';
 import type { LintCache } from './cache.js';
+import type { DiagramResult, FileResult, JsonOutput } from './json-output.js';
 import { type Engine, lintContent } from './lint-file.js';
 import {
   buildSarif,
@@ -51,60 +51,6 @@ export const { version } = createRequire(import.meta.url)(
 ) as {
   version: string;
 };
-
-/**
- * The `--format json` report. A finding is spelled as core's `Diagnostic`
- * spells it (`ruleId`, `column`, `'warning'`), the names every adapter and the
- * MCP tool use. Documented in docs/json-output.md.
- */
-interface DiagramResult {
-  line: number;
-  column: number;
-  type: string;
-  ok: boolean;
-  error?: {
-    message: string;
-    line?: number;
-    column?: number;
-    endLine?: number;
-    endColumn?: number;
-    code?: string;
-    suggestion?: string;
-    fixable?: boolean;
-  };
-  warnings: Array<
-    Pick<
-      Diagnostic,
-      'ruleId' | 'message' | 'line' | 'column' | 'severity' | 'related'
-    >
-  >;
-}
-
-interface FileResult {
-  path: string;
-  /** `check` only: whether fmt would leave the file as it is. */
-  formatted?: boolean;
-  diagrams: DiagramResult[];
-  /** Document-level findings: file-scope directive problems and unused file directives. */
-  warnings: DiagramResult['warnings'];
-}
-
-interface JsonOutput {
-  version: string;
-  /** The parsers behind the verdicts; `mermaid` is the one used. */
-  versions: EngineVersions;
-  files: FileResult[];
-  summary: {
-    files: number;
-    diagrams: number;
-    ok: number;
-    errors: number;
-    warnings: number;
-    types: Record<string, number>;
-    /** `check` only: files fmt would reformat. */
-    reformat?: number;
-  };
-}
 
 export async function runJsonMode(
   files: string[],

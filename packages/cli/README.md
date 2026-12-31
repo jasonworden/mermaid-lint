@@ -111,6 +111,17 @@ export default {
 
 The full reference is in the [configuration reference](https://github.com/jasonworden/mermaid-lint/blob/main/docs/configuration.md).
 
+## Types for the JSON report
+
+The package exports the type of the `--format json` report, and nothing to
+import at run time:
+
+```ts
+import type { JsonOutput } from '@mermaid-lint/cli';
+```
+
+See [docs/json-output.md](https://github.com/jasonworden/mermaid-lint/blob/main/docs/json-output.md#typescript-types).
+
 ## Pre-commit hook
 
 ```bash
